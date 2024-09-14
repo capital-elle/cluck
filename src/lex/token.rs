@@ -54,14 +54,16 @@ impl fmt::Display for Token {
         write!(f, "{:?}", self)
     }
 }
-fn lex_src(src: &String) -> logos::Lexer<'_, Token> {
+
+/// Create a Lexer object from a string.
+pub fn lex_src(src: &str) -> logos::Lexer<'_, Token> {
     Token::lexer(src)
 }
 
 /// Transform a string into a vector of the tokens that it contains. If this generates an error then
-/// the program will exit.   This is different than there being lexical errors, which will generate error
-/// tokens.
-pub fn lex_src_or_die(src: &String) -> Vec<Token> {
-    let all_tokens: Vec<_> = lex_src(&src.to_string()).collect();
+/// the program will exit.   This includes lexical errors in the stream.  Because of that, this
+/// method should only be used in tests, where we know that we should not have any errors.
+pub fn lex_src_or_die(src: &str) -> Vec<Token> {
+    let all_tokens: Vec<_> = lex_src(src).collect();
     all_tokens.into_iter().map(|t| t.unwrap()).collect()
 }

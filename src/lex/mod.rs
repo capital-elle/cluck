@@ -1,7 +1,7 @@
 use std::num::ParseIntError;
-pub use token::lex_src_or_die;
 
 pub mod token;
+pub mod token_stream;
 
 #[derive(Default, Debug, Clone, PartialEq)]
 pub enum LexicalError {
@@ -12,7 +12,7 @@ pub enum LexicalError {
 
 #[cfg(test)]
 mod tests {
-    use super::lex_src_or_die;
+    use crate::lex::token::lex_src_or_die;
     use crate::lex::token::Token;
 
     #[derive(Debug)]
@@ -27,7 +27,7 @@ mod tests {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let tokens = lex_src_or_die(&src_txt);
             let r = TestData {
-                src: src_txt.to_string(),
+                src: src_txt.to_owned(),
                 tokens,
             };
             insta::assert_debug_snapshot!(r);

@@ -12,6 +12,7 @@ pub struct Procedure {
 
 /// A Decl is variable declaration phrase.  In CLU this may include 1 or more identifiers that map
 /// to a single type.
+/// Example:  first, last: string
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decl {
     pub names: Vec<String>,
