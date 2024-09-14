@@ -1,0 +1,21 @@
+---
+source: src/lex/mod.rs
+expression: r
+input_file: src/lex/test_inputs/lex/empty_startup.clu
+---
+TestData {
+    src: "start_up = proc()\nend start_up\n",
+    tokens: [
+        Identifier(
+            "start_up",
+        ),
+        Equals,
+        Proc,
+        LParen,
+        RParen,
+        End,
+        Identifier(
+            "start_up",
+        ),
+    ],
+}
