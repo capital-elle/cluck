@@ -2,6 +2,7 @@ use clap::Parser;
 use std::process::exit;
 
 mod lex;
+mod parser;
 
 #[derive(Parser, Debug)]
 #[command(name = "cluck", version = "0.1.0")]
