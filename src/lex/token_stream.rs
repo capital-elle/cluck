@@ -16,10 +16,12 @@ impl TokenStream {
         }
     }
 
+    ///
     pub fn next(&mut self) -> Option<Token> {
         self.tokens.pop_front()
     }
 
+    /// Return the next token without consuming it.
     pub fn peek(&self) -> Option<Token> {
         let front = self.tokens.front();
         match front {
@@ -28,6 +30,7 @@ impl TokenStream {
         }
     }
 
+    /// Return the next n tokens without consuming them.
     pub fn peek_n(&self, n: usize) -> Vec<Token> {
         let mut vec = vec![];
 
@@ -35,6 +38,20 @@ impl TokenStream {
             let e = self.tokens.get(i);
             match e {
                 Some(t) => vec.push(t.clone()),
+                None => break,
+            }
+        }
+        vec
+    }
+
+    /// Get the next n tokens, consuming them.
+    pub fn get_next(&mut self, n: usize) -> Vec<Token> {
+        let mut vec = vec![];
+
+        for _ in 0..n {
+            let e = self.next();
+            match e {
+                Some(t) => vec.push(t),
                 None => break,
             }
         }
@@ -120,5 +137,30 @@ mod tests {
         assert!(stream.empty());
         assert_eq!(stream.peek_n(2).len(), 0);
         assert_debug_snapshot!(stream.peek_n(2),@"[]");
+    }
+
+    #[test]
+    fn test_get_next() {
+        let tokens = vec![
+            Token::Identifier("foo".to_owned()),
+            Token::Identifier("bar".to_owned()),
+        ];
+
+        let mut stream = TokenStream::new(tokens);
+
+        let next = stream.get_next(2);
+        assert_eq!(next.len(), 2);
+        assert_debug_snapshot!(next, @r#"
+        [
+            Identifier(
+                "foo",
+            ),
+            Identifier(
+                "bar",
+            ),
+        ]
+        "#);
+
+        assert!(stream.empty());
     }
 }

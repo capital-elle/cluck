@@ -2,6 +2,21 @@
 // the language. These items are used to represent that structure in memory.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// A module is the top level structure of a CLU program.  It contains the various top-level
+/// definitions that can be found in a CLU program, along with equates.
+pub struct Module {
+    pub component: TopLevelItem,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// A top-level item is a definition that can be found at the top level of a CLU program.
+/// This includes procedures, clusters, and iterators.
+pub enum TopLevelItem {
+    Procedure(Procedure),
+    Placeholder, // Just a placeholder until we implement this more.
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 /// This represents a Procedure definition.  It has a name, and an option argument list and returns
 /// list, along with its body.  This does not yet model type parameters or exceptions.
 pub struct Procedure {

@@ -2,7 +2,7 @@ use super::LexicalError;
 use logos::Logos;
 
 use std::fmt;
-#[derive(Logos, Clone, Debug, PartialEq)]
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
 #[logos(skip r"[ \t\n\f]+", error = LexicalError)]
 /// A single token within a CLU program. The keywords are defined by the CLU specification
 /// other punctuation, literals, and identifiers are defined there as well.  CLU is not
@@ -41,6 +41,9 @@ pub enum Token {
     Equals,
 
     // Identifiers
+    #[regex(r#"\d+\w+"#, |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_string())))]
+    BadIdentifier(String),
+
     #[regex(r"[a-zA-Z_][a-zA-Z0-9_]*", |lex| lex.slice().to_string().to_ascii_lowercase())]
     Identifier(String),
 
@@ -61,7 +64,7 @@ pub fn lex_src(src: &str) -> logos::Lexer<'_, Token> {
 }
 
 /// Transform a string into a vector of the tokens that it contains. If this generates an error then
-/// the program will exit.   This includes lexical errors in the stream.  Because of that, this
+/// the program will exit.  This includes lexical errors in the stream.  Because of that, this
 /// method should only be used in tests, where we know that we should not have any errors.
 pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     let all_tokens: Vec<_> = lex_src(src).collect();

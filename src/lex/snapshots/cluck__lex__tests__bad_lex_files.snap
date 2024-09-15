@@ -1,0 +1,11 @@
+---
+source: src/lex/mod.rs
+expression: r
+input_file: src/lex/test_inputs/bad/bad_idn.clu
+---
+ErrTestData {
+    src: "4foo = proc()\n  return\nend 4foo",
+    err: InvalidIdentifier(
+        "4foo",
+    ),
+}

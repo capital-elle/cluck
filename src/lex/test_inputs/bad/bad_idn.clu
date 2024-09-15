@@ -1,0 +1,3 @@
+4foo = proc()
+  return
+end 4foo

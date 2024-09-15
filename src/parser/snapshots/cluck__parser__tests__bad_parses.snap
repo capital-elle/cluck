@@ -1,0 +1,12 @@
+---
+source: src/parser/mod.rs
+expression: r
+input_file: src/parser/test_inputs/bad_inputs/bad_equals.clu
+---
+TestData {
+    src: "% This is a file that lack the equals sign in the name\n\nfunction_name();",
+    err: UnexpectedToken {
+        got: LParen,
+        want: "=",
+    },
+}
