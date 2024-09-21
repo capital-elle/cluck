@@ -1,6 +1,7 @@
 mod ast;
 mod module;
 
+use crate::lex::token_stream::TokenError;
 pub use ast::Module;
 pub use module::parse_module;
 
@@ -13,6 +14,18 @@ pub enum ParseError {
         got: crate::lex::Token,
         want: String,
     },
+    /// Yes, it's weird to have a semantic error in the parser, but it's a good place to catch
+    /// certain problems like a mismatch in the name associated with the end.
+    SemanticError(String),
+    UnhandledCase,
+}
+
+pub(in crate::parser) fn map_ts_error(e: TokenError) -> ParseError {
+    match e {
+        TokenError::UnexpectedEOF => ParseError::UnexpectedEOF,
+        TokenError::UnexpectedType(got, want) => ParseError::UnexpectedToken { got, want },
+        TokenError::UnexpectedToken(got, want) => ParseError::UnexpectedToken { got, want },
+    }
 }
 
 #[cfg(test)]

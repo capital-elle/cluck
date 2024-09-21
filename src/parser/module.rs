@@ -3,7 +3,7 @@
 /// iterators.
 use crate::lex::{Token, TokenStream};
 use crate::parser::ast::Module;
-use crate::parser::{ast, ParseError};
+use crate::parser::{ast, map_ts_error, ParseError};
 
 /// This is the normal way and the normal entry point for compiling a CLU program
 /// It takes in a token stream and returns either the AST entry for the module that is
@@ -11,26 +11,71 @@ use crate::parser::{ast, ParseError};
 pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
     // TODO -- Handle equates at the start of the module.  Not yet supported.
 
-    let first_tokens = ts.get_next(3);
-    if first_tokens.len() < 3 {
-        return Err(ParseError::UnexpectedEOF);
-    }
-    let module_name = &first_tokens[0];
+    ts.check_token_types(&[
+        "identifier",
+        Token::Equals.token_text().as_str(),
+        Token::Proc.token_text().as_str(),
+    ])
+    .map_err(|e| map_ts_error(e))?;
 
-    if first_tokens[1] != Token::Equals {
-        return Err(ParseError::UnexpectedToken {
-            got: first_tokens[1].clone(),
-            want: "=".to_owned(),
-        });
-    }
-    if first_tokens[2] != Token::Proc {
-        return Err(ParseError::UnexpectedToken {
-            got: first_tokens[2].clone(),
+    // We know the next three tokens are valid since we just checked them.
+    let module_name = match ts.next().unwrap() {
+        Token::Identifier(name) => name,
+        _ => unreachable!(),
+    };
+
+    ts.next(); // Skip the equals sign.
+
+    let module_type = ts.next().unwrap();
+    let module = match module_type {
+        Token::Proc => parse_proc(&module_name, ts),
+        _ => Err(ParseError::UnexpectedToken {
+            got: module_type,
             want: "proc".to_owned(),
+        }),
+    }?;
+    //TODO: Check to make sure that the stream is empty.
+    Ok(Module { component: module })
+}
+
+fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, ParseError> {
+    ts.expect_next(&Token::LParen)
+        .map_err(|e| map_ts_error(e))?;
+    let args = parse_arg_list(ts)?;
+    ts.expect_next(&Token::RParen)
+        .map_err(|e| map_ts_error(e))?;
+    ts.skip_semi();
+
+    // handle the body of the proc
+
+    // finish up
+    ts.expect_next(&Token::End).map_err(|e| map_ts_error(e))?;
+    let end_name = ts.next().ok_or(ParseError::UnexpectedEOF)?;
+    if let Token::Identifier(end_name) = end_name {
+        if end_name != name {
+            return Err(ParseError::SemanticError(format!(
+                "Mismatched name at end of proc.  Expected {}, got {}",
+                name, end_name
+            )));
+        }
+    } else {
+        return Err(ParseError::UnexpectedToken {
+            got: end_name,
+            want: "identifier".to_owned(),
         });
     }
-    //TODO: Check to make sure that the stream is empty.
-    Ok(Module {
-        component: ast::TopLevelItem::Placeholder,
-    })
+    Ok(ast::TopLevelItem::Procedure(ast::Procedure {
+        name: name.to_owned(),
+        arg_list: args,
+        returns: Vec::new(),
+    }))
+}
+
+fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
+    let first = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+    if first == Token::RParen {
+        return Ok(Vec::new());
+    }
+
+    Err(ParseError::UnhandledCase)
 }

@@ -7,8 +7,12 @@ mod parser;
 #[derive(Parser, Debug)]
 #[command(name = "cluck", version = "0.1.0")]
 struct Cli {
+    /// Stop the compiler after the lexing phase.
     #[arg(short, long, group = "debug_phase", hide = true)]
     pub lex: bool,
+    /// Whether we should dump the tokens to the console.
+    #[arg(short, long, hide = true)]
+    pub dump_lex: bool,
     pub files: Vec<String>,
 }
 

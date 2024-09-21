@@ -1,7 +1,6 @@
 use std::collections::VecDeque;
 
 use crate::lex::token::Token;
-
 /// A TokenStream is, as its name suggests, a stream of tokens.  This will be used to work with the
 /// tokens in the parser phase to generate the AST.  It provides look-ahead functionality so that
 /// we can better understand how to transition in the grammar.
@@ -11,9 +10,8 @@ pub struct TokenStream {
 
 pub enum TokenError {
     UnexpectedEOF,
-    UnexpectedToken(Token),
-    UnexpectedToken2(Token, String),
-    UnexpectedDiscriminant(Token, String),
+    UnexpectedToken(Token, String),
+    UnexpectedType(Token, String),
 }
 
 impl TokenStream {
@@ -77,7 +75,7 @@ impl TokenStream {
         if got == *want {
             Ok(got)
         } else {
-            Err(TokenError::UnexpectedToken(got))
+            Err(TokenError::UnexpectedToken(got, want.token_text()))
         }
     }
 
@@ -89,7 +87,7 @@ impl TokenStream {
         if desc == *want {
             Ok(got)
         } else {
-            Err(TokenError::UnexpectedToken(got))
+            Err(TokenError::UnexpectedToken(got, want.to_string()))
         }
     }
 
@@ -102,7 +100,7 @@ impl TokenStream {
         }
         for i in 0..want.len() {
             if got[i] != want[i] {
-                return Err(TokenError::UnexpectedToken2(
+                return Err(TokenError::UnexpectedToken(
                     got[i].clone(),
                     want[i].token_text(),
                 ));
@@ -120,13 +118,21 @@ impl TokenStream {
         }
         for i in 0..want.len() {
             if got[i].token_text() != want[i] {
-                return Err(TokenError::UnexpectedDiscriminant(
+                return Err(TokenError::UnexpectedType(
                     got[i].clone(),
                     want[i].to_owned(),
                 ));
             }
         }
         Ok(())
+    }
+
+    /// Skip the next token if it's a semi colon.  This is to handle the optional nature of
+    /// semicolons in the language.
+    pub fn skip_semi(&mut self) {
+        if let Some(Token::Semicolon) = self.peek() {
+            self.next();
+        }
     }
 }
 
