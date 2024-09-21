@@ -17,9 +17,10 @@ pub enum ParseError {
 
 #[cfg(test)]
 mod tests {
-    use crate::lex::token::{lex_src_or_die, Token};
+    use crate::lex::token::lex_src_or_die;
     use crate::lex::TokenStream;
-    use crate::parser::{parse_module, Module, ParseError};
+    use crate::parser::{parse_module, ParseError};
+    #[allow(dead_code)]
     #[derive(Debug)]
     struct TestData {
         pub src: String,
@@ -30,7 +31,7 @@ mod tests {
     fn test_bad_parses() {
         insta::glob!("test_inputs/bad_inputs/*.clu", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
-            let mut tokens = lex_src_or_die(&src_txt);
+            let tokens = lex_src_or_die(&src_txt);
             let mut token_stream = TokenStream::new(tokens);
 
             let module = parse_module(&mut token_stream);

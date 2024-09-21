@@ -9,6 +9,13 @@ pub struct TokenStream {
     tokens: VecDeque<Token>,
 }
 
+pub enum TokenError {
+    UnexpectedEOF,
+    UnexpectedToken(Token),
+    UnexpectedToken2(Token, String),
+    UnexpectedDiscriminant(Token, String),
+}
+
 impl TokenStream {
     pub fn new(tokens: Vec<Token>) -> TokenStream {
         TokenStream {
@@ -60,6 +67,66 @@ impl TokenStream {
 
     pub fn empty(&self) -> bool {
         self.tokens.is_empty()
+    }
+
+    /// Consume the next token in the stream, returning OK(Token) if it matches
+    /// the expected token, and Err(Token) if it does not.
+    pub fn expect_next(&mut self, want: &Token) -> Result<Token, TokenError> {
+        let got = self.next().ok_or(TokenError::UnexpectedEOF)?;
+
+        if got == *want {
+            Ok(got)
+        } else {
+            Err(TokenError::UnexpectedToken(got))
+        }
+    }
+
+    /// Consume the next token in the stream, returning OK(Token) if its discrimiant
+    /// matches the expected one, and Err(Token) if it does not.
+    pub fn expect_next_type(&mut self, want: &str) -> Result<Token, TokenError> {
+        let got = self.next().ok_or(TokenError::UnexpectedEOF)?;
+        let desc = got.token_text();
+        if desc == *want {
+            Ok(got)
+        } else {
+            Err(TokenError::UnexpectedToken(got))
+        }
+    }
+
+    /// Check to see if the next n tokens match the expectation.  This will not consume
+    /// the tokens.  Returns OK if everything matches, and an error if it does not.
+    pub fn check_tokens(&self, want: &[Token]) -> Result<(), TokenError> {
+        let got = self.peek_n(want.len());
+        if got.len() != want.len() {
+            return Err(TokenError::UnexpectedEOF);
+        }
+        for i in 0..want.len() {
+            if got[i] != want[i] {
+                return Err(TokenError::UnexpectedToken2(
+                    got[i].clone(),
+                    want[i].token_text(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Check to see if the next n tokens match the expectation.  This will not consume
+    /// the tokens.  Returns OK if everything matches, and an error if it does not.
+    pub fn check_token_types(&self, want: &[&str]) -> Result<(), TokenError> {
+        let got = self.peek_n(want.len());
+        if got.len() != want.len() {
+            return Err(TokenError::UnexpectedEOF);
+        }
+        for i in 0..want.len() {
+            if got[i].token_text() != want[i] {
+                return Err(TokenError::UnexpectedDiscriminant(
+                    got[i].clone(),
+                    want[i].to_owned(),
+                ));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -160,7 +227,71 @@ mod tests {
             ),
         ]
         "#);
-
         assert!(stream.empty());
+    }
+
+    #[test]
+    fn test_expect_tokens() {
+        let tokens = vec![
+            Token::Identifier("foo".to_owned()),
+            Token::Identifier("bar".to_owned()),
+        ];
+
+        let mut stream = TokenStream::new(tokens);
+
+        let want = vec![
+            Token::Identifier("foo".to_owned()),
+            Token::Identifier("bar".to_owned()),
+        ];
+
+        assert!(stream.check_tokens(&want).is_ok());
+
+        let want = vec![
+            Token::Identifier("foo".to_owned()),
+            Token::Identifier("baz".to_owned()),
+        ];
+
+        assert!(stream.check_tokens(&want).is_err());
+    }
+
+    #[test]
+    fn test_expect() {
+        let tokens = vec![
+            Token::Identifier("foo".to_owned()),
+            Token::Identifier("bar".to_owned()),
+        ];
+
+        let mut stream = TokenStream::new(tokens);
+
+        let want = Token::Identifier("foo".to_owned());
+        assert!(stream.expect_next(&want).is_ok());
+
+        let want = Token::Identifier("baz".to_owned());
+        assert!(stream.expect_next(&want).is_err());
+    }
+    #[test]
+    fn test_expect_next_type() {
+        let tokens = vec![Token::Proc, Token::Identifier("bar".to_owned())];
+
+        let mut stream = TokenStream::new(tokens);
+
+        let want = "proc";
+        assert!(stream.expect_next_type(&want).is_ok());
+
+        let want = "proc";
+        assert!(stream.expect_next_type(&want).is_err());
+    }
+
+    #[test]
+    fn test_next_types() {
+        let tokens = vec![Token::Proc, Token::Identifier("bar".to_owned())];
+
+        let mut stream = TokenStream::new(tokens);
+
+        let want = vec!["proc", "identifier"];
+        assert!(stream.check_token_types(&want).is_ok());
+
+        let want = vec!["proc", "baz"];
+        assert!(stream.check_token_types(&want).is_err());
     }
 }

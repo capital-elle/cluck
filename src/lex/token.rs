@@ -50,11 +50,35 @@ pub enum Token {
     // Numbers
     #[regex(r"-?\d+", |lex| lex.slice().parse::<i64>().unwrap())]
     IntegerLiteral(i64),
+
+    // This represents and EOF in contexts that don't use Lexical Errors.
+    EndOfFile,
 }
 
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{:?}", self)
+    }
+}
+
+impl Token {
+    pub fn token_text(&self) -> String {
+        match self {
+            Token::End => "end".to_owned(),
+            Token::Proc => "proc".to_owned(),
+            Token::Return => "return".to_owned(),
+            Token::Returns => "returns".to_owned(),
+            Token::LParen => "(".to_owned(),
+            Token::RParen => ")".to_owned(),
+            Token::Comma => ",".to_owned(),
+            Token::Semicolon => ";".to_owned(),
+            Token::Colon => ":".to_owned(),
+            Token::Equals => "=".to_owned(),
+            Token::Identifier { .. } => "identifier".to_owned(),
+            Token::IntegerLiteral { .. } => "integer literal".to_owned(),
+            Token::Comment => "comment".to_owned(),
+            _ => format!("{:?}", self),
+        }
     }
 }
 
