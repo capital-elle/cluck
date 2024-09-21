@@ -91,6 +91,15 @@ impl TokenStream {
         }
     }
 
+    /// Check to see if the next token is the one we expect.   This is just a boolean operation
+    /// and does not consume the token.
+    pub fn is_next(&self, want: &Token) -> bool {
+        match self.peek() {
+            Some(t) => t == *want,
+            None => false,
+        }
+    }
+
     /// Check to see if the next n tokens match the expectation.  This will not consume
     /// the tokens.  Returns OK if everything matches, and an error if it does not.
     pub fn check_tokens(&self, want: &[Token]) -> Result<(), TokenError> {

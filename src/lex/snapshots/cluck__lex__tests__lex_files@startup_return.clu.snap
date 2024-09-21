@@ -1,7 +1,7 @@
 ---
 source: src/lex/mod.rs
 expression: r
-input_file: src/lex/test_inputs/lex/startup_return.clu
+input_file: src/lex/test_inputs/good/startup_return.clu
 ---
 TestData {
     src: "start_up = proc() returns (int)\n  return 0\n end start_up\n",
@@ -15,9 +15,7 @@ TestData {
         RParen,
         Returns,
         LParen,
-        Identifier(
-            "int",
-        ),
+        Int,
         RParen,
         Return,
         IntegerLiteral(

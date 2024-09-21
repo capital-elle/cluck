@@ -3,6 +3,7 @@
 /// iterators.
 use crate::lex::{Token, TokenStream};
 use crate::parser::ast::Module;
+use crate::parser::typespec::parse_typespec;
 use crate::parser::{ast, map_ts_error, ParseError};
 
 /// This is the normal way and the normal entry point for compiling a CLU program
@@ -44,6 +45,18 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
     let args = parse_arg_list(ts)?;
     ts.expect_next(&Token::RParen)
         .map_err(|e| map_ts_error(e))?;
+
+    let mut returns = Vec::new();
+    if ts.is_next(&Token::Returns) {
+        ts.next();
+        ts.expect_next(&Token::LParen)
+            .map_err(|e| map_ts_error(e))?;
+        // For now we only allow a single type.
+        let return_type = parse_typespec(ts)?;
+        returns.push(return_type);
+        ts.expect_next(&Token::RParen)
+            .map_err(|e| map_ts_error(e))?;
+    }
     ts.skip_semi();
 
     // handle the body of the proc
@@ -64,10 +77,12 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
             want: "identifier".to_owned(),
         });
     }
+    ts.skip_semi();
+
     Ok(ast::TopLevelItem::Procedure(ast::Procedure {
         name: name.to_owned(),
         arg_list: args,
-        returns: Vec::new(),
+        returns: returns,
     }))
 }
 

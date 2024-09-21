@@ -1,0 +1,2 @@
+start_up = proc() returns (int)
+end start_up

@@ -1,5 +1,6 @@
 mod ast;
 mod module;
+mod typespec;
 
 use crate::lex::token_stream::TokenError;
 pub use ast::Module;
@@ -40,6 +41,12 @@ mod tests {
         pub err: ParseError,
     }
 
+    #[allow(dead_code)]
+    #[derive(Debug)]
+    struct TestGoodData {
+        pub src: String,
+        pub res: String,
+    }
     #[test]
     fn test_bad_parses() {
         insta::glob!("test_inputs/bad_inputs/*.clu", |path| {
@@ -52,6 +59,23 @@ mod tests {
             let r = TestData {
                 src: src_txt.to_owned(),
                 err: module.unwrap_err(),
+            };
+            insta::assert_debug_snapshot!(r);
+        })
+    }
+
+    #[test]
+    fn test_good_parses() {
+        insta::glob!("test_inputs/good_inputs/*.clu", |path| {
+            let src_txt = std::fs::read_to_string(path).unwrap();
+            let tokens = lex_src_or_die(&src_txt);
+            let mut token_stream = TokenStream::new(tokens);
+
+            let module = parse_module(&mut token_stream);
+            assert!(module.is_ok());
+            let r = TestGoodData {
+                src: src_txt.to_owned(),
+                res: format!("{:?}", module.unwrap()),
             };
             insta::assert_debug_snapshot!(r);
         })

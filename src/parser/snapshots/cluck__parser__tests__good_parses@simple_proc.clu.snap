@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: r
+input_file: src/parser/test_inputs/good_inputs/simple_proc.clu
+---
+TestGoodData {
+    src: "start_up = proc() returns (int)\nend start_up\n",
+    res: "Module { component: Procedure(Procedure { name: \"start_up\", arg_list: [], returns: [Int] }) }",
+}

@@ -16,6 +16,8 @@ pub enum Token {
     // Keywords
     #[regex("(?i)end")]
     End,
+    #[regex("(?i)int")]
+    Int,
     #[regex("(?i)proc")]
     Proc,
     #[regex("(?i)return")]
@@ -65,6 +67,7 @@ impl Token {
     pub fn token_text(&self) -> String {
         match self {
             Token::End => "end".to_owned(),
+            Token::Int => "int".to_owned(),
             Token::Proc => "proc".to_owned(),
             Token::Return => "return".to_owned(),
             Token::Returns => "returns".to_owned(),
@@ -77,7 +80,8 @@ impl Token {
             Token::Identifier { .. } => "identifier".to_owned(),
             Token::IntegerLiteral { .. } => "integer literal".to_owned(),
             Token::Comment => "comment".to_owned(),
-            _ => format!("{:?}", self),
+            Token::BadIdentifier { .. } => "bad identifier".to_owned(),
+            Token::EndOfFile => "end of file".to_owned(),
         }
     }
 }
