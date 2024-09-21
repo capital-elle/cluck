@@ -149,7 +149,7 @@ impl TokenStream {
 mod tests {
     use crate::lex::token::Token;
     use crate::lex::token_stream::TokenStream;
-    use insta::{assert_debug_snapshot, assert_snapshot};
+    use insta::assert_debug_snapshot;
 
     #[test]
     fn test_basic_stream() {
@@ -301,7 +301,7 @@ mod tests {
     fn test_next_types() {
         let tokens = vec![Token::Proc, Token::Identifier("bar".to_owned())];
 
-        let mut stream = TokenStream::new(tokens);
+        let stream = TokenStream::new(tokens);
 
         let want = vec!["proc", "identifier"];
         assert!(stream.check_token_types(&want).is_ok());

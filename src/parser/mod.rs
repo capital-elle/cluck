@@ -3,7 +3,6 @@ mod module;
 mod typespec;
 
 use crate::lex::token_stream::TokenError;
-pub use ast::Module;
 pub use module::parse_module;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

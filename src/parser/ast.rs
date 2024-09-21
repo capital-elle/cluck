@@ -13,7 +13,6 @@ pub struct Module {
 /// This includes procedures, clusters, and iterators.
 pub enum TopLevelItem {
     Procedure(Procedure),
-    Placeholder, // Just a placeholder until we implement this more.
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

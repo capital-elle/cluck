@@ -21,12 +21,14 @@ mod tests {
     use crate::lex::token::{lex_src, lex_src_or_die};
     use crate::lex::LexicalError;
 
+    #[allow(dead_code)]
     #[derive(Debug)]
     struct TestData {
         pub src: String,
         pub tokens: Vec<Token>,
     }
 
+    #[allow(dead_code)]
     #[derive(Debug)]
     struct ErrTestData {
         pub src: String,
