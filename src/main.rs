@@ -1,9 +1,11 @@
 use clap::Parser;
+use codegen::CodeGen;
 use lex::LexicalError;
 use lex::Token;
 use std::process::exit;
 
 use crate::lex::token;
+mod codegen;
 mod lex;
 mod parser;
 
@@ -16,12 +18,18 @@ struct Cli {
     /// Stop the compiler after the parsing phase.
     #[arg(short, long, group = "debug_phase", hide = true)]
     pub parse: bool,
+    /// Stop the compiler after the codegen phase.
+    #[arg(short, long, group = "debug_phase", hide = true)]
+    pub codegen: bool,
     /// Whether we should dump the tokens to the console.
     #[arg(long("dl"), hide = true)]
     pub dump_lex: bool,
     /// Whether we should dump the parse tree to the console.
     #[arg(long("dp"), hide = true)]
     pub dump_parse: bool,
+
+    #[arg(long("dir"), hide = true)]
+    pub dump_llir: bool,
     pub files: Vec<String>,
 }
 
@@ -63,41 +71,51 @@ fn main() {
         println!("No files given.  Exiting...");
         exit(0);
     }
+    let mut modules = vec![];
+
     for file in &cli.files {
-        if cli.dump_lex || cli.dump_parse {
-            if cli.files.len() > 1 {
-                println!("Processing file: {}", file);
-            }
-            let all_tokens = lex_file(file);
-
-            if cli.dump_lex {
-                println!("Tokens: {:?}", all_tokens);
-            }
-
-            if cli.lex {
-                continue;
-            }
-
-            // move on to the parse phase
-            let mut token_stream = lex::TokenStream::new(all_tokens);
-            let ast = match parser::parse_module(&mut token_stream) {
-                Ok(ast) => ast,
-                Err(e) => {
-                    println!("Error parsing file: {}", file);
-                    println!("{:?}", e);
-                    exit(1);
-                }
-            };
-
-            if cli.dump_parse {
-                println!("AST: {:#?}", ast);
-            }
-
-            if cli.parse {
-                continue;
-            }
+        if cli.files.len() > 1 {
+            println!("Processing file: {}", file);
         }
+        let all_tokens = lex_file(file);
+
+        if cli.dump_lex {
+            println!("Tokens: {:?}", all_tokens);
+        }
+
+        if cli.lex {
+            continue;
+        }
+
+        // move on to the parse phase
+        let mut token_stream = lex::TokenStream::new(all_tokens);
+        let ast = match parser::parse_module(&mut token_stream) {
+            Ok(ast) => ast,
+            Err(e) => {
+                println!("Error parsing file: {}", file);
+                println!("{:?}", e);
+                exit(1);
+            }
+        };
+
+        if cli.dump_parse {
+            println!("AST: {:#?}", ast);
+        }
+
+        if cli.parse {
+            continue;
+        }
+        // we're going to store the modules for another pass because eventually we're going
+        // to need to merge specs before going on to the codegen phase.
+        modules.push((file, ast));
     }
 
+    for m in &modules {
+        println!("Module: {:?}", m);
+        let llvm_ctx = inkwell::context::Context::create();
+        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
+        m.1.codegen(&codegen_ctx).expect("msg");
+        println!("Assembly is: {:?}", codegen_ctx.get_ir());
+    }
     println!("{:?}", &cli.files);
 }
