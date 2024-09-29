@@ -16,6 +16,12 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+    - name: Install LLVM and Clang (LLVM >= 7.1)
+      uses: KyleMayes/install-llvm-action@v2
+      with:
+        version:"17.0"
+    - name: llvm-config
+      run: llvm-config --version --bindir --libdir
     - name: Build
       run: cargo build --verbose
     - name: Run tests
