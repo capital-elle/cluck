@@ -1,9 +1,9 @@
 ---
 source: src/parser/mod.rs
-expression: r
+expression: s
 input_file: src/parser/test_inputs/good_inputs/simple_ignore_semi.clu
 ---
-TestGoodData {
-    src: "start_up = proc()\nend start_up;\n",
-    res: "Module { component: Procedure(Procedure { name: \"start_up\", arg_list: [], returns: [] }) }",
-}
+src: |
+  start_up = proc()
+  end start_up;
+res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [] }) }'

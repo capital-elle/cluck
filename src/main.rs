@@ -11,6 +11,7 @@ use crate::lex::token;
 mod codegen;
 mod lex;
 mod parser;
+mod testing;
 
 #[derive(Parser, Debug)]
 #[command(name = "cluck", version = "0.1.0")]

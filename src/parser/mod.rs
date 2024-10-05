@@ -30,18 +30,22 @@ pub(in crate::parser) fn map_ts_error(e: TokenError) -> ParseError {
 
 #[cfg(test)]
 mod tests {
+    use crate::assert_pretty_snapshot;
     use crate::lex::token::lex_src_or_die;
     use crate::lex::TokenStream;
-    use crate::parser::{parse_module, ParseError};
+    use crate::parser::parse_module;
+
+    use serde::Serialize;
+
     #[allow(dead_code)]
-    #[derive(Debug)]
+    #[derive(Debug, Serialize)]
     struct TestData {
         pub src: String,
-        pub err: ParseError,
+        pub err: String,
     }
 
     #[allow(dead_code)]
-    #[derive(Debug)]
+    #[derive(Debug, Serialize)]
     struct TestGoodData {
         pub src: String,
         pub res: String,
@@ -57,9 +61,9 @@ mod tests {
             assert!(module.is_err());
             let r = TestData {
                 src: src_txt.to_owned(),
-                err: module.unwrap_err(),
+                err: format!("{:?}", module.unwrap_err()),
             };
-            insta::assert_debug_snapshot!(r);
+            assert_pretty_snapshot!(r);
         })
     }
 
@@ -76,7 +80,7 @@ mod tests {
                 src: src_txt.to_owned(),
                 res: format!("{:?}", module.unwrap()),
             };
-            insta::assert_debug_snapshot!(r);
+            assert_pretty_snapshot!(r);
         })
     }
 }

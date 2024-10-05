@@ -1,29 +1,31 @@
 ---
 source: src/lex/mod.rs
-expression: r
+expression: s
 input_file: src/lex/test_inputs/good/startup_return.clu
 ---
-TestData {
-    src: "start_up = proc() returns (int)\n  return 0\n end start_up\n",
-    tokens: [
-        Identifier(
-            "start_up",
-        ),
-        Equals,
-        Proc,
-        LParen,
-        RParen,
-        Returns,
-        LParen,
-        Int,
-        RParen,
-        Return,
-        IntegerLiteral(
-            0,
-        ),
-        End,
-        Identifier(
-            "start_up",
-        ),
-    ],
-}
+src: |
+  start_up = proc() returns (int)
+    return 0
+   end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Return,
+      IntegerLiteral(
+          0,
+      ),
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

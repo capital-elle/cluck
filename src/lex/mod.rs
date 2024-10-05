@@ -17,22 +17,23 @@ pub enum LexicalError {
 
 #[cfg(test)]
 mod tests {
-    use crate::lex::token::Token;
+    use crate::assert_pretty_snapshot;
     use crate::lex::token::{lex_src, lex_src_or_die};
-    use crate::lex::LexicalError;
+
+    use serde::Serialize;
 
     #[allow(dead_code)]
-    #[derive(Debug)]
+    #[derive(Debug, Serialize)]
     struct TestData {
         pub src: String,
-        pub tokens: Vec<Token>,
+        pub tokens: String,
     }
 
     #[allow(dead_code)]
-    #[derive(Debug)]
+    #[derive(Debug, Serialize)]
     struct ErrTestData {
         pub src: String,
-        pub err: LexicalError,
+        pub err: String,
     }
     #[test]
     fn test_lex_files() {
@@ -41,9 +42,9 @@ mod tests {
             let tokens = lex_src_or_die(&src_txt);
             let r = TestData {
                 src: src_txt.to_owned(),
-                tokens,
+                tokens: format!("{:#?}", tokens),
             };
-            insta::assert_debug_snapshot!(r);
+            assert_pretty_snapshot!(r);
         })
     }
 
@@ -63,9 +64,10 @@ mod tests {
             assert!(!err.is_none());
             let r = ErrTestData {
                 src: src_txt.to_owned(),
-                err: err.unwrap(),
+                err: format!("{:?}", err.unwrap()),
             };
-            insta::assert_debug_snapshot!(r);
+            let s = serde_yaml::to_string(&r).unwrap();
+            assert_pretty_snapshot!(r);
         })
     }
 }
