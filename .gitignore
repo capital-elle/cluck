@@ -10,3 +10,10 @@ target/
 *.pdb
 
 .idea/
+
+
+# These are files that might get generated while we are doing testing and including them here
+# so that they don't get included in the git repository accidentally.
+*.o
+*.a
+a.out

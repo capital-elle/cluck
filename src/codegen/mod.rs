@@ -10,9 +10,9 @@ mod typespec;
 
 #[derive(Debug)]
 pub struct CodeGenContext<'ctx> {
-    context: &'ctx Context,
-    builder: Builder<'ctx>,
-    module: Module<'ctx>,
+    pub context: &'ctx Context,
+    pub builder: Builder<'ctx>,
+    pub module: Module<'ctx>,
 }
 
 impl<'ctx> CodeGenContext<'ctx> {

@@ -1,5 +1,8 @@
 use clap::Parser;
-use codegen::CodeGen;
+use codegen::{CodeGen, CodeGenContext};
+use inkwell::support::LLVMString;
+use inkwell::targets::{CodeModel, InitializationConfig, RelocMode, Target, TargetMachine};
+use inkwell::OptimizationLevel;
 use lex::LexicalError;
 use lex::Token;
 use std::process::exit;
@@ -110,12 +113,60 @@ fn main() {
         modules.push((file, ast));
     }
 
+    let machine_target = setup_target();
     for m in &modules {
         println!("Module: {:?}", m);
         let llvm_ctx = inkwell::context::Context::create();
         let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
         m.1.codegen(&codegen_ctx).expect("msg");
-        println!("Assembly is: {:?}", codegen_ctx.get_ir());
+        println!("LLVM IR is: {:?}", codegen_ctx.get_ir());
+        println!("Writing output...");
+        write_output(m.0, &machine_target, &codegen_ctx).expect("Failed to write output");
     }
     println!("{:?}", &cli.files);
+}
+
+fn setup_target() -> TargetMachine {
+    Target::initialize_native(&InitializationConfig::default())
+        .expect("Failed to initialize native target");
+
+    // Retrieve the default target triple for the current architecture
+    let target_triple = TargetMachine::get_default_triple();
+
+    // Create a target from the triple
+    let target = Target::from_triple(&target_triple).expect("Failed to create target from triple");
+
+    // Create and return the target machine
+    target
+        .create_target_machine(
+            &target_triple,
+            "generic", // CPU (you can also set specific CPU names if desired)
+            "",
+            OptimizationLevel::None,
+            RelocMode::Default,
+            CodeModel::Default,
+        )
+        .expect("Failed to create target machine")
+}
+
+fn write_output(
+    src_file: &str,
+    target_machine: &TargetMachine,
+    ctx: &CodeGenContext,
+) -> Result<(), LLVMString> {
+    let output_file = format!("{}.o", src_file);
+    let assembly_file = format!("{}.a", src_file);
+    let output_path = std::path::Path::new(&output_file);
+    let assembly_path = std::path::Path::new(&assembly_file);
+    let output_type = inkwell::targets::FileType::Object;
+    println!("Writing assembly to: {:?}", assembly_file);
+    target_machine
+        .write_to_file(
+            &ctx.module,
+            inkwell::targets::FileType::Assembly,
+            assembly_path,
+        )
+        .expect("Failed to write assembly file");
+    println!("Writing output to: {:?}", output_file);
+    target_machine.write_to_file(&ctx.module, output_type, output_path)
 }
