@@ -43,7 +43,7 @@ pub enum Token {
     Equals,
 
     // Identifiers
-    #[regex(r#"\d+\w+"#, |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_string())))]
+    #[regex(r#"\d+[a-zA-Z_]\w*"#, |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_string())))]
     BadIdentifier(String),
 
     #[regex(r"[a-zA-Z_][a-zA-Z0-9_]*", |lex| lex.slice().to_string().to_ascii_lowercase())]

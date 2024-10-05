@@ -5,5 +5,6 @@ input_file: src/parser/test_inputs/good_inputs/simple_proc.clu
 ---
 src: |
   start_up = proc() returns (int)
+      return (0)
   end start_up
-res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int] }) }'
+res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int], body: RoutineBody { statements: [Return([Primary(IntLiteral(0))])] } }) }'

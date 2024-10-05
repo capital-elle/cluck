@@ -21,7 +21,15 @@ impl TokenStream {
         }
     }
 
-    ///
+    pub fn restore(&mut self, tokens: &Vec<Token>) {
+        // There is probably a better way to do this, but for now we'll just
+        // loop and clone.
+        for iu in tokens.iter().rev() {
+            self.tokens.push_front(iu.clone());
+        }
+    }
+
+    // Return the next token in the stream, consuming it.
     pub fn next(&mut self) -> Option<Token> {
         self.tokens.pop_front()
     }
@@ -65,6 +73,10 @@ impl TokenStream {
 
     pub fn empty(&self) -> bool {
         self.tokens.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.tokens.len()
     }
 
     /// Consume the next token in the stream, returning OK(Token) if it matches
@@ -308,5 +320,27 @@ mod tests {
 
         let want = vec!["proc", "baz"];
         assert!(stream.check_token_types(&want).is_err());
+    }
+
+    #[test]
+    fn test_restore_stream() {
+        let tokens = vec![
+            Token::Proc,
+            Token::Identifier("bar".to_owned()),
+            Token::Equals,
+        ];
+
+        let mut stream = TokenStream::new(tokens);
+        let taken = stream.get_next(2);
+        assert_eq!(taken.len(), 2);
+        assert_eq!(stream.len(), 1);
+        assert_eq!(
+            taken,
+            vec![Token::Proc, Token::Identifier("bar".to_owned())]
+        );
+
+        stream.restore(&taken);
+        assert_eq!(stream.len(), 3);
+        assert_eq!(stream.peek(), Some(Token::Proc));
     }
 }

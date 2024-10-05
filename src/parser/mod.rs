@@ -1,5 +1,8 @@
 pub mod ast;
+mod expression;
 mod module;
+mod routine;
+mod statement;
 mod typespec;
 
 use crate::lex::token_stream::TokenError;

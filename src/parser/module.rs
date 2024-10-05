@@ -6,6 +6,8 @@ use crate::parser::ast::Module;
 use crate::parser::typespec::parse_typespec;
 use crate::parser::{ast, map_ts_error, ParseError};
 
+use super::routine::parse_routine_body;
+
 /// This is the normal way and the normal entry point for compiling a CLU program
 /// It takes in a token stream and returns either the AST entry for the module that is
 /// being compiled or a parser error that blocks the compiler from continuing.
@@ -59,7 +61,7 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
     }
     ts.skip_semi();
 
-    // handle the body of the proc
+    let body = parse_routine_body(ts)?;
 
     // finish up
     ts.expect_next(&Token::End).map_err(|e| map_ts_error(e))?;
@@ -83,6 +85,7 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
         name: name.to_owned(),
         arg_list: args,
         returns: returns,
+        body,
     }))
 }
 

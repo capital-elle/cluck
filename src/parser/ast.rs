@@ -22,6 +22,7 @@ pub struct Procedure {
     pub name: String,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
+    pub body: RoutineBody,
 }
 
 /// A Decl is variable declaration phrase.  In CLU this may include 1 or more identifiers that map
