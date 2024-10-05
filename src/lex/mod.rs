@@ -66,7 +66,6 @@ mod tests {
                 src: src_txt.to_owned(),
                 err: format!("{:?}", err.unwrap()),
             };
-            let s = serde_yaml::to_string(&r).unwrap();
             assert_pretty_snapshot!(r);
         })
     }
