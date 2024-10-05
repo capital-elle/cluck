@@ -30,6 +30,40 @@ impl<'ctx> CodeGenContext<'ctx> {
     pub fn get_ir(&self) -> String {
         self.module.print_to_string().to_string()
     }
+
+    pub fn make_top_level(&self, has_return: bool) {
+        let fn_type = if has_return {
+            self.context.i32_type().fn_type(&[], false)
+        } else {
+            self.context.void_type().fn_type(&[], false)
+        };
+
+        let start_up_function = self
+            .module
+            .get_function("start_up")
+            .expect("Could not find start up function in the main module.");
+
+        let main_function = self.module.add_function("main", fn_type, None);
+        let entry_block = self.context.append_basic_block(main_function, "entry");
+        self.builder.position_at_end(entry_block);
+        let val = self
+            .builder
+            .build_call(start_up_function, &[], "call_start_up")
+            .unwrap()
+            .try_as_basic_value()
+            .left()
+            .unwrap();
+
+        if has_return {
+            self.builder
+                .build_return(Some(&val))
+                .expect("Could not build return statement.");
+        } else {
+            self.builder
+                .build_return(None)
+                .expect("Could build return statement.");
+        }
+    }
 }
 
 /// Trait to define the codegen functionality for an AST node.

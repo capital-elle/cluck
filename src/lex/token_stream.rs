@@ -14,6 +14,7 @@ pub enum TokenError {
     UnexpectedType(Token, String),
 }
 
+#[allow(dead_code)]
 impl TokenStream {
     pub fn new(tokens: Vec<Token>) -> TokenStream {
         TokenStream {
@@ -264,7 +265,7 @@ mod tests {
             Token::Identifier("bar".to_owned()),
         ];
 
-        let mut stream = TokenStream::new(tokens);
+        let stream = TokenStream::new(tokens);
 
         let want = vec![
             Token::Identifier("foo".to_owned()),

@@ -32,6 +32,9 @@ struct Cli {
     #[arg(long("dp"), hide = true)]
     pub dump_parse: bool,
 
+    #[arg(long("no-write"))]
+    pub no_write: bool,
+
     #[arg(long("dir"), hide = true)]
     pub dump_llir: bool,
     pub files: Vec<String>,
@@ -120,11 +123,24 @@ fn main() {
         let llvm_ctx = inkwell::context::Context::create();
         let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
         m.1.codegen(&codegen_ctx).expect("msg");
+
+        if is_start_up(&m.1) {
+            codegen_ctx.make_top_level(true);
+        }
+
         println!("LLVM IR is: {:?}", codegen_ctx.get_ir());
-        println!("Writing output...");
-        write_output(m.0, &machine_target, &codegen_ctx).expect("Failed to write output");
+        if !cli.no_write {
+            println!("Writing output...");
+            write_output(m.0, &machine_target, &codegen_ctx).expect("Failed to write output");
+        }
     }
     println!("{:?}", &cli.files);
+}
+
+fn is_start_up(module: &parser::ast::Module) -> bool {
+    match &module.component {
+        parser::ast::TopLevelItem::Procedure(p) => p.name == "start_up",
+    }
 }
 
 fn setup_target() -> TargetMachine {

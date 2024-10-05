@@ -2,6 +2,7 @@ use super::LexicalError;
 use logos::Logos;
 
 use std::fmt;
+#[allow(dead_code)]
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 #[logos(skip r"[ \t\n\f]+", error = LexicalError)]
 /// A single token within a CLU program. The keywords are defined by the CLU specification
