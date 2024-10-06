@@ -7,5 +7,6 @@ pub enum CodeGenError {
     LLVMError(String),
     BuildFailed(String),
     VerificationFailed,
+    UnsupportedType,
     Unimplemented,
 }

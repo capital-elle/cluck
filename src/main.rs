@@ -128,7 +128,7 @@ fn main() {
             codegen_ctx.make_top_level(true);
         }
 
-        println!("LLVM IR is: {:?}", codegen_ctx.get_ir());
+        println!("LLVM IR is:\n{}", codegen_ctx.get_ir());
         if !cli.no_write {
             println!("Writing output...");
             write_output(m.0, &machine_target, &codegen_ctx).expect("Failed to write output");

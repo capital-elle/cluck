@@ -1,19 +1,27 @@
-use inkwell::types::BasicMetadataTypeEnum;
+use inkwell::types::{BasicMetadataTypeEnum, BasicTypeEnum};
 
 use crate::parser::ast::{self, TypeSpec};
 
 use super::CodeGenContext;
 
-pub fn to_llvm_md_type<'ctx>(
-    typ: &ast::TypeSpec,
-    context: &CodeGenContext<'ctx>,
-) -> BasicMetadataTypeEnum<'ctx> {
-    let llvm_type: BasicMetadataTypeEnum = match typ {
-        TypeSpec::Int => context.context.i64_type().into(),
-        TypeSpec::Bool => context.context.bool_type().into(),
-        // In CLU null, is a type with one possible value, so we can represent it as a bool
-        // whose value we ignore.
-        TypeSpec::Null => context.context.bool_type().into(),
-    };
-    llvm_type
+pub trait LLVMTypes {
+    fn to_llvm_md_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicMetadataTypeEnum<'ctx>;
+    fn to_basic_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicTypeEnum<'ctx>;
+}
+
+impl LLVMTypes for ast::TypeSpec {
+    fn to_llvm_md_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicMetadataTypeEnum<'ctx> {
+        self.to_basic_type(context).into()
+    }
+
+    fn to_basic_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicTypeEnum<'ctx> {
+        let llvm_type: BasicTypeEnum = match self {
+            TypeSpec::Int => context.context.i64_type().into(),
+            TypeSpec::Bool => context.context.bool_type().into(),
+            // In CLU null, is a type with one possible value, so we can represent it as a bool
+            // whose value we ignore.
+            TypeSpec::Null => context.context.bool_type().into(),
+        };
+        llvm_type
+    }
 }

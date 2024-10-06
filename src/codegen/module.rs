@@ -1,7 +1,9 @@
 use inkwell::module::Linkage;
+use inkwell::types::BasicType;
 use inkwell::values::{AnyValue, AnyValueEnum};
 
 use super::error::CodeGenError;
+use super::typespec::LLVMTypes;
 use super::{typespec, CodeGen, CodeGenContext};
 use crate::parser::ast;
 
@@ -33,14 +35,15 @@ where
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
 
-        // temporary return 0``
-        context
-            .builder
-            .build_return(Some(&context.context.i32_type().const_int(0, false)))
-            .or(Err(CodeGenError::BuildFailed(
-                "Building return statement failed.".to_owned(),
-            )))?;
-
+        self.body.codegen(context)?;
+        /*  temporary return 0``
+                context
+                    .builder
+                    .build_return(Some(&context.context.i32_type().const_int(0, false)))
+                    .or(Err(CodeGenError::BuildFailed(
+                        "Building return statement failed.".to_owned(),
+                    )))?;
+        */
         if !fn_val.verify(true) {
             return Err(CodeGenError::VerificationFailed);
         }
@@ -58,12 +61,12 @@ fn create_proto_fn_val<'ctx>(
     for arg in proc.arg_list.iter() {
         for n in &arg.names {
             // one entry per name
-            let llvm_type = typespec::to_llvm_md_type(&arg.typ, context);
+            let llvm_type = arg.typ.to_llvm_md_type(context);
             llvm_args.push(llvm_type.clone());
             arg_names.push(n);
         }
     }
-    let ret_type = context.context.i32_type();
+    let ret_type = proc.returns[0].to_basic_type(context);
     let fn_type = ret_type.fn_type(&llvm_args, false);
     let fn_val = context
         .module

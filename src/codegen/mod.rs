@@ -5,8 +5,13 @@ use inkwell::module::Module;
 use inkwell::values::AnyValueEnum;
 
 mod error;
+mod expression;
 mod module;
+mod routine;
+mod statement;
 mod typespec;
+
+mod inkwell_utils;
 
 #[derive(Debug)]
 pub struct CodeGenContext<'ctx> {
