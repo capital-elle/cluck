@@ -79,12 +79,6 @@ impl fmt::Display for Token {
     }
 }
 
-pub enum Association {
-    Left,
-    Right,
-    None,
-}
-
 impl Token {
     pub fn token_text(&self) -> String {
         match self {
@@ -113,7 +107,7 @@ impl Token {
         }
     }
 
-    pub fn precedence(&self) -> i32 {
+    pub fn precedence(&self) -> usize {
         match self {
             Token::Power => 60,
             Token::Mul | Token::Div | Token::Remainder => 50,
@@ -122,12 +116,15 @@ impl Token {
         }
     }
 
-    pub fn association(&self) -> Association {
-        if self.precedence() > 0 {
-            return Association::Left;
-        }
+    pub fn is_bin_op(&self) -> bool {
         match self {
-            _ => Association::None,
+            Token::Power
+            | Token::Mul
+            | Token::Div
+            | Token::Remainder
+            | Token::Plus
+            | Token::Minus => true,
+            _ => false,
         }
     }
 }

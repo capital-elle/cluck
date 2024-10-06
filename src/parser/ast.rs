@@ -1,5 +1,6 @@
 /// The Abstract Syntax tree for the CLU language.  The CLU specification provides the eBNF for
 // the language. These items are used to represent that structure in memory.
+use crate::lex::Token;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 /// A module is the top level structure of a CLU program.  It contains the various top-level
@@ -57,11 +58,50 @@ pub enum Statement {
     Return(Vec<Expression>),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// The unary operator is an operator that takes a single operand.  In CLU, this is the negation or not operator.
+pub enum UnaryOp {
+    Negate,
+    Not,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BinaryOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Remainder,
+    Pow,
+}
+
+impl BinaryOp {
+    pub fn from_token(token: &Token) -> Option<BinaryOp> {
+        match token {
+            Token::Plus => Some(BinaryOp::Add),
+            Token::Minus => Some(BinaryOp::Sub),
+            Token::Mul => Some(BinaryOp::Mul),
+            Token::Div => Some(BinaryOp::Div),
+            Token::Remainder => Some(BinaryOp::Remainder),
+            _ => None,
+        }
+    }
+}
+
 /// Expressions are items that give a value at the end.  These are operations, or stand-alone
 /// primaries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expression {
     Primary(Primary),
+    UnaryExp {
+        op: UnaryOp,
+        exp: Box<Expression>,
+    },
+    BinaryExp {
+        op: BinaryOp,
+        left: Box<Expression>,
+        right: Box<Expression>,
+    },
 }
 
 /// Primaries, as defined in the spec, are the building-block expressions that have value on their

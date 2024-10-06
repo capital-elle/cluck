@@ -13,6 +13,7 @@ where
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
         match self {
             ast::Expression::Primary(p) => p.codegen(context),
+            _ => Err(CodeGenError::Unimplemented),
         }
     }
 }

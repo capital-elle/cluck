@@ -1,3 +1,4 @@
+use crate::lex::token;
 use clap::Parser;
 use codegen::{CodeGen, CodeGenContext};
 use inkwell::support::LLVMString;
@@ -5,9 +6,9 @@ use inkwell::targets::{CodeModel, InitializationConfig, RelocMode, Target, Targe
 use inkwell::OptimizationLevel;
 use lex::LexicalError;
 use lex::Token;
+
 use std::process::exit;
 
-use crate::lex::token;
 mod codegen;
 mod lex;
 mod parser;

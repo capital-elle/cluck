@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/startup_returns_expression.clu
+---
+src: |
+  start_up = proc() returns (int)
+    return (-4 + 3 * 2)
+  end start_up
+res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int], body: RoutineBody { statements: [Return([BinaryExp { op: Add, left: UnaryExp { op: Negate, exp: Primary(IntLiteral(4)) }, right: BinaryExp { op: Mul, left: Primary(IntLiteral(3)), right: Primary(IntLiteral(2)) } }])] } }) }'

@@ -18,7 +18,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
             // if there is a return value it will be wrapped in parens.
             if ts.is_next(&Token::LParen) {
                 ts.next();
-                let expr = parse_expression(ts)?;
+                let expr = parse_expression(ts, 0)?;
                 exprs.push(expr);
                 ts.expect_next(&Token::RParen)
                     .map_err(|e| map_ts_error(e))?;
