@@ -43,6 +43,21 @@ pub enum Token {
     #[token("=")]
     Equals,
 
+    // Operators
+    #[token("**")]
+    Power,
+    #[token("*")]
+    Mul,
+    #[token("/")]
+    Div,
+    #[token("//")]
+    Remainder,
+
+    #[token("+")]
+    Plus,
+    #[token("-")]
+    Minus,
+
     // Identifiers
     #[regex(r#"\d+[a-zA-Z_]\w*"#, |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_string())))]
     BadIdentifier(String),
@@ -51,7 +66,7 @@ pub enum Token {
     Identifier(String),
 
     // Numbers
-    #[regex(r"-?\d+", |lex| lex.slice().parse::<i64>().unwrap())]
+    #[regex(r"\d+", |lex| lex.slice().parse::<i64>().unwrap())]
     IntegerLiteral(i64),
 
     // This represents and EOF in contexts that don't use Lexical Errors.
@@ -62,6 +77,12 @@ impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{:?}", self)
     }
+}
+
+pub enum Association {
+    Left,
+    Right,
+    None,
 }
 
 impl Token {
@@ -83,6 +104,30 @@ impl Token {
             Token::Comment => "comment".to_owned(),
             Token::BadIdentifier { .. } => "bad identifier".to_owned(),
             Token::EndOfFile => "end of file".to_owned(),
+            Token::Power => "**".to_owned(),
+            Token::Mul => "*".to_owned(),
+            Token::Div => "/".to_owned(),
+            Token::Remainder => "//".to_owned(),
+            Token::Plus => "+".to_owned(),
+            Token::Minus => "-".to_owned(),
+        }
+    }
+
+    pub fn precedence(&self) -> i32 {
+        match self {
+            Token::Power => 60,
+            Token::Mul | Token::Div | Token::Remainder => 50,
+            Token::Plus | Token::Minus => 40,
+            _ => 0,
+        }
+    }
+
+    pub fn association(&self) -> Association {
+        if self.precedence() > 0 {
+            return Association::Left;
+        }
+        match self {
+            _ => Association::None,
         }
     }
 }

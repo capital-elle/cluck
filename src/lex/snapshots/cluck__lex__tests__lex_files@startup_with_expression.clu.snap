@@ -1,0 +1,43 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/startup_with_expression.clu
+---
+src: |
+  start_up = proc() returns (int)
+    return (6 * (5-1))
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Return,
+      LParen,
+      IntegerLiteral(
+          6,
+      ),
+      Mul,
+      LParen,
+      IntegerLiteral(
+          5,
+      ),
+      Minus,
+      IntegerLiteral(
+          1,
+      ),
+      RParen,
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

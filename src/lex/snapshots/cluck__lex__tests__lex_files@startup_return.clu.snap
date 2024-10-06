@@ -6,7 +6,7 @@ input_file: src/lex/test_inputs/good/startup_return.clu
 src: |
   start_up = proc() returns (int)
     return (12)
-   end start_up
+  end start_up
 tokens: |-
   [
       Identifier(
