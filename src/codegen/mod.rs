@@ -104,7 +104,6 @@ mod tests {
         insta::glob!("test_inputs/*.clu", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let tokens = lex_src_or_die(&src_txt);
-            println!("Tokens are {:?}", &tokens);
 
             let mut token_stream = TokenStream::new(tokens);
             let module = parse_module(&mut token_stream);

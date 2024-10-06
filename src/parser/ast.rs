@@ -56,6 +56,11 @@ pub enum TypeSpec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Statement {
     Return(Vec<Expression>),
+    InitialzeVariable {
+        name: String,
+        typ: TypeSpec,
+        exp: Expression,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
