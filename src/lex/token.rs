@@ -40,6 +40,9 @@ pub enum Token {
     #[token(":")]
     Colon,
 
+    #[token(":=")]
+    Assign,
+
     #[token("=")]
     Equals,
 
@@ -104,6 +107,7 @@ impl Token {
             Token::Remainder => "//".to_owned(),
             Token::Plus => "+".to_owned(),
             Token::Minus => "-".to_owned(),
+            Token::Assign => ":=".to_owned(),
         }
     }
 

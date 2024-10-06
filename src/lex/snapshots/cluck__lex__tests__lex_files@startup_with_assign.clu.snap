@@ -1,0 +1,47 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/startup_with_assign.clu
+---
+src: |
+  start_up = proc() returns (int)
+    foo: int := 4
+    return (1+foo)
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Identifier(
+          "foo",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          4,
+      ),
+      Return,
+      LParen,
+      IntegerLiteral(
+          1,
+      ),
+      Plus,
+      Identifier(
+          "foo",
+      ),
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]
