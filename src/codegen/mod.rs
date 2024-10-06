@@ -81,3 +81,41 @@ where
         context: &CodeGenContext<'ctx>,
     ) -> Result<AnyValueEnum<'ir>, error::CodeGenError>;
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::codegen::CodeGen;
+    use crate::lex::token::lex_src_or_die;
+    use crate::lex::TokenStream;
+    use crate::parser::parse_module;
+    use crate::{assert_pretty_snapshot, codegen};
+
+    use serde::Serialize;
+
+    #[allow(dead_code)]
+    #[derive(Debug, Serialize)]
+    struct TestData {
+        pub src: String,
+        pub ir: String,
+    }
+
+    #[test]
+    fn test_codegen() {
+        insta::glob!("test_inputs/*.clu", |path| {
+            let src_txt = std::fs::read_to_string(path).unwrap();
+            let tokens = lex_src_or_die(&src_txt);
+            println!("Tokens are {:?}", &tokens);
+
+            let mut token_stream = TokenStream::new(tokens);
+            let module = parse_module(&mut token_stream);
+            let llvm_ctx = inkwell::context::Context::create();
+            let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
+            _ = module.unwrap().codegen(&codegen_ctx);
+            let r = TestData {
+                src: src_txt.to_owned(),
+                ir: codegen_ctx.get_ir(),
+            };
+            assert_pretty_snapshot!(r);
+        })
+    }
+}
