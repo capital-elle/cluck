@@ -1,0 +1,103 @@
+use crate::parser::ast;
+
+use super::error::SemanticError;
+use super::sem_tree::{Decl, Module, Procedure, Statement, TopLevelItem};
+
+pub struct Analyzer {}
+
+impl Analyzer {
+    pub fn new() -> Self {
+        Analyzer {}
+    }
+
+    pub fn analyze(&self, ast: &ast::Module) -> Result<Module, SemanticError> {
+        self.process_module(ast)
+    }
+    fn process_module(&self, ast: &ast::Module) -> Result<Module, SemanticError> {
+        Ok(Module {
+            component: self.process_top_level(&ast.component)?,
+        })
+    }
+
+    fn process_top_level(&self, ast: &ast::TopLevelItem) -> Result<TopLevelItem, SemanticError> {
+        match ast {
+            ast::TopLevelItem::Procedure(p) => {
+                Ok(TopLevelItem::Procedure(self.process_procedure(p)?))
+            }
+        }
+    }
+
+    fn process_procedure(&self, ast: &ast::Procedure) -> Result<Procedure, SemanticError> {
+        let mut args = vec![];
+        for a in &ast.arg_list {
+            args.push(self.process_declaration(a)?);
+        }
+
+        let mut rets = vec![];
+        for r in &ast.returns {
+            rets.push(self.process_typespec(r)?);
+        }
+        Ok(Procedure {
+            name: ast.name.clone(),
+            arg_list: args,
+            returns: rets,
+            body: self.process_routine_body(&ast.body)?,
+        })
+    }
+
+    fn process_routine_body(
+        &self,
+        ast: &ast::RoutineBody,
+    ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
+        let mut statements = vec![];
+        for s in &ast.statements {
+            statements.push(self.process_statement(s)?);
+        }
+        Ok(super::sem_tree::RoutineBody { statements })
+    }
+
+    fn process_statement(
+        &self,
+        ast: &ast::Statement,
+    ) -> Result<super::sem_tree::Statement, SemanticError> {
+        match ast {
+            ast::Statement::Return(exprs) => {
+                let mut expressions = vec![];
+                for e in exprs {
+                    expressions.push(self.process_expression(e)?);
+                }
+                Ok(Statement::Return(expressions))
+            }
+            ast::Statement::InitializeVariable { name, typ, exp } => {
+                Ok(Statement::InitializeVariable {
+                    name: name.clone(),
+                    typ: self.process_typespec(typ)?,
+                    exp: self.process_expression(exp)?,
+                })
+            }
+        }
+    }
+
+    fn process_expression(
+        &self,
+        ast: &ast::Expression,
+    ) -> Result<super::sem_tree::TypedExpression, SemanticError> {
+        todo!()
+    }
+
+    fn process_typespec(
+        &self,
+        ast: &ast::TypeSpec,
+    ) -> Result<super::sem_tree::TypeSpec, SemanticError> {
+        match ast {
+            ast::TypeSpec::Int => Ok(super::sem_tree::TypeSpec::Int),
+            _ => todo!(),
+        }
+    }
+    fn process_declaration(&self, ast: &ast::Decl) -> Result<Decl, SemanticError> {
+        Ok(Decl {
+            names: ast.names.clone(),
+            typ: self.process_typespec(&ast.typ)?,
+        })
+    }
+}

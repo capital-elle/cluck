@@ -59,7 +59,7 @@ fn process_identifier(
             let type_spec = parse_typespec(ts)?;
             ts.expect_next(&Token::Assign).map_err(map_ts_error)?;
             let expression = parse_expression(ts, 0)?;
-            Ok(Some(ast::Statement::InitialzeVariable {
+            Ok(Some(ast::Statement::InitializeVariable {
                 name: name,
                 typ: type_spec,
                 exp: expression,

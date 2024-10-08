@@ -1,0 +1,110 @@
+use crate::parser::ast;
+
+/// This is mostly a copy of the abstract syntax tree (AST) from the parser module, but includes
+/// extra information that is needed for code generation related to the semantic nature of the
+/// code.  This can't be computed during parsing because it requires a full understanding of the
+/// tree.
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// A module is the top level structure of a CLU program.  It contains the various top-level
+/// definitions that can be found in a CLU program, along with equates.
+pub struct Module {
+    pub component: TopLevelItem,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// A top-level item is a definition that can be found at the top level of a CLU program.
+/// This includes procedures, clusters, and iterators.
+pub enum TopLevelItem {
+    Procedure(Procedure),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// This represents a Procedure definition.  It has a name, and an option argument list and returns
+/// list, along with its body.  This does not yet model type parameters or exceptions.
+pub struct Procedure {
+    pub name: String,
+    pub arg_list: Vec<Decl>,
+    pub returns: Vec<TypeSpec>,
+    pub body: RoutineBody,
+}
+
+/// A Decl is variable declaration phrase.  In CLU this may include 1 or more identifiers that map
+/// to a single type.
+/// Example:  first, last: string
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Decl {
+    pub names: Vec<String>,
+    pub typ: TypeSpec,
+}
+
+/// The routine body is the body of a procedure or iterator.  For now, we only implement
+/// statements, and do not yet include equates or own variables.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoutineBody {
+    pub statements: Vec<Statement>,
+}
+
+/// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
+/// CLU's built-in types, or a user defined one (i.e. a cluster)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypeSpec {
+    Null,
+    Bool,
+    Int,
+}
+
+/// The statement is a core building block of the language.  The types of statements will be built
+/// up as the compiler is built
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Statement {
+    Return(Vec<TypedExpression>),
+    InitializeVariable {
+        name: String,
+        typ: TypeSpec,
+        exp: TypedExpression,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+/// The unary operator is an operator that takes a single operand.  In CLU, this is the negation or not operator.
+pub enum UnaryOp {
+    Negate,
+    Not,
+}
+
+/// Typed expressions are expressions that have a type associated with them.  This is extra information that is
+/// computed during the semantic analysis phase.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedExpression {
+    pub typ: TypeSpec,
+    pub exp: Expression,
+}
+
+/// Expressions are items that give a value at the end.  These are operations, or stand-alone
+/// primaries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Expression {
+    Primary(Primary),
+    UnaryExp {
+        op: UnaryOp,
+        exp: Box<Expression>,
+    },
+    BinaryExp {
+        op: ast::BinaryOp,
+        left: Box<Expression>,
+        right: Box<Expression>,
+    },
+}
+
+/// Primaries, as defined in the spec, are the building-block expressions that have value on their
+/// own. Examples of a primary is a literal, invocations, constructors, etc.  they are not
+/// syntheses of multiple expressions,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Primary {
+    Nil,
+    True,
+    False,
+    IntLiteral(i64),
+    Identifier(String),
+}

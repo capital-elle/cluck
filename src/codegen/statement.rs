@@ -26,7 +26,7 @@ where
                     )))?;
                 Ok(ret_val)
             }
-            ast::Statement::InitialzeVariable { name, typ, exp } => {
+            ast::Statement::InitializeVariable { name, typ, exp } => {
                 // start by allocating the variable
                 let var = context
                     .builder

@@ -8,4 +8,4 @@ src: |
     foo: int := 42
     return (foo * 2)
   end start_up
-res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int], body: RoutineBody { statements: [InitialzeVariable { name: "foo", typ: Int, exp: Primary(IntLiteral(42)) }, Return([BinaryExp { op: Mul, left: Primary(Identifier("foo")), right: Primary(IntLiteral(2)) }])] } }) }'
+res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int], body: RoutineBody { statements: [InitializeVariable { name: "foo", typ: Int, exp: Primary(IntLiteral(42)) }, Return([BinaryExp { op: Mul, left: Primary(Identifier("foo")), right: Primary(IntLiteral(2)) }])] } }) }'

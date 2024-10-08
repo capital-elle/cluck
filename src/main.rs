@@ -12,6 +12,7 @@ use std::process::exit;
 mod codegen;
 mod lex;
 mod parser;
+mod semantic;
 mod testing;
 
 #[derive(Parser, Debug)]
