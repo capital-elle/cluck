@@ -6,6 +6,6 @@ input_file: src/parser/test_inputs/good_inputs/startup_with_assignment.clu
 src: |
   start_up = proc() returns (int)
     foo: int := 42
-    return (1)
+    return (foo * 2)
   end start_up
-res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int], body: RoutineBody { statements: [InitialzeVariable { name: "foo", typ: Int, exp: Primary(IntLiteral(42)) }, Return([Primary(IntLiteral(1))])] } }) }'
+res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int], body: RoutineBody { statements: [InitialzeVariable { name: "foo", typ: Int, exp: Primary(IntLiteral(42)) }, Return([BinaryExp { op: Mul, left: Primary(Identifier("foo")), right: Primary(IntLiteral(2)) }])] } }) }'

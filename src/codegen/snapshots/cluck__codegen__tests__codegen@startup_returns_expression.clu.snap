@@ -1,7 +1,7 @@
 ---
 source: src/codegen/mod.rs
 expression: s
-input_file: src/codegen/test_inputs/startup_returns_expression.clu
+input_file: src/codegen/test_inputs/good/startup_returns_expression.clu
 ---
 src: |
   start_up = proc() returns (int)

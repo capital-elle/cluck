@@ -118,4 +118,5 @@ pub enum Primary {
     True,
     False,
     IntLiteral(i64),
+    Identifier(String),
 }

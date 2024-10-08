@@ -1,4 +1,4 @@
 start_up = proc() returns (int)
   foo: int := 42
-  return (1)
+  return (foo * 2)
 end start_up

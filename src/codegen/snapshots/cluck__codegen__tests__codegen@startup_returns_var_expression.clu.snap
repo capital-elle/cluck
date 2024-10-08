@@ -1,0 +1,24 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/startup_returns_var_expression.clu
+---
+src: |
+  start_up = proc() returns (int)
+    foo: int := 42
+    return (foo + foo * 2)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @start_up() {
+  entry:
+    %foo = alloca i64, align 8
+    store i64 42, ptr %foo, align 4
+    %foo1 = load i64, ptr %foo, align 4
+    %foo2 = load i64, ptr %foo, align 4
+    %mul = mul i64 %foo2, 2
+    %add = add i64 %foo1, %mul
+    ret i64 %add
+  }

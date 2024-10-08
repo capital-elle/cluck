@@ -42,6 +42,19 @@ where
                 .const_int(1, false)
                 .as_any_value_enum()),
             ast::Primary::False => Ok(context.context.bool_type().const_zero().as_any_value_enum()),
+            ast::Primary::Identifier(var_name) => {
+                let var_loc = context
+                    .get_symbol(var_name)
+                    .ok_or(CodeGenError::SymbolNotFoundInScope(var_name.to_string()))?;
+
+                let var_val = context
+                    .builder
+                    .build_load(context.context.i64_type(), var_loc, var_name)
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to build load instruction".to_owned(),
+                    )))?;
+                Ok(var_val.as_any_value_enum())
+            }
         }
     }
 }

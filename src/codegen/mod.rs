@@ -115,9 +115,6 @@ mod tests {
     use crate::parser::parse_module;
     use crate::{assert_pretty_snapshot, codegen};
 
-    use inkwell::types::BasicType;
-    use inkwell::values::AsValueRef;
-    use inkwell::AddressSpace;
     use serde::Serialize;
 
     #[allow(dead_code)]
@@ -127,9 +124,15 @@ mod tests {
         pub ir: String,
     }
 
+    #[allow(dead_code)]
+    #[derive(Debug, Serialize)]
+    struct TestError {
+        pub src: String,
+        pub error: String,
+    }
     #[test]
     fn test_codegen() {
-        insta::glob!("test_inputs/*.clu", |path| {
+        insta::glob!("test_inputs/good/*.clu", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let tokens = lex_src_or_die(&src_txt);
 
@@ -141,6 +144,25 @@ mod tests {
             let r = TestData {
                 src: src_txt.to_owned(),
                 ir: codegen_ctx.get_ir(),
+            };
+            assert_pretty_snapshot!(r);
+        })
+    }
+
+    #[test]
+    fn test_codegen_failures() {
+        insta::glob!("test_inputs/bad/*.clu", |path| {
+            let src_txt = std::fs::read_to_string(path).unwrap();
+            let tokens = lex_src_or_die(&src_txt);
+
+            let mut token_stream = TokenStream::new(tokens);
+            let module = parse_module(&mut token_stream);
+            let llvm_ctx = inkwell::context::Context::create();
+            let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
+            let res = module.unwrap().codegen(&codegen_ctx);
+            let r = TestError {
+                src: src_txt.to_owned(),
+                error: format!("{:?}", res.unwrap_err()),
             };
             assert_pretty_snapshot!(r);
         })

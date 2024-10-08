@@ -52,6 +52,10 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
             ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
             Ok(Some(exp))
         }
+        Token::Identifier(name) => {
+            let id = ast::Primary::Identifier(name);
+            Ok(Some(ast::Expression::Primary(id)))
+        }
         _ => Err(ParseError::UnhandledCase),
     }
 }
