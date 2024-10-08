@@ -4,7 +4,6 @@ use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
 use crate::parser::ast;
 
-use inkwell::types::AnyType;
 use inkwell::values::{AnyValue, AnyValueEnum};
 
 /// Code generation for routines and routine bodies.
@@ -33,6 +32,7 @@ where
                     .builder
                     .build_alloca(typ.to_basic_type(context), name)
                     .unwrap();
+                context.add_symbol(name, var)?;
 
                 // start by  emit the intialization code
                 let init_val = exp.codegen(context)?;

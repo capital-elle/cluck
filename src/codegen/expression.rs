@@ -1,5 +1,4 @@
 use super::error::CodeGenError;
-use super::inkwell_utils::EnumToBasic;
 use super::{CodeGen, CodeGenContext};
 use crate::parser::ast;
 

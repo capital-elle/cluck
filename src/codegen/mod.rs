@@ -1,8 +1,12 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use error::CodeGenError;
 /// Codegen contains the structure and logic for generating LLVM IR from the AST.
 use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;
-use inkwell::values::AnyValueEnum;
+use inkwell::values::{AnyValueEnum, PointerValue};
 
 mod error;
 mod expression;
@@ -18,22 +22,43 @@ pub struct CodeGenContext<'ctx> {
     pub context: &'ctx Context,
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
+    pub symbols: RefCell<HashMap<String, PointerValue<'ctx>>>,
 }
 
 impl<'ctx> CodeGenContext<'ctx> {
     pub fn new(context: &'ctx Context) -> Self {
         let builder = context.create_builder();
         let module = context.create_module("clu_module");
-
+        let symbols = HashMap::new();
         Self {
             context,
             builder,
             module,
+            symbols: RefCell::new(symbols),
         }
     }
 
     pub fn get_ir(&self) -> String {
         self.module.print_to_string().to_string()
+    }
+
+    /// Reset the scope by clearing out the symbol map.  Since CLU doesn't allow variable redeclaration
+    /// each proc has it's own scope that can be cleared out after the proc is done.
+    /// This will need to be revisited for equates and own variables (especially at the cluser level)
+    pub fn reset_scope(&self) {
+        self.symbols.borrow_mut().clear();
+    }
+
+    pub fn add_symbol(&self, name: &str, ptr: PointerValue<'ctx>) -> Result<(), CodeGenError> {
+        if self.symbols.borrow().contains_key(name) {
+            return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
+        }
+        self.symbols.borrow_mut().insert(name.to_owned(), ptr);
+        Ok(())
+    }
+
+    pub fn get_symbol(&self, name: &str) -> Option<PointerValue<'ctx>> {
+        self.symbols.borrow().get(name).cloned()
     }
 
     pub fn make_top_level(&self, has_return: bool) {
@@ -90,6 +115,9 @@ mod tests {
     use crate::parser::parse_module;
     use crate::{assert_pretty_snapshot, codegen};
 
+    use inkwell::types::BasicType;
+    use inkwell::values::AsValueRef;
+    use inkwell::AddressSpace;
     use serde::Serialize;
 
     #[allow(dead_code)]

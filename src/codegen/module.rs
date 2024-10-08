@@ -4,7 +4,7 @@ use inkwell::values::{AnyValue, AnyValueEnum};
 
 use super::error::CodeGenError;
 use super::typespec::LLVMTypes;
-use super::{typespec, CodeGen, CodeGenContext};
+use super::{CodeGen, CodeGenContext};
 use crate::parser::ast;
 
 /// Codegeneration for a CLU module.   This includes the "module element" itself, but
@@ -34,16 +34,10 @@ where
 
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
-
+        // create a new scope for the function
+        context.reset_scope();
         self.body.codegen(context)?;
-        /*  temporary return 0``
-                context
-                    .builder
-                    .build_return(Some(&context.context.i32_type().const_int(0, false)))
-                    .or(Err(CodeGenError::BuildFailed(
-                        "Building return statement failed.".to_owned(),
-                    )))?;
-        */
+
         if !fn_val.verify(true) {
             return Err(CodeGenError::VerificationFailed);
         }
