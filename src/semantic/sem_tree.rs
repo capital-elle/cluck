@@ -66,13 +66,6 @@ pub enum Statement {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-/// The unary operator is an operator that takes a single operand.  In CLU, this is the negation or not operator.
-pub enum UnaryOp {
-    Negate,
-    Not,
-}
-
 /// Typed expressions are expressions that have a type associated with them.  This is extra information that is
 /// computed during the semantic analysis phase.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,13 +80,13 @@ pub struct TypedExpression {
 pub enum Expression {
     Primary(Primary),
     UnaryExp {
-        op: UnaryOp,
-        exp: Box<Expression>,
+        op: ast::UnaryOp,
+        exp: Box<TypedExpression>,
     },
     BinaryExp {
         op: ast::BinaryOp,
-        left: Box<Expression>,
-        right: Box<Expression>,
+        left: Box<TypedExpression>,
+        right: Box<TypedExpression>,
     },
 }
 

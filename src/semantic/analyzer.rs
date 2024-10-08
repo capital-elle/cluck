@@ -1,7 +1,9 @@
 use crate::parser::ast;
 
 use super::error::SemanticError;
-use super::sem_tree::{Decl, Module, Procedure, Statement, TopLevelItem};
+use super::sem_tree::{
+    Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypedExpression,
+};
 
 pub struct Analyzer {}
 
@@ -82,7 +84,31 @@ impl Analyzer {
         &self,
         ast: &ast::Expression,
     ) -> Result<super::sem_tree::TypedExpression, SemanticError> {
-        todo!()
+        let exp = match ast {
+            ast::Expression::UnaryExp { op, exp } => Expression::UnaryExp {
+                op: op.clone(),
+                exp: Box::new(self.process_expression(exp)?),
+            },
+            ast::Expression::BinaryExp { op, left, right } => Expression::BinaryExp {
+                op: op.clone(),
+                left: Box::new(self.process_expression(left)?),
+                right: Box::new(self.process_expression(right)?),
+            },
+            ast::Expression::Primary(p) => match p {
+                ast::Primary::IntLiteral(i) => {
+                    Expression::Primary(super::sem_tree::Primary::IntLiteral(i.clone()))
+                }
+                ast::Primary::Identifier(name) => {
+                    Expression::Primary(super::sem_tree::Primary::Identifier(name.clone()))
+                }
+                _ => todo!(),
+            },
+        };
+
+        Ok(TypedExpression {
+            typ: super::sem_tree::TypeSpec::Int,
+            exp: exp,
+        })
     }
 
     fn process_typespec(
