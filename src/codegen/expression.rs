@@ -1,33 +1,36 @@
 use super::error::CodeGenError;
 use super::{CodeGen, CodeGenContext};
 use crate::parser::ast;
+use crate::semantic::sem_tree;
 
 use inkwell::values::{AnyValue, AnyValueEnum};
 
 /// Code generation for routines and routine bodies.
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for ast::Expression
+impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::TypedExpression
 where
     'ctx: 'ir,
 {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
-        match self {
-            ast::Expression::Primary(p) => p.codegen(context),
-            ast::Expression::UnaryExp { op, exp } => codegen_unary_op(op, exp, context),
-            ast::Expression::BinaryExp { op, left, right } => {
-                codegen_binary_op(op, left, right, context)
+        let inner = &self.exp;
+        match inner {
+            sem_tree::Expression::Primary(p) => p.codegen(context),
+            sem_tree::Expression::UnaryExp { op, exp } => codegen_unary_op(&op, &exp, context),
+            sem_tree::Expression::BinaryExp { op, left, right } => {
+                codegen_binary_op(&op, &left, &right, context)
             }
+            sem_tree::Expression::Cast { typ, exp } => todo!(),
         }
     }
 }
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for ast::Primary
+impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Primary
 where
     'ctx: 'ir,
 {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
         match self {
-            ast::Primary::IntLiteral(i) => {
+            sem_tree::Primary::IntLiteral(i) => {
                 let v = context
                     .context
                     .i64_type()
@@ -35,14 +38,18 @@ where
                     .as_any_value_enum();
                 Ok(v.as_any_value_enum())
             }
-            ast::Primary::Nil => Ok(context.context.bool_type().const_zero().as_any_value_enum()),
-            ast::Primary::True => Ok(context
+            sem_tree::Primary::Nil => {
+                Ok(context.context.bool_type().const_zero().as_any_value_enum())
+            }
+            sem_tree::Primary::True => Ok(context
                 .context
                 .bool_type()
                 .const_int(1, false)
                 .as_any_value_enum()),
-            ast::Primary::False => Ok(context.context.bool_type().const_zero().as_any_value_enum()),
-            ast::Primary::Identifier(var_name) => {
+            sem_tree::Primary::False => {
+                Ok(context.context.bool_type().const_zero().as_any_value_enum())
+            }
+            sem_tree::Primary::Identifier(var_name) => {
                 let var_loc = context
                     .get_symbol(var_name)
                     .ok_or(CodeGenError::SymbolNotFoundInScope(var_name.to_string()))?;
@@ -61,7 +68,7 @@ where
 
 fn codegen_unary_op<'ctx, 'ir>(
     op: &ast::UnaryOp,
-    exp: &ast::Expression,
+    exp: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ir>, CodeGenError>
 where
@@ -85,8 +92,8 @@ where
 
 fn codegen_binary_op<'ctx, 'ir>(
     op: &ast::BinaryOp,
-    lhs: &ast::Expression,
-    rhs: &ast::Expression,
+    lhs: &sem_tree::TypedExpression,
+    rhs: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ir>, CodeGenError>
 where

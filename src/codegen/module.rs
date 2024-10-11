@@ -5,24 +5,24 @@ use inkwell::values::{AnyValue, AnyValueEnum};
 use super::error::CodeGenError;
 use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
-use crate::parser::ast;
+use crate::semantic::sem_tree;
 
 /// Codegeneration for a CLU module.   This includes the "module element" itself, but
 /// also the other top level items that are defined at the module level (i.e. procs, iters, and
 /// clusters)
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for ast::Module
+impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Module
 where
     'ctx: 'ir,
 {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
         match &self.component {
-            ast::TopLevelItem::Procedure(p) => p.codegen(context),
+            sem_tree::TopLevelItem::Procedure(p) => p.codegen(context),
         }
     }
 }
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for ast::Procedure
+impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Procedure
 where
     'ctx: 'ir,
 {
@@ -47,7 +47,7 @@ where
 }
 
 fn create_proto_fn_val<'ctx>(
-    proc: &ast::Procedure,
+    proc: &sem_tree::Procedure,
     context: &CodeGenContext<'ctx>,
 ) -> inkwell::values::FunctionValue<'ctx> {
     let mut llvm_args = vec![];

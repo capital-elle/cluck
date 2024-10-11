@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::parser::ast;
 
 /// This is mostly a copy of the abstract syntax tree (AST) from the parser module, but includes
@@ -54,6 +56,13 @@ pub enum TypeSpec {
     Int,
 }
 
+impl fmt::Display for TypeSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let str = format!("{:?}", self);
+        f.write_str(&str)
+    }
+}
+
 /// The statement is a core building block of the language.  The types of statements will be built
 /// up as the compiler is built
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +96,10 @@ pub enum Expression {
         op: ast::BinaryOp,
         left: Box<TypedExpression>,
         right: Box<TypedExpression>,
+    },
+    Cast {
+        typ: TypeSpec,
+        exp: Box<TypedExpression>,
     },
 }
 

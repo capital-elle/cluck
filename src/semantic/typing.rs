@@ -1,0 +1,31 @@
+use super::{
+    error::SemanticError,
+    sem_tree::{Expression, TypeSpec, TypedExpression},
+};
+/// Rules for handling CLUE types.
+
+pub fn can_cast(from: &TypeSpec, to: &TypeSpec) -> bool {
+    match (from, to) {
+        _ => false,
+    }
+}
+
+/// Create a cast expression from an expression to a type.
+pub fn cast_expression(
+    exp: &TypedExpression,
+    to: &TypeSpec,
+) -> Result<TypedExpression, SemanticError> {
+    if !can_cast(&exp.typ, to) {
+        return Err(SemanticError::TypeMismatch(
+            format!("{:?}", exp.typ),
+            format!("{:?}", to),
+        ));
+    }
+    Ok(TypedExpression {
+        typ: to.clone(),
+        exp: Expression::Cast {
+            typ: to.clone(),
+            exp: Box::new(exp.clone()),
+        },
+    })
+}

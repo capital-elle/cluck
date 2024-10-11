@@ -121,10 +121,13 @@ fn main() {
 
     let machine_target = setup_target();
     for m in &modules {
+        let sem_tree = semantic::analyzer::Analyzer::new()
+            .analyze(&m.1)
+            .expect("Failed to analyze");
         println!("Module: {:?}", m);
         let llvm_ctx = inkwell::context::Context::create();
         let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
-        m.1.codegen(&codegen_ctx).expect("msg");
+        sem_tree.codegen(&codegen_ctx).expect("msg");
 
         if is_start_up(&m.1) {
             codegen_ctx.make_top_level(true);

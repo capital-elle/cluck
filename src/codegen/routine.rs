@@ -1,12 +1,12 @@
 use super::error::CodeGenError;
 use super::{CodeGen, CodeGenContext};
-use crate::parser::ast;
+use crate::semantic::sem_tree;
 
 use inkwell::values::AnyValueEnum;
 
 /// Code generation for routines and routine bodies.
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for ast::RoutineBody
+impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::RoutineBody
 where
     'ctx: 'ir,
 {

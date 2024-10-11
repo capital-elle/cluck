@@ -1,6 +1,6 @@
 use inkwell::types::{BasicMetadataTypeEnum, BasicTypeEnum};
 
-use crate::parser::ast::{self, TypeSpec};
+use crate::semantic::sem_tree::{self, TypeSpec};
 
 use super::CodeGenContext;
 
@@ -9,7 +9,7 @@ pub trait LLVMTypes {
     fn to_basic_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicTypeEnum<'ctx>;
 }
 
-impl LLVMTypes for ast::TypeSpec {
+impl LLVMTypes for sem_tree::TypeSpec {
     fn to_llvm_md_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicMetadataTypeEnum<'ctx> {
         self.to_basic_type(context).into()
     }

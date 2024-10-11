@@ -2,20 +2,20 @@ use super::error::CodeGenError;
 use super::inkwell_utils::EnumToBasic;
 use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
-use crate::parser::ast;
+use crate::semantic::sem_tree;
 
 use inkwell::values::{AnyValue, AnyValueEnum};
 
 /// Code generation for routines and routine bodies.
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for ast::Statement
+impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Statement
 where
     'ctx: 'ir,
 {
     #[allow(unreachable_patterns)]
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
         match self {
-            ast::Statement::Return(expr) => {
+            sem_tree::Statement::Return(expr) => {
                 let ret_val = expr[0].codegen(context)?;
                 let basic_val = ret_val.to_basic_value()?;
                 context
@@ -26,7 +26,7 @@ where
                     )))?;
                 Ok(ret_val)
             }
-            ast::Statement::InitializeVariable { name, typ, exp } => {
+            sem_tree::Statement::InitializeVariable { name, typ, exp } => {
                 // start by allocating the variable
                 let var = context
                     .builder

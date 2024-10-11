@@ -113,7 +113,7 @@ mod tests {
     use crate::lex::token::lex_src_or_die;
     use crate::lex::TokenStream;
     use crate::parser::parse_module;
-    use crate::{assert_pretty_snapshot, codegen};
+    use crate::{assert_pretty_snapshot, codegen, semantic};
 
     use serde::Serialize;
 
@@ -137,7 +137,8 @@ mod tests {
             let tokens = lex_src_or_die(&src_txt);
 
             let mut token_stream = TokenStream::new(tokens);
-            let module = parse_module(&mut token_stream);
+            let ast_module = parse_module(&mut token_stream);
+            let module = semantic::analyzer::Analyzer::new().analyze(&ast_module.unwrap());
             let llvm_ctx = inkwell::context::Context::create();
             let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
             _ = module.unwrap().codegen(&codegen_ctx);
@@ -156,7 +157,9 @@ mod tests {
             let tokens = lex_src_or_die(&src_txt);
 
             let mut token_stream = TokenStream::new(tokens);
-            let module = parse_module(&mut token_stream);
+            let ast_module = parse_module(&mut token_stream);
+            let module = semantic::analyzer::Analyzer::new().analyze(&ast_module.unwrap());
+
             let llvm_ctx = inkwell::context::Context::create();
             let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
             let res = module.unwrap().codegen(&codegen_ctx);

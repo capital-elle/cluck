@@ -4,6 +4,7 @@ use super::error::SemanticError;
 use super::sem_tree::{
     Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypedExpression,
 };
+use super::typing::{self, can_cast};
 
 pub struct Analyzer {}
 
@@ -104,10 +105,45 @@ impl Analyzer {
                 _ => todo!(),
             },
         };
+        let te = self.add_type_to_expression(&exp)?;
+        Ok(te)
+    }
 
+    fn add_type_to_expression(&self, exp: &Expression) -> Result<TypedExpression, SemanticError> {
+        let typ = match exp {
+            Expression::Primary(p) => match p {
+                super::sem_tree::Primary::IntLiteral(_) => super::sem_tree::TypeSpec::Int,
+                super::sem_tree::Primary::Identifier(_) => super::sem_tree::TypeSpec::Int,
+                _ => todo!(),
+            },
+            Expression::UnaryExp { op, exp } => exp.typ.clone(),
+            Expression::BinaryExp { op, left, right } => {
+                // This is messy, but handle the implicit casting here
+                if left.typ != right.typ {
+                    if !can_cast(&right.typ, &left.typ) {
+                        return Err(SemanticError::TypeMismatch(
+                            format!("{:?}", left.typ),
+                            format!("{:?}", right.typ),
+                        ));
+                    }
+                    let new_right = typing::cast_expression(right, &left.typ)?;
+                    let new_binary = Expression::BinaryExp {
+                        op: op.clone(),
+                        left: left.clone(),
+                        right: Box::new(new_right),
+                    };
+                    return Ok(TypedExpression {
+                        typ: left.typ.clone(),
+                        exp: new_binary,
+                    });
+                }
+                left.typ.clone()
+            }
+            Expression::Cast { typ, .. } => typ.clone(),
+        };
         Ok(TypedExpression {
-            typ: super::sem_tree::TypeSpec::Int,
-            exp: exp,
+            typ,
+            exp: exp.clone(),
         })
     }
 
