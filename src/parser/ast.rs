@@ -62,6 +62,11 @@ pub enum Statement {
         typ: TypeSpec,
         exp: Expression,
     },
+    If {
+        condition: Expression,
+        then: Body,
+        else_: Option<Body>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,6 +103,11 @@ impl BinaryOp {
             _ => None,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Body {
+    pub statements: Vec<Statement>,
 }
 
 /// Expressions are items that give a value at the end.  These are operations, or stand-alone

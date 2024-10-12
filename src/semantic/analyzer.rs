@@ -108,6 +108,11 @@ impl Analyzer {
                     exp: self.process_expression(exp)?,
                 })
             }
+            ast::Statement::If {
+                condition,
+                then,
+                else_,
+            } => todo!(),
         }
     }
 

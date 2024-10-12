@@ -1,0 +1,106 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/conditional.clu
+---
+src: "start_up = proc()\n  foo: int := 9\n\n  if foo > 10 then\n    return (1)\n  elseif foo > 5 then\n    return (2)\n  else \n    return (0)\n  end\nend start_up\n"
+res: |-
+  Module {
+      component: Procedure(
+          Procedure {
+              name: "start_up",
+              arg_list: [],
+              returns: [],
+              body: RoutineBody {
+                  statements: [
+                      InitializeVariable {
+                          name: "foo",
+                          typ: Int,
+                          exp: Primary(
+                              IntLiteral(
+                                  9,
+                              ),
+                          ),
+                      },
+                      If {
+                          condition: BinaryExp {
+                              op: GreaterThan,
+                              left: Primary(
+                                  Identifier(
+                                      "foo",
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      10,
+                                  ),
+                              ),
+                          },
+                          then: Body {
+                              statements: [
+                                  Return(
+                                      [
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ],
+                          },
+                          else_: Some(
+                              Body {
+                                  statements: [
+                                      If {
+                                          condition: BinaryExp {
+                                              op: GreaterThan,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "foo",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  IntLiteral(
+                                                      5,
+                                                  ),
+                                              ),
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Return(
+                                                      [
+                                                          Primary(
+                                                              IntLiteral(
+                                                                  2,
+                                                              ),
+                                                          ),
+                                                      ],
+                                                  ),
+                                              ],
+                                          },
+                                          else_: Some(
+                                              Body {
+                                                  statements: [
+                                                      Return(
+                                                          [
+                                                              Primary(
+                                                                  IntLiteral(
+                                                                      0,
+                                                                  ),
+                                                              ),
+                                                          ],
+                                                      ),
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              },
+                          ),
+                      },
+                  ],
+              },
+          },
+      ),
+  }

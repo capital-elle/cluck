@@ -37,10 +37,58 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
             ts.skip_semi();
             Ok(id_expr)
         }
+        Token::If => {
+            ts.next();
+            let condition = parse_expression(ts, 0)?;
+            ts.expect_next(&Token::Then).map_err(map_ts_error)?;
+            let then_body = super::body::parse_body(ts)?;
+            let mut else_body = None;
+            let mut elseif_branches = vec![];
+            while ts.is_next(&Token::ElseIf) {
+                ts.next();
+                let condition = parse_expression(ts, 0)?;
+                ts.expect_next(&Token::Then).map_err(map_ts_error)?;
+                let body = super::body::parse_body(ts)?;
+                elseif_branches.push((condition, body));
+            }
+            if ts.is_next(&Token::Else) {
+                ts.next();
+                else_body = Some(super::body::parse_body(ts)?);
+            }
+            let if_stmt = build_if_statement(condition, then_body, elseif_branches, else_body)?;
+            ts.expect_next(&Token::End).map_err(map_ts_error)?;
+            ts.skip_semi();
+            Ok(Some(if_stmt))
+        }
         _ => {
             return Ok(None);
         }
     }
+}
+
+fn build_if_statement(
+    condition: ast::Expression,
+    then_body: ast::Body,
+    elseif_branches: Vec<(ast::Expression, ast::Body)>,
+    else_body: Option<ast::Body>,
+) -> Result<ast::Statement, ParseError> {
+    // we need to build the if statement in reverse order, so we will start with the else branch
+    let mut else_stmt = else_body;
+    for (elseif_condition, elseif_body) in elseif_branches.into_iter().rev() {
+        let if_stmt = ast::Statement::If {
+            condition: elseif_condition,
+            then: elseif_body,
+            else_: else_stmt,
+        };
+        else_stmt = Some(ast::Body {
+            statements: vec![if_stmt],
+        });
+    }
+    Ok(ast::Statement::If {
+        condition: condition,
+        then: then_body,
+        else_: else_stmt,
+    })
 }
 
 fn process_identifier(
