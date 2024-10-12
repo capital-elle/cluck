@@ -8,4 +8,4 @@ src: |
     foo: int := 42
     return (bar)
   end start_up
-error: SymbolNotFoundInScope("bar")
+error: UndefinedSymbol("bar")

@@ -9,4 +9,4 @@ src: |
     foo: int := 9
     return (foo)
   end start_up
-error: SymbolAlreadyDefined("foo")
+error: DuplicateSymbol("foo")

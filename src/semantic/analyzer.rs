@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::parser::ast;
 
 use super::error::SemanticError;
@@ -6,23 +8,42 @@ use super::sem_tree::{
 };
 use super::typing::{self, can_cast};
 
-pub struct Analyzer {}
+pub struct Analyzer {
+    local_scope: HashMap<String, super::sem_tree::TypeSpec>,
+}
 
 impl Analyzer {
     pub fn new() -> Self {
-        Analyzer {}
+        Analyzer {
+            local_scope: HashMap::new(),
+        }
     }
 
-    pub fn analyze(&self, ast: &ast::Module) -> Result<Module, SemanticError> {
+    pub fn reset_local_scope(&mut self) {
+        self.local_scope.clear();
+    }
+
+    pub fn add_to_local_scope(&mut self, name: String, typ: super::sem_tree::TypeSpec) {
+        self.local_scope.insert(name, typ);
+    }
+
+    pub fn in_scope(&self, name: &str) -> bool {
+        self.local_scope.contains_key(name)
+    }
+
+    pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         self.process_module(ast)
     }
-    fn process_module(&self, ast: &ast::Module) -> Result<Module, SemanticError> {
+    fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         Ok(Module {
             component: self.process_top_level(&ast.component)?,
         })
     }
 
-    fn process_top_level(&self, ast: &ast::TopLevelItem) -> Result<TopLevelItem, SemanticError> {
+    fn process_top_level(
+        &mut self,
+        ast: &ast::TopLevelItem,
+    ) -> Result<TopLevelItem, SemanticError> {
         match ast {
             ast::TopLevelItem::Procedure(p) => {
                 Ok(TopLevelItem::Procedure(self.process_procedure(p)?))
@@ -30,7 +51,7 @@ impl Analyzer {
         }
     }
 
-    fn process_procedure(&self, ast: &ast::Procedure) -> Result<Procedure, SemanticError> {
+    fn process_procedure(&mut self, ast: &ast::Procedure) -> Result<Procedure, SemanticError> {
         let mut args = vec![];
         for a in &ast.arg_list {
             args.push(self.process_declaration(a)?);
@@ -49,7 +70,7 @@ impl Analyzer {
     }
 
     fn process_routine_body(
-        &self,
+        &mut self,
         ast: &ast::RoutineBody,
     ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
         let mut statements = vec![];
@@ -60,7 +81,7 @@ impl Analyzer {
     }
 
     fn process_statement(
-        &self,
+        &mut self,
         ast: &ast::Statement,
     ) -> Result<super::sem_tree::Statement, SemanticError> {
         match ast {
@@ -72,6 +93,10 @@ impl Analyzer {
                 Ok(Statement::Return(expressions))
             }
             ast::Statement::InitializeVariable { name, typ, exp } => {
+                if self.in_scope(name) {
+                    return Err(SemanticError::DuplicateSymbol(name.clone()));
+                }
+                self.add_to_local_scope(name.clone(), self.process_typespec(typ)?);
                 Ok(Statement::InitializeVariable {
                     name: name.clone(),
                     typ: self.process_typespec(typ)?,
@@ -100,6 +125,9 @@ impl Analyzer {
                     Expression::Primary(super::sem_tree::Primary::IntLiteral(i.clone()))
                 }
                 ast::Primary::Identifier(name) => {
+                    if !self.in_scope(name) {
+                        return Err(SemanticError::UndefinedSymbol(name.clone()));
+                    }
                     Expression::Primary(super::sem_tree::Primary::Identifier(name.clone()))
                 }
                 _ => todo!(),
