@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/comparisons.clu
+---
+src: |
+  start_up = proc() returns (int)
+    return ((3 > 2) = (9 < 19))
+  end start_up
+res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int], body: RoutineBody { statements: [Return([BinaryExp { op: Equals, left: BinaryExp { op: GreaterThan, left: Primary(IntLiteral(3)), right: Primary(IntLiteral(2)) }, right: BinaryExp { op: LessThan, left: Primary(IntLiteral(9)), right: Primary(IntLiteral(19)) } }])] } }) }'

@@ -45,6 +45,10 @@ pub enum Token {
 
     #[token("=")]
     Equals,
+    #[token("<")]
+    LessThan,
+    #[token(">")]
+    GreaterThan,
 
     // Operators
     #[token("**")]
@@ -112,6 +116,8 @@ impl Token {
             Token::Minus => "-".to_owned(),
             Token::Not => "~".to_owned(),
             Token::Assign => ":=".to_owned(),
+            Token::LessThan => "<".to_owned(),
+            Token::GreaterThan => ">".to_owned(),
         }
     }
 
@@ -120,6 +126,7 @@ impl Token {
             Token::Power => 60,
             Token::Mul | Token::Div | Token::Remainder => 50,
             Token::Plus | Token::Minus => 40,
+            Token::Equals | Token::GreaterThan | Token::LessThan => 30,
             _ => 0,
         }
     }
@@ -131,7 +138,10 @@ impl Token {
             | Token::Div
             | Token::Remainder
             | Token::Plus
-            | Token::Minus => true,
+            | Token::Minus
+            | Token::Equals
+            | Token::LessThan
+            | Token::GreaterThan => true,
             _ => false,
         }
     }

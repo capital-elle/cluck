@@ -78,6 +78,9 @@ pub enum BinaryOp {
     Div,
     Remainder,
     Pow,
+    Equals,
+    LessThan,
+    GreaterThan,
 }
 
 impl BinaryOp {
@@ -88,6 +91,9 @@ impl BinaryOp {
             Token::Mul => Some(BinaryOp::Mul),
             Token::Div => Some(BinaryOp::Div),
             Token::Remainder => Some(BinaryOp::Remainder),
+            Token::Equals => Some(BinaryOp::Equals),
+            Token::LessThan => Some(BinaryOp::LessThan),
+            Token::GreaterThan => Some(BinaryOp::GreaterThan),
             _ => None,
         }
     }

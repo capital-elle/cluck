@@ -1,0 +1,5 @@
+start_up = proc() returns (bool)
+  foo: int := 3
+  bar: int := 9
+  return ((foo > 2) = (bar < 19))
+end start_up

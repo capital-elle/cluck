@@ -165,7 +165,6 @@ mod tests {
     fn test_codegen_failures() {
         insta::glob!("test_inputs/bad/*.clu", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
-            println!("Testing: {}", path.display());
             let tokens = lex_src_or_die(&src_txt);
 
             let mut token_stream = TokenStream::new(tokens);

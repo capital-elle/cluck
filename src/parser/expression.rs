@@ -13,7 +13,6 @@ pub fn parse_expression(
     let mut lhs = parse_primary(ts)?.ok_or(ParseError::ParseFailed(
         "Failed to get a primary when expected".to_owned(),
     ))?;
-
     let mut next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
     while next.is_bin_op() && next.precedence() >= min_precedence {
         let token = ts.next().ok_or(ParseError::UnexpectedEOF)?;
@@ -31,7 +30,7 @@ pub fn parse_expression(
 }
 
 fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseError> {
-    let next = ts.peek();
+    let next: Option<Token> = ts.peek();
     if next.is_none() {
         return Ok(None);
     }

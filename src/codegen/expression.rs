@@ -165,5 +165,32 @@ where
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Pow => todo!(),
+        ast::BinaryOp::Equals => {
+            let res = context
+                .builder
+                .build_int_compare(inkwell::IntPredicate::EQ, lhs_val, rhs_val, "equals")
+                .or(Err(CodeGenError::LLVMError(
+                    "Failed to generate equals statement in LLVM.".to_owned(),
+                )))?;
+            Ok(res.as_any_value_enum())
+        }
+        ast::BinaryOp::LessThan => {
+            let res = context
+                .builder
+                .build_int_compare(inkwell::IntPredicate::SLT, lhs_val, rhs_val, "less_than")
+                .or(Err(CodeGenError::LLVMError(
+                    "Failed to generate equals statement in LLVM.".to_owned(),
+                )))?;
+            Ok(res.as_any_value_enum())
+        }
+        ast::BinaryOp::GreaterThan => {
+            let res = context
+                .builder
+                .build_int_compare(inkwell::IntPredicate::SGT, lhs_val, rhs_val, "greater_than")
+                .or(Err(CodeGenError::LLVMError(
+                    "Failed to generate equals statement in LLVM.".to_owned(),
+                )))?;
+            Ok(res.as_any_value_enum())
+        }
     }
 }
