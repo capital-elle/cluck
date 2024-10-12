@@ -160,22 +160,34 @@ impl Analyzer {
             Expression::BinaryExp { op, left, right } => {
                 // This is messy, but handle the implicit casting here
                 if left.typ != right.typ {
-                    if !can_cast(&right.typ, &left.typ) {
+                    if can_cast(&right.typ, &left.typ) {
+                        let new_right = typing::cast_expression(right, &left.typ)?;
+                        let new_binary = Expression::BinaryExp {
+                            op: op.clone(),
+                            left: left.clone(),
+                            right: Box::new(new_right),
+                        };
+                        return Ok(TypedExpression {
+                            typ: left.typ.clone(),
+                            exp: new_binary,
+                        });
+                    } else if can_cast(&left.typ, &right.typ) {
+                        let new_left = typing::cast_expression(left, &right.typ)?;
+                        let new_binary = Expression::BinaryExp {
+                            op: op.clone(),
+                            left: Box::new(new_left),
+                            right: right.clone(),
+                        };
+                        return Ok(TypedExpression {
+                            typ: right.typ.clone(),
+                            exp: new_binary,
+                        });
+                    } else {
                         return Err(SemanticError::TypeMismatch(
                             format!("{:?}", left.typ),
                             format!("{:?}", right.typ),
                         ));
                     }
-                    let new_right = typing::cast_expression(right, &left.typ)?;
-                    let new_binary = Expression::BinaryExp {
-                        op: op.clone(),
-                        left: left.clone(),
-                        right: Box::new(new_right),
-                    };
-                    return Ok(TypedExpression {
-                        typ: left.typ.clone(),
-                        exp: new_binary,
-                    });
                 }
                 left.typ.clone()
             }
