@@ -7,4 +7,31 @@ src: |
   start_up = proc() returns (int)
     return (-1)
   end start_up
-res: 'Module { component: Procedure(Procedure { name: "start_up", arg_list: [], returns: [Int], body: RoutineBody { statements: [Return([UnaryExp { op: Negate, exp: Primary(IntLiteral(1)) }])] } }) }'
+res: |-
+  Module {
+      component: Procedure(
+          Procedure {
+              name: "start_up",
+              arg_list: [],
+              returns: [
+                  Int,
+              ],
+              body: RoutineBody {
+                  statements: [
+                      Return(
+                          [
+                              UnaryExp {
+                                  op: Negate,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          ],
+                      ),
+                  ],
+              },
+          },
+      ),
+  }

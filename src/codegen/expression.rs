@@ -38,6 +38,14 @@ where
                     .as_any_value_enum();
                 Ok(v.as_any_value_enum())
             }
+            sem_tree::Primary::RealLiteral(r) => {
+                let v = context
+                    .context
+                    .f64_type()
+                    .const_float(*r)
+                    .as_any_value_enum();
+                Ok(v.as_any_value_enum())
+            }
             sem_tree::Primary::Nil => {
                 Ok(context.context.bool_type().const_zero().as_any_value_enum())
             }

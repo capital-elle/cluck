@@ -31,9 +31,14 @@ impl Analyzer {
         self.local_scope.contains_key(name)
     }
 
+    pub fn get_type(&self, name: &str) -> Option<&super::sem_tree::TypeSpec> {
+        self.local_scope.get(name)
+    }
+
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         self.process_module(ast)
     }
+
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         Ok(Module {
             component: self.process_top_level(&ast.component)?,
@@ -124,6 +129,9 @@ impl Analyzer {
                 ast::Primary::IntLiteral(i) => {
                     Expression::Primary(super::sem_tree::Primary::IntLiteral(i.clone()))
                 }
+                ast::Primary::RealLiteral(r) => {
+                    Expression::Primary(super::sem_tree::Primary::RealLiteral(r.clone()))
+                }
                 ast::Primary::Identifier(name) => {
                     if !self.in_scope(name) {
                         return Err(SemanticError::UndefinedSymbol(name.clone()));
@@ -141,7 +149,11 @@ impl Analyzer {
         let typ = match exp {
             Expression::Primary(p) => match p {
                 super::sem_tree::Primary::IntLiteral(_) => super::sem_tree::TypeSpec::Int,
-                super::sem_tree::Primary::Identifier(_) => super::sem_tree::TypeSpec::Int,
+                super::sem_tree::Primary::RealLiteral(_) => super::sem_tree::TypeSpec::Real,
+                super::sem_tree::Primary::Identifier(name) => self
+                    .get_type(name)
+                    .ok_or(SemanticError::UndefinedSymbol(name.clone()))?
+                    .clone(),
                 _ => todo!(),
             },
             Expression::UnaryExp { op, exp } => exp.typ.clone(),
@@ -181,6 +193,7 @@ impl Analyzer {
     ) -> Result<super::sem_tree::TypeSpec, SemanticError> {
         match ast {
             ast::TypeSpec::Int => Ok(super::sem_tree::TypeSpec::Int),
+            ast::TypeSpec::Real => Ok(super::sem_tree::TypeSpec::Real),
             _ => todo!(),
         }
     }

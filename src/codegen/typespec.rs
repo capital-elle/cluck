@@ -21,6 +21,7 @@ impl LLVMTypes for sem_tree::TypeSpec {
             // In CLU null, is a type with one possible value, so we can represent it as a bool
             // whose value we ignore.
             TypeSpec::Null => context.context.bool_type().into(),
+            TypeSpec::Real => context.context.f64_type().into(),
         };
         llvm_type
     }

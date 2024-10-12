@@ -2,3 +2,41 @@ pub mod analyzer;
 pub mod error;
 pub mod sem_tree;
 mod typing;
+
+#[cfg(test)]
+mod tests {
+    use crate::assert_pretty_snapshot;
+    use crate::lex::token::lex_src_or_die;
+    use crate::lex::TokenStream;
+    use crate::parser::parse_module;
+    use crate::semantic::{analyzer, sem_tree};
+
+    use serde::Serialize;
+
+    #[allow(dead_code)]
+    #[derive(Debug, Serialize)]
+    struct TestGoodData {
+        pub src: String,
+        pub res: String,
+    }
+
+    #[test]
+    fn test_good_data() {
+        insta::glob!("test_inputs/good/*.clu", |path| {
+            let src_txt = std::fs::read_to_string(path).unwrap();
+            let tokens = lex_src_or_die(&src_txt);
+            let mut token_stream = TokenStream::new(tokens);
+
+            let module = parse_module(&mut token_stream);
+            assert!(module.is_ok());
+            let ast = module.unwrap();
+            let mut analyzer = analyzer::Analyzer::new();
+            let module = analyzer.analyze(&ast);
+            let r = TestGoodData {
+                src: src_txt.to_owned(),
+                res: format!("{:#?}", module.unwrap()),
+            };
+            assert_pretty_snapshot!(r);
+        })
+    }
+}

@@ -6,6 +6,8 @@ use super::{
 
 pub fn can_cast(from: &TypeSpec, to: &TypeSpec) -> bool {
     match (from, to) {
+        (TypeSpec::Int, TypeSpec::Real) => true,
+        (TypeSpec::Real, TypeSpec::Int) => true,
         _ => false,
     }
 }

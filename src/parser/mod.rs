@@ -83,7 +83,7 @@ mod tests {
             assert!(module.is_ok());
             let r = TestGoodData {
                 src: src_txt.to_owned(),
-                res: format!("{:?}", module.unwrap()),
+                res: format!("{:#?}", module.unwrap()),
             };
             assert_pretty_snapshot!(r);
         })

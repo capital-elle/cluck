@@ -1,0 +1,83 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/real_values.clu
+---
+src: |
+  start_up = proc() returns (int)
+      foo: real := 1.25
+      bar: real := foo * 2
+      return (0)
+  end start_up
+res: |-
+  Module {
+      component: Procedure(
+          Procedure {
+              name: "start_up",
+              arg_list: [],
+              returns: [
+                  Int,
+              ],
+              body: RoutineBody {
+                  statements: [
+                      InitializeVariable {
+                          name: "foo",
+                          typ: Real,
+                          exp: TypedExpression {
+                              typ: Real,
+                              exp: Primary(
+                                  RealLiteral(
+                                      1.25,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "bar",
+                          typ: Real,
+                          exp: TypedExpression {
+                              typ: Real,
+                              exp: BinaryExp {
+                                  op: Mul,
+                                  left: TypedExpression {
+                                      typ: Real,
+                                      exp: Primary(
+                                          Identifier(
+                                              "foo",
+                                          ),
+                                      ),
+                                  },
+                                  right: TypedExpression {
+                                      typ: Real,
+                                      exp: Cast {
+                                          typ: Real,
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              },
+                          },
+                      },
+                      Return(
+                          [
+                              TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              },
+                          ],
+                      ),
+                  ],
+              },
+          },
+      ),
+  }

@@ -7,21 +7,21 @@ use crate::parser::ast;
 /// code.  This can't be computed during parsing because it requires a full understanding of the
 /// tree.
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 /// A module is the top level structure of a CLU program.  It contains the various top-level
 /// definitions that can be found in a CLU program, along with equates.
 pub struct Module {
     pub component: TopLevelItem,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 /// A top-level item is a definition that can be found at the top level of a CLU program.
 /// This includes procedures, clusters, and iterators.
 pub enum TopLevelItem {
     Procedure(Procedure),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 /// This represents a Procedure definition.  It has a name, and an option argument list and returns
 /// list, along with its body.  This does not yet model type parameters or exceptions.
 pub struct Procedure {
@@ -42,7 +42,7 @@ pub struct Decl {
 
 /// The routine body is the body of a procedure or iterator.  For now, we only implement
 /// statements, and do not yet include equates or own variables.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RoutineBody {
     pub statements: Vec<Statement>,
 }
@@ -54,6 +54,7 @@ pub enum TypeSpec {
     Null,
     Bool,
     Int,
+    Real,
 }
 
 impl fmt::Display for TypeSpec {
@@ -65,7 +66,7 @@ impl fmt::Display for TypeSpec {
 
 /// The statement is a core building block of the language.  The types of statements will be built
 /// up as the compiler is built
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Return(Vec<TypedExpression>),
     InitializeVariable {
@@ -77,7 +78,7 @@ pub enum Statement {
 
 /// Typed expressions are expressions that have a type associated with them.  This is extra information that is
 /// computed during the semantic analysis phase.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TypedExpression {
     pub typ: TypeSpec,
     pub exp: Expression,
@@ -85,7 +86,7 @@ pub struct TypedExpression {
 
 /// Expressions are items that give a value at the end.  These are operations, or stand-alone
 /// primaries.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Expression {
     Primary(Primary),
     UnaryExp {
@@ -106,11 +107,12 @@ pub enum Expression {
 /// Primaries, as defined in the spec, are the building-block expressions that have value on their
 /// own. Examples of a primary is a literal, invocations, constructors, etc.  they are not
 /// syntheses of multiple expressions,
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Primary {
     Nil,
     True,
     False,
     IntLiteral(i64),
+    RealLiteral(f64),
     Identifier(String),
 }
