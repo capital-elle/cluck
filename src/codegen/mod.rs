@@ -8,6 +8,8 @@ use inkwell::context::Context;
 use inkwell::module::Module;
 use inkwell::values::{AnyValueEnum, PointerValue};
 
+use crate::semantic::sem_tree::TypeSpec;
+
 mod error;
 mod expression;
 mod module;
@@ -92,6 +94,15 @@ impl<'ctx> CodeGenContext<'ctx> {
             self.builder
                 .build_return(None)
                 .expect("Could build return statement.");
+        }
+    }
+
+    /// Get the LLVM type for a given CLU type.
+    pub fn type_for_clu_type(&self, typ: &TypeSpec) -> inkwell::types::BasicTypeEnum {
+        match typ {
+            TypeSpec::Int => self.context.i64_type().into(),
+            TypeSpec::Bool => self.context.bool_type().into(),
+            _ => unimplemented!(),
         }
     }
 }

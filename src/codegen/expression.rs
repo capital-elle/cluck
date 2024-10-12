@@ -77,16 +77,33 @@ where
     let exp_val = exp.codegen(context)?.into_int_value();
     match op {
         ast::UnaryOp::Negate => {
-            let zero = context.context.i64_type().const_int(0, false);
-            let res = context
-                .builder
-                .build_int_sub(zero, exp_val, "negate")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate negate statement in LLVM.".to_owned(),
-                )))?;
-            Ok(res.as_any_value_enum())
+            if exp.typ == sem_tree::TypeSpec::Int {
+                let zero = context.context.i64_type().const_int(0, false);
+                let res = context
+                    .builder
+                    .build_int_sub(zero, exp_val, "negate")
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to generate negate statement in LLVM.".to_owned(),
+                    )))?;
+                Ok(res.as_any_value_enum())
+            } else {
+                Err(CodeGenError::UnsupportedType)
+            }
         }
-        ast::UnaryOp::Not => todo!(),
+        ast::UnaryOp::Not => {
+            if exp.typ == sem_tree::TypeSpec::Int {
+                let res =
+                    context
+                        .builder
+                        .build_not(exp_val, "not")
+                        .or(Err(CodeGenError::LLVMError(
+                            "Failed to generate not statement in LLVM.".to_owned(),
+                        )))?;
+                Ok(res.as_any_value_enum())
+            } else {
+                Err(CodeGenError::UnsupportedType)
+            }
+        }
     }
 }
 

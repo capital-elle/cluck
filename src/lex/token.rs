@@ -61,6 +61,9 @@ pub enum Token {
     #[token("-")]
     Minus,
 
+    #[token("~")]
+    Not,
+
     // Identifiers
     #[regex(r#"\d+[a-zA-Z_]\w*"#, |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_string())))]
     BadIdentifier(String),
@@ -107,6 +110,7 @@ impl Token {
             Token::Remainder => "//".to_owned(),
             Token::Plus => "+".to_owned(),
             Token::Minus => "-".to_owned(),
+            Token::Not => "~".to_owned(),
             Token::Assign => ":=".to_owned(),
         }
     }

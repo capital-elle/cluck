@@ -46,6 +46,14 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
             };
             Ok(Some(unary))
         }
+        Token::Not => {
+            let arg = parse_primary(ts)?.ok_or(ParseError::UnhandledCase)?;
+            let unary = ast::Expression::UnaryExp {
+                op: ast::UnaryOp::Not,
+                exp: Box::new(arg),
+            };
+            Ok(Some(unary))
+        }
         Token::IntegerLiteral(i) => Ok(Some(ast::Expression::Primary(ast::Primary::IntLiteral(i)))),
         Token::LParen => {
             let exp = parse_expression(ts, 0)?;
