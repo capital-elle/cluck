@@ -1,4 +1,4 @@
-# cluck - LLVM Frontend for CLU
+# cluck - LLVM Compiler for CLU
 
 ## Introduction
 
@@ -20,3 +20,7 @@ building production worthy software. Although it will have it's own command line
 compatible as possible with that of PCLU to be able to be used with existing CLU projects that may still exist. But at
 the end of the day, this project exists to try and let people interested in software engineering history play around
 with a lesser known language that still has influence on the languages of today.
+
+The compiler makes use of the LLVM frame work to generate object code for Unix like machines, but does not include 
+linking capabilities.  To make use of the compiler, first compile the CLU files to .o's using cluck, and then link them
+using gcc or clang.  
