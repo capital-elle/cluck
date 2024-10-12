@@ -11,7 +11,7 @@ impl<'ctx> EnumToBasic for AnyValueEnum<'ctx> {
         match self {
             // Convert if the value is an integer
             AnyValueEnum::IntValue(int_value) => Ok(int_value.as_basic_value_enum()),
-
+            AnyValueEnum::FloatValue(float_value) => Ok(float_value.as_basic_value_enum()),
             _ => Err(CodeGenError::UnsupportedType), // Return UnsupportedType Error in this case so that we fafil and add more arms.
         }
     }

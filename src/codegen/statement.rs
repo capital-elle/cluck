@@ -32,17 +32,14 @@ where
                     .builder
                     .build_alloca(typ.to_basic_type(context), name)
                     .unwrap();
-                context.add_symbol(name, var)?;
-
+                context.add_symbol(name, var, typ)?;
                 // start by  emit the intialization code
                 let init_val = exp.codegen(context)?;
                 // store the value in the variable
-                context
-                    .builder
-                    .build_store(var, init_val.to_basic_value()?)
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to generate store statement in LLVM.".to_owned(),
-                    )))?;
+                let r = context.builder.build_store(var, init_val.to_basic_value()?);
+                r.or(Err(CodeGenError::LLVMError(
+                    "Failed to generate store statement in LLVM.".to_owned(),
+                )))?;
 
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
             }

@@ -6,9 +6,9 @@ use error::CodeGenError;
 use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;
-use inkwell::values::{AnyValueEnum, PointerValue};
+use inkwell::values::{AnyValueEnum, BasicValueEnum, PointerValue};
 
-use crate::semantic::sem_tree::TypeSpec;
+use crate::semantic::sem_tree::{self, TypeSpec};
 
 mod error;
 mod expression;
@@ -25,6 +25,7 @@ pub struct CodeGenContext<'ctx> {
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
     pub symbols: RefCell<HashMap<String, PointerValue<'ctx>>>,
+    pub type_map: RefCell<HashMap<String, sem_tree::TypeSpec>>,
 }
 
 impl<'ctx> CodeGenContext<'ctx> {
@@ -37,6 +38,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             builder,
             module,
             symbols: RefCell::new(symbols),
+            type_map: RefCell::new(HashMap::new()),
         }
     }
 
@@ -51,16 +53,60 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.symbols.borrow_mut().clear();
     }
 
-    pub fn add_symbol(&self, name: &str, ptr: PointerValue<'ctx>) -> Result<(), CodeGenError> {
+    pub fn add_symbol(
+        &self,
+        name: &str,
+        ptr: PointerValue<'ctx>,
+        typ: &sem_tree::TypeSpec,
+    ) -> Result<(), CodeGenError> {
         if self.symbols.borrow().contains_key(name) {
             return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
         }
         self.symbols.borrow_mut().insert(name.to_owned(), ptr);
+        self.type_map
+            .borrow_mut()
+            .insert(name.to_owned(), typ.clone());
         Ok(())
+    }
+
+    pub fn load_for_symbol(&self, name: &str) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+        let var_loc = self
+            .get_symbol(name)
+            .ok_or(CodeGenError::SymbolNotFoundInScope(name.to_string()))?;
+
+        let typ = self
+            .get_type(name)
+            .ok_or(CodeGenError::SymbolNotFoundInScope(name.to_string()))?;
+
+        match typ {
+            TypeSpec::Int => {
+                let var_val = self
+                    .builder
+                    .build_load(self.context.i64_type(), var_loc, name)
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to build load instruction".to_owned(),
+                    )))?;
+                Ok(var_val)
+            }
+            TypeSpec::Real => {
+                let var_val = self
+                    .builder
+                    .build_load(self.context.f64_type(), var_loc, name)
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to build load instruction".to_owned(),
+                    )))?;
+                Ok(var_val)
+            }
+            _ => unimplemented!(),
+        }
     }
 
     pub fn get_symbol(&self, name: &str) -> Option<PointerValue<'ctx>> {
         self.symbols.borrow().get(name).cloned()
+    }
+
+    fn get_type(&self, name: &str) -> Option<sem_tree::TypeSpec> {
+        self.type_map.borrow().get(name).cloned()
     }
 
     pub fn make_top_level(&self, has_return: bool) {
