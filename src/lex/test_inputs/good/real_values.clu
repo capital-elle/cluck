@@ -1,0 +1,5 @@
+start_up = proc() returns (int)
+    foo: real := 1.25
+    bar: real := foo * 2
+    return (0)
+end start_up

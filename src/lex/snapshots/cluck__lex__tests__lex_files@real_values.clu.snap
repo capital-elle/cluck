@@ -1,0 +1,57 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/real_values.clu
+---
+src: |
+  start_up = proc() returns (int)
+      foo: real := 1.25
+      bar: real := foo * 2
+      return (0)
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Identifier(
+          "foo",
+      ),
+      Colon,
+      Real,
+      Assign,
+      RealLiteral(
+          1.25,
+      ),
+      Identifier(
+          "bar",
+      ),
+      Colon,
+      Real,
+      Assign,
+      Identifier(
+          "foo",
+      ),
+      Mul,
+      IntegerLiteral(
+          2,
+      ),
+      Return,
+      LParen,
+      IntegerLiteral(
+          0,
+      ),
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

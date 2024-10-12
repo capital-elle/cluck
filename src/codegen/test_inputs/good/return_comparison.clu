@@ -1,4 +1,4 @@
-start_up = proc() returns (bool)
+start_up = proc() returns (int)
   foo: int := 3
   bar: int := 9
   return ((foo > 2) = (bar < 19))

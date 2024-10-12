@@ -3,7 +3,7 @@ use logos::Logos;
 
 use std::fmt;
 #[allow(dead_code)]
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, Clone, Debug, PartialEq)]
 #[logos(skip r"[ \t\n\f]+", error = LexicalError)]
 /// A single token within a CLU program. The keywords are defined by the CLU specification
 /// other punctuation, literals, and identifiers are defined there as well.  CLU is not
@@ -19,6 +19,9 @@ pub enum Token {
     End,
     #[regex("(?i)int")]
     Int,
+    #[regex("(?i)real")]
+    Real,
+
     #[regex("(?i)proc")]
     Proc,
     #[regex("(?i)return")]
@@ -78,6 +81,8 @@ pub enum Token {
     // Numbers
     #[regex(r"\d+", |lex| lex.slice().parse::<i64>().unwrap())]
     IntegerLiteral(i64),
+    #[regex(r"[0-9]*\.?([0-9]*([eE][-+]?[0-9]+)?)?", |lex| lex.slice().parse::<f64>().unwrap())]
+    RealLiteral(f64),
 
     // This represents and EOF in contexts that don't use Lexical Errors.
     EndOfFile,
@@ -94,6 +99,7 @@ impl Token {
         match self {
             Token::End => "end".to_owned(),
             Token::Int => "int".to_owned(),
+            Token::Real => "real".to_owned(),
             Token::Proc => "proc".to_owned(),
             Token::Return => "return".to_owned(),
             Token::Returns => "returns".to_owned(),
@@ -105,6 +111,7 @@ impl Token {
             Token::Equals => "=".to_owned(),
             Token::Identifier { .. } => "identifier".to_owned(),
             Token::IntegerLiteral { .. } => "integer literal".to_owned(),
+            Token::RealLiteral { .. } => "real literal".to_owned(),
             Token::Comment => "comment".to_owned(),
             Token::BadIdentifier { .. } => "bad identifier".to_owned(),
             Token::EndOfFile => "end of file".to_owned(),

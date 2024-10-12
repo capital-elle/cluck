@@ -8,7 +8,7 @@ mod typespec;
 use crate::lex::token_stream::TokenError;
 pub use module::parse_module;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ParseError {
     UnexpectedEOF,
     /// We came across a token that we did not expect.  want is a human consumable description of
