@@ -35,6 +35,16 @@ pub enum Token {
     #[token(")")]
     RParen,
 
+    // Conditionals
+    #[regex("(?i)if")]
+    If,
+    #[regex("(?i)then")]
+    Then,
+    #[regex("(?i)else")]
+    Else,
+    #[regex("(?i)elseif")]
+    ElseIf,
+
     #[token(",")]
     Comma,
 
@@ -125,6 +135,10 @@ impl Token {
             Token::Assign => ":=".to_owned(),
             Token::LessThan => "<".to_owned(),
             Token::GreaterThan => ">".to_owned(),
+            Token::If => "if".to_owned(),
+            Token::Then => "then".to_owned(),
+            Token::Else => "else".to_owned(),
+            Token::ElseIf => "elseif".to_owned(),
         }
     }
 
