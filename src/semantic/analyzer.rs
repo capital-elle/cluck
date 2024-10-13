@@ -143,8 +143,35 @@ impl Analyzer {
                     else_: else_body,
                 })
             }
-            ast::Statement::Decl { vars, typ } => todo!(),
-            ast::Statement::Assign { name, exp } => todo!(),
+            ast::Statement::Decl { vars, typ } => {
+                for v in vars {
+                    if self.in_scope(v) {
+                        return Err(SemanticError::DuplicateSymbol(v.clone()));
+                    }
+                    self.add_to_local_scope(v.clone(), self.process_typespec(typ)?);
+                }
+                Ok(Statement::Decl {
+                    vars: vars.clone(),
+                    typ: self.process_typespec(typ)?,
+                })
+            }
+            ast::Statement::Assign { name, exp } => {
+                if !self.in_scope(name) {
+                    return Err(SemanticError::UndefinedSymbol(name.clone()));
+                }
+                let my_type = self.get_type(name).unwrap().clone();
+                let initializer = self.process_expression(exp)?;
+                if initializer.typ != my_type {
+                    return Err(SemanticError::TypeMismatch(
+                        format!("{:?}", initializer.typ),
+                        format!("{:?}", my_type),
+                    ));
+                }
+                Ok(Statement::Assign {
+                    name: name.clone(),
+                    exp: initializer,
+                })
+            }
         }
     }
 

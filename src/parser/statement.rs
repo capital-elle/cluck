@@ -104,19 +104,16 @@ fn process_identifier(
 
             // this is either idn: type_spec := expresson or a decl
             let type_spec = parse_typespec(ts)?;
-            ts.expect_next(&Token::Assign).map_err(map_ts_error)?;
-            ts.checkpoint();
-
-            let expression = parse_expression(ts, 0);
-            // if this gives an error, then we are in a decl
-            if expression.is_err() {
-                ts.rollback();
+            if !ts.is_next(&Token::Assign) {
                 return Ok(Some(ast::Statement::Decl {
                     vars: vec![name],
                     typ: type_spec,
                 }));
             }
-            ts.commit();
+
+            ts.expect_next(&Token::Assign).map_err(map_ts_error)?;
+
+            let expression = parse_expression(ts, 0);
             Ok(Some(ast::Statement::InitializeVariable {
                 name: name,
                 typ: type_spec,

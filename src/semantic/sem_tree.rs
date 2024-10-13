@@ -74,6 +74,14 @@ pub enum Statement {
         typ: TypeSpec,
         exp: TypedExpression,
     },
+    Decl {
+        vars: Vec<String>,
+        typ: TypeSpec,
+    },
+    Assign {
+        name: String,
+        exp: TypedExpression,
+    },
     If {
         condition: TypedExpression,
         then: Body,
