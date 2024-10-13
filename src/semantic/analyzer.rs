@@ -143,6 +143,8 @@ impl Analyzer {
                     else_: else_body,
                 })
             }
+            ast::Statement::Decl { vars, typ } => todo!(),
+            ast::Statement::Assign { name, exp } => todo!(),
         }
     }
 

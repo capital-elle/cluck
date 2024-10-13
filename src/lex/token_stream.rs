@@ -6,6 +6,7 @@ use crate::lex::token::Token;
 /// we can better understand how to transition in the grammar.
 pub struct TokenStream {
     tokens: VecDeque<Token>,
+    checkpoints: Vec<VecDeque<Token>>,
 }
 
 pub enum TokenError {
@@ -19,6 +20,7 @@ impl TokenStream {
     pub fn new(tokens: Vec<Token>) -> TokenStream {
         TokenStream {
             tokens: tokens.into(),
+            checkpoints: vec![],
         }
     }
 
@@ -28,6 +30,18 @@ impl TokenStream {
         for iu in tokens.iter().rev() {
             self.tokens.push_front(iu.clone());
         }
+    }
+
+    pub fn checkpoint(&mut self) {
+        self.checkpoints.push(self.tokens.clone());
+    }
+
+    pub fn rollback(&mut self) {
+        self.tokens = self.checkpoints.pop().unwrap();
+    }
+
+    pub fn commit(&mut self) {
+        self.checkpoints.pop();
     }
 
     // Return the next token in the stream, consuming it.

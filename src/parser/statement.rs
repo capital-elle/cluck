@@ -1,3 +1,5 @@
+use std::vec;
+
 use crate::lex::{Token, TokenStream};
 
 use super::{
@@ -95,21 +97,66 @@ fn process_identifier(
     ts: &mut TokenStream,
     name: String,
 ) -> Result<Option<ast::Statement>, ParseError> {
-    let next = ts.peek();
-    if next.is_none() {
-        return Ok(None);
-    }
-    let next = ts.next().unwrap();
+    let mut next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
     match next {
         Token::Colon => {
-            // this is either idn: type_spec := expresson or decl, ... := invocation.
-            // at this phase we will only handle the first case.
+            ts.next(); // consume the colon
+
+            // this is either idn: type_spec := expresson or a decl
             let type_spec = parse_typespec(ts)?;
             ts.expect_next(&Token::Assign).map_err(map_ts_error)?;
-            let expression = parse_expression(ts, 0)?;
+            ts.checkpoint();
+
+            let expression = parse_expression(ts, 0);
+            // if this gives an error, then we are in a decl
+            if expression.is_err() {
+                ts.rollback();
+                return Ok(Some(ast::Statement::Decl {
+                    vars: vec![name],
+                    typ: type_spec,
+                }));
+            }
+            ts.commit();
             Ok(Some(ast::Statement::InitializeVariable {
                 name: name,
                 typ: type_spec,
+                exp: expression.unwrap(),
+            }))
+        }
+        Token::Comma => {
+            let mut vars = vec![name];
+            while next == Token::Comma {
+                ts.next(); // consume the comma
+                next = ts.next().ok_or(ParseError::UnexpectedEOF)?;
+                if let Token::Identifier(name) = next {
+                    vars.push(name);
+                } else {
+                    return Err(ParseError::ParseFailed(
+                        "Failed to parse statement with identifier".to_owned(),
+                    ));
+                }
+                next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+            }
+
+            if next != Token::Colon {
+                return Err(ParseError::UnexpectedToken {
+                    got: next,
+                    want: Token::Colon.to_string(),
+                });
+            }
+            ts.next(); // consume the colon
+            let type_spec = parse_typespec(ts)?;
+            Ok(Some(ast::Statement::Decl {
+                vars: vars,
+                typ: type_spec,
+            }))
+        }
+        Token::Assign => {
+            ts.next(); // consume the assign
+            let expression = parse_expression(ts, 0)?;
+            ts.skip_semi();
+            Ok(Some(ast::Statement::Assign {
+                name: name,
                 exp: expression,
             }))
         }
