@@ -39,4 +39,24 @@ mod tests {
             assert_pretty_snapshot!(r);
         })
     }
+
+    #[test]
+    fn test_bad_data() {
+        insta::glob!("test_inputs/bad/*.clu", |path| {
+            let src_txt = std::fs::read_to_string(path).unwrap();
+            let tokens = lex_src_or_die(&src_txt);
+            let mut token_stream = TokenStream::new(tokens);
+
+            let module = parse_module(&mut token_stream);
+            assert!(module.is_ok());
+            let ast = module.unwrap();
+            let mut analyzer = analyzer::Analyzer::new();
+            let module = analyzer.analyze(&ast);
+            let r = TestGoodData {
+                src: src_txt.to_owned(),
+                res: format!("{:#?}", module.unwrap_err()),
+            };
+            assert_pretty_snapshot!(r);
+        })
+    }
 }

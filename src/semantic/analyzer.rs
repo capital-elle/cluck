@@ -101,11 +101,21 @@ impl Analyzer {
                 if self.in_scope(name) {
                     return Err(SemanticError::DuplicateSymbol(name.clone()));
                 }
-                self.add_to_local_scope(name.clone(), self.process_typespec(typ)?);
+                let my_type = self.process_typespec(typ)?;
+                let initializer: TypedExpression = self.process_expression(exp)?;
+                self.add_to_local_scope(name.clone(), my_type.clone());
+
+                if initializer.typ != my_type {
+                    return Err(SemanticError::TypeMismatch(
+                        format!("{:?}", initializer.typ),
+                        format!("{:?}", self.process_typespec(typ)?),
+                    ));
+                }
+
                 Ok(Statement::InitializeVariable {
                     name: name.clone(),
-                    typ: self.process_typespec(typ)?,
-                    exp: self.process_expression(exp)?,
+                    typ: my_type,
+                    exp: initializer,
                 })
             }
             ast::Statement::If {

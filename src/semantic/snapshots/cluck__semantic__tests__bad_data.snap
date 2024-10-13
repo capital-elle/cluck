@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/assignment_mismatch.clu
+---
+src: |
+  start_up = proc() returns (int)
+    foo: bool := 5
+    return (0)
+  end start_up
+res: |-
+  TypeMismatch(
+      "Int",
+      "Bool",
+  )
