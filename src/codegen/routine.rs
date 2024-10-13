@@ -14,6 +14,11 @@ where
         let mut last_val = None;
         for stmt in &self.statements {
             last_val = Some(stmt.codegen(context)?);
+            // If this is a return statement, then we don't want to emit more code to
+            // avoid LLVM problems
+            if stmt.terminates() {
+                break;
+            }
         }
         Ok(last_val.unwrap())
     }

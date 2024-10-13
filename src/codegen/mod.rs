@@ -97,7 +97,16 @@ impl<'ctx> CodeGenContext<'ctx> {
                     )))?;
                 Ok(var_val)
             }
-            _ => unimplemented!(),
+            TypeSpec::Bool => {
+                let var_val = self
+                    .builder
+                    .build_load(self.context.bool_type(), var_loc, name)
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to build load instruction".to_owned(),
+                    )))?;
+                Ok(var_val)
+            }
+            _ => todo!(),
         }
     }
 

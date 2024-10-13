@@ -43,7 +43,90 @@ where
 
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
             }
-            _ => Err(CodeGenError::Unimplemented),
+            sem_tree::Statement::If {
+                condition,
+                then,
+                else_,
+            } => {
+                let cond_val = condition.codegen(context)?;
+                let cond_val = cond_val.to_basic_value()?;
+                let cond_val = context
+                    .builder
+                    .build_int_compare(
+                        inkwell::IntPredicate::NE,
+                        cond_val.into_int_value(),
+                        context.context.bool_type().const_zero(),
+                        "ifcond",
+                    )
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to generate if condition in LLVM.".to_owned(),
+                    )))?;
+
+                let my_function = context
+                    .builder
+                    .get_insert_block()
+                    .unwrap()
+                    .get_parent()
+                    .unwrap();
+                let then_bb = context.context.append_basic_block(my_function, "then");
+                let else_bb = context.context.append_basic_block(my_function, "else");
+                let merge_bb = context.context.append_basic_block(my_function, "ifcont");
+
+                context
+                    .builder
+                    .build_conditional_branch(cond_val, then_bb, else_bb)
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to generate conditional branch in LLVM.".to_owned(),
+                    )))?;
+
+                context.builder.position_at_end(then_bb);
+                then.codegen(context)?;
+                if !then.terminates() {
+                    context
+                        .builder
+                        .build_unconditional_branch(merge_bb)
+                        .or(Err(CodeGenError::LLVMError(
+                            "Failed to generate unconditional branch in LLVM.".to_owned(),
+                        )))?;
+                }
+                context.builder.get_insert_block().unwrap();
+
+                context.builder.position_at_end(else_bb);
+                if let Some(e) = else_ {
+                    e.codegen(context)?;
+                }
+                if else_.is_none() || !else_.as_ref().unwrap().terminates() {
+                    context
+                        .builder
+                        .build_unconditional_branch(merge_bb)
+                        .or(Err(CodeGenError::LLVMError(
+                            "Failed to generate unconditional branch in LLVM.".to_owned(),
+                        )))?;
+                }
+                context.builder.get_insert_block().unwrap();
+
+                context.builder.position_at_end(merge_bb);
+                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+            }
+            _ => todo!(),
         }
+    }
+}
+
+impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Body
+where
+    'ctx: 'ir,
+{
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+        for stmt in self.statements.iter() {
+            stmt.codegen(context)?;
+
+            // If this is a return statement, then we don't want to emit more code to make sure we
+            // avoid LLVM problems
+            if stmt.terminates() {
+                break;
+            }
+        }
+        Ok(context.context.i32_type().const_zero().as_any_value_enum())
     }
 }

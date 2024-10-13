@@ -127,3 +127,19 @@ pub enum Primary {
     RealLiteral(f64),
     Identifier(String),
 }
+
+// Implementations for the AST nodes
+impl Statement {
+    pub fn terminates(&self) -> bool {
+        match self {
+            Statement::Return(_) => true,
+            _ => false,
+        }
+    }
+}
+
+impl Body {
+    pub fn terminates(&self) -> bool {
+        self.statements.iter().any(|s| s.terminates())
+    }
+}

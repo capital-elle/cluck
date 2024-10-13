@@ -1,0 +1,14 @@
+start_up = proc() returns (int)
+  foo: bool := true
+  bar: int := 4
+
+  if foo then
+    one: int := 1
+  elseif bar > 9 then
+    baz: int := bar + 2
+  else
+    two: int := 2
+  end
+
+  return (0)
+end start_up
