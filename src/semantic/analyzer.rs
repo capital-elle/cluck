@@ -122,8 +122,36 @@ impl Analyzer {
                 condition,
                 then,
                 else_,
-            } => todo!(),
+            } => {
+                let cond = self.process_expression(condition)?;
+
+                if cond.typ != TypeSpec::Bool {
+                    return Err(SemanticError::TypeMismatch(
+                        format!("{:?}", cond.typ),
+                        "Bool".to_string(),
+                    ));
+                }
+
+                let then_body = self.process_body(then)?;
+                let else_body = match else_ {
+                    Some(b) => Some(self.process_body(b)?),
+                    None => None,
+                };
+                Ok(Statement::If {
+                    condition: cond,
+                    then: then_body,
+                    else_: else_body,
+                })
+            }
         }
+    }
+
+    fn process_body(&mut self, ast: &ast::Body) -> Result<super::sem_tree::Body, SemanticError> {
+        let mut statements = vec![];
+        for s in &ast.statements {
+            statements.push(self.process_statement(s)?);
+        }
+        Ok(super::sem_tree::Body { statements })
     }
 
     fn process_expression(

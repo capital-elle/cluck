@@ -74,6 +74,18 @@ pub enum Statement {
         typ: TypeSpec,
         exp: TypedExpression,
     },
+    If {
+        condition: TypedExpression,
+        then: Body,
+        else_: Option<Body>,
+    },
+}
+
+/// The body represents a sequence of statements, along with optional equates.  This essentially
+/// is a basic block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Body {
+    pub statements: Vec<Statement>,
 }
 
 /// Typed expressions are expressions that have a type associated with them.  This is extra information that is

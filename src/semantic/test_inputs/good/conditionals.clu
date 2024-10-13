@@ -1,0 +1,9 @@
+start_up = proc()
+  foo: int := 9
+
+  if foo > 10 then
+    return (1)
+  else 
+    return (0)
+  end
+end start_up
