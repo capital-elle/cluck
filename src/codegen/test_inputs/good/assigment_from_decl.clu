@@ -1,0 +1,6 @@
+start_up = proc() returns (int)
+    foo: int
+    bar: int := 4
+    foo := 5 * bar
+    return (foo)
+end start_up

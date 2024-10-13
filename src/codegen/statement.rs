@@ -43,6 +43,28 @@ where
 
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
             }
+            sem_tree::Statement::Decl { vars, typ } => {
+                for name in vars {
+                    let var = context
+                        .builder
+                        .build_alloca(typ.to_basic_type(context), name)
+                        .unwrap();
+                    context.add_symbol(name, var, typ)?;
+                }
+                Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
+            }
+            sem_tree::Statement::Assign { name, exp } => {
+                let var = context
+                    .get_symbol(name)
+                    .ok_or(CodeGenError::SymbolNotFoundInScope(name.clone()))?;
+                let exp_val = exp.codegen(context)?;
+                let exp_val = exp_val.to_basic_value()?;
+                let r = context.builder.build_store(var, exp_val);
+                r.or(Err(CodeGenError::LLVMError(
+                    "Failed to generate store statement in LLVM.".to_owned(),
+                )))?;
+                Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
+            }
             sem_tree::Statement::If {
                 condition,
                 then,
