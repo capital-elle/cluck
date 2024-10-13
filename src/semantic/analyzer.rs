@@ -169,6 +169,9 @@ impl Analyzer {
                 right: Box::new(self.process_expression(right)?),
             },
             ast::Expression::Primary(p) => match p {
+                &ast::Primary::BoolLiteral(b) => {
+                    Expression::Primary(super::sem_tree::Primary::BoolLiteral(b))
+                }
                 ast::Primary::IntLiteral(i) => {
                     Expression::Primary(super::sem_tree::Primary::IntLiteral(i.clone()))
                 }
@@ -193,6 +196,7 @@ impl Analyzer {
             Expression::Primary(p) => match p {
                 super::sem_tree::Primary::IntLiteral(_) => super::sem_tree::TypeSpec::Int,
                 super::sem_tree::Primary::RealLiteral(_) => super::sem_tree::TypeSpec::Real,
+                super::sem_tree::Primary::BoolLiteral(_) => super::sem_tree::TypeSpec::Bool,
                 super::sem_tree::Primary::Identifier(name) => self
                     .get_type(name)
                     .ok_or(SemanticError::UndefinedSymbol(name.clone()))?

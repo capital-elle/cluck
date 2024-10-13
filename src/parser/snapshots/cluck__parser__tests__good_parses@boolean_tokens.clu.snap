@@ -1,0 +1,76 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/boolean_tokens.clu
+---
+src: |
+  start_up = proc()
+    foo: bool := true
+
+    if foo = false then
+      return (0)
+    end
+
+    return (1)
+  end start_up
+res: |-
+  Module {
+      component: Procedure(
+          Procedure {
+              name: "start_up",
+              arg_list: [],
+              returns: [],
+              body: RoutineBody {
+                  statements: [
+                      InitializeVariable {
+                          name: "foo",
+                          typ: Bool,
+                          exp: Primary(
+                              BoolLiteral(
+                                  true,
+                              ),
+                          ),
+                      },
+                      If {
+                          condition: BinaryExp {
+                              op: Equals,
+                              left: Primary(
+                                  Identifier(
+                                      "foo",
+                                  ),
+                              ),
+                              right: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                          },
+                          then: Body {
+                              statements: [
+                                  Return(
+                                      [
+                                          Primary(
+                                              IntLiteral(
+                                                  0,
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ],
+                          },
+                          else_: None,
+                      },
+                      Return(
+                          [
+                              Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          ],
+                      ),
+                  ],
+              },
+          },
+      ),
+  }

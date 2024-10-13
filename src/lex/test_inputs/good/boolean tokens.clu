@@ -1,0 +1,9 @@
+start_up = proc()
+  foo: bool = true
+
+  if foo = false then
+    return (0)
+  end
+
+  return (1)
+end start_up

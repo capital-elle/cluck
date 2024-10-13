@@ -68,13 +68,16 @@ where
             sem_tree::Primary::Nil => {
                 Ok(context.context.bool_type().const_zero().as_any_value_enum())
             }
-            sem_tree::Primary::True => Ok(context
-                .context
-                .bool_type()
-                .const_int(1, false)
-                .as_any_value_enum()),
-            sem_tree::Primary::False => {
-                Ok(context.context.bool_type().const_zero().as_any_value_enum())
+            sem_tree::Primary::BoolLiteral(b) => {
+                let mut v = 0;
+                if *b {
+                    v = 1;
+                }
+                Ok(context
+                    .context
+                    .bool_type()
+                    .const_int(v, false)
+                    .as_any_value_enum())
             }
             sem_tree::Primary::Identifier(var_name) => {
                 let var_load = context.load_for_symbol(var_name)?;

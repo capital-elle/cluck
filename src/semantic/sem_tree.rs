@@ -122,8 +122,7 @@ pub enum Expression {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Primary {
     Nil,
-    True,
-    False,
+    BoolLiteral(bool),
     IntLiteral(i64),
     RealLiteral(f64),
     Identifier(String),

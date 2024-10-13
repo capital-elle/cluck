@@ -129,7 +129,7 @@ fn main() {
         let sem_tree = semantic::analyzer::Analyzer::new()
             .analyze(&m.1)
             .expect("Failed to analyze");
-        if (cli.dump_semantic_tree) {
+        if cli.dump_semantic_tree {
             println!("Module: {:#?}", m);
         }
         if cli.semantic {

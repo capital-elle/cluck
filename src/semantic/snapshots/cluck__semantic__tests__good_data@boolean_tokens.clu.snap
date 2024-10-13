@@ -1,0 +1,94 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/boolean_tokens.clu
+---
+src: |
+  start_up = proc()
+    foo: bool := true
+
+    if foo = false then
+      return (0)
+    end
+
+    return (1)
+  end start_up
+res: |-
+  Module {
+      component: Procedure(
+          Procedure {
+              name: "start_up",
+              arg_list: [],
+              returns: [],
+              body: RoutineBody {
+                  statements: [
+                      InitializeVariable {
+                          name: "foo",
+                          typ: Bool,
+                          exp: TypedExpression {
+                              typ: Bool,
+                              exp: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                          },
+                      },
+                      If {
+                          condition: TypedExpression {
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: Equals,
+                                  left: TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Identifier(
+                                              "foo",
+                                          ),
+                                      ),
+                                  },
+                                  right: TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          BoolLiteral(
+                                              true,
+                                          ),
+                                      ),
+                                  },
+                              },
+                          },
+                          then: Body {
+                              statements: [
+                                  Return(
+                                      [
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      0,
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                  ),
+                              ],
+                          },
+                          else_: None,
+                      },
+                      Return(
+                          [
+                              TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          ],
+                      ),
+                  ],
+              },
+          },
+      ),
+  }

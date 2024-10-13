@@ -1,0 +1,56 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/boolean tokens.clu
+---
+src: |
+  start_up = proc()
+    foo: bool = true
+
+    if foo = false then
+      return (0)
+    end
+
+    return (1)
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Identifier(
+          "foo",
+      ),
+      Colon,
+      Bool,
+      Equals,
+      True,
+      If,
+      Identifier(
+          "foo",
+      ),
+      Equals,
+      False,
+      Then,
+      Return,
+      LParen,
+      IntegerLiteral(
+          0,
+      ),
+      RParen,
+      End,
+      Return,
+      LParen,
+      IntegerLiteral(
+          1,
+      ),
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

@@ -55,6 +55,12 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
         }
         Token::IntegerLiteral(i) => Ok(Some(ast::Expression::Primary(ast::Primary::IntLiteral(i)))),
         Token::RealLiteral(r) => Ok(Some(ast::Expression::Primary(ast::Primary::RealLiteral(r)))),
+        Token::True => Ok(Some(ast::Expression::Primary(ast::Primary::BoolLiteral(
+            true,
+        )))),
+        Token::False => Ok(Some(ast::Expression::Primary(ast::Primary::BoolLiteral(
+            true,
+        )))),
         Token::LParen => {
             let exp = parse_expression(ts, 0)?;
             ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
