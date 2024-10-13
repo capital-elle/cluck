@@ -4,7 +4,7 @@ use crate::parser::ast;
 
 use super::error::SemanticError;
 use super::sem_tree::{
-    Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypedExpression,
+    Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
 use super::typing::{self, can_cast};
 
@@ -194,7 +194,11 @@ impl Analyzer {
                         ));
                     }
                 }
-                left.typ.clone()
+                if op.is_boolean() {
+                    TypeSpec::Bool
+                } else {
+                    left.typ.clone()
+                }
             }
             Expression::Cast { typ, .. } => typ.clone(),
         };
@@ -211,6 +215,7 @@ impl Analyzer {
         match ast {
             ast::TypeSpec::Int => Ok(super::sem_tree::TypeSpec::Int),
             ast::TypeSpec::Real => Ok(super::sem_tree::TypeSpec::Real),
+            &ast::TypeSpec::Bool => Ok(super::sem_tree::TypeSpec::Bool),
             _ => todo!(),
         }
     }

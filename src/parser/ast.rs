@@ -103,6 +103,15 @@ impl BinaryOp {
             _ => None,
         }
     }
+
+    /// Boolean operators always return a boolean value as opposed to mathematical operators that
+    /// return the same type that they are passed.
+    pub fn is_boolean(&self) -> bool {
+        match self {
+            BinaryOp::Equals | BinaryOp::LessThan | BinaryOp::GreaterThan => true,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

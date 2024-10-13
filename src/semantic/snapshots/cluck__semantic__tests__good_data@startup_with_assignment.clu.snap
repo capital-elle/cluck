@@ -3,11 +3,7 @@ source: src/semantic/mod.rs
 expression: s
 input_file: src/semantic/test_inputs/good/startup_with_assignment.clu
 ---
-src: |
-  start_up = proc() returns (int)
-    foo: int := 42
-    return (foo * 2)
-  end start_up
+src: "start_up = proc() returns (int)\n  foo: int := 42\n  bar: bool := 5 < 8\n  \n  return (foo * 2)\nend start_up\n"
 res: |-
   Module {
       component: Procedure(
@@ -29,6 +25,32 @@ res: |-
                                       42,
                                   ),
                               ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "bar",
+                          typ: Bool,
+                          exp: TypedExpression {
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: LessThan,
+                                  left: TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              5,
+                                          ),
+                                      ),
+                                  },
+                                  right: TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              8,
+                                          ),
+                                      ),
+                                  },
+                              },
                           },
                       },
                       Return(

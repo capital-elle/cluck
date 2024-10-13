@@ -24,6 +24,8 @@ struct Cli {
     /// Stop the compiler after the parsing phase.
     #[arg(short, long, group = "debug_phase", hide = true)]
     pub parse: bool,
+    #[arg(short, long, hide = true)]
+    pub semantic: bool,
     /// Stop the compiler after the codegen phase.
     #[arg(short, long, group = "debug_phase", hide = true)]
     pub codegen: bool,
@@ -33,12 +35,15 @@ struct Cli {
     /// Whether we should dump the parse tree to the console.
     #[arg(long("dp"), hide = true)]
     pub dump_parse: bool,
+    #[arg(long("dst"), hide = true)]
+    pub dump_semantic_tree: bool,
 
     #[arg(long("no-write"))]
     pub no_write: bool,
 
     #[arg(long("dir"), hide = true)]
     pub dump_llir: bool,
+
     pub files: Vec<String>,
 }
 
@@ -124,7 +129,12 @@ fn main() {
         let sem_tree = semantic::analyzer::Analyzer::new()
             .analyze(&m.1)
             .expect("Failed to analyze");
-        println!("Module: {:?}", m);
+        if (cli.dump_semantic_tree) {
+            println!("Module: {:#?}", m);
+        }
+        if cli.semantic {
+            continue;
+        }
         let llvm_ctx = inkwell::context::Context::create();
         let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
         sem_tree.codegen(&codegen_ctx).expect("msg");
@@ -133,7 +143,13 @@ fn main() {
             codegen_ctx.make_top_level(true);
         }
 
-        println!("LLVM IR is:\n{}", codegen_ctx.get_ir());
+        if cli.dump_llir {
+            println!("LLVM IR is:\n{}", codegen_ctx.get_ir());
+        }
+        if cli.codegen {
+            continue;
+        }
+
         if !cli.no_write {
             println!("Writing output...");
             write_output(m.0, &machine_target, &codegen_ctx).expect("Failed to write output");

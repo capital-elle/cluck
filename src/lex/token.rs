@@ -17,10 +17,14 @@ pub enum Token {
     // Keywords
     #[regex("(?i)end")]
     End,
+
+    // Types
     #[regex("(?i)int")]
     Int,
     #[regex("(?i)real")]
     Real,
+    #[regex("(?i)bool")]
+    Bool,
 
     #[regex("(?i)proc")]
     Proc,
@@ -94,6 +98,12 @@ pub enum Token {
     #[regex(r"[0-9]*\.?([0-9]*([eE][-+]?[0-9]+)?)?", |lex| lex.slice().parse::<f64>().unwrap())]
     RealLiteral(f64),
 
+    // Boolean literals
+    #[regex("(?i)true")]
+    True,
+    #[regex("(?i)false")]
+    False,
+
     // This represents and EOF in contexts that don't use Lexical Errors.
     EndOfFile,
 }
@@ -139,6 +149,9 @@ impl Token {
             Token::Then => "then".to_owned(),
             Token::Else => "else".to_owned(),
             Token::ElseIf => "elseif".to_owned(),
+            Token::Bool => "bool".to_owned(),
+            Token::True => "true".to_owned(),
+            Token::False => "false".to_owned(),
         }
     }
 
