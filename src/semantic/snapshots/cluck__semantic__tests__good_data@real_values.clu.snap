@@ -6,8 +6,8 @@ input_file: src/semantic/test_inputs/good/real_values.clu
 src: |
   start_up = proc() returns (int)
       foo: real := 1.25
-      bar: real := foo * 2
-      baz: real := 2 * foo
+      bar: real := foo * 2.1
+      baz: real := 2.1 * foo
       return (0)
   end start_up
 res: |-
@@ -50,17 +50,11 @@ res: |-
                                   },
                                   right: TypedExpression {
                                       typ: Real,
-                                      exp: Cast {
-                                          typ: Real,
-                                          exp: TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  IntLiteral(
-                                                      2,
-                                                  ),
-                                              ),
-                                          },
-                                      },
+                                      exp: Primary(
+                                          RealLiteral(
+                                              2.1,
+                                          ),
+                                      ),
                                   },
                               },
                           },
@@ -74,17 +68,11 @@ res: |-
                                   op: Mul,
                                   left: TypedExpression {
                                       typ: Real,
-                                      exp: Cast {
-                                          typ: Real,
-                                          exp: TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  IntLiteral(
-                                                      2,
-                                                  ),
-                                              ),
-                                          },
-                                      },
+                                      exp: Primary(
+                                          RealLiteral(
+                                              2.1,
+                                          ),
+                                      ),
                                   },
                                   right: TypedExpression {
                                       typ: Real,

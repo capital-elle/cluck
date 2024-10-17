@@ -6,8 +6,8 @@ input_file: src/codegen/test_inputs/good/real_values.clu
 src: |
   start_up = proc() returns (int)
       foo: real := 1.25
-      bar: real := foo * 2
-      baz: real := 2 * foo
+      bar: real := foo * 2.5
+      baz: real := 2.5 * foo
       return (0)
   end start_up
 ir: |
@@ -20,11 +20,11 @@ ir: |
     store double 1.250000e+00, ptr %foo, align 8
     %bar = alloca double, align 8
     %foo1 = load double, ptr %foo, align 8
-    %mul = fmul double %foo1, 2.000000e+00
+    %mul = fmul double %foo1, 2.500000e+00
     store double %mul, ptr %bar, align 8
     %baz = alloca double, align 8
     %foo2 = load double, ptr %foo, align 8
-    %mul3 = fmul double 2.000000e+00, %foo2
+    %mul3 = fmul double 2.500000e+00, %foo2
     store double %mul3, ptr %baz, align 8
     ret i64 0
   }
