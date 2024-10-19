@@ -10,6 +10,9 @@ src: |
 
     baz: int := 9
     qux: bool := (baz > 2) | (baz < 5)
+
+    ss_1: bool := foo cand bar
+    ss_2: bool := foo cor bar
   end start_up
 ir: |
   ; ModuleID = 'clu_module'
@@ -30,5 +33,33 @@ ir: |
     %less_than = icmp slt i64 %baz2, 5
     %or = or i1 %greater_than, %less_than
     store i1 %or, ptr %qux, align 1
+    %ss_1 = alloca i1, align 1
+    %foo3 = load i1, ptr %foo, align 1
+    br i1 %foo3, label %true, label %false
+
+  true:                                             ; preds = %entry
+    %bar4 = load i1, ptr %bar, align 1
+    br label %merge
+
+  false:                                            ; preds = %entry
+    br label %merge
+
+  merge:                                            ; preds = %false, %true
+    %and_res = phi i1 [ %bar4, %true ], [ false, %false ]
+    store i1 %and_res, ptr %ss_1, align 1
+    %ss_2 = alloca i1, align 1
+    %foo5 = load i1, ptr %foo, align 1
+    br i1 %foo5, label %true6, label %false7
+
+  true6:                                            ; preds = %merge
+    br label %merge8
+
+  false7:                                           ; preds = %merge
+    %bar9 = load i1, ptr %bar, align 1
+    br label %merge8
+
+  merge8:                                           ; preds = %false7, %true6
+    %or_res = phi i1 [ true, %true6 ], [ %bar9, %false7 ]
+    store i1 %or_res, ptr %ss_2, align 1
     ret i64 0
   }

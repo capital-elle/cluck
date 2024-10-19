@@ -1,4 +1,7 @@
 start_up = proc()
   foo: bool := (5 > 2) & true
   bar: bool := (6 <= 1) | true
+
+  baz: bool := foo cand bar
+  qux: bool := foo cor bar
 end start_up

@@ -37,8 +37,8 @@ where
         // create a new scope for the function
         context.reset_scope();
         self.body.codegen(context)?;
-
-        if bb_entry.get_terminator().is_none() {
+        let last_block = fn_val.get_last_basic_block().unwrap();
+        if last_block.get_terminator().is_none() {
             if self.returns.len() == 0 {
                 context
                     .builder

@@ -455,6 +455,9 @@ fn codegen_bool_binary_op<'ctx, 'ir>(
 where
     'ctx: 'ir,
 {
+    if op == &ast::BinaryOp::Cand || op == &ast::BinaryOp::Cor {
+        return codegen_bool_short_op(context, lhs, rhs, op);
+    }
     let lhs_val = lhs.codegen(context)?.into_int_value();
     let rhs_val = rhs.codegen(context)?.into_int_value();
     let res = match op {
@@ -473,4 +476,100 @@ where
         _ => return Err(CodeGenError::UnsupportedType),
     };
     Ok(res.as_any_value_enum())
+}
+
+fn codegen_bool_short_op<'ctx, 'ir>(
+    context: &CodeGenContext<'ctx>,
+    lhs: &sem_tree::TypedExpression,
+    rhs: &sem_tree::TypedExpression,
+    op: &ast::BinaryOp,
+) -> Result<AnyValueEnum<'ir>, CodeGenError>
+where
+    'ctx: 'ir,
+{
+    let lhs_val = lhs.codegen(context)?.into_int_value();
+
+    let my_function = context
+        .builder
+        .get_insert_block()
+        .unwrap()
+        .get_parent()
+        .unwrap();
+
+    let true_bb = context.context.append_basic_block(my_function, "true");
+    let false_bb = context.context.append_basic_block(my_function, "false");
+    let merge_bb = context.context.append_basic_block(my_function, "merge");
+
+    context
+        .builder
+        .build_conditional_branch(lhs_val, true_bb, false_bb)
+        .or(Err(CodeGenError::LLVMError(
+            "Failed to generate conditional branch in LLVM.".to_owned(),
+        )))?;
+
+    context.builder.position_at_end(true_bb);
+    let mut rhs_val = None;
+    if op == &ast::BinaryOp::Cor {
+        context
+            .builder
+            .build_unconditional_branch(merge_bb)
+            .or(Err(CodeGenError::LLVMError(
+                "Failed to generate conditional branch in LLVM.".to_owned(),
+            )))?;
+    } else {
+        rhs_val = Some(rhs.codegen(context)?.into_int_value());
+        context
+            .builder
+            .build_unconditional_branch(merge_bb)
+            .or(Err(CodeGenError::LLVMError(
+                "Failed to generate conditional branch in LLVM.".to_owned(),
+            )))?;
+    }
+
+    context.builder.position_at_end(false_bb);
+    if op == &ast::BinaryOp::Cand {
+        context
+            .builder
+            .build_unconditional_branch(merge_bb)
+            .or(Err(CodeGenError::LLVMError(
+                "Failed to generate conditional branch in LLVM.".to_owned(),
+            )))?;
+    } else {
+        rhs_val = Some(rhs.codegen(context)?.into_int_value());
+        context
+            .builder
+            .build_unconditional_branch(merge_bb)
+            .or(Err(CodeGenError::LLVMError(
+                "Failed to generate conditional branch in LLVM.".to_owned(),
+            )))?;
+    }
+
+    context.builder.position_at_end(merge_bb);
+    let res = if op == &ast::BinaryOp::Cand {
+        let phi = context
+            .builder
+            .build_phi(context.context.bool_type(), "and_res")
+            .or(Err(CodeGenError::LLVMError(
+                "Failed to generate phi in LLVM.".to_owned(),
+            )))?;
+        phi.add_incoming(&[
+            (&rhs_val.unwrap(), true_bb),
+            (&context.context.bool_type().const_zero(), false_bb),
+        ]);
+        phi.as_any_value_enum()
+    } else {
+        let phi = context
+            .builder
+            .build_phi(context.context.bool_type(), "or_res")
+            .or(Err(CodeGenError::LLVMError(
+                "Failed to generate phi in LLVM.".to_owned(),
+            )))?;
+        phi.add_incoming(&[
+            (&context.context.bool_type().const_int(1, false), true_bb),
+            (&rhs_val.unwrap(), false_bb),
+        ]);
+        phi.as_any_value_enum()
+    };
+
+    Ok(res)
 }
