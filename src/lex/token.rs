@@ -99,6 +99,11 @@ pub enum Token {
     #[token("~")]
     Not,
 
+    #[token("&")]
+    And,
+    #[token("|")]
+    Or,
+
     // Identifiers
     #[regex(r#"\d+[a-zA-Z_]\w*"#, |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_string())))]
     BadIdentifier(String),
@@ -173,6 +178,8 @@ impl Token {
             Token::Bool => "bool".to_owned(),
             Token::True => "true".to_owned(),
             Token::False => "false".to_owned(),
+            Token::And => "&".to_owned(),
+            Token::Or => "|".to_owned(),
         }
     }
 
@@ -191,6 +198,8 @@ impl Token {
             | Token::NotLessThan
             | Token::NotGreaterThanEqual
             | Token::NotLessThanEqual => 30,
+            Token::And => 20,
+            Token::Or => 10,
             _ => 0,
         }
     }
@@ -212,7 +221,9 @@ impl Token {
             | Token::NotGreaterThan
             | Token::NotLessThan
             | Token::NotGreaterThanEqual
-            | Token::NotLessThanEqual => true,
+            | Token::NotLessThanEqual
+            | Token::And
+            | Token::Or => true,
             _ => false,
         }
     }
