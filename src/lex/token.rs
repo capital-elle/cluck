@@ -62,10 +62,24 @@ pub enum Token {
 
     #[token("=")]
     Equals,
+    #[token("~=")]
+    NotEquals,
     #[token("<")]
     LessThan,
     #[token(">")]
     GreaterThan,
+    #[token("<=")]
+    LessThanEqual,
+    #[token(">=")]
+    GreaterThanEqual,
+    #[token("~<")]
+    NotLessThan,
+    #[token("~>")]
+    NotGreaterThan,
+    #[token("~<=")]
+    NotLessThanEqual,
+    #[token("~>=")]
+    NotGreaterThanEqual,
 
     // Operators
     #[token("**")]
@@ -129,6 +143,7 @@ impl Token {
             Token::Semicolon => ";".to_owned(),
             Token::Colon => ":".to_owned(),
             Token::Equals => "=".to_owned(),
+            Token::NotEquals => "~=".to_owned(),
             Token::Identifier { .. } => "identifier".to_owned(),
             Token::IntegerLiteral { .. } => "integer literal".to_owned(),
             Token::RealLiteral { .. } => "real literal".to_owned(),
@@ -145,6 +160,12 @@ impl Token {
             Token::Assign => ":=".to_owned(),
             Token::LessThan => "<".to_owned(),
             Token::GreaterThan => ">".to_owned(),
+            Token::LessThanEqual => "<=".to_owned(),
+            Token::GreaterThanEqual => ">=".to_owned(),
+            Token::NotGreaterThan => "~>".to_owned(),
+            Token::NotLessThan => "~<".to_owned(),
+            Token::NotLessThanEqual => "~<=".to_owned(),
+            Token::NotGreaterThanEqual => "~>=".to_owned(),
             Token::If => "if".to_owned(),
             Token::Then => "then".to_owned(),
             Token::Else => "else".to_owned(),
@@ -160,7 +181,16 @@ impl Token {
             Token::Power => 60,
             Token::Mul | Token::Div | Token::Remainder => 50,
             Token::Plus | Token::Minus => 40,
-            Token::Equals | Token::GreaterThan | Token::LessThan => 30,
+            Token::Equals
+            | Token::NotEquals
+            | Token::GreaterThan
+            | Token::GreaterThanEqual
+            | Token::LessThan
+            | Token::LessThanEqual
+            | Token::NotGreaterThan
+            | Token::NotLessThan
+            | Token::NotGreaterThanEqual
+            | Token::NotLessThanEqual => 30,
             _ => 0,
         }
     }
@@ -174,8 +204,15 @@ impl Token {
             | Token::Plus
             | Token::Minus
             | Token::Equals
+            | Token::NotEquals
             | Token::LessThan
-            | Token::GreaterThan => true,
+            | Token::LessThanEqual
+            | Token::GreaterThan
+            | Token::GreaterThanEqual
+            | Token::NotGreaterThan
+            | Token::NotLessThan
+            | Token::NotGreaterThanEqual
+            | Token::NotLessThanEqual => true,
             _ => false,
         }
     }

@@ -1,5 +1,18 @@
 start_up = proc()
-  foo: bool = true
+  foo: bool := true
+
+  b1: bool := (1 > 2)
+  b2: bool := 1 < 2
+  
+  b3: bool := (1 ~> 2)
+  b4: bool := 1 ~< 2
+
+  b5: bool := (1 >= 2)
+  b6: bool := 1 <= 2
+
+  b7: bool := (1 ~>= 2)
+  b8: bool := 1 <=~ 2
+  b9: bool := (1 ~= 2)
 
   if foo = false then
     return (0)
