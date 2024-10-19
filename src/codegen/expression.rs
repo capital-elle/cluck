@@ -1,3 +1,5 @@
+use std::f32::consts::E;
+
 use super::error::CodeGenError;
 use super::{CodeGen, CodeGenContext};
 use crate::parser::ast;
@@ -245,40 +247,70 @@ where
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Pow => todo!(),
-        ast::BinaryOp::Equals => {
+        ast::BinaryOp::Equals
+        | ast::BinaryOp::LessThan
+        | ast::BinaryOp::GreaterThan
+        | ast::BinaryOp::NotEquals
+        | ast::BinaryOp::GreaterThanOrEqual
+        | ast::BinaryOp::LessThanOrEqual => {
             let res = context
                 .builder
-                .build_int_compare(inkwell::IntPredicate::EQ, lhs_val, rhs_val, "equals")
+                .build_int_compare(
+                    int_predicate_from_binary_op(op),
+                    lhs_val,
+                    rhs_val,
+                    &op.to_name(),
+                )
                 .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate equals statement in LLVM.".to_owned(),
+                    "Failed to generate boolean statement in LLVM.".to_owned(),
                 )))?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::LessThan => {
+        ast::BinaryOp::NotLessThan
+        | ast::BinaryOp::NotGreaterThan
+        | ast::BinaryOp::NotLessThanOrEqual
+        | ast::BinaryOp::NotGreaterThanOrEqual => {
+            let base = context
+                .builder
+                .build_int_compare(
+                    int_predicate_for_negated_binary_op(op),
+                    lhs_val,
+                    rhs_val,
+                    &op.to_name(),
+                )
+                .or(Err(CodeGenError::LLVMError(
+                    "Failed to generate boolean statement in LLVM.".to_owned(),
+                )))?;
             let res = context
                 .builder
-                .build_int_compare(inkwell::IntPredicate::SLT, lhs_val, rhs_val, "less_than")
+                .build_not(base, "not")
                 .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate equals statement in LLVM.".to_owned(),
+                    "Failed to generate not statement in LLVM.".to_owned(),
                 )))?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::GreaterThan => {
-            let res = context
-                .builder
-                .build_int_compare(inkwell::IntPredicate::SGT, lhs_val, rhs_val, "greater_than")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate equals statement in LLVM.".to_owned(),
-                )))?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::NotEquals => todo!(),
-        ast::BinaryOp::LessThanOrEqual => todo!(),
-        ast::BinaryOp::GreaterThanOrEqual => todo!(),
-        ast::BinaryOp::NotLessThan => todo!(),
-        ast::BinaryOp::NotGreaterThan => todo!(),
-        ast::BinaryOp::NotLessThanOrEqual => todo!(),
-        ast::BinaryOp::NotGreaterThanOrEqual => todo!(),
+    }
+}
+
+fn int_predicate_from_binary_op(op: &ast::BinaryOp) -> inkwell::IntPredicate {
+    match op {
+        ast::BinaryOp::Equals => inkwell::IntPredicate::EQ,
+        ast::BinaryOp::NotEquals => inkwell::IntPredicate::NE,
+        ast::BinaryOp::LessThan => inkwell::IntPredicate::SLT,
+        ast::BinaryOp::GreaterThan => inkwell::IntPredicate::SGT,
+        ast::BinaryOp::LessThanOrEqual => inkwell::IntPredicate::SLE,
+        ast::BinaryOp::GreaterThanOrEqual => inkwell::IntPredicate::SGE,
+        _ => panic!("Invalid binary operator for int comparison."),
+    }
+}
+
+fn int_predicate_for_negated_binary_op(op: &ast::BinaryOp) -> inkwell::IntPredicate {
+    match op {
+        ast::BinaryOp::NotLessThan => inkwell::IntPredicate::SLT,
+        ast::BinaryOp::NotGreaterThan => inkwell::IntPredicate::SGT,
+        ast::BinaryOp::NotLessThanOrEqual => inkwell::IntPredicate::SLE,
+        ast::BinaryOp::NotGreaterThanOrEqual => inkwell::IntPredicate::SGE,
+        _ => panic!("Invalid binary operator for int comparison."),
     }
 }
 
@@ -340,44 +372,69 @@ where
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Pow => todo!(),
-        ast::BinaryOp::Equals => {
-            let res = context
-                .builder
-                .build_float_compare(inkwell::FloatPredicate::OEQ, lhs_val, rhs_val, "equals")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate equals statement in LLVM.".to_owned(),
-                )))?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::LessThan => {
-            let res = context
-                .builder
-                .build_float_compare(inkwell::FloatPredicate::OLT, lhs_val, rhs_val, "less_than")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate equals statement in LLVM.".to_owned(),
-                )))?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::GreaterThan => {
+        ast::BinaryOp::Equals
+        | ast::BinaryOp::LessThan
+        | ast::BinaryOp::GreaterThan
+        | ast::BinaryOp::NotEquals
+        | ast::BinaryOp::LessThanOrEqual
+        | ast::BinaryOp::GreaterThanOrEqual => {
             let res = context
                 .builder
                 .build_float_compare(
-                    inkwell::FloatPredicate::OGT,
+                    float_predicate_from_binary_op(op),
                     lhs_val,
                     rhs_val,
-                    "greater_than",
+                    &op.to_name(),
                 )
                 .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate equals statement in LLVM.".to_owned(),
+                    "Failed to generate boolean statement in LLVM.".to_owned(),
                 )))?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::NotEquals => todo!(),
-        ast::BinaryOp::LessThanOrEqual => todo!(),
-        ast::BinaryOp::GreaterThanOrEqual => todo!(),
-        ast::BinaryOp::NotLessThan => todo!(),
-        ast::BinaryOp::NotGreaterThan => todo!(),
-        ast::BinaryOp::NotLessThanOrEqual => todo!(),
-        ast::BinaryOp::NotGreaterThanOrEqual => todo!(),
+        ast::BinaryOp::NotLessThan
+        | ast::BinaryOp::NotGreaterThan
+        | ast::BinaryOp::NotLessThanOrEqual
+        | ast::BinaryOp::NotGreaterThanOrEqual => {
+            let base = context
+                .builder
+                .build_float_compare(
+                    float_predicate_for_negated_binary_op(op),
+                    lhs_val,
+                    rhs_val,
+                    &op.to_name(),
+                )
+                .or(Err(CodeGenError::LLVMError(
+                    "Failed to generate boolean statement in LLVM.".to_owned(),
+                )))?;
+            let res = context
+                .builder
+                .build_not(base, "not")
+                .or(Err(CodeGenError::LLVMError(
+                    "Failed to generate not statement in LLVM.".to_owned(),
+                )))?;
+            Ok(res.as_any_value_enum())
+        }
+    }
+}
+
+fn float_predicate_from_binary_op(op: &ast::BinaryOp) -> inkwell::FloatPredicate {
+    match op {
+        ast::BinaryOp::Equals => inkwell::FloatPredicate::OEQ,
+        ast::BinaryOp::NotEquals => inkwell::FloatPredicate::ONE,
+        ast::BinaryOp::LessThan => inkwell::FloatPredicate::OLT,
+        ast::BinaryOp::GreaterThan => inkwell::FloatPredicate::OGT,
+        ast::BinaryOp::LessThanOrEqual => inkwell::FloatPredicate::OLE,
+        ast::BinaryOp::GreaterThanOrEqual => inkwell::FloatPredicate::OGE,
+        _ => panic!("Invalid binary operator for float comparison."),
+    }
+}
+
+fn float_predicate_for_negated_binary_op(op: &ast::BinaryOp) -> inkwell::FloatPredicate {
+    match op {
+        ast::BinaryOp::NotLessThan => inkwell::FloatPredicate::OLT,
+        ast::BinaryOp::NotGreaterThan => inkwell::FloatPredicate::OGT,
+        ast::BinaryOp::NotLessThanOrEqual => inkwell::FloatPredicate::OLE,
+        ast::BinaryOp::NotGreaterThanOrEqual => inkwell::FloatPredicate::OGE,
+        _ => panic!("Invalid binary operator for float comparison."),
     }
 }

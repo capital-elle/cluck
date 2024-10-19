@@ -136,10 +136,33 @@ impl BinaryOp {
             | BinaryOp::GreaterThanOrEqual
             | BinaryOp::LessThanOrEqual
             | BinaryOp::NotEquals
+            | BinaryOp::NotGreaterThan
             | BinaryOp::NotGreaterThanOrEqual
             | BinaryOp::NotLessThan
             | BinaryOp::NotLessThanOrEqual => true,
             _ => false,
+        }
+    }
+    /// Get the name of the binary operator as a string.  This is useful for generating code.
+    /// However, code may not use these strings.
+    pub fn to_name(&self) -> String {
+        match self {
+            BinaryOp::Add => "add".to_owned(),
+            BinaryOp::Sub => "sub".to_owned(),
+            BinaryOp::Mul => "mul".to_owned(),
+            BinaryOp::Div => "div".to_owned(),
+            BinaryOp::Remainder => "remainder".to_owned(),
+            BinaryOp::Pow => "pow".to_owned(),
+            BinaryOp::Equals => "equals".to_owned(),
+            BinaryOp::NotEquals => "not_equals".to_owned(),
+            BinaryOp::LessThan => "less_than".to_owned(),
+            BinaryOp::GreaterThan => "greater_than".to_owned(),
+            BinaryOp::LessThanOrEqual => "less_than_eq".to_owned(),
+            BinaryOp::GreaterThanOrEqual => "greater_than_eq".to_owned(),
+            BinaryOp::NotLessThan => "not_lt".to_owned(),
+            BinaryOp::NotGreaterThan => "not_gt".to_owned(),
+            BinaryOp::NotLessThanOrEqual => "not_gte".to_owned(),
+            BinaryOp::NotGreaterThanOrEqual => "not_lte".to_owned(),
         }
     }
 }
