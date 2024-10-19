@@ -101,10 +101,15 @@ pub enum Token {
 
     #[token("&")]
     And,
+    #[regex("(?i)cand")]
+    Cand,
     #[token("|")]
     Or,
+    #[regex("(?i)cor")]
+    Cor,
 
     // Identifiers
+    /// This only exists so that we can fail tokenization on identifiers that start with a number.
     #[regex(r#"\d+[a-zA-Z_]\w*"#, |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_string())))]
     BadIdentifier(String),
 
@@ -180,6 +185,8 @@ impl Token {
             Token::False => "false".to_owned(),
             Token::And => "&".to_owned(),
             Token::Or => "|".to_owned(),
+            Token::Cand => "cand".to_owned(),
+            Token::Cor => "cor".to_owned(),
         }
     }
 
@@ -198,8 +205,8 @@ impl Token {
             | Token::NotLessThan
             | Token::NotGreaterThanEqual
             | Token::NotLessThanEqual => 30,
-            Token::And => 20,
-            Token::Or => 10,
+            Token::And | Token::Cand => 20,
+            Token::Or | Token::Cor => 10,
             _ => 0,
         }
     }
@@ -223,7 +230,9 @@ impl Token {
             | Token::NotGreaterThanEqual
             | Token::NotLessThanEqual
             | Token::And
-            | Token::Or => true,
+            | Token::Or
+            | Token::Cand
+            | Token::Cor => true,
             _ => false,
         }
     }

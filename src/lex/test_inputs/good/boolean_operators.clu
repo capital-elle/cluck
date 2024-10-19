@@ -1,4 +1,7 @@
 start_up = proc() returns (int)
   foo: bool := (3 > 1) & (5 < 3)
   bar: bool := (3 > 1) | (5 < 3)
+
+  baz: bool := foo cand bar
+  qux: bool := foo cor bar
 end start_up

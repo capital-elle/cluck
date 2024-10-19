@@ -7,6 +7,9 @@ src: |
   start_up = proc() returns (int)
     foo: bool := (3 > 1) & (5 < 3)
     bar: bool := (3 > 1) | (5 < 3)
+
+    baz: bool := foo cand bar
+    qux: bool := foo cor bar
   end start_up
 tokens: |-
   [
@@ -71,6 +74,32 @@ tokens: |-
           3,
       ),
       RParen,
+      Identifier(
+          "baz",
+      ),
+      Colon,
+      Bool,
+      Assign,
+      Identifier(
+          "foo",
+      ),
+      Cand,
+      Identifier(
+          "bar",
+      ),
+      Identifier(
+          "qux",
+      ),
+      Colon,
+      Bool,
+      Assign,
+      Identifier(
+          "foo",
+      ),
+      Cor,
+      Identifier(
+          "bar",
+      ),
       End,
       Identifier(
           "start_up",
