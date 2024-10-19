@@ -38,10 +38,28 @@ where
         context.reset_scope();
         self.body.codegen(context)?;
 
+        if bb_entry.get_terminator().is_none() {
+            if self.returns.len() == 0 {
+                context
+                    .builder
+                    .build_return(Some(&context.context.i64_type().const_zero()))
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to generate return statement in LLVM.".to_owned(),
+                    )))?;
+            } else {
+                return Err(CodeGenError::LLVMError(
+                    format!(
+                        "Function {} returns {:?}, but no return found.",
+                        self.name, self.returns
+                    )
+                    .to_owned(),
+                ));
+            }
+        }
+
         if !fn_val.verify(true) {
             return Err(CodeGenError::VerificationFailed);
         }
-
         Ok(fn_val.as_any_value_enum())
     }
 }
@@ -60,7 +78,11 @@ fn create_proto_fn_val<'ctx>(
             arg_names.push(n);
         }
     }
-    let ret_type = proc.returns[0].to_basic_type(context);
+    let ret_type = if proc.returns.len() > 0 {
+        proc.returns[0].to_basic_type(context)
+    } else {
+        context.context.i64_type().into()
+    };
     let fn_type = ret_type.fn_type(&llvm_args, false);
     let fn_val = context
         .module

@@ -155,7 +155,6 @@ fn main() {
             write_output(m.0, &machine_target, &codegen_ctx).expect("Failed to write output");
         }
     }
-    println!("{:?}", &cli.files);
 }
 
 fn is_start_up(module: &parser::ast::Module) -> bool {
