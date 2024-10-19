@@ -290,7 +290,9 @@ where
                 )))?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::And | ast::BinaryOp::Or => Err(CodeGenError::UnsupportedType),
+        ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
+            Err(CodeGenError::UnsupportedType)
+        }
     }
 }
 
@@ -416,7 +418,9 @@ where
                 )))?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::And | ast::BinaryOp::Or => Err(CodeGenError::UnsupportedType),
+        ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
+            Err(CodeGenError::UnsupportedType)
+        }
     }
 }
 

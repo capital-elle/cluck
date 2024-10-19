@@ -7,6 +7,9 @@ src: |
   start_up = proc()
     foo: bool := (5 > 2) & true
     bar: bool := (6 <= 1) | true
+
+    baz: bool := foo cand bar
+    qux: bool := foo cor bar
   end start_up
 res: |-
   Module {
@@ -63,6 +66,40 @@ res: |-
                               right: Primary(
                                   BoolLiteral(
                                       true,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "baz",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: Cand,
+                              left: Primary(
+                                  Identifier(
+                                      "foo",
+                                  ),
+                              ),
+                              right: Primary(
+                                  Identifier(
+                                      "bar",
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "qux",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: Cor,
+                              left: Primary(
+                                  Identifier(
+                                      "foo",
+                                  ),
+                              ),
+                              right: Primary(
+                                  Identifier(
+                                      "bar",
                                   ),
                               ),
                           },
