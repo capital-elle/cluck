@@ -1,0 +1,34 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/boolean_operators.clu
+---
+src: |
+  start_up = proc()
+    foo: bool := (5 > 2) & true
+    bar: bool := (6 <= 1) | true
+
+    baz: int := 9
+    qux: bool := (baz > 2) | (baz < 5)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @start_up() {
+  entry:
+    %foo = alloca i1, align 1
+    store i1 true, ptr %foo, align 1
+    %bar = alloca i1, align 1
+    store i1 true, ptr %bar, align 1
+    %baz = alloca i64, align 8
+    store i64 9, ptr %baz, align 4
+    %qux = alloca i1, align 1
+    %baz1 = load i64, ptr %baz, align 4
+    %greater_than = icmp sgt i64 %baz1, 2
+    %baz2 = load i64, ptr %baz, align 4
+    %less_than = icmp slt i64 %baz2, 5
+    %or = or i1 %greater_than, %less_than
+    store i1 %or, ptr %qux, align 1
+    ret i64 0
+  }

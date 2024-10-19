@@ -183,16 +183,16 @@ where
     'ctx: 'ir,
 {
     match lhs.typ {
-        sem_tree::TypeSpec::Int => codegen_int_binary_op(lhs, context, rhs, op),
-        sem_tree::TypeSpec::Real => codegen_real_binary_op(lhs, context, rhs, op),
-        sem_tree::TypeSpec::Bool => Err(CodeGenError::UnsupportedType),
+        sem_tree::TypeSpec::Int => codegen_int_binary_op(context, lhs, rhs, op),
+        sem_tree::TypeSpec::Real => codegen_real_binary_op(context, lhs, rhs, op),
+        sem_tree::TypeSpec::Bool => codegen_bool_binary_op(context, lhs, rhs, op),
         _ => Err(CodeGenError::UnsupportedType),
     }
 }
 
 fn codegen_int_binary_op<'ctx, 'ir>(
-    lhs: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
+    lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ir>, CodeGenError>
@@ -317,8 +317,8 @@ fn int_predicate_for_negated_binary_op(op: &ast::BinaryOp) -> inkwell::IntPredic
 }
 
 fn codegen_real_binary_op<'ctx, 'ir>(
-    lhs: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
+    lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ir>, CodeGenError>
@@ -440,4 +440,33 @@ fn float_predicate_for_negated_binary_op(op: &ast::BinaryOp) -> inkwell::FloatPr
         ast::BinaryOp::NotGreaterThanOrEqual => inkwell::FloatPredicate::OGE,
         _ => panic!("Invalid binary operator for float comparison."),
     }
+}
+
+fn codegen_bool_binary_op<'ctx, 'ir>(
+    context: &CodeGenContext<'ctx>,
+    lhs: &sem_tree::TypedExpression,
+    rhs: &sem_tree::TypedExpression,
+    op: &ast::BinaryOp,
+) -> Result<AnyValueEnum<'ir>, CodeGenError>
+where
+    'ctx: 'ir,
+{
+    let lhs_val = lhs.codegen(context)?.into_int_value();
+    let rhs_val = rhs.codegen(context)?.into_int_value();
+    let res = match op {
+        &ast::BinaryOp::And => context
+            .builder
+            .build_and(lhs_val, rhs_val, &op.to_name())
+            .or(Err(CodeGenError::LLVMError(
+                "Failed to generate and statement in LLVM.".to_owned(),
+            )))?,
+        &ast::BinaryOp::Or => context
+            .builder
+            .build_or(lhs_val, rhs_val, &op.to_name())
+            .or(Err(CodeGenError::LLVMError(
+                "Failed to generate and statement in LLVM.".to_owned(),
+            )))?,
+        _ => return Err(CodeGenError::UnsupportedType),
+    };
+    Ok(res.as_any_value_enum())
 }
