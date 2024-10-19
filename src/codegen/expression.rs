@@ -272,6 +272,13 @@ where
                 )))?;
             Ok(res.as_any_value_enum())
         }
+        ast::BinaryOp::NotEquals => todo!(),
+        ast::BinaryOp::LessThanOrEqual => todo!(),
+        ast::BinaryOp::GreaterThanOrEqual => todo!(),
+        ast::BinaryOp::NotLessThan => todo!(),
+        ast::BinaryOp::NotGreaterThan => todo!(),
+        ast::BinaryOp::NotLessThanOrEqual => todo!(),
+        ast::BinaryOp::NotGreaterThanOrEqual => todo!(),
     }
 }
 
@@ -365,5 +372,12 @@ where
                 )))?;
             Ok(res.as_any_value_enum())
         }
+        ast::BinaryOp::NotEquals => todo!(),
+        ast::BinaryOp::LessThanOrEqual => todo!(),
+        ast::BinaryOp::GreaterThanOrEqual => todo!(),
+        ast::BinaryOp::NotLessThan => todo!(),
+        ast::BinaryOp::NotGreaterThan => todo!(),
+        ast::BinaryOp::NotLessThanOrEqual => todo!(),
+        ast::BinaryOp::NotGreaterThanOrEqual => todo!(),
     }
 }

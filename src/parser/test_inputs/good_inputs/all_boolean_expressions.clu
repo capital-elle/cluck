@@ -1,0 +1,21 @@
+start_up = proc()
+ 
+  lit: bool := true
+  lat: bool := false
+
+  b0: bool := (1 = 2)
+  b1: bool := (1 > 2)
+  b2: bool := 1 < 2
+  
+  b3: bool := (1 ~> 2)
+  b4: bool := 1 ~< 2
+
+  b5: bool := (1 >= 2)
+  b6: bool := 1 <= 2
+
+  b7: bool := (1 ~>= 2)
+  b8: bool := 1 ~<= 2
+  b9: bool := (1 ~= 2)
+
+  return (1)
+end start_up

@@ -1,0 +1,217 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/all_boolean_expressions.clu
+---
+src: "start_up = proc()\n \n  lit: bool := true\n  lat: bool := false\n\n  b0: bool := (1 = 2)\n  b1: bool := (1 > 2)\n  b2: bool := 1 < 2\n  \n  b3: bool := (1 ~> 2)\n  b4: bool := 1 ~< 2\n\n  b5: bool := (1 >= 2)\n  b6: bool := 1 <= 2\n\n  b7: bool := (1 ~>= 2)\n  b8: bool := 1 ~<= 2\n  b9: bool := (1 ~= 2)\n\n  return (1)\nend start_up\n"
+res: |-
+  Module {
+      component: Procedure(
+          Procedure {
+              name: "start_up",
+              arg_list: [],
+              returns: [],
+              body: RoutineBody {
+                  statements: [
+                      InitializeVariable {
+                          name: "lit",
+                          typ: Bool,
+                          exp: Primary(
+                              BoolLiteral(
+                                  true,
+                              ),
+                          ),
+                      },
+                      InitializeVariable {
+                          name: "lat",
+                          typ: Bool,
+                          exp: Primary(
+                              BoolLiteral(
+                                  false,
+                              ),
+                          ),
+                      },
+                      InitializeVariable {
+                          name: "b0",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: Equals,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b1",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: GreaterThan,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b2",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: LessThan,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b3",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: NotGreaterThan,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b4",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: NotLessThan,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b5",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: GreaterThanOrEqual,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b6",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: LessThanOrEqual,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b7",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: NotGreaterThanOrEqual,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b8",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: NotLessThanOrEqual,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "b9",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: NotEquals,
+                              left: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                      },
+                      Return(
+                          [
+                              Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          ],
+                      ),
+                  ],
+              },
+          },
+      ),
+  }

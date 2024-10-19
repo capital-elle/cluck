@@ -59,7 +59,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
             true,
         )))),
         Token::False => Ok(Some(ast::Expression::Primary(ast::Primary::BoolLiteral(
-            true,
+            false,
         )))),
         Token::LParen => {
             let exp = parse_expression(ts, 0)?;
@@ -73,5 +73,3 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
         _ => Err(ParseError::UnhandledCase),
     }
 }
-
-// Handle Binary and un

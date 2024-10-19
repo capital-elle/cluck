@@ -93,8 +93,15 @@ pub enum BinaryOp {
     Remainder,
     Pow,
     Equals,
+    NotEquals,
     LessThan,
     GreaterThan,
+    LessThanOrEqual,
+    GreaterThanOrEqual,
+    NotLessThan,
+    NotGreaterThan,
+    NotLessThanOrEqual,
+    NotGreaterThanOrEqual,
 }
 
 impl BinaryOp {
@@ -106,8 +113,15 @@ impl BinaryOp {
             Token::Div => Some(BinaryOp::Div),
             Token::Remainder => Some(BinaryOp::Remainder),
             Token::Equals => Some(BinaryOp::Equals),
+            Token::NotEquals => Some(BinaryOp::NotEquals),
             Token::LessThan => Some(BinaryOp::LessThan),
             Token::GreaterThan => Some(BinaryOp::GreaterThan),
+            Token::LessThanEqual => Some(BinaryOp::LessThanOrEqual),
+            Token::GreaterThanEqual => Some(BinaryOp::GreaterThanOrEqual),
+            Token::NotLessThan => Some(BinaryOp::NotLessThan),
+            Token::NotGreaterThan => Some(BinaryOp::NotGreaterThan),
+            Token::NotLessThanEqual => Some(BinaryOp::NotLessThanOrEqual),
+            Token::NotGreaterThanEqual => Some(BinaryOp::NotGreaterThanOrEqual),
             _ => None,
         }
     }
@@ -116,7 +130,15 @@ impl BinaryOp {
     /// return the same type that they are passed.
     pub fn is_boolean(&self) -> bool {
         match self {
-            BinaryOp::Equals | BinaryOp::LessThan | BinaryOp::GreaterThan => true,
+            BinaryOp::Equals
+            | BinaryOp::LessThan
+            | BinaryOp::GreaterThan
+            | BinaryOp::GreaterThanOrEqual
+            | BinaryOp::LessThanOrEqual
+            | BinaryOp::NotEquals
+            | BinaryOp::NotGreaterThanOrEqual
+            | BinaryOp::NotLessThan
+            | BinaryOp::NotLessThanOrEqual => true,
             _ => false,
         }
     }

@@ -3,7 +3,7 @@ source: src/lex/mod.rs
 expression: s
 input_file: src/lex/test_inputs/good/boolean tokens.clu
 ---
-src: "start_up = proc()\n  foo: bool := true\n\n  b1: bool := (1 > 2)\n  b2: bool := 1 < 2\n  \n  b3: bool := (1 ~> 2)\n  b4: bool := 1 ~< 2\n\n  b5: bool := (1 >= 2)\n  b6: bool := 1 <= 2\n\n  b7: bool := (1 ~>= 2)\n  b8: bool := 1 <=~ 2\n  b9: bool := (1 ~= 2)\n\n  if foo = false then\n    return (0)\n  end\n\n  return (1)\nend start_up\n"
+src: "start_up = proc()\n  foo: bool := true\n\n  b1: bool := (1 > 2)\n  b2: bool := 1 < 2\n  \n  b3: bool := (1 ~> 2)\n  b4: bool := 1 ~< 2\n\n  b5: bool := (1 >= 2)\n  b6: bool := 1 <= 2\n\n  b7: bool := (1 ~>= 2)\n  b8: bool := 1 ~<= 2\n  b9: bool := (1 ~= 2)\n\n  if foo = false then\n    return (0)\n  end\n\n  return (1)\nend start_up\n"
 tokens: |-
   [
       Identifier(
@@ -128,8 +128,7 @@ tokens: |-
       IntegerLiteral(
           1,
       ),
-      LessThanEqual,
-      Not,
+      NotLessThanEqual,
       IntegerLiteral(
           2,
       ),
