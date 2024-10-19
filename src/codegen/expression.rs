@@ -185,6 +185,7 @@ where
     match lhs.typ {
         sem_tree::TypeSpec::Int => codegen_int_binary_op(lhs, context, rhs, op),
         sem_tree::TypeSpec::Real => codegen_real_binary_op(lhs, context, rhs, op),
+        sem_tree::TypeSpec::Bool => Err(CodeGenError::UnsupportedType),
         _ => Err(CodeGenError::UnsupportedType),
     }
 }
@@ -289,6 +290,7 @@ where
                 )))?;
             Ok(res.as_any_value_enum())
         }
+        ast::BinaryOp::And | ast::BinaryOp::Or => Err(CodeGenError::UnsupportedType),
     }
 }
 
@@ -414,6 +416,7 @@ where
                 )))?;
             Ok(res.as_any_value_enum())
         }
+        ast::BinaryOp::And | ast::BinaryOp::Or => Err(CodeGenError::UnsupportedType),
     }
 }
 

@@ -1,0 +1,74 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/boolean_operators.clu
+---
+src: |
+  start_up = proc()
+    foo: bool := (5 > 2) & true
+    bar: bool := (6 <= 1) | true
+  end start_up
+res: |-
+  Module {
+      component: Procedure(
+          Procedure {
+              name: "start_up",
+              arg_list: [],
+              returns: [],
+              body: RoutineBody {
+                  statements: [
+                      InitializeVariable {
+                          name: "foo",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: And,
+                              left: BinaryExp {
+                                  op: GreaterThan,
+                                  left: Primary(
+                                      IntLiteral(
+                                          5,
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              },
+                              right: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                          },
+                      },
+                      InitializeVariable {
+                          name: "bar",
+                          typ: Bool,
+                          exp: BinaryExp {
+                              op: Or,
+                              left: BinaryExp {
+                                  op: LessThanOrEqual,
+                                  left: Primary(
+                                      IntLiteral(
+                                          6,
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                              right: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                          },
+                      },
+                  ],
+              },
+          },
+      ),
+  }

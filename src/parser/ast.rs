@@ -102,6 +102,9 @@ pub enum BinaryOp {
     NotGreaterThan,
     NotLessThanOrEqual,
     NotGreaterThanOrEqual,
+
+    And,
+    Or,
 }
 
 impl BinaryOp {
@@ -122,6 +125,8 @@ impl BinaryOp {
             Token::NotGreaterThan => Some(BinaryOp::NotGreaterThan),
             Token::NotLessThanEqual => Some(BinaryOp::NotLessThanOrEqual),
             Token::NotGreaterThanEqual => Some(BinaryOp::NotGreaterThanOrEqual),
+            Token::And => Some(BinaryOp::And),
+            Token::Or => Some(BinaryOp::Or),
             _ => None,
         }
     }
@@ -139,7 +144,9 @@ impl BinaryOp {
             | BinaryOp::NotGreaterThan
             | BinaryOp::NotGreaterThanOrEqual
             | BinaryOp::NotLessThan
-            | BinaryOp::NotLessThanOrEqual => true,
+            | BinaryOp::NotLessThanOrEqual
+            | BinaryOp::And
+            | BinaryOp::Or => true,
             _ => false,
         }
     }
@@ -163,6 +170,8 @@ impl BinaryOp {
             BinaryOp::NotGreaterThan => "not_gt".to_owned(),
             BinaryOp::NotLessThanOrEqual => "not_gte".to_owned(),
             BinaryOp::NotGreaterThanOrEqual => "not_lte".to_owned(),
+            BinaryOp::And => "and".to_owned(),
+            BinaryOp::Or => "or".to_owned(),
         }
     }
 }

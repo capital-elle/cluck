@@ -1,0 +1,4 @@
+start_up = proc()
+  foo: bool := (5 > 2) & true
+  bar: bool := (6 <= 1) | true
+end start_up
