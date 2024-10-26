@@ -11,7 +11,7 @@ use crate::parser::ast;
 /// A module is the top level structure of a CLU program.  It contains the various top-level
 /// definitions that can be found in a CLU program, along with equates.
 pub struct Module {
-    pub component: TopLevelItem,
+    pub component: Vec<TopLevelItem>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

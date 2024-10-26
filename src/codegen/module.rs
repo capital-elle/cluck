@@ -16,9 +16,13 @@ where
     'ctx: 'ir,
 {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
-        match &self.component {
-            sem_tree::TopLevelItem::Procedure(p) => p.codegen(context),
+        let mut last = Err(CodeGenError::Unimplemented);
+        for c in &self.component {
+            last = match c {
+                sem_tree::TopLevelItem::Procedure(p) => p.codegen(context),
+            };
         }
+        last
     }
 }
 

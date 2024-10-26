@@ -12,60 +12,62 @@ src: |
   end start_up
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [
-                  Int,
-              ],
-              body: RoutineBody {
-                  statements: [
-                      Decl {
-                          vars: [
-                              "foo",
-                              "bar",
-                          ],
-                          typ: Int,
-                      },
-                      Assign {
-                          name: "foo",
-                          exp: Primary(
-                              IntLiteral(
-                                  1,
-                              ),
-                          ),
-                      },
-                      Assign {
-                          name: "bar",
-                          exp: UnaryExp {
-                              op: Negate,
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Decl {
+                              vars: [
+                                  "foo",
+                                  "bar",
+                              ],
+                              typ: Int,
+                          },
+                          Assign {
+                              name: "foo",
                               exp: Primary(
                                   IntLiteral(
                                       1,
                                   ),
                               ),
                           },
-                      },
-                      Return(
-                          [
-                              BinaryExp {
-                                  op: Add,
-                                  left: Primary(
-                                      Identifier(
-                                          "foo",
-                                      ),
-                                  ),
-                                  right: Primary(
-                                      Identifier(
-                                          "bar",
+                          Assign {
+                              name: "bar",
+                              exp: UnaryExp {
+                                  op: Negate,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          1,
                                       ),
                                   ),
                               },
-                          ],
-                      ),
-                  ],
+                          },
+                          Return(
+                              [
+                                  BinaryExp {
+                                      op: Add,
+                                      left: Primary(
+                                          Identifier(
+                                              "foo",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "bar",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

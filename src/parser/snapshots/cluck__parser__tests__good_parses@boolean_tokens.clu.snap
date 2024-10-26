@@ -15,62 +15,64 @@ src: |
   end start_up
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [],
-              body: RoutineBody {
-                  statements: [
-                      InitializeVariable {
-                          name: "foo",
-                          typ: Bool,
-                          exp: Primary(
-                              BoolLiteral(
-                                  true,
-                              ),
-                          ),
-                      },
-                      If {
-                          condition: BinaryExp {
-                              op: Equals,
-                              left: Primary(
-                                  Identifier(
-                                      "foo",
-                                  ),
-                              ),
-                              right: Primary(
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
+                              typ: Bool,
+                              exp: Primary(
                                   BoolLiteral(
-                                      false,
+                                      true,
                                   ),
                               ),
                           },
-                          then: Body {
-                              statements: [
-                                  Return(
-                                      [
-                                          Primary(
-                                              IntLiteral(
-                                                  0,
+                          If {
+                              condition: BinaryExp {
+                                  op: Equals,
+                                  left: Primary(
+                                      Identifier(
+                                          "foo",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      BoolLiteral(
+                                          false,
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  IntLiteral(
+                                                      0,
+                                                  ),
                                               ),
-                                          ),
-                                      ],
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
                                   ),
                               ],
-                          },
-                          else_: None,
-                      },
-                      Return(
-                          [
-                              Primary(
-                                  IntLiteral(
-                                      1,
-                                  ),
-                              ),
-                          ],
-                      ),
-                  ],
+                          ),
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

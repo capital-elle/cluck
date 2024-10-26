@@ -9,29 +9,31 @@ src: |
   end start_up
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [
-                  Int,
-              ],
-              body: RoutineBody {
-                  statements: [
-                      Return(
-                          [
-                              UnaryExp {
-                                  op: Negate,
-                                  exp: Primary(
-                                      IntLiteral(
-                                          1,
-                                      ),
-                                  ),
-                              },
-                          ],
-                      ),
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
                   ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  UnaryExp {
+                                      op: Negate,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

@@ -6,64 +6,40 @@ input_file: src/semantic/test_inputs/good/startup_with_assignment.clu
 src: "start_up = proc() returns (int)\n  foo: int := 42\n  bar: bool := 5 < 8\n  \n  return (foo * 2)\nend start_up\n"
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [
-                  Int,
-              ],
-              body: RoutineBody {
-                  statements: [
-                      InitializeVariable {
-                          name: "foo",
-                          typ: Int,
-                          exp: TypedExpression {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
                               typ: Int,
-                              exp: Primary(
-                                  IntLiteral(
-                                      42,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          42,
+                                      ),
                                   ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "bar",
-                          typ: Bool,
-                          exp: TypedExpression {
-                              typ: Bool,
-                              exp: BinaryExp {
-                                  op: LessThan,
-                                  left: TypedExpression {
-                                      typ: Int,
-                                      exp: Primary(
-                                          IntLiteral(
-                                              5,
-                                          ),
-                                      ),
-                                  },
-                                  right: TypedExpression {
-                                      typ: Int,
-                                      exp: Primary(
-                                          IntLiteral(
-                                              8,
-                                          ),
-                                      ),
-                                  },
                               },
                           },
-                      },
-                      Return(
-                          [
-                              TypedExpression {
-                                  typ: Int,
+                          InitializeVariable {
+                              name: "bar",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
                                   exp: BinaryExp {
-                                      op: Mul,
+                                      op: LessThan,
                                       left: TypedExpression {
                                           typ: Int,
                                           exp: Primary(
-                                              Identifier(
-                                                  "foo",
+                                              IntLiteral(
+                                                  5,
                                               ),
                                           ),
                                       },
@@ -71,16 +47,42 @@ res: |-
                                           typ: Int,
                                           exp: Primary(
                                               IntLiteral(
-                                                  2,
+                                                  8,
                                               ),
                                           ),
                                       },
                                   },
                               },
-                          ],
-                      ),
-                  ],
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Mul,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "foo",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

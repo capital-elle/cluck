@@ -158,9 +158,14 @@ fn main() {
 }
 
 fn is_start_up(module: &parser::ast::Module) -> bool {
-    match &module.component {
-        parser::ast::TopLevelItem::Procedure(p) => p.name == "start_up",
+    for item in &module.component {
+        if let parser::ast::TopLevelItem::Procedure(proc) = item {
+            if proc.name == "start_up" {
+                return true;
+            }
+        }
     }
+    false
 }
 
 fn setup_target() -> TargetMachine {

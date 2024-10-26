@@ -6,230 +6,232 @@ input_file: src/parser/test_inputs/good_inputs/all_boolean_expressions.clu
 src: "start_up = proc()\n \n  one: int := 1\n  two: int := 2\n\n  lit: bool := true\n  lat: bool := false\n\n  b0: bool := (one = two)\n  b1: bool := (one > two)\n  b2: bool := one < two\n  \n  b3: bool := (one ~> two)\n  b4: bool := one ~< two\n\n  b5: bool := (one >= two)\n  b6: bool := one <= two\n\n  b7: bool := (one ~>= two)\n  b8: bool := one ~<= two\n  b9: bool := (one ~= two)\n\n  return (1)\nend start_up\n"
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [],
-              body: RoutineBody {
-                  statements: [
-                      InitializeVariable {
-                          name: "one",
-                          typ: Int,
-                          exp: Primary(
-                              IntLiteral(
-                                  1,
-                              ),
-                          ),
-                      },
-                      InitializeVariable {
-                          name: "two",
-                          typ: Int,
-                          exp: Primary(
-                              IntLiteral(
-                                  2,
-                              ),
-                          ),
-                      },
-                      InitializeVariable {
-                          name: "lit",
-                          typ: Bool,
-                          exp: Primary(
-                              BoolLiteral(
-                                  true,
-                              ),
-                          ),
-                      },
-                      InitializeVariable {
-                          name: "lat",
-                          typ: Bool,
-                          exp: Primary(
-                              BoolLiteral(
-                                  false,
-                              ),
-                          ),
-                      },
-                      InitializeVariable {
-                          name: "b0",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: Equals,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b1",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: GreaterThan,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b2",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: LessThan,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b3",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: NotGreaterThan,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b4",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: NotLessThan,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b5",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: GreaterThanOrEqual,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b6",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: LessThanOrEqual,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b7",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: NotGreaterThanOrEqual,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b8",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: NotLessThanOrEqual,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "b9",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: NotEquals,
-                              left: Primary(
-                                  Identifier(
-                                      "one",
-                                  ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "two",
-                                  ),
-                              ),
-                          },
-                      },
-                      Return(
-                          [
-                              Primary(
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "one",
+                              typ: Int,
+                              exp: Primary(
                                   IntLiteral(
                                       1,
                                   ),
                               ),
-                          ],
-                      ),
-                  ],
+                          },
+                          InitializeVariable {
+                              name: "two",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "lit",
+                              typ: Bool,
+                              exp: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "lat",
+                              typ: Bool,
+                              exp: Primary(
+                                  BoolLiteral(
+                                      false,
+                                  ),
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "b0",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: Equals,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b1",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: GreaterThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b2",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: LessThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b3",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: NotGreaterThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b4",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: NotLessThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b5",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: GreaterThanOrEqual,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b6",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: LessThanOrEqual,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b7",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: NotGreaterThanOrEqual,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b8",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: NotLessThanOrEqual,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b9",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: NotEquals,
+                                  left: Primary(
+                                      Identifier(
+                                          "one",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "two",
+                                      ),
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

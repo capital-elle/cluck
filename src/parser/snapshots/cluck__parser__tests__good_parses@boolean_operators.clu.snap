@@ -13,99 +13,101 @@ src: |
   end start_up
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [],
-              body: RoutineBody {
-                  statements: [
-                      InitializeVariable {
-                          name: "foo",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: And,
-                              left: BinaryExp {
-                                  op: GreaterThan,
-                                  left: Primary(
-                                      IntLiteral(
-                                          5,
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: And,
+                                  left: BinaryExp {
+                                      op: GreaterThan,
+                                      left: Primary(
+                                          IntLiteral(
+                                              5,
+                                          ),
                                       ),
-                                  ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
                                   right: Primary(
-                                      IntLiteral(
-                                          2,
+                                      BoolLiteral(
+                                          true,
                                       ),
                                   ),
                               },
-                              right: Primary(
-                                  BoolLiteral(
-                                      true,
-                                  ),
-                              ),
                           },
-                      },
-                      InitializeVariable {
-                          name: "bar",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: Or,
-                              left: BinaryExp {
-                                  op: LessThanOrEqual,
-                                  left: Primary(
-                                      IntLiteral(
-                                          6,
+                          InitializeVariable {
+                              name: "bar",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: Or,
+                                  left: BinaryExp {
+                                      op: LessThanOrEqual,
+                                      left: Primary(
+                                          IntLiteral(
+                                              6,
+                                          ),
                                       ),
-                                  ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
                                   right: Primary(
-                                      IntLiteral(
-                                          1,
+                                      BoolLiteral(
+                                          true,
                                       ),
                                   ),
                               },
-                              right: Primary(
-                                  BoolLiteral(
-                                      true,
-                                  ),
-                              ),
                           },
-                      },
-                      InitializeVariable {
-                          name: "baz",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: Cand,
-                              left: Primary(
-                                  Identifier(
-                                      "foo",
+                          InitializeVariable {
+                              name: "baz",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: Cand,
+                                  left: Primary(
+                                      Identifier(
+                                          "foo",
+                                      ),
                                   ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "bar",
+                                  right: Primary(
+                                      Identifier(
+                                          "bar",
+                                      ),
                                   ),
-                              ),
+                              },
                           },
-                      },
-                      InitializeVariable {
-                          name: "qux",
-                          typ: Bool,
-                          exp: BinaryExp {
-                              op: Cor,
-                              left: Primary(
-                                  Identifier(
-                                      "foo",
+                          InitializeVariable {
+                              name: "qux",
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: Cor,
+                                  left: Primary(
+                                      Identifier(
+                                          "foo",
+                                      ),
                                   ),
-                              ),
-                              right: Primary(
-                                  Identifier(
-                                      "bar",
+                                  right: Primary(
+                                      Identifier(
+                                          "bar",
+                                      ),
                                   ),
-                              ),
+                              },
                           },
-                      },
-                  ],
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

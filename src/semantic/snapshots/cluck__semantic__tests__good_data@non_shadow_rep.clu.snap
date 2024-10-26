@@ -13,82 +13,84 @@ src: |
   end start_up
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [
-                  Int,
-              ],
-              body: RoutineBody {
-                  statements: [
-                      InitializeVariable {
-                          name: "foo",
-                          typ: Int,
-                          exp: TypedExpression {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
                               typ: Int,
-                              exp: Primary(
-                                  IntLiteral(
-                                      3,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          3,
+                                      ),
                                   ),
-                              ),
-                          },
-                      },
-                      If {
-                          condition: TypedExpression {
-                              typ: Bool,
-                              exp: BinaryExp {
-                                  op: GreaterThan,
-                                  left: TypedExpression {
-                                      typ: Int,
-                                      exp: Primary(
-                                          Identifier(
-                                              "foo",
-                                          ),
-                                      ),
-                                  },
-                                  right: TypedExpression {
-                                      typ: Int,
-                                      exp: Primary(
-                                          IntLiteral(
-                                              2,
-                                          ),
-                                      ),
-                                  },
                               },
                           },
-                          then: Body {
-                              statements: [
-                                  InitializeVariable {
-                                      name: "bar",
-                                      typ: Bool,
-                                      exp: TypedExpression {
-                                          typ: Bool,
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: GreaterThan,
+                                      left: TypedExpression {
+                                          typ: Int,
                                           exp: Primary(
-                                              BoolLiteral(
-                                                  false,
+                                              Identifier(
+                                                  "foo",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  2,
                                               ),
                                           ),
                                       },
                                   },
-                              ],
+                              },
+                              then: Body {
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "bar",
+                                          typ: Bool,
+                                          exp: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BoolLiteral(
+                                                      false,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                              else_: None,
                           },
-                          else_: None,
-                      },
-                      InitializeVariable {
-                          name: "bar",
-                          typ: Int,
-                          exp: TypedExpression {
+                          InitializeVariable {
+                              name: "bar",
                               typ: Int,
-                              exp: Primary(
-                                  IntLiteral(
-                                      9,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          9,
+                                      ),
                                   ),
-                              ),
+                              },
                           },
-                      },
-                  ],
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

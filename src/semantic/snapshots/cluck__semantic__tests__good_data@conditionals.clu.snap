@@ -6,66 +6,50 @@ input_file: src/semantic/test_inputs/good/conditionals.clu
 src: "start_up = proc()\n  foo: int := 9\n\n  if foo > 10 then\n    return (1)\n  else \n    return (0)\n  end\nend start_up\n"
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [],
-              body: RoutineBody {
-                  statements: [
-                      InitializeVariable {
-                          name: "foo",
-                          typ: Int,
-                          exp: TypedExpression {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
                               typ: Int,
-                              exp: Primary(
-                                  IntLiteral(
-                                      9,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          9,
+                                      ),
                                   ),
-                              ),
-                          },
-                      },
-                      If {
-                          condition: TypedExpression {
-                              typ: Bool,
-                              exp: BinaryExp {
-                                  op: GreaterThan,
-                                  left: TypedExpression {
-                                      typ: Int,
-                                      exp: Primary(
-                                          Identifier(
-                                              "foo",
-                                          ),
-                                      ),
-                                  },
-                                  right: TypedExpression {
-                                      typ: Int,
-                                      exp: Primary(
-                                          IntLiteral(
-                                              10,
-                                          ),
-                                      ),
-                                  },
                               },
                           },
-                          then: Body {
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  IntLiteral(
-                                                      1,
-                                                  ),
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: GreaterThan,
+                                      left: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "foo",
                                               ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                          else_: Some(
-                              Body {
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  10,
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                              then: Body {
                                   statements: [
                                       Return(
                                           [
@@ -73,7 +57,7 @@ res: |-
                                                   typ: Int,
                                                   exp: Primary(
                                                       IntLiteral(
-                                                          0,
+                                                          1,
                                                       ),
                                                   ),
                                               },
@@ -81,10 +65,28 @@ res: |-
                                       ),
                                   ],
                               },
-                          ),
-                      },
-                  ],
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          Return(
+                                              [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              0,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

@@ -64,8 +64,13 @@ impl Analyzer {
     }
 
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
+        let mut tli_list = vec![];
+        for item in &ast.component {
+            let processed_item = self.process_top_level(item)?;
+            tli_list.push(processed_item);
+        }
         Ok(Module {
-            component: self.process_top_level(&ast.component)?,
+            component: tli_list,
         })
     }
 

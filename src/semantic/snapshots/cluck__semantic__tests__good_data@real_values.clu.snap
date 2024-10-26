@@ -12,93 +12,95 @@ src: |
   end start_up
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [
-                  Int,
-              ],
-              body: RoutineBody {
-                  statements: [
-                      InitializeVariable {
-                          name: "foo",
-                          typ: Real,
-                          exp: TypedExpression {
-                              typ: Real,
-                              exp: Primary(
-                                  RealLiteral(
-                                      1.25,
-                                  ),
-                              ),
-                          },
-                      },
-                      InitializeVariable {
-                          name: "bar",
-                          typ: Real,
-                          exp: TypedExpression {
-                              typ: Real,
-                              exp: BinaryExp {
-                                  op: Mul,
-                                  left: TypedExpression {
-                                      typ: Real,
-                                      exp: Primary(
-                                          Identifier(
-                                              "foo",
-                                          ),
-                                      ),
-                                  },
-                                  right: TypedExpression {
-                                      typ: Real,
-                                      exp: Primary(
-                                          RealLiteral(
-                                              2.1,
-                                          ),
-                                      ),
-                                  },
-                              },
-                          },
-                      },
-                      InitializeVariable {
-                          name: "baz",
-                          typ: Real,
-                          exp: TypedExpression {
-                              typ: Real,
-                              exp: BinaryExp {
-                                  op: Mul,
-                                  left: TypedExpression {
-                                      typ: Real,
-                                      exp: Primary(
-                                          RealLiteral(
-                                              2.1,
-                                          ),
-                                      ),
-                                  },
-                                  right: TypedExpression {
-                                      typ: Real,
-                                      exp: Primary(
-                                          Identifier(
-                                              "foo",
-                                          ),
-                                      ),
-                                  },
-                              },
-                          },
-                      },
-                      Return(
-                          [
-                              TypedExpression {
-                                  typ: Int,
-                                  exp: Primary(
-                                      IntLiteral(
-                                          0,
-                                      ),
-                                  ),
-                              },
-                          ],
-                      ),
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
                   ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      RealLiteral(
+                                          1.25,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "bar",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: BinaryExp {
+                                      op: Mul,
+                                      left: TypedExpression {
+                                          typ: Real,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "foo",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Real,
+                                          exp: Primary(
+                                              RealLiteral(
+                                                  2.1,
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                          },
+                          InitializeVariable {
+                              name: "baz",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: BinaryExp {
+                                      op: Mul,
+                                      left: TypedExpression {
+                                          typ: Real,
+                                          exp: Primary(
+                                              RealLiteral(
+                                                  2.1,
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Real,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "foo",
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

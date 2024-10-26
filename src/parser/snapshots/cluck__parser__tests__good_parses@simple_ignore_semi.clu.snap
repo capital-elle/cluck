@@ -9,24 +9,26 @@ src: |
   end start_up;
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [],
-              body: RoutineBody {
-                  statements: [
-                      Return(
-                          [
-                              Primary(
-                                  IntLiteral(
-                                      1,
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
                                   ),
-                              ),
-                          ],
-                      ),
-                  ],
+                              ],
+                          ),
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }

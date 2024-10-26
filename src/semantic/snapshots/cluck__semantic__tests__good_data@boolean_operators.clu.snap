@@ -13,147 +13,149 @@ src: |
   end start_up
 res: |-
   Module {
-      component: Procedure(
-          Procedure {
-              name: "start_up",
-              arg_list: [],
-              returns: [],
-              body: RoutineBody {
-                  statements: [
-                      InitializeVariable {
-                          name: "foo",
-                          typ: Bool,
-                          exp: TypedExpression {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
                               typ: Bool,
-                              exp: BinaryExp {
-                                  op: And,
-                                  left: TypedExpression {
-                                      typ: Bool,
-                                      exp: BinaryExp {
-                                          op: GreaterThan,
-                                          left: TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  IntLiteral(
-                                                      5,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: And,
+                                      left: TypedExpression {
+                                          typ: Bool,
+                                          exp: BinaryExp {
+                                              op: GreaterThan,
+                                              left: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          5,
+                                                      ),
                                                   ),
-                                              ),
-                                          },
-                                          right: TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  IntLiteral(
-                                                      2,
+                                              },
+                                              right: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
                                                   ),
-                                              ),
-                                          },
-                                      },
-                                  },
-                                  right: TypedExpression {
-                                      typ: Bool,
-                                      exp: Primary(
-                                          BoolLiteral(
-                                              true,
-                                          ),
-                                      ),
-                                  },
-                              },
-                          },
-                      },
-                      InitializeVariable {
-                          name: "bar",
-                          typ: Bool,
-                          exp: TypedExpression {
-                              typ: Bool,
-                              exp: BinaryExp {
-                                  op: Or,
-                                  left: TypedExpression {
-                                      typ: Bool,
-                                      exp: BinaryExp {
-                                          op: LessThanOrEqual,
-                                          left: TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  IntLiteral(
-                                                      6,
-                                                  ),
-                                              ),
-                                          },
-                                          right: TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  IntLiteral(
-                                                      1,
-                                                  ),
-                                              ),
+                                              },
                                           },
                                       },
-                                  },
-                                  right: TypedExpression {
-                                      typ: Bool,
-                                      exp: Primary(
-                                          BoolLiteral(
-                                              true,
+                                      right: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BoolLiteral(
+                                                  true,
+                                              ),
                                           ),
-                                      ),
+                                      },
                                   },
                               },
                           },
-                      },
-                      InitializeVariable {
-                          name: "baz",
-                          typ: Bool,
-                          exp: TypedExpression {
+                          InitializeVariable {
+                              name: "bar",
                               typ: Bool,
-                              exp: BinaryExp {
-                                  op: Cand,
-                                  left: TypedExpression {
-                                      typ: Bool,
-                                      exp: Primary(
-                                          Identifier(
-                                              "foo",
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: Or,
+                                      left: TypedExpression {
+                                          typ: Bool,
+                                          exp: BinaryExp {
+                                              op: LessThanOrEqual,
+                                              left: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          6,
+                                                      ),
+                                                  ),
+                                              },
+                                              right: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                      },
+                                      right: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BoolLiteral(
+                                                  true,
+                                              ),
                                           ),
-                                      ),
-                                  },
-                                  right: TypedExpression {
-                                      typ: Bool,
-                                      exp: Primary(
-                                          Identifier(
-                                              "bar",
-                                          ),
-                                      ),
+                                      },
                                   },
                               },
                           },
-                      },
-                      InitializeVariable {
-                          name: "qux",
-                          typ: Bool,
-                          exp: TypedExpression {
+                          InitializeVariable {
+                              name: "baz",
                               typ: Bool,
-                              exp: BinaryExp {
-                                  op: Cor,
-                                  left: TypedExpression {
-                                      typ: Bool,
-                                      exp: Primary(
-                                          Identifier(
-                                              "foo",
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: Cand,
+                                      left: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "foo",
+                                              ),
                                           ),
-                                      ),
-                                  },
-                                  right: TypedExpression {
-                                      typ: Bool,
-                                      exp: Primary(
-                                          Identifier(
-                                              "bar",
+                                      },
+                                      right: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "bar",
+                                              ),
                                           ),
-                                      ),
+                                      },
                                   },
                               },
                           },
-                      },
-                  ],
+                          InitializeVariable {
+                              name: "qux",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: Cor,
+                                      left: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "foo",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "bar",
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                          },
+                      ],
+                  },
               },
-          },
-      ),
+          ),
+      ],
   }
