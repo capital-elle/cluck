@@ -6,33 +6,57 @@ use super::error::SemanticError;
 use super::sem_tree::{
     Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
-use super::typing::{self, can_cast};
 
+#[derive(Debug)]
 pub struct Analyzer {
-    local_scope: HashMap<String, super::sem_tree::TypeSpec>,
+    scope_list: Vec<HashMap<String, super::sem_tree::TypeSpec>>,
 }
 
 impl Analyzer {
     pub fn new() -> Self {
         Analyzer {
-            local_scope: HashMap::new(),
+            scope_list: vec![HashMap::new()],
         }
     }
 
-    pub fn reset_local_scope(&mut self) {
-        self.local_scope.clear();
+    /// Begin a new scope
+    pub fn new_scope(&mut self) {
+        self.scope_list.push(HashMap::new())
     }
 
-    pub fn add_to_local_scope(&mut self, name: String, typ: super::sem_tree::TypeSpec) {
-        self.local_scope.insert(name, typ);
+    /// End the current scope and return the the previous one.
+    pub fn pop_scope(&mut self) {
+        self.scope_list.pop();
+    }
+
+    fn cur_scope(&mut self) -> &mut HashMap<String, super::sem_tree::TypeSpec> {
+        let size = self.scope_list.len();
+        self.scope_list.get_mut(size - 1).unwrap()
+    }
+
+    pub fn add_to_current_scope(&mut self, name: String, typ: super::sem_tree::TypeSpec) {
+        self.cur_scope().insert(name, typ);
     }
 
     pub fn in_scope(&self, name: &str) -> bool {
-        self.local_scope.contains_key(name)
+        for scope in &self.scope_list {
+            if scope.contains_key(name) {
+                return true;
+            }
+        }
+        false
     }
 
+    /// Get the type for a specified variable.  This will find the one that is closest to the
+    /// current scope.  This isn't important, since CLU does not allow shadowing, but we do this
+    /// to be consistent to how we think about the problem.
     pub fn get_type(&self, name: &str) -> Option<&super::sem_tree::TypeSpec> {
-        self.local_scope.get(name)
+        for scope in self.scope_list.iter().rev() {
+            if scope.contains_key(name) {
+                return Some(&scope[name]);
+            }
+        }
+        None
     }
 
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
@@ -57,6 +81,7 @@ impl Analyzer {
     }
 
     fn process_procedure(&mut self, ast: &ast::Procedure) -> Result<Procedure, SemanticError> {
+        self.new_scope();
         let mut args = vec![];
         for a in &ast.arg_list {
             args.push(self.process_declaration(a)?);
@@ -66,6 +91,7 @@ impl Analyzer {
         for r in &ast.returns {
             rets.push(self.process_typespec(r)?);
         }
+        self.pop_scope();
         Ok(Procedure {
             name: ast.name.clone(),
             arg_list: args,
@@ -103,7 +129,7 @@ impl Analyzer {
                 }
                 let my_type = self.process_typespec(typ)?;
                 let initializer: TypedExpression = self.process_expression(exp)?;
-                self.add_to_local_scope(name.clone(), my_type.clone());
+                self.add_to_current_scope(name.clone(), my_type.clone());
 
                 if initializer.typ != my_type {
                     return Err(SemanticError::TypeMismatch(
@@ -132,11 +158,17 @@ impl Analyzer {
                     ));
                 }
 
+                self.new_scope();
                 let then_body = self.process_body(then)?;
+                self.pop_scope();
+
+                self.new_scope();
                 let else_body = match else_ {
                     Some(b) => Some(self.process_body(b)?),
                     None => None,
                 };
+                self.pop_scope();
+
                 Ok(Statement::If {
                     condition: cond,
                     then: then_body,
@@ -148,7 +180,7 @@ impl Analyzer {
                     if self.in_scope(v) {
                         return Err(SemanticError::DuplicateSymbol(v.clone()));
                     }
-                    self.add_to_local_scope(v.clone(), self.process_typespec(typ)?);
+                    self.add_to_current_scope(v.clone(), self.process_typespec(typ)?);
                 }
                 Ok(Statement::Decl {
                     vars: vars.clone(),
@@ -271,5 +303,33 @@ impl Analyzer {
             names: ast.names.clone(),
             typ: self.process_typespec(&ast.typ)?,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::semantic::sem_tree::TypeSpec;
+
+    use super::Analyzer;
+
+    #[test]
+    fn test_scoping() {
+        let mut a = Analyzer::new();
+
+        a.new_scope();
+        a.add_to_current_scope("one".to_owned(), TypeSpec::Int);
+        a.new_scope();
+        a.add_to_current_scope("two".to_owned(), TypeSpec::Bool);
+
+        assert!(a.in_scope("one"));
+        assert!(a.in_scope("two"));
+        assert!(!a.in_scope("three"));
+
+        assert_eq!(a.get_type("one"), Some(&TypeSpec::Int));
+        assert_eq!(a.get_type("two"), Some(&TypeSpec::Bool));
+
+        a.pop_scope();
+        assert_eq!(a.get_type("one"), Some(&TypeSpec::Int));
+        assert_eq!(a.get_type("two"), None);
     }
 }
