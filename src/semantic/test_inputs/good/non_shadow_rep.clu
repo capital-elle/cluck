@@ -1,0 +1,7 @@
+start_up = proc() returns (int)
+  foo: int := 3
+  if foo > 2 then
+    bar: bool := false
+  end
+  bar: int := 9
+end start_up

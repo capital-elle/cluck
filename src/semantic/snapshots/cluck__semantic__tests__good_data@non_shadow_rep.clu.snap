@@ -1,0 +1,94 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/non_shadow_rep.clu
+---
+src: |
+  start_up = proc() returns (int)
+    foo: int := 3
+    if foo > 2 then
+      bar: bool := false
+    end
+    bar: int := 9
+  end start_up
+res: |-
+  Module {
+      component: Procedure(
+          Procedure {
+              name: "start_up",
+              arg_list: [],
+              returns: [
+                  Int,
+              ],
+              body: RoutineBody {
+                  statements: [
+                      InitializeVariable {
+                          name: "foo",
+                          typ: Int,
+                          exp: TypedExpression {
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      3,
+                                  ),
+                              ),
+                          },
+                      },
+                      If {
+                          condition: TypedExpression {
+                              typ: Bool,
+                              exp: BinaryExp {
+                                  op: GreaterThan,
+                                  left: TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "foo",
+                                          ),
+                                      ),
+                                  },
+                                  right: TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                              },
+                          },
+                          then: Body {
+                              statements: [
+                                  InitializeVariable {
+                                      name: "bar",
+                                      typ: Bool,
+                                      exp: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BoolLiteral(
+                                                  false,
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              ],
+                          },
+                          else_: None,
+                      },
+                      InitializeVariable {
+                          name: "bar",
+                          typ: Int,
+                          exp: TypedExpression {
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      9,
+                                  ),
+                              ),
+                          },
+                      },
+                  ],
+              },
+          },
+      ),
+  }
