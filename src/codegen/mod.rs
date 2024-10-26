@@ -24,8 +24,8 @@ pub struct CodeGenContext<'ctx> {
     pub context: &'ctx Context,
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
-    pub symbols: RefCell<HashMap<String, PointerValue<'ctx>>>,
-    pub type_map: RefCell<HashMap<String, sem_tree::TypeSpec>>,
+    pub symbols: RefCell<Vec<HashMap<String, PointerValue<'ctx>>>>,
+    pub type_map: RefCell<Vec<HashMap<String, sem_tree::TypeSpec>>>,
 }
 
 impl<'ctx> CodeGenContext<'ctx> {
@@ -37,8 +37,8 @@ impl<'ctx> CodeGenContext<'ctx> {
             context,
             builder,
             module,
-            symbols: RefCell::new(symbols),
-            type_map: RefCell::new(HashMap::new()),
+            symbols: RefCell::new(vec![symbols]),
+            type_map: RefCell::new(vec![HashMap::new()]),
         }
     }
 
@@ -46,11 +46,25 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.module.print_to_string().to_string()
     }
 
-    /// Reset the scope by clearing out the symbol map.  Since CLU doesn't allow variable redeclaration
-    /// each proc has it's own scope that can be cleared out after the proc is done.
-    /// This will need to be revisited for equates and own variables (especially at the cluser level)
+    /// Pop the current scope and return to the previous scoping level
     pub fn reset_scope(&self) {
         self.symbols.borrow_mut().clear();
+        let mut sym = self.symbols.borrow_mut();
+        sym.push(HashMap::new());
+
+        self.type_map.borrow_mut().clear();
+        let mut tm = self.type_map.borrow_mut();
+        tm.push(HashMap::new());
+    }
+
+    pub fn new_scope(&self) {
+        self.symbols.borrow_mut().push(HashMap::new());
+        self.type_map.borrow_mut().push(HashMap::new());
+    }
+
+    pub fn pop_scope(&self) {
+        self.symbols.borrow_mut().pop();
+        self.type_map.borrow_mut().pop();
     }
 
     pub fn add_symbol(
@@ -59,13 +73,16 @@ impl<'ctx> CodeGenContext<'ctx> {
         ptr: PointerValue<'ctx>,
         typ: &sem_tree::TypeSpec,
     ) -> Result<(), CodeGenError> {
-        if self.symbols.borrow().contains_key(name) {
+        let mut local_sym = self.symbols.borrow_mut();
+        let symbols = local_sym.last_mut().unwrap();
+        if symbols.contains_key(name) {
             return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
         }
-        self.symbols.borrow_mut().insert(name.to_owned(), ptr);
-        self.type_map
-            .borrow_mut()
-            .insert(name.to_owned(), typ.clone());
+        symbols.insert(name.to_owned(), ptr);
+
+        let mut local_tm = self.type_map.borrow_mut();
+        let tm = local_tm.last_mut().unwrap();
+        tm.insert(name.to_owned(), typ.clone());
         Ok(())
     }
 
@@ -111,11 +128,23 @@ impl<'ctx> CodeGenContext<'ctx> {
     }
 
     pub fn get_symbol(&self, name: &str) -> Option<PointerValue<'ctx>> {
-        self.symbols.borrow().get(name).cloned()
+        let sym_ref = self.symbols.borrow().clone();
+        for scope in sym_ref {
+            if scope.contains_key(name) {
+                return scope.get(name).cloned();
+            }
+        }
+        None
     }
 
     fn get_type(&self, name: &str) -> Option<sem_tree::TypeSpec> {
-        self.type_map.borrow().get(name).cloned()
+        let tm_ref = self.type_map.borrow().clone();
+        for scope in tm_ref {
+            if scope.contains_key(name) {
+                return scope.get(name).cloned();
+            }
+        }
+        None
     }
 
     pub fn make_top_level(&self, has_return: bool) {

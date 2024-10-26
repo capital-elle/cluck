@@ -35,11 +35,12 @@ where
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
         // create a new scope for the function
-        context.reset_scope();
+        context.new_scope();
         self.body.codegen(context)?;
         let last_block = fn_val.get_last_basic_block().unwrap();
         if last_block.get_terminator().is_none() {
             if self.returns.len() == 0 {
+                context.pop_scope();
                 context
                     .builder
                     .build_return(Some(&context.context.i64_type().const_zero()))
@@ -47,6 +48,7 @@ where
                         "Failed to generate return statement in LLVM.".to_owned(),
                     )))?;
             } else {
+                context.pop_scope();
                 return Err(CodeGenError::LLVMError(
                     format!(
                         "Function {} returns {:?}, but no return found.",
