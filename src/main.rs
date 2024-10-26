@@ -136,7 +136,7 @@ fn main() {
             continue;
         }
         let llvm_ctx = inkwell::context::Context::create();
-        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
+        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, m.0);
         sem_tree.codegen(&codegen_ctx).expect("msg");
 
         if is_start_up(&m.1) {

@@ -29,9 +29,9 @@ pub struct CodeGenContext<'ctx> {
 }
 
 impl<'ctx> CodeGenContext<'ctx> {
-    pub fn new(context: &'ctx Context) -> Self {
+    pub fn new(context: &'ctx Context, mod_name: &str) -> Self {
         let builder = context.create_builder();
-        let module = context.create_module("clu_module");
+        let module = context.create_module(mod_name);
         let symbols = HashMap::new();
         Self {
             context,
@@ -235,7 +235,7 @@ mod tests {
             let ast_module = parse_module(&mut token_stream);
             let module = semantic::analyzer::Analyzer::new().analyze(&ast_module.unwrap());
             let llvm_ctx = inkwell::context::Context::create();
-            let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
+            let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
             _ = module.unwrap().codegen(&codegen_ctx);
             let r = TestData {
                 src: src_txt.to_owned(),
@@ -266,7 +266,7 @@ mod tests {
             }
 
             let llvm_ctx = inkwell::context::Context::create();
-            let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx);
+            let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
             let res = module.unwrap().codegen(&codegen_ctx);
             let r = TestError {
                 src: src_txt.to_owned(),
