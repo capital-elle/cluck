@@ -130,7 +130,7 @@ fn main() {
             .analyze(&m.1)
             .expect("Failed to analyze");
         if cli.dump_semantic_tree {
-            println!("Module: {:#?}", m);
+            println!("Module: {:#?}", sem_tree);
         }
         if cli.semantic {
             continue;
