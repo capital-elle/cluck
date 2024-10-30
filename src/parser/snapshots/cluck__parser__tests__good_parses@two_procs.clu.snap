@@ -1,0 +1,120 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/two_procs.clu
+---
+src: |
+  my_fun = proc() returns (int)
+    if true then
+      return (1)
+    else
+      return (2)
+    end
+  end my_fun
+
+  start_up = proc() returns (int)
+      foo: real := 1.25
+      bar: real := foo * 2
+      return (0)
+  end start_up
+res: |-
+  Module {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "my_fun",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          If {
+                              condition: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          Return(
+                                              [
+                                                  Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
+                                                  ),
+                                              ],
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
+                              typ: Real,
+                              exp: Primary(
+                                  RealLiteral(
+                                      1.25,
+                                  ),
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "bar",
+                              typ: Real,
+                              exp: BinaryExp {
+                                  op: Mul,
+                                  left: Primary(
+                                      Identifier(
+                                          "foo",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

@@ -14,32 +14,36 @@ use super::routine::parse_routine_body;
 pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
     // TODO -- Handle equates at the start of the module.  Not yet supported.
 
-    ts.check_token_types(&[
-        "identifier",
-        Token::Equals.token_text().as_str(),
-        Token::Proc.token_text().as_str(),
-    ])
-    .map_err(|e| map_ts_error(e))?;
+    let mut components = vec![];
+    while ts.len() > 0 {
+        ts.check_token_types(&[
+            "identifier",
+            Token::Equals.token_text().as_str(),
+            Token::Proc.token_text().as_str(),
+        ])
+        .map_err(|e| map_ts_error(e))?;
 
-    // We know the next three tokens are valid since we just checked them.
-    let module_name = match ts.next().unwrap() {
-        Token::Identifier(name) => name,
-        _ => unreachable!(),
-    };
+        // We know the next three tokens are valid since we just checked them.
+        let module_name = match ts.next().unwrap() {
+            Token::Identifier(name) => name,
+            _ => unreachable!(),
+        };
 
-    ts.next(); // Skip the equals sign.
+        ts.next(); // Skip the equals sign.
 
-    let module_type = ts.next().unwrap();
-    let module = match module_type {
-        Token::Proc => parse_proc(&module_name, ts),
-        _ => Err(ParseError::UnexpectedToken {
-            got: module_type,
-            want: "proc".to_owned(),
-        }),
-    }?;
+        let module_type = ts.next().unwrap();
+        let module = match module_type {
+            Token::Proc => parse_proc(&module_name, ts),
+            _ => Err(ParseError::UnexpectedToken {
+                got: module_type,
+                want: "proc".to_owned(),
+            }),
+        }?;
+        components.push(module);
+    }
     //TODO: Check to make sure that the stream is empty.
     Ok(Module {
-        component: vec![module],
+        component: components,
     })
 }
 
