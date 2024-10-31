@@ -1,0 +1,13 @@
+my_fun = proc() returns (int)
+  if true then
+    return (1)
+  else
+    return (2)
+  end
+end my_fun
+
+start_up = proc() returns (int)
+    foo: real := 1.25
+    bar: real := (foo * 2.5)
+    return (0)
+end start_up

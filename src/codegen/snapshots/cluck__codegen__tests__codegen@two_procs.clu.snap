@@ -1,0 +1,46 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/two_procs.clu
+---
+src: |
+  my_fun = proc() returns (int)
+    if true then
+      return (1)
+    else
+      return (2)
+    end
+  end my_fun
+
+  start_up = proc() returns (int)
+      foo: real := 1.25
+      bar: real := (foo * 2.5)
+      return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @my_fun() {
+  entry:
+    br i1 true, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    ret i64 2
+
+  ifcont:                                           ; No predecessors!
+  }
+
+  define i64 @start_up() {
+  entry:
+    %foo = alloca double, align 8
+    store double 1.250000e+00, ptr %foo, align 8
+    %bar = alloca double, align 8
+    %foo1 = load double, ptr %foo, align 8
+    %mul = fmul double %foo1, 2.500000e+00
+    store double %mul, ptr %bar, align 8
+    ret i64 0
+  }
