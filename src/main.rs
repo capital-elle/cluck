@@ -139,7 +139,7 @@ fn main() {
 
     let machine_target = setup_target();
     for m in &modules {
-        let sem_tree = semantic::analyzer::Analyzer::new()
+        let sem_tree = semantic::analyzer::Analyzer::new(&m.0, &lib)
             .analyze(&m.1)
             .expect("Failed to analyze");
         if cli.dump_semantic_tree {

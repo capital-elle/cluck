@@ -12,6 +12,13 @@ use crate::parser::ast;
 /// definitions that can be found in a CLU program, along with equates.
 pub struct Module {
     pub component: Vec<TopLevelItem>,
+    pub external_prototypes: Vec<Prototype>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Prototype {
+    pub name: String,
+    pub args: Vec<TypeSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

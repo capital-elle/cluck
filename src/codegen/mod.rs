@@ -232,8 +232,12 @@ mod tests {
             let tokens = lex_src_or_die(&src_txt);
 
             let mut token_stream = TokenStream::new(tokens);
-            let ast_module = parse_module(&mut token_stream);
-            let module = semantic::analyzer::Analyzer::new().analyze(&ast_module.unwrap());
+            let ast_module = parse_module(&mut token_stream).expect("Failed to parse module.");
+            let mut lib = crate::semantic::library::Library::new();
+            lib.process_module("test_module", &ast_module)
+                .expect("Failed to build library.");
+            let mut analyzer = semantic::analyzer::Analyzer::new("test_module", &lib);
+            let module = analyzer.analyze(&ast_module);
             let llvm_ctx = inkwell::context::Context::create();
             let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
             _ = module.unwrap().codegen(&codegen_ctx);
@@ -252,8 +256,12 @@ mod tests {
             let tokens = lex_src_or_die(&src_txt);
 
             let mut token_stream = TokenStream::new(tokens);
-            let ast_module = parse_module(&mut token_stream);
-            let module = semantic::analyzer::Analyzer::new().analyze(&ast_module.unwrap());
+            let ast_module = parse_module(&mut token_stream).unwrap();
+            let mut lib = crate::semantic::library::Library::new();
+            lib.process_module("test_module", &ast_module)
+                .expect("Failed to build library.");
+            let module =
+                semantic::analyzer::Analyzer::new("test_module", &lib).analyze(&ast_module);
 
             // This will catch the semantic errors found during analysis
             if let Err(e) = module {

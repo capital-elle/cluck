@@ -3,18 +3,23 @@ use std::collections::HashMap;
 use crate::parser::ast;
 
 use super::error::SemanticError;
+use super::library::Library;
 use super::sem_tree::{
     Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
 
 #[derive(Debug)]
 pub struct Analyzer {
+    module_name: String,
+    lib: Library,
     scope_list: Vec<HashMap<String, super::sem_tree::TypeSpec>>,
 }
 
 impl Analyzer {
-    pub fn new() -> Self {
+    pub fn new(name: &str, lib: &Library) -> Self {
         Analyzer {
+            module_name: name.to_owned(),
+            lib: lib.clone(),
             scope_list: vec![HashMap::new()],
         }
     }
@@ -71,6 +76,7 @@ impl Analyzer {
         }
         Ok(Module {
             component: tli_list,
+            external_prototypes: vec![],
         })
     }
 
@@ -313,13 +319,14 @@ impl Analyzer {
 
 #[cfg(test)]
 mod tests {
-    use crate::semantic::sem_tree::TypeSpec;
+    use crate::semantic::{library::Library, sem_tree::TypeSpec};
 
     use super::Analyzer;
 
     #[test]
     fn test_scoping() {
-        let mut a = Analyzer::new();
+        let lib = Library::new();
+        let mut a = Analyzer::new("test", &lib);
 
         a.new_scope();
         a.add_to_current_scope("one".to_owned(), TypeSpec::Int);

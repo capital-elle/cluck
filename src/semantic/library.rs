@@ -91,4 +91,14 @@ impl Library {
         }
         Ok(())
     }
+
+    pub fn stable_string(&self) -> String {
+        let mut sorted_lib: Vec<_> = self.lib.iter().collect();
+        sorted_lib.sort_by(|a, b| a.0.cmp(b.0));
+
+        let mut sorted_def: Vec<_> = self.definitions.iter().collect();
+        sorted_def.sort_by(|a, b| a.0.cmp(b.0));
+
+        format!("lib: {:#?}\n definitions: {:#?}", sorted_lib, sorted_def)
+    }
 }

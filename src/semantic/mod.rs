@@ -40,7 +40,10 @@ mod tests {
             let module = parse_module(&mut token_stream);
             assert!(module.is_ok());
             let ast = module.unwrap();
-            let mut analyzer = analyzer::Analyzer::new();
+            let mut lib = crate::semantic::library::Library::new();
+            lib.process_module("test_module", &ast)
+                .expect("Failed to build library.");
+            let mut analyzer = analyzer::Analyzer::new("test_module", &lib);
             let module = analyzer.analyze(&ast);
             let mut lib = crate::semantic::library::Library::new();
             lib.process_module("test_module", &ast)
@@ -49,7 +52,7 @@ mod tests {
             let r = TestGoodData {
                 src: src_txt.to_owned(),
                 res: format!("{:#?}", module.unwrap()),
-                lib: format!("{:#?}", lib),
+                lib: lib.stable_string(),
             };
             assert_pretty_snapshot!(r);
         })
@@ -65,7 +68,10 @@ mod tests {
             let module = parse_module(&mut token_stream);
             assert!(module.is_ok());
             let ast = module.unwrap();
-            let mut analyzer = analyzer::Analyzer::new();
+            let mut lib = crate::semantic::library::Library::new();
+            lib.process_module("test_module", &ast)
+                .expect("Failed to build library.");
+            let mut analyzer = analyzer::Analyzer::new("test_module", &lib);
             let module = analyzer.analyze(&ast);
             let r = TestBadData {
                 src: src_txt.to_owned(),

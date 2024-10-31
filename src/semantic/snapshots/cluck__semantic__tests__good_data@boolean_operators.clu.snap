@@ -158,17 +158,22 @@ res: |-
               },
           ),
       ],
+      external_prototypes: [],
   }
 lib: |-
-  Library {
-      lib: {
-          "start_up": Proc {
+  lib: [
+      (
+          "start_up",
+          Proc {
               name: "start_up",
               args: [],
               convention: Native,
           },
-      },
-      definitions: {
-          "start_up": "test_module",
-      },
-  }
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]
