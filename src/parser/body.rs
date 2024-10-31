@@ -1,8 +1,5 @@
 /// Handle bodies in the code -- a body is a sequence of statements prefixed by equatres
-use crate::{
-    lex::TokenStream,
-    parser::ast::{Body, Statement},
-};
+use crate::{lex::TokenStream, parser::ast::Body};
 
 use super::{statement::parse_statement, ParseError};
 

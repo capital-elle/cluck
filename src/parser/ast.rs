@@ -215,4 +215,8 @@ pub enum Primary {
     IntLiteral(i64),
     RealLiteral(f64),
     Identifier(String),
+    Invocation {
+        target: Box<Primary>,
+        args: Vec<Expression>,
+    },
 }

@@ -36,7 +36,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
     }
     let next = next.unwrap();
     ts.next();
-    match next {
+    let mut primary = match next {
         Token::Minus => {
             let arg = parse_primary(ts)?.ok_or(ParseError::UnhandledCase)?;
             let unary = ast::Expression::UnaryExp {
@@ -71,5 +71,46 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
             Ok(Some(ast::Expression::Primary(id)))
         }
         _ => Err(ParseError::UnhandledCase),
+    };
+    if let Ok(Some(ast::Expression::Primary(ref p))) = primary.clone() {
+        println!("Checking here");
+        primary = handle_compound_primary(ts, p);
     }
+    primary
+}
+
+fn handle_compound_primary(
+    ts: &mut TokenStream,
+    p: &ast::Primary,
+) -> Result<Option<ast::Expression>, ParseError> {
+    if let Some(next) = ts.peek() {
+        println!("Checking with peek being {:?}", next);
+        let compound = match next {
+            Token::LParen => {
+                ts.next();
+                let mut args = vec![];
+                loop {
+                    let next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+                    if next == Token::RParen {
+                        ts.next();
+                        break;
+                    }
+                    let arg = parse_expression(ts, 0)?;
+                    args.push(arg);
+                    let next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+                    if next == Token::Comma {
+                        ts.next();
+                    }
+                }
+                Ok(Some(ast::Expression::Primary(ast::Primary::Invocation {
+                    target: Box::new(p.clone()),
+                    args: args,
+                })))
+            }
+            _ => Ok(Some(ast::Expression::Primary(p.clone()))),
+        };
+        return compound;
+    } else {
+        todo!()
+    };
 }
