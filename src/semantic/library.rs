@@ -1,0 +1,94 @@
+/// CLU Library support.  Libraries are the way that CLU keeps track of the various abstractions.
+/// The format we use here is unique to cluck.  It also keeps track of what calling convention it
+/// uses -- whether it is something native or something that is done with the ffi.
+use std::collections::HashMap;
+
+use crate::parser::ast::TypeSpec;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Convention {
+    Native,
+    FFI,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Abstraction {
+    Proc {
+        name: String,
+        args: Vec<TypeSpec>,
+        convention: Convention,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Error {
+    WrongAbstraction,
+    DuplicateName,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Library {
+    lib: HashMap<String, Abstraction>,
+    definitions: HashMap<String, String>,
+}
+
+impl Library {
+    pub fn new() -> Library {
+        Library {
+            lib: HashMap::new(),
+            definitions: HashMap::new(),
+        }
+    }
+
+    pub fn add_native_proc(&mut self, name: &str, args: Vec<TypeSpec>) -> Result<(), Error> {
+        if self.lib.contains_key(name) {
+            return Err(Error::DuplicateName);
+        }
+        self.lib.insert(
+            name.to_owned(),
+            Abstraction::Proc {
+                name: name.to_owned(),
+                args: args.clone(),
+                convention: Convention::Native,
+            },
+        );
+        Ok(())
+    }
+
+    pub fn get_proc(&self, name: &str) -> Option<Result<Abstraction, Error>> {
+        if let Some(abs) = self.lib.get(name) {
+            if let Abstraction::Proc { .. } = abs {
+                return Some(Ok(abs.clone()));
+            }
+        } else {
+            return Some(Err(Error::WrongAbstraction));
+        }
+        None
+    }
+
+    pub fn set_defination_module(&mut self, abs_name: String, mod_name: String) {
+        self.definitions.insert(abs_name, mod_name);
+    }
+
+    pub fn process_module(
+        &mut self,
+        mod_name: &str,
+        module: &crate::parser::ast::Module,
+    ) -> Result<(), Error> {
+        for item in &module.component {
+            match item {
+                crate::parser::ast::TopLevelItem::Procedure(procedure) => {
+                    self.add_native_proc(
+                        &procedure.name,
+                        procedure
+                            .arg_list
+                            .iter()
+                            .flat_map(|decl| decl.expand())
+                            .collect(),
+                    )?;
+                    self.set_defination_module(procedure.name.clone(), mod_name.to_owned());
+                }
+            }
+        }
+        Ok(())
+    }
+}

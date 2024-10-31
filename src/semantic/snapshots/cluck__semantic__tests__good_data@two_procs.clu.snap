@@ -142,3 +142,22 @@ res: |-
           ),
       ],
   }
+lib: |-
+  Library {
+      lib: {
+          "start_up": Proc {
+              name: "start_up",
+              args: [],
+              convention: Native,
+          },
+          "my_fun": Proc {
+              name: "my_fun",
+              args: [],
+              convention: Native,
+          },
+      },
+      definitions: {
+          "start_up": "test_module",
+          "my_fun": "test_module",
+      },
+  }

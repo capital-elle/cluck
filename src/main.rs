@@ -37,6 +37,8 @@ struct Cli {
     pub dump_parse: bool,
     #[arg(long("dst"), hide = true)]
     pub dump_semantic_tree: bool,
+    #[arg(long("dlib"), hide = true)]
+    pub dump_lib: bool,
 
     #[arg(long("no-write"))]
     pub no_write: bool,
@@ -116,12 +118,23 @@ fn main() {
             println!("AST: {:#?}", ast);
         }
 
-        if cli.parse {
-            continue;
-        }
         // we're going to store the modules for another pass because eventually we're going
         // to need to merge specs before going on to the codegen phase.
         modules.push((file, ast));
+    }
+
+    let mut lib = semantic::library::Library::new();
+    for (f, m) in &modules {
+        lib.process_module(f, m)
+            .expect("Failed to process the library");
+    }
+
+    if cli.dump_lib {
+        println!("Library: {:#?}", lib);
+    }
+
+    if cli.lex || cli.parse {
+        return;
     }
 
     let machine_target = setup_target();

@@ -9,7 +9,7 @@ src: |
     foo := 5.50
     return (0)
   end start_up
-res: |-
+err: |-
   TypeMismatch(
       "Real",
       "Int",

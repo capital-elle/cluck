@@ -10,7 +10,7 @@ src: |
       baz: real := 2 * foo
       return (0)
   end start_up
-res: |-
+err: |-
   TypeMismatch(
       "Real",
       "Int",

@@ -8,7 +8,7 @@ src: |
     foo: bool := 5
     return (0)
   end start_up
-res: |-
+err: |-
   TypeMismatch(
       "Int",
       "Bool",

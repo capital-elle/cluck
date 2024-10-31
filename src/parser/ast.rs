@@ -35,6 +35,12 @@ pub struct Decl {
     pub typ: TypeSpec,
 }
 
+impl Decl {
+    pub fn expand(&self) -> Vec<TypeSpec> {
+        vec![self.typ.clone(); self.names.len()]
+    }
+}
+
 /// The routine body is the body of a procedure or iterator.  For now, we only implement
 /// statements, and do not yet include equates or own variables.
 #[derive(Debug, Clone, PartialEq)]

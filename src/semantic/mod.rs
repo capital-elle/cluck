@@ -1,6 +1,8 @@
 pub mod analyzer;
 pub mod error;
+pub mod library;
 pub mod sem_tree;
+
 mod typing;
 
 #[cfg(test)]
@@ -18,6 +20,14 @@ mod tests {
     struct TestGoodData {
         pub src: String,
         pub res: String,
+        pub lib: String,
+    }
+
+    #[allow(dead_code)]
+    #[derive(Debug, Serialize)]
+    struct TestBadData {
+        pub src: String,
+        pub err: String,
     }
 
     #[test]
@@ -32,9 +42,14 @@ mod tests {
             let ast = module.unwrap();
             let mut analyzer = analyzer::Analyzer::new();
             let module = analyzer.analyze(&ast);
+            let mut lib = crate::semantic::library::Library::new();
+            lib.process_module("test_module", &ast)
+                .expect("Failed to create library.");
+
             let r = TestGoodData {
                 src: src_txt.to_owned(),
                 res: format!("{:#?}", module.unwrap()),
+                lib: format!("{:#?}", lib),
             };
             assert_pretty_snapshot!(r);
         })
@@ -52,9 +67,9 @@ mod tests {
             let ast = module.unwrap();
             let mut analyzer = analyzer::Analyzer::new();
             let module = analyzer.analyze(&ast);
-            let r = TestGoodData {
+            let r = TestBadData {
                 src: src_txt.to_owned(),
-                res: format!("{:#?}", module.unwrap_err()),
+                err: format!("{:#?}", module.unwrap_err()),
             };
             assert_pretty_snapshot!(r);
         })
