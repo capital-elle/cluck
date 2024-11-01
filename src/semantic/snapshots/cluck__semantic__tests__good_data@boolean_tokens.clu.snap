@@ -102,6 +102,7 @@ lib: |-
           Proc {
               name: "start_up",
               args: [],
+              returns: [],
               convention: Native,
           },
       ),

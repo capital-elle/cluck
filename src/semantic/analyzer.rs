@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::parser::ast;
 
 use super::error::SemanticError;
-use super::library::Library;
+use super::library::{Abstraction, Library};
 use super::sem_tree::{
     Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
@@ -250,12 +250,28 @@ impl Analyzer {
                 ast::Primary::RealLiteral(r) => {
                     Expression::Primary(super::sem_tree::Primary::RealLiteral(r.clone()))
                 }
-                &ast::Primary::Nil => Expression::Primary(super::sem_tree::Primary::Nil),
+                ast::Primary::Nil => Expression::Primary(super::sem_tree::Primary::Nil),
                 ast::Primary::Identifier(name) => {
                     if !self.in_scope(name) {
                         return Err(SemanticError::UndefinedSymbol(name.clone()));
                     }
                     Expression::Primary(super::sem_tree::Primary::Identifier(name.clone()))
+                }
+                ast::Primary::Invocation { target, args } => {
+                    let mut new_args = vec![];
+                    for a in args {
+                        new_args.push(self.process_expression(a)?);
+                    }
+                    // For now we only allow invocation of an identifier
+                    // TODO: Add support for other invocations
+                    if let ast::Primary::Identifier(name) = &**target {
+                        Expression::Primary(super::sem_tree::Primary::Invocation {
+                            target: Box::new(super::sem_tree::Primary::Identifier(name.clone())),
+                            args: new_args,
+                        })
+                    } else {
+                        todo!()
+                    }
                 }
                 _ => todo!(),
             },
@@ -275,6 +291,25 @@ impl Analyzer {
                     .get_type(name)
                     .ok_or(SemanticError::UndefinedSymbol(name.clone()))?
                     .clone(),
+                super::sem_tree::Primary::Invocation { target, args } => match &**target {
+                    super::sem_tree::Primary::Identifier(name) => {
+                        let proc = self
+                            .lib
+                            .get_proc(name)
+                            .ok_or(SemanticError::UndefinedSymbol(name.clone()))?
+                            .unwrap();
+                        if let Abstraction::Proc { returns, .. } = proc {
+                            if returns.len() > 0 {
+                                self.process_typespec(&returns[0])?
+                            } else {
+                                super::sem_tree::TypeSpec::Null
+                            }
+                        } else {
+                            return Err(SemanticError::UndefinedSymbol(name.clone()));
+                        }
+                    }
+                    _ => todo!(),
+                },
                 _ => todo!(),
             },
             Expression::UnaryExp { op, exp } => exp.typ.clone(),

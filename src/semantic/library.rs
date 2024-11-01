@@ -16,6 +16,7 @@ pub enum Abstraction {
     Proc {
         name: String,
         args: Vec<TypeSpec>,
+        returns: Vec<TypeSpec>,
         convention: Convention,
     },
 }
@@ -39,7 +40,12 @@ impl Library {
         }
     }
 
-    pub fn add_native_proc(&mut self, name: &str, args: Vec<TypeSpec>) -> Result<(), Error> {
+    pub fn add_native_proc(
+        &mut self,
+        name: &str,
+        args: Vec<TypeSpec>,
+        returns: Vec<TypeSpec>,
+    ) -> Result<(), Error> {
         if self.lib.contains_key(name) {
             return Err(Error::DuplicateName);
         }
@@ -48,6 +54,7 @@ impl Library {
             Abstraction::Proc {
                 name: name.to_owned(),
                 args: args.clone(),
+                returns: returns.clone(),
                 convention: Convention::Native,
             },
         );
@@ -84,6 +91,7 @@ impl Library {
                             .iter()
                             .flat_map(|decl| decl.expand())
                             .collect(),
+                        procedure.returns.clone(),
                     )?;
                     self.set_defination_module(procedure.name.clone(), mod_name.to_owned());
                 }

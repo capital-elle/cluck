@@ -83,6 +83,7 @@ where
                 let var_load = context.load_for_symbol(var_name)?;
                 Ok(var_load.as_any_value_enum())
             }
+            sem_tree::Primary::Invocation { target, args } => todo!(),
         }
     }
 }

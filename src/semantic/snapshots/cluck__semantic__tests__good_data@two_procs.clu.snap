@@ -150,6 +150,9 @@ lib: |-
           Proc {
               name: "my_fun",
               args: [],
+              returns: [
+                  Int,
+              ],
               convention: Native,
           },
       ),
@@ -158,6 +161,9 @@ lib: |-
           Proc {
               name: "start_up",
               args: [],
+              returns: [
+                  Int,
+              ],
               convention: Native,
           },
       ),
