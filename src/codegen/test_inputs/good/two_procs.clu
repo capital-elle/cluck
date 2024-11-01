@@ -1,6 +1,6 @@
 my_fun = proc() returns (int)
   if true then
-    return (1)
+    return (12)
   else
     return (2)
   end
@@ -8,6 +8,6 @@ end my_fun
 
 start_up = proc() returns (int)
     foo: real := 1.25
-    bar: real := (foo * 2.5)
-    return (0)
+    bar: int := my_fun()
+    return (bar)
 end start_up

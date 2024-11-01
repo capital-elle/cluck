@@ -1,0 +1,24 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/bad_assignment_invoke.clu
+---
+src: |
+  my_fun = proc() returns (int)
+    if true then
+      return (1)
+    else
+      return (2)
+    end
+  end my_fun
+
+  start_up = proc() returns (int)
+      foo: real := 1.25
+      bar: null := my_fun()
+      return (0)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Null",
+  )

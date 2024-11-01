@@ -14,7 +14,7 @@ src: |
 
   start_up = proc() returns (int)
       foo: real := 1.25
-      bar: real := (foo * 2.5)
+      bar: int := my_fun()
       return (0)
   end start_up
 res: |-
@@ -100,28 +100,17 @@ res: |-
                           },
                           InitializeVariable {
                               name: "bar",
-                              typ: Real,
+                              typ: Int,
                               exp: TypedExpression {
-                                  typ: Real,
-                                  exp: BinaryExp {
-                                      op: Mul,
-                                      left: TypedExpression {
-                                          typ: Real,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "foo",
-                                              ),
+                                  typ: Int,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "my_fun",
                                           ),
+                                          args: [],
                                       },
-                                      right: TypedExpression {
-                                          typ: Real,
-                                          exp: Primary(
-                                              RealLiteral(
-                                                  2.5,
-                                              ),
-                                          ),
-                                      },
-                                  },
+                                  ),
                               },
                           },
                           Return(

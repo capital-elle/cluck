@@ -8,6 +8,6 @@ end my_fun
 
 start_up = proc() returns (int)
     foo: real := 1.25
-    bar: int := my_fun(foo)
+    bar: int := my_fun()
     return (0)
 end start_up
