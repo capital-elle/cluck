@@ -250,6 +250,7 @@ impl Analyzer {
                 ast::Primary::RealLiteral(r) => {
                     Expression::Primary(super::sem_tree::Primary::RealLiteral(r.clone()))
                 }
+                &ast::Primary::Nil => Expression::Primary(super::sem_tree::Primary::Nil),
                 ast::Primary::Identifier(name) => {
                     if !self.in_scope(name) {
                         return Err(SemanticError::UndefinedSymbol(name.clone()));
@@ -269,6 +270,7 @@ impl Analyzer {
                 super::sem_tree::Primary::IntLiteral(_) => super::sem_tree::TypeSpec::Int,
                 super::sem_tree::Primary::RealLiteral(_) => super::sem_tree::TypeSpec::Real,
                 super::sem_tree::Primary::BoolLiteral(_) => super::sem_tree::TypeSpec::Bool,
+                super::sem_tree::Primary::Nil => super::sem_tree::TypeSpec::Null,
                 super::sem_tree::Primary::Identifier(name) => self
                     .get_type(name)
                     .ok_or(SemanticError::UndefinedSymbol(name.clone()))?
@@ -305,7 +307,8 @@ impl Analyzer {
         match ast {
             ast::TypeSpec::Int => Ok(super::sem_tree::TypeSpec::Int),
             ast::TypeSpec::Real => Ok(super::sem_tree::TypeSpec::Real),
-            &ast::TypeSpec::Bool => Ok(super::sem_tree::TypeSpec::Bool),
+            ast::TypeSpec::Bool => Ok(super::sem_tree::TypeSpec::Bool),
+            ast::TypeSpec::Null => Ok(super::sem_tree::TypeSpec::Null),
             _ => todo!(),
         }
     }

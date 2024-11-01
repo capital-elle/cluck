@@ -3,7 +3,7 @@ source: src/semantic/mod.rs
 expression: s
 input_file: src/semantic/test_inputs/good/startup_with_assignment.clu
 ---
-src: "start_up = proc() returns (int)\n  foo: int := 42\n  bar: bool := 5 < 8\n  \n  return (foo * 2)\nend start_up\n"
+src: "start_up = proc() returns (int)\n  foo: int := 42\n  bar: bool := 5 < 8\n  baz: null := nil\n  \n  return (foo * 2)\nend start_up\n"
 res: |-
   Module {
       component: [
@@ -52,6 +52,16 @@ res: |-
                                           ),
                                       },
                                   },
+                              },
+                          },
+                          InitializeVariable {
+                              name: "baz",
+                              typ: Null,
+                              exp: TypedExpression {
+                                  typ: Null,
+                                  exp: Primary(
+                                      Nil,
+                                  ),
                               },
                           },
                           Return(

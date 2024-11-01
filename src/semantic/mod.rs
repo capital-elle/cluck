@@ -11,7 +11,7 @@ mod tests {
     use crate::lex::token::lex_src_or_die;
     use crate::lex::TokenStream;
     use crate::parser::parse_module;
-    use crate::semantic::{analyzer, sem_tree};
+    use crate::semantic::analyzer;
 
     use serde::Serialize;
 

@@ -1,0 +1,11 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/bad/assign_bool_to_null.clu
+---
+src: |
+  start_up = proc() returns (int)
+      foo: bool := nil
+      return (0)
+  end start_up
+error: TypeMismatch("Null", "Bool")

@@ -180,15 +180,6 @@ impl<'ctx> CodeGenContext<'ctx> {
                 .expect("Could build return statement.");
         }
     }
-
-    /// Get the LLVM type for a given CLU type.
-    pub fn type_for_clu_type(&self, typ: &TypeSpec) -> inkwell::types::BasicTypeEnum {
-        match typ {
-            TypeSpec::Int => self.context.i64_type().into(),
-            TypeSpec::Bool => self.context.bool_type().into(),
-            _ => unimplemented!(),
-        }
-    }
 }
 
 /// Trait to define the codegen functionality for an AST node.

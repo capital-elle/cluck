@@ -1,5 +1,3 @@
-use std::f32::consts::E;
-
 use super::error::CodeGenError;
 use super::{CodeGen, CodeGenContext};
 use crate::parser::ast;
