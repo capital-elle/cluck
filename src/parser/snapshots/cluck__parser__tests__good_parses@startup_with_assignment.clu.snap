@@ -6,6 +6,7 @@ input_file: src/parser/test_inputs/good_inputs/startup_with_assignment.clu
 src: |
   start_up = proc() returns (int)
     foo: int := 42
+    bar: null := nil
     return (foo * 2)
   end start_up
 res: |-
@@ -27,6 +28,13 @@ res: |-
                                   IntLiteral(
                                       42,
                                   ),
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "bar",
+                              typ: Null,
+                              exp: Primary(
+                                  Nil,
                               ),
                           },
                           Return(

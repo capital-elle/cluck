@@ -55,6 +55,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
         }
         Token::IntegerLiteral(i) => Ok(Some(ast::Expression::Primary(ast::Primary::IntLiteral(i)))),
         Token::RealLiteral(r) => Ok(Some(ast::Expression::Primary(ast::Primary::RealLiteral(r)))),
+        Token::Nil => Ok(Some(ast::Expression::Primary(ast::Primary::Nil))),
         Token::True => Ok(Some(ast::Expression::Primary(ast::Primary::BoolLiteral(
             true,
         )))),
@@ -73,7 +74,6 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
         _ => Err(ParseError::UnhandledCase),
     };
     if let Ok(Some(ast::Expression::Primary(ref p))) = primary.clone() {
-        println!("Checking here");
         primary = handle_compound_primary(ts, p);
     }
     primary
@@ -84,7 +84,6 @@ fn handle_compound_primary(
     p: &ast::Primary,
 ) -> Result<Option<ast::Expression>, ParseError> {
     if let Some(next) = ts.peek() {
-        println!("Checking with peek being {:?}", next);
         let compound = match next {
             Token::LParen => {
                 ts.next();

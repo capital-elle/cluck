@@ -25,6 +25,8 @@ pub enum Token {
     Real,
     #[regex("(?i)bool")]
     Bool,
+    #[regex("(?i)null")]
+    Null,
 
     #[regex("(?i)proc")]
     Proc,
@@ -128,6 +130,9 @@ pub enum Token {
     #[regex("(?i)false")]
     False,
 
+    #[regex("(?i)nil")]
+    Nil,
+
     // This represents and EOF in contexts that don't use Lexical Errors.
     EndOfFile,
 }
@@ -187,6 +192,8 @@ impl Token {
             Token::Or => "|".to_owned(),
             Token::Cand => "cand".to_owned(),
             Token::Cor => "cor".to_owned(),
+            Token::Null => "null".to_owned(),
+            Token::Nil => "nil".to_owned(),
         }
     }
 
