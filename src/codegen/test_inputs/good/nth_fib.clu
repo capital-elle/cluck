@@ -1,0 +1,14 @@
+fib = proc(n: int) returns (int)
+  if n = 0 then
+    return (0)
+  end
+  if n = 1 then
+    return (1)
+  end
+  return (fib(n-1) + fib(n-2))
+end fib
+
+start_up = proc() returns (int)
+  f : int := fib(10)
+  return (f)
+end start_up

@@ -1,0 +1,70 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/nth_fib.clu
+---
+src: |-
+  fib = proc(n: int) returns (int)
+    if n = 0 then
+      return (0)
+    end
+    if n = 1 then
+      return (1)
+    end
+    return (fib(n-1) + fib(n-2))
+  end fib
+
+  start_up = proc() returns (int)
+    f : int := fib(10)
+    return (f)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @fib(i64 %n) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 4
+    %n2 = load i64, ptr %n1, align 4
+    %equals = icmp eq i64 %n2, 0
+    %ifcond = icmp ne i1 %equals, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 0
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %n3 = load i64, ptr %n1, align 4
+    %equals4 = icmp eq i64 %n3, 1
+    %ifcond5 = icmp ne i1 %equals4, false
+    br i1 %ifcond5, label %then6, label %else7
+
+  then6:                                            ; preds = %ifcont
+    ret i64 1
+
+  else7:                                            ; preds = %ifcont
+    br label %ifcont8
+
+  ifcont8:                                          ; preds = %else7
+    %n9 = load i64, ptr %n1, align 4
+    %sub = sub i64 %n9, 1
+    %call = call i64 @fib(i64 %sub)
+    %n10 = load i64, ptr %n1, align 4
+    %sub11 = sub i64 %n10, 2
+    %call12 = call i64 @fib(i64 %sub11)
+    %add = add i64 %call, %call12
+    ret i64 %add
+  }
+
+  define i64 @start_up() {
+  entry:
+    %f = alloca i64, align 8
+    %call = call i64 @fib(i64 10)
+    store i64 %call, ptr %f, align 4
+    %f1 = load i64, ptr %f, align 4
+    ret i64 %f1
+  }
