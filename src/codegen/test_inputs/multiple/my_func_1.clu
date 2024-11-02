@@ -1,0 +1,7 @@
+my_fun = proc() returns (int)
+  if true then
+    return (1)
+  else
+    return (2)
+  end
+end my_fun

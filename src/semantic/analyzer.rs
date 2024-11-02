@@ -1,11 +1,14 @@
 use std::collections::HashMap;
 
+use inkwell::module;
+
 use crate::parser::ast;
 
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
+    Decl, Expression, Module, Procedure, Prototype, Statement, TopLevelItem, TypeSpec,
+    TypedExpression,
 };
 
 #[derive(Debug)]
@@ -13,6 +16,7 @@ pub struct Analyzer {
     module_name: String,
     lib: Library,
     scope_list: Vec<HashMap<String, super::sem_tree::TypeSpec>>,
+    invocations: Vec<String>,
 }
 
 impl Analyzer {
@@ -21,6 +25,7 @@ impl Analyzer {
             module_name: name.to_owned(),
             lib: lib.clone(),
             scope_list: vec![HashMap::new()],
+            invocations: vec![],
         }
     }
 
@@ -74,9 +79,17 @@ impl Analyzer {
             let processed_item = self.process_top_level(item)?;
             tli_list.push(processed_item);
         }
+        let protos = self.process_prototypes();
+        println!("Prototypes: {:?}", protos);
+        let extern_protos: Vec<_> = protos
+            .iter()
+            .filter(|p| self.lib.get_defination_module(&p.name).unwrap() != self.module_name)
+            .cloned()
+            .collect();
+        println!("Extern Prototypes: {:?}", extern_protos);
         Ok(Module {
             component: tli_list,
-            external_prototypes: vec![],
+            external_prototypes: extern_protos,
         })
     }
 
@@ -91,6 +104,28 @@ impl Analyzer {
         }
     }
 
+    fn process_prototypes(&self) -> Vec<super::sem_tree::Prototype> {
+        let mut protos = vec![];
+        for name in &self.invocations {
+            let proc = self.lib.get_proc(name).unwrap().unwrap();
+            if let Abstraction::Proc { args, returns, .. } = proc {
+                let my_args = args
+                    .iter()
+                    .map(|a| self.process_typespec(a).unwrap())
+                    .collect();
+                let my_returns = returns
+                    .iter()
+                    .map(|a| self.process_typespec(a).unwrap())
+                    .collect();
+                protos.push(super::sem_tree::Prototype {
+                    name: name.clone(),
+                    args: my_args,
+                    returns: my_returns,
+                });
+            }
+        }
+        protos
+    }
     fn process_procedure(&mut self, ast: &ast::Procedure) -> Result<Procedure, SemanticError> {
         self.new_scope();
         let mut args = vec![];
@@ -236,7 +271,7 @@ impl Analyzer {
     }
 
     fn process_expression(
-        &self,
+        &mut self,
         ast: &ast::Expression,
     ) -> Result<super::sem_tree::TypedExpression, SemanticError> {
         let exp = match ast {
@@ -274,6 +309,7 @@ impl Analyzer {
                     // For now we only allow invocation of an identifier
                     // TODO: Add support for other invocations
                     if let ast::Primary::Identifier(name) = &**target {
+                        self.invocations.push(name.clone());
                         Expression::Primary(super::sem_tree::Primary::Invocation {
                             target: Box::new(super::sem_tree::Primary::Identifier(name.clone())),
                             args: new_args,

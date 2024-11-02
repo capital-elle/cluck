@@ -16,6 +16,9 @@ where
     'ctx: 'ir,
 {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+        for proto in &self.external_prototypes {
+            create_proto_from_proto(&proto, context);
+        }
         let mut last = Err(CodeGenError::Unimplemented);
         for c in &self.component {
             last = match c {
@@ -118,4 +121,27 @@ fn create_proto_fn_val<'ctx>(
         param.set_name(arg_names[idx]);
     }
     fn_val
+}
+
+fn create_proto_from_proto<'ctx>(
+    proto: &sem_tree::Prototype,
+    context: &CodeGenContext<'ctx>,
+) -> inkwell::values::FunctionValue<'ctx> {
+    let mut llvm_args = vec![];
+    for arg in proto.args.iter() {
+        let llvm_type = arg.to_llvm_md_type(context);
+        llvm_args.push(llvm_type.clone());
+    }
+
+    let ret_type = if proto.returns.len() > 0 {
+        // for now we just handle the first return type.
+        proto.returns[0].to_basic_type(context)
+    } else {
+        context.context.i64_type().into()
+    };
+
+    let fn_type = ret_type.fn_type(&llvm_args, false);
+    context
+        .module
+        .add_function(&proto.name, fn_type, Some(Linkage::External))
 }

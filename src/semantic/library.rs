@@ -76,6 +76,10 @@ impl Library {
         self.definitions.insert(abs_name, mod_name);
     }
 
+    pub fn get_defination_module(&self, abs_name: &str) -> Option<String> {
+        self.definitions.get(abs_name).cloned()
+    }
+
     pub fn process_module(
         &mut self,
         mod_name: &str,

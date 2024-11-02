@@ -19,6 +19,7 @@ pub struct Module {
 pub struct Prototype {
     pub name: String,
     pub args: Vec<TypeSpec>,
+    pub returns: Vec<TypeSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
