@@ -1,3 +1,0 @@
-start_up = proc() returns (int)
-  foo:int  := (2 + 9)
-end start_up

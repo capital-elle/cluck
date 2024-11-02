@@ -32,6 +32,7 @@ ir: |
     ret i64 2
 
   ifcont:                                           ; No predecessors!
+    ret i64 0
   }
 
   define i64 @start_up() {

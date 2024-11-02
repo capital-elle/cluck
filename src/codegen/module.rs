@@ -35,16 +35,34 @@ where
             Some(f) => f,
             None => create_proto_fn_val(self, context),
         };
-
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
         // create a new scope for the function
+        context.new_scope(); // create the scope for the arguments.
+        let mut idx = 0;
+        for d in &self.arg_list {
+            for n in &d.names {
+                let arg = fn_val.get_nth_param(idx as u32).unwrap();
+                let var = context.builder.build_alloca(arg.get_type(), n).unwrap();
+                context
+                    .builder
+                    .build_store(var, arg)
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to generate store statement in LLVM.".to_owned(),
+                    )))?;
+                context.add_symbol(n, var, &d.typ)?;
+                idx += 1;
+            }
+        }
         context.new_scope();
         self.body.codegen(context)?;
+        context.pop_scope();
+
+        // pop the scope for the arguments;
+        context.pop_scope();
         let last_block = fn_val.get_last_basic_block().unwrap();
         if last_block.get_terminator().is_none() {
             if self.returns.len() == 0 {
-                context.pop_scope();
                 context
                     .builder
                     .build_return(Some(&context.context.i64_type().const_zero()))
@@ -52,14 +70,16 @@ where
                         "Failed to generate return statement in LLVM.".to_owned(),
                     )))?;
             } else {
-                context.pop_scope();
-                return Err(CodeGenError::LLVMError(
-                    format!(
-                        "Function {} returns {:?}, but no return found.",
-                        self.name, self.returns
-                    )
-                    .to_owned(),
-                ));
+                // we put this here to make sure we have valid LLVM structure. Supporing tracking whether all
+                // paths have some sort of return should be handled in the semantic analysis.
+                let fn_ret = self.returns[0].to_basic_type(context);
+                let zero_val = fn_ret.const_zero();
+                context
+                    .builder
+                    .build_return(Some(&zero_val))
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to generate return statement in LLVM.".to_owned(),
+                    )))?;
             }
         }
 

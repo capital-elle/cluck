@@ -1,0 +1,11 @@
+factorial = proc(n: int) returns (int)
+  if n <= 1 then
+    return (1)
+  end
+  return (n * factorial(n-1))
+end factorial
+
+start_up = proc() returns (int)
+  f : int := factorial(5)
+  return (f)
+end start_up

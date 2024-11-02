@@ -1,0 +1,53 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/factorial.clu
+---
+src: |-
+  factorial = proc(n: int) returns (int)
+    if n <= 1 then
+      return (1)
+    end
+    return (n * factorial(n-1))
+  end factorial
+
+  start_up = proc() returns (int)
+    f : int := factorial(5)
+    return (f)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @factorial(i64 %n) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 4
+    %n2 = load i64, ptr %n1, align 4
+    %less_than_eq = icmp sle i64 %n2, 1
+    %ifcond = icmp ne i1 %less_than_eq, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %n3 = load i64, ptr %n1, align 4
+    %n4 = load i64, ptr %n1, align 4
+    %sub = sub i64 %n4, 1
+    %call = call i64 @factorial(i64 %sub)
+    %mul = mul i64 %n3, %call
+    ret i64 %mul
+  }
+
+  define i64 @start_up() {
+  entry:
+    %f = alloca i64, align 8
+    %call = call i64 @factorial(i64 5)
+    store i64 %call, ptr %f, align 4
+    %f1 = load i64, ptr %f, align 4
+    ret i64 %f1
+  }
