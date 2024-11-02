@@ -96,10 +96,42 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
 }
 
 fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
-    let first = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
-    if first == Token::RParen {
-        return Ok(Vec::new());
+    let mut token = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+    let mut ids = vec![];
+    let mut decls = vec![];
+    while token != Token::RParen {
+        let name = match ts.next().unwrap() {
+            Token::Identifier(name) => name,
+            _ => {
+                return Err(ParseError::UnexpectedToken {
+                    got: token,
+                    want: "identifier".to_owned(),
+                })
+            }
+        };
+        ids.push(name);
+        token = ts.next().ok_or(ParseError::UnexpectedEOF)?;
+        match token {
+            Token::Colon => {
+                let type_spec: ast::TypeSpec = parse_typespec(ts)?;
+                decls.push(ast::Decl {
+                    names: ids.clone(),
+                    typ: type_spec,
+                });
+                ts.eat_if(&Token::Comma);
+            }
+            Token::Comma => {
+                token = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+                continue;
+            }
+            _ => {
+                return Err(ParseError::UnexpectedToken {
+                    got: token,
+                    want: "comma or colon".to_owned(),
+                })
+            }
+        }
+        token = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
     }
-
-    Err(ParseError::UnhandledCase)
+    Ok(decls)
 }

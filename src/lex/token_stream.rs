@@ -106,6 +106,16 @@ impl TokenStream {
         }
     }
 
+    // Consume the next token in the stream if it matches the target token.
+    pub fn eat_if(&mut self, want: &Token) -> bool {
+        if self.peek() == Some(want.clone()) {
+            self.next();
+            true
+        } else {
+            false
+        }
+    }
+
     /// Consume the next token in the stream, returning OK(Token) if its discrimiant
     /// matches the expected one, and Err(Token) if it does not.
     pub fn expect_next_type(&mut self, want: &str) -> Result<Token, TokenError> {

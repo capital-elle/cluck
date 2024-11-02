@@ -1,0 +1,146 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/proc_with_args.clu
+---
+src: "gt = proc(i,j : int) returns (bool)\n  if i > j then \n    return (true)\n  else\n    return (false)\n  end\nend gt\n\nstart_up = proc() returns (int)\n  v : bool := gt(4,7)\n  if v then\n    return (0)\n  else \n    return (1)\n  end\nend start_up\n"
+res: |-
+  Module {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "gt",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "i",
+                              "j",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          If {
+                              condition: BinaryExp {
+                                  op: GreaterThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "j",
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          Return(
+                                              [
+                                                  Primary(
+                                                      BoolLiteral(
+                                                          false,
+                                                      ),
+                                                  ),
+                                              ],
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "v",
+                              typ: Bool,
+                              exp: Primary(
+                                  Invocation {
+                                      target: Identifier(
+                                          "gt",
+                                      ),
+                                      args: [
+                                          Primary(
+                                              IntLiteral(
+                                                  4,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  7,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          If {
+                              condition: Primary(
+                                  Identifier(
+                                      "v",
+                                  ),
+                              ),
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  IntLiteral(
+                                                      0,
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          Return(
+                                              [
+                                                  Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              ],
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

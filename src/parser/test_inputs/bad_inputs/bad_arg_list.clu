@@ -1,0 +1,16 @@
+gt = proc(i,j : ) returns (bool)
+  if i > j then 
+    return (true)
+  else
+    return (false)
+  end
+end gt
+
+start_up = proc() returns (int)
+  v : bool := gt(4,7)
+  if v then
+    return (0)
+  else 
+    return (1)
+  end
+end start_up

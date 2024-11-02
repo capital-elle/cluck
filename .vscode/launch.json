@@ -1,0 +1,49 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "lldb",
+            "request": "launch",
+            "name": "Debug executable 'cluck'",
+            "cargo": {
+                "args": [
+                    "build",
+                    "--bin=cluck",
+                    "--package=cluck"
+                ],
+                "filter": {
+                    "name": "cluck",
+                    "kind": "bin"
+                }
+            },
+            "args": [
+                "--dp",
+                "--parse",
+                "/home/beth/dev/cluck/src/parser/test_inputs/good_inputs/proc_with_args.clu"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "lldb",
+            "request": "launch",
+            "name": "Debug unit tests in executable 'cluck'",
+            "cargo": {
+                "args": [
+                    "test",
+                    "--no-run",
+                    "--bin=cluck",
+                    "--package=cluck"
+                ],
+                "filter": {
+                    "name": "cluck",
+                    "kind": "bin"
+                }
+            },
+            "args": [],
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}
