@@ -82,6 +82,9 @@ fn main() {
 
     let machine_target = back_end::setup_target();
     for m in &modules {
+        if m.0.ends_with(".spc") {
+            continue;
+        }
         back_end::process_module(m.0, &m.1, &lib, &cli, &machine_target)
     }
 }
