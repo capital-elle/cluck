@@ -1,0 +1,218 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/proc_with_args.clu
+---
+src: "gt = proc(i,j : int) returns (bool)\n  if i > j then \n    return (true)\n  else\n    return (false)\n  end\nend gt\n\nstart_up = proc() returns (int)\n  v : bool := gt(4,7)\n  if v then\n    return (0)\n  else \n    return (1)\n  end\nend start_up\n"
+res: |-
+  Module {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "gt",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "i",
+                              "j",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: GreaterThan,
+                                      left: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "i",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "j",
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          Return(
+                                              [
+                                                  TypedExpression {
+                                                      typ: Bool,
+                                                      exp: Primary(
+                                                          BoolLiteral(
+                                                              false,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "v",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "gt",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          4,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          7,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      Identifier(
+                                          "v",
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          0,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          Return(
+                                              [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "gt",
+          Proc {
+              name: "gt",
+              args: [
+                  Int,
+                  Int,
+              ],
+              returns: [
+                  Bool,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "gt",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]
