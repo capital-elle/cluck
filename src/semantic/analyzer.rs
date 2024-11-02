@@ -97,18 +97,25 @@ impl Analyzer {
         for a in &ast.arg_list {
             args.push(self.process_declaration(a)?);
         }
+        for a in &args {
+            for v in &a.names {
+                self.add_to_current_scope(v.clone(), a.typ.clone());
+            }
+        }
 
         let mut rets = vec![];
         for r in &ast.returns {
             rets.push(self.process_typespec(r)?);
         }
-        self.pop_scope();
-        Ok(Procedure {
+
+        let proc = Procedure {
             name: ast.name.clone(),
             arg_list: args,
             returns: rets,
             body: self.process_routine_body(&ast.body)?,
-        })
+        };
+        self.pop_scope();
+        Ok(proc)
     }
 
     fn process_routine_body(
@@ -116,9 +123,11 @@ impl Analyzer {
         ast: &ast::RoutineBody,
     ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
         let mut statements = vec![];
+        self.new_scope();
         for s in &ast.statements {
             statements.push(self.process_statement(s)?);
         }
+        self.pop_scope();
         Ok(super::sem_tree::RoutineBody { statements })
     }
 
