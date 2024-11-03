@@ -1,0 +1,40 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/string_types.clu
+---
+src: |
+  test_proc = proc(str: string) returns (string)
+    return (str)
+  end test_proc
+
+  start_up = proc() returns (int)
+      foo: string := "Test String."
+      bar: string
+      bar := test_proc(foo)
+      return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  @str.0 = private unnamed_addr constant [13 x i8] c"Test String.\00", align 1
+
+  define ptr @test_proc(ptr %str) {
+  entry:
+    %str1 = alloca ptr, align 8
+    store ptr %str, ptr %str1, align 8
+    %str2 = load ptr, ptr %str1, align 8
+    ret ptr %str2
+  }
+
+  define i64 @start_up() {
+  entry:
+    %foo = alloca ptr, align 8
+    store ptr @str.0, ptr %foo, align 8
+    %bar = alloca ptr, align 8
+    %foo1 = load ptr, ptr %foo, align 8
+    %call = call ptr @test_proc(ptr %foo1)
+    store ptr %call, ptr %bar, align 8
+    ret i64 0
+  }

@@ -7,6 +7,7 @@ use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;
 use inkwell::values::{AnyValueEnum, BasicValueEnum, PointerValue};
+use inkwell::AddressSpace;
 
 use crate::semantic::sem_tree::{self, TypeSpec};
 
@@ -26,6 +27,8 @@ pub struct CodeGenContext<'ctx> {
     pub module: Module<'ctx>,
     pub symbols: RefCell<Vec<HashMap<String, PointerValue<'ctx>>>>,
     pub type_map: RefCell<Vec<HashMap<String, sem_tree::TypeSpec>>>,
+
+    ctr: RefCell<usize>,
 }
 
 impl<'ctx> CodeGenContext<'ctx> {
@@ -39,11 +42,19 @@ impl<'ctx> CodeGenContext<'ctx> {
             module,
             symbols: RefCell::new(vec![symbols]),
             type_map: RefCell::new(vec![HashMap::new()]),
+            ctr: RefCell::new(0),
         }
     }
 
     pub fn get_ir(&self) -> String {
         self.module.print_to_string().to_string()
+    }
+
+    pub fn get_name(&self, stem: &str) -> String {
+        // use a dot to make sure it doesn't conflict with any user defined names
+        let name = format!("{}.{}", stem, self.ctr.borrow());
+        self.ctr.replace_with(|&mut x| x + 1);
+        name
     }
 
     /// Pop the current scope and return to the previous scoping level
@@ -127,6 +138,19 @@ impl<'ctx> CodeGenContext<'ctx> {
                 let var_val = self
                     .builder
                     .build_load(self.context.i8_type(), var_loc, name)
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to build load instruction".to_owned(),
+                    )))?;
+                Ok(var_val)
+            }
+            TypeSpec::String => {
+                let var_val = self
+                    .builder
+                    .build_load(
+                        self.context.ptr_type(AddressSpace::default()),
+                        var_loc,
+                        name,
+                    )
                     .or(Err(CodeGenError::LLVMError(
                         "Failed to build load instruction".to_owned(),
                     )))?;

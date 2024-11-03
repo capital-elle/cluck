@@ -88,7 +88,14 @@ where
                 Ok(v)
             }
             sem_tree::Primary::StringLiteral(str) => {
-                todo!()
+                let v = context
+                    .builder
+                    .build_global_string_ptr(str, &context.get_name("str"))
+                    .map_err(|_| {
+                        CodeGenError::LLVMError("Failed to generate string in LLVM.".to_owned())
+                    })?;
+
+                Ok(v.as_any_value_enum())
             }
             sem_tree::Primary::Identifier(var_name) => {
                 let var_load = context.load_for_symbol(var_name)?;

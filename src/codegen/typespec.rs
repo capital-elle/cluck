@@ -1,4 +1,7 @@
-use inkwell::types::{BasicMetadataTypeEnum, BasicTypeEnum};
+use inkwell::{
+    types::{BasicMetadataTypeEnum, BasicTypeEnum},
+    AddressSpace,
+};
 
 use crate::semantic::sem_tree::{self, TypeSpec};
 
@@ -23,7 +26,7 @@ impl LLVMTypes for sem_tree::TypeSpec {
             TypeSpec::Null => context.context.bool_type().into(),
             TypeSpec::Real => context.context.f64_type().into(),
             TypeSpec::Char => context.context.i8_type().into(),
-            TypeSpec::String => todo!(),
+            TypeSpec::String => context.context.ptr_type(AddressSpace::default()).into(),
         };
         llvm_type
     }
