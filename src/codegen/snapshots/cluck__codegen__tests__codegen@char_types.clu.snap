@@ -1,0 +1,38 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/char_types.clu
+---
+src: |
+  test_proc = proc(c: char) returns (char)
+    return (c)
+  end test_proc
+
+  start_up = proc() returns (int)
+      foo: char := 'g'
+      bar: char
+      bar := test_proc(foo)
+      return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i8 @test_proc(i8 %c) {
+  entry:
+    %c1 = alloca i8, align 1
+    store i8 %c, ptr %c1, align 1
+    %c2 = load i8, ptr %c1, align 1
+    ret i8 %c2
+  }
+
+  define i64 @start_up() {
+  entry:
+    %foo = alloca i8, align 1
+    store i8 103, ptr %foo, align 1
+    %bar = alloca i8, align 1
+    %foo1 = load i8, ptr %foo, align 1
+    %call = call i8 @test_proc(i8 %foo1)
+    store i8 %call, ptr %bar, align 1
+    ret i64 0
+  }

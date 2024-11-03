@@ -123,6 +123,15 @@ impl<'ctx> CodeGenContext<'ctx> {
                     )))?;
                 Ok(var_val)
             }
+            TypeSpec::Char => {
+                let var_val = self
+                    .builder
+                    .build_load(self.context.i8_type(), var_loc, name)
+                    .or(Err(CodeGenError::LLVMError(
+                        "Failed to build load instruction".to_owned(),
+                    )))?;
+                Ok(var_val)
+            }
             _ => todo!(),
         }
     }
