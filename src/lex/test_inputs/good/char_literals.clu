@@ -1,0 +1,9 @@
+start_up = proc() returns (int)
+  ch : char := 'a'
+  ch := '\''
+  ch := '\"'
+  ch := '\\'
+  ch := '\n'
+  ch := '\020'
+  return (0)
+end start_up

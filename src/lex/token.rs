@@ -1,5 +1,6 @@
 use super::LexicalError;
 use logos::Logos;
+use regex::Regex;
 
 use std::fmt;
 #[allow(dead_code)]
@@ -27,6 +28,8 @@ pub enum Token {
     Bool,
     #[regex("(?i)null")]
     Null,
+    #[regex("(?i)char")]
+    Char,
 
     #[regex("(?i)proc")]
     Proc,
@@ -130,6 +133,13 @@ pub enum Token {
     #[regex("(?i)false")]
     False,
 
+    // Character literal
+    #[regex(
+        r#"(?i)'(.|\\'|\\"|\\\\|\\n|\\t|\\p|\\b|\\r|\\v|\\\d\d\d)'"#,
+        extract_char
+    )]
+    CharLiteral(char),
+
     #[regex("(?i)nil")]
     Nil,
 
@@ -194,6 +204,8 @@ impl Token {
             Token::Cor => "cor".to_owned(),
             Token::Null => "null".to_owned(),
             Token::Nil => "nil".to_owned(),
+            Token::Char => "char".to_owned(),
+            Token::CharLiteral(_) => "char literal".to_owned(),
         }
     }
 
@@ -257,4 +269,45 @@ pub fn lex_src(src: &str) -> logos::Lexer<'_, Token> {
 pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     let all_tokens: Vec<_> = lex_src(src).collect();
     all_tokens.into_iter().map(|t| t.unwrap()).collect()
+}
+
+fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
+    // remove the open and close single quotes from the literal.
+    let token = lex.slice().to_string();
+
+    let mut chars = token.chars();
+    chars.next();
+    chars.next_back();
+    let char_as_string: String = chars.collect();
+    match char_as_string.as_str() {
+        "\\'" => Ok('\''),
+        "\\\"" => Ok('\"'),
+        "\\\\" => Ok('\\'),
+        "\\n" | "\\N" => Ok('\n'),
+        "\\t" | "\\T" => Ok('\t'),
+        "\\p" | "\\P" => Ok('\x0C'),
+        "\\b" | "\\B" => Ok('\x08'),
+        "\\r" | "\\R" => Ok('\r'),
+        "\\v" | "\\V" => Ok('\x0B'),
+        _ => {
+            let re = Regex::new(r"\\\d\d\d").unwrap();
+            if re.is_match(char_as_string.as_str()) {
+                let mut chars = char_as_string.chars();
+                chars.next();
+                let code_point_str: String = chars.collect();
+                let code_point = u8::from_str_radix(&code_point_str, 8);
+                if code_point.is_ok() {
+                    let ascii_code = code_point.unwrap();
+                    if ascii_code > 127 {
+                        return Err(LexicalError::InvalidToken);
+                    } else {
+                        return Ok(char::from_u32(ascii_code.into()).unwrap());
+                    }
+                }
+                Err(LexicalError::InvalidToken)
+            } else {
+                Ok(char_as_string.chars().next().unwrap())
+            }
+        }
+    }
 }
