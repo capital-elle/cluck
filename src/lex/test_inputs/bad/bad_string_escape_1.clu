@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+  str : string := "\q"
+  return (0)
+end start_up

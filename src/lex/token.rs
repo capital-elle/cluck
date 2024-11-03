@@ -30,6 +30,8 @@ pub enum Token {
     Null,
     #[regex("(?i)char")]
     Char,
+    #[regex("(?i)string")]
+    String,
 
     #[regex("(?i)proc")]
     Proc,
@@ -133,12 +135,17 @@ pub enum Token {
     #[regex("(?i)false")]
     False,
 
-    // Character literal
+    // Character and String literals
     #[regex(
         r#"(?i)'(.|\\'|\\"|\\\\|\\n|\\t|\\p|\\b|\\r|\\v|\\\d\d\d)'"#,
         extract_char
     )]
     CharLiteral(char),
+    #[regex(
+        r#""([^"\\]|(\\'|\\"|\\\\|\\n|\\t|\\p|\\b|\\r|\\v|\\\d\d\d))*""#,
+        extract_string
+    )]
+    StringLiteral(String),
 
     #[regex("(?i)nil")]
     Nil,
@@ -206,6 +213,8 @@ impl Token {
             Token::Nil => "nil".to_owned(),
             Token::Char => "char".to_owned(),
             Token::CharLiteral(_) => "char literal".to_owned(),
+            Token::String => "string".to_owned(),
+            Token::StringLiteral(_) => "string literal".to_owned(),
         }
     }
 
@@ -310,4 +319,52 @@ fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
             }
         }
     }
+}
+
+fn extract_string(lex: &mut logos::Lexer<Token>) -> Result<String, LexicalError> {
+    // remove the open and close quotes from the literal.
+    let token = lex.slice().to_string();
+    let mut chars = token.chars();
+    chars.next();
+    chars.next_back();
+    let mut str: String = String::from("");
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\\' => {
+                let next = chars.next().unwrap();
+                match next {
+                    '\'' => str.push('\''),
+                    '\"' => str.push('\"'),
+                    '\\' => str.push('\\'),
+                    'n' | 'N' => str.push('\n'),
+                    't' | 'T' => str.push('\t'),
+                    'p' | 'P' => str.push('\x0C'),
+                    'b' | 'B' => str.push('\x08'),
+                    'r' | 'R' => str.push('\r'),
+                    'v' | 'V' => str.push('\x0B'),
+                    '0' | '1' => {
+                        let mut char_code = String::from(next);
+                        let ch1 = chars.next();
+                        let ch2 = chars.next();
+                        match (ch1, ch2) {
+                            (Some(c1), Some(c2)) => {
+                                char_code.push(c1);
+                                char_code.push(c2);
+                            }
+                            _ => return Err(LexicalError::InvalidToken),
+                        }
+                        let code_point = u32::from_str_radix(char_code.as_str(), 8).unwrap();
+                        if code_point > 127 {
+                            return Err(LexicalError::InvalidToken);
+                        }
+                        let decoded_char = char::from_u32(code_point).unwrap();
+                        str.push(decoded_char);
+                    }
+                    _ => return Err(LexicalError::InvalidToken),
+                }
+            }
+            _ => str.push(ch),
+        };
+    }
+    Ok(str)
 }

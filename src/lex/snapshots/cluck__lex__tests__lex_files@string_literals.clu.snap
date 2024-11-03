@@ -1,0 +1,83 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/string_literals.clu
+---
+src: |
+  start_up = proc() returns (int)
+    ch : string := "String"
+    ch := "\'"
+    ch := "\""
+    ch := "\\"
+    ch := "\n"
+    ch := "\020"
+    return (0)
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Identifier(
+          "ch",
+      ),
+      Colon,
+      String,
+      Assign,
+      StringLiteral(
+          "String",
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      StringLiteral(
+          "'",
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      StringLiteral(
+          "\"",
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      StringLiteral(
+          "\\",
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      StringLiteral(
+          "\n",
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      StringLiteral(
+          "\u{10}",
+      ),
+      Return,
+      LParen,
+      IntegerLiteral(
+          0,
+      ),
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]
