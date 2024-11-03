@@ -10,6 +10,7 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Real => Ok(TypeSpec::Real),
         Token::Bool => Ok(TypeSpec::Bool),
         Token::Null => Ok(TypeSpec::Null),
+        Token::Char => Ok(TypeSpec::Char),
         _ => Err(ParseError::UnexpectedToken {
             got: tok,
             want: "type specifier".to_owned(),

@@ -1,0 +1,46 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/char_assignment.clu
+---
+src: |
+  start_up = proc() returns (int)
+      foo: char := 'g'
+      return (0)
+  end start_up
+res: |-
+  Module {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
+                              typ: Char,
+                              exp: Primary(
+                                  CharLiteral(
+                                      'g',
+                                  ),
+                              ),
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }
