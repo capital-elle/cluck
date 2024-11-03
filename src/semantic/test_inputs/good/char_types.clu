@@ -1,0 +1,10 @@
+test_proc = proc(c: char) returns (char)
+  return (c)
+end test_proc
+
+start_up = proc() returns (int)
+    foo: char := 'g'
+    bar: char
+    bar := test_proc(foo)
+    return (0)
+end start_up

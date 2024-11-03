@@ -63,6 +63,7 @@ pub enum TypeSpec {
     Bool,
     Int,
     Real,
+    Char,
 }
 
 impl fmt::Display for TypeSpec {
@@ -145,6 +146,7 @@ pub enum Primary {
     BoolLiteral(bool),
     IntLiteral(i64),
     RealLiteral(f64),
+    CharLiteral(char),
     Identifier(String),
     Invocation {
         target: Box<Primary>,

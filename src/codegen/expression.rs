@@ -109,6 +109,14 @@ where
                 ))?;
                 Ok(res.as_any_value_enum())
             }
+            sem_tree::Primary::CharLiteral(ch) => {
+                let v = context
+                    .context
+                    .i8_type()
+                    .const_int(*ch as u64, false)
+                    .as_any_value_enum();
+                Ok(v)
+            }
         }
     }
 }

@@ -22,6 +22,7 @@ impl LLVMTypes for sem_tree::TypeSpec {
             // whose value we ignore.
             TypeSpec::Null => context.context.bool_type().into(),
             TypeSpec::Real => context.context.f64_type().into(),
+            TypeSpec::Char => context.context.i8_type().into(),
         };
         llvm_type
     }
