@@ -64,6 +64,7 @@ pub enum TypeSpec {
     Int,
     Real,
     Char,
+    String,
 }
 
 impl fmt::Display for TypeSpec {
@@ -147,6 +148,7 @@ pub enum Primary {
     IntLiteral(i64),
     RealLiteral(f64),
     CharLiteral(char),
+    StringLiteral(String),
     Identifier(String),
     Invocation {
         target: Box<Primary>,

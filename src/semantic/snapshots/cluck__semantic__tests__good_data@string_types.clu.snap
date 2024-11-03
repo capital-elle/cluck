@@ -1,0 +1,157 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/string_types.clu
+---
+src: |
+  test_proc = proc(str: string) returns (string)
+    return (str)
+  end test_proc
+
+  start_up = proc() returns (int)
+      foo: string := "Test String."
+      bar: string
+      bar := test_proc(foo)
+      return (0)
+  end start_up
+res: |-
+  Module {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "test_proc",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "str",
+                          ],
+                          typ: String,
+                      },
+                  ],
+                  returns: [
+                      String,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          Identifier(
+                                              "str",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "foo",
+                              typ: String,
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      StringLiteral(
+                                          "Test String.",
+                                      ),
+                                  ),
+                              },
+                          },
+                          Decl {
+                              vars: [
+                                  "bar",
+                              ],
+                              typ: String,
+                          },
+                          Assign {
+                              name: "bar",
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "test_proc",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "foo",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "test_proc",
+          Proc {
+              name: "test_proc",
+              args: [
+                  String,
+              ],
+              returns: [
+                  String,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+      (
+          "test_proc",
+          "test_module",
+      ),
+  ]

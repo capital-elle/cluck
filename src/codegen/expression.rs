@@ -79,6 +79,17 @@ where
                     .const_int(v, false)
                     .as_any_value_enum())
             }
+            sem_tree::Primary::CharLiteral(ch) => {
+                let v = context
+                    .context
+                    .i8_type()
+                    .const_int(*ch as u64, false)
+                    .as_any_value_enum();
+                Ok(v)
+            }
+            sem_tree::Primary::StringLiteral(str) => {
+                todo!()
+            }
             sem_tree::Primary::Identifier(var_name) => {
                 let var_load = context.load_for_symbol(var_name)?;
                 Ok(var_load.as_any_value_enum())
@@ -108,14 +119,6 @@ where
                     ),
                 ))?;
                 Ok(res.as_any_value_enum())
-            }
-            sem_tree::Primary::CharLiteral(ch) => {
-                let v = context
-                    .context
-                    .i8_type()
-                    .const_int(*ch as u64, false)
-                    .as_any_value_enum();
-                Ok(v)
             }
         }
     }

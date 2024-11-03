@@ -1,0 +1,10 @@
+test_proc = proc(str: string) returns (string)
+  return (str)
+end test_proc
+
+start_up = proc() returns (int)
+    foo: string := "Test String."
+    bar: string
+    bar := test_proc(foo)
+    return (0)
+end start_up

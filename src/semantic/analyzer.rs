@@ -309,8 +309,11 @@ impl Analyzer {
                 ast::Primary::RealLiteral(r) => {
                     Expression::Primary(super::sem_tree::Primary::RealLiteral(r.clone()))
                 }
-                &ast::Primary::CharLiteral(c) => {
-                    Expression::Primary(super::sem_tree::Primary::CharLiteral(c))
+                ast::Primary::CharLiteral(c) => {
+                    Expression::Primary(super::sem_tree::Primary::CharLiteral(*c))
+                }
+                ast::Primary::StringLiteral(ref s) => {
+                    Expression::Primary(super::sem_tree::Primary::StringLiteral(s.clone()))
                 }
                 ast::Primary::Nil => Expression::Primary(super::sem_tree::Primary::Nil),
                 ast::Primary::Identifier(name) => {
@@ -350,6 +353,7 @@ impl Analyzer {
                 super::sem_tree::Primary::RealLiteral(_) => super::sem_tree::TypeSpec::Real,
                 super::sem_tree::Primary::BoolLiteral(_) => super::sem_tree::TypeSpec::Bool,
                 super::sem_tree::Primary::CharLiteral(_) => super::sem_tree::TypeSpec::Char,
+                super::sem_tree::Primary::StringLiteral(_) => super::sem_tree::TypeSpec::String,
                 super::sem_tree::Primary::Nil => super::sem_tree::TypeSpec::Null,
                 super::sem_tree::Primary::Identifier(name) => self
                     .get_type(name)
@@ -409,6 +413,7 @@ impl Analyzer {
             ast::TypeSpec::Bool => Ok(super::sem_tree::TypeSpec::Bool),
             ast::TypeSpec::Null => Ok(super::sem_tree::TypeSpec::Null),
             ast::TypeSpec::Char => Ok(super::sem_tree::TypeSpec::Char),
+            ast::TypeSpec::String => Ok(super::sem_tree::TypeSpec::String),
             _ => todo!(),
         }
     }
