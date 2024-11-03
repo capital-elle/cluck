@@ -81,6 +81,9 @@ mod tests {
             let mut token_stream = TokenStream::new(tokens);
 
             let module = parse_module(&mut token_stream);
+            if !module.is_ok() {
+                println!("Error: {:?}", module);
+            }
             assert!(module.is_ok());
             let r = TestGoodData {
                 src: src_txt.to_owned(),

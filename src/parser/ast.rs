@@ -57,6 +57,7 @@ pub enum TypeSpec {
     Int,
     Real,
     Char,
+    String,
 }
 
 /// The statement is a core building block of the language.  The types of statements will be built
@@ -225,8 +226,9 @@ pub enum Primary {
     BoolLiteral(bool),
     IntLiteral(i64),
     RealLiteral(f64),
-    Identifier(String),
     CharLiteral(char),
+    StringLiteral(String),
+    Identifier(String),
     Invocation {
         target: Box<Primary>,
         args: Vec<Expression>,

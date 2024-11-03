@@ -56,6 +56,9 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
         Token::IntegerLiteral(i) => Ok(Some(ast::Expression::Primary(ast::Primary::IntLiteral(i)))),
         Token::RealLiteral(r) => Ok(Some(ast::Expression::Primary(ast::Primary::RealLiteral(r)))),
         Token::CharLiteral(c) => Ok(Some(ast::Expression::Primary(ast::Primary::CharLiteral(c)))),
+        Token::StringLiteral(s) => Ok(Some(ast::Expression::Primary(ast::Primary::StringLiteral(
+            s,
+        )))),
         Token::Nil => Ok(Some(ast::Expression::Primary(ast::Primary::Nil))),
         Token::True => Ok(Some(ast::Expression::Primary(ast::Primary::BoolLiteral(
             true,
