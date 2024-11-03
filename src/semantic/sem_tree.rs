@@ -95,6 +95,10 @@ pub enum Statement {
         then: Body,
         else_: Option<Body>,
     },
+    Invocation {
+        target: Box<Primary>,
+        args: Vec<TypedExpression>,
+    },
 }
 
 /// The body represents a sequence of statements, along with optional equates.  This essentially

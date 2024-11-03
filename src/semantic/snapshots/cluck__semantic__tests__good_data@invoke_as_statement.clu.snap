@@ -1,0 +1,111 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/invoke_as_statement.clu
+---
+src: |
+  my_fun = proc() returns (int)
+    return (1)
+  end my_fun
+
+  start_up = proc() returns (int)
+      my_fun()
+      return (2)
+  end start_up
+res: |-
+  Module {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "my_fun",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Invocation {
+                              target: Identifier(
+                                  "my_fun",
+                              ),
+                              args: [],
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "my_fun",
+          Proc {
+              name: "my_fun",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "my_fun",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

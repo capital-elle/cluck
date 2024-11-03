@@ -4,7 +4,7 @@ use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::sem_tree;
 
-use inkwell::values::{AnyValue, AnyValueEnum};
+use inkwell::values::{AnyValue, AnyValueEnum, BasicMetadataValueEnum};
 
 /// Code generation for routines and routine bodies.
 
@@ -129,6 +129,33 @@ where
 
                 context.builder.position_at_end(merge_bb);
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
+            }
+            sem_tree::Statement::Invocation { target, args } => {
+                let func_name = match &**target {
+                    sem_tree::Primary::Identifier(name) => name,
+                    _ => return Err(CodeGenError::UnsupportedType),
+                };
+                let func = context
+                    .module
+                    .get_function(func_name)
+                    .ok_or(CodeGenError::SymbolNotFoundInScope(func_name.to_string()))?;
+                let mut arg_vals = vec![];
+                for arg in args {
+                    let arg_val = arg.codegen(context)?;
+                    let basic_val: BasicMetadataValueEnum = arg_val.try_into().map_err(|_| {
+                        CodeGenError::BuildFailed(
+                            "Failed to transform into a basic llvm type.".to_owned(),
+                        )
+                    })?;
+                    arg_vals.push(basic_val);
+                }
+
+                let res = context.builder.build_call(func, &arg_vals, "call").or(Err(
+                    CodeGenError::LLVMError(
+                        "Failed to generate call statement in LLVM.".to_owned(),
+                    ),
+                ))?;
+                Ok(res.as_any_value_enum())
             }
             _ => todo!(),
         }

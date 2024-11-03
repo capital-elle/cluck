@@ -81,6 +81,10 @@ pub enum Statement {
         name: String,
         exp: Expression,
     },
+    Invocation {
+        target: Primary,
+        args: Vec<Expression>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,0 +1,8 @@
+my_fun = proc() returns (int)
+  return (1)
+end my_fun
+
+start_up = proc() returns (int)
+    my_fun()
+    return (2)
+end start_up

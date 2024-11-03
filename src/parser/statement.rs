@@ -36,6 +36,11 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
             if id_expr.is_none() {
                 return Ok(None);
             }
+            let next = ts.peek();
+            if next.is_none() {
+                return Ok(id_expr);
+            }
+
             ts.skip_semi();
             Ok(id_expr)
         }
@@ -155,6 +160,24 @@ fn process_identifier(
             Ok(Some(ast::Statement::Assign {
                 name: name,
                 exp: expression,
+            }))
+        }
+        Token::LParen => {
+            ts.next(); // consume the lparen
+
+            let mut args = vec![];
+            while !ts.is_next(&Token::RParen) {
+                let arg = parse_expression(ts, 0)?;
+                args.push(arg);
+                if ts.is_next(&Token::Comma) {
+                    ts.next();
+                }
+            }
+            ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
+            ts.skip_semi();
+            Ok(Some(ast::Statement::Invocation {
+                target: ast::Primary::Identifier(name),
+                args: args,
             }))
         }
         _ => Err(ParseError::ParseFailed(
