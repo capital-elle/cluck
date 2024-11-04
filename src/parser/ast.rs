@@ -129,6 +129,7 @@ impl BinaryOp {
             Token::Mul => Some(BinaryOp::Mul),
             Token::Div => Some(BinaryOp::Div),
             Token::Remainder => Some(BinaryOp::Remainder),
+            Token::Power => Some(BinaryOp::Pow),
             Token::Equals => Some(BinaryOp::Equals),
             Token::NotEquals => Some(BinaryOp::NotEquals),
             Token::LessThan => Some(BinaryOp::LessThan),
