@@ -56,18 +56,7 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.ctr.replace_with(|&mut x| x + 1);
         name
     }
-
-    /// Pop the current scope and return to the previous scoping level
-    pub fn reset_scope(&self) {
-        self.symbols.borrow_mut().clear();
-        let mut sym = self.symbols.borrow_mut();
-        sym.push(HashMap::new());
-
-        self.type_map.borrow_mut().clear();
-        let mut tm = self.type_map.borrow_mut();
-        tm.push(HashMap::new());
-    }
-
+    
     pub fn new_scope(&self) {
         self.symbols.borrow_mut().push(HashMap::new());
         self.type_map.borrow_mut().push(HashMap::new());

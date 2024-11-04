@@ -1,13 +1,11 @@
 use std::collections::HashMap;
 
-use inkwell::module;
-
 use crate::parser::ast;
 
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Decl, Expression, Module, Procedure, Prototype, Statement, TopLevelItem, TypeSpec,
+    Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec,
     TypedExpression,
 };
 
@@ -359,7 +357,7 @@ impl Analyzer {
                     .get_type(name)
                     .ok_or(SemanticError::UndefinedSymbol(name.clone()))?
                     .clone(),
-                super::sem_tree::Primary::Invocation { target, args } => match &**target {
+                super::sem_tree::Primary::Invocation { target, .. } => match &**target {
                     super::sem_tree::Primary::Identifier(name) => {
                         let proc = self
                             .lib
@@ -380,7 +378,7 @@ impl Analyzer {
                 },
                 _ => todo!(),
             },
-            Expression::UnaryExp { op, exp } => exp.typ.clone(),
+            Expression::UnaryExp { exp, .. } => exp.typ.clone(),
             Expression::BinaryExp { op, left, right } => {
                 // This is messy, but handle the implicit casting here
                 if left.typ != right.typ {

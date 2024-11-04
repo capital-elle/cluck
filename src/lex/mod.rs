@@ -1,5 +1,3 @@
-use std::num::ParseIntError;
-
 pub mod token;
 pub mod token_stream;
 
@@ -9,7 +7,6 @@ pub use token_stream::TokenStream;
 
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub enum LexicalError {
-    InvalidInteger(ParseIntError),
     InvalidIdentifier(String),
     #[default]
     InvalidToken,

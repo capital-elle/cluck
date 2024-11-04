@@ -42,10 +42,9 @@ pub fn process_module(
 
 fn is_start_up(module: &parser::ast::Module) -> bool {
     for item in &module.component {
-        if let parser::ast::TopLevelItem::Procedure(proc) = item {
-            if proc.name == "start_up" {
-                return true;
-            }
+         let parser::ast::TopLevelItem::Procedure(proc) = item; 
+        if proc.name == "start_up" {
+            return true;
         }
     }
     false

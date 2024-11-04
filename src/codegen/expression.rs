@@ -94,7 +94,6 @@ where
                     .map_err(|_| {
                         CodeGenError::LLVMError("Failed to generate string in LLVM.".to_owned())
                     })?;
-
                 Ok(v.as_any_value_enum())
             }
             sem_tree::Primary::Identifier(var_name) => {
