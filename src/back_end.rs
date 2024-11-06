@@ -42,7 +42,7 @@ pub fn process_module(
 
 fn is_start_up(module: &parser::ast::Module) -> bool {
     for item in &module.component {
-         let parser::ast::TopLevelItem::Procedure(proc) = item; 
+        let parser::ast::TopLevelItem::Procedure(proc) = item;
         if proc.name == "start_up" {
             return true;
         }
@@ -67,7 +67,7 @@ pub fn setup_target() -> TargetMachine {
             "generic", // CPU (you can also set specific CPU names if desired)
             "",
             OptimizationLevel::None,
-            RelocMode::Default,
+            RelocMode::PIC,
             CodeModel::Default,
         )
         .expect("Failed to create target machine")
