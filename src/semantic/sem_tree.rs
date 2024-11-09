@@ -65,6 +65,7 @@ pub enum TypeSpec {
     Real,
     Char,
     String,
+    Array(Box<TypeSpec>),
 }
 
 impl fmt::Display for TypeSpec {

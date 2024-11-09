@@ -415,6 +415,10 @@ impl Analyzer {
             ast::TypeSpec::Null => Ok(super::sem_tree::TypeSpec::Null),
             ast::TypeSpec::Char => Ok(super::sem_tree::TypeSpec::Char),
             ast::TypeSpec::String => Ok(super::sem_tree::TypeSpec::String),
+            ast::TypeSpec::Array(t) => {
+                let inner = self.process_typespec(t)?;
+                Ok(super::sem_tree::TypeSpec::Array(Box::new(inner)))
+            }
             _ => todo!(),
         }
     }

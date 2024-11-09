@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use super::{
     error::SemanticError,
     sem_tree::{Expression, TypeSpec, TypedExpression},

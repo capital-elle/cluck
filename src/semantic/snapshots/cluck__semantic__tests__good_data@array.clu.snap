@@ -1,0 +1,75 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/array.clu
+---
+src: |
+  my_test = proc() returns (array[int])
+      foo: array[int]
+      return (foo)
+  end my_test
+res: |-
+  Module {
+      component: [
+          Procedure(
+              Procedure {
+                  name: "my_test",
+                  arg_list: [],
+                  returns: [
+                      Array(
+                          Int,
+                      ),
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Decl {
+                              vars: [
+                                  "foo",
+                              ],
+                              typ: Array(
+                                  Int,
+                              ),
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "foo",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "my_test",
+          Proc {
+              name: "my_test",
+              args: [],
+              returns: [
+                  Array(
+                      Int,
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "my_test",
+          "test_module",
+      ),
+  ]
