@@ -5,8 +5,7 @@ use crate::parser::ast;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec,
-    TypedExpression,
+    Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
 
 #[derive(Debug)]
@@ -104,7 +103,8 @@ impl Analyzer {
         let mut protos = vec![];
         for name in &self.invocations {
             let proc = self.lib.get_proc(name).unwrap().unwrap();
-            if let Abstraction::Proc { args, returns, .. } = proc {
+            let Abstraction::Proc { args, returns, .. } = proc;
+            {
                 let my_args = args
                     .iter()
                     .map(|a| self.process_typespec(a).unwrap())
@@ -283,6 +283,7 @@ impl Analyzer {
         Ok(super::sem_tree::Body { statements })
     }
 
+    #[allow(unreachable_patterns)]
     fn process_expression(
         &mut self,
         ast: &ast::Expression,
@@ -344,6 +345,7 @@ impl Analyzer {
         Ok(te)
     }
 
+    #[allow(unreachable_patterns)]
     fn add_type_to_expression(&self, exp: &Expression) -> Result<TypedExpression, SemanticError> {
         let typ = match exp {
             Expression::Primary(p) => match p {
@@ -401,6 +403,7 @@ impl Analyzer {
         })
     }
 
+    #[allow(unreachable_patterns)]
     fn process_typespec(
         &self,
         ast: &ast::TypeSpec,

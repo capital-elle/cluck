@@ -104,6 +104,7 @@ impl Library {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub fn stable_string(&self) -> String {
         let mut sorted_lib: Vec<_> = self.lib.iter().collect();
         sorted_lib.sort_by(|a, b| a.0.cmp(b.0));
