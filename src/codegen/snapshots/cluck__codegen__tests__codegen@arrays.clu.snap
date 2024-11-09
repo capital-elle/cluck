@@ -1,0 +1,20 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/arrays.clu
+---
+src: |
+  my_test = proc() returns (array[int])
+      foo: array[int]
+      return (foo)
+  end my_test
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define ptr @my_test() {
+  entry:
+    %foo = alloca ptr, align 8
+    %foo1 = load ptr, ptr %foo, align 8
+    ret ptr %foo1
+  }

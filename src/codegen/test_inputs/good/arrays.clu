@@ -1,0 +1,4 @@
+my_test = proc() returns (array[int])
+    foo: array[int]
+    return (foo)
+end my_test

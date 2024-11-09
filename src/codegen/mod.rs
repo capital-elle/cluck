@@ -56,7 +56,7 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.ctr.replace_with(|&mut x| x + 1);
         name
     }
-    
+
     pub fn new_scope(&self) {
         self.symbols.borrow_mut().push(HashMap::new());
         self.type_map.borrow_mut().push(HashMap::new());
@@ -132,7 +132,7 @@ impl<'ctx> CodeGenContext<'ctx> {
                     )))?;
                 Ok(var_val)
             }
-            TypeSpec::String => {
+            TypeSpec::String | TypeSpec::Array(..) => {
                 let var_val = self
                     .builder
                     .build_load(
