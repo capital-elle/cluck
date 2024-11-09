@@ -35,6 +35,7 @@ mod tests {
     #[test]
     fn test_good_data() {
         insta::glob!("test_inputs/good/*.clu", |path| {
+            println!("Testing file: {:?}", path);
             let src_txt = std::fs::read_to_string(path).unwrap();
             let tokens = lex_src_or_die(&src_txt);
             let mut token_stream = TokenStream::new(tokens);
@@ -54,6 +55,7 @@ mod tests {
                 lib: lib.stable_string(),
             };
             assert_pretty_snapshot!(r);
+            println!("Done testing file: {:?}", path);
         })
     }
 

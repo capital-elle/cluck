@@ -4,7 +4,7 @@ expression: s
 input_file: src/semantic/test_inputs/good/boolean_tokens.clu
 ---
 src: |
-  start_up = proc()
+  start_up = proc() returns (int)
     foo: bool := true
 
     if foo = false then
@@ -20,7 +20,9 @@ res: |-
               Procedure {
                   name: "start_up",
                   arg_list: [],
-                  returns: [],
+                  returns: [
+                      Int,
+                  ],
                   body: RoutineBody {
                       statements: [
                           InitializeVariable {
@@ -102,7 +104,9 @@ lib: |-
           Proc {
               name: "start_up",
               args: [],
-              returns: [],
+              returns: [
+                  Int,
+              ],
               convention: Native,
           },
       ),

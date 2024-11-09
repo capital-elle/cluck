@@ -3,7 +3,7 @@ source: src/semantic/mod.rs
 expression: s
 input_file: src/semantic/test_inputs/good/conditionals.clu
 ---
-src: "start_up = proc()\n  foo: int := 9\n\n  if foo > 10 then\n    return (1)\n  else \n    return (0)\n  end\nend start_up\n"
+src: "start_up = proc() returns (int)\n  foo: int := 9\n\n  if foo > 10 then\n    return (1)\n  else \n    return (0)\n  end\nend start_up\n"
 res: |-
   Module {
       component: [
@@ -11,7 +11,9 @@ res: |-
               Procedure {
                   name: "start_up",
                   arg_list: [],
-                  returns: [],
+                  returns: [
+                      Int,
+                  ],
                   body: RoutineBody {
                       statements: [
                           InitializeVariable {
@@ -98,7 +100,9 @@ lib: |-
           Proc {
               name: "start_up",
               args: [],
-              returns: [],
+              returns: [
+                  Int,
+              ],
               convention: Native,
           },
       ),

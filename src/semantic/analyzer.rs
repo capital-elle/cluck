@@ -12,6 +12,7 @@ use super::sem_tree::{
 pub struct Analyzer {
     module_name: String,
     lib: Library,
+    cur_module: Option<Abstraction>,
     scope_list: Vec<HashMap<String, super::sem_tree::TypeSpec>>,
     invocations: Vec<String>,
 }
@@ -21,6 +22,7 @@ impl Analyzer {
         Analyzer {
             module_name: name.to_owned(),
             lib: lib.clone(),
+            cur_module: None,
             scope_list: vec![HashMap::new()],
             invocations: vec![],
         }
@@ -94,12 +96,14 @@ impl Analyzer {
     ) -> Result<TopLevelItem, SemanticError> {
         match ast {
             ast::TopLevelItem::Procedure(p) => {
+                let my_mod = self.lib.get_proc(&p.name).unwrap().unwrap();
+                self.cur_module = Some(my_mod);
                 Ok(TopLevelItem::Procedure(self.process_procedure(p)?))
             }
         }
     }
 
-    fn process_prototypes(&self) -> Vec<super::sem_tree::Prototype> {
+    fn process_prototypes(&mut self) -> Vec<super::sem_tree::Prototype> {
         let mut protos = vec![];
         for name in &self.invocations {
             let proc = self.lib.get_proc(name).unwrap().unwrap();
@@ -113,11 +117,12 @@ impl Analyzer {
                     .iter()
                     .map(|a| self.process_typespec(a).unwrap())
                     .collect();
-                protos.push(super::sem_tree::Prototype {
+                let my_proto = super::sem_tree::Prototype {
                     name: name.clone(),
                     args: my_args,
                     returns: my_returns,
-                });
+                };
+                protos.push(my_proto.clone());
             }
         }
         protos
@@ -169,8 +174,28 @@ impl Analyzer {
         match ast {
             ast::Statement::Return(exprs) => {
                 let mut expressions = vec![];
+                let mut return_types = vec![];
                 for e in exprs {
-                    expressions.push(self.process_expression(e)?);
+                    let exp = self.process_expression(e)?;
+                    return_types.push(exp.typ.clone());
+                    expressions.push(exp);
+                }
+                let mut want_types = vec![];
+                if let Some(proc) = &self.cur_module {
+                    let Abstraction::Proc { returns, .. } = proc;
+                    {
+                        for r in returns {
+                            want_types.push(self.process_typespec(r)?);
+                        }
+                    }
+                } else {
+                    return Err(SemanticError::InvalidState);
+                }
+                if return_types != want_types {
+                    return Err(SemanticError::TypeMismatch(
+                        format!("{:?}", return_types),
+                        format!("{:?}", want_types),
+                    ));
                 }
                 Ok(Statement::Return(expressions))
             }

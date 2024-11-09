@@ -1,4 +1,4 @@
-start_up = proc()
+start_up = proc() returns (int)
   foo: int := 9
 
   if foo > 10 then
