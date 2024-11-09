@@ -32,6 +32,8 @@ pub enum Token {
     Char,
     #[regex("(?i)string")]
     String,
+    #[regex("(?i)array")]
+    Array,
 
     #[regex("(?i)proc")]
     Proc,
@@ -45,6 +47,10 @@ pub enum Token {
     LParen,
     #[token(")")]
     RParen,
+    #[token("[")]
+    LBracket,
+    #[token("]")]
+    RBracket,
 
     // Conditionals
     #[regex("(?i)if")]
@@ -166,11 +172,14 @@ impl Token {
             Token::End => "end".to_owned(),
             Token::Int => "int".to_owned(),
             Token::Real => "real".to_owned(),
+            Token::Array => "array".to_owned(),
             Token::Proc => "proc".to_owned(),
             Token::Return => "return".to_owned(),
             Token::Returns => "returns".to_owned(),
             Token::LParen => "(".to_owned(),
             Token::RParen => ")".to_owned(),
+            Token::LBracket => "[".to_owned(),
+            Token::RBracket => "]".to_owned(),
             Token::Comma => ",".to_owned(),
             Token::Semicolon => ";".to_owned(),
             Token::Colon => ":".to_owned(),
