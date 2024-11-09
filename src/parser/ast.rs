@@ -58,6 +58,7 @@ pub enum TypeSpec {
     Real,
     Char,
     String,
+    Array(Box<TypeSpec>),
 }
 
 /// The statement is a core building block of the language.  The types of statements will be built
