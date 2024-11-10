@@ -1,6 +1,8 @@
 use super::{
     ast::{self, BinaryOp},
-    map_ts_error, ParseError,
+    map_ts_error,
+    typespec::parse_typespec,
+    ParseError,
 };
 use crate::lex::{Token, TokenStream};
 
@@ -34,6 +36,12 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
     if next.is_none() {
         return Ok(None);
     }
+
+    // This is a little messy, but we want to see if we start with a "Typsepec" followed by a '$'
+    if let Some(cluster_call) = try_cluster_call(ts)? {
+        return Ok(Some(ast::Expression::Primary(cluster_call)));
+    }
+
     let next = next.unwrap();
     ts.next();
     let mut primary = match next {
@@ -87,6 +95,7 @@ fn handle_compound_primary(
     ts: &mut TokenStream,
     p: &ast::Primary,
 ) -> Result<Option<ast::Expression>, ParseError> {
+    // TODO: This should repeat to see if we have a longer compound primary.
     if let Some(next) = ts.peek() {
         let compound = match next {
             Token::LParen => {
@@ -116,4 +125,73 @@ fn handle_compound_primary(
     } else {
         todo!()
     };
+}
+
+fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
+    ts.checkpoint();
+    if let Ok(typespec) = parse_typespec(ts) {
+        let maybe_dollar = ts.next();
+        if maybe_dollar.is_none() || maybe_dollar.unwrap() != Token::Dollar {
+            ts.rollback();
+            return Ok(None);
+        }
+        let next = ts.next();
+        match next {
+            Some(Token::LBracket) => {
+                // check for empty initializer
+                if ts.is_next(&Token::RBracket) {
+                    ts.next();
+                    ts.commit();
+                    return Ok(Some(ast::Primary::ArrayConstructor {
+                        typ: typespec,
+                        low_bound: None,
+                        vals: vec![],
+                    }));
+                }
+                // nomal case where there's an expression in the constructor.
+                let mut vals = vec![];
+                let first = parse_expression(ts, 0)?;
+                let lower: Option<Box<ast::Expression>>;
+                if !ts.eat_if(&Token::Colon) {
+                    vals.push(first);
+                    ts.eat_if(&Token::Comma);
+                    lower = None;
+                } else {
+                    lower = Some(Box::new(first));
+                }
+                loop {
+                    let next = ts.peek();
+                    if next.is_none() {
+                        return Err(ParseError::UnexpectedEOF);
+                    }
+                    if next.unwrap() == Token::RBracket {
+                        ts.next();
+                        break;
+                    }
+                    let val = parse_expression(ts, 0)?;
+                    vals.push(val);
+                    let got_comma = ts.eat_if(&Token::Comma);
+                    if !got_comma && !ts.is_next(&Token::RBracket) {
+                        return Err(ParseError::UnexpectedToken {
+                            got: ts.next().unwrap(),
+                            want: "comma or right bracket".to_owned(),
+                        });
+                    }
+                }
+                ts.commit();
+                return Ok(Some(ast::Primary::ArrayConstructor {
+                    typ: typespec,
+                    low_bound: lower,
+                    vals,
+                }));
+            }
+            _ => {
+                ts.rollback();
+                return Ok(None);
+            }
+        }
+    } else {
+        ts.rollback();
+    }
+    Ok(None)
 }

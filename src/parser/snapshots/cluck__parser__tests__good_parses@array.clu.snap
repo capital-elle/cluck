@@ -5,8 +5,11 @@ input_file: src/parser/test_inputs/good_inputs/array.clu
 ---
 src: |
   start_up = proc() returns (int)
-      foo: array[int]
-      return (0)
+     foo: array[int] := array[int]$[1:1, 2, 3]
+     bar: array[int] := array[int]$[2, 4, 6, 8]
+     bar := array[int]$[2:]
+     empty_array: array[int] := array[int]$[]
+     return (0)
   end start_up
 res: |-
   Module {
@@ -20,12 +23,110 @@ res: |-
                   ],
                   body: RoutineBody {
                       statements: [
-                          Decl {
-                              vars: [
-                                  "foo",
-                              ],
+                          InitializeVariable {
+                              name: "foo",
                               typ: Array(
                                   Int,
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      low_bound: Some(
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                      ),
+                                      vals: [
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  3,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "bar",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      low_bound: None,
+                                      vals: [
+                                          Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  4,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  6,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  8,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          Assign {
+                              name: "bar",
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      low_bound: Some(
+                                          Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                      ),
+                                      vals: [],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "empty_array",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      low_bound: None,
+                                      vals: [],
+                                  },
                               ),
                           },
                           Return(

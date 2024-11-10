@@ -235,4 +235,9 @@ pub enum Primary {
         target: Box<Primary>,
         args: Vec<Expression>,
     },
+    ArrayConstructor {
+        typ: TypeSpec,
+        low_bound: Option<Box<Expression>>,
+        vals: Vec<Expression>,
+    },
 }

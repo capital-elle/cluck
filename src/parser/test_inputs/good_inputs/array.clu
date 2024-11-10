@@ -1,4 +1,7 @@
 start_up = proc() returns (int)
-    foo: array[int]
-    return (0)
+   foo: array[int] := array[int]$[1:1, 2, 3]
+   bar: array[int] := array[int]$[2, 4, 6, 8]
+   bar := array[int]$[2:]
+   empty_array: array[int] := array[int]$[]
+   return (0)
 end start_up
