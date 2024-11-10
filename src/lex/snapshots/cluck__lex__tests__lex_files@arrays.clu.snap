@@ -5,7 +5,7 @@ input_file: src/lex/test_inputs/good/arrays.clu
 ---
 src: |
   start_up = proc() returns (int)
-    foo: array[int]
+    foo: array[int] := array[int]$[0:1, 2, 3]
     return (0)
   end start_up
 tokens: |-
@@ -28,6 +28,29 @@ tokens: |-
       Array,
       LBracket,
       Int,
+      RBracket,
+      Assign,
+      Array,
+      LBracket,
+      Int,
+      RBracket,
+      Dollar,
+      LBracket,
+      IntegerLiteral(
+          0,
+      ),
+      Colon,
+      IntegerLiteral(
+          1,
+      ),
+      Comma,
+      IntegerLiteral(
+          2,
+      ),
+      Comma,
+      IntegerLiteral(
+          3,
+      ),
       RBracket,
       Return,
       LParen,

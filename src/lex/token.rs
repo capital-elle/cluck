@@ -70,6 +70,9 @@ pub enum Token {
     #[token(":")]
     Colon,
 
+    #[token("$")]
+    Dollar,
+
     #[token(":=")]
     Assign,
 
@@ -183,6 +186,7 @@ impl Token {
             Token::Comma => ",".to_owned(),
             Token::Semicolon => ";".to_owned(),
             Token::Colon => ":".to_owned(),
+            Token::Dollar => "$".to_owned(),
             Token::Equals => "=".to_owned(),
             Token::NotEquals => "~=".to_owned(),
             Token::Identifier { .. } => "identifier".to_owned(),
