@@ -14,8 +14,7 @@ extern "C"
         size_t capacity;
     };
 
-    Array __Array_u8_construct(size_t low_bound, void *data, size_t len);
-    Array __Array_u64_construct(size_t low_bound, void *data, size_t len);
-    Array __Array_usize_construct(size_t low_bound, void *data, size_t len);
+    /// Construct an array with the data stored in the heap.
+    Array __Array_construct(size_t low_bound, void *data, size_t len, size_t item_size);
 }
 #endif
