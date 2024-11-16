@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::parser::ast;
 
+use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
@@ -69,7 +70,9 @@ impl Analyzer {
     }
 
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
-        self.process_module(ast)
+        let module = self.process_module(ast)?;
+        let mut desugar = desugar::Desugar::new();
+        Ok(desugar.desugar_module(&module))
     }
 
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
@@ -105,8 +108,11 @@ impl Analyzer {
 
     fn process_prototypes(&mut self) -> Vec<super::sem_tree::Prototype> {
         let mut protos = vec![];
-        for name in &self.invocations {
-            let proc = self.lib.get_proc(name).unwrap().unwrap();
+        let mut unique_invocations: Vec<String> = self.invocations.clone();
+        unique_invocations.sort();
+        unique_invocations.dedup();
+        for name in unique_invocations {
+            let proc = self.lib.get_proc(&name).unwrap().unwrap();
             let Abstraction::Proc { args, returns, .. } = proc;
             {
                 let my_args = args

@@ -1,4 +1,5 @@
 pub mod analyzer;
+pub mod desugar;
 pub mod error;
 pub mod library;
 pub mod sem_tree;
