@@ -38,7 +38,7 @@ impl Desugar {
         };
     }
 
-    pub fn desugar_procedure(
+    fn desugar_procedure(
         &mut self,
         proc: &super::sem_tree::Procedure,
     ) -> super::sem_tree::Procedure {
@@ -51,7 +51,7 @@ impl Desugar {
         };
     }
 
-    pub fn desugar_routine_body(
+    fn desugar_routine_body(
         &mut self,
         body: &super::sem_tree::RoutineBody,
     ) -> super::sem_tree::RoutineBody {
@@ -65,10 +65,86 @@ impl Desugar {
         };
     }
 
-    pub fn desugar_statement(
+    fn desugar_statement(
         &mut self,
         statement: &super::sem_tree::Statement,
     ) -> super::sem_tree::Statement {
-        return statement.clone();
+        match statement {
+            super::sem_tree::Statement::Return(vec) => {
+                let mut statements = vec![];
+                for statement in vec {
+                    let statement = self.desugar_expression(statement);
+                    statements.push(statement)
+                }
+                return super::sem_tree::Statement::Return(statements);
+            }
+            super::sem_tree::Statement::InitializeVariable { name, typ, exp } => {
+                let exp = self.desugar_expression(exp);
+                return super::sem_tree::Statement::InitializeVariable {
+                    name: name.clone(),
+                    typ: typ.clone(),
+                    exp: exp,
+                };
+            }
+            super::sem_tree::Statement::Assign { name, exp } => {
+                let exp = self.desugar_expression(exp);
+                return super::sem_tree::Statement::Assign {
+                    name: name.clone(),
+                    exp: exp,
+                };
+            }
+            super::sem_tree::Statement::If {
+                condition,
+                then,
+                else_,
+            } => {
+                let condition = self.desugar_expression(condition);
+                let then = self.desugar_body(then);
+                let else_ = match else_ {
+                    Some(e) => Some(self.desugar_body(e)),
+                    None => None,
+                };
+                return super::sem_tree::Statement::If {
+                    condition: condition,
+                    then: then,
+                    else_: else_,
+                };
+            }
+            super::sem_tree::Statement::Invocation { target, args } => {
+                let target = self.desugar_primary(target);
+                let mut new_args: Vec<super::sem_tree::TypedExpression> = vec![];
+                for arg in args {
+                    let arg = self.desugar_expression(&arg);
+                    new_args.push(arg.clone());
+                }
+                return super::sem_tree::Statement::Invocation {
+                    target: Box::new(target),
+                    args: new_args,
+                };
+            }
+            _ => statement.clone(),
+        }
+    }
+
+    fn desugar_body(&mut self, body: &super::sem_tree::Body) -> super::sem_tree::Body {
+        let mut statements = vec![];
+        for statement in &body.statements {
+            let statement = self.desugar_statement(statement);
+            statements.push(statement);
+        }
+        return super::sem_tree::Body {
+            statements: statements,
+        };
+    }
+
+    fn desugar_expression(
+        &mut self,
+        expr: &super::sem_tree::TypedExpression,
+    ) -> super::sem_tree::TypedExpression {
+        expr.clone()
+    }
+
+    fn desugar_primary(&mut self, primary: &super::sem_tree::Primary) -> super::sem_tree::Primary {
+        primary.clone()
     }
 }
