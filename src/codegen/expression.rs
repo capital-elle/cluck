@@ -520,7 +520,7 @@ where
             .builder
             .build_or(lhs_val, rhs_val, &op.to_name())
             .map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate and statement in LLVM.".to_owned())
+                CodeGenError::LLVMError("Failed to generate or statement in LLVM.".to_owned())
             })?,
         _ => return Err(CodeGenError::UnsupportedType),
     };
@@ -563,7 +563,9 @@ where
             .builder
             .build_unconditional_branch(merge_bb)
             .map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+                CodeGenError::LLVMError(
+                    "Failed to generate unconditional branch in LLVM.".to_owned(),
+                )
             })?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
@@ -571,7 +573,9 @@ where
             .builder
             .build_unconditional_branch(merge_bb)
             .map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+                CodeGenError::LLVMError(
+                    "Failed to generate unconditional branch in LLVM.".to_owned(),
+                )
             })?;
     }
 
@@ -581,7 +585,9 @@ where
             .builder
             .build_unconditional_branch(merge_bb)
             .map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+                CodeGenError::LLVMError(
+                    "Failed to generate unconditional branch in LLVM.".to_owned(),
+                )
             })?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
@@ -589,7 +595,9 @@ where
             .builder
             .build_unconditional_branch(merge_bb)
             .map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+                CodeGenError::LLVMError(
+                    "Failed to generate unconditional branch in LLVM.".to_owned(),
+                )
             })?;
     }
 
