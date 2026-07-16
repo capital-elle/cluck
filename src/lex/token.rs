@@ -252,29 +252,29 @@ impl Token {
     }
 
     pub fn is_bin_op(&self) -> bool {
-        match self {
+        matches!(
+            self,
             Token::Power
-            | Token::Mul
-            | Token::Div
-            | Token::Remainder
-            | Token::Plus
-            | Token::Minus
-            | Token::Equals
-            | Token::NotEquals
-            | Token::LessThan
-            | Token::LessThanEqual
-            | Token::GreaterThan
-            | Token::GreaterThanEqual
-            | Token::NotGreaterThan
-            | Token::NotLessThan
-            | Token::NotGreaterThanEqual
-            | Token::NotLessThanEqual
-            | Token::And
-            | Token::Or
-            | Token::Cand
-            | Token::Cor => true,
-            _ => false,
-        }
+                | Token::Mul
+                | Token::Div
+                | Token::Remainder
+                | Token::Plus
+                | Token::Minus
+                | Token::Equals
+                | Token::NotEquals
+                | Token::LessThan
+                | Token::LessThanEqual
+                | Token::GreaterThan
+                | Token::GreaterThanEqual
+                | Token::NotGreaterThan
+                | Token::NotLessThan
+                | Token::NotGreaterThanEqual
+                | Token::NotLessThanEqual
+                | Token::And
+                | Token::Or
+                | Token::Cand
+                | Token::Cor
+        )
     }
 }
 
@@ -315,9 +315,7 @@ fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
                 let mut chars = char_as_string.chars();
                 chars.next();
                 let code_point_str: String = chars.collect();
-                let code_point = u8::from_str_radix(&code_point_str, 8);
-                if code_point.is_ok() {
-                    let ascii_code = code_point.unwrap();
+                if let Ok(ascii_code) = u8::from_str_radix(&code_point_str, 8) {
                     if ascii_code > 127 {
                         return Err(LexicalError::InvalidToken);
                     } else {

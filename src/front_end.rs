@@ -1,11 +1,11 @@
+//! Methods and functionality to support the front end of the compiler.
+
 use crate::lex;
 use crate::parser;
 
 use std::process::exit;
 
-/// Methods and functionality to support the front end of the compiler.
-
-pub fn process_file(file: &String, cli: &crate::Cli) -> Option<parser::ast::Module> {
+pub fn process_file(file: &str, cli: &crate::Cli) -> Option<parser::ast::Module> {
     let all_tokens = lex_file(file);
     if cli.dump_lex {
         println!("Tokens: {:?}", all_tokens);
@@ -29,7 +29,7 @@ pub fn process_file(file: &String, cli: &crate::Cli) -> Option<parser::ast::Modu
 }
 
 fn validate_tokens(
-    tokens: &Vec<Result<lex::token::Token, lex::LexicalError>>,
+    tokens: &[Result<lex::token::Token, lex::LexicalError>],
 ) -> Result<Vec<lex::token::Token>, Vec<lex::LexicalError>> {
     let mut valid_tokens = vec![];
     let mut errors = vec![];
@@ -50,13 +50,14 @@ fn lex_file(file: &str) -> Vec<lex::Token> {
     let src = std::fs::read_to_string(file).unwrap();
     let lexer = lex::token::lex_src(&src);
     let tokens: Vec<_> = lexer.collect();
-    let lex_res = validate_tokens(&tokens);
-    if lex_res.is_err() {
-        println!("Errors found in processing phase.  Exiting...");
-        for e in lex_res.unwrap_err() {
-            println!("{:?}", e);
+    match validate_tokens(&tokens) {
+        Ok(valid_tokens) => valid_tokens,
+        Err(errors) => {
+            println!("Errors found in processing phase.  Exiting...");
+            for e in errors {
+                println!("{:?}", e);
+            }
+            exit(1);
         }
-        exit(1);
     }
-    lex_res.unwrap()
 }

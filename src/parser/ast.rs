@@ -90,14 +90,14 @@ pub enum Statement {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// The unary operator is an operator that takes a single operand.  In CLU, this is the negation or not operator.
 pub enum UnaryOp {
     Negate,
     Not,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinaryOp {
     Add,
     Sub,
@@ -152,23 +152,23 @@ impl BinaryOp {
     /// Boolean operators always return a boolean value as opposed to mathematical operators that
     /// return the same type that they are passed.
     pub fn is_boolean(&self) -> bool {
-        match self {
+        matches!(
+            self,
             BinaryOp::Equals
-            | BinaryOp::LessThan
-            | BinaryOp::GreaterThan
-            | BinaryOp::GreaterThanOrEqual
-            | BinaryOp::LessThanOrEqual
-            | BinaryOp::NotEquals
-            | BinaryOp::NotGreaterThan
-            | BinaryOp::NotGreaterThanOrEqual
-            | BinaryOp::NotLessThan
-            | BinaryOp::NotLessThanOrEqual
-            | BinaryOp::And
-            | BinaryOp::Or
-            | BinaryOp::Cand
-            | BinaryOp::Cor => true,
-            _ => false,
-        }
+                | BinaryOp::LessThan
+                | BinaryOp::GreaterThan
+                | BinaryOp::GreaterThanOrEqual
+                | BinaryOp::LessThanOrEqual
+                | BinaryOp::NotEquals
+                | BinaryOp::NotGreaterThan
+                | BinaryOp::NotGreaterThanOrEqual
+                | BinaryOp::NotLessThan
+                | BinaryOp::NotLessThanOrEqual
+                | BinaryOp::And
+                | BinaryOp::Or
+                | BinaryOp::Cand
+                | BinaryOp::Cor
+        )
     }
     /// Get the name of the binary operator as a string.  This is useful for generating code.
     /// However, code may not use these strings.

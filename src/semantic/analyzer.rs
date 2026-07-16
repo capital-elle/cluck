@@ -245,10 +245,7 @@ impl Analyzer {
                 self.pop_scope();
 
                 self.new_scope();
-                let else_body = match else_ {
-                    Some(b) => Some(self.process_body(b)?),
-                    None => None,
-                };
+                let else_body = else_.as_ref().map(|b| self.process_body(b)).transpose()?;
                 self.pop_scope();
 
                 Ok(Statement::If {
@@ -293,7 +290,7 @@ impl Analyzer {
                 }
                 // For now we only allow invocation of an identifier
                 // TODO: Add support for other invocations
-                if let ast::Primary::Identifier(name) = &*target {
+                if let ast::Primary::Identifier(name) = target {
                     self.invocations.push(name.clone());
                     Ok(super::sem_tree::Statement::Invocation {
                         target: Box::new(super::sem_tree::Primary::Identifier(name.clone())),
@@ -320,11 +317,11 @@ impl Analyzer {
     ) -> Result<super::sem_tree::TypedExpression, SemanticError> {
         let exp = match ast {
             ast::Expression::UnaryExp { op, exp } => Expression::UnaryExp {
-                op: op.clone(),
+                op: *op,
                 exp: Box::new(self.process_expression(exp)?),
             },
             ast::Expression::BinaryExp { op, left, right } => Expression::BinaryExp {
-                op: op.clone(),
+                op: *op,
                 left: Box::new(self.process_expression(left)?),
                 right: Box::new(self.process_expression(right)?),
             },
@@ -333,10 +330,10 @@ impl Analyzer {
                     Expression::Primary(super::sem_tree::Primary::BoolLiteral(b))
                 }
                 ast::Primary::IntLiteral(i) => {
-                    Expression::Primary(super::sem_tree::Primary::IntLiteral(i.clone()))
+                    Expression::Primary(super::sem_tree::Primary::IntLiteral(*i))
                 }
                 ast::Primary::RealLiteral(r) => {
-                    Expression::Primary(super::sem_tree::Primary::RealLiteral(r.clone()))
+                    Expression::Primary(super::sem_tree::Primary::RealLiteral(*r))
                 }
                 ast::Primary::CharLiteral(c) => {
                     Expression::Primary(super::sem_tree::Primary::CharLiteral(*c))
@@ -398,14 +395,11 @@ impl Analyzer {
                             .get_proc(name)
                             .ok_or(SemanticError::UndefinedSymbol(name.clone()))?
                             .unwrap();
-                        if let Abstraction::Proc { returns, .. } = proc {
-                            if returns.len() > 0 {
-                                self.process_typespec(&returns[0])?
-                            } else {
-                                super::sem_tree::TypeSpec::Null
-                            }
+                        let Abstraction::Proc { returns, .. } = proc;
+                        if !returns.is_empty() {
+                            self.process_typespec(&returns[0])?
                         } else {
-                            return Err(SemanticError::UndefinedSymbol(name.clone()));
+                            super::sem_tree::TypeSpec::Null
                         }
                     }
                     _ => todo!(),

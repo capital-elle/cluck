@@ -1,3 +1,6 @@
+//! Functionality related to parsing statements.  This includes the various types of statements that
+//! CLU supports.
+
 use std::vec;
 
 use crate::lex::{Token, TokenStream};
@@ -6,15 +9,10 @@ use super::{
     ast, expression::parse_expression, map_ts_error, typespec::parse_typespec, ParseError,
 };
 
-/// Functionality related to parsing statements.  This includes the various types of statements that
-/// CLU supports.
-
 pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
-    let next = ts.peek();
-    if next.is_none() {
+    let Some(next) = ts.peek() else {
         return Ok(None);
-    }
-    let next = next.unwrap();
+    };
     match next {
         Token::Return => {
             let mut exprs = vec![];
@@ -24,8 +22,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
                 ts.next();
                 let expr = parse_expression(ts, 0)?;
                 exprs.push(expr);
-                ts.expect_next(&Token::RParen)
-                    .map_err(|e| map_ts_error(e))?;
+                ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
             }
             ts.skip_semi();
             Ok(Some(ast::Statement::Return(exprs)))
@@ -67,9 +64,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
             ts.skip_semi();
             Ok(Some(if_stmt))
         }
-        _ => {
-            return Ok(None);
-        }
+        _ => Ok(None),
     }
 }
 
@@ -92,7 +87,7 @@ fn build_if_statement(
         });
     }
     Ok(ast::Statement::If {
-        condition: condition,
+        condition,
         then: then_body,
         else_: else_stmt,
     })
@@ -120,7 +115,7 @@ fn process_identifier(
 
             let expression = parse_expression(ts, 0);
             Ok(Some(ast::Statement::InitializeVariable {
-                name: name,
+                name,
                 typ: type_spec,
                 exp: expression.unwrap(),
             }))
@@ -149,7 +144,7 @@ fn process_identifier(
             ts.next(); // consume the colon
             let type_spec = parse_typespec(ts)?;
             Ok(Some(ast::Statement::Decl {
-                vars: vars,
+                vars,
                 typ: type_spec,
             }))
         }
@@ -158,7 +153,7 @@ fn process_identifier(
             let expression = parse_expression(ts, 0)?;
             ts.skip_semi();
             Ok(Some(ast::Statement::Assign {
-                name: name,
+                name,
                 exp: expression,
             }))
         }
@@ -177,7 +172,7 @@ fn process_identifier(
             ts.skip_semi();
             Ok(Some(ast::Statement::Invocation {
                 target: ast::Primary::Identifier(name),
-                args: args,
+                args,
             }))
         }
         _ => Err(ParseError::ParseFailed(

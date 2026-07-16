@@ -160,10 +160,7 @@ pub enum Primary {
 // Implementations for the AST nodes
 impl Statement {
     pub fn terminates(&self) -> bool {
-        match self {
-            Statement::Return(_) => true,
-            _ => false,
-        }
+        matches!(self, Statement::Return(_))
     }
 }
 

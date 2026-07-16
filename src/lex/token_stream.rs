@@ -23,7 +23,7 @@ impl TokenStream {
         }
     }
 
-    pub fn restore(&mut self, tokens: &Vec<Token>) {
+    pub fn restore(&mut self, tokens: &[Token]) {
         // There is probably a better way to do this, but for now we'll just
         // loop and clone.
         for iu in tokens.iter().rev() {
@@ -44,6 +44,9 @@ impl TokenStream {
     }
 
     // Return the next token in the stream, consuming it.
+    // TODO(quality-plan Phase 3.1): the cursor-based rewrite renames this to
+    // `advance()`, at which point this allow goes away.
+    #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> Option<Token> {
         self.tokens.pop_front()
     }
@@ -51,10 +54,7 @@ impl TokenStream {
     /// Return the next token without consuming it.
     pub fn peek(&self) -> Option<Token> {
         let front = self.tokens.front();
-        match front {
-            Some(t) => Some(t.clone()),
-            None => None,
-        }
+        front.cloned()
     }
 
     /// Return the next n tokens without consuming them.
@@ -85,7 +85,7 @@ impl TokenStream {
         vec
     }
 
-    pub fn empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.tokens.is_empty()
     }
 
@@ -143,11 +143,11 @@ impl TokenStream {
         if got.len() != want.len() {
             return Err(TokenError::UnexpectedEOF);
         }
-        for i in 0..want.len() {
-            if got[i] != want[i] {
+        for (want_tok, got_tok) in want.iter().zip(&got) {
+            if got_tok != want_tok {
                 return Err(TokenError::UnexpectedToken(
-                    got[i].clone(),
-                    want[i].token_text(),
+                    got_tok.clone(),
+                    want_tok.token_text(),
                 ));
             }
         }
@@ -161,11 +161,11 @@ impl TokenStream {
         if got.len() != want.len() {
             return Err(TokenError::UnexpectedEOF);
         }
-        for i in 0..want.len() {
-            if got[i].token_text() != want[i] {
+        for (want_text, got_tok) in want.iter().zip(&got) {
+            if got_tok.token_text() != *want_text {
                 return Err(TokenError::UnexpectedType(
-                    got[i].clone(),
-                    want[i].to_owned(),
+                    got_tok.clone(),
+                    (*want_text).to_owned(),
                 ));
             }
         }
@@ -198,7 +198,7 @@ mod tests {
         ];
 
         let mut stream = TokenStream::new(tokens);
-        assert!(!stream.empty());
+        assert!(!stream.is_empty());
 
         assert_eq!(stream.peek(), Some(Token::Identifier("test".to_owned())));
         assert_eq!(stream.next(), Some(Token::Identifier("test".to_owned())));
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(stream.peek(), None);
         assert_eq!(stream.peek_n(2), vec![]);
         assert_eq!(stream.next(), None);
-        assert!(stream.empty());
+        assert!(stream.is_empty());
     }
 
     #[test]
@@ -252,7 +252,7 @@ mod tests {
         stream.next();
         stream.next();
 
-        assert!(stream.empty());
+        assert!(stream.is_empty());
         assert_eq!(stream.peek_n(2).len(), 0);
         assert_debug_snapshot!(stream.peek_n(2),@"[]");
     }
@@ -278,7 +278,7 @@ mod tests {
             ),
         ]
         "#);
-        assert!(stream.empty());
+        assert!(stream.is_empty());
     }
 
     #[test]
@@ -327,10 +327,10 @@ mod tests {
         let mut stream = TokenStream::new(tokens);
 
         let want = "proc";
-        assert!(stream.expect_next_type(&want).is_ok());
+        assert!(stream.expect_next_type(want).is_ok());
 
         let want = "proc";
-        assert!(stream.expect_next_type(&want).is_err());
+        assert!(stream.expect_next_type(want).is_err());
     }
 
     #[test]

@@ -1,11 +1,11 @@
+//! Code generation for routines and routine bodies.
+
 use super::error::CodeGenError;
 use super::{CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
 
 use inkwell::values::{AnyValue, AnyValueEnum, BasicMetadataValueEnum};
-
-/// Code generation for routines and routine bodies.
 
 impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::TypedExpression
 where
@@ -15,9 +15,9 @@ where
         let inner = &self.exp;
         match inner {
             sem_tree::Expression::Primary(p) => p.codegen(context),
-            sem_tree::Expression::UnaryExp { op, exp } => codegen_unary_op(&op, &exp, context),
+            sem_tree::Expression::UnaryExp { op, exp } => codegen_unary_op(op, exp, context),
             sem_tree::Expression::BinaryExp { op, left, right } => {
-                codegen_binary_op(&op, &left, &right, context)
+                codegen_binary_op(op, left, right, context)
             }
             sem_tree::Expression::Cast { typ, exp } => {
                 let exp_val = exp.codegen(context)?;
@@ -30,9 +30,11 @@ where
                                 context.context.f64_type(),
                                 "cast_to_float",
                             )
-                            .or(Err(CodeGenError::LLVMError(
-                                "Failed to generate cast statement in LLVM.".to_owned(),
-                            )))?;
+                            .map_err(|_| {
+                                CodeGenError::LLVMError(
+                                    "Failed to generate cast statement in LLVM.".to_owned(),
+                                )
+                            })?;
                         casted_val.as_any_value_enum()
                     }
                     _ => return Err(CodeGenError::UnsupportedType),
@@ -69,10 +71,7 @@ where
                 Ok(context.context.bool_type().const_zero().as_any_value_enum())
             }
             sem_tree::Primary::BoolLiteral(b) => {
-                let mut v = 0;
-                if *b {
-                    v = 1;
-                }
+                let v = u64::from(*b);
                 Ok(context
                     .context
                     .bool_type()
@@ -119,11 +118,14 @@ where
                     })?;
                     arg_vals.push(basic_val);
                 }
-                let res = context.builder.build_call(func, &arg_vals, "call").or(Err(
-                    CodeGenError::LLVMError(
-                        "Failed to generate call statement in LLVM.".to_owned(),
-                    ),
-                ))?;
+                let res = context
+                    .builder
+                    .build_call(func, &arg_vals, "call")
+                    .map_err(|_| {
+                        CodeGenError::LLVMError(
+                            "Failed to generate call statement in LLVM.".to_owned(),
+                        )
+                    })?;
                 Ok(res.as_any_value_enum())
             }
         }
@@ -161,9 +163,11 @@ where
                 let res = context
                     .builder
                     .build_int_sub(zero, exp_val, "negate")
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to generate negate statement in LLVM.".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError(
+                            "Failed to generate negate statement in LLVM.".to_owned(),
+                        )
+                    })?;
                 Ok(res.as_any_value_enum())
             } else {
                 Err(CodeGenError::UnsupportedType)
@@ -171,13 +175,9 @@ where
         }
         ast::UnaryOp::Not => {
             if exp.typ == sem_tree::TypeSpec::Int {
-                let res =
-                    context
-                        .builder
-                        .build_not(exp_val, "not")
-                        .or(Err(CodeGenError::LLVMError(
-                            "Failed to generate not statement in LLVM.".to_owned(),
-                        )))?;
+                let res = context.builder.build_not(exp_val, "not").map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate not statement in LLVM.".to_owned())
+                })?;
                 Ok(res.as_any_value_enum())
             } else {
                 Err(CodeGenError::UnsupportedType)
@@ -202,9 +202,11 @@ where
                 let res = context
                     .builder
                     .build_float_sub(zero, exp_val, "negate_fl")
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to generate negate statement in LLVM.".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError(
+                            "Failed to generate negate statement in LLVM.".to_owned(),
+                        )
+                    })?;
                 Ok(res.as_any_value_enum())
             } else {
                 Err(CodeGenError::UnsupportedType)
@@ -247,45 +249,47 @@ where
             let res = context
                 .builder
                 .build_int_add(lhs_val, rhs_val, "add")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate add statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate add statement in LLVM.".to_owned())
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Sub => {
             let res = context
                 .builder
                 .build_int_sub(lhs_val, rhs_val, "sub")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate sub statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate sub statement in LLVM.".to_owned())
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Mul => {
             let res = context
                 .builder
                 .build_int_mul(lhs_val, rhs_val, "mul")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate mul statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate mul statement in LLVM.".to_owned())
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Div => {
             let res = context
                 .builder
                 .build_int_signed_div(lhs_val, rhs_val, "div")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate div statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate div statement in LLVM.".to_owned())
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Remainder => {
             let res = context
                 .builder
                 .build_int_signed_rem(lhs_val, rhs_val, "rem")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate remainder statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError(
+                        "Failed to generate remainder statement in LLVM.".to_owned(),
+                    )
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Pow => todo!(),
@@ -303,9 +307,11 @@ where
                     rhs_val,
                     &op.to_name(),
                 )
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate boolean statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError(
+                        "Failed to generate boolean statement in LLVM.".to_owned(),
+                    )
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::NotLessThan
@@ -320,15 +326,14 @@ where
                     rhs_val,
                     &op.to_name(),
                 )
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate boolean statement in LLVM.".to_owned(),
-                )))?;
-            let res = context
-                .builder
-                .build_not(base, "not")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate not statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError(
+                        "Failed to generate boolean statement in LLVM.".to_owned(),
+                    )
+                })?;
+            let res = context.builder.build_not(base, "not").map_err(|_| {
+                CodeGenError::LLVMError("Failed to generate not statement in LLVM.".to_owned())
+            })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
@@ -375,45 +380,47 @@ where
             let res = context
                 .builder
                 .build_float_add(lhs_val, rhs_val, "add")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate add statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate add statement in LLVM.".to_owned())
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Sub => {
             let res = context
                 .builder
                 .build_float_sub(lhs_val, rhs_val, "sub")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate sub statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate sub statement in LLVM.".to_owned())
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Mul => {
             let res = context
                 .builder
                 .build_float_mul(lhs_val, rhs_val, "mul")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate mul statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate mul statement in LLVM.".to_owned())
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Div => {
             let res = context
                 .builder
                 .build_float_div(lhs_val, rhs_val, "div")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate div statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError("Failed to generate div statement in LLVM.".to_owned())
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Remainder => {
             let res = context
                 .builder
                 .build_float_rem(lhs_val, rhs_val, "rem")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate remainder statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError(
+                        "Failed to generate remainder statement in LLVM.".to_owned(),
+                    )
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Pow => todo!(),
@@ -431,9 +438,11 @@ where
                     rhs_val,
                     &op.to_name(),
                 )
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate boolean statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError(
+                        "Failed to generate boolean statement in LLVM.".to_owned(),
+                    )
+                })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::NotLessThan
@@ -448,15 +457,14 @@ where
                     rhs_val,
                     &op.to_name(),
                 )
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate boolean statement in LLVM.".to_owned(),
-                )))?;
-            let res = context
-                .builder
-                .build_not(base, "not")
-                .or(Err(CodeGenError::LLVMError(
-                    "Failed to generate not statement in LLVM.".to_owned(),
-                )))?;
+                .map_err(|_| {
+                    CodeGenError::LLVMError(
+                        "Failed to generate boolean statement in LLVM.".to_owned(),
+                    )
+                })?;
+            let res = context.builder.build_not(base, "not").map_err(|_| {
+                CodeGenError::LLVMError("Failed to generate not statement in LLVM.".to_owned())
+            })?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
@@ -501,19 +509,19 @@ where
     }
     let lhs_val = lhs.codegen(context)?.into_int_value();
     let rhs_val = rhs.codegen(context)?.into_int_value();
-    let res = match op {
-        &ast::BinaryOp::And => context
+    let res = match *op {
+        ast::BinaryOp::And => context
             .builder
             .build_and(lhs_val, rhs_val, &op.to_name())
-            .or(Err(CodeGenError::LLVMError(
-                "Failed to generate and statement in LLVM.".to_owned(),
-            )))?,
-        &ast::BinaryOp::Or => context
+            .map_err(|_| {
+                CodeGenError::LLVMError("Failed to generate and statement in LLVM.".to_owned())
+            })?,
+        ast::BinaryOp::Or => context
             .builder
             .build_or(lhs_val, rhs_val, &op.to_name())
-            .or(Err(CodeGenError::LLVMError(
-                "Failed to generate and statement in LLVM.".to_owned(),
-            )))?,
+            .map_err(|_| {
+                CodeGenError::LLVMError("Failed to generate and statement in LLVM.".to_owned())
+            })?,
         _ => return Err(CodeGenError::UnsupportedType),
     };
     Ok(res.as_any_value_enum())
@@ -544,9 +552,9 @@ where
     context
         .builder
         .build_conditional_branch(lhs_val, true_bb, false_bb)
-        .or(Err(CodeGenError::LLVMError(
-            "Failed to generate conditional branch in LLVM.".to_owned(),
-        )))?;
+        .map_err(|_| {
+            CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+        })?;
 
     context.builder.position_at_end(true_bb);
     let mut rhs_val = None;
@@ -554,17 +562,17 @@ where
         context
             .builder
             .build_unconditional_branch(merge_bb)
-            .or(Err(CodeGenError::LLVMError(
-                "Failed to generate conditional branch in LLVM.".to_owned(),
-            )))?;
+            .map_err(|_| {
+                CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+            })?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
         context
             .builder
             .build_unconditional_branch(merge_bb)
-            .or(Err(CodeGenError::LLVMError(
-                "Failed to generate conditional branch in LLVM.".to_owned(),
-            )))?;
+            .map_err(|_| {
+                CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+            })?;
     }
 
     context.builder.position_at_end(false_bb);
@@ -572,17 +580,17 @@ where
         context
             .builder
             .build_unconditional_branch(merge_bb)
-            .or(Err(CodeGenError::LLVMError(
-                "Failed to generate conditional branch in LLVM.".to_owned(),
-            )))?;
+            .map_err(|_| {
+                CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+            })?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
         context
             .builder
             .build_unconditional_branch(merge_bb)
-            .or(Err(CodeGenError::LLVMError(
-                "Failed to generate conditional branch in LLVM.".to_owned(),
-            )))?;
+            .map_err(|_| {
+                CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
+            })?;
     }
 
     context.builder.position_at_end(merge_bb);
@@ -590,9 +598,7 @@ where
         let phi = context
             .builder
             .build_phi(context.context.bool_type(), "and_res")
-            .or(Err(CodeGenError::LLVMError(
-                "Failed to generate phi in LLVM.".to_owned(),
-            )))?;
+            .map_err(|_| CodeGenError::LLVMError("Failed to generate phi in LLVM.".to_owned()))?;
         phi.add_incoming(&[
             (&rhs_val.unwrap(), true_bb),
             (&context.context.bool_type().const_zero(), false_bb),
@@ -602,9 +608,7 @@ where
         let phi = context
             .builder
             .build_phi(context.context.bool_type(), "or_res")
-            .or(Err(CodeGenError::LLVMError(
-                "Failed to generate phi in LLVM.".to_owned(),
-            )))?;
+            .map_err(|_| CodeGenError::LLVMError("Failed to generate phi in LLVM.".to_owned()))?;
         phi.add_incoming(&[
             (&context.context.bool_type().const_int(1, false), true_bb),
             (&rhs_val.unwrap(), false_bb),
