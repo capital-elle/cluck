@@ -13,7 +13,7 @@ impl<'ctx> EnumToBasic for AnyValueEnum<'ctx> {
             AnyValueEnum::IntValue(int_value) => Ok(int_value.as_basic_value_enum()),
             AnyValueEnum::FloatValue(float_value) => Ok(float_value.as_basic_value_enum()),
             AnyValueEnum::PointerValue(ptr_value) => Ok(ptr_value.as_basic_value_enum()),
-            _ => unimplemented!(), // Set unimplemented in this case so that we fail and add more arms.
+            _ => Err(CodeGenError::UnsupportedType),
         }
     }
 }

@@ -70,10 +70,10 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
     let end_name = ts.next().ok_or(ParseError::UnexpectedEOF)?;
     if let Token::Identifier(end_name) = end_name {
         if end_name != name {
-            return Err(ParseError::SemanticError(format!(
-                "Mismatched name at end of proc.  Expected {}, got {}",
-                name, end_name
-            )));
+            return Err(ParseError::EndNameMismatch {
+                expected: name.to_owned(),
+                got: end_name,
+            });
         }
     } else {
         return Err(ParseError::UnexpectedToken {

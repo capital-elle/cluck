@@ -120,7 +120,8 @@ fn handle_compound_primary(
             _ => Ok(Some(ast::Expression::Primary(p.clone()))),
         }
     } else {
-        todo!()
+        // No token follows the primary (e.g. end of file) — treat it as non-compound.
+        Ok(Some(ast::Expression::Primary(p.clone())))
     }
 }
 

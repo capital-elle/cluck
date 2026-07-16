@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use error::CodeGenError;
 /// Codegen contains the structure and logic for generating LLVM IR from the AST.
 use inkwell::builder::Builder;
 use inkwell::context::Context;
@@ -12,6 +11,7 @@ use inkwell::AddressSpace;
 use crate::semantic::sem_tree::{self, TypeSpec};
 
 mod error;
+pub use error::CodeGenError;
 mod expression;
 mod module;
 mod routine;
@@ -145,7 +145,7 @@ impl<'ctx> CodeGenContext<'ctx> {
                     })?;
                 Ok(var_val)
             }
-            _ => todo!(),
+            TypeSpec::Null => Err(CodeGenError::UnsupportedType),
         }
     }
 

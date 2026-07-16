@@ -2,7 +2,8 @@ use inkwell::support::LLVMString;
 use inkwell::targets::{CodeModel, InitializationConfig, RelocMode, Target, TargetMachine};
 use inkwell::OptimizationLevel;
 
-use crate::codegen::{self, CodeGen, CodeGenContext};
+use crate::codegen::{self, CodeGen, CodeGenContext, CodeGenError};
+use crate::error::CluckError;
 use crate::{parser, semantic};
 
 pub fn process_module(
@@ -11,19 +12,17 @@ pub fn process_module(
     lib: &semantic::library::Library,
     cli: &crate::Cli,
     machine_target: &TargetMachine,
-) {
-    let sem_tree = semantic::analyzer::Analyzer::new(mod_name, lib)
-        .analyze(module)
-        .expect("Failed to analyze");
+) -> Result<(), CluckError> {
+    let sem_tree = semantic::analyzer::Analyzer::new(mod_name, lib).analyze(module)?;
     if cli.dump_semantic_tree {
         println!("Module: {:#?}", sem_tree);
     }
     if cli.semantic {
-        return;
+        return Ok(());
     }
     let llvm_ctx = inkwell::context::Context::create();
     let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, mod_name);
-    sem_tree.codegen(&codegen_ctx).expect("msg");
+    sem_tree.codegen(&codegen_ctx)?;
     if is_start_up(module) {
         codegen_ctx.make_top_level(true);
     }
@@ -31,13 +30,15 @@ pub fn process_module(
         println!("LLVM IR is:\n{}", codegen_ctx.get_ir());
     }
     if cli.codegen {
-        return;
+        return Ok(());
     }
 
     if !cli.no_write {
         println!("Writing output...");
-        write_output(mod_name, machine_target, &codegen_ctx).expect("Failed to write output");
+        write_output(mod_name, machine_target, &codegen_ctx)
+            .map_err(|e| CodeGenError::LLVMError(e.to_string()))?;
     }
+    Ok(())
 }
 
 fn is_start_up(module: &parser::ast::Module) -> bool {
