@@ -1,3 +1,5 @@
+//! Rules for handling CLU types.
+
 // This module is staged scaffolding for implicit casting (e.g. int → real); nothing
 // calls it yet, but `sem_tree::Expression::Cast` and the analyzer's BinaryExp handling
 // are its intended consumers. Remove this allow once casting is wired up.
@@ -7,8 +9,6 @@ use super::{
     error::SemanticError,
     sem_tree::{Expression, TypeSpec, TypedExpression},
 };
-/// Rules for handling CLU types.
-
 pub fn can_cast(from: &TypeSpec, to: &TypeSpec) -> bool {
     match (from, to) {
         (TypeSpec::Int, TypeSpec::Real) => true,

@@ -1,3 +1,5 @@
+//! Code generation for routines and routine bodies.
+
 use super::error::CodeGenError;
 use super::inkwell_utils::EnumToBasic;
 use super::typespec::LLVMTypes;
@@ -5,8 +7,6 @@ use super::{CodeGen, CodeGenContext};
 use crate::semantic::sem_tree;
 
 use inkwell::values::{AnyValue, AnyValueEnum, BasicMetadataValueEnum};
-
-/// Code generation for routines and routine bodies.
 
 impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Statement
 where
@@ -20,9 +20,11 @@ where
                 context
                     .builder
                     .build_return(Some(&basic_val))
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to generate return statement in LLVM.".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError(
+                            "Failed to generate return statement in LLVM.".to_owned(),
+                        )
+                    })?;
                 Ok(ret_val)
             }
             sem_tree::Statement::InitializeVariable { name, typ, exp } => {
@@ -36,9 +38,11 @@ where
                 let init_val = exp.codegen(context)?;
                 // store the value in the variable
                 let r = context.builder.build_store(var, init_val.to_basic_value()?);
-                r.or(Err(CodeGenError::LLVMError(
-                    "Failed to generate store statement in LLVM.".to_owned(),
-                )))?;
+                r.map_err(|_| {
+                    CodeGenError::LLVMError(
+                        "Failed to generate store statement in LLVM.".to_owned(),
+                    )
+                })?;
 
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
             }
@@ -59,9 +63,11 @@ where
                 let exp_val = exp.codegen(context)?;
                 let exp_val = exp_val.to_basic_value()?;
                 let r = context.builder.build_store(var, exp_val);
-                r.or(Err(CodeGenError::LLVMError(
-                    "Failed to generate store statement in LLVM.".to_owned(),
-                )))?;
+                r.map_err(|_| {
+                    CodeGenError::LLVMError(
+                        "Failed to generate store statement in LLVM.".to_owned(),
+                    )
+                })?;
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
             }
             sem_tree::Statement::If {
@@ -79,9 +85,11 @@ where
                         context.context.bool_type().const_zero(),
                         "ifcond",
                     )
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to generate if condition in LLVM.".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError(
+                            "Failed to generate if condition in LLVM.".to_owned(),
+                        )
+                    })?;
 
                 let my_function = context
                     .builder
@@ -96,9 +104,11 @@ where
                 context
                     .builder
                     .build_conditional_branch(cond_val, then_bb, else_bb)
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to generate conditional branch in LLVM.".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError(
+                            "Failed to generate conditional branch in LLVM.".to_owned(),
+                        )
+                    })?;
 
                 context.builder.position_at_end(then_bb);
                 then.codegen(context)?;
@@ -106,9 +116,11 @@ where
                     context
                         .builder
                         .build_unconditional_branch(merge_bb)
-                        .or(Err(CodeGenError::LLVMError(
-                            "Failed to generate unconditional branch in LLVM.".to_owned(),
-                        )))?;
+                        .map_err(|_| {
+                            CodeGenError::LLVMError(
+                                "Failed to generate unconditional branch in LLVM.".to_owned(),
+                            )
+                        })?;
                 }
                 context.builder.get_insert_block().unwrap();
 
@@ -120,9 +132,11 @@ where
                     context
                         .builder
                         .build_unconditional_branch(merge_bb)
-                        .or(Err(CodeGenError::LLVMError(
-                            "Failed to generate unconditional branch in LLVM.".to_owned(),
-                        )))?;
+                        .map_err(|_| {
+                            CodeGenError::LLVMError(
+                                "Failed to generate unconditional branch in LLVM.".to_owned(),
+                            )
+                        })?;
                 }
                 context.builder.get_insert_block().unwrap();
 
@@ -149,11 +163,14 @@ where
                     arg_vals.push(basic_val);
                 }
 
-                let res = context.builder.build_call(func, &arg_vals, "call").or(Err(
-                    CodeGenError::LLVMError(
-                        "Failed to generate call statement in LLVM.".to_owned(),
-                    ),
-                ))?;
+                let res = context
+                    .builder
+                    .build_call(func, &arg_vals, "call")
+                    .map_err(|_| {
+                        CodeGenError::LLVMError(
+                            "Failed to generate call statement in LLVM.".to_owned(),
+                        )
+                    })?;
                 Ok(res.as_any_value_enum())
             }
         }

@@ -1,3 +1,7 @@
+//! Codegeneration for a CLU module.   This includes the "module element" itself, but
+//! also the other top level items that are defined at the module level (i.e. procs, iters, and
+//! clusters)
+
 use inkwell::module::Linkage;
 use inkwell::types::BasicType;
 use inkwell::values::{AnyValue, AnyValueEnum};
@@ -7,17 +11,13 @@ use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::sem_tree;
 
-/// Codegeneration for a CLU module.   This includes the "module element" itself, but
-/// also the other top level items that are defined at the module level (i.e. procs, iters, and
-/// clusters)
-
 impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Module
 where
     'ctx: 'ir,
 {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
         for proto in &self.external_prototypes {
-            create_proto_from_proto(&proto, context);
+            create_proto_from_proto(proto, context);
         }
         let mut last = Err(CodeGenError::Unimplemented);
         for c in &self.component {
@@ -47,12 +47,11 @@ where
             for n in &d.names {
                 let arg = fn_val.get_nth_param(idx as u32).unwrap();
                 let var = context.builder.build_alloca(arg.get_type(), n).unwrap();
-                context
-                    .builder
-                    .build_store(var, arg)
-                    .or(Err(CodeGenError::LLVMError(
+                context.builder.build_store(var, arg).map_err(|_| {
+                    CodeGenError::LLVMError(
                         "Failed to generate store statement in LLVM.".to_owned(),
-                    )))?;
+                    )
+                })?;
                 context.add_symbol(n, var, &d.typ)?;
                 idx += 1;
             }
@@ -65,24 +64,25 @@ where
         context.pop_scope();
         let last_block = fn_val.get_last_basic_block().unwrap();
         if last_block.get_terminator().is_none() {
-            if self.returns.len() == 0 {
+            if self.returns.is_empty() {
                 context
                     .builder
                     .build_return(Some(&context.context.i64_type().const_zero()))
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to generate return statement in LLVM.".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError(
+                            "Failed to generate return statement in LLVM.".to_owned(),
+                        )
+                    })?;
             } else {
                 // we put this here to make sure we have valid LLVM structure. Supporing tracking whether all
                 // paths have some sort of return should be handled in the semantic analysis.
                 let fn_ret = self.returns[0].to_basic_type(context);
                 let zero_val = fn_ret.const_zero();
-                context
-                    .builder
-                    .build_return(Some(&zero_val))
-                    .or(Err(CodeGenError::LLVMError(
+                context.builder.build_return(Some(&zero_val)).map_err(|_| {
+                    CodeGenError::LLVMError(
                         "Failed to generate return statement in LLVM.".to_owned(),
-                    )))?;
+                    )
+                })?;
             }
         }
 
@@ -103,11 +103,11 @@ fn create_proto_fn_val<'ctx>(
         for n in &arg.names {
             // one entry per name
             let llvm_type = arg.typ.to_llvm_md_type(context);
-            llvm_args.push(llvm_type.clone());
+            llvm_args.push(llvm_type);
             arg_names.push(n);
         }
     }
-    let ret_type = if proc.returns.len() > 0 {
+    let ret_type = if !proc.returns.is_empty() {
         proc.returns[0].to_basic_type(context)
     } else {
         context.context.i64_type().into()
@@ -130,10 +130,10 @@ fn create_proto_from_proto<'ctx>(
     let mut llvm_args = vec![];
     for arg in proto.args.iter() {
         let llvm_type = arg.to_llvm_md_type(context);
-        llvm_args.push(llvm_type.clone());
+        llvm_args.push(llvm_type);
     }
 
-    let ret_type = if proto.returns.len() > 0 {
+    let ret_type = if !proto.returns.is_empty() {
         // for now we just handle the first return type.
         proto.returns[0].to_basic_type(context)
     } else {

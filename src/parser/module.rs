@@ -15,13 +15,13 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
     // TODO -- Handle equates at the start of the module.  Not yet supported.
 
     let mut components = vec![];
-    while ts.len() > 0 {
+    while !ts.is_empty() {
         ts.check_token_types(&[
             "identifier",
             Token::Equals.token_text().as_str(),
             Token::Proc.token_text().as_str(),
         ])
-        .map_err(|e| map_ts_error(e))?;
+        .map_err(map_ts_error)?;
 
         // We know the next three tokens are valid since we just checked them.
         let module_name = match ts.next().unwrap() {
@@ -48,29 +48,25 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
 }
 
 fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, ParseError> {
-    ts.expect_next(&Token::LParen)
-        .map_err(|e| map_ts_error(e))?;
+    ts.expect_next(&Token::LParen).map_err(map_ts_error)?;
     let args = parse_arg_list(ts)?;
-    ts.expect_next(&Token::RParen)
-        .map_err(|e| map_ts_error(e))?;
+    ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
 
     let mut returns = Vec::new();
     if ts.is_next(&Token::Returns) {
         ts.next();
-        ts.expect_next(&Token::LParen)
-            .map_err(|e| map_ts_error(e))?;
+        ts.expect_next(&Token::LParen).map_err(map_ts_error)?;
         // For now we only allow a single type.
         let return_type = parse_typespec(ts)?;
         returns.push(return_type);
-        ts.expect_next(&Token::RParen)
-            .map_err(|e| map_ts_error(e))?;
+        ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
     }
     ts.skip_semi();
 
     let body = parse_routine_body(ts)?;
 
     // finish up
-    ts.expect_next(&Token::End).map_err(|e| map_ts_error(e))?;
+    ts.expect_next(&Token::End).map_err(map_ts_error)?;
     let end_name = ts.next().ok_or(ParseError::UnexpectedEOF)?;
     if let Token::Identifier(end_name) = end_name {
         if end_name != name {
@@ -90,7 +86,7 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
     Ok(ast::TopLevelItem::Procedure(ast::Procedure {
         name: name.to_owned(),
         arg_list: args,
-        returns: returns,
+        returns,
         body,
     }))
 }

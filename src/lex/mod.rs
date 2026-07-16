@@ -50,13 +50,12 @@ mod tests {
             let tokens: Vec<_> = lex_src(&src_txt).collect();
             let mut err = None;
             for t in tokens {
-                if t.is_err() {
-                    let lex_err = t.unwrap_err();
-                    err = Some(lex_err.clone());
+                if let Err(lex_err) = t {
+                    err = Some(lex_err);
                     break;
                 }
             }
-            assert!(!err.is_none());
+            assert!(err.is_some());
             let r = ErrTestData {
                 src: src_txt.to_owned(),
                 err: format!("{:?}", err.unwrap()),

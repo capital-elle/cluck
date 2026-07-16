@@ -3,11 +3,11 @@ use inkwell::values::{AnyValueEnum, BasicValue, BasicValueEnum};
 use super::error::CodeGenError;
 
 pub trait EnumToBasic {
-    fn to_basic_value(&self) -> Result<BasicValueEnum, CodeGenError>;
+    fn to_basic_value(&self) -> Result<BasicValueEnum<'_>, CodeGenError>;
 }
 
 impl<'ctx> EnumToBasic for AnyValueEnum<'ctx> {
-    fn to_basic_value(&self) -> Result<BasicValueEnum, CodeGenError> {
+    fn to_basic_value(&self) -> Result<BasicValueEnum<'_>, CodeGenError> {
         match self {
             // Convert if the value is an integer
             AnyValueEnum::IntValue(int_value) => Ok(int_value.as_basic_value_enum()),

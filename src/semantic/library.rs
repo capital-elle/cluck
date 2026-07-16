@@ -5,13 +5,13 @@ use std::collections::HashMap;
 
 use crate::parser::ast::TypeSpec;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Convention {
     Native,
     FFI,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Abstraction {
     Proc {
         name: String,
@@ -21,15 +21,21 @@ pub enum Abstraction {
     },
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     WrongAbstraction,
     DuplicateName,
 }
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Library {
     lib: HashMap<String, Abstraction>,
     definitions: HashMap<String, String>,
+}
+
+impl Default for Library {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Library {
@@ -61,15 +67,14 @@ impl Library {
         Ok(())
     }
 
+    // `Abstraction` currently has only the `Proc` variant, so any hit is a proc.
+    // TODO(quality-plan Phase 2): redesign this API — a missing name should not be
+    // `WrongAbstraction`, and callers shouldn't need `.unwrap().unwrap()`.
     pub fn get_proc(&self, name: &str) -> Option<Result<Abstraction, Error>> {
-        if let Some(abs) = self.lib.get(name) {
-            if let Abstraction::Proc { .. } = abs {
-                return Some(Ok(abs.clone()));
-            }
-        } else {
-            return Some(Err(Error::WrongAbstraction));
+        match self.lib.get(name) {
+            Some(abs) => Some(Ok(abs.clone())),
+            None => Some(Err(Error::WrongAbstraction)),
         }
-        None
     }
 
     pub fn set_defination_module(&mut self, abs_name: String, mod_name: String) {

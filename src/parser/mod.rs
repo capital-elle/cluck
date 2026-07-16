@@ -79,7 +79,7 @@ mod tests {
             let mut token_stream = TokenStream::new(tokens);
 
             let module = parse_module(&mut token_stream);
-            if !module.is_ok() {
+            if module.is_err() {
                 println!("Error: {:?}", module);
             }
             assert!(module.is_ok());

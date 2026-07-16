@@ -100,36 +100,36 @@ impl<'ctx> CodeGenContext<'ctx> {
                 let var_val = self
                     .builder
                     .build_load(self.context.i64_type(), var_loc, name)
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to build load instruction".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
+                    })?;
                 Ok(var_val)
             }
             TypeSpec::Real => {
                 let var_val = self
                     .builder
                     .build_load(self.context.f64_type(), var_loc, name)
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to build load instruction".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
+                    })?;
                 Ok(var_val)
             }
             TypeSpec::Bool => {
                 let var_val = self
                     .builder
                     .build_load(self.context.bool_type(), var_loc, name)
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to build load instruction".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
+                    })?;
                 Ok(var_val)
             }
             TypeSpec::Char => {
                 let var_val = self
                     .builder
                     .build_load(self.context.i8_type(), var_loc, name)
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to build load instruction".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
+                    })?;
                 Ok(var_val)
             }
             TypeSpec::String | TypeSpec::Array(..) => {
@@ -140,9 +140,9 @@ impl<'ctx> CodeGenContext<'ctx> {
                         var_loc,
                         name,
                     )
-                    .or(Err(CodeGenError::LLVMError(
-                        "Failed to build load instruction".to_owned(),
-                    )))?;
+                    .map_err(|_| {
+                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
+                    })?;
                 Ok(var_val)
             }
             _ => todo!(),

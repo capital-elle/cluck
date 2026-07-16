@@ -25,8 +25,7 @@ jobs:
     - name: Check formatting
       run: cargo fmt --check
     - name: Clippy
-      # TODO(quality-plan Phase 1): switch to `-D warnings` once existing lints are fixed.
-      run: cargo clippy --all-targets -- -W warnings
+      run: cargo clippy --all-targets -- -D warnings
     - name: Build
       run: cargo build --verbose
     - name: Run tests

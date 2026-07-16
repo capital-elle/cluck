@@ -1,3 +1,5 @@
+//! Functionality related to parsing expressions.
+
 use super::{
     ast::{self, BinaryOp},
     map_ts_error,
@@ -5,8 +7,6 @@ use super::{
     ParseError,
 };
 use crate::lex::{Token, TokenStream};
-
-/// Functionality related to parsing expressions.
 
 pub fn parse_expression(
     ts: &mut TokenStream,
@@ -22,7 +22,7 @@ pub fn parse_expression(
 
         let rhs = parse_expression(ts, token.precedence() + 1)?;
         lhs = ast::Expression::BinaryExp {
-            op: op,
+            op,
             left: Box::new(lhs),
             right: Box::new(rhs),
         };
@@ -32,17 +32,15 @@ pub fn parse_expression(
 }
 
 fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseError> {
-    let next: Option<Token> = ts.peek();
-    if next.is_none() {
+    let Some(next) = ts.peek() else {
         return Ok(None);
-    }
+    };
 
     // This is a little messy, but we want to see if we start with a "Typsepec" followed by a '$'
     if let Some(cluster_call) = try_cluster_call(ts)? {
         return Ok(Some(ast::Expression::Primary(cluster_call)));
     }
 
-    let next = next.unwrap();
     ts.next();
     let mut primary = match next {
         Token::Minus => {
@@ -97,7 +95,7 @@ fn handle_compound_primary(
 ) -> Result<Option<ast::Expression>, ParseError> {
     // TODO: This should repeat to see if we have a longer compound primary.
     if let Some(next) = ts.peek() {
-        let compound = match next {
+        match next {
             Token::LParen => {
                 ts.next();
                 let mut args = vec![];
@@ -116,15 +114,14 @@ fn handle_compound_primary(
                 }
                 Ok(Some(ast::Expression::Primary(ast::Primary::Invocation {
                     target: Box::new(p.clone()),
-                    args: args,
+                    args,
                 })))
             }
             _ => Ok(Some(ast::Expression::Primary(p.clone()))),
-        };
-        return compound;
+        }
     } else {
         todo!()
-    };
+    }
 }
 
 fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
@@ -151,20 +148,18 @@ fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseE
                 // nomal case where there's an expression in the constructor.
                 let mut vals = vec![];
                 let first = parse_expression(ts, 0)?;
-                let lower: Option<Box<ast::Expression>>;
-                if !ts.eat_if(&Token::Colon) {
+                let lower = if !ts.eat_if(&Token::Colon) {
                     vals.push(first);
                     ts.eat_if(&Token::Comma);
-                    lower = None;
+                    None
                 } else {
-                    lower = Some(Box::new(first));
-                }
+                    Some(Box::new(first))
+                };
                 loop {
-                    let next = ts.peek();
-                    if next.is_none() {
+                    let Some(next) = ts.peek() else {
                         return Err(ParseError::UnexpectedEOF);
-                    }
-                    if next.unwrap() == Token::RBracket {
+                    };
+                    if next == Token::RBracket {
                         ts.next();
                         break;
                     }
