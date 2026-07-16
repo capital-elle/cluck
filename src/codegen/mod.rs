@@ -227,14 +227,12 @@ mod tests {
 
     use serde::Serialize;
 
-    #[allow(dead_code)]
     #[derive(Debug, Serialize)]
     struct TestData {
         pub src: String,
         pub ir: String,
     }
 
-    #[allow(dead_code)]
     #[derive(Debug, Serialize)]
     struct TestError {
         pub src: String,

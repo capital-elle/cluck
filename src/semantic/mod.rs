@@ -18,7 +18,6 @@ mod tests {
 
     use serde::Serialize;
 
-    #[allow(dead_code)]
     #[derive(Debug, Serialize)]
     struct TestGoodData {
         pub src: String,
@@ -26,7 +25,6 @@ mod tests {
         pub lib: String,
     }
 
-    #[allow(dead_code)]
     #[derive(Debug, Serialize)]
     struct TestBadData {
         pub src: String,

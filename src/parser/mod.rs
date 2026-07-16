@@ -43,14 +43,12 @@ mod tests {
 
     use serde::Serialize;
 
-    #[allow(dead_code)]
     #[derive(Debug, Serialize)]
     struct TestData {
         pub src: String,
         pub err: String,
     }
 
-    #[allow(dead_code)]
     #[derive(Debug, Serialize)]
     struct TestGoodData {
         pub src: String,

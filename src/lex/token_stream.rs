@@ -15,7 +15,6 @@ pub enum TokenError {
     UnexpectedType(Token, String),
 }
 
-#[allow(dead_code)]
 impl TokenStream {
     pub fn new(tokens: Vec<Token>) -> TokenStream {
         TokenStream {

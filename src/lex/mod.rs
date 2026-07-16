@@ -19,14 +19,12 @@ mod tests {
 
     use serde::Serialize;
 
-    #[allow(dead_code)]
     #[derive(Debug, Serialize)]
     struct TestData {
         pub src: String,
         pub tokens: String,
     }
 
-    #[allow(dead_code)]
     #[derive(Debug, Serialize)]
     struct ErrTestData {
         pub src: String,
