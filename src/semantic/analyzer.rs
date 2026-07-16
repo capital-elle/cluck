@@ -314,7 +314,6 @@ impl Analyzer {
         Ok(super::sem_tree::Body { statements })
     }
 
-    #[allow(unreachable_patterns)]
     fn process_expression(
         &mut self,
         ast: &ast::Expression,
@@ -369,14 +368,16 @@ impl Analyzer {
                         todo!()
                     }
                 }
-                _ => todo!(),
+                // Array constructors are not supported by semantic analysis yet.
+                // TODO(quality-plan Phase 2): return an Unsupported diagnostic
+                // instead of panicking.
+                ast::Primary::ArrayConstructor { .. } => todo!(),
             },
         };
         let te = self.add_type_to_expression(&exp)?;
         Ok(te)
     }
 
-    #[allow(unreachable_patterns)]
     fn add_type_to_expression(&self, exp: &Expression) -> Result<TypedExpression, SemanticError> {
         let typ = match exp {
             Expression::Primary(p) => match p {
@@ -409,7 +410,6 @@ impl Analyzer {
                     }
                     _ => todo!(),
                 },
-                _ => todo!(),
             },
             Expression::UnaryExp { exp, .. } => exp.typ.clone(),
             Expression::BinaryExp { op, left, right } => {
@@ -434,7 +434,6 @@ impl Analyzer {
         })
     }
 
-    #[allow(unreachable_patterns)]
     fn process_typespec(
         &self,
         ast: &ast::TypeSpec,
@@ -450,7 +449,6 @@ impl Analyzer {
                 let inner = self.process_typespec(t)?;
                 Ok(super::sem_tree::TypeSpec::Array(Box::new(inner)))
             }
-            _ => todo!(),
         }
     }
     fn process_declaration(&self, ast: &ast::Decl) -> Result<Decl, SemanticError> {

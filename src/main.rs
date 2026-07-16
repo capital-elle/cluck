@@ -2,47 +2,7 @@ use clap::Parser;
 
 use std::process::exit;
 
-mod back_end;
-mod codegen;
-mod front_end;
-mod lex;
-mod parser;
-mod semantic;
-mod testing;
-
-#[derive(Parser, Debug)]
-#[command(name = "cluck", version = "0.1.0")]
-struct Cli {
-    /// Stop the compiler after the lexing phase.
-    #[arg(short, long, group = "debug_phase", hide = true)]
-    pub lex: bool,
-    /// Stop the compiler after the parsing phase.
-    #[arg(short, long, group = "debug_phase", hide = true)]
-    pub parse: bool,
-    #[arg(short, long, hide = true)]
-    pub semantic: bool,
-    /// Stop the compiler after the codegen phase.
-    #[arg(short, long, group = "debug_phase", hide = true)]
-    pub codegen: bool,
-    /// Whether we should dump the tokens to the console.
-    #[arg(long("dl"), hide = true)]
-    pub dump_lex: bool,
-    /// Whether we should dump the parse tree to the console.
-    #[arg(long("dp"), hide = true)]
-    pub dump_parse: bool,
-    #[arg(long("dst"), hide = true)]
-    pub dump_semantic_tree: bool,
-    #[arg(long("dlib"), hide = true)]
-    pub dump_lib: bool,
-
-    #[arg(long("no-write"))]
-    pub no_write: bool,
-
-    #[arg(long("dir"), hide = true)]
-    pub dump_llir: bool,
-
-    pub files: Vec<String>,
-}
+use cluck::{back_end, front_end, semantic, Cli};
 
 fn main() {
     let cli = Cli::parse();
@@ -56,7 +16,7 @@ fn main() {
         if cli.files.len() > 1 {
             println!("Processing file: {}", file);
         }
-        let ast = match crate::front_end::process_file(file, &cli) {
+        let ast = match front_end::process_file(file, &cli) {
             Some(value) => value,
             None => continue,
         };

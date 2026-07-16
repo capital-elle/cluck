@@ -2,13 +2,23 @@
 name = "cluck"
 version = "0.1.0"
 edition = "2021"
+# MSRV: bounded by clap 4.6 (1.85); also covers std::sync::LazyLock (1.80)
+# planned for the extract_char fix in the quality plan.
+rust-version = "1.85"
+
+[lints.rust]
+# Homebrew's llvm@17 re-exports libunwind under an install name that doesn't match
+# its on-disk path, so the macOS (Xcode 15+) linker prints a benign note on every
+# link. Drop this allow if the homebrew packaging gets fixed.
+linker_messages = "allow"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
-colored = "2.1"
-serde = { version = "1.0", features = ["derive"] }
-serde_yaml = "0.9"
 inkwell = { version = "0.5.0", features = ["llvm17-0-force-static"] }
-insta = { version = "1.40.0", features = ["glob"] }
 logos = "0.14"
 regex = "1.10"
+
+[dev-dependencies]
+insta = { version = "1.40.0", features = ["glob"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_yaml = "0.9"

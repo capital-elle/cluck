@@ -3,7 +3,6 @@ use logos::Logos;
 use regex::Regex;
 
 use std::fmt;
-#[allow(dead_code)]
 #[derive(Logos, Clone, Debug, PartialEq)]
 #[logos(skip r"[ \t\n\f]+", error = LexicalError)]
 /// A single token within a CLU program. The keywords are defined by the CLU specification
@@ -287,7 +286,6 @@ pub fn lex_src(src: &str) -> logos::Lexer<'_, Token> {
 /// Transform a string into a vector of the tokens that it contains. If this generates an error then
 /// the program will exit.  This includes lexical errors in the stream.  Because of that, this
 /// method should only be used in tests, where we know that we should not have any errors.
-#[allow(dead_code)]
 pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     let all_tokens: Vec<_> = lex_src(src).collect();
     all_tokens.into_iter().map(|t| t.unwrap()).collect()

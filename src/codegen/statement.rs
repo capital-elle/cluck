@@ -12,7 +12,6 @@ impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Statement
 where
     'ctx: 'ir,
 {
-    #[allow(unreachable_patterns)]
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
         match self {
             sem_tree::Statement::Return(expr) => {
@@ -157,7 +156,6 @@ where
                 ))?;
                 Ok(res.as_any_value_enum())
             }
-            _ => todo!(),
         }
     }
 }
