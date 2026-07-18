@@ -18,20 +18,20 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
     while !ts.is_empty() {
         ts.check_token_types(&[
             "identifier",
-            Token::Equals.token_text().as_str(),
-            Token::Proc.token_text().as_str(),
+            Token::Equals.token_text(),
+            Token::Proc.token_text(),
         ])
         .map_err(map_ts_error)?;
 
         // We know the next three tokens are valid since we just checked them.
-        let module_name = match ts.next().unwrap() {
+        let module_name = match ts.advance().unwrap().clone() {
             Token::Identifier(name) => name,
             _ => unreachable!(),
         };
 
-        ts.next(); // Skip the equals sign.
+        ts.advance(); // Skip the equals sign.
 
-        let module_type = ts.next().unwrap();
+        let module_type = ts.advance().unwrap().clone();
         let module = match module_type {
             Token::Proc => parse_proc(&module_name, ts),
             _ => Err(ParseError::UnexpectedToken {
@@ -54,7 +54,7 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
 
     let mut returns = Vec::new();
     if ts.is_next(&Token::Returns) {
-        ts.next();
+        ts.advance();
         ts.expect_next(&Token::LParen).map_err(map_ts_error)?;
         // For now we only allow a single type.
         let return_type = parse_typespec(ts)?;
@@ -67,7 +67,7 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
 
     // finish up
     ts.expect_next(&Token::End).map_err(map_ts_error)?;
-    let end_name = ts.next().ok_or(ParseError::UnexpectedEOF)?;
+    let end_name = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
     if let Token::Identifier(end_name) = end_name {
         if end_name != name {
             return Err(ParseError::EndNameMismatch {
@@ -92,11 +92,11 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
 }
 
 fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
-    let mut token = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+    let mut token = ts.peek().ok_or(ParseError::UnexpectedEOF)?.clone();
     let mut ids = vec![];
     let mut decls = vec![];
     while token != Token::RParen {
-        let name = match ts.next().unwrap() {
+        let name = match ts.advance().unwrap().clone() {
             Token::Identifier(name) => name,
             _ => {
                 return Err(ParseError::UnexpectedToken {
@@ -106,7 +106,7 @@ fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
             }
         };
         ids.push(name);
-        token = ts.next().ok_or(ParseError::UnexpectedEOF)?;
+        token = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
         match token {
             Token::Colon => {
                 let type_spec: ast::TypeSpec = parse_typespec(ts)?;
@@ -117,7 +117,7 @@ fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
                 ts.eat_if(&Token::Comma);
             }
             Token::Comma => {
-                token = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+                token = ts.peek().ok_or(ParseError::UnexpectedEOF)?.clone();
                 continue;
             }
             _ => {
@@ -127,7 +127,7 @@ fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
                 })
             }
         }
-        token = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+        token = ts.peek().ok_or(ParseError::UnexpectedEOF)?.clone();
     }
     Ok(decls)
 }

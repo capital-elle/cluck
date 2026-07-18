@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::parser::ast;
 
@@ -10,22 +10,22 @@ use super::sem_tree::{
 };
 
 #[derive(Debug)]
-pub struct Analyzer {
+pub struct Analyzer<'lib> {
     module_name: String,
-    lib: Library,
-    cur_module: Option<Abstraction>,
+    lib: &'lib Library,
+    cur_module: Option<&'lib Abstraction>,
     scope_list: Vec<HashMap<String, super::sem_tree::TypeSpec>>,
-    invocations: Vec<String>,
+    invocations: BTreeSet<String>,
 }
 
-impl Analyzer {
-    pub fn new(name: &str, lib: &Library) -> Self {
+impl<'lib> Analyzer<'lib> {
+    pub fn new(name: &str, lib: &'lib Library) -> Self {
         Analyzer {
             module_name: name.to_owned(),
-            lib: lib.clone(),
+            lib,
             cur_module: None,
             scope_list: vec![HashMap::new()],
-            invocations: vec![],
+            invocations: BTreeSet::new(),
         }
     }
 
@@ -40,8 +40,9 @@ impl Analyzer {
     }
 
     fn cur_scope(&mut self) -> &mut HashMap<String, super::sem_tree::TypeSpec> {
-        let size = self.scope_list.len();
-        self.scope_list.get_mut(size - 1).unwrap()
+        self.scope_list
+            .last_mut()
+            .expect("scope stack is never empty")
     }
 
     pub fn add_to_current_scope(&mut self, name: String, typ: super::sem_tree::TypeSpec) {
@@ -62,8 +63,8 @@ impl Analyzer {
     /// to be consistent to how we think about the problem.
     pub fn get_type(&self, name: &str) -> Option<&super::sem_tree::TypeSpec> {
         for scope in self.scope_list.iter().rev() {
-            if scope.contains_key(name) {
-                return Some(&scope[name]);
+            if let Some(typ) = scope.get(name) {
+                return Some(typ);
             }
         }
         None
@@ -72,7 +73,7 @@ impl Analyzer {
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         let module = self.process_module(ast)?;
         let mut desugar = desugar::Desugar::new();
-        Ok(desugar.desugar_module(&module))
+        Ok(desugar.desugar_module(module))
     }
 
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
@@ -108,8 +109,7 @@ impl Analyzer {
                 let my_mod = self
                     .lib
                     .get_proc(&p.name)
-                    .map_err(|_| SemanticError::UndefinedSymbol(p.name.clone()))?
-                    .clone();
+                    .map_err(|_| SemanticError::UndefinedSymbol(p.name.clone()))?;
                 self.cur_module = Some(my_mod);
                 Ok(TopLevelItem::Procedure(self.process_procedure(p)?))
             }
@@ -118,13 +118,10 @@ impl Analyzer {
 
     fn process_prototypes(&mut self) -> Result<Vec<super::sem_tree::Prototype>, SemanticError> {
         let mut protos = vec![];
-        let mut unique_invocations: Vec<String> = self.invocations.clone();
-        unique_invocations.sort();
-        unique_invocations.dedup();
-        for name in unique_invocations {
+        for name in &self.invocations {
             let proc = self
                 .lib
-                .get_proc(&name)
+                .get_proc(name)
                 .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
             let Abstraction::Proc { args, returns, .. } = proc;
             {
@@ -141,7 +138,7 @@ impl Analyzer {
                     args: my_args,
                     returns: my_returns,
                 };
-                protos.push(my_proto.clone());
+                protos.push(my_proto);
             }
         }
         Ok(protos)
@@ -224,14 +221,15 @@ impl Analyzer {
                 }
                 let my_type = self.process_typespec(typ)?;
                 let initializer: TypedExpression = self.process_expression(exp)?;
-                self.add_to_current_scope(name.clone(), my_type.clone());
 
                 if initializer.typ != my_type {
                     return Err(SemanticError::TypeMismatch(
                         format!("{:?}", initializer.typ),
-                        format!("{:?}", self.process_typespec(typ)?),
+                        format!("{:?}", my_type),
                     ));
                 }
+
+                self.add_to_current_scope(name.clone(), my_type.clone());
 
                 Ok(Statement::InitializeVariable {
                     name: name.clone(),
@@ -268,22 +266,23 @@ impl Analyzer {
                 })
             }
             ast::Statement::Decl { vars, typ } => {
+                let my_type = self.process_typespec(typ)?;
                 for v in vars {
                     if self.in_scope(v) {
                         return Err(SemanticError::DuplicateSymbol(v.clone()));
                     }
-                    self.add_to_current_scope(v.clone(), self.process_typespec(typ)?);
+                    self.add_to_current_scope(v.clone(), my_type.clone());
                 }
                 Ok(Statement::Decl {
                     vars: vars.clone(),
-                    typ: self.process_typespec(typ)?,
+                    typ: my_type,
                 })
             }
             ast::Statement::Assign { name, exp } => {
-                if !self.in_scope(name) {
-                    return Err(SemanticError::UndefinedSymbol(name.clone()));
-                }
-                let my_type = self.get_type(name).unwrap().clone();
+                let my_type = self
+                    .get_type(name)
+                    .ok_or_else(|| SemanticError::UndefinedSymbol(name.clone()))?
+                    .clone();
                 let initializer = self.process_expression(exp)?;
                 if initializer.typ != my_type {
                     return Err(SemanticError::TypeMismatch(
@@ -304,7 +303,7 @@ impl Analyzer {
                 // For now we only allow invocation of an identifier
                 // TODO: Add support for other invocations
                 if let ast::Primary::Identifier(name) = target {
-                    self.invocations.push(name.clone());
+                    self.invocations.insert(name.clone());
                     Ok(super::sem_tree::Statement::Invocation {
                         target: Box::new(super::sem_tree::Primary::Identifier(name.clone())),
                         args: new_args,
@@ -371,7 +370,7 @@ impl Analyzer {
                     // For now we only allow invocation of an identifier
                     // TODO: Add support for other invocations
                     if let ast::Primary::Identifier(name) = &**target {
-                        self.invocations.push(name.clone());
+                        self.invocations.insert(name.clone());
                         Expression::Primary(super::sem_tree::Primary::Invocation {
                             target: Box::new(super::sem_tree::Primary::Identifier(name.clone())),
                             args: new_args,
@@ -390,12 +389,11 @@ impl Analyzer {
                 }
             },
         };
-        let te = self.add_type_to_expression(&exp)?;
-        Ok(te)
+        self.add_type_to_expression(exp)
     }
 
-    fn add_type_to_expression(&self, exp: &Expression) -> Result<TypedExpression, SemanticError> {
-        let typ = match exp {
+    fn add_type_to_expression(&self, exp: Expression) -> Result<TypedExpression, SemanticError> {
+        let typ = match &exp {
             Expression::Primary(p) => match p {
                 super::sem_tree::Primary::IntLiteral(_) => super::sem_tree::TypeSpec::Int,
                 super::sem_tree::Primary::RealLiteral(_) => super::sem_tree::TypeSpec::Real,
@@ -444,28 +442,18 @@ impl Analyzer {
             }
             Expression::Cast { typ, .. } => typ.clone(),
         };
-        Ok(TypedExpression {
-            typ,
-            exp: exp.clone(),
-        })
+        Ok(TypedExpression { typ, exp })
     }
 
+    /// `ast::TypeSpec` and `sem_tree::TypeSpec` are structurally identical, so the conversion
+    /// itself is infallible and lives as a `From` impl on `sem_tree::TypeSpec`; this stays
+    /// `Result`-returning so call sites (mid-conversion to a `Result`-threaded tree) don't all
+    /// need to change if that ever stops being true.
     fn process_typespec(
         &self,
         ast: &ast::TypeSpec,
     ) -> Result<super::sem_tree::TypeSpec, SemanticError> {
-        match ast {
-            ast::TypeSpec::Int => Ok(super::sem_tree::TypeSpec::Int),
-            ast::TypeSpec::Real => Ok(super::sem_tree::TypeSpec::Real),
-            ast::TypeSpec::Bool => Ok(super::sem_tree::TypeSpec::Bool),
-            ast::TypeSpec::Null => Ok(super::sem_tree::TypeSpec::Null),
-            ast::TypeSpec::Char => Ok(super::sem_tree::TypeSpec::Char),
-            ast::TypeSpec::String => Ok(super::sem_tree::TypeSpec::String),
-            ast::TypeSpec::Array(t) => {
-                let inner = self.process_typespec(t)?;
-                Ok(super::sem_tree::TypeSpec::Array(Box::new(inner)))
-            }
-        }
+        Ok(ast.into())
     }
     fn process_declaration(&self, ast: &ast::Decl) -> Result<Decl, SemanticError> {
         Ok(Decl {

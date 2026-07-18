@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 /// Codegen contains the structure and logic for generating LLVM IR from the AST.
@@ -20,29 +20,34 @@ mod typespec;
 
 mod inkwell_utils;
 
+/// A variable's storage location and its CLU type, kept together since they are always
+/// pushed/popped/looked-up in lockstep for a given scope.
+#[derive(Debug, Clone)]
+struct Symbol<'ctx> {
+    ptr: PointerValue<'ctx>,
+    typ: sem_tree::TypeSpec,
+}
+
 #[derive(Debug)]
 pub struct CodeGenContext<'ctx> {
     pub context: &'ctx Context,
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
-    pub symbols: RefCell<Vec<HashMap<String, PointerValue<'ctx>>>>,
-    pub type_map: RefCell<Vec<HashMap<String, sem_tree::TypeSpec>>>,
+    scopes: RefCell<Vec<HashMap<String, Symbol<'ctx>>>>,
 
-    ctr: RefCell<usize>,
+    ctr: Cell<usize>,
 }
 
 impl<'ctx> CodeGenContext<'ctx> {
     pub fn new(context: &'ctx Context, mod_name: &str) -> Self {
         let builder = context.create_builder();
         let module = context.create_module(mod_name);
-        let symbols = HashMap::new();
         Self {
             context,
             builder,
             module,
-            symbols: RefCell::new(vec![symbols]),
-            type_map: RefCell::new(vec![HashMap::new()]),
-            ctr: RefCell::new(0),
+            scopes: RefCell::new(vec![HashMap::new()]),
+            ctr: Cell::new(0),
         }
     }
 
@@ -52,19 +57,17 @@ impl<'ctx> CodeGenContext<'ctx> {
 
     pub fn get_name(&self, stem: &str) -> String {
         // use a dot to make sure it doesn't conflict with any user defined names
-        let name = format!("{}.{}", stem, self.ctr.borrow());
-        self.ctr.replace_with(|&mut x| x + 1);
+        let name = format!("{}.{}", stem, self.ctr.get());
+        self.ctr.set(self.ctr.get() + 1);
         name
     }
 
     pub fn new_scope(&self) {
-        self.symbols.borrow_mut().push(HashMap::new());
-        self.type_map.borrow_mut().push(HashMap::new());
+        self.scopes.borrow_mut().push(HashMap::new());
     }
 
     pub fn pop_scope(&self) {
-        self.symbols.borrow_mut().pop();
-        self.type_map.borrow_mut().pop();
+        self.scopes.borrow_mut().pop();
     }
 
     pub fn add_symbol(
@@ -73,16 +76,18 @@ impl<'ctx> CodeGenContext<'ctx> {
         ptr: PointerValue<'ctx>,
         typ: &sem_tree::TypeSpec,
     ) -> Result<(), CodeGenError> {
-        let mut local_sym = self.symbols.borrow_mut();
-        let symbols = local_sym.last_mut().unwrap();
-        if symbols.contains_key(name) {
+        let mut scopes = self.scopes.borrow_mut();
+        let scope = scopes.last_mut().unwrap();
+        if scope.contains_key(name) {
             return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
         }
-        symbols.insert(name.to_owned(), ptr);
-
-        let mut local_tm = self.type_map.borrow_mut();
-        let tm = local_tm.last_mut().unwrap();
-        tm.insert(name.to_owned(), typ.clone());
+        scope.insert(
+            name.to_owned(),
+            Symbol {
+                ptr,
+                typ: typ.clone(),
+            },
+        );
         Ok(())
     }
 
@@ -150,23 +155,19 @@ impl<'ctx> CodeGenContext<'ctx> {
     }
 
     pub fn get_symbol(&self, name: &str) -> Option<PointerValue<'ctx>> {
-        let sym_ref = self.symbols.borrow().clone();
-        for scope in sym_ref {
-            if scope.contains_key(name) {
-                return scope.get(name).cloned();
-            }
-        }
-        None
+        self.scopes
+            .borrow()
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).map(|sym| sym.ptr))
     }
 
     fn get_type(&self, name: &str) -> Option<sem_tree::TypeSpec> {
-        let tm_ref = self.type_map.borrow().clone();
-        for scope in tm_ref {
-            if scope.contains_key(name) {
-                return scope.get(name).cloned();
-            }
-        }
-        None
+        self.scopes
+            .borrow()
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).map(|sym| sym.typ.clone()))
     }
 
     pub fn make_top_level(&self, has_return: bool) -> Result<(), error::CodeGenError> {

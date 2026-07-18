@@ -6,7 +6,7 @@ use crate::parser::ParseError;
 use super::map_ts_error;
 
 pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
-    let tok = ts.next().ok_or(ParseError::UnexpectedEOF)?;
+    let tok = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
     match tok {
         Token::Int => Ok(TypeSpec::Int),
         Token::Real => Ok(TypeSpec::Real),
