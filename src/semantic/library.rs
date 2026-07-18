@@ -114,10 +114,13 @@ impl Library {
         mod_name: &str,
         module: &crate::parser::ast::Module,
     ) -> Result<(), LibraryError> {
+        // Stage additions on a clone so a failure partway through (e.g. a duplicate name) leaves
+        // `self` untouched rather than holding only part of this module's procs.
+        let mut staged = self.clone();
         for item in &module.component {
             match item {
                 crate::parser::ast::TopLevelItem::Procedure(procedure) => {
-                    self.add_native_proc(
+                    staged.add_native_proc(
                         &procedure.name,
                         mod_name,
                         procedure
@@ -130,6 +133,7 @@ impl Library {
                 }
             }
         }
+        *self = staged;
         Ok(())
     }
 

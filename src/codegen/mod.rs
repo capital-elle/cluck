@@ -176,9 +176,10 @@ impl<'ctx> CodeGenContext<'ctx> {
             self.context.void_type().fn_type(&[], false)
         };
 
-        let start_up_function = self.module.get_function("start_up").ok_or_else(|| {
-            error::CodeGenError::SymbolNotFoundInScope("start_up".to_owned())
-        })?;
+        let start_up_function = self
+            .module
+            .get_function("start_up")
+            .ok_or_else(|| error::CodeGenError::SymbolNotFoundInScope("start_up".to_owned()))?;
 
         let main_function = self.module.add_function("main", fn_type, None);
         let entry_block = self.context.append_basic_block(main_function, "entry");
