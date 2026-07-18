@@ -23,8 +23,8 @@ pub fn process_module(
     let llvm_ctx = inkwell::context::Context::create();
     let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, mod_name);
     sem_tree.codegen(&codegen_ctx)?;
-    if is_start_up(module) {
-        codegen_ctx.make_top_level(true);
+    if let Some(has_return) = start_up_has_return(module) {
+        codegen_ctx.make_top_level(has_return)?;
     }
     if cli.dump_llir {
         println!("LLVM IR is:\n{}", codegen_ctx.get_ir());
@@ -41,14 +41,15 @@ pub fn process_module(
     Ok(())
 }
 
-fn is_start_up(module: &parser::ast::Module) -> bool {
+/// If `module` defines `start_up`, returns whether it has a return value.
+fn start_up_has_return(module: &parser::ast::Module) -> Option<bool> {
     for item in &module.component {
         let parser::ast::TopLevelItem::Procedure(proc) = item;
         if proc.name == "start_up" {
-            return true;
+            return Some(!proc.returns.is_empty());
         }
     }
-    false
+    None
 }
 
 pub fn setup_target() -> TargetMachine {
@@ -85,13 +86,11 @@ fn write_output(
     let assembly_path = std::path::Path::new(&assembly_file);
     let output_type = inkwell::targets::FileType::Object;
     println!("Writing assembly to: {:?}", assembly_file);
-    target_machine
-        .write_to_file(
-            &ctx.module,
-            inkwell::targets::FileType::Assembly,
-            assembly_path,
-        )
-        .expect("Failed to write assembly file");
+    target_machine.write_to_file(
+        &ctx.module,
+        inkwell::targets::FileType::Assembly,
+        assembly_path,
+    )?;
     println!("Writing output to: {:?}", output_file);
     target_machine.write_to_file(&ctx.module, output_type, output_path)
 }

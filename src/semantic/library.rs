@@ -67,9 +67,13 @@ impl Library {
         }
     }
 
+    /// Register a native proc and its defining module together, so every abstraction in `lib`
+    /// is guaranteed to have a matching entry in `definitions` — callers (e.g. `get_definition_module`)
+    /// can then rely on that invariant instead of handling a missing definition module.
     pub fn add_native_proc(
         &mut self,
         name: &str,
+        mod_name: &str,
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
     ) -> Result<(), LibraryError> {
@@ -85,6 +89,7 @@ impl Library {
                 convention: Convention::Native,
             },
         );
+        self.set_definition_module(name.to_owned(), mod_name.to_owned());
         Ok(())
     }
 
@@ -114,6 +119,7 @@ impl Library {
                 crate::parser::ast::TopLevelItem::Procedure(procedure) => {
                     self.add_native_proc(
                         &procedure.name,
+                        mod_name,
                         procedure
                             .arg_list
                             .iter()
@@ -121,7 +127,6 @@ impl Library {
                             .collect(),
                         procedure.returns.clone(),
                     )?;
-                    self.set_definition_module(procedure.name.clone(), mod_name.to_owned());
                 }
             }
         }

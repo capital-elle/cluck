@@ -84,7 +84,13 @@ impl Analyzer {
         let protos = self.process_prototypes()?;
         let extern_protos: Vec<_> = protos
             .iter()
-            .filter(|p| self.lib.get_definition_module(&p.name).unwrap() != self.module_name)
+            .filter(|p| {
+                // A prototype with no recorded definition module (e.g. a native/FFI proc) is
+                // treated as external, since it isn't defined in this module either way.
+                self.lib
+                    .get_definition_module(&p.name)
+                    .is_none_or(|m| m != self.module_name)
+            })
             .cloned()
             .collect();
         Ok(Module {
