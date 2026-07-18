@@ -81,10 +81,16 @@ impl Analyzer {
             let processed_item = self.process_top_level(item)?;
             tli_list.push(processed_item);
         }
-        let protos = self.process_prototypes();
+        let protos = self.process_prototypes()?;
         let extern_protos: Vec<_> = protos
             .iter()
-            .filter(|p| self.lib.get_defination_module(&p.name).unwrap() != self.module_name)
+            .filter(|p| {
+                // A prototype with no recorded definition module (e.g. a native/FFI proc) is
+                // treated as external, since it isn't defined in this module either way.
+                self.lib
+                    .get_definition_module(&p.name)
+                    .is_none_or(|m| m != self.module_name)
+            })
             .cloned()
             .collect();
         Ok(Module {
@@ -99,30 +105,37 @@ impl Analyzer {
     ) -> Result<TopLevelItem, SemanticError> {
         match ast {
             ast::TopLevelItem::Procedure(p) => {
-                let my_mod = self.lib.get_proc(&p.name).unwrap().unwrap();
+                let my_mod = self
+                    .lib
+                    .get_proc(&p.name)
+                    .map_err(|_| SemanticError::UndefinedSymbol(p.name.clone()))?
+                    .clone();
                 self.cur_module = Some(my_mod);
                 Ok(TopLevelItem::Procedure(self.process_procedure(p)?))
             }
         }
     }
 
-    fn process_prototypes(&mut self) -> Vec<super::sem_tree::Prototype> {
+    fn process_prototypes(&mut self) -> Result<Vec<super::sem_tree::Prototype>, SemanticError> {
         let mut protos = vec![];
         let mut unique_invocations: Vec<String> = self.invocations.clone();
         unique_invocations.sort();
         unique_invocations.dedup();
         for name in unique_invocations {
-            let proc = self.lib.get_proc(&name).unwrap().unwrap();
+            let proc = self
+                .lib
+                .get_proc(&name)
+                .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
             let Abstraction::Proc { args, returns, .. } = proc;
             {
                 let my_args = args
                     .iter()
-                    .map(|a| self.process_typespec(a).unwrap())
-                    .collect();
+                    .map(|a| self.process_typespec(a))
+                    .collect::<Result<_, _>>()?;
                 let my_returns = returns
                     .iter()
-                    .map(|a| self.process_typespec(a).unwrap())
-                    .collect();
+                    .map(|a| self.process_typespec(a))
+                    .collect::<Result<_, _>>()?;
                 let my_proto = super::sem_tree::Prototype {
                     name: name.clone(),
                     args: my_args,
@@ -131,7 +144,7 @@ impl Analyzer {
                 protos.push(my_proto.clone());
             }
         }
-        protos
+        Ok(protos)
     }
     fn process_procedure(&mut self, ast: &ast::Procedure) -> Result<Procedure, SemanticError> {
         self.new_scope();
@@ -297,7 +310,9 @@ impl Analyzer {
                         args: new_args,
                     })
                 } else {
-                    todo!()
+                    Err(SemanticError::Unsupported(
+                        "invocation of a non-identifier target".to_owned(),
+                    ))
                 }
             }
         }
@@ -362,13 +377,17 @@ impl Analyzer {
                             args: new_args,
                         })
                     } else {
-                        todo!()
+                        return Err(SemanticError::Unsupported(
+                            "invocation of a non-identifier target".to_owned(),
+                        ));
                     }
                 }
                 // Array constructors are not supported by semantic analysis yet.
-                // TODO(quality-plan Phase 2): return an Unsupported diagnostic
-                // instead of panicking.
-                ast::Primary::ArrayConstructor { .. } => todo!(),
+                ast::Primary::ArrayConstructor { .. } => {
+                    return Err(SemanticError::Unsupported(
+                        "array constructors are not yet supported".to_owned(),
+                    ))
+                }
             },
         };
         let te = self.add_type_to_expression(&exp)?;
@@ -393,8 +412,7 @@ impl Analyzer {
                         let proc = self
                             .lib
                             .get_proc(name)
-                            .ok_or(SemanticError::UndefinedSymbol(name.clone()))?
-                            .unwrap();
+                            .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
                         let Abstraction::Proc { returns, .. } = proc;
                         if !returns.is_empty() {
                             self.process_typespec(&returns[0])?
@@ -402,7 +420,11 @@ impl Analyzer {
                             super::sem_tree::TypeSpec::Null
                         }
                     }
-                    _ => todo!(),
+                    _ => {
+                        return Err(SemanticError::Unsupported(
+                            "invocation of a non-identifier target".to_owned(),
+                        ))
+                    }
                 },
             },
             Expression::UnaryExp { exp, .. } => exp.typ.clone(),

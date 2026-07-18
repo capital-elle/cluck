@@ -2,6 +2,7 @@
 /// The format we use here is unique to cluck.  It also keeps track of what calling convention it
 /// uses -- whether it is something native or something that is done with the ffi.
 use std::collections::HashMap;
+use std::fmt;
 
 use crate::parser::ast::TypeSpec;
 
@@ -22,10 +23,30 @@ pub enum Abstraction {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Error {
-    WrongAbstraction,
-    DuplicateName,
+pub enum LibraryError {
+    /// The name is bound, but not to the kind of abstraction the caller expected.
+    WrongAbstraction(String),
+    /// No abstraction is bound to this name.
+    NotFound(String),
+    DuplicateName(String),
 }
+
+impl fmt::Display for LibraryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LibraryError::WrongAbstraction(name) => {
+                write!(f, "'{name}' is not the kind of abstraction expected here")
+            }
+            LibraryError::NotFound(name) => write!(f, "no abstraction named '{name}'"),
+            LibraryError::DuplicateName(name) => {
+                write!(f, "duplicate abstraction name '{name}'")
+            }
+        }
+    }
+}
+
+impl std::error::Error for LibraryError {}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Library {
     lib: HashMap<String, Abstraction>,
@@ -46,14 +67,18 @@ impl Library {
         }
     }
 
+    /// Register a native proc and its defining module together, so every abstraction in `lib`
+    /// is guaranteed to have a matching entry in `definitions` — callers (e.g. `get_definition_module`)
+    /// can then rely on that invariant instead of handling a missing definition module.
     pub fn add_native_proc(
         &mut self,
         name: &str,
+        mod_name: &str,
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
-    ) -> Result<(), Error> {
+    ) -> Result<(), LibraryError> {
         if self.lib.contains_key(name) {
-            return Err(Error::DuplicateName);
+            return Err(LibraryError::DuplicateName(name.to_owned()));
         }
         self.lib.insert(
             name.to_owned(),
@@ -64,24 +89,23 @@ impl Library {
                 convention: Convention::Native,
             },
         );
+        self.set_definition_module(name.to_owned(), mod_name.to_owned());
         Ok(())
     }
 
-    // `Abstraction` currently has only the `Proc` variant, so any hit is a proc.
-    // TODO(quality-plan Phase 2): redesign this API — a missing name should not be
-    // `WrongAbstraction`, and callers shouldn't need `.unwrap().unwrap()`.
-    pub fn get_proc(&self, name: &str) -> Option<Result<Abstraction, Error>> {
-        match self.lib.get(name) {
-            Some(abs) => Some(Ok(abs.clone())),
-            None => Some(Err(Error::WrongAbstraction)),
-        }
+    /// Look up a proc by name. `Abstraction` currently has only the `Proc` variant, so any hit
+    /// is a proc — `WrongAbstraction` is reserved for when more variants exist.
+    pub fn get_proc(&self, name: &str) -> Result<&Abstraction, LibraryError> {
+        self.lib
+            .get(name)
+            .ok_or_else(|| LibraryError::NotFound(name.to_owned()))
     }
 
-    pub fn set_defination_module(&mut self, abs_name: String, mod_name: String) {
+    pub fn set_definition_module(&mut self, abs_name: String, mod_name: String) {
         self.definitions.insert(abs_name, mod_name);
     }
 
-    pub fn get_defination_module(&self, abs_name: &str) -> Option<String> {
+    pub fn get_definition_module(&self, abs_name: &str) -> Option<String> {
         self.definitions.get(abs_name).cloned()
     }
 
@@ -89,12 +113,16 @@ impl Library {
         &mut self,
         mod_name: &str,
         module: &crate::parser::ast::Module,
-    ) -> Result<(), Error> {
+    ) -> Result<(), LibraryError> {
+        // Stage additions on a clone so a failure partway through (e.g. a duplicate name) leaves
+        // `self` untouched rather than holding only part of this module's procs.
+        let mut staged = self.clone();
         for item in &module.component {
             match item {
                 crate::parser::ast::TopLevelItem::Procedure(procedure) => {
-                    self.add_native_proc(
+                    staged.add_native_proc(
                         &procedure.name,
+                        mod_name,
                         procedure
                             .arg_list
                             .iter()
@@ -102,10 +130,10 @@ impl Library {
                             .collect(),
                         procedure.returns.clone(),
                     )?;
-                    self.set_defination_module(procedure.name.clone(), mod_name.to_owned());
                 }
             }
         }
+        *self = staged;
         Ok(())
     }
 

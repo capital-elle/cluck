@@ -36,7 +36,7 @@ impl TokenStream {
     }
 
     pub fn rollback(&mut self) {
-        self.tokens = self.checkpoints.pop().unwrap();
+        self.tokens = self.checkpoints.pop().expect("rollback without checkpoint");
     }
 
     pub fn commit(&mut self) {

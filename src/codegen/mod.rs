@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use error::CodeGenError;
 /// Codegen contains the structure and logic for generating LLVM IR from the AST.
 use inkwell::builder::Builder;
 use inkwell::context::Context;
@@ -12,6 +11,7 @@ use inkwell::AddressSpace;
 use crate::semantic::sem_tree::{self, TypeSpec};
 
 mod error;
+pub use error::CodeGenError;
 mod expression;
 mod module;
 mod routine;
@@ -145,7 +145,7 @@ impl<'ctx> CodeGenContext<'ctx> {
                     })?;
                 Ok(var_val)
             }
-            _ => todo!(),
+            TypeSpec::Null => Err(CodeGenError::UnsupportedType),
         }
     }
 
@@ -169,7 +169,7 @@ impl<'ctx> CodeGenContext<'ctx> {
         None
     }
 
-    pub fn make_top_level(&self, has_return: bool) {
+    pub fn make_top_level(&self, has_return: bool) -> Result<(), error::CodeGenError> {
         let fn_type = if has_return {
             self.context.i32_type().fn_type(&[], false)
         } else {
@@ -179,28 +179,33 @@ impl<'ctx> CodeGenContext<'ctx> {
         let start_up_function = self
             .module
             .get_function("start_up")
-            .expect("Could not find start up function in the main module.");
+            .ok_or_else(|| error::CodeGenError::SymbolNotFoundInScope("start_up".to_owned()))?;
 
         let main_function = self.module.add_function("main", fn_type, None);
         let entry_block = self.context.append_basic_block(main_function, "entry");
         self.builder.position_at_end(entry_block);
-        let val = self
+        let call_result = self
             .builder
             .build_call(start_up_function, &[], "call_start_up")
-            .unwrap()
-            .try_as_basic_value()
-            .left()
-            .unwrap();
+            .map_err(|_| {
+                error::CodeGenError::LLVMError("Failed to call start_up function.".to_owned())
+            })?;
 
         if has_return {
-            self.builder
-                .build_return(Some(&val))
-                .expect("Could not build return statement.");
+            let val = call_result.try_as_basic_value().left().ok_or_else(|| {
+                error::CodeGenError::LLVMError(
+                    "start_up call did not produce a return value.".to_owned(),
+                )
+            })?;
+            self.builder.build_return(Some(&val)).map_err(|_| {
+                error::CodeGenError::LLVMError("Could not build return statement.".to_owned())
+            })?;
         } else {
-            self.builder
-                .build_return(None)
-                .expect("Could build return statement.");
+            self.builder.build_return(None).map_err(|_| {
+                error::CodeGenError::LLVMError("Could not build return statement.".to_owned())
+            })?;
         }
+        Ok(())
     }
 }
 

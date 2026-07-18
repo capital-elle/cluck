@@ -20,6 +20,6 @@ where
                 break;
             }
         }
-        Ok(last_val.unwrap())
+        last_val.ok_or(CodeGenError::EmptyRoutineBody)
     }
 }

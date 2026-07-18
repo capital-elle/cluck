@@ -292,7 +292,7 @@ where
                 })?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::Pow => todo!(),
+        ast::BinaryOp::Pow => Err(CodeGenError::Unimplemented),
         ast::BinaryOp::Equals
         | ast::BinaryOp::LessThan
         | ast::BinaryOp::GreaterThan
@@ -302,7 +302,7 @@ where
             let res = context
                 .builder
                 .build_int_compare(
-                    int_predicate_from_binary_op(op),
+                    int_predicate_from_binary_op(op)?,
                     lhs_val,
                     rhs_val,
                     &op.to_name(),
@@ -321,7 +321,7 @@ where
             let base = context
                 .builder
                 .build_int_compare(
-                    int_predicate_for_negated_binary_op(op),
+                    int_predicate_for_negated_binary_op(op)?,
                     lhs_val,
                     rhs_val,
                     &op.to_name(),
@@ -342,25 +342,33 @@ where
     }
 }
 
-fn int_predicate_from_binary_op(op: &ast::BinaryOp) -> inkwell::IntPredicate {
+fn int_predicate_from_binary_op(op: &ast::BinaryOp) -> Result<inkwell::IntPredicate, CodeGenError> {
     match op {
-        ast::BinaryOp::Equals => inkwell::IntPredicate::EQ,
-        ast::BinaryOp::NotEquals => inkwell::IntPredicate::NE,
-        ast::BinaryOp::LessThan => inkwell::IntPredicate::SLT,
-        ast::BinaryOp::GreaterThan => inkwell::IntPredicate::SGT,
-        ast::BinaryOp::LessThanOrEqual => inkwell::IntPredicate::SLE,
-        ast::BinaryOp::GreaterThanOrEqual => inkwell::IntPredicate::SGE,
-        _ => panic!("Invalid binary operator for int comparison."),
+        ast::BinaryOp::Equals => Ok(inkwell::IntPredicate::EQ),
+        ast::BinaryOp::NotEquals => Ok(inkwell::IntPredicate::NE),
+        ast::BinaryOp::LessThan => Ok(inkwell::IntPredicate::SLT),
+        ast::BinaryOp::GreaterThan => Ok(inkwell::IntPredicate::SGT),
+        ast::BinaryOp::LessThanOrEqual => Ok(inkwell::IntPredicate::SLE),
+        ast::BinaryOp::GreaterThanOrEqual => Ok(inkwell::IntPredicate::SGE),
+        _ => Err(CodeGenError::InvalidOperator(format!(
+            "{:?} is not a valid int comparison operator",
+            op
+        ))),
     }
 }
 
-fn int_predicate_for_negated_binary_op(op: &ast::BinaryOp) -> inkwell::IntPredicate {
+fn int_predicate_for_negated_binary_op(
+    op: &ast::BinaryOp,
+) -> Result<inkwell::IntPredicate, CodeGenError> {
     match op {
-        ast::BinaryOp::NotLessThan => inkwell::IntPredicate::SLT,
-        ast::BinaryOp::NotGreaterThan => inkwell::IntPredicate::SGT,
-        ast::BinaryOp::NotLessThanOrEqual => inkwell::IntPredicate::SLE,
-        ast::BinaryOp::NotGreaterThanOrEqual => inkwell::IntPredicate::SGE,
-        _ => panic!("Invalid binary operator for int comparison."),
+        ast::BinaryOp::NotLessThan => Ok(inkwell::IntPredicate::SLT),
+        ast::BinaryOp::NotGreaterThan => Ok(inkwell::IntPredicate::SGT),
+        ast::BinaryOp::NotLessThanOrEqual => Ok(inkwell::IntPredicate::SLE),
+        ast::BinaryOp::NotGreaterThanOrEqual => Ok(inkwell::IntPredicate::SGE),
+        _ => Err(CodeGenError::InvalidOperator(format!(
+            "{:?} is not a valid negated int comparison operator",
+            op
+        ))),
     }
 }
 
@@ -423,7 +431,7 @@ where
                 })?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::Pow => todo!(),
+        ast::BinaryOp::Pow => Err(CodeGenError::Unimplemented),
         ast::BinaryOp::Equals
         | ast::BinaryOp::LessThan
         | ast::BinaryOp::GreaterThan
@@ -433,7 +441,7 @@ where
             let res = context
                 .builder
                 .build_float_compare(
-                    float_predicate_from_binary_op(op),
+                    float_predicate_from_binary_op(op)?,
                     lhs_val,
                     rhs_val,
                     &op.to_name(),
@@ -452,7 +460,7 @@ where
             let base = context
                 .builder
                 .build_float_compare(
-                    float_predicate_for_negated_binary_op(op),
+                    float_predicate_for_negated_binary_op(op)?,
                     lhs_val,
                     rhs_val,
                     &op.to_name(),
@@ -473,25 +481,35 @@ where
     }
 }
 
-fn float_predicate_from_binary_op(op: &ast::BinaryOp) -> inkwell::FloatPredicate {
+fn float_predicate_from_binary_op(
+    op: &ast::BinaryOp,
+) -> Result<inkwell::FloatPredicate, CodeGenError> {
     match op {
-        ast::BinaryOp::Equals => inkwell::FloatPredicate::OEQ,
-        ast::BinaryOp::NotEquals => inkwell::FloatPredicate::ONE,
-        ast::BinaryOp::LessThan => inkwell::FloatPredicate::OLT,
-        ast::BinaryOp::GreaterThan => inkwell::FloatPredicate::OGT,
-        ast::BinaryOp::LessThanOrEqual => inkwell::FloatPredicate::OLE,
-        ast::BinaryOp::GreaterThanOrEqual => inkwell::FloatPredicate::OGE,
-        _ => panic!("Invalid binary operator for float comparison."),
+        ast::BinaryOp::Equals => Ok(inkwell::FloatPredicate::OEQ),
+        ast::BinaryOp::NotEquals => Ok(inkwell::FloatPredicate::ONE),
+        ast::BinaryOp::LessThan => Ok(inkwell::FloatPredicate::OLT),
+        ast::BinaryOp::GreaterThan => Ok(inkwell::FloatPredicate::OGT),
+        ast::BinaryOp::LessThanOrEqual => Ok(inkwell::FloatPredicate::OLE),
+        ast::BinaryOp::GreaterThanOrEqual => Ok(inkwell::FloatPredicate::OGE),
+        _ => Err(CodeGenError::InvalidOperator(format!(
+            "{:?} is not a valid float comparison operator",
+            op
+        ))),
     }
 }
 
-fn float_predicate_for_negated_binary_op(op: &ast::BinaryOp) -> inkwell::FloatPredicate {
+fn float_predicate_for_negated_binary_op(
+    op: &ast::BinaryOp,
+) -> Result<inkwell::FloatPredicate, CodeGenError> {
     match op {
-        ast::BinaryOp::NotLessThan => inkwell::FloatPredicate::OLT,
-        ast::BinaryOp::NotGreaterThan => inkwell::FloatPredicate::OGT,
-        ast::BinaryOp::NotLessThanOrEqual => inkwell::FloatPredicate::OLE,
-        ast::BinaryOp::NotGreaterThanOrEqual => inkwell::FloatPredicate::OGE,
-        _ => panic!("Invalid binary operator for float comparison."),
+        ast::BinaryOp::NotLessThan => Ok(inkwell::FloatPredicate::OLT),
+        ast::BinaryOp::NotGreaterThan => Ok(inkwell::FloatPredicate::OGT),
+        ast::BinaryOp::NotLessThanOrEqual => Ok(inkwell::FloatPredicate::OLE),
+        ast::BinaryOp::NotGreaterThanOrEqual => Ok(inkwell::FloatPredicate::OGE),
+        _ => Err(CodeGenError::InvalidOperator(format!(
+            "{:?} is not a valid negated float comparison operator",
+            op
+        ))),
     }
 }
 

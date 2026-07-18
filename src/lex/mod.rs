@@ -1,6 +1,8 @@
 pub mod token;
 pub mod token_stream;
 
+use std::fmt;
+
 // re-export the token and token_stream modules
 pub use token::Token;
 pub use token_stream::TokenStream;
@@ -11,6 +13,22 @@ pub enum LexicalError {
     #[default]
     InvalidToken,
 }
+
+impl fmt::Display for LexicalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LexicalError::InvalidIdentifier(s) => {
+                write!(
+                    f,
+                    "invalid identifier '{s}' (identifiers cannot start with a digit)"
+                )
+            }
+            LexicalError::InvalidToken => write!(f, "invalid token"),
+        }
+    }
+}
+
+impl std::error::Error for LexicalError {}
 
 #[cfg(test)]
 mod tests {

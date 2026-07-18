@@ -9,10 +9,13 @@ use clap::Parser;
 
 pub mod back_end;
 pub mod codegen;
+pub mod error;
 pub mod front_end;
 pub mod lex;
 pub mod parser;
 pub mod semantic;
+
+pub use error::CluckError;
 
 #[cfg(test)]
 mod testing;

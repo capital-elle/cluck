@@ -6,6 +6,8 @@ mod routine;
 mod statement;
 mod typespec;
 
+use std::fmt;
+
 use crate::lex::token_stream::TokenError;
 pub use module::parse_module;
 
@@ -18,13 +20,34 @@ pub enum ParseError {
         got: crate::lex::Token,
         want: String,
     },
-    /// Gernal parse failure.  This is a catch all for when we can't be more specific.
+    /// General parse failure.  This is a catch all for when we can't be more specific.
     ParseFailed(String),
-    /// Yes, it's weird to have a semantic error in the parser, but it's a good place to catch
-    /// certain problems like a mismatch in the name associated with the end.
-    SemanticError(String),
+    /// The name after `end` didn't match the name the block was opened with.
+    EndNameMismatch {
+        expected: String,
+        got: String,
+    },
     UnhandledCase,
 }
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ParseError::UnexpectedEOF => write!(f, "unexpected end of file"),
+            ParseError::UnexpectedToken { got, want } => {
+                write!(f, "unexpected token {got}, expected {want}")
+            }
+            ParseError::ParseFailed(msg) => write!(f, "parse failed: {msg}"),
+            ParseError::EndNameMismatch { expected, got } => write!(
+                f,
+                "mismatched name at 'end': expected '{expected}', got '{got}'"
+            ),
+            ParseError::UnhandledCase => write!(f, "unhandled parse case"),
+        }
+    }
+}
+
+impl std::error::Error for ParseError {}
 
 pub(in crate::parser) fn map_ts_error(e: TokenError) -> ParseError {
     match e {

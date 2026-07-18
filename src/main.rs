@@ -11,29 +11,36 @@ fn main() {
         exit(0);
     }
     let mut modules = vec![];
+    let mut had_error = false;
 
     for file in &cli.files {
         if cli.files.len() > 1 {
             println!("Processing file: {}", file);
         }
-        let ast = match front_end::process_file(file, &cli) {
-            Some(value) => value,
-            None => continue,
-        };
-
-        // we're going to store the modules for another pass because eventually we're going
-        // to need to merge specs before going on to the codegen phase.
-        modules.push((file, ast));
+        match front_end::process_file(file, &cli) {
+            Ok(Some(ast)) => modules.push((file, ast)),
+            Ok(None) => continue,
+            Err(e) => {
+                eprintln!("Error processing {}: {}", file, e);
+                had_error = true;
+            }
+        }
     }
 
     let mut lib = semantic::library::Library::new();
     for (f, m) in &modules {
-        lib.process_module(f, m)
-            .expect("Failed to process the library");
+        if let Err(e) = lib.process_module(f, m) {
+            eprintln!("Error building library entry for {}: {}", f, e);
+            had_error = true;
+        }
     }
 
     if cli.dump_lib {
         println!("Library: {:#?}", lib);
+    }
+
+    if had_error {
+        exit(1);
     }
 
     if cli.lex || cli.parse {
@@ -41,10 +48,17 @@ fn main() {
     }
 
     let machine_target = back_end::setup_target();
-    for m in &modules {
-        if m.0.ends_with(".spc") {
+    for (f, m) in &modules {
+        if f.ends_with(".spc") {
             continue;
         }
-        back_end::process_module(m.0, &m.1, &lib, &cli, &machine_target)
+        if let Err(e) = back_end::process_module(f, m, &lib, &cli, &machine_target) {
+            eprintln!("Error processing module {}: {}", f, e);
+            had_error = true;
+        }
+    }
+
+    if had_error {
+        exit(1);
     }
 }

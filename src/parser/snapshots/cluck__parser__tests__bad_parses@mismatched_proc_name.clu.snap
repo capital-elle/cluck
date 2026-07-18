@@ -6,4 +6,4 @@ input_file: src/parser/test_inputs/bad_inputs/mismatched_proc_name.clu
 src: |-
   my_func = proc()
   end your_func
-err: SemanticError("Mismatched name at end of proc.  Expected my_func, got your_func")
+err: 'EndNameMismatch { expected: "my_func", got: "your_func" }'
