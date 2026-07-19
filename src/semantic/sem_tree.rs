@@ -75,6 +75,24 @@ impl fmt::Display for TypeSpec {
     }
 }
 
+/// `ast::TypeSpec` and `sem_tree::TypeSpec` are structurally identical — the semantic tree
+/// keeps its own copy so it isn't coupled to the parser's tree, but the conversion between them
+/// is otherwise mechanical and infallible, so it lives here as one `From` impl instead of being
+/// hand-rolled at every `process_typespec` call site in the analyzer.
+impl From<&ast::TypeSpec> for TypeSpec {
+    fn from(typ: &ast::TypeSpec) -> Self {
+        match typ {
+            ast::TypeSpec::Null => TypeSpec::Null,
+            ast::TypeSpec::Bool => TypeSpec::Bool,
+            ast::TypeSpec::Int => TypeSpec::Int,
+            ast::TypeSpec::Real => TypeSpec::Real,
+            ast::TypeSpec::Char => TypeSpec::Char,
+            ast::TypeSpec::String => TypeSpec::String,
+            ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(inner.as_ref().into())),
+        }
+    }
+}
+
 /// The statement is a core building block of the language.  The types of statements will be built
 /// up as the compiler is built
 #[derive(Debug, Clone, PartialEq)]

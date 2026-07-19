@@ -1,12 +1,11 @@
-use std::collections::VecDeque;
-
 use crate::lex::token::Token;
 /// A TokenStream is, as its name suggests, a stream of tokens.  This will be used to work with the
 /// tokens in the parser phase to generate the AST.  It provides look-ahead functionality so that
 /// we can better understand how to transition in the grammar.
 pub struct TokenStream {
-    tokens: VecDeque<Token>,
-    checkpoints: Vec<VecDeque<Token>>,
+    tokens: Vec<Token>,
+    pos: usize,
+    checkpoints: Vec<usize>,
 }
 
 pub enum TokenError {
@@ -18,57 +17,40 @@ pub enum TokenError {
 impl TokenStream {
     pub fn new(tokens: Vec<Token>) -> TokenStream {
         TokenStream {
-            tokens: tokens.into(),
+            tokens,
+            pos: 0,
             checkpoints: vec![],
         }
     }
 
-    pub fn restore(&mut self, tokens: &[Token]) {
-        // There is probably a better way to do this, but for now we'll just
-        // loop and clone.
-        for iu in tokens.iter().rev() {
-            self.tokens.push_front(iu.clone());
-        }
-    }
-
     pub fn checkpoint(&mut self) {
-        self.checkpoints.push(self.tokens.clone());
+        self.checkpoints.push(self.pos);
     }
 
     pub fn rollback(&mut self) {
-        self.tokens = self.checkpoints.pop().expect("rollback without checkpoint");
+        self.pos = self.checkpoints.pop().expect("rollback without checkpoint");
     }
 
     pub fn commit(&mut self) {
         self.checkpoints.pop();
     }
 
-    // Return the next token in the stream, consuming it.
-    // TODO(quality-plan Phase 3.1): the cursor-based rewrite renames this to
-    // `advance()`, at which point this allow goes away.
-    #[allow(clippy::should_implement_trait)]
-    pub fn next(&mut self) -> Option<Token> {
-        self.tokens.pop_front()
+    /// Return the next token in the stream, consuming it.
+    pub fn advance(&mut self) -> Option<&Token> {
+        let tok = self.tokens.get(self.pos)?;
+        self.pos += 1;
+        Some(tok)
     }
 
     /// Return the next token without consuming it.
-    pub fn peek(&self) -> Option<Token> {
-        let front = self.tokens.front();
-        front.cloned()
+    pub fn peek(&self) -> Option<&Token> {
+        self.tokens.get(self.pos)
     }
 
     /// Return the next n tokens without consuming them.
-    pub fn peek_n(&self, n: usize) -> Vec<Token> {
-        let mut vec = vec![];
-
-        for i in 0..n {
-            let e = self.tokens.get(i);
-            match e {
-                Some(t) => vec.push(t.clone()),
-                None => break,
-            }
-        }
-        vec
+    pub fn peek_n(&self, n: usize) -> &[Token] {
+        let end = (self.pos + n).min(self.tokens.len());
+        &self.tokens[self.pos..end]
     }
 
     /// Get the next n tokens, consuming them.
@@ -76,9 +58,8 @@ impl TokenStream {
         let mut vec = vec![];
 
         for _ in 0..n {
-            let e = self.next();
-            match e {
-                Some(t) => vec.push(t),
+            match self.advance() {
+                Some(t) => vec.push(t.clone()),
                 None => break,
             }
         }
@@ -86,29 +67,32 @@ impl TokenStream {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.tokens.is_empty()
+        self.pos >= self.tokens.len()
     }
 
     pub fn len(&self) -> usize {
-        self.tokens.len()
+        self.tokens.len() - self.pos
     }
 
     /// Consume the next token in the stream, returning OK(Token) if it matches
     /// the expected token, and Err(Token) if it does not.
     pub fn expect_next(&mut self, want: &Token) -> Result<Token, TokenError> {
-        let got = self.next().ok_or(TokenError::UnexpectedEOF)?;
+        let got = self.advance().ok_or(TokenError::UnexpectedEOF)?.clone();
 
         if got == *want {
             Ok(got)
         } else {
-            Err(TokenError::UnexpectedToken(got, want.token_text()))
+            Err(TokenError::UnexpectedToken(
+                got,
+                want.token_text().to_owned(),
+            ))
         }
     }
 
     // Consume the next token in the stream if it matches the target token.
     pub fn eat_if(&mut self, want: &Token) -> bool {
-        if self.peek() == Some(want.clone()) {
-            self.next();
+        if self.peek() == Some(want) {
+            self.advance();
             true
         } else {
             false
@@ -118,9 +102,9 @@ impl TokenStream {
     /// Consume the next token in the stream, returning OK(Token) if its discrimiant
     /// matches the expected one, and Err(Token) if it does not.
     pub fn expect_next_type(&mut self, want: &str) -> Result<Token, TokenError> {
-        let got = self.next().ok_or(TokenError::UnexpectedEOF)?;
+        let got = self.advance().ok_or(TokenError::UnexpectedEOF)?.clone();
         let desc = got.token_text();
-        if desc == *want {
+        if desc == want {
             Ok(got)
         } else {
             Err(TokenError::UnexpectedToken(got, want.to_string()))
@@ -130,10 +114,7 @@ impl TokenStream {
     /// Check to see if the next token is the one we expect.   This is just a boolean operation
     /// and does not consume the token.
     pub fn is_next(&self, want: &Token) -> bool {
-        match self.peek() {
-            Some(t) => t == *want,
-            None => false,
-        }
+        self.peek() == Some(want)
     }
 
     /// Check to see if the next n tokens match the expectation.  This will not consume
@@ -143,11 +124,11 @@ impl TokenStream {
         if got.len() != want.len() {
             return Err(TokenError::UnexpectedEOF);
         }
-        for (want_tok, got_tok) in want.iter().zip(&got) {
+        for (want_tok, got_tok) in want.iter().zip(got) {
             if got_tok != want_tok {
                 return Err(TokenError::UnexpectedToken(
                     got_tok.clone(),
-                    want_tok.token_text(),
+                    want_tok.token_text().to_owned(),
                 ));
             }
         }
@@ -161,7 +142,7 @@ impl TokenStream {
         if got.len() != want.len() {
             return Err(TokenError::UnexpectedEOF);
         }
-        for (want_text, got_tok) in want.iter().zip(&got) {
+        for (want_text, got_tok) in want.iter().zip(got) {
             if got_tok.token_text() != *want_text {
                 return Err(TokenError::UnexpectedType(
                     got_tok.clone(),
@@ -176,7 +157,7 @@ impl TokenStream {
     /// semicolons in the language.
     pub fn skip_semi(&mut self) {
         if let Some(Token::Semicolon) = self.peek() {
-            self.next();
+            self.advance();
         }
     }
 }
@@ -200,19 +181,22 @@ mod tests {
         let mut stream = TokenStream::new(tokens);
         assert!(!stream.is_empty());
 
-        assert_eq!(stream.peek(), Some(Token::Identifier("test".to_owned())));
-        assert_eq!(stream.next(), Some(Token::Identifier("test".to_owned())));
+        assert_eq!(stream.peek(), Some(&Token::Identifier("test".to_owned())));
+        assert_eq!(
+            stream.advance(),
+            Some(&Token::Identifier("test".to_owned()))
+        );
 
         // consume the rest.
-        assert_eq!(stream.next(), Some(Token::Equals));
-        assert_eq!(stream.next(), Some(Token::Proc));
-        assert_eq!(stream.next(), Some(Token::LParen));
-        assert_eq!(stream.next(), Some(Token::RParen));
+        assert_eq!(stream.advance(), Some(&Token::Equals));
+        assert_eq!(stream.advance(), Some(&Token::Proc));
+        assert_eq!(stream.advance(), Some(&Token::LParen));
+        assert_eq!(stream.advance(), Some(&Token::RParen));
 
         // now things should be empty.
         assert_eq!(stream.peek(), None);
-        assert_eq!(stream.peek_n(2), vec![]);
-        assert_eq!(stream.next(), None);
+        assert_eq!(stream.peek_n(2), &[]);
+        assert_eq!(stream.advance(), None);
         assert!(stream.is_empty());
     }
 
@@ -249,8 +233,8 @@ mod tests {
         ]
         "#);
 
-        stream.next();
-        stream.next();
+        stream.advance();
+        stream.advance();
 
         assert!(stream.is_empty());
         assert_eq!(stream.peek_n(2).len(), 0);
@@ -347,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn test_restore_stream() {
+    fn test_checkpoint_rollback() {
         let tokens = vec![
             Token::Proc,
             Token::Identifier("bar".to_owned()),
@@ -355,6 +339,7 @@ mod tests {
         ];
 
         let mut stream = TokenStream::new(tokens);
+        stream.checkpoint();
         let taken = stream.get_next(2);
         assert_eq!(taken.len(), 2);
         assert_eq!(stream.len(), 1);
@@ -363,8 +348,8 @@ mod tests {
             vec![Token::Proc, Token::Identifier("bar".to_owned())]
         );
 
-        stream.restore(&taken);
+        stream.rollback();
         assert_eq!(stream.len(), 3);
-        assert_eq!(stream.peek(), Some(Token::Proc));
+        assert_eq!(stream.peek(), Some(&Token::Proc));
     }
 }

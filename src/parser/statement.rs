@@ -10,16 +10,18 @@ use super::{
 };
 
 pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
-    let Some(next) = ts.peek() else {
+    // Cloned because the `Token::Identifier` arm below needs to extract the owned name, and the
+    // arms consume further tokens from `ts` while `next`'s data is still in use.
+    let Some(next) = ts.peek().cloned() else {
         return Ok(None);
     };
     match next {
         Token::Return => {
             let mut exprs = vec![];
-            ts.next();
+            ts.advance();
             // if there is a return value it will be wrapped in parens.
             if ts.is_next(&Token::LParen) {
-                ts.next();
+                ts.advance();
                 let expr = parse_expression(ts, 0)?;
                 exprs.push(expr);
                 ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
@@ -28,13 +30,12 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
             Ok(Some(ast::Statement::Return(exprs)))
         }
         Token::Identifier(name) => {
-            ts.next(); // consume the identifier
-            let id_expr = process_identifier(ts, name.clone())?;
+            ts.advance(); // consume the identifier
+            let id_expr = process_identifier(ts, name)?;
             if id_expr.is_none() {
                 return Ok(None);
             }
-            let next = ts.peek();
-            if next.is_none() {
+            if ts.peek().is_none() {
                 return Ok(id_expr);
             }
 
@@ -42,21 +43,21 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
             Ok(id_expr)
         }
         Token::If => {
-            ts.next();
+            ts.advance();
             let condition = parse_expression(ts, 0)?;
             ts.expect_next(&Token::Then).map_err(map_ts_error)?;
             let then_body = super::body::parse_body(ts)?;
             let mut else_body = None;
             let mut elseif_branches = vec![];
             while ts.is_next(&Token::ElseIf) {
-                ts.next();
+                ts.advance();
                 let condition = parse_expression(ts, 0)?;
                 ts.expect_next(&Token::Then).map_err(map_ts_error)?;
                 let body = super::body::parse_body(ts)?;
                 elseif_branches.push((condition, body));
             }
             if ts.is_next(&Token::Else) {
-                ts.next();
+                ts.advance();
                 else_body = Some(super::body::parse_body(ts)?);
             }
             let if_stmt = build_if_statement(condition, then_body, elseif_branches, else_body)?;
@@ -97,10 +98,10 @@ fn process_identifier(
     ts: &mut TokenStream,
     name: String,
 ) -> Result<Option<ast::Statement>, ParseError> {
-    let mut next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+    let next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
     match next {
         Token::Colon => {
-            ts.next(); // consume the colon
+            ts.advance(); // consume the colon
 
             // this is either idn: type_spec := expresson or a decl
             let type_spec = parse_typespec(ts)?;
@@ -122,17 +123,19 @@ fn process_identifier(
         }
         Token::Comma => {
             let mut vars = vec![name];
+            let mut next = next;
             while next == Token::Comma {
-                ts.next(); // consume the comma
-                next = ts.next().ok_or(ParseError::UnexpectedEOF)?;
-                if let Token::Identifier(name) = next {
-                    vars.push(name);
-                } else {
-                    return Err(ParseError::ParseFailed(
-                        "Failed to parse statement with identifier".to_owned(),
-                    ));
+                ts.advance(); // consume the comma
+                let tok = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
+                match tok {
+                    Token::Identifier(name) => vars.push(name),
+                    _ => {
+                        return Err(ParseError::ParseFailed(
+                            "Failed to parse statement with identifier".to_owned(),
+                        ))
+                    }
                 }
-                next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
+                next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
             }
 
             if next != Token::Colon {
@@ -141,7 +144,7 @@ fn process_identifier(
                     want: Token::Colon.to_string(),
                 });
             }
-            ts.next(); // consume the colon
+            ts.advance(); // consume the colon
             let type_spec = parse_typespec(ts)?;
             Ok(Some(ast::Statement::Decl {
                 vars,
@@ -149,7 +152,7 @@ fn process_identifier(
             }))
         }
         Token::Assign => {
-            ts.next(); // consume the assign
+            ts.advance(); // consume the assign
             let expression = parse_expression(ts, 0)?;
             ts.skip_semi();
             Ok(Some(ast::Statement::Assign {
@@ -158,14 +161,14 @@ fn process_identifier(
             }))
         }
         Token::LParen => {
-            ts.next(); // consume the lparen
+            ts.advance(); // consume the lparen
 
             let mut args = vec![];
             while !ts.is_next(&Token::RParen) {
                 let arg = parse_expression(ts, 0)?;
                 args.push(arg);
                 if ts.is_next(&Token::Comma) {
-                    ts.next();
+                    ts.advance();
                 }
             }
             ts.expect_next(&Token::RParen).map_err(map_ts_error)?;

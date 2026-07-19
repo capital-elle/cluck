@@ -305,7 +305,7 @@ where
                     int_predicate_from_binary_op(op)?,
                     lhs_val,
                     rhs_val,
-                    &op.to_name(),
+                    op.to_name(),
                 )
                 .map_err(|_| {
                     CodeGenError::LLVMError(
@@ -324,7 +324,7 @@ where
                     int_predicate_for_negated_binary_op(op)?,
                     lhs_val,
                     rhs_val,
-                    &op.to_name(),
+                    op.to_name(),
                 )
                 .map_err(|_| {
                     CodeGenError::LLVMError(
@@ -444,7 +444,7 @@ where
                     float_predicate_from_binary_op(op)?,
                     lhs_val,
                     rhs_val,
-                    &op.to_name(),
+                    op.to_name(),
                 )
                 .map_err(|_| {
                     CodeGenError::LLVMError(
@@ -463,7 +463,7 @@ where
                     float_predicate_for_negated_binary_op(op)?,
                     lhs_val,
                     rhs_val,
-                    &op.to_name(),
+                    op.to_name(),
                 )
                 .map_err(|_| {
                     CodeGenError::LLVMError(
@@ -530,13 +530,13 @@ where
     let res = match *op {
         ast::BinaryOp::And => context
             .builder
-            .build_and(lhs_val, rhs_val, &op.to_name())
+            .build_and(lhs_val, rhs_val, op.to_name())
             .map_err(|_| {
                 CodeGenError::LLVMError("Failed to generate and statement in LLVM.".to_owned())
             })?,
         ast::BinaryOp::Or => context
             .builder
-            .build_or(lhs_val, rhs_val, &op.to_name())
+            .build_or(lhs_val, rhs_val, op.to_name())
             .map_err(|_| {
                 CodeGenError::LLVMError("Failed to generate or statement in LLVM.".to_owned())
             })?,

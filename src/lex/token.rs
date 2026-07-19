@@ -1,6 +1,5 @@
 use super::LexicalError;
 use logos::Logos;
-use regex::Regex;
 
 use std::fmt;
 #[derive(Logos, Clone, Debug, PartialEq)]
@@ -169,64 +168,64 @@ impl fmt::Display for Token {
 }
 
 impl Token {
-    pub fn token_text(&self) -> String {
+    pub fn token_text(&self) -> &'static str {
         match self {
-            Token::End => "end".to_owned(),
-            Token::Int => "int".to_owned(),
-            Token::Real => "real".to_owned(),
-            Token::Array => "array".to_owned(),
-            Token::Proc => "proc".to_owned(),
-            Token::Return => "return".to_owned(),
-            Token::Returns => "returns".to_owned(),
-            Token::LParen => "(".to_owned(),
-            Token::RParen => ")".to_owned(),
-            Token::LBracket => "[".to_owned(),
-            Token::RBracket => "]".to_owned(),
-            Token::Comma => ",".to_owned(),
-            Token::Semicolon => ";".to_owned(),
-            Token::Colon => ":".to_owned(),
-            Token::Dollar => "$".to_owned(),
-            Token::Equals => "=".to_owned(),
-            Token::NotEquals => "~=".to_owned(),
-            Token::Identifier { .. } => "identifier".to_owned(),
-            Token::IntegerLiteral { .. } => "integer literal".to_owned(),
-            Token::RealLiteral { .. } => "real literal".to_owned(),
-            Token::Comment => "comment".to_owned(),
-            Token::BadIdentifier { .. } => "bad identifier".to_owned(),
-            Token::EndOfFile => "end of file".to_owned(),
-            Token::Power => "**".to_owned(),
-            Token::Mul => "*".to_owned(),
-            Token::Div => "/".to_owned(),
-            Token::Remainder => "//".to_owned(),
-            Token::Plus => "+".to_owned(),
-            Token::Minus => "-".to_owned(),
-            Token::Not => "~".to_owned(),
-            Token::Assign => ":=".to_owned(),
-            Token::LessThan => "<".to_owned(),
-            Token::GreaterThan => ">".to_owned(),
-            Token::LessThanEqual => "<=".to_owned(),
-            Token::GreaterThanEqual => ">=".to_owned(),
-            Token::NotGreaterThan => "~>".to_owned(),
-            Token::NotLessThan => "~<".to_owned(),
-            Token::NotLessThanEqual => "~<=".to_owned(),
-            Token::NotGreaterThanEqual => "~>=".to_owned(),
-            Token::If => "if".to_owned(),
-            Token::Then => "then".to_owned(),
-            Token::Else => "else".to_owned(),
-            Token::ElseIf => "elseif".to_owned(),
-            Token::Bool => "bool".to_owned(),
-            Token::True => "true".to_owned(),
-            Token::False => "false".to_owned(),
-            Token::And => "&".to_owned(),
-            Token::Or => "|".to_owned(),
-            Token::Cand => "cand".to_owned(),
-            Token::Cor => "cor".to_owned(),
-            Token::Null => "null".to_owned(),
-            Token::Nil => "nil".to_owned(),
-            Token::Char => "char".to_owned(),
-            Token::CharLiteral(_) => "char literal".to_owned(),
-            Token::String => "string".to_owned(),
-            Token::StringLiteral(_) => "string literal".to_owned(),
+            Token::End => "end",
+            Token::Int => "int",
+            Token::Real => "real",
+            Token::Array => "array",
+            Token::Proc => "proc",
+            Token::Return => "return",
+            Token::Returns => "returns",
+            Token::LParen => "(",
+            Token::RParen => ")",
+            Token::LBracket => "[",
+            Token::RBracket => "]",
+            Token::Comma => ",",
+            Token::Semicolon => ";",
+            Token::Colon => ":",
+            Token::Dollar => "$",
+            Token::Equals => "=",
+            Token::NotEquals => "~=",
+            Token::Identifier { .. } => "identifier",
+            Token::IntegerLiteral { .. } => "integer literal",
+            Token::RealLiteral { .. } => "real literal",
+            Token::Comment => "comment",
+            Token::BadIdentifier { .. } => "bad identifier",
+            Token::EndOfFile => "end of file",
+            Token::Power => "**",
+            Token::Mul => "*",
+            Token::Div => "/",
+            Token::Remainder => "//",
+            Token::Plus => "+",
+            Token::Minus => "-",
+            Token::Not => "~",
+            Token::Assign => ":=",
+            Token::LessThan => "<",
+            Token::GreaterThan => ">",
+            Token::LessThanEqual => "<=",
+            Token::GreaterThanEqual => ">=",
+            Token::NotGreaterThan => "~>",
+            Token::NotLessThan => "~<",
+            Token::NotLessThanEqual => "~<=",
+            Token::NotGreaterThanEqual => "~>=",
+            Token::If => "if",
+            Token::Then => "then",
+            Token::Else => "else",
+            Token::ElseIf => "elseif",
+            Token::Bool => "bool",
+            Token::True => "true",
+            Token::False => "false",
+            Token::And => "&",
+            Token::Or => "|",
+            Token::Cand => "cand",
+            Token::Cor => "cor",
+            Token::Null => "null",
+            Token::Nil => "nil",
+            Token::Char => "char",
+            Token::CharLiteral(_) => "char literal",
+            Token::String => "string",
+            Token::StringLiteral(_) => "string literal",
         }
     }
 
@@ -291,11 +290,15 @@ pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     all_tokens.into_iter().map(|t| t.unwrap()).collect()
 }
 
+/// A `\` followed by exactly 3 octal digits, e.g. `\101`.
+fn is_octal_escape(s: &str) -> bool {
+    s.strip_prefix('\\')
+        .is_some_and(|rest| rest.len() == 3 && rest.chars().all(|c| c.is_ascii_digit()))
+}
+
 fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
     // remove the open and close single quotes from the literal.
-    let token = lex.slice().to_string();
-
-    let mut chars = token.chars();
+    let mut chars = lex.slice().chars();
     chars.next();
     chars.next_back();
     let char_as_string: String = chars.collect();
@@ -310,8 +313,7 @@ fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
         "\\r" | "\\R" => Ok('\r'),
         "\\v" | "\\V" => Ok('\x0B'),
         _ => {
-            let re = Regex::new(r"\\\d\d\d").unwrap();
-            if re.is_match(char_as_string.as_str()) {
+            if is_octal_escape(char_as_string.as_str()) {
                 let mut chars = char_as_string.chars();
                 chars.next();
                 let code_point_str: String = chars.collect();
@@ -332,8 +334,7 @@ fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
 
 fn extract_string(lex: &mut logos::Lexer<Token>) -> Result<String, LexicalError> {
     // remove the open and close quotes from the literal.
-    let token = lex.slice().to_string();
-    let mut chars = token.chars();
+    let mut chars = lex.slice().chars();
     chars.next();
     chars.next_back();
     let mut str: String = String::from("");

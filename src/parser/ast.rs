@@ -172,28 +172,28 @@ impl BinaryOp {
     }
     /// Get the name of the binary operator as a string.  This is useful for generating code.
     /// However, code may not use these strings.
-    pub fn to_name(&self) -> String {
+    pub fn to_name(&self) -> &'static str {
         match self {
-            BinaryOp::Add => "add".to_owned(),
-            BinaryOp::Sub => "sub".to_owned(),
-            BinaryOp::Mul => "mul".to_owned(),
-            BinaryOp::Div => "div".to_owned(),
-            BinaryOp::Remainder => "remainder".to_owned(),
-            BinaryOp::Pow => "pow".to_owned(),
-            BinaryOp::Equals => "equals".to_owned(),
-            BinaryOp::NotEquals => "not_equals".to_owned(),
-            BinaryOp::LessThan => "less_than".to_owned(),
-            BinaryOp::GreaterThan => "greater_than".to_owned(),
-            BinaryOp::LessThanOrEqual => "less_than_eq".to_owned(),
-            BinaryOp::GreaterThanOrEqual => "greater_than_eq".to_owned(),
-            BinaryOp::NotLessThan => "not_lt".to_owned(),
-            BinaryOp::NotGreaterThan => "not_gt".to_owned(),
-            BinaryOp::NotLessThanOrEqual => "not_gte".to_owned(),
-            BinaryOp::NotGreaterThanOrEqual => "not_lte".to_owned(),
-            BinaryOp::And => "and".to_owned(),
-            BinaryOp::Or => "or".to_owned(),
-            BinaryOp::Cand => "cand".to_owned(),
-            BinaryOp::Cor => "cor".to_owned(),
+            BinaryOp::Add => "add",
+            BinaryOp::Sub => "sub",
+            BinaryOp::Mul => "mul",
+            BinaryOp::Div => "div",
+            BinaryOp::Remainder => "remainder",
+            BinaryOp::Pow => "pow",
+            BinaryOp::Equals => "equals",
+            BinaryOp::NotEquals => "not_equals",
+            BinaryOp::LessThan => "less_than",
+            BinaryOp::GreaterThan => "greater_than",
+            BinaryOp::LessThanOrEqual => "less_than_eq",
+            BinaryOp::GreaterThanOrEqual => "greater_than_eq",
+            BinaryOp::NotLessThan => "not_lt",
+            BinaryOp::NotGreaterThan => "not_gt",
+            BinaryOp::NotLessThanOrEqual => "not_gte",
+            BinaryOp::NotGreaterThanOrEqual => "not_lte",
+            BinaryOp::And => "and",
+            BinaryOp::Or => "or",
+            BinaryOp::Cand => "cand",
+            BinaryOp::Cor => "cor",
         }
     }
 }
