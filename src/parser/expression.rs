@@ -128,61 +128,70 @@ fn handle_compound_primary(
 
 fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
     ts.checkpoint();
-    if let Ok(typespec) = parse_typespec(ts) {
-        if !ts.eat_if(&Token::Dollar) {
-            ts.rollback();
-            return Ok(None);
-        }
-        if !ts.eat_if(&Token::LBracket) {
-            ts.rollback();
-            return Ok(None);
-        }
-        // check for empty initializer
-        if ts.is_next(&Token::RBracket) {
-            ts.advance();
-            ts.commit();
-            return Ok(Some(ast::Primary::ArrayConstructor {
-                typ: typespec,
-                low_bound: None,
-                vals: vec![],
-            }));
-        }
-        // nomal case where there's an expression in the constructor.
-        let mut vals = vec![];
-        let first = parse_expression(ts, 0)?;
-        let lower = if !ts.eat_if(&Token::Colon) {
-            vals.push(first);
-            ts.eat_if(&Token::Comma);
-            None
-        } else {
-            Some(Box::new(first))
-        };
-        loop {
-            let Some(next) = ts.peek() else {
-                return Err(ParseError::UnexpectedEOF);
-            };
-            if *next == Token::RBracket {
-                ts.advance();
-                break;
-            }
-            let val = parse_expression(ts, 0)?;
-            vals.push(val);
-            let got_comma = ts.eat_if(&Token::Comma);
-            if !got_comma && !ts.is_next(&Token::RBracket) {
-                return Err(ParseError::UnexpectedToken {
-                    got: ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone(),
-                    want: "comma or right bracket".to_owned(),
-                });
-            }
-        }
-        ts.commit();
-        Ok(Some(ast::Primary::ArrayConstructor {
-            typ: typespec,
-            low_bound: lower,
-            vals,
-        }))
-    } else {
-        ts.rollback();
-        Ok(None)
+    let result = try_cluster_call_inner(ts);
+    match &result {
+        // Successful parse, or a definitive non-match (wrong prefix): keep the consumed
+        // tokens / rewind cleanly, no error to propagate past this point.
+        Ok(Some(_)) => ts.commit(),
+        Ok(None) => ts.rollback(),
+        // A real parse error partway through an already-committed-to array constructor
+        // (e.g. after consuming `$[`) must still roll back so the checkpoint stack stays
+        // balanced for the caller, which will go on to try other primaries.
+        Err(_) => ts.rollback(),
     }
+    result
+}
+
+fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
+    let Ok(typespec) = parse_typespec(ts) else {
+        return Ok(None);
+    };
+    if !ts.eat_if(&Token::Dollar) {
+        return Ok(None);
+    }
+    if !ts.eat_if(&Token::LBracket) {
+        return Ok(None);
+    }
+    // check for empty initializer
+    if ts.is_next(&Token::RBracket) {
+        ts.advance();
+        return Ok(Some(ast::Primary::ArrayConstructor {
+            typ: typespec,
+            low_bound: None,
+            vals: vec![],
+        }));
+    }
+    // nomal case where there's an expression in the constructor.
+    let mut vals = vec![];
+    let first = parse_expression(ts, 0)?;
+    let lower = if !ts.eat_if(&Token::Colon) {
+        vals.push(first);
+        ts.eat_if(&Token::Comma);
+        None
+    } else {
+        Some(Box::new(first))
+    };
+    loop {
+        let Some(next) = ts.peek() else {
+            return Err(ParseError::UnexpectedEOF);
+        };
+        if *next == Token::RBracket {
+            ts.advance();
+            break;
+        }
+        let val = parse_expression(ts, 0)?;
+        vals.push(val);
+        let got_comma = ts.eat_if(&Token::Comma);
+        if !got_comma && !ts.is_next(&Token::RBracket) {
+            return Err(ParseError::UnexpectedToken {
+                got: ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone(),
+                want: "comma or right bracket".to_owned(),
+            });
+        }
+    }
+    Ok(Some(ast::Primary::ArrayConstructor {
+        typ: typespec,
+        low_bound: lower,
+        vals,
+    }))
 }

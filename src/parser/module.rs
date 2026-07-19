@@ -111,7 +111,7 @@ fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
             Token::Colon => {
                 let type_spec: ast::TypeSpec = parse_typespec(ts)?;
                 decls.push(ast::Decl {
-                    names: ids.clone(),
+                    names: std::mem::take(&mut ids),
                     typ: type_spec,
                 });
                 ts.eat_if(&Token::Comma);

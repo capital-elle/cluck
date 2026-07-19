@@ -19,6 +19,17 @@ where
         for proto in &self.external_prototypes {
             create_proto_from_proto(proto, context);
         }
+        // Pre-declare every locally-defined procedure so that a call to one which appears
+        // later in the file (a forward reference) can still find its declaration; each
+        // procedure's own codegen below reuses this declaration via `get_function` rather
+        // than creating a duplicate.
+        for c in &self.component {
+            match c {
+                sem_tree::TopLevelItem::Procedure(p) => {
+                    create_proto_fn_val(p, context);
+                }
+            };
+        }
         let mut last = Err(CodeGenError::Unimplemented);
         for c in &self.component {
             last = match c {
