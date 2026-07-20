@@ -3,11 +3,12 @@
 use crate::error::CluckError;
 use crate::lex;
 use crate::parser;
+use std::path::Path;
 
 /// Process a single source file through lexing and parsing. Returns `Ok(None)` if the CLI asked
 /// to stop after the lexing phase (`--lex`), rather than an error, since that's not a failure.
 pub fn process_file(
-    file: &str,
+    file: &Path,
     cli: &crate::Cli,
 ) -> Result<Option<parser::ast::Module>, CluckError> {
     let all_tokens = lex_file(file)?;
@@ -31,9 +32,9 @@ fn validate_tokens(
     tokens.into_iter().collect()
 }
 
-fn lex_file(file: &str) -> Result<Vec<lex::Token>, CluckError> {
+fn lex_file(file: &Path) -> Result<Vec<lex::Token>, CluckError> {
     let src = std::fs::read_to_string(file).map_err(|source| CluckError::Io {
-        file: file.to_owned(),
+        file: file.to_path_buf(),
         source,
     })?;
     let lexer = lex::token::lex_src(&src);
