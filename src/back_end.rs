@@ -43,7 +43,7 @@ pub fn process_module(
 
 /// If `module` defines `start_up`, returns whether it has a return value.
 fn start_up_has_return(module: &parser::ast::Module) -> Option<bool> {
-    for item in &module.component {
+    for item in &module.components {
         let parser::ast::TopLevelItem::Procedure(proc) = item;
         if proc.name == "start_up" {
             return Some(!proc.returns.is_empty());

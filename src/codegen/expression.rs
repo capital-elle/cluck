@@ -7,11 +7,8 @@ use crate::semantic::sem_tree;
 
 use inkwell::values::{AnyValue, AnyValueEnum, BasicMetadataValueEnum};
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::TypedExpression
-where
-    'ctx: 'ir,
-{
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         let inner = &self.exp;
         match inner {
             sem_tree::Expression::Primary(p) => p.codegen(context),
@@ -45,11 +42,8 @@ where
     }
 }
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Primary
-where
-    'ctx: 'ir,
-{
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         match self {
             sem_tree::Primary::IntLiteral(i) => {
                 let v = context
@@ -132,14 +126,11 @@ where
     }
 }
 
-fn codegen_unary_op<'ctx, 'ir>(
+fn codegen_unary_op<'ctx>(
     op: &ast::UnaryOp,
     exp: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
-) -> Result<AnyValueEnum<'ir>, CodeGenError>
-where
-    'ctx: 'ir,
-{
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     match exp.typ {
         sem_tree::TypeSpec::Int => codegen_int_unary_op(exp, context, op),
         sem_tree::TypeSpec::Real => codegen_real_unary_op(exp, context, op),
@@ -147,14 +138,11 @@ where
     }
 }
 
-fn codegen_int_unary_op<'ctx, 'ir>(
+fn codegen_int_unary_op<'ctx>(
     exp: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
     op: &ast::UnaryOp,
-) -> Result<AnyValueEnum<'ir>, CodeGenError>
-where
-    'ctx: 'ir,
-{
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let exp_val = exp.codegen(context)?.into_int_value();
     match op {
         ast::UnaryOp::Negate => {
@@ -186,14 +174,11 @@ where
     }
 }
 
-fn codegen_real_unary_op<'ctx, 'ir>(
+fn codegen_real_unary_op<'ctx>(
     exp: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
     op: &ast::UnaryOp,
-) -> Result<AnyValueEnum<'ir>, CodeGenError>
-where
-    'ctx: 'ir,
-{
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let exp_val = exp.codegen(context)?.into_float_value();
     match op {
         ast::UnaryOp::Negate => {
@@ -216,15 +201,12 @@ where
     }
 }
 
-fn codegen_binary_op<'ctx, 'ir>(
+fn codegen_binary_op<'ctx>(
     op: &ast::BinaryOp,
     lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
-) -> Result<AnyValueEnum<'ir>, CodeGenError>
-where
-    'ctx: 'ir,
-{
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     match lhs.typ {
         sem_tree::TypeSpec::Int => codegen_int_binary_op(context, lhs, rhs, op),
         sem_tree::TypeSpec::Real => codegen_real_binary_op(context, lhs, rhs, op),
@@ -233,15 +215,12 @@ where
     }
 }
 
-fn codegen_int_binary_op<'ctx, 'ir>(
+fn codegen_int_binary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
-) -> Result<AnyValueEnum<'ir>, CodeGenError>
-where
-    'ctx: 'ir,
-{
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let lhs_val = lhs.codegen(context)?.into_int_value();
     let rhs_val = rhs.codegen(context)?.into_int_value();
     match op {
@@ -372,15 +351,12 @@ fn int_predicate_for_negated_binary_op(
     }
 }
 
-fn codegen_real_binary_op<'ctx, 'ir>(
+fn codegen_real_binary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
-) -> Result<AnyValueEnum<'ir>, CodeGenError>
-where
-    'ctx: 'ir,
-{
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let lhs_val = lhs.codegen(context)?.into_float_value();
     let rhs_val = rhs.codegen(context)?.into_float_value();
     match op {
@@ -513,15 +489,12 @@ fn float_predicate_for_negated_binary_op(
     }
 }
 
-fn codegen_bool_binary_op<'ctx, 'ir>(
+fn codegen_bool_binary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
-) -> Result<AnyValueEnum<'ir>, CodeGenError>
-where
-    'ctx: 'ir,
-{
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     if op == &ast::BinaryOp::Cand || op == &ast::BinaryOp::Cor {
         return codegen_bool_short_op(context, lhs, rhs, op);
     }
@@ -545,15 +518,12 @@ where
     Ok(res.as_any_value_enum())
 }
 
-fn codegen_bool_short_op<'ctx, 'ir>(
+fn codegen_bool_short_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
-) -> Result<AnyValueEnum<'ir>, CodeGenError>
-where
-    'ctx: 'ir,
-{
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let lhs_val = lhs.codegen(context)?.into_int_value();
 
     let my_function = context

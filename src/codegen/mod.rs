@@ -211,14 +211,11 @@ impl<'ctx> CodeGenContext<'ctx> {
 }
 
 /// Trait to define the codegen functionality for an AST node.
-pub trait CodeGen<'ctx, 'ir>
-where
-    'ctx: 'ir,
-{
+pub trait CodeGen<'ctx> {
     fn codegen(
         &self,
         context: &CodeGenContext<'ctx>,
-    ) -> Result<AnyValueEnum<'ir>, error::CodeGenError>;
+    ) -> Result<AnyValueEnum<'ctx>, error::CodeGenError>;
 }
 
 #[cfg(test)]

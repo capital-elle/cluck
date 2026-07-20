@@ -6,7 +6,7 @@ use crate::lex::Token;
 /// A module is the top level structure of a CLU program.  It contains the various top-level
 /// definitions that can be found in a CLU program, along with equates.
 pub struct Module {
-    pub component: Vec<TopLevelItem>,
+    pub components: Vec<TopLevelItem>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -42,9 +42,7 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
         components.push(module);
     }
     //TODO: Check to make sure that the stream is empty.
-    Ok(Module {
-        component: components,
-    })
+    Ok(Module { components })
 }
 
 fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, ParseError> {

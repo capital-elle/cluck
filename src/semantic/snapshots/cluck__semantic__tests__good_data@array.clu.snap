@@ -10,7 +10,7 @@ src: |
   end my_test
 res: |-
   Module {
-      component: [
+      components: [
           Procedure(
               Procedure {
                   name: "my_test",

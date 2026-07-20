@@ -11,11 +11,8 @@ use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::sem_tree;
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Module
-where
-    'ctx: 'ir,
-{
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         for proto in &self.external_prototypes {
             create_proto_from_proto(proto, context);
         }
@@ -23,7 +20,7 @@ where
         // later in the file (a forward reference) can still find its declaration; each
         // procedure's own codegen below reuses this declaration via `get_function` rather
         // than creating a duplicate.
-        for c in &self.component {
+        for c in &self.components {
             match c {
                 sem_tree::TopLevelItem::Procedure(p) => {
                     create_proto_fn_val(p, context);
@@ -31,7 +28,7 @@ where
             };
         }
         let mut last = Err(CodeGenError::Unimplemented);
-        for c in &self.component {
+        for c in &self.components {
             last = match c {
                 sem_tree::TopLevelItem::Procedure(p) => p.codegen(context),
             };
@@ -40,11 +37,8 @@ where
     }
 }
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Procedure
-where
-    'ctx: 'ir,
-{
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         let fn_val = match context.module.get_function(&self.name) {
             Some(f) => f,
             None => create_proto_fn_val(self, context),

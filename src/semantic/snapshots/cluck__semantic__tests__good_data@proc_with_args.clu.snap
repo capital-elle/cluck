@@ -6,7 +6,7 @@ input_file: src/semantic/test_inputs/good/proc_with_args.clu
 src: "gt = proc(i,j : int) returns (bool)\n  if i > j then \n    return (true)\n  else\n    return (false)\n  end\nend gt\n\nstart_up = proc() returns (int)\n  v : bool := gt(4,7)\n  if v then\n    return (0)\n  else \n    return (1)\n  end\nend start_up\n"
 res: |-
   Module {
-      component: [
+      components: [
           Procedure(
               Procedure {
                   name: "gt",

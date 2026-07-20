@@ -6,11 +6,8 @@ use crate::semantic::sem_tree;
 
 use inkwell::values::AnyValueEnum;
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::RoutineBody
-where
-    'ctx: 'ir,
-{
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+impl<'ctx> CodeGen<'ctx> for sem_tree::RoutineBody {
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         let mut last_val = None;
         for stmt in &self.statements {
             last_val = Some(stmt.codegen(context)?);

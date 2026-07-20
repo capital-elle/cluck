@@ -78,7 +78,7 @@ impl<'lib> Analyzer<'lib> {
 
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         let mut tli_list = vec![];
-        for item in &ast.component {
+        for item in &ast.components {
             let processed_item = self.process_top_level(item)?;
             tli_list.push(processed_item);
         }
@@ -95,7 +95,7 @@ impl<'lib> Analyzer<'lib> {
             .cloned()
             .collect();
         Ok(Module {
-            component: tli_list,
+            components: tli_list,
             external_prototypes: extern_protos,
         })
     }
@@ -305,7 +305,7 @@ impl<'lib> Analyzer<'lib> {
                 if let ast::Primary::Identifier(name) = target {
                     self.invocations.insert(name.clone());
                     Ok(super::sem_tree::Statement::Invocation {
-                        target: Box::new(super::sem_tree::Primary::Identifier(name.clone())),
+                        target: super::sem_tree::Primary::Identifier(name.clone()),
                         args: new_args,
                     })
                 } else {

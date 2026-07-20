@@ -14,8 +14,8 @@ impl Desugar {
     }
 
     pub fn desugar_module(&mut self, module: Module) -> Module {
-        let component = module
-            .component
+        let components = module
+            .components
             .into_iter()
             .map(|item| match item {
                 super::sem_tree::TopLevelItem::Procedure(proc) => {
@@ -24,7 +24,7 @@ impl Desugar {
             })
             .collect();
         Module {
-            component,
+            components,
             external_prototypes: module.external_prototypes,
         }
     }
@@ -79,7 +79,7 @@ impl Desugar {
                 else_: else_.map(|e| self.desugar_body(e)),
             },
             Statement::Invocation { target, args } => Statement::Invocation {
-                target: Box::new(self.desugar_primary(*target)),
+                target: self.desugar_primary(target),
                 args: args
                     .into_iter()
                     .map(|arg| self.desugar_expression(arg))

@@ -12,7 +12,7 @@ src: |
   end start_up
 res: |-
   Module {
-      component: [
+      components: [
           Procedure(
               Procedure {
                   name: "start_up",
