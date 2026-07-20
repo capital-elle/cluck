@@ -3,8 +3,6 @@ use crate::lex::{Token, TokenStream};
 use crate::parser::ast::TypeSpec;
 use crate::parser::ParseError;
 
-use super::map_ts_error;
-
 pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
     let tok = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
     match tok {
@@ -15,14 +13,11 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Char => Ok(TypeSpec::Char),
         Token::String => Ok(TypeSpec::String),
         Token::Array => {
-            ts.expect_next(&Token::LBracket).map_err(map_ts_error)?;
+            ts.expect_next(&Token::LBracket)?;
             let typ = parse_typespec(ts)?;
-            ts.expect_next(&Token::RBracket).map_err(map_ts_error)?;
+            ts.expect_next(&Token::RBracket)?;
             Ok(TypeSpec::Array(Box::new(typ)))
         }
-        _ => Err(ParseError::UnexpectedToken {
-            got: tok,
-            want: "type specifier".to_owned(),
-        }),
+        _ => Err(ParseError::ExpectedTypeSpecifier { got: tok }),
     }
 }

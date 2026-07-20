@@ -8,4 +8,4 @@ src: |
       foo: array[int]$[int]
       return (0)
   end start_up
-err: 'UnexpectedToken { got: Dollar, want: "end" }'
+err: 'UnexpectedToken { got: Dollar, want: End }'

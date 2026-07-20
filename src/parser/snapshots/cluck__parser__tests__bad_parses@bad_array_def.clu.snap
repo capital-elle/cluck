@@ -8,4 +8,4 @@ src: |
       foo: array[int
       return (0)
   end start_up
-err: 'UnexpectedToken { got: Return, want: "]" }'
+err: 'UnexpectedToken { got: Return, want: RBracket }'

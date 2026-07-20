@@ -7,4 +7,4 @@ src: |-
   % This is a file that lack the equals sign in the name
 
   function_name();
-err: 'UnexpectedToken { got: LParen, want: "=" }'
+err: 'UnexpectedToken { got: LParen, want: Equals }'

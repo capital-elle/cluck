@@ -4,4 +4,4 @@ expression: s
 input_file: src/parser/test_inputs/bad_inputs/bad_arg_list.clu
 ---
 src: "gt = proc(i,j : ) returns (bool)\n  if i > j then \n    return (true)\n  else\n    return (false)\n  end\nend gt\n\nstart_up = proc() returns (int)\n  v : bool := gt(4,7)\n  if v then\n    return (0)\n  else \n    return (1)\n  end\nend start_up\n"
-err: 'UnexpectedToken { got: RParen, want: "type specifier" }'
+err: 'ExpectedTypeSpecifier { got: RParen }'

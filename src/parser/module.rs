@@ -1,10 +1,10 @@
 /// Functionality related to parsing modules.  These include the module itself, but also the
 /// various top-level definitions that can be found in a module.  i.e procedures, clusters, and
 /// iterators.
-use crate::lex::{Token, TokenStream};
+use crate::lex::{token::TokenKind, Token, TokenStream};
 use crate::parser::ast::Module;
 use crate::parser::typespec::parse_typespec;
-use crate::parser::{ast, map_ts_error, ParseError};
+use crate::parser::{ast, ParseError, SyntaxExpectation};
 
 use super::routine::parse_routine_body;
 
@@ -16,12 +16,7 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
 
     let mut components = vec![];
     while !ts.is_empty() {
-        ts.check_token_types(&[
-            "identifier",
-            Token::Equals.token_text(),
-            Token::Proc.token_text(),
-        ])
-        .map_err(map_ts_error)?;
+        ts.check_token_types(&[TokenKind::Identifier, TokenKind::Equals, TokenKind::Proc])?;
 
         // We know the next three tokens are valid since we just checked them.
         let module_name = match ts.advance().unwrap().clone() {
@@ -36,7 +31,7 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
             Token::Proc => parse_proc(&module_name, ts),
             _ => Err(ParseError::UnexpectedToken {
                 got: module_type,
-                want: "proc".to_owned(),
+                want: TokenKind::Proc,
             }),
         }?;
         components.push(module);
@@ -46,25 +41,25 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
 }
 
 fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, ParseError> {
-    ts.expect_next(&Token::LParen).map_err(map_ts_error)?;
+    ts.expect_next(&Token::LParen)?;
     let args = parse_arg_list(ts)?;
-    ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
+    ts.expect_next(&Token::RParen)?;
 
     let mut returns = Vec::new();
     if ts.is_next(&Token::Returns) {
         ts.advance();
-        ts.expect_next(&Token::LParen).map_err(map_ts_error)?;
+        ts.expect_next(&Token::LParen)?;
         // For now we only allow a single type.
         let return_type = parse_typespec(ts)?;
         returns.push(return_type);
-        ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
+        ts.expect_next(&Token::RParen)?;
     }
     ts.skip_semi();
 
     let body = parse_routine_body(ts)?;
 
     // finish up
-    ts.expect_next(&Token::End).map_err(map_ts_error)?;
+    ts.expect_next(&Token::End)?;
     let end_name = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
     if let Token::Identifier(end_name) = end_name {
         if end_name != name {
@@ -76,7 +71,7 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
     } else {
         return Err(ParseError::UnexpectedToken {
             got: end_name,
-            want: "identifier".to_owned(),
+            want: TokenKind::Identifier,
         });
     }
     ts.skip_semi();
@@ -99,7 +94,7 @@ fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
             _ => {
                 return Err(ParseError::UnexpectedToken {
                     got: token,
-                    want: "identifier".to_owned(),
+                    want: TokenKind::Identifier,
                 })
             }
         };
@@ -119,9 +114,9 @@ fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
                 continue;
             }
             _ => {
-                return Err(ParseError::UnexpectedToken {
+                return Err(ParseError::UnexpectedSyntax {
                     got: token,
-                    want: "comma or colon".to_owned(),
+                    want: SyntaxExpectation::CommaOrColon,
                 })
             }
         }

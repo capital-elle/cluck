@@ -3,11 +3,9 @@
 
 use std::vec;
 
-use crate::lex::{Token, TokenStream};
+use crate::lex::{token::TokenKind, Token, TokenStream};
 
-use super::{
-    ast, expression::parse_expression, map_ts_error, typespec::parse_typespec, ParseError,
-};
+use super::{ast, expression::parse_expression, typespec::parse_typespec, ParseError};
 
 pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
     // Cloned because the `Token::Identifier` arm below needs to extract the owned name, and the
@@ -24,7 +22,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
                 ts.advance();
                 let expr = parse_expression(ts, 0)?;
                 exprs.push(expr);
-                ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
+                ts.expect_next(&Token::RParen)?;
             }
             ts.skip_semi();
             Ok(Some(ast::Statement::Return(exprs)))
@@ -45,14 +43,14 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
         Token::If => {
             ts.advance();
             let condition = parse_expression(ts, 0)?;
-            ts.expect_next(&Token::Then).map_err(map_ts_error)?;
+            ts.expect_next(&Token::Then)?;
             let then_body = super::body::parse_body(ts)?;
             let mut else_body = None;
             let mut elseif_branches = vec![];
             while ts.is_next(&Token::ElseIf) {
                 ts.advance();
                 let condition = parse_expression(ts, 0)?;
-                ts.expect_next(&Token::Then).map_err(map_ts_error)?;
+                ts.expect_next(&Token::Then)?;
                 let body = super::body::parse_body(ts)?;
                 elseif_branches.push((condition, body));
             }
@@ -61,7 +59,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
                 else_body = Some(super::body::parse_body(ts)?);
             }
             let if_stmt = build_if_statement(condition, then_body, elseif_branches, else_body)?;
-            ts.expect_next(&Token::End).map_err(map_ts_error)?;
+            ts.expect_next(&Token::End)?;
             ts.skip_semi();
             Ok(Some(if_stmt))
         }
@@ -112,7 +110,7 @@ fn process_identifier(
                 }));
             }
 
-            ts.expect_next(&Token::Assign).map_err(map_ts_error)?;
+            ts.expect_next(&Token::Assign)?;
 
             let expression = parse_expression(ts, 0);
             Ok(Some(ast::Statement::InitializeVariable {
@@ -141,7 +139,7 @@ fn process_identifier(
             if next != Token::Colon {
                 return Err(ParseError::UnexpectedToken {
                     got: next,
-                    want: Token::Colon.to_string(),
+                    want: TokenKind::Colon,
                 });
             }
             ts.advance(); // consume the colon
@@ -171,7 +169,7 @@ fn process_identifier(
                     ts.advance();
                 }
             }
-            ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
+            ts.expect_next(&Token::RParen)?;
             ts.skip_semi();
             Ok(Some(ast::Statement::Invocation {
                 target: ast::Primary::Identifier(name),

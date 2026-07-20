@@ -2,9 +2,8 @@
 
 use super::{
     ast::{self, BinaryOp},
-    map_ts_error,
     typespec::parse_typespec,
-    ParseError,
+    ParseError, SyntaxExpectation,
 };
 use crate::lex::{Token, TokenStream};
 
@@ -82,7 +81,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
         )))),
         Token::LParen => {
             let exp = parse_expression(ts, 0)?;
-            ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
+            ts.expect_next(&Token::RParen)?;
             Ok(Some(exp))
         }
         Token::Identifier(name) => {
@@ -183,9 +182,9 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
         vals.push(val);
         let got_comma = ts.eat_if(&Token::Comma);
         if !got_comma && !ts.is_next(&Token::RBracket) {
-            return Err(ParseError::UnexpectedToken {
+            return Err(ParseError::UnexpectedSyntax {
                 got: ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone(),
-                want: "comma or right bracket".to_owned(),
+                want: SyntaxExpectation::CommaOrRightBracket,
             });
         }
     }

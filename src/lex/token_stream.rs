@@ -1,4 +1,4 @@
-use crate::lex::token::Token;
+use crate::lex::token::{Token, TokenKind};
 /// A TokenStream is, as its name suggests, a stream of tokens.  This will be used to work with the
 /// tokens in the parser phase to generate the AST.  It provides look-ahead functionality so that
 /// we can better understand how to transition in the grammar.
@@ -10,8 +10,8 @@ pub struct TokenStream {
 
 pub enum TokenError {
     UnexpectedEOF,
-    UnexpectedToken(Token, String),
-    UnexpectedType(Token, String),
+    UnexpectedToken { got: Token, want: TokenKind },
+    UnexpectedType { got: Token, want: TokenKind },
 }
 
 impl TokenStream {
@@ -82,10 +82,10 @@ impl TokenStream {
         if got == *want {
             Ok(got)
         } else {
-            Err(TokenError::UnexpectedToken(
+            Err(TokenError::UnexpectedToken {
                 got,
-                want.token_text().to_owned(),
-            ))
+                want: want.kind(),
+            })
         }
     }
 
@@ -99,15 +99,14 @@ impl TokenStream {
         }
     }
 
-    /// Consume the next token in the stream, returning OK(Token) if its discrimiant
+    /// Consume the next token in the stream, returning `Ok(Token)` if its discriminant
     /// matches the expected one, and Err(Token) if it does not.
-    pub fn expect_next_type(&mut self, want: &str) -> Result<Token, TokenError> {
+    pub fn expect_next_type(&mut self, want: TokenKind) -> Result<Token, TokenError> {
         let got = self.advance().ok_or(TokenError::UnexpectedEOF)?.clone();
-        let desc = got.token_text();
-        if desc == want {
+        if got.kind() == want {
             Ok(got)
         } else {
-            Err(TokenError::UnexpectedToken(got, want.to_string()))
+            Err(TokenError::UnexpectedType { got, want })
         }
     }
 
@@ -126,10 +125,10 @@ impl TokenStream {
         }
         for (want_tok, got_tok) in want.iter().zip(got) {
             if got_tok != want_tok {
-                return Err(TokenError::UnexpectedToken(
-                    got_tok.clone(),
-                    want_tok.token_text().to_owned(),
-                ));
+                return Err(TokenError::UnexpectedToken {
+                    got: got_tok.clone(),
+                    want: want_tok.kind(),
+                });
             }
         }
         Ok(())
@@ -137,17 +136,17 @@ impl TokenStream {
 
     /// Check to see if the next n tokens match the expectation.  This will not consume
     /// the tokens.  Returns OK if everything matches, and an error if it does not.
-    pub fn check_token_types(&self, want: &[&str]) -> Result<(), TokenError> {
+    pub fn check_token_types(&self, want: &[TokenKind]) -> Result<(), TokenError> {
         let got = self.peek_n(want.len());
         if got.len() != want.len() {
             return Err(TokenError::UnexpectedEOF);
         }
-        for (want_text, got_tok) in want.iter().zip(got) {
-            if got_tok.token_text() != *want_text {
-                return Err(TokenError::UnexpectedType(
-                    got_tok.clone(),
-                    (*want_text).to_owned(),
-                ));
+        for (want_kind, got_tok) in want.iter().zip(got) {
+            if got_tok.kind() != *want_kind {
+                return Err(TokenError::UnexpectedType {
+                    got: got_tok.clone(),
+                    want: *want_kind,
+                });
             }
         }
         Ok(())
@@ -164,7 +163,7 @@ impl TokenStream {
 
 #[cfg(test)]
 mod tests {
-    use crate::lex::token::Token;
+    use crate::lex::token::{Token, TokenKind};
     use crate::lex::token_stream::TokenStream;
     use insta::assert_debug_snapshot;
 
@@ -310,10 +309,10 @@ mod tests {
 
         let mut stream = TokenStream::new(tokens);
 
-        let want = "proc";
+        let want = TokenKind::Proc;
         assert!(stream.expect_next_type(want).is_ok());
 
-        let want = "proc";
+        let want = TokenKind::Proc;
         assert!(stream.expect_next_type(want).is_err());
     }
 
@@ -323,10 +322,10 @@ mod tests {
 
         let stream = TokenStream::new(tokens);
 
-        let want = vec!["proc", "identifier"];
+        let want = vec![TokenKind::Proc, TokenKind::Identifier];
         assert!(stream.check_token_types(&want).is_ok());
 
-        let want = vec!["proc", "baz"];
+        let want = vec![TokenKind::Proc, TokenKind::BadIdentifier];
         assert!(stream.check_token_types(&want).is_err());
     }
 
