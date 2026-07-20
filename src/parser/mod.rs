@@ -8,8 +8,8 @@ mod typespec;
 
 use std::fmt;
 
-use crate::lex::token::TokenKind;
 use crate::lex::token_stream::TokenError;
+use crate::lex::{token::TokenKind, SourceSpan};
 pub use module::parse_module;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +29,10 @@ impl fmt::Display for SyntaxExpectation {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParseError {
+    Located {
+        error: Box<ParseError>,
+        span: SourceSpan,
+    },
     UnexpectedEOF,
     /// A single unexpected token kind.
     UnexpectedToken {
@@ -56,6 +60,7 @@ pub enum ParseError {
 impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            ParseError::Located { error, span } => write!(f, "{error} at {span}"),
             ParseError::UnexpectedEOF => write!(f, "unexpected end of file"),
             ParseError::UnexpectedToken { got, want } => {
                 write!(f, "unexpected token {got}, expected {want}")
@@ -78,12 +83,31 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
+impl ParseError {
+    pub fn at(self, span: Option<SourceSpan>) -> Self {
+        if matches!(self, ParseError::Located { .. }) {
+            return self;
+        }
+        match span {
+            Some(span) => ParseError::Located {
+                error: Box::new(self),
+                span,
+            },
+            None => self,
+        }
+    }
+}
+
 impl From<TokenError> for ParseError {
     fn from(e: TokenError) -> Self {
         match e {
-            TokenError::UnexpectedEOF => ParseError::UnexpectedEOF,
-            TokenError::UnexpectedType { got, want } => ParseError::UnexpectedToken { got, want },
-            TokenError::UnexpectedToken { got, want } => ParseError::UnexpectedToken { got, want },
+            TokenError::UnexpectedEOF { span } => ParseError::UnexpectedEOF.at(span),
+            TokenError::UnexpectedType { got, want, span } => {
+                ParseError::UnexpectedToken { got, want }.at(span)
+            }
+            TokenError::UnexpectedToken { got, want, span } => {
+                ParseError::UnexpectedToken { got, want }.at(span)
+            }
         }
     }
 }

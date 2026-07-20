@@ -79,7 +79,9 @@ impl<'lib> Analyzer<'lib> {
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         let mut tli_list = vec![];
         for item in &ast.components {
-            let processed_item = self.process_top_level(item)?;
+            let processed_item = self
+                .process_top_level(&item.node)
+                .map_err(|error| error.at(item.span))?;
             tli_list.push(processed_item);
         }
         let protos = self.process_prototypes()?;
@@ -177,7 +179,10 @@ impl<'lib> Analyzer<'lib> {
         let mut statements = vec![];
         self.new_scope();
         for s in &ast.statements {
-            statements.push(self.process_statement(s)?);
+            statements.push(
+                self.process_statement(&s.node)
+                    .map_err(|error| error.at(s.span))?,
+            );
         }
         self.pop_scope();
         Ok(super::sem_tree::RoutineBody { statements })
@@ -303,6 +308,9 @@ impl<'lib> Analyzer<'lib> {
                 // For now we only allow invocation of an identifier
                 // TODO: Add support for other invocations
                 if let ast::Primary::Identifier(name) = target {
+                    self.lib
+                        .get_proc(name)
+                        .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
                     self.invocations.insert(name.clone());
                     Ok(super::sem_tree::Statement::Invocation {
                         target: super::sem_tree::Primary::Identifier(name.clone()),
@@ -320,12 +328,23 @@ impl<'lib> Analyzer<'lib> {
     fn process_body(&mut self, ast: &ast::Body) -> Result<super::sem_tree::Body, SemanticError> {
         let mut statements = vec![];
         for s in &ast.statements {
-            statements.push(self.process_statement(s)?);
+            statements.push(
+                self.process_statement(&s.node)
+                    .map_err(|error| error.at(s.span))?,
+            );
         }
         Ok(super::sem_tree::Body { statements })
     }
 
     fn process_expression(
+        &mut self,
+        ast: &ast::SpannedExpression,
+    ) -> Result<super::sem_tree::TypedExpression, SemanticError> {
+        self.process_expression_node(&ast.node)
+            .map_err(|error| error.at(ast.span))
+    }
+
+    fn process_expression_node(
         &mut self,
         ast: &ast::Expression,
     ) -> Result<super::sem_tree::TypedExpression, SemanticError> {

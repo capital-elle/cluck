@@ -1,12 +1,47 @@
-/// The Abstract Syntax tree for the CLU language.  The CLU specification provides the eBNF for
+//! The Abstract Syntax tree for the CLU language.  The CLU specification provides the eBNF for
 // the language. These items are used to represent that structure in memory.
-use crate::lex::Token;
+use crate::lex::{SourceSpan, Token};
+use std::fmt;
+
+/// An AST node paired structurally with its optional source location.
+///
+/// Spans are diagnostic metadata: equality and debug tree output intentionally
+/// operate on the node only.
+#[derive(Clone)]
+pub struct Spanned<T> {
+    pub node: T,
+    pub span: Option<SourceSpan>,
+}
+
+impl<T> Spanned<T> {
+    pub fn new(node: T, span: Option<SourceSpan>) -> Self {
+        Self { node, span }
+    }
+}
+
+impl<T: fmt::Debug> fmt::Debug for Spanned<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.node.fmt(f)
+    }
+}
+
+impl<T: PartialEq> PartialEq for Spanned<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.node == other.node
+    }
+}
+
+impl<T: Eq> Eq for Spanned<T> {}
+
+pub type SpannedExpression = Spanned<Expression>;
+pub type SpannedStatement = Spanned<Statement>;
+pub type SpannedTopLevelItem = Spanned<TopLevelItem>;
 
 #[derive(Debug, Clone, PartialEq)]
 /// A module is the top level structure of a CLU program.  It contains the various top-level
 /// definitions that can be found in a CLU program, along with equates.
 pub struct Module {
-    pub components: Vec<TopLevelItem>,
+    pub components: Vec<SpannedTopLevelItem>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -45,7 +80,7 @@ impl Decl {
 /// statements, and do not yet include equates or own variables.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutineBody {
-    pub statements: Vec<Statement>,
+    pub statements: Vec<SpannedStatement>,
 }
 
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
@@ -65,28 +100,28 @@ pub enum TypeSpec {
 /// up as the compiler is built
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
-    Return(Vec<Expression>),
+    Return(Vec<SpannedExpression>),
     InitializeVariable {
         name: String,
         typ: TypeSpec,
-        exp: Expression,
+        exp: SpannedExpression,
     },
     Decl {
         vars: Vec<String>,
         typ: TypeSpec,
     },
     If {
-        condition: Expression,
+        condition: SpannedExpression,
         then: Body,
         else_: Option<Body>,
     },
     Assign {
         name: String,
-        exp: Expression,
+        exp: SpannedExpression,
     },
     Invocation {
         target: Primary,
-        args: Vec<Expression>,
+        args: Vec<SpannedExpression>,
     },
 }
 
@@ -200,7 +235,7 @@ impl BinaryOp {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {
-    pub statements: Vec<Statement>,
+    pub statements: Vec<SpannedStatement>,
 }
 
 /// Expressions are items that give a value at the end.  These are operations, or stand-alone
@@ -210,12 +245,12 @@ pub enum Expression {
     Primary(Primary),
     UnaryExp {
         op: UnaryOp,
-        exp: Box<Expression>,
+        exp: Box<SpannedExpression>,
     },
     BinaryExp {
         op: BinaryOp,
-        left: Box<Expression>,
-        right: Box<Expression>,
+        left: Box<SpannedExpression>,
+        right: Box<SpannedExpression>,
     },
 }
 
@@ -233,11 +268,11 @@ pub enum Primary {
     Identifier(String),
     Invocation {
         target: Box<Primary>,
-        args: Vec<Expression>,
+        args: Vec<SpannedExpression>,
     },
     ArrayConstructor {
         typ: TypeSpec,
-        low_bound: Option<Box<Expression>>,
-        vals: Vec<Expression>,
+        low_bound: Option<Box<SpannedExpression>>,
+        vals: Vec<SpannedExpression>,
     },
 }

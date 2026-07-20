@@ -18,7 +18,7 @@ pub fn process_file(
     if cli.lex {
         return Ok(None);
     }
-    let mut token_stream = lex::TokenStream::new(all_tokens);
+    let mut token_stream = lex::TokenStream::from_spanned(all_tokens);
     let ast = parser::parse_module(&mut token_stream)?;
     if cli.dump_parse {
         println!("AST: {:#?}", ast);
@@ -27,17 +27,25 @@ pub fn process_file(
 }
 
 fn validate_tokens(
-    tokens: Vec<Result<lex::token::Token, lex::LexicalError>>,
-) -> Result<Vec<lex::token::Token>, lex::LexicalError> {
+    tokens: Vec<Result<lex::SpannedToken, lex::LexicalError>>,
+) -> Result<Vec<lex::SpannedToken>, lex::LexicalError> {
     tokens.into_iter().collect()
 }
 
-fn lex_file(file: &Path) -> Result<Vec<lex::Token>, CluckError> {
+fn lex_file(file: &Path) -> Result<Vec<lex::SpannedToken>, CluckError> {
     let src = std::fs::read_to_string(file).map_err(|source| CluckError::Io {
         file: file.to_path_buf(),
         source,
     })?;
     let lexer = lex::token::lex_src(&src);
-    let tokens: Vec<_> = lexer.collect();
+    let tokens = lexer
+        .spanned()
+        .map(|(result, range)| {
+            let span = lex::SourceSpan::from_byte_range(&src, range);
+            result
+                .map(|token| lex::SpannedToken { token, span })
+                .map_err(|error| error.at(span))
+        })
+        .collect();
     Ok(validate_tokens(tokens)?)
 }

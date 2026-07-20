@@ -16,6 +16,7 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
 
     let mut components = vec![];
     while !ts.is_empty() {
+        let component_span = ts.current_span();
         ts.check_token_types(&[TokenKind::Identifier, TokenKind::Equals, TokenKind::Proc])?;
 
         // We know the next three tokens are valid since we just checked them.
@@ -34,7 +35,7 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
                 want: TokenKind::Proc,
             }),
         }?;
-        components.push(module);
+        components.push(ast::Spanned::new(module, component_span));
     }
     //TODO: Check to make sure that the stream is empty.
     Ok(Module { components })

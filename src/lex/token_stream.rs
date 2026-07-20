@@ -1,26 +1,68 @@
 use crate::lex::token::{Token, TokenKind};
+use crate::lex::SourceSpan;
 /// A TokenStream is, as its name suggests, a stream of tokens.  This will be used to work with the
 /// tokens in the parser phase to generate the AST.  It provides look-ahead functionality so that
 /// we can better understand how to transition in the grammar.
 pub struct TokenStream {
     tokens: Vec<Token>,
+    spans: Vec<Option<SourceSpan>>,
     pos: usize,
     checkpoints: Vec<usize>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpannedToken {
+    pub token: Token,
+    pub span: SourceSpan,
+}
+
 pub enum TokenError {
-    UnexpectedEOF,
-    UnexpectedToken { got: Token, want: TokenKind },
-    UnexpectedType { got: Token, want: TokenKind },
+    UnexpectedEOF {
+        span: Option<SourceSpan>,
+    },
+    UnexpectedToken {
+        got: Token,
+        want: TokenKind,
+        span: Option<SourceSpan>,
+    },
+    UnexpectedType {
+        got: Token,
+        want: TokenKind,
+        span: Option<SourceSpan>,
+    },
 }
 
 impl TokenStream {
     pub fn new(tokens: Vec<Token>) -> TokenStream {
+        let spans = vec![None; tokens.len()];
         TokenStream {
             tokens,
+            spans,
             pos: 0,
             checkpoints: vec![],
         }
+    }
+
+    pub fn from_spanned(tokens: Vec<SpannedToken>) -> TokenStream {
+        let (tokens, spans) = tokens
+            .into_iter()
+            .map(|token| (token.token, Some(token.span)))
+            .unzip();
+        TokenStream {
+            tokens,
+            spans,
+            pos: 0,
+            checkpoints: vec![],
+        }
+    }
+
+    /// The next token's span, or the position immediately after the final token at EOF.
+    pub fn current_span(&self) -> Option<SourceSpan> {
+        self.spans
+            .get(self.pos)
+            .copied()
+            .flatten()
+            .or_else(|| self.spans.last().copied().flatten().map(eof_span))
     }
 
     pub fn checkpoint(&mut self) {
@@ -77,7 +119,11 @@ impl TokenStream {
     /// Consume the next token in the stream, returning OK(Token) if it matches
     /// the expected token, and Err(Token) if it does not.
     pub fn expect_next(&mut self, want: &Token) -> Result<Token, TokenError> {
-        let got = self.advance().ok_or(TokenError::UnexpectedEOF)?.clone();
+        let span = self.current_span();
+        let got = self
+            .advance()
+            .ok_or(TokenError::UnexpectedEOF { span })?
+            .clone();
 
         if got == *want {
             Ok(got)
@@ -85,6 +131,7 @@ impl TokenStream {
             Err(TokenError::UnexpectedToken {
                 got,
                 want: want.kind(),
+                span,
             })
         }
     }
@@ -102,11 +149,15 @@ impl TokenStream {
     /// Consume the next token in the stream, returning `Ok(Token)` if its discriminant
     /// matches the expected one, and Err(Token) if it does not.
     pub fn expect_next_type(&mut self, want: TokenKind) -> Result<Token, TokenError> {
-        let got = self.advance().ok_or(TokenError::UnexpectedEOF)?.clone();
+        let span = self.current_span();
+        let got = self
+            .advance()
+            .ok_or(TokenError::UnexpectedEOF { span })?
+            .clone();
         if got.kind() == want {
             Ok(got)
         } else {
-            Err(TokenError::UnexpectedType { got, want })
+            Err(TokenError::UnexpectedType { got, want, span })
         }
     }
 
@@ -121,13 +172,16 @@ impl TokenStream {
     pub fn check_tokens(&self, want: &[Token]) -> Result<(), TokenError> {
         let got = self.peek_n(want.len());
         if got.len() != want.len() {
-            return Err(TokenError::UnexpectedEOF);
+            return Err(TokenError::UnexpectedEOF {
+                span: self.current_span(),
+            });
         }
-        for (want_tok, got_tok) in want.iter().zip(got) {
+        for (index, (want_tok, got_tok)) in want.iter().zip(got).enumerate() {
             if got_tok != want_tok {
                 return Err(TokenError::UnexpectedToken {
                     got: got_tok.clone(),
                     want: want_tok.kind(),
+                    span: self.spans.get(self.pos + index).copied().flatten(),
                 });
             }
         }
@@ -139,13 +193,16 @@ impl TokenStream {
     pub fn check_token_types(&self, want: &[TokenKind]) -> Result<(), TokenError> {
         let got = self.peek_n(want.len());
         if got.len() != want.len() {
-            return Err(TokenError::UnexpectedEOF);
+            return Err(TokenError::UnexpectedEOF {
+                span: self.current_span(),
+            });
         }
-        for (want_kind, got_tok) in want.iter().zip(got) {
+        for (index, (want_kind, got_tok)) in want.iter().zip(got).enumerate() {
             if got_tok.kind() != *want_kind {
                 return Err(TokenError::UnexpectedType {
                     got: got_tok.clone(),
                     want: *want_kind,
+                    span: self.spans.get(self.pos + index).copied().flatten(),
                 });
             }
         }
@@ -158,6 +215,13 @@ impl TokenStream {
         if let Some(Token::Semicolon) = self.peek() {
             self.advance();
         }
+    }
+}
+
+fn eof_span(span: SourceSpan) -> SourceSpan {
+    SourceSpan {
+        start: span.end,
+        end: span.end,
     }
 }
 

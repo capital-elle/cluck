@@ -1,14 +1,20 @@
+mod span;
 pub mod token;
 pub mod token_stream;
 
 use std::fmt;
 
 // re-export the token and token_stream modules
+pub use span::{SourcePosition, SourceSpan};
 pub use token::Token;
-pub use token_stream::TokenStream;
+pub use token_stream::{SpannedToken, TokenStream};
 
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub enum LexicalError {
+    Located {
+        error: Box<LexicalError>,
+        span: SourceSpan,
+    },
     InvalidIdentifier(String),
     #[default]
     InvalidToken,
@@ -17,6 +23,7 @@ pub enum LexicalError {
 impl fmt::Display for LexicalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            LexicalError::Located { error, span } => write!(f, "{error} at {span}"),
             LexicalError::InvalidIdentifier(s) => {
                 write!(
                     f,
@@ -29,6 +36,15 @@ impl fmt::Display for LexicalError {
 }
 
 impl std::error::Error for LexicalError {}
+
+impl LexicalError {
+    pub fn at(self, span: SourceSpan) -> Self {
+        LexicalError::Located {
+            error: Box::new(self),
+            span,
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

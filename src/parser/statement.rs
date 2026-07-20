@@ -7,7 +7,14 @@ use crate::lex::{token::TokenKind, Token, TokenStream};
 
 use super::{ast, expression::parse_expression, typespec::parse_typespec, ParseError};
 
-pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
+pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatement>, ParseError> {
+    let span = ts.current_span();
+    parse_statement_inner(ts)
+        .map(|statement| statement.map(|node| ast::Spanned::new(node, span)))
+        .map_err(|error| error.at(span))
+}
+
+fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
     // Cloned because the `Token::Identifier` arm below needs to extract the owned name, and the
     // arms consume further tokens from `ts` while `next`'s data is still in use.
     let Some(next) = ts.peek().cloned() else {
@@ -68,21 +75,22 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, P
 }
 
 fn build_if_statement(
-    condition: ast::Expression,
+    condition: ast::SpannedExpression,
     then_body: ast::Body,
-    elseif_branches: Vec<(ast::Expression, ast::Body)>,
+    elseif_branches: Vec<(ast::SpannedExpression, ast::Body)>,
     else_body: Option<ast::Body>,
 ) -> Result<ast::Statement, ParseError> {
     // we need to build the if statement in reverse order, so we will start with the else branch
     let mut else_stmt = else_body;
     for (elseif_condition, elseif_body) in elseif_branches.into_iter().rev() {
+        let span = elseif_condition.span;
         let if_stmt = ast::Statement::If {
             condition: elseif_condition,
             then: elseif_body,
             else_: else_stmt,
         };
         else_stmt = Some(ast::Body {
-            statements: vec![if_stmt],
+            statements: vec![ast::Spanned::new(if_stmt, span)],
         });
     }
     Ok(ast::Statement::If {

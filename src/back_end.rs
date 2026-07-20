@@ -47,7 +47,7 @@ fn emit_main_shim_if_startup(
     context: &CodeGenContext<'_>,
 ) -> Result<(), CodeGenError> {
     for item in &module.components {
-        let parser::ast::TopLevelItem::Procedure(proc) = item;
+        let parser::ast::TopLevelItem::Procedure(proc) = &item.node;
         if proc.name == "start_up" {
             return context.emit_main_shim(!proc.returns.is_empty());
         }

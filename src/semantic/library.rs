@@ -118,7 +118,7 @@ impl Library {
         // `self` untouched rather than holding only part of this module's procs.
         let mut staged = self.clone();
         for item in &module.components {
-            match item {
+            match &item.node {
                 crate::parser::ast::TopLevelItem::Procedure(procedure) => {
                     staged.add_native_proc(
                         &procedure.name,

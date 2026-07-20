@@ -4,8 +4,9 @@ use crate::parser::ast::TypeSpec;
 use crate::parser::ParseError;
 
 pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
+    let span = ts.current_span();
     let tok = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
-    match tok {
+    let result = match tok {
         Token::Int => Ok(TypeSpec::Int),
         Token::Real => Ok(TypeSpec::Real),
         Token::Bool => Ok(TypeSpec::Bool),
@@ -19,5 +20,6 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
             Ok(TypeSpec::Array(Box::new(typ)))
         }
         _ => Err(ParseError::ExpectedTypeSpecifier { got: tok }),
-    }
+    };
+    result.map_err(|error| error.at(span))
 }
