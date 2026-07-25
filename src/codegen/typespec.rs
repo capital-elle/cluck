@@ -1,22 +1,14 @@
-use inkwell::{
-    types::{BasicMetadataTypeEnum, BasicTypeEnum},
-    AddressSpace,
-};
+use inkwell::{types::BasicTypeEnum, AddressSpace};
 
 use crate::semantic::sem_tree::{self, TypeSpec};
 
 use super::CodeGenContext;
 
 pub trait LLVMTypes {
-    fn to_llvm_md_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicMetadataTypeEnum<'ctx>;
     fn to_basic_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicTypeEnum<'ctx>;
 }
 
 impl LLVMTypes for sem_tree::TypeSpec {
-    fn to_llvm_md_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicMetadataTypeEnum<'ctx> {
-        self.to_basic_type(context).into()
-    }
-
     fn to_basic_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicTypeEnum<'ctx> {
         let llvm_type: BasicTypeEnum = match self {
             TypeSpec::Int => context.context.i64_type().into(),
