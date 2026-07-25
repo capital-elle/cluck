@@ -32,7 +32,7 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             // if there is a return value it will be wrapped in parens.
             if ts.is_next(&Token::LParen) {
                 ts.advance();
-                let expr = parse_expression(ts, 0)?;
+                let expr = parse_expression(ts)?;
                 exprs.push(expr);
                 ts.expect_next(&Token::RParen)?;
             }
@@ -47,14 +47,14 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
         }
         Token::If => {
             ts.advance();
-            let condition = parse_expression(ts, 0)?;
+            let condition = parse_expression(ts)?;
             ts.expect_next(&Token::Then)?;
             let then_body = super::body::parse_body(ts)?;
             let mut else_body = None;
             let mut elseif_branches = vec![];
             while ts.is_next(&Token::ElseIf) {
                 ts.advance();
-                let condition = parse_expression(ts, 0)?;
+                let condition = parse_expression(ts)?;
                 ts.expect_next(&Token::Then)?;
                 let body = super::body::parse_body(ts)?;
                 elseif_branches.push((condition, body));
@@ -115,7 +115,7 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
 
             ts.expect_next(&Token::Assign)?;
 
-            let expression = parse_expression(ts, 0)?;
+            let expression = parse_expression(ts)?;
             Ok(ast::Statement::InitializeVariable {
                 name,
                 typ: type_spec,
@@ -154,7 +154,7 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
         }
         Token::Assign => {
             ts.advance(); // consume the assign
-            let expression = parse_expression(ts, 0)?;
+            let expression = parse_expression(ts)?;
             Ok(ast::Statement::Assign {
                 name,
                 exp: expression,

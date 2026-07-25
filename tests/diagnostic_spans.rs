@@ -33,7 +33,7 @@ fn parse_errors_include_the_production_source_span() {
     )
     .expect_err("fixture should fail parsing");
 
-    insta::assert_snapshot!(error, @"parse error: unexpected token RParen, expected type specifier at line 1, columns 17-18");
+    insta::assert_snapshot!(error, @"parse error: unexpected token ), expected type specifier at line 1, columns 17-18");
 }
 
 #[test]

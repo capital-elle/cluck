@@ -5,11 +5,15 @@ use super::{
     typespec::parse_typespec,
     ParseError, SyntaxExpectation,
 };
-use crate::lex::{Token, TokenStream};
+use crate::lex::{token::Precedence, Token, TokenStream};
 
-pub fn parse_expression(
+pub fn parse_expression(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
+    parse_expression_with_precedence(ts, Precedence::Minimum)
+}
+
+fn parse_expression_with_precedence(
     ts: &mut TokenStream,
-    min_precedence: usize,
+    min_precedence: Precedence,
 ) -> Result<ast::SpannedExpression, ParseError> {
     let span = ts.current_span();
     parse_expression_inner(ts, min_precedence).map_err(|error| error.at(span))
@@ -17,13 +21,14 @@ pub fn parse_expression(
 
 fn parse_expression_inner(
     ts: &mut TokenStream,
-    min_precedence: usize,
+    min_precedence: Precedence,
 ) -> Result<ast::SpannedExpression, ParseError> {
     let mut lhs = parse_primary(ts)?;
     loop {
         let should_continue = {
             let next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
-            next.is_bin_op() && next.precedence() >= min_precedence
+            next.precedence()
+                .is_some_and(|precedence| precedence >= min_precedence)
         };
         if !should_continue {
             break;
@@ -32,7 +37,8 @@ fn parse_expression_inner(
         let token = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
         let op = BinaryOp::from_token(&token).ok_or(ParseError::UnhandledCase)?;
 
-        let rhs = parse_expression(ts, token.precedence() + 1)?;
+        let precedence = token.precedence().ok_or(ParseError::UnhandledCase)?;
+        let rhs = parse_expression_with_precedence(ts, precedence.tighter())?;
         let span = [lhs.span, operator_span, rhs.span]
             .into_iter()
             .flatten()
@@ -100,7 +106,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
         Token::True => ast::Expression::Primary(ast::Primary::BoolLiteral(true)),
         Token::False => ast::Expression::Primary(ast::Primary::BoolLiteral(false)),
         Token::LParen => {
-            let exp = parse_expression(ts, 0)?;
+            let exp = parse_expression(ts)?;
             ts.expect_next(&Token::RParen)?;
             return Ok(exp);
         }
@@ -133,7 +139,7 @@ pub(super) fn parse_call_suffixes(
                 ts.advance();
                 break;
             }
-            let arg = parse_expression(ts, 0)?;
+            let arg = parse_expression(ts)?;
             args.push(arg);
             let got_comma = ts.eat_if(&Token::Comma);
             if !got_comma && !ts.is_next(&Token::RParen) {
@@ -188,7 +194,7 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
     }
     // nomal case where there's an expression in the constructor.
     let mut vals = vec![];
-    let first = parse_expression(ts, 0)?;
+    let first = parse_expression(ts)?;
     let lower = if !ts.eat_if(&Token::Colon) {
         vals.push(first);
         ts.eat_if(&Token::Comma);
@@ -204,7 +210,7 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
             ts.advance();
             break;
         }
-        let val = parse_expression(ts, 0)?;
+        let val = parse_expression(ts)?;
         vals.push(val);
         let got_comma = ts.eat_if(&Token::Comma);
         if !got_comma && !ts.is_next(&Token::RBracket) {
@@ -241,7 +247,7 @@ mod tests {
             .collect();
         let mut token_stream = TokenStream::from_spanned(tokens);
 
-        let expression = parse_expression(&mut token_stream, 0).expect("source should parse");
+        let expression = parse_expression(&mut token_stream).expect("source should parse");
         assert_eq!(expression.span.expect("outer span").start.offset, 0);
         assert_eq!(
             expression.span.expect("outer span").end.offset,
@@ -266,8 +272,8 @@ mod tests {
                 span: SourceSpan::from_byte_range(source, range),
             })
             .collect();
-        let expression = parse_expression(&mut TokenStream::from_spanned(tokens), 0)
-            .expect("source should parse");
+        let expression =
+            parse_expression(&mut TokenStream::from_spanned(tokens)).expect("source should parse");
 
         assert_eq!(expression.span.expect("call span").start.offset, 0);
         assert_eq!(

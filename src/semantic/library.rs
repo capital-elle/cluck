@@ -1,7 +1,7 @@
 /// CLU Library support.  Libraries are the way that CLU keeps track of the various abstractions.
 /// The format we use here is unique to cluck.  It also keeps track of what calling convention it
 /// uses -- whether it is something native or something that is done with the ffi.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::parser::ast::TypeSpec;
@@ -114,19 +114,32 @@ impl Library {
         mod_name: &str,
         module: &crate::parser::ast::Module,
     ) -> Result<(), LibraryError> {
-        // Stage additions on a clone so a failure partway through (e.g. a duplicate name) leaves
-        // `self` untouched rather than holding only part of this module's procs.
-        let mut staged = self.clone();
+        // Validate every name before mutating `self`, preserving the all-or-nothing guarantee
+        // without cloning the library.
+        let mut names = HashSet::new();
         for item in &module.components {
             match &item.node {
                 crate::parser::ast::TopLevelItem::Procedure(procedure) => {
-                    staged.add_native_proc(
+                    if self.lib.contains_key(&procedure.name)
+                        || !names.insert(procedure.name.as_str())
+                    {
+                        return Err(LibraryError::DuplicateName(procedure.name.clone()));
+                    }
+                }
+            }
+        }
+
+        for item in &module.components {
+            match &item.node {
+                crate::parser::ast::TopLevelItem::Procedure(procedure) => {
+                    self.add_native_proc(
                         &procedure.name,
                         mod_name,
                         procedure
                             .arg_list
                             .iter()
-                            .flat_map(|decl| decl.expand())
+                            .flat_map(|decl| decl.params())
+                            .map(|(_, typ)| typ)
                             .cloned()
                             .collect(),
                         procedure.returns.clone(),
@@ -134,7 +147,6 @@ impl Library {
                 }
             }
         }
-        *self = staged;
         Ok(())
     }
 
@@ -146,5 +158,94 @@ impl Library {
         sorted_def.sort_by(|a, b| a.0.cmp(b.0));
 
         format!("lib: {:#?}\n definitions: {:#?}", sorted_lib, sorted_def)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parser::ast::{Decl, Module, Procedure, RoutineBody, Spanned, TopLevelItem};
+
+    fn procedure(name: &str, arg_list: Vec<Decl>) -> Spanned<TopLevelItem> {
+        Spanned::new(
+            TopLevelItem::Procedure(Procedure {
+                name: name.to_owned(),
+                arg_list,
+                returns: Vec::new(),
+                body: RoutineBody {
+                    statements: Vec::new(),
+                },
+            }),
+            None,
+        )
+    }
+
+    #[test]
+    fn existing_name_leaves_library_unchanged() {
+        let mut library = Library::new();
+        library
+            .add_native_proc("existing", "original", vec![TypeSpec::Bool], Vec::new())
+            .unwrap();
+        let before = library.stable_string();
+        let module = Module {
+            components: vec![
+                procedure("new", Vec::new()),
+                procedure("existing", Vec::new()),
+            ],
+        };
+
+        assert_eq!(
+            library.process_module("module", &module),
+            Err(LibraryError::DuplicateName("existing".to_owned()))
+        );
+        assert_eq!(library.stable_string(), before);
+    }
+
+    #[test]
+    fn duplicate_module_name_inserts_neither_procedure() {
+        let mut library = Library::new();
+        let before = library.stable_string();
+        let module = Module {
+            components: vec![
+                procedure("duplicate", Vec::new()),
+                procedure("duplicate", Vec::new()),
+            ],
+        };
+
+        assert_eq!(
+            library.process_module("module", &module),
+            Err(LibraryError::DuplicateName("duplicate".to_owned()))
+        );
+        assert_eq!(library.stable_string(), before);
+        assert_eq!(
+            library.get_proc("duplicate"),
+            Err(LibraryError::NotFound("duplicate".to_owned()))
+        );
+    }
+
+    #[test]
+    fn multi_name_declaration_expands_to_one_argument_per_name() {
+        let mut library = Library::new();
+        let module = Module {
+            components: vec![procedure(
+                "proc",
+                vec![Decl {
+                    names: vec!["i".to_owned(), "j".to_owned()],
+                    typ: TypeSpec::Int,
+                }],
+            )],
+        };
+
+        library.process_module("module", &module).unwrap();
+
+        assert_eq!(
+            library.get_proc("proc"),
+            Ok(&Abstraction::Proc {
+                name: "proc".to_owned(),
+                args: vec![TypeSpec::Int, TypeSpec::Int],
+                returns: Vec::new(),
+                convention: Convention::Native,
+            })
+        );
     }
 }
