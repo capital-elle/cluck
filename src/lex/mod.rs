@@ -1,3 +1,5 @@
+//! Lex CLU source into tokens and expose source spans, token streams, and lexical errors.
+
 mod span;
 pub mod token;
 pub mod token_stream;

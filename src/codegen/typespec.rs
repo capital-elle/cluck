@@ -1,3 +1,5 @@
+//! Map semantic CLU type specifications to LLVM basic types.
+
 use inkwell::{types::BasicTypeEnum, AddressSpace};
 
 use crate::semantic::sem_tree::{self, TypeSpec};

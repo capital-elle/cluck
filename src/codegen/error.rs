@@ -1,4 +1,5 @@
-/// Selection of error types that can be returned by the code generator.
+//! Error types returned by code generation.
+
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

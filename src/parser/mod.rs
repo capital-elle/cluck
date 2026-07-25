@@ -1,3 +1,5 @@
+//! Parse CLU token streams into an abstract syntax tree and report syntax errors.
+
 pub mod ast;
 mod body;
 mod expression;

@@ -1,3 +1,5 @@
+//! Represent source positions and spans and convert byte ranges into line and column locations.
+
 use std::fmt;
 use std::ops::Range;
 

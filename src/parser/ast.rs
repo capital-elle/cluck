@@ -37,23 +37,23 @@ pub type SpannedExpression = Spanned<Expression>;
 pub type SpannedStatement = Spanned<Statement>;
 pub type SpannedTopLevelItem = Spanned<TopLevelItem>;
 
-#[derive(Debug, Clone, PartialEq)]
 /// A module is the top level structure of a CLU program.  It contains the various top-level
 /// definitions that can be found in a CLU program, along with equates.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Module {
     pub components: Vec<SpannedTopLevelItem>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
 /// A top-level item is a definition that can be found at the top level of a CLU program.
 /// This includes procedures, clusters, and iterators.
+#[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {
     Procedure(Procedure),
 }
 
-#[derive(Debug, Clone, PartialEq)]
 /// This represents a Procedure definition.  It has a name, and an option argument list and returns
 /// list, along with its body.  This does not yet model type parameters or exceptions.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Procedure {
     pub name: String,
     pub arg_list: Vec<Decl>,
@@ -126,8 +126,8 @@ pub enum Statement {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// The unary operator is an operator that takes a single operand.  In CLU, this is the negation or not operator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnaryOp {
     Negate,
     Not,

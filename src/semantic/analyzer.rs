@@ -1,3 +1,6 @@
+//! Validate symbols and types while transforming parser AST modules into semantic trees.
+//! The analyzer also collects external procedure prototypes and applies desugaring.
+
 use std::collections::{BTreeSet, HashMap};
 
 use crate::parser::ast;

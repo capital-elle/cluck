@@ -1,15 +1,13 @@
+//! The semantic tree mirrors the parser AST while adding information needed for code generation.
+//! That information cannot be computed during parsing because it requires a full-tree view.
+
 use std::fmt;
 
 use crate::parser::ast;
 
-/// This is mostly a copy of the abstract syntax tree (AST) from the parser module, but includes
-/// extra information that is needed for code generation related to the semantic nature of the
-/// code.  This can't be computed during parsing because it requires a full understanding of the
-/// tree.
-
-#[derive(Debug, Clone, PartialEq)]
-/// A module is the top level structure of a CLU program.  It contains the various top-level
+/// A module is the top level structure of a CLU program. It contains the various top-level
 /// definitions that can be found in a CLU program, along with equates.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Module {
     pub components: Vec<TopLevelItem>,
     pub external_prototypes: Vec<Prototype>,
@@ -22,16 +20,16 @@ pub struct Prototype {
     pub returns: Vec<TypeSpec>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
 /// A top-level item is a definition that can be found at the top level of a CLU program.
 /// This includes procedures, clusters, and iterators.
+#[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {
     Procedure(Procedure),
 }
 
+/// This represents a Procedure definition. It has a name, and an option argument list and returns
+/// list, along with its body. This does not yet model type parameters or exceptions.
 #[derive(Debug, Clone, PartialEq)]
-/// This represents a Procedure definition.  It has a name, and an option argument list and returns
-/// list, along with its body.  This does not yet model type parameters or exceptions.
 pub struct Procedure {
     pub name: String,
     pub arg_list: Vec<Decl>,
@@ -55,7 +53,7 @@ impl Decl {
     }
 }
 
-/// The routine body is the body of a procedure or iterator.  For now, we only implement
+/// The routine body is the body of a procedure or iterator. For now, we only implement
 /// statements, and do not yet include equates or own variables.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutineBody {
@@ -129,7 +127,7 @@ pub enum Statement {
     },
 }
 
-/// The body represents a sequence of statements, along with optional equates.  This essentially
+/// The body represents a sequence of statements, along with optional equates. This essentially
 /// is a basic block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {

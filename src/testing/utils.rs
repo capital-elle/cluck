@@ -1,3 +1,5 @@
+//! Provide helpers for parsing, semantic analysis, fixtures, and snapshot assertions in tests.
+
 use std::path::Path;
 
 use crate::parser::{self, ast, ParseError};
