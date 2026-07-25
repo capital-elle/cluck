@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/chained_invocation.clu
+---
+src: |
+  f = proc() returns (int)
+    return (1)
+  end f
+
+  start_up = proc()
+    v : int := f()()
+  end start_up
+err: |-
+  Unsupported(
+      "invocation of a non-identifier target",
+  )

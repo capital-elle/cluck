@@ -16,6 +16,7 @@ pub use module::parse_module;
 pub enum SyntaxExpectation {
     CommaOrColon,
     CommaOrRightBracket,
+    CommaOrRightParen,
 }
 
 impl fmt::Display for SyntaxExpectation {
@@ -23,6 +24,7 @@ impl fmt::Display for SyntaxExpectation {
         f.write_str(match self {
             SyntaxExpectation::CommaOrColon => "comma or colon",
             SyntaxExpectation::CommaOrRightBracket => "comma or right bracket",
+            SyntaxExpectation::CommaOrRightParen => "comma or right paren",
         })
     }
 }

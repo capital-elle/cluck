@@ -1,0 +1,7 @@
+f = proc() returns (int)
+  return (1)
+end f
+
+start_up = proc()
+  v : int := f()()
+end start_up

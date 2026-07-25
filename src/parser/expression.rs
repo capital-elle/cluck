@@ -19,9 +19,7 @@ fn parse_expression_inner(
     ts: &mut TokenStream,
     min_precedence: usize,
 ) -> Result<ast::SpannedExpression, ParseError> {
-    let mut lhs = parse_primary(ts)?.ok_or(ParseError::ParseFailed(
-        "Failed to get a primary when expected".to_owned(),
-    ))?;
+    let mut lhs = parse_primary(ts)?;
     loop {
         let should_continue = {
             let next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
@@ -51,98 +49,106 @@ fn parse_expression_inner(
     Ok(lhs)
 }
 
-fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::SpannedExpression>, ParseError> {
+fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
     let span = ts.current_span();
-    // This needs to be cloned rather than borrowed: `try_cluster_call` below takes `ts` by
-    // `&mut` (it checkpoints/rolls back internally), and the match at the bottom of this
-    // function consumes owned data (e.g. `Identifier(name)`) out of this token.
-    let Some(next) = ts.peek().cloned() else {
-        return Ok(None);
-    };
 
     // This is a little messy, but we want to see if we start with a "Typsepec" followed by a '$'
     if let Some(cluster_call) = try_cluster_call(ts)? {
-        return Ok(Some(ast::Spanned::new(
-            ast::Expression::Primary(cluster_call),
-            span,
-        )));
+        let (primary, suffix_span) = parse_call_suffixes(ts, cluster_call)?;
+        let span = [span, suffix_span]
+            .into_iter()
+            .flatten()
+            .reduce(crate::lex::SourceSpan::cover);
+        return Ok(ast::Spanned::new(ast::Expression::Primary(primary), span));
     }
 
-    ts.advance();
-    let mut primary = match next {
+    let next = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
+    let expression = match next {
         Token::Minus => {
-            let arg = parse_primary(ts)?.ok_or(ParseError::UnhandledCase)?;
-            let unary = ast::Expression::UnaryExp {
-                op: ast::UnaryOp::Negate,
-                exp: Box::new(arg),
-            };
-            Ok(Some(unary))
+            let arg = parse_primary(ts)?;
+            let span = [span, arg.span]
+                .into_iter()
+                .flatten()
+                .reduce(crate::lex::SourceSpan::cover);
+            return Ok(ast::Spanned::new(
+                ast::Expression::UnaryExp {
+                    op: ast::UnaryOp::Negate,
+                    exp: Box::new(arg),
+                },
+                span,
+            ));
         }
         Token::Not => {
-            let arg = parse_primary(ts)?.ok_or(ParseError::UnhandledCase)?;
-            let unary = ast::Expression::UnaryExp {
-                op: ast::UnaryOp::Not,
-                exp: Box::new(arg),
-            };
-            Ok(Some(unary))
+            let arg = parse_primary(ts)?;
+            let span = [span, arg.span]
+                .into_iter()
+                .flatten()
+                .reduce(crate::lex::SourceSpan::cover);
+            return Ok(ast::Spanned::new(
+                ast::Expression::UnaryExp {
+                    op: ast::UnaryOp::Not,
+                    exp: Box::new(arg),
+                },
+                span,
+            ));
         }
-        Token::IntegerLiteral(i) => Ok(Some(ast::Expression::Primary(ast::Primary::IntLiteral(i)))),
-        Token::RealLiteral(r) => Ok(Some(ast::Expression::Primary(ast::Primary::RealLiteral(r)))),
-        Token::CharLiteral(c) => Ok(Some(ast::Expression::Primary(ast::Primary::CharLiteral(c)))),
-        Token::StringLiteral(s) => Ok(Some(ast::Expression::Primary(ast::Primary::StringLiteral(
-            s,
-        )))),
-        Token::Nil => Ok(Some(ast::Expression::Primary(ast::Primary::Nil))),
-        Token::True => Ok(Some(ast::Expression::Primary(ast::Primary::BoolLiteral(
-            true,
-        )))),
-        Token::False => Ok(Some(ast::Expression::Primary(ast::Primary::BoolLiteral(
-            false,
-        )))),
+        Token::IntegerLiteral(i) => ast::Expression::Primary(ast::Primary::IntLiteral(i)),
+        Token::RealLiteral(r) => ast::Expression::Primary(ast::Primary::RealLiteral(r)),
+        Token::CharLiteral(c) => ast::Expression::Primary(ast::Primary::CharLiteral(c)),
+        Token::StringLiteral(s) => ast::Expression::Primary(ast::Primary::StringLiteral(s)),
+        Token::Nil => ast::Expression::Primary(ast::Primary::Nil),
+        Token::True => ast::Expression::Primary(ast::Primary::BoolLiteral(true)),
+        Token::False => ast::Expression::Primary(ast::Primary::BoolLiteral(false)),
         Token::LParen => {
             let exp = parse_expression(ts, 0)?;
             ts.expect_next(&Token::RParen)?;
-            return Ok(Some(exp));
+            return Ok(exp);
         }
-        Token::Identifier(name) => {
-            let id = ast::Primary::Identifier(name);
-            Ok(Some(ast::Expression::Primary(id)))
-        }
-        _ => Err(ParseError::UnhandledCase),
+        Token::Identifier(name) => ast::Expression::Primary(ast::Primary::Identifier(name)),
+        _ => return Err(ParseError::UnhandledCase),
     };
-    if let Ok(Some(ast::Expression::Primary(ref p))) = primary.clone() {
-        primary = handle_compound_primary(ts, p);
-    }
-    primary.map(|expression| expression.map(|node| ast::Spanned::new(node, span)))
+
+    let ast::Expression::Primary(primary) = expression else {
+        return Err(ParseError::UnhandledCase);
+    };
+    let (primary, suffix_span) = parse_call_suffixes(ts, primary)?;
+    let span = [span, suffix_span]
+        .into_iter()
+        .flatten()
+        .reduce(crate::lex::SourceSpan::cover);
+    Ok(ast::Spanned::new(ast::Expression::Primary(primary), span))
 }
 
-fn handle_compound_primary(
+pub(super) fn parse_call_suffixes(
     ts: &mut TokenStream,
-    p: &ast::Primary,
-) -> Result<Option<ast::Expression>, ParseError> {
-    // TODO: This should repeat to see if we have a longer compound primary.
-    if ts.is_next(&Token::LParen) {
-        ts.advance();
+    mut primary: ast::Primary,
+) -> Result<(ast::Primary, Option<crate::lex::SourceSpan>), ParseError> {
+    let mut suffix_span = None;
+    while ts.eat_if(&Token::LParen) {
         let mut args = vec![];
         loop {
             let next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
             if *next == Token::RParen {
+                suffix_span = ts.current_span();
                 ts.advance();
                 break;
             }
             let arg = parse_expression(ts, 0)?;
             args.push(arg);
-            if ts.is_next(&Token::Comma) {
-                ts.advance();
+            let got_comma = ts.eat_if(&Token::Comma);
+            if !got_comma && !ts.is_next(&Token::RParen) {
+                return Err(ParseError::UnexpectedSyntax {
+                    got: ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone(),
+                    want: SyntaxExpectation::CommaOrRightParen,
+                });
             }
         }
-        Ok(Some(ast::Expression::Primary(ast::Primary::Invocation {
-            target: Box::new(p.clone()),
+        primary = ast::Primary::Invocation {
+            target: Box::new(primary),
             args,
-        })))
-    } else {
-        Ok(Some(ast::Expression::Primary(p.clone())))
+        };
     }
+    Ok((primary, suffix_span))
 }
 
 fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
@@ -220,7 +226,7 @@ mod tests {
     use super::parse_expression;
     use crate::lex::token::lex_src;
     use crate::lex::{SourceSpan, SpannedToken, TokenStream};
-    use crate::parser::ast::Expression;
+    use crate::parser::ast::{Expression, Primary};
 
     #[test]
     fn binary_expression_spans_cover_their_own_operands() {
@@ -247,5 +253,37 @@ mod tests {
         };
         assert_eq!(right.span.expect("right span").start.offset, 4);
         assert_eq!(right.span.expect("right span").end.offset, expression_end);
+    }
+
+    #[test]
+    fn compound_primary_calls_can_chain() {
+        let source = "factory(1)(2,3);";
+        let expression_end = source.len() - 1;
+        let tokens = lex_src(source)
+            .spanned()
+            .map(|(token, range)| SpannedToken {
+                token: token.expect("source should lex"),
+                span: SourceSpan::from_byte_range(source, range),
+            })
+            .collect();
+        let expression = parse_expression(&mut TokenStream::from_spanned(tokens), 0)
+            .expect("source should parse");
+
+        assert_eq!(expression.span.expect("call span").start.offset, 0);
+        assert_eq!(
+            expression.span.expect("call span").end.offset,
+            expression_end
+        );
+
+        let Expression::Primary(Primary::Invocation { target, args }) = expression.node else {
+            panic!("expected outer invocation");
+        };
+        assert_eq!(args.len(), 2);
+
+        let Primary::Invocation { target, args } = *target else {
+            panic!("expected inner invocation");
+        };
+        assert_eq!(args.len(), 1);
+        assert!(matches!(*target, Primary::Identifier(ref name) if name == "factory"));
     }
 }

@@ -5,7 +5,12 @@ use std::vec;
 
 use crate::lex::{token::TokenKind, Token, TokenStream};
 
-use super::{ast, expression::parse_expression, typespec::parse_typespec, ParseError};
+use super::{
+    ast,
+    expression::{parse_call_suffixes, parse_expression},
+    typespec::parse_typespec,
+    ParseError,
+};
 
 pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatement>, ParseError> {
     let span = ts.current_span();
@@ -36,16 +41,9 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
         }
         Token::Identifier(name) => {
             ts.advance(); // consume the identifier
-            let id_expr = process_identifier(ts, name)?;
-            if id_expr.is_none() {
-                return Ok(None);
-            }
-            if ts.peek().is_none() {
-                return Ok(id_expr);
-            }
-
+            let statement = process_identifier(ts, name)?;
             ts.skip_semi();
-            Ok(id_expr)
+            Ok(Some(statement))
         }
         Token::If => {
             ts.advance();
@@ -100,10 +98,7 @@ fn build_if_statement(
     })
 }
 
-fn process_identifier(
-    ts: &mut TokenStream,
-    name: String,
-) -> Result<Option<ast::Statement>, ParseError> {
+fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Statement, ParseError> {
     let next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
     match next {
         Token::Colon => {
@@ -112,20 +107,20 @@ fn process_identifier(
             // this is either idn: type_spec := expresson or a decl
             let type_spec = parse_typespec(ts)?;
             if !ts.is_next(&Token::Assign) {
-                return Ok(Some(ast::Statement::Decl {
+                return Ok(ast::Statement::Decl {
                     vars: vec![name],
                     typ: type_spec,
-                }));
+                });
             }
 
             ts.expect_next(&Token::Assign)?;
 
             let expression = parse_expression(ts, 0)?;
-            Ok(Some(ast::Statement::InitializeVariable {
+            Ok(ast::Statement::InitializeVariable {
                 name,
                 typ: type_spec,
                 exp: expression,
-            }))
+            })
         }
         Token::Comma => {
             let mut vars = vec![name];
@@ -152,40 +147,46 @@ fn process_identifier(
             }
             ts.advance(); // consume the colon
             let type_spec = parse_typespec(ts)?;
-            Ok(Some(ast::Statement::Decl {
+            Ok(ast::Statement::Decl {
                 vars,
                 typ: type_spec,
-            }))
+            })
         }
         Token::Assign => {
             ts.advance(); // consume the assign
             let expression = parse_expression(ts, 0)?;
-            ts.skip_semi();
-            Ok(Some(ast::Statement::Assign {
+            Ok(ast::Statement::Assign {
                 name,
                 exp: expression,
-            }))
+            })
         }
         Token::LParen => {
-            ts.advance(); // consume the lparen
-
-            let mut args = vec![];
-            while !ts.is_next(&Token::RParen) {
-                let arg = parse_expression(ts, 0)?;
-                args.push(arg);
-                if ts.is_next(&Token::Comma) {
-                    ts.advance();
-                }
-            }
-            ts.expect_next(&Token::RParen)?;
-            ts.skip_semi();
-            Ok(Some(ast::Statement::Invocation {
-                target: ast::Primary::Identifier(name),
+            let (primary, _) = parse_call_suffixes(ts, ast::Primary::Identifier(name))?;
+            let ast::Primary::Invocation { target, args } = primary else {
+                return Err(ParseError::UnhandledCase);
+            };
+            Ok(ast::Statement::Invocation {
+                target: *target,
                 args,
-            }))
+            })
         }
         _ => Err(ParseError::ParseFailed(
             "Failed to parse statement with identifier".to_owned(),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::lex::token::lex_src_or_die;
+    use crate::lex::TokenStream;
+    use crate::parser::parse_module;
+
+    #[test]
+    fn statement_position_calls_can_chain() {
+        let tokens = lex_src_or_die("start_up = proc()\n  f()();\nend start_up");
+        let mut token_stream = TokenStream::new(tokens);
+
+        assert!(parse_module(&mut token_stream).is_ok());
     }
 }
