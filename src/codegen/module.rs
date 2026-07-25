@@ -51,12 +51,8 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
         for d in &self.arg_list {
             for n in &d.names {
                 let arg = fn_val.get_nth_param(idx as u32).unwrap();
-                let var = context.builder.build_alloca(arg.get_type(), n).unwrap();
-                context.builder.build_store(var, arg).map_err(|_| {
-                    CodeGenError::LLVMError(
-                        "Failed to generate store statement in LLVM.".to_owned(),
-                    )
-                })?;
+                let var = context.builder.build_alloca(arg.get_type(), n)?;
+                context.builder.build_store(var, arg)?;
                 context.add_symbol(n, var, &d.typ)?;
                 idx += 1;
             }
@@ -72,22 +68,13 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
             if self.returns.is_empty() {
                 context
                     .builder
-                    .build_return(Some(&context.context.i64_type().const_zero()))
-                    .map_err(|_| {
-                        CodeGenError::LLVMError(
-                            "Failed to generate return statement in LLVM.".to_owned(),
-                        )
-                    })?;
+                    .build_return(Some(&context.context.i64_type().const_zero()))?;
             } else {
                 // we put this here to make sure we have valid LLVM structure. Supporing tracking whether all
                 // paths have some sort of return should be handled in the semantic analysis.
                 let fn_ret = self.returns[0].to_basic_type(context);
                 let zero_val = fn_ret.const_zero();
-                context.builder.build_return(Some(&zero_val)).map_err(|_| {
-                    CodeGenError::LLVMError(
-                        "Failed to generate return statement in LLVM.".to_owned(),
-                    )
-                })?;
+                context.builder.build_return(Some(&zero_val))?;
             }
         }
 
