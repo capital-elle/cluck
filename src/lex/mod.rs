@@ -39,6 +39,9 @@ impl std::error::Error for LexicalError {}
 
 impl LexicalError {
     pub fn at(self, span: SourceSpan) -> Self {
+        if matches!(self, LexicalError::Located { .. }) {
+            return self;
+        }
         LexicalError::Located {
             error: Box::new(self),
             span,
@@ -50,6 +53,7 @@ impl LexicalError {
 mod tests {
     use crate::assert_pretty_snapshot;
     use crate::lex::token::{lex_src, lex_src_or_die};
+    use crate::lex::{LexicalError, SourceSpan};
 
     use serde::Serialize;
 
@@ -64,6 +68,22 @@ mod tests {
         pub src: String,
         pub err: String,
     }
+
+    #[test]
+    fn located_error_keeps_its_original_span() {
+        let original_span = SourceSpan::from_byte_range("bad token", 0..3);
+        let outer_span = SourceSpan::from_byte_range("bad token", 4..9);
+        let error = LexicalError::InvalidToken.at(original_span).at(outer_span);
+
+        assert_eq!(
+            error,
+            LexicalError::Located {
+                error: Box::new(LexicalError::InvalidToken),
+                span: original_span,
+            }
+        );
+    }
+
     #[test]
     fn test_lex_files() {
         insta::glob!("test_inputs/good/*.clu", |path| {

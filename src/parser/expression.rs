@@ -12,13 +12,12 @@ pub fn parse_expression(
     min_precedence: usize,
 ) -> Result<ast::SpannedExpression, ParseError> {
     let span = ts.current_span();
-    parse_expression_inner(ts, min_precedence, span).map_err(|error| error.at(span))
+    parse_expression_inner(ts, min_precedence).map_err(|error| error.at(span))
 }
 
 fn parse_expression_inner(
     ts: &mut TokenStream,
     min_precedence: usize,
-    span: Option<crate::lex::SourceSpan>,
 ) -> Result<ast::SpannedExpression, ParseError> {
     let mut lhs = parse_primary(ts)?.ok_or(ParseError::ParseFailed(
         "Failed to get a primary when expected".to_owned(),
@@ -31,10 +30,15 @@ fn parse_expression_inner(
         if !should_continue {
             break;
         }
+        let operator_span = ts.current_span();
         let token = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
         let op = BinaryOp::from_token(&token).ok_or(ParseError::UnhandledCase)?;
 
         let rhs = parse_expression(ts, token.precedence() + 1)?;
+        let span = [lhs.span, operator_span, rhs.span]
+            .into_iter()
+            .flatten()
+            .reduce(crate::lex::SourceSpan::cover);
         lhs = ast::Spanned::new(
             ast::Expression::BinaryExp {
                 op,
@@ -209,4 +213,39 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
         low_bound: lower,
         vals,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_expression;
+    use crate::lex::token::lex_src;
+    use crate::lex::{SourceSpan, SpannedToken, TokenStream};
+    use crate::parser::ast::Expression;
+
+    #[test]
+    fn binary_expression_spans_cover_their_own_operands() {
+        let source = "1 + 2 * 3;";
+        let expression_end = source.len() - 1;
+        let tokens = lex_src(source)
+            .spanned()
+            .map(|(token, range)| SpannedToken {
+                token: token.expect("source should lex"),
+                span: SourceSpan::from_byte_range(source, range),
+            })
+            .collect();
+        let mut token_stream = TokenStream::from_spanned(tokens);
+
+        let expression = parse_expression(&mut token_stream, 0).expect("source should parse");
+        assert_eq!(expression.span.expect("outer span").start.offset, 0);
+        assert_eq!(
+            expression.span.expect("outer span").end.offset,
+            expression_end
+        );
+
+        let Expression::BinaryExp { right, .. } = expression.node else {
+            panic!("expected outer binary expression");
+        };
+        assert_eq!(right.span.expect("right span").start.offset, 4);
+        assert_eq!(right.span.expect("right span").end.offset, expression_end);
+    }
 }

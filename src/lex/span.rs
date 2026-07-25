@@ -23,6 +23,20 @@ impl SourceSpan {
             end: position_at(source, range.end),
         }
     }
+
+    pub fn cover(self, other: Self) -> Self {
+        let start = if self.start.offset <= other.start.offset {
+            self.start
+        } else {
+            other.start
+        };
+        let end = if self.end.offset >= other.end.offset {
+            self.end
+        } else {
+            other.end
+        };
+        Self { start, end }
+    }
 }
 
 impl fmt::Display for SourceSpan {

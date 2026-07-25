@@ -120,11 +120,11 @@ fn process_identifier(
 
             ts.expect_next(&Token::Assign)?;
 
-            let expression = parse_expression(ts, 0);
+            let expression = parse_expression(ts, 0)?;
             Ok(Some(ast::Statement::InitializeVariable {
                 name,
                 typ: type_spec,
-                exp: expression.unwrap(),
+                exp: expression,
             }))
         }
         Token::Comma => {

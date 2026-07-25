@@ -132,6 +132,15 @@ mod tests {
         pub src: String,
         pub res: String,
     }
+
+    #[test]
+    fn invalid_initializer_returns_parse_error() {
+        let tokens = lex_src_or_die("start_up = proc()\n  value: int := )\nend start_up");
+        let mut token_stream = TokenStream::new(tokens);
+
+        assert!(parse_module(&mut token_stream).is_err());
+    }
+
     #[test]
     fn test_bad_parses() {
         insta::glob!("test_inputs/bad_inputs/*.clu", |path| {
