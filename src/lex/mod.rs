@@ -1,14 +1,20 @@
+mod span;
 pub mod token;
 pub mod token_stream;
 
 use std::fmt;
 
 // re-export the token and token_stream modules
+pub use span::{SourcePosition, SourceSpan};
 pub use token::Token;
-pub use token_stream::TokenStream;
+pub use token_stream::{SpannedToken, TokenStream};
 
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub enum LexicalError {
+    Located {
+        error: Box<LexicalError>,
+        span: SourceSpan,
+    },
     InvalidIdentifier(String),
     #[default]
     InvalidToken,
@@ -17,6 +23,7 @@ pub enum LexicalError {
 impl fmt::Display for LexicalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            LexicalError::Located { error, span } => write!(f, "{error} at {span}"),
             LexicalError::InvalidIdentifier(s) => {
                 write!(
                     f,
@@ -30,10 +37,23 @@ impl fmt::Display for LexicalError {
 
 impl std::error::Error for LexicalError {}
 
+impl LexicalError {
+    pub fn at(self, span: SourceSpan) -> Self {
+        if matches!(self, LexicalError::Located { .. }) {
+            return self;
+        }
+        LexicalError::Located {
+            error: Box::new(self),
+            span,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;
     use crate::lex::token::{lex_src, lex_src_or_die};
+    use crate::lex::{LexicalError, SourceSpan};
 
     use serde::Serialize;
 
@@ -48,6 +68,22 @@ mod tests {
         pub src: String,
         pub err: String,
     }
+
+    #[test]
+    fn located_error_keeps_its_original_span() {
+        let original_span = SourceSpan::from_byte_range("bad token", 0..3);
+        let outer_span = SourceSpan::from_byte_range("bad token", 4..9);
+        let error = LexicalError::InvalidToken.at(original_span).at(outer_span);
+
+        assert_eq!(
+            error,
+            LexicalError::Located {
+                error: Box::new(LexicalError::InvalidToken),
+                span: original_span,
+            }
+        );
+    }
+
     #[test]
     fn test_lex_files() {
         insta::glob!("test_inputs/good/*.clu", |path| {

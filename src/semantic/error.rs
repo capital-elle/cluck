@@ -1,7 +1,12 @@
+use crate::lex::SourceSpan;
 use std::fmt;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum SemanticError {
+    Located {
+        error: Box<SemanticError>,
+        span: SourceSpan,
+    },
     UndefinedSymbol(String),
     DuplicateSymbol(String),
     TypeMismatch(String, String),
@@ -14,6 +19,7 @@ pub enum SemanticError {
 impl fmt::Display for SemanticError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            SemanticError::Located { error, span } => write!(f, "{error} at {span}"),
             SemanticError::UndefinedSymbol(name) => write!(f, "undefined symbol '{name}'"),
             SemanticError::DuplicateSymbol(name) => write!(f, "duplicate symbol '{name}'"),
             SemanticError::TypeMismatch(got, want) => {
@@ -26,3 +32,18 @@ impl fmt::Display for SemanticError {
 }
 
 impl std::error::Error for SemanticError {}
+
+impl SemanticError {
+    pub fn at(self, span: Option<SourceSpan>) -> Self {
+        if matches!(self, SemanticError::Located { .. }) {
+            return self;
+        }
+        match span {
+            Some(span) => SemanticError::Located {
+                error: Box::new(self),
+                span,
+            },
+            None => self,
+        }
+    }
+}

@@ -170,7 +170,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             .find_map(|scope| scope.get(name).map(|sym| sym.typ.clone()))
     }
 
-    pub fn make_top_level(&self, has_return: bool) -> Result<(), error::CodeGenError> {
+    pub fn emit_main_shim(&self, has_return: bool) -> Result<(), error::CodeGenError> {
         let fn_type = if has_return {
             self.context.i32_type().fn_type(&[], false)
         } else {
@@ -211,14 +211,11 @@ impl<'ctx> CodeGenContext<'ctx> {
 }
 
 /// Trait to define the codegen functionality for an AST node.
-pub trait CodeGen<'ctx, 'ir>
-where
-    'ctx: 'ir,
-{
+pub trait CodeGen<'ctx> {
     fn codegen(
         &self,
         context: &CodeGenContext<'ctx>,
-    ) -> Result<AnyValueEnum<'ir>, error::CodeGenError>;
+    ) -> Result<AnyValueEnum<'ctx>, error::CodeGenError>;
 }
 
 #[cfg(test)]

@@ -1,19 +1,21 @@
 use inkwell::support::LLVMString;
 use inkwell::targets::{CodeModel, InitializationConfig, RelocMode, Target, TargetMachine};
 use inkwell::OptimizationLevel;
+use std::path::{Path, PathBuf};
 
 use crate::codegen::{self, CodeGen, CodeGenContext, CodeGenError};
 use crate::error::CluckError;
 use crate::{parser, semantic};
 
 pub fn process_module(
-    mod_name: &str,
+    source_path: &Path,
     module: &parser::ast::Module,
     lib: &semantic::library::Library,
     cli: &crate::Cli,
     machine_target: &TargetMachine,
 ) -> Result<(), CluckError> {
-    let sem_tree = semantic::analyzer::Analyzer::new(mod_name, lib).analyze(module)?;
+    let mod_name = source_path.to_string_lossy();
+    let sem_tree = semantic::analyzer::Analyzer::new(&mod_name, lib).analyze(module)?;
     if cli.dump_semantic_tree {
         println!("Module: {:#?}", sem_tree);
     }
@@ -21,11 +23,9 @@ pub fn process_module(
         return Ok(());
     }
     let llvm_ctx = inkwell::context::Context::create();
-    let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, mod_name);
+    let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, &mod_name);
     sem_tree.codegen(&codegen_ctx)?;
-    if let Some(has_return) = start_up_has_return(module) {
-        codegen_ctx.make_top_level(has_return)?;
-    }
+    emit_main_shim_if_startup(module, &codegen_ctx)?;
     if cli.dump_llir {
         println!("LLVM IR is:\n{}", codegen_ctx.get_ir());
     }
@@ -35,21 +35,24 @@ pub fn process_module(
 
     if !cli.no_write {
         println!("Writing output...");
-        write_output(mod_name, machine_target, &codegen_ctx)
+        write_output(source_path, machine_target, &codegen_ctx, cli.emit_assembly)
             .map_err(|e| CodeGenError::LLVMError(e.to_string()))?;
     }
     Ok(())
 }
 
-/// If `module` defines `start_up`, returns whether it has a return value.
-fn start_up_has_return(module: &parser::ast::Module) -> Option<bool> {
-    for item in &module.component {
-        let parser::ast::TopLevelItem::Procedure(proc) = item;
+/// Emit the platform `main` shim when this module defines CLU's `start_up` entry point.
+fn emit_main_shim_if_startup(
+    module: &parser::ast::Module,
+    context: &CodeGenContext<'_>,
+) -> Result<(), CodeGenError> {
+    for item in &module.components {
+        let parser::ast::TopLevelItem::Procedure(proc) = &item.node;
         if proc.name == "start_up" {
-            return Some(!proc.returns.is_empty());
+            return context.emit_main_shim(!proc.returns.is_empty());
         }
     }
-    None
+    Ok(())
 }
 
 pub fn setup_target() -> TargetMachine {
@@ -76,21 +79,29 @@ pub fn setup_target() -> TargetMachine {
 }
 
 fn write_output(
-    src_file: &str,
+    src_file: &Path,
     target_machine: &TargetMachine,
     ctx: &CodeGenContext,
+    emit_assembly: bool,
 ) -> Result<(), LLVMString> {
-    let output_file = format!("{}.o", src_file);
-    let assembly_file = format!("{}.a", src_file);
-    let output_path = std::path::Path::new(&output_file);
-    let assembly_path = std::path::Path::new(&assembly_file);
+    let output_path = appended_extension(src_file, "o");
     let output_type = inkwell::targets::FileType::Object;
-    println!("Writing assembly to: {:?}", assembly_file);
-    target_machine.write_to_file(
-        &ctx.module,
-        inkwell::targets::FileType::Assembly,
-        assembly_path,
-    )?;
-    println!("Writing output to: {:?}", output_file);
-    target_machine.write_to_file(&ctx.module, output_type, output_path)
+    if emit_assembly {
+        let assembly_path = appended_extension(src_file, "s");
+        println!("Writing assembly to: {}", assembly_path.display());
+        target_machine.write_to_file(
+            &ctx.module,
+            inkwell::targets::FileType::Assembly,
+            &assembly_path,
+        )?;
+    }
+    println!("Writing output to: {}", output_path.display());
+    target_machine.write_to_file(&ctx.module, output_type, &output_path)
+}
+
+fn appended_extension(path: &Path, extension: &str) -> PathBuf {
+    let mut result = path.as_os_str().to_owned();
+    result.push(".");
+    result.push(extension);
+    result.into()
 }

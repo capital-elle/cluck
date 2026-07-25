@@ -6,6 +6,7 @@
 //! driver loop.
 
 use clap::Parser;
+use std::path::PathBuf;
 
 pub mod back_end;
 pub mod codegen;
@@ -30,7 +31,8 @@ pub struct Cli {
     /// Stop the compiler after the parsing phase.
     #[arg(short, long, group = "debug_phase", hide = true)]
     pub parse: bool,
-    #[arg(short, long, hide = true)]
+    /// Stop the compiler after semantic analysis.
+    #[arg(short, long, group = "debug_phase", hide = true)]
     pub semantic: bool,
     /// Stop the compiler after the codegen phase.
     #[arg(short, long, group = "debug_phase", hide = true)]
@@ -41,16 +43,25 @@ pub struct Cli {
     /// Whether we should dump the parse tree to the console.
     #[arg(long("dp"), hide = true)]
     pub dump_parse: bool,
+    /// Dump the semantically analyzed tree.
     #[arg(long("dst"), hide = true)]
     pub dump_semantic_tree: bool,
+    /// Dump the compiler's procedure library.
     #[arg(long("dlib"), hide = true)]
     pub dump_lib: bool,
 
+    /// Run the compiler without writing object or assembly files.
     #[arg(long("no-write"))]
     pub no_write: bool,
 
+    /// Dump generated LLVM IR to standard output.
     #[arg(long("dir"), hide = true)]
     pub dump_llir: bool,
 
-    pub files: Vec<String>,
+    /// Also emit target assembly alongside the object file.
+    #[arg(long)]
+    pub emit_assembly: bool,
+
+    /// CLU source files to compile.
+    pub files: Vec<PathBuf>,
 }

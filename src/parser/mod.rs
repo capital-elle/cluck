@@ -9,16 +9,43 @@ mod typespec;
 use std::fmt;
 
 use crate::lex::token_stream::TokenError;
+use crate::lex::{token::TokenKind, SourceSpan};
 pub use module::parse_module;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyntaxExpectation {
+    CommaOrColon,
+    CommaOrRightBracket,
+}
+
+impl fmt::Display for SyntaxExpectation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            SyntaxExpectation::CommaOrColon => "comma or colon",
+            SyntaxExpectation::CommaOrRightBracket => "comma or right bracket",
+        })
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParseError {
+    Located {
+        error: Box<ParseError>,
+        span: SourceSpan,
+    },
     UnexpectedEOF,
-    /// We came across a token that we did not expect.  want is a human consumable description of
-    /// the token(s) we expected.
+    /// A single unexpected token kind.
     UnexpectedToken {
         got: crate::lex::Token,
-        want: String,
+        want: TokenKind,
+    },
+    /// A grammar position that accepts more than one token kind.
+    UnexpectedSyntax {
+        got: crate::lex::Token,
+        want: SyntaxExpectation,
+    },
+    ExpectedTypeSpecifier {
+        got: crate::lex::Token,
     },
     /// General parse failure.  This is a catch all for when we can't be more specific.
     ParseFailed(String),
@@ -33,9 +60,16 @@ pub enum ParseError {
 impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            ParseError::Located { error, span } => write!(f, "{error} at {span}"),
             ParseError::UnexpectedEOF => write!(f, "unexpected end of file"),
             ParseError::UnexpectedToken { got, want } => {
                 write!(f, "unexpected token {got}, expected {want}")
+            }
+            ParseError::UnexpectedSyntax { got, want } => {
+                write!(f, "unexpected token {got}, expected {want}")
+            }
+            ParseError::ExpectedTypeSpecifier { got } => {
+                write!(f, "unexpected token {got}, expected type specifier")
             }
             ParseError::ParseFailed(msg) => write!(f, "parse failed: {msg}"),
             ParseError::EndNameMismatch { expected, got } => write!(
@@ -49,11 +83,32 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
-pub(in crate::parser) fn map_ts_error(e: TokenError) -> ParseError {
-    match e {
-        TokenError::UnexpectedEOF => ParseError::UnexpectedEOF,
-        TokenError::UnexpectedType(got, want) => ParseError::UnexpectedToken { got, want },
-        TokenError::UnexpectedToken(got, want) => ParseError::UnexpectedToken { got, want },
+impl ParseError {
+    pub fn at(self, span: Option<SourceSpan>) -> Self {
+        if matches!(self, ParseError::Located { .. }) {
+            return self;
+        }
+        match span {
+            Some(span) => ParseError::Located {
+                error: Box::new(self),
+                span,
+            },
+            None => self,
+        }
+    }
+}
+
+impl From<TokenError> for ParseError {
+    fn from(e: TokenError) -> Self {
+        match e {
+            TokenError::UnexpectedEOF { span } => ParseError::UnexpectedEOF.at(span),
+            TokenError::UnexpectedType { got, want, span } => {
+                ParseError::UnexpectedToken { got, want }.at(span)
+            }
+            TokenError::UnexpectedToken { got, want, span } => {
+                ParseError::UnexpectedToken { got, want }.at(span)
+            }
+        }
     }
 }
 
@@ -77,6 +132,15 @@ mod tests {
         pub src: String,
         pub res: String,
     }
+
+    #[test]
+    fn invalid_initializer_returns_parse_error() {
+        let tokens = lex_src_or_die("start_up = proc()\n  value: int := )\nend start_up");
+        let mut token_stream = TokenStream::new(tokens);
+
+        assert!(parse_module(&mut token_stream).is_err());
+    }
+
     #[test]
     fn test_bad_parses() {
         insta::glob!("test_inputs/bad_inputs/*.clu", |path| {

@@ -8,11 +8,8 @@ use crate::semantic::sem_tree;
 
 use inkwell::values::{AnyValue, AnyValueEnum, BasicMetadataValueEnum};
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Statement
-where
-    'ctx: 'ir,
-{
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         match self {
             sem_tree::Statement::Return(expr) => {
                 let ret_val = expr[0].codegen(context)?;
@@ -144,7 +141,7 @@ where
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
             sem_tree::Statement::Invocation { target, args } => {
-                let func_name = match &**target {
+                let func_name = match target {
                     sem_tree::Primary::Identifier(name) => name,
                     _ => return Err(CodeGenError::UnsupportedType),
                 };
@@ -177,11 +174,8 @@ where
     }
 }
 
-impl<'ctx, 'ir> CodeGen<'ctx, 'ir> for sem_tree::Body
-where
-    'ctx: 'ir,
-{
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ir>, CodeGenError> {
+impl<'ctx> CodeGen<'ctx> for sem_tree::Body {
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         for stmt in self.statements.iter() {
             stmt.codegen(context)?;
 

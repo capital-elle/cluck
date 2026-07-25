@@ -117,8 +117,8 @@ impl Library {
         // Stage additions on a clone so a failure partway through (e.g. a duplicate name) leaves
         // `self` untouched rather than holding only part of this module's procs.
         let mut staged = self.clone();
-        for item in &module.component {
-            match item {
+        for item in &module.components {
+            match &item.node {
                 crate::parser::ast::TopLevelItem::Procedure(procedure) => {
                     staged.add_native_proc(
                         &procedure.name,

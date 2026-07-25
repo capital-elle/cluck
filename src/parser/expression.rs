@@ -2,16 +2,23 @@
 
 use super::{
     ast::{self, BinaryOp},
-    map_ts_error,
     typespec::parse_typespec,
-    ParseError,
+    ParseError, SyntaxExpectation,
 };
 use crate::lex::{Token, TokenStream};
 
 pub fn parse_expression(
     ts: &mut TokenStream,
     min_precedence: usize,
-) -> Result<ast::Expression, ParseError> {
+) -> Result<ast::SpannedExpression, ParseError> {
+    let span = ts.current_span();
+    parse_expression_inner(ts, min_precedence).map_err(|error| error.at(span))
+}
+
+fn parse_expression_inner(
+    ts: &mut TokenStream,
+    min_precedence: usize,
+) -> Result<ast::SpannedExpression, ParseError> {
     let mut lhs = parse_primary(ts)?.ok_or(ParseError::ParseFailed(
         "Failed to get a primary when expected".to_owned(),
     ))?;
@@ -23,20 +30,29 @@ pub fn parse_expression(
         if !should_continue {
             break;
         }
+        let operator_span = ts.current_span();
         let token = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
         let op = BinaryOp::from_token(&token).ok_or(ParseError::UnhandledCase)?;
 
         let rhs = parse_expression(ts, token.precedence() + 1)?;
-        lhs = ast::Expression::BinaryExp {
-            op,
-            left: Box::new(lhs),
-            right: Box::new(rhs),
-        };
+        let span = [lhs.span, operator_span, rhs.span]
+            .into_iter()
+            .flatten()
+            .reduce(crate::lex::SourceSpan::cover);
+        lhs = ast::Spanned::new(
+            ast::Expression::BinaryExp {
+                op,
+                left: Box::new(lhs),
+                right: Box::new(rhs),
+            },
+            span,
+        );
     }
     Ok(lhs)
 }
 
-fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseError> {
+fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::SpannedExpression>, ParseError> {
+    let span = ts.current_span();
     // This needs to be cloned rather than borrowed: `try_cluster_call` below takes `ts` by
     // `&mut` (it checkpoints/rolls back internally), and the match at the bottom of this
     // function consumes owned data (e.g. `Identifier(name)`) out of this token.
@@ -46,7 +62,10 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
 
     // This is a little messy, but we want to see if we start with a "Typsepec" followed by a '$'
     if let Some(cluster_call) = try_cluster_call(ts)? {
-        return Ok(Some(ast::Expression::Primary(cluster_call)));
+        return Ok(Some(ast::Spanned::new(
+            ast::Expression::Primary(cluster_call),
+            span,
+        )));
     }
 
     ts.advance();
@@ -82,8 +101,8 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
         )))),
         Token::LParen => {
             let exp = parse_expression(ts, 0)?;
-            ts.expect_next(&Token::RParen).map_err(map_ts_error)?;
-            Ok(Some(exp))
+            ts.expect_next(&Token::RParen)?;
+            return Ok(Some(exp));
         }
         Token::Identifier(name) => {
             let id = ast::Primary::Identifier(name);
@@ -94,7 +113,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<Option<ast::Expression>, ParseE
     if let Ok(Some(ast::Expression::Primary(ref p))) = primary.clone() {
         primary = handle_compound_primary(ts, p);
     }
-    primary
+    primary.map(|expression| expression.map(|node| ast::Spanned::new(node, span)))
 }
 
 fn handle_compound_primary(
@@ -183,9 +202,9 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
         vals.push(val);
         let got_comma = ts.eat_if(&Token::Comma);
         if !got_comma && !ts.is_next(&Token::RBracket) {
-            return Err(ParseError::UnexpectedToken {
+            return Err(ParseError::UnexpectedSyntax {
                 got: ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone(),
-                want: "comma or right bracket".to_owned(),
+                want: SyntaxExpectation::CommaOrRightBracket,
             });
         }
     }
@@ -194,4 +213,39 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
         low_bound: lower,
         vals,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_expression;
+    use crate::lex::token::lex_src;
+    use crate::lex::{SourceSpan, SpannedToken, TokenStream};
+    use crate::parser::ast::Expression;
+
+    #[test]
+    fn binary_expression_spans_cover_their_own_operands() {
+        let source = "1 + 2 * 3;";
+        let expression_end = source.len() - 1;
+        let tokens = lex_src(source)
+            .spanned()
+            .map(|(token, range)| SpannedToken {
+                token: token.expect("source should lex"),
+                span: SourceSpan::from_byte_range(source, range),
+            })
+            .collect();
+        let mut token_stream = TokenStream::from_spanned(tokens);
+
+        let expression = parse_expression(&mut token_stream, 0).expect("source should parse");
+        assert_eq!(expression.span.expect("outer span").start.offset, 0);
+        assert_eq!(
+            expression.span.expect("outer span").end.offset,
+            expression_end
+        );
+
+        let Expression::BinaryExp { right, .. } = expression.node else {
+            panic!("expected outer binary expression");
+        };
+        assert_eq!(right.span.expect("right span").start.offset, 4);
+        assert_eq!(right.span.expect("right span").end.offset, expression_end);
+    }
 }

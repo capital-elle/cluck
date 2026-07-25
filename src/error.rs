@@ -3,6 +3,7 @@
 //! type so `main` is the only place that decides how to print and exit.
 
 use std::fmt;
+use std::path::PathBuf;
 
 use crate::codegen::CodeGenError;
 use crate::lex::LexicalError;
@@ -14,7 +15,7 @@ use crate::semantic::library::LibraryError;
 pub enum CluckError {
     /// Reading a source file failed.
     Io {
-        file: String,
+        file: PathBuf,
         source: std::io::Error,
     },
     Lex(LexicalError),
@@ -27,7 +28,9 @@ pub enum CluckError {
 impl fmt::Display for CluckError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CluckError::Io { file, source } => write!(f, "failed to read '{file}': {source}"),
+            CluckError::Io { file, source } => {
+                write!(f, "failed to read '{}': {source}", file.display())
+            }
             CluckError::Lex(e) => write!(f, "lexical error: {e}"),
             CluckError::Parse(e) => write!(f, "parse error: {e}"),
             CluckError::Semantic(e) => write!(f, "semantic error: {e}"),
