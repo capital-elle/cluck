@@ -84,8 +84,8 @@ impl Library {
             name.to_owned(),
             Abstraction::Proc {
                 name: name.to_owned(),
-                args: args.clone(),
-                returns: returns.clone(),
+                args,
+                returns,
                 convention: Convention::Native,
             },
         );
@@ -127,6 +127,7 @@ impl Library {
                             .arg_list
                             .iter()
                             .flat_map(|decl| decl.expand())
+                            .cloned()
                             .collect(),
                         procedure.returns.clone(),
                     )?;

@@ -71,8 +71,8 @@ pub struct Decl {
 }
 
 impl Decl {
-    pub fn expand(&self) -> Vec<TypeSpec> {
-        vec![self.typ.clone(); self.names.len()]
+    pub fn expand(&self) -> impl Iterator<Item = &TypeSpec> {
+        self.names.iter().map(|_| &self.typ)
     }
 }
 
