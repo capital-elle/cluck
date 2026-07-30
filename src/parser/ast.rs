@@ -45,13 +45,13 @@ pub struct Module {
 }
 
 /// A top-level item is a definition that can be found at the top level of a CLU program.
-/// This includes procedures, clusters, and iterators.
+/// Currently, only procedure definitions are supported.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {
     Procedure(Procedure),
 }
 
-/// This represents a Procedure definition.  It has a name, and an option argument list and returns
+/// This represents a Procedure definition.  It has a name, an optional argument list and a return
 /// list, along with its body.  This does not yet model type parameters or exceptions.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Procedure {
