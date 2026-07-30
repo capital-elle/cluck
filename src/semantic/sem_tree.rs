@@ -182,7 +182,7 @@ impl Statement {
             Statement::Return(_) => true,
             Statement::If { then, else_, .. } => {
                 // An if statement terminates only if both branches exist and both terminate
-                then.terminates() && else_.as_ref().map_or(false, |e| e.terminates())
+                then.terminates() && else_.as_ref().is_some_and(|e| e.terminates())
             }
             _ => false,
         }
