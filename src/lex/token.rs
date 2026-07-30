@@ -323,7 +323,18 @@ pub enum Token {
 
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(self.token_text())
+        // Value-carrying variants render their lexeme so error messages stay
+        // concrete (e.g. "unexpected token foo" rather than "unexpected token
+        // identifier"). Variants without associated data fall back to the
+        // kind-only text.
+        match self {
+            Token::BadIdentifier(s) | Token::Identifier(s) => f.write_str(s),
+            Token::IntegerLiteral(n) => write!(f, "{n}"),
+            Token::RealLiteral(n) => write!(f, "{n}"),
+            Token::CharLiteral(c) => write!(f, "'{c}'"),
+            Token::StringLiteral(s) => write!(f, "\"{s}\""),
+            _ => f.write_str(self.token_text()),
+        }
     }
 }
 
