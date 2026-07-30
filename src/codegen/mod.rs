@@ -8,9 +8,10 @@ use inkwell::module::Module;
 use inkwell::values::{
     AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, PointerValue,
 };
-use inkwell::AddressSpace;
 
-use crate::semantic::sem_tree::{self, TypeSpec};
+use crate::semantic::sem_tree;
+
+use self::typespec::LLVMTypes;
 
 mod error;
 pub use error::CodeGenError;
@@ -119,50 +120,23 @@ impl<'ctx> CodeGenContext<'ctx> {
         Ok(())
     }
 
+    fn lookup(&self, name: &str) -> Option<Symbol<'ctx>> {
+        self.scopes
+            .borrow()
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).cloned())
+    }
+
+    // Null values load as i1, matching their bool_type() lowering in typespec.rs.
     pub fn load_for_symbol(&self, name: &str) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
-        let var_loc = self
-            .get_symbol(name)
+        let symbol = self
+            .lookup(name)
             .ok_or(CodeGenError::SymbolNotFoundInScope(name.to_string()))?;
 
-        let typ = self
-            .get_type(name)
-            .ok_or(CodeGenError::SymbolNotFoundInScope(name.to_string()))?;
-
-        match typ {
-            TypeSpec::Int => {
-                let var_val = self
-                    .builder
-                    .build_load(self.context.i64_type(), var_loc, name)?;
-                Ok(var_val)
-            }
-            TypeSpec::Real => {
-                let var_val = self
-                    .builder
-                    .build_load(self.context.f64_type(), var_loc, name)?;
-                Ok(var_val)
-            }
-            TypeSpec::Bool => {
-                let var_val = self
-                    .builder
-                    .build_load(self.context.bool_type(), var_loc, name)?;
-                Ok(var_val)
-            }
-            TypeSpec::Char => {
-                let var_val = self
-                    .builder
-                    .build_load(self.context.i8_type(), var_loc, name)?;
-                Ok(var_val)
-            }
-            TypeSpec::String | TypeSpec::Array(..) => {
-                let var_val = self.builder.build_load(
-                    self.context.ptr_type(AddressSpace::default()),
-                    var_loc,
-                    name,
-                )?;
-                Ok(var_val)
-            }
-            TypeSpec::Null => Err(CodeGenError::UnsupportedType),
-        }
+        Ok(self
+            .builder
+            .build_load(symbol.typ.to_basic_type(self), symbol.ptr, name)?)
     }
 
     pub fn get_symbol(&self, name: &str) -> Option<PointerValue<'ctx>> {
@@ -171,14 +145,6 @@ impl<'ctx> CodeGenContext<'ctx> {
             .iter()
             .rev()
             .find_map(|scope| scope.get(name).map(|sym| sym.ptr))
-    }
-
-    fn get_type(&self, name: &str) -> Option<sem_tree::TypeSpec> {
-        self.scopes
-            .borrow()
-            .iter()
-            .rev()
-            .find_map(|scope| scope.get(name).map(|sym| sym.typ.clone()))
     }
 
     pub fn emit_main_shim(&self, has_return: bool) -> Result<(), error::CodeGenError> {

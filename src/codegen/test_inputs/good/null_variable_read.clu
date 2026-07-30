@@ -1,0 +1,5 @@
+start_up = proc() returns (int)
+    foo: null := nil
+    bar: null := foo
+    return (0)
+end start_up

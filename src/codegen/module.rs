@@ -14,7 +14,7 @@ use crate::semantic::sem_tree;
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         for proto in &self.external_prototypes {
-            create_proto_from_proto(proto, context);
+            declare_function(&proto.name, &proto.args, &proto.returns, context);
         }
         // Pre-declare every locally-defined procedure so that a call to one which appears
         // later in the file (a forward reference) can still find its declaration; each
@@ -23,7 +23,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         for c in &self.components {
             match c {
                 sem_tree::TopLevelItem::Procedure(p) => {
-                    create_proto_fn_val(p, context);
+                    declare_procedure(p, context);
                 }
             };
         }
@@ -41,21 +41,23 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         let fn_val = match context.module.get_function(&self.name) {
             Some(f) => f,
-            None => create_proto_fn_val(self, context),
+            None => declare_procedure(self, context),
         };
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
         // create a new scope for the function
         context.new_scope(); // create the scope for the arguments.
-        let mut idx = 0;
-        for d in &self.arg_list {
-            for n in &d.names {
-                let arg = fn_val.get_nth_param(idx as u32).unwrap();
-                let var = context.builder.build_alloca(arg.get_type(), n)?;
-                context.builder.build_store(var, arg)?;
-                context.add_symbol(n, var, &d.typ)?;
-                idx += 1;
-            }
+        for ((name, typ), arg) in self
+            .arg_list
+            .iter()
+            .flat_map(|d| d.params())
+            .zip(fn_val.get_param_iter())
+        {
+            let var = context
+                .builder
+                .build_alloca(typ.to_basic_type(context), name)?;
+            context.builder.build_store(var, arg)?;
+            context.add_symbol(name, var, typ)?;
         }
         context.new_scope();
         self.body.codegen(context)?;
@@ -85,55 +87,47 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
     }
 }
 
-fn create_proto_fn_val<'ctx>(
+fn declare_procedure<'ctx>(
     proc: &sem_tree::Procedure,
     context: &CodeGenContext<'ctx>,
 ) -> inkwell::values::FunctionValue<'ctx> {
-    let mut llvm_args = vec![];
-    let mut arg_names = vec![];
-    for arg in proc.arg_list.iter() {
-        for n in &arg.names {
-            // one entry per name
-            let llvm_type = arg.typ.to_llvm_md_type(context);
-            llvm_args.push(llvm_type);
-            arg_names.push(n);
-        }
-    }
-    let ret_type = if !proc.returns.is_empty() {
-        proc.returns[0].to_basic_type(context)
-    } else {
-        context.context.i64_type().into()
-    };
-    let fn_type = ret_type.fn_type(&llvm_args, false);
-    let fn_val = context
-        .module
-        .add_function(&proc.name, fn_type, Some(Linkage::External));
+    let arg_types = proc
+        .arg_list
+        .iter()
+        .flat_map(|decl| decl.params())
+        .map(|(_, typ)| typ);
+    let fn_val = declare_function(&proc.name, arg_types, &proc.returns, context);
 
-    for (idx, param) in fn_val.get_param_iter().enumerate() {
-        param.set_name(arg_names[idx]);
+    for (param, name) in fn_val.get_param_iter().zip(
+        proc.arg_list
+            .iter()
+            .flat_map(|decl| decl.params())
+            .map(|(name, _)| name),
+    ) {
+        param.set_name(name);
     }
     fn_val
 }
 
-fn create_proto_from_proto<'ctx>(
-    proto: &sem_tree::Prototype,
+fn declare_function<'ctx, 'typ>(
+    name: &str,
+    args: impl IntoIterator<Item = &'typ sem_tree::TypeSpec>,
+    returns: &[sem_tree::TypeSpec],
     context: &CodeGenContext<'ctx>,
 ) -> inkwell::values::FunctionValue<'ctx> {
-    let mut llvm_args = vec![];
-    for arg in proto.args.iter() {
-        let llvm_type = arg.to_llvm_md_type(context);
-        llvm_args.push(llvm_type);
-    }
-
-    let ret_type = if !proto.returns.is_empty() {
-        // for now we just handle the first return type.
-        proto.returns[0].to_basic_type(context)
-    } else {
-        context.context.i64_type().into()
-    };
-
+    let llvm_args = args
+        .into_iter()
+        .map(|arg| arg.to_basic_type(context).into())
+        .collect::<Vec<_>>();
+    // Only the first return value is lowered; multi-value returns are not yet supported. An empty
+    // returns list is lowered to i64, matching the i64 zero emitted for fall-through in
+    // sem_tree::Procedure::codegen.
+    let ret_type = returns.first().map_or_else(
+        || context.context.i64_type().into(),
+        |typ| typ.to_basic_type(context),
+    );
     let fn_type = ret_type.fn_type(&llvm_args, false);
     context
         .module
-        .add_function(&proto.name, fn_type, Some(Linkage::External))
+        .add_function(name, fn_type, Some(Linkage::External))
 }

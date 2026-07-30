@@ -48,6 +48,13 @@ pub struct Decl {
     pub typ: TypeSpec,
 }
 
+impl Decl {
+    /// Expands the declaration into each name paired with its shared type.
+    pub fn params(&self) -> impl Iterator<Item = (&String, &TypeSpec)> {
+        self.names.iter().map(move |name| (name, &self.typ))
+    }
+}
+
 /// The routine body is the body of a procedure or iterator.  For now, we only implement
 /// statements, and do not yet include equates or own variables.
 #[derive(Debug, Clone, PartialEq)]
