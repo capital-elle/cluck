@@ -1,4 +1,4 @@
-//! Code generation for routines and routine bodies.
+//! Code generation for statements, conditional bodies, and shared statement lists.
 
 use super::error::CodeGenError;
 use super::inkwell_utils::EnumToBasic;
@@ -7,6 +7,32 @@ use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::semantic::sem_tree;
 
 use inkwell::values::{AnyValue, AnyValueEnum};
+
+/// Emits each statement in order into the current basic block.
+///
+/// Emission stops at the first terminating statement because an LLVM basic block may contain
+/// exactly one terminator. Emitting an instruction after a `ret` would cause the function to fail
+/// verification, so statements after a `return` are treated as unreachable and intentionally
+/// dropped.
+///
+/// `Ok(None)` means the statement list was empty and nothing was emitted. `Ok(Some(value))`
+/// contains the value of the last statement actually emitted, which is not necessarily the final
+/// statement in the list when emission stops early. [`sem_tree::RoutineBody`] maps `None` to
+/// [`CodeGenError::EmptyRoutineBody`], while [`sem_tree::Body`] ignores it and yields a constant
+/// zero because an empty `if` branch is legal.
+pub(super) fn codegen_statements<'ctx>(
+    statements: &[sem_tree::Statement],
+    context: &CodeGenContext<'ctx>,
+) -> Result<Option<AnyValueEnum<'ctx>>, CodeGenError> {
+    let mut last_value = None;
+    for statement in statements {
+        last_value = Some(statement.codegen(context)?);
+        if statement.terminates() {
+            break;
+        }
+    }
+    Ok(last_value)
+}
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
@@ -102,15 +128,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Body {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        for stmt in self.statements.iter() {
-            stmt.codegen(context)?;
-
-            // If this is a return statement, then we don't want to emit more code to make sure we
-            // avoid LLVM problems
-            if stmt.terminates() {
-                break;
-            }
-        }
+        codegen_statements(&self.statements, context)?;
         Ok(context.context.i32_type().const_zero().as_any_value_enum())
     }
 }

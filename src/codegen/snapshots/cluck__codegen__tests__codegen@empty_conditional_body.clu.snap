@@ -1,0 +1,34 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/empty_conditional_body.clu
+---
+src: |
+  start_up = proc() returns (int)
+    foo: bool := true
+    if foo then
+    else
+    end
+    return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @start_up() {
+  entry:
+    %foo = alloca i1, align 1
+    store i1 true, ptr %foo, align 1
+    %foo1 = load i1, ptr %foo, align 1
+    %ifcond = icmp ne i1 %foo1, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    br label %ifcont
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else, %then
+    ret i64 0
+  }

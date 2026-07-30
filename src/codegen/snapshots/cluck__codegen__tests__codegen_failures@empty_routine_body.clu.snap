@@ -1,0 +1,9 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/bad/empty_routine_body.clu
+---
+src: |
+  start_up = proc()
+  end start_up
+error: EmptyRoutineBody
