@@ -1,11 +1,11 @@
 //! Code generation for routines and routine bodies.
 
 use super::error::CodeGenError;
-use super::{CodeGen, CodeGenContext};
+use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
 
-use inkwell::values::{AnyValue, AnyValueEnum, BasicMetadataValueEnum};
+use inkwell::values::{AnyValue, AnyValueEnum};
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
@@ -20,18 +20,11 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 let exp_val = exp.codegen(context)?;
                 let casted_val = match typ {
                     sem_tree::TypeSpec::Real => {
-                        let casted_val = context
-                            .builder
-                            .build_signed_int_to_float(
-                                exp_val.into_int_value(),
-                                context.context.f64_type(),
-                                "cast_to_float",
-                            )
-                            .map_err(|_| {
-                                CodeGenError::LLVMError(
-                                    "Failed to generate cast statement in LLVM.".to_owned(),
-                                )
-                            })?;
+                        let casted_val = context.builder.build_signed_int_to_float(
+                            exp_val.into_int_value(),
+                            context.context.f64_type(),
+                            "cast_to_float",
+                        )?;
                         casted_val.as_any_value_enum()
                     }
                     _ => return Err(CodeGenError::UnsupportedType),
@@ -83,10 +76,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             sem_tree::Primary::StringLiteral(str) => {
                 let v = context
                     .builder
-                    .build_global_string_ptr(str, &context.get_name("str"))
-                    .map_err(|_| {
-                        CodeGenError::LLVMError("Failed to generate string in LLVM.".to_owned())
-                    })?;
+                    .build_global_string_ptr(str, &context.get_name("str"))?;
                 Ok(v.as_any_value_enum())
             }
             sem_tree::Primary::Identifier(var_name) => {
@@ -94,33 +84,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 Ok(var_load.as_any_value_enum())
             }
             sem_tree::Primary::Invocation { target, args } => {
-                let func_name = match &**target {
-                    sem_tree::Primary::Identifier(name) => name,
-                    _ => return Err(CodeGenError::UnsupportedType),
-                };
-                let func = context
-                    .module
-                    .get_function(func_name)
-                    .ok_or(CodeGenError::SymbolNotFoundInScope(func_name.to_string()))?;
-                let mut arg_vals = vec![];
-                for arg in args {
-                    let arg_val = arg.codegen(context)?;
-                    let basic_val: BasicMetadataValueEnum = arg_val.try_into().map_err(|_| {
-                        CodeGenError::BuildFailed(
-                            "Failed to transform into a basic llvm type.".to_owned(),
-                        )
-                    })?;
-                    arg_vals.push(basic_val);
-                }
-                let res = context
-                    .builder
-                    .build_call(func, &arg_vals, "call")
-                    .map_err(|_| {
-                        CodeGenError::LLVMError(
-                            "Failed to generate call statement in LLVM.".to_owned(),
-                        )
-                    })?;
-                Ok(res.as_any_value_enum())
+                Ok(codegen_call(target, args, context)?.as_any_value_enum())
             }
         }
     }
@@ -148,14 +112,7 @@ fn codegen_int_unary_op<'ctx>(
         ast::UnaryOp::Negate => {
             if exp.typ == sem_tree::TypeSpec::Int {
                 let zero = context.context.i64_type().const_int(0, false);
-                let res = context
-                    .builder
-                    .build_int_sub(zero, exp_val, "negate")
-                    .map_err(|_| {
-                        CodeGenError::LLVMError(
-                            "Failed to generate negate statement in LLVM.".to_owned(),
-                        )
-                    })?;
+                let res = context.builder.build_int_sub(zero, exp_val, "negate")?;
                 Ok(res.as_any_value_enum())
             } else {
                 Err(CodeGenError::UnsupportedType)
@@ -163,9 +120,7 @@ fn codegen_int_unary_op<'ctx>(
         }
         ast::UnaryOp::Not => {
             if exp.typ == sem_tree::TypeSpec::Int {
-                let res = context.builder.build_not(exp_val, "not").map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate not statement in LLVM.".to_owned())
-                })?;
+                let res = context.builder.build_not(exp_val, "not")?;
                 Ok(res.as_any_value_enum())
             } else {
                 Err(CodeGenError::UnsupportedType)
@@ -186,12 +141,7 @@ fn codegen_real_unary_op<'ctx>(
                 let zero = context.context.f64_type().const_float(0.0);
                 let res = context
                     .builder
-                    .build_float_sub(zero, exp_val, "negate_fl")
-                    .map_err(|_| {
-                        CodeGenError::LLVMError(
-                            "Failed to generate negate statement in LLVM.".to_owned(),
-                        )
-                    })?;
+                    .build_float_sub(zero, exp_val, "negate_fl")?;
                 Ok(res.as_any_value_enum())
             } else {
                 Err(CodeGenError::UnsupportedType)
@@ -225,50 +175,27 @@ fn codegen_int_binary_op<'ctx>(
     let rhs_val = rhs.codegen(context)?.into_int_value();
     match op {
         ast::BinaryOp::Add => {
-            let res = context
-                .builder
-                .build_int_add(lhs_val, rhs_val, "add")
-                .map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate add statement in LLVM.".to_owned())
-                })?;
+            let res = context.builder.build_int_add(lhs_val, rhs_val, "add")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Sub => {
-            let res = context
-                .builder
-                .build_int_sub(lhs_val, rhs_val, "sub")
-                .map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate sub statement in LLVM.".to_owned())
-                })?;
+            let res = context.builder.build_int_sub(lhs_val, rhs_val, "sub")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Mul => {
-            let res = context
-                .builder
-                .build_int_mul(lhs_val, rhs_val, "mul")
-                .map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate mul statement in LLVM.".to_owned())
-                })?;
+            let res = context.builder.build_int_mul(lhs_val, rhs_val, "mul")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Div => {
             let res = context
                 .builder
-                .build_int_signed_div(lhs_val, rhs_val, "div")
-                .map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate div statement in LLVM.".to_owned())
-                })?;
+                .build_int_signed_div(lhs_val, rhs_val, "div")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Remainder => {
             let res = context
                 .builder
-                .build_int_signed_rem(lhs_val, rhs_val, "rem")
-                .map_err(|_| {
-                    CodeGenError::LLVMError(
-                        "Failed to generate remainder statement in LLVM.".to_owned(),
-                    )
-                })?;
+                .build_int_signed_rem(lhs_val, rhs_val, "rem")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Pow => Err(CodeGenError::Unimplemented),
@@ -278,41 +205,25 @@ fn codegen_int_binary_op<'ctx>(
         | ast::BinaryOp::NotEquals
         | ast::BinaryOp::GreaterThanOrEqual
         | ast::BinaryOp::LessThanOrEqual => {
-            let res = context
-                .builder
-                .build_int_compare(
-                    int_predicate_from_binary_op(op)?,
-                    lhs_val,
-                    rhs_val,
-                    op.to_name(),
-                )
-                .map_err(|_| {
-                    CodeGenError::LLVMError(
-                        "Failed to generate boolean statement in LLVM.".to_owned(),
-                    )
-                })?;
+            let res = context.builder.build_int_compare(
+                int_predicate_from_binary_op(op)?,
+                lhs_val,
+                rhs_val,
+                op.to_name(),
+            )?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::NotLessThan
         | ast::BinaryOp::NotGreaterThan
         | ast::BinaryOp::NotLessThanOrEqual
         | ast::BinaryOp::NotGreaterThanOrEqual => {
-            let base = context
-                .builder
-                .build_int_compare(
-                    int_predicate_for_negated_binary_op(op)?,
-                    lhs_val,
-                    rhs_val,
-                    op.to_name(),
-                )
-                .map_err(|_| {
-                    CodeGenError::LLVMError(
-                        "Failed to generate boolean statement in LLVM.".to_owned(),
-                    )
-                })?;
-            let res = context.builder.build_not(base, "not").map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate not statement in LLVM.".to_owned())
-            })?;
+            let base = context.builder.build_int_compare(
+                int_predicate_for_negated_binary_op(op)?,
+                lhs_val,
+                rhs_val,
+                op.to_name(),
+            )?;
+            let res = context.builder.build_not(base, "not")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
@@ -361,50 +272,23 @@ fn codegen_real_binary_op<'ctx>(
     let rhs_val = rhs.codegen(context)?.into_float_value();
     match op {
         ast::BinaryOp::Add => {
-            let res = context
-                .builder
-                .build_float_add(lhs_val, rhs_val, "add")
-                .map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate add statement in LLVM.".to_owned())
-                })?;
+            let res = context.builder.build_float_add(lhs_val, rhs_val, "add")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Sub => {
-            let res = context
-                .builder
-                .build_float_sub(lhs_val, rhs_val, "sub")
-                .map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate sub statement in LLVM.".to_owned())
-                })?;
+            let res = context.builder.build_float_sub(lhs_val, rhs_val, "sub")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Mul => {
-            let res = context
-                .builder
-                .build_float_mul(lhs_val, rhs_val, "mul")
-                .map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate mul statement in LLVM.".to_owned())
-                })?;
+            let res = context.builder.build_float_mul(lhs_val, rhs_val, "mul")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Div => {
-            let res = context
-                .builder
-                .build_float_div(lhs_val, rhs_val, "div")
-                .map_err(|_| {
-                    CodeGenError::LLVMError("Failed to generate div statement in LLVM.".to_owned())
-                })?;
+            let res = context.builder.build_float_div(lhs_val, rhs_val, "div")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Remainder => {
-            let res = context
-                .builder
-                .build_float_rem(lhs_val, rhs_val, "rem")
-                .map_err(|_| {
-                    CodeGenError::LLVMError(
-                        "Failed to generate remainder statement in LLVM.".to_owned(),
-                    )
-                })?;
+            let res = context.builder.build_float_rem(lhs_val, rhs_val, "rem")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::Pow => Err(CodeGenError::Unimplemented),
@@ -414,41 +298,25 @@ fn codegen_real_binary_op<'ctx>(
         | ast::BinaryOp::NotEquals
         | ast::BinaryOp::LessThanOrEqual
         | ast::BinaryOp::GreaterThanOrEqual => {
-            let res = context
-                .builder
-                .build_float_compare(
-                    float_predicate_from_binary_op(op)?,
-                    lhs_val,
-                    rhs_val,
-                    op.to_name(),
-                )
-                .map_err(|_| {
-                    CodeGenError::LLVMError(
-                        "Failed to generate boolean statement in LLVM.".to_owned(),
-                    )
-                })?;
+            let res = context.builder.build_float_compare(
+                float_predicate_from_binary_op(op)?,
+                lhs_val,
+                rhs_val,
+                op.to_name(),
+            )?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::NotLessThan
         | ast::BinaryOp::NotGreaterThan
         | ast::BinaryOp::NotLessThanOrEqual
         | ast::BinaryOp::NotGreaterThanOrEqual => {
-            let base = context
-                .builder
-                .build_float_compare(
-                    float_predicate_for_negated_binary_op(op)?,
-                    lhs_val,
-                    rhs_val,
-                    op.to_name(),
-                )
-                .map_err(|_| {
-                    CodeGenError::LLVMError(
-                        "Failed to generate boolean statement in LLVM.".to_owned(),
-                    )
-                })?;
-            let res = context.builder.build_not(base, "not").map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate not statement in LLVM.".to_owned())
-            })?;
+            let base = context.builder.build_float_compare(
+                float_predicate_for_negated_binary_op(op)?,
+                lhs_val,
+                rhs_val,
+                op.to_name(),
+            )?;
+            let res = context.builder.build_not(base, "not")?;
             Ok(res.as_any_value_enum())
         }
         ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
@@ -501,18 +369,8 @@ fn codegen_bool_binary_op<'ctx>(
     let lhs_val = lhs.codegen(context)?.into_int_value();
     let rhs_val = rhs.codegen(context)?.into_int_value();
     let res = match *op {
-        ast::BinaryOp::And => context
-            .builder
-            .build_and(lhs_val, rhs_val, op.to_name())
-            .map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate and statement in LLVM.".to_owned())
-            })?,
-        ast::BinaryOp::Or => context
-            .builder
-            .build_or(lhs_val, rhs_val, op.to_name())
-            .map_err(|_| {
-                CodeGenError::LLVMError("Failed to generate or statement in LLVM.".to_owned())
-            })?,
+        ast::BinaryOp::And => context.builder.build_and(lhs_val, rhs_val, op.to_name())?,
+        ast::BinaryOp::Or => context.builder.build_or(lhs_val, rhs_val, op.to_name())?,
         _ => return Err(CodeGenError::UnsupportedType),
     };
     Ok(res.as_any_value_enum())
@@ -539,62 +397,30 @@ fn codegen_bool_short_op<'ctx>(
 
     context
         .builder
-        .build_conditional_branch(lhs_val, true_bb, false_bb)
-        .map_err(|_| {
-            CodeGenError::LLVMError("Failed to generate conditional branch in LLVM.".to_owned())
-        })?;
+        .build_conditional_branch(lhs_val, true_bb, false_bb)?;
 
     context.builder.position_at_end(true_bb);
     let mut rhs_val = None;
     if op == &ast::BinaryOp::Cor {
-        context
-            .builder
-            .build_unconditional_branch(merge_bb)
-            .map_err(|_| {
-                CodeGenError::LLVMError(
-                    "Failed to generate unconditional branch in LLVM.".to_owned(),
-                )
-            })?;
+        context.builder.build_unconditional_branch(merge_bb)?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
-        context
-            .builder
-            .build_unconditional_branch(merge_bb)
-            .map_err(|_| {
-                CodeGenError::LLVMError(
-                    "Failed to generate unconditional branch in LLVM.".to_owned(),
-                )
-            })?;
+        context.builder.build_unconditional_branch(merge_bb)?;
     }
 
     context.builder.position_at_end(false_bb);
     if op == &ast::BinaryOp::Cand {
-        context
-            .builder
-            .build_unconditional_branch(merge_bb)
-            .map_err(|_| {
-                CodeGenError::LLVMError(
-                    "Failed to generate unconditional branch in LLVM.".to_owned(),
-                )
-            })?;
+        context.builder.build_unconditional_branch(merge_bb)?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
-        context
-            .builder
-            .build_unconditional_branch(merge_bb)
-            .map_err(|_| {
-                CodeGenError::LLVMError(
-                    "Failed to generate unconditional branch in LLVM.".to_owned(),
-                )
-            })?;
+        context.builder.build_unconditional_branch(merge_bb)?;
     }
 
     context.builder.position_at_end(merge_bb);
     let res = if op == &ast::BinaryOp::Cand {
         let phi = context
             .builder
-            .build_phi(context.context.bool_type(), "and_res")
-            .map_err(|_| CodeGenError::LLVMError("Failed to generate phi in LLVM.".to_owned()))?;
+            .build_phi(context.context.bool_type(), "and_res")?;
         phi.add_incoming(&[
             (&rhs_val.unwrap(), true_bb),
             (&context.context.bool_type().const_zero(), false_bb),
@@ -603,8 +429,7 @@ fn codegen_bool_short_op<'ctx>(
     } else {
         let phi = context
             .builder
-            .build_phi(context.context.bool_type(), "or_res")
-            .map_err(|_| CodeGenError::LLVMError("Failed to generate phi in LLVM.".to_owned()))?;
+            .build_phi(context.context.bool_type(), "or_res")?;
         phi.add_incoming(&[
             (&context.context.bool_type().const_int(1, false), true_bb),
             (&rhs_val.unwrap(), false_bb),

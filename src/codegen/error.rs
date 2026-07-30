@@ -40,3 +40,9 @@ impl fmt::Display for CodeGenError {
 }
 
 impl std::error::Error for CodeGenError {}
+
+impl From<inkwell::builder::BuilderError> for CodeGenError {
+    fn from(error: inkwell::builder::BuilderError) -> Self {
+        Self::LLVMError(format!("{error:?}"))
+    }
+}

@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;
-use inkwell::values::{AnyValueEnum, BasicValueEnum, PointerValue};
+use inkwell::values::{
+    AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, PointerValue,
+};
 use inkwell::AddressSpace;
 
 use crate::semantic::sem_tree::{self, TypeSpec};
@@ -19,6 +21,32 @@ mod statement;
 mod typespec;
 
 mod inkwell_utils;
+
+fn codegen_call<'ctx>(
+    target: &sem_tree::Primary,
+    args: &[sem_tree::TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<CallSiteValue<'ctx>, CodeGenError> {
+    let func_name = match target {
+        sem_tree::Primary::Identifier(name) => name,
+        _ => return Err(CodeGenError::UnsupportedType),
+    };
+    let func = context
+        .module
+        .get_function(func_name)
+        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(func_name.clone()))?;
+    let arg_vals = args
+        .iter()
+        .map(|arg| {
+            let arg_val = arg.codegen(context)?;
+            BasicMetadataValueEnum::try_from(arg_val).map_err(|_| {
+                CodeGenError::BuildFailed("Failed to transform into a basic llvm type.".to_owned())
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(context.builder.build_call(func, &arg_vals, "call")?)
+}
 
 /// A variable's storage location and its CLU type, kept together since they are always
 /// pushed/popped/looked-up in lockstep for a given scope.
@@ -104,50 +132,33 @@ impl<'ctx> CodeGenContext<'ctx> {
             TypeSpec::Int => {
                 let var_val = self
                     .builder
-                    .build_load(self.context.i64_type(), var_loc, name)
-                    .map_err(|_| {
-                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
-                    })?;
+                    .build_load(self.context.i64_type(), var_loc, name)?;
                 Ok(var_val)
             }
             TypeSpec::Real => {
                 let var_val = self
                     .builder
-                    .build_load(self.context.f64_type(), var_loc, name)
-                    .map_err(|_| {
-                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
-                    })?;
+                    .build_load(self.context.f64_type(), var_loc, name)?;
                 Ok(var_val)
             }
             TypeSpec::Bool => {
                 let var_val = self
                     .builder
-                    .build_load(self.context.bool_type(), var_loc, name)
-                    .map_err(|_| {
-                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
-                    })?;
+                    .build_load(self.context.bool_type(), var_loc, name)?;
                 Ok(var_val)
             }
             TypeSpec::Char => {
                 let var_val = self
                     .builder
-                    .build_load(self.context.i8_type(), var_loc, name)
-                    .map_err(|_| {
-                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
-                    })?;
+                    .build_load(self.context.i8_type(), var_loc, name)?;
                 Ok(var_val)
             }
             TypeSpec::String | TypeSpec::Array(..) => {
-                let var_val = self
-                    .builder
-                    .build_load(
-                        self.context.ptr_type(AddressSpace::default()),
-                        var_loc,
-                        name,
-                    )
-                    .map_err(|_| {
-                        CodeGenError::LLVMError("Failed to build load instruction".to_owned())
-                    })?;
+                let var_val = self.builder.build_load(
+                    self.context.ptr_type(AddressSpace::default()),
+                    var_loc,
+                    name,
+                )?;
                 Ok(var_val)
             }
             TypeSpec::Null => Err(CodeGenError::UnsupportedType),
@@ -187,10 +198,7 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.builder.position_at_end(entry_block);
         let call_result = self
             .builder
-            .build_call(start_up_function, &[], "call_start_up")
-            .map_err(|_| {
-                error::CodeGenError::LLVMError("Failed to call start_up function.".to_owned())
-            })?;
+            .build_call(start_up_function, &[], "call_start_up")?;
 
         if has_return {
             let val = call_result.try_as_basic_value().left().ok_or_else(|| {
@@ -198,13 +206,9 @@ impl<'ctx> CodeGenContext<'ctx> {
                     "start_up call did not produce a return value.".to_owned(),
                 )
             })?;
-            self.builder.build_return(Some(&val)).map_err(|_| {
-                error::CodeGenError::LLVMError("Could not build return statement.".to_owned())
-            })?;
+            self.builder.build_return(Some(&val))?;
         } else {
-            self.builder.build_return(None).map_err(|_| {
-                error::CodeGenError::LLVMError("Could not build return statement.".to_owned())
-            })?;
+            self.builder.build_return(None)?;
         }
         Ok(())
     }
