@@ -71,8 +71,9 @@ pub struct Decl {
 }
 
 impl Decl {
-    pub fn expand(&self) -> Vec<TypeSpec> {
-        vec![self.typ.clone(); self.names.len()]
+    /// Expands the declaration into each name paired with its shared type.
+    pub fn params(&self) -> impl Iterator<Item = (&String, &TypeSpec)> {
+        self.names.iter().map(move |name| (name, &self.typ))
     }
 }
 

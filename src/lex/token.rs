@@ -135,6 +135,33 @@ impl fmt::Display for TokenKind {
         f.write_str(self.as_str())
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Precedence {
+    Minimum,
+    Disjunction,
+    Conjunction,
+    Comparison,
+    Additive,
+    Multiplicative,
+    Power,
+    Maximum,
+}
+
+impl Precedence {
+    pub const fn tighter(self) -> Self {
+        match self {
+            Self::Minimum => Self::Disjunction,
+            Self::Disjunction => Self::Conjunction,
+            Self::Conjunction => Self::Comparison,
+            Self::Comparison => Self::Additive,
+            Self::Additive => Self::Multiplicative,
+            Self::Multiplicative => Self::Power,
+            Self::Power | Self::Maximum => Self::Maximum,
+        }
+    }
+}
+
 #[derive(Logos, Clone, Debug, PartialEq)]
 #[logos(skip r"[ \t\n\f]+", error = LexicalError)]
 /// A single token within a CLU program. The keywords are defined by the CLU specification
@@ -296,7 +323,18 @@ pub enum Token {
 
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{:?}", self)
+        // Value-carrying variants render their lexeme so error messages stay
+        // concrete (e.g. "unexpected token foo" rather than "unexpected token
+        // identifier"). Variants without associated data fall back to the
+        // kind-only text.
+        match self {
+            Token::BadIdentifier(s) | Token::Identifier(s) => f.write_str(s),
+            Token::IntegerLiteral(n) => write!(f, "{n}"),
+            Token::RealLiteral(n) => write!(f, "{n}"),
+            Token::CharLiteral(c) => write!(f, "'{c}'"),
+            Token::StringLiteral(s) => write!(f, "\"{s}\""),
+            _ => f.write_str(self.token_text()),
+        }
     }
 }
 
@@ -366,11 +404,11 @@ impl Token {
         self.kind().as_str()
     }
 
-    pub fn precedence(&self) -> usize {
+    pub(crate) fn precedence(&self) -> Option<Precedence> {
         match self {
-            Token::Power => 60,
-            Token::Mul | Token::Div | Token::Remainder => 50,
-            Token::Plus | Token::Minus => 40,
+            Token::Power => Some(Precedence::Power),
+            Token::Mul | Token::Div | Token::Remainder => Some(Precedence::Multiplicative),
+            Token::Plus | Token::Minus => Some(Precedence::Additive),
             Token::Equals
             | Token::NotEquals
             | Token::GreaterThan
@@ -380,37 +418,15 @@ impl Token {
             | Token::NotGreaterThan
             | Token::NotLessThan
             | Token::NotGreaterThanEqual
-            | Token::NotLessThanEqual => 30,
-            Token::And | Token::Cand => 20,
-            Token::Or | Token::Cor => 10,
-            _ => 0,
+            | Token::NotLessThanEqual => Some(Precedence::Comparison),
+            Token::And | Token::Cand => Some(Precedence::Conjunction),
+            Token::Or | Token::Cor => Some(Precedence::Disjunction),
+            _ => None,
         }
     }
 
     pub fn is_bin_op(&self) -> bool {
-        matches!(
-            self,
-            Token::Power
-                | Token::Mul
-                | Token::Div
-                | Token::Remainder
-                | Token::Plus
-                | Token::Minus
-                | Token::Equals
-                | Token::NotEquals
-                | Token::LessThan
-                | Token::LessThanEqual
-                | Token::GreaterThan
-                | Token::GreaterThanEqual
-                | Token::NotGreaterThan
-                | Token::NotLessThan
-                | Token::NotGreaterThanEqual
-                | Token::NotLessThanEqual
-                | Token::And
-                | Token::Or
-                | Token::Cand
-                | Token::Cor
-        )
+        self.precedence().is_some()
     }
 }
 

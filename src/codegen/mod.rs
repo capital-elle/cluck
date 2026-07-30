@@ -190,13 +190,12 @@ pub trait CodeGen<'ctx> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use crate::codegen::CodeGen;
-    use crate::lex::token::lex_src_or_die;
-    use crate::lex::TokenStream;
-    use crate::parser::parse_module;
-    use crate::{assert_pretty_snapshot, codegen, semantic};
+    use crate::semantic::library::Library;
+    use crate::testing::utils::{
+        analyze_str, analyze_with_library, read_sibling_fixture, register_str,
+    };
+    use crate::{assert_pretty_snapshot, codegen};
 
     use serde::Serialize;
 
@@ -215,15 +214,7 @@ mod tests {
     fn test_codegen() {
         insta::glob!("test_inputs/good/*.clu", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
-            let tokens = lex_src_or_die(&src_txt);
-
-            let mut token_stream = TokenStream::new(tokens);
-            let ast_module = parse_module(&mut token_stream).expect("Failed to parse module.");
-            let mut lib = crate::semantic::library::Library::new();
-            lib.process_module("test_module", &ast_module)
-                .expect("Failed to build library.");
-            let mut analyzer = semantic::analyzer::Analyzer::new("test_module", &lib);
-            let module = analyzer.analyze(&ast_module);
+            let (module, _) = analyze_str(&src_txt);
             let llvm_ctx = inkwell::context::Context::create();
             let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
             _ = module.unwrap().codegen(&codegen_ctx);
@@ -239,15 +230,7 @@ mod tests {
     fn test_codegen_failures() {
         insta::glob!("test_inputs/bad/*.clu", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
-            let tokens = lex_src_or_die(&src_txt);
-
-            let mut token_stream = TokenStream::new(tokens);
-            let ast_module = parse_module(&mut token_stream).unwrap();
-            let mut lib = crate::semantic::library::Library::new();
-            lib.process_module("test_module", &ast_module)
-                .expect("Failed to build library.");
-            let module =
-                semantic::analyzer::Analyzer::new("test_module", &lib).analyze(&ast_module);
+            let (module, _) = analyze_str(&src_txt);
 
             // This will catch the semantic errors found during analysis
             if let Err(e) = module {
@@ -272,42 +255,12 @@ mod tests {
 
     #[test]
     fn test_proto_definitions() {
-        let current_file = file!(); // Get the full path to the current file
-        let current_path = Path::new(current_file);
+        let first_src = read_sibling_fixture(file!(), "test_inputs/multiple/my_func_1.clu");
+        let mut lib = Library::new();
+        register_str(&mut lib, "my_func_1.clu", &first_src).expect("first module should register");
 
-        // Get the directory of the current file
-        let dir = current_path.parent().unwrap().to_str().unwrap();
-        let test_path = std::path::Path::new(dir)
-            .join("test_inputs")
-            .join("multiple")
-            .join("my_func_1.clu");
-        println!("Test path: {:?}", test_path);
-        let src_txt = std::fs::read_to_string(test_path).unwrap();
-
-        let tokens = lex_src_or_die(&src_txt);
-        let mut token_stream = TokenStream::new(tokens);
-        let module = parse_module(&mut token_stream);
-        assert!(module.is_ok());
-        let ast = module.unwrap();
-        let mut lib = crate::semantic::library::Library::new();
-        lib.process_module("my_func_1.clu", &ast)
-            .expect("Failed to build library.");
-
-        let test_path = std::path::Path::new(dir)
-            .join("test_inputs")
-            .join("multiple")
-            .join("start_up_1.clu");
-        let src_txt = std::fs::read_to_string(test_path).unwrap();
-        let tokens = lex_src_or_die(&src_txt);
-        let mut token_stream = TokenStream::new(tokens);
-        let module = parse_module(&mut token_stream);
-        assert!(module.is_ok());
-        let ast = module.unwrap();
-        lib.process_module("start_up_1.clu", &ast)
-            .expect("Failed to build library.");
-
-        let mut analyzer = semantic::analyzer::Analyzer::new("start_up_1.clu", &lib);
-        let module = analyzer.analyze(&ast);
+        let src_txt = read_sibling_fixture(file!(), "test_inputs/multiple/start_up_1.clu");
+        let module = analyze_with_library(&src_txt, "start_up_1.clu", &mut lib);
 
         let llvm_ctx = inkwell::context::Context::create();
         let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
