@@ -1,3 +1,5 @@
+//! Run semantic analysis and LLVM code generation, then emit object and optional assembly files.
+
 use inkwell::support::LLVMString;
 use inkwell::targets::{CodeModel, InitializationConfig, RelocMode, Target, TargetMachine};
 use inkwell::OptimizationLevel;

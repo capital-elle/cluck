@@ -192,7 +192,7 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
             vals: vec![],
         }));
     }
-    // nomal case where there's an expression in the constructor.
+    // Normal case where there's an expression in the constructor.
     let mut vals = vec![];
     let first = parse_expression(ts)?;
     let lower = if !ts.eat_if(&Token::Colon) {

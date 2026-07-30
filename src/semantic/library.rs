@@ -1,14 +1,16 @@
-/// CLU Library support.  Libraries are the way that CLU keeps track of the various abstractions.
-/// The format we use here is unique to cluck.  It also keeps track of what calling convention it
-/// uses -- whether it is something native or something that is done with the ffi.
+//! CLU library support for abstractions and their calling conventions.
+
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::parser::ast::TypeSpec;
 
+/// The calling convention used by an abstraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Convention {
+    /// The native CLU calling convention.
     Native,
+    /// The foreign function interface calling convention.
     FFI,
 }
 

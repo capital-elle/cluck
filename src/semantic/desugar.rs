@@ -1,5 +1,5 @@
-//! Module to handle the de-sugaring phase of semantic analysis.  This phase foucses on simplifying
-//! the AST by removing syntactic sugar and replacing it with more explicit constructs.  Some of these
+//! Module to handle the de-sugaring phase of semantic analysis. This phase focuses on simplifying
+//! the AST by removing syntactic sugar and replacing it with more explicit constructs. Some of these
 //! (like a ** b-> foo$pow(a, b)) are defined in the language spec, while others (like array construction)
 //! are defined by our standard library and useful there.
 

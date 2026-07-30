@@ -1,7 +1,8 @@
+//! Structures and traits for generating LLVM IR from the semantic tree.
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-/// Codegen contains the structure and logic for generating LLVM IR from the AST.
 use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;

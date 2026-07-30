@@ -1,3 +1,5 @@
+//! Convert Inkwell's general value enum into basic values used by code generation.
+
 use inkwell::values::{AnyValueEnum, BasicValue, BasicValueEnum};
 
 use super::error::CodeGenError;

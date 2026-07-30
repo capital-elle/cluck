@@ -1,4 +1,5 @@
-/// Handle the various types that are in CLU.
+//! Parse CLU type specifications.
+
 use crate::lex::{Token, TokenStream};
 use crate::parser::ast::TypeSpec;
 use crate::parser::ParseError;

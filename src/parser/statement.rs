@@ -104,7 +104,7 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
         Token::Colon => {
             ts.advance(); // consume the colon
 
-            // this is either idn: type_spec := expresson or a decl
+            // This is either `identifier: type_spec := expression` or a declaration.
             let type_spec = parse_typespec(ts)?;
             if !ts.is_next(&Token::Assign) {
                 return Ok(ast::Statement::Decl {

@@ -1,3 +1,5 @@
+//! Define and format errors reported during semantic analysis.
+
 use crate::lex::SourceSpan;
 use std::fmt;
 

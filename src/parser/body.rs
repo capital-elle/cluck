@@ -1,4 +1,6 @@
-/// Handle bodies in the code -- a body is a sequence of statements prefixed by equatres
+//! Parse bodies as sequences of statements.
+//! Equates are not yet supported.
+
 use crate::{lex::TokenStream, parser::ast::Body};
 
 use super::{statement::parse_statement, ParseError};

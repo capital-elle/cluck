@@ -1,3 +1,5 @@
+//! Provide a span-aware token stream with lookahead and parser checkpoints.
+
 use crate::lex::token::{Token, TokenKind};
 use crate::lex::SourceSpan;
 /// A TokenStream is, as its name suggests, a stream of tokens.  This will be used to work with the

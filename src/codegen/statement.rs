@@ -49,7 +49,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     .builder
                     .build_alloca(typ.to_basic_type(context), name)?;
                 context.add_symbol(name, var, typ)?;
-                // start by  emit the intialization code
+                // Emit the initialization code.
                 let init_val = exp.codegen(context)?;
                 // store the value in the variable
                 context

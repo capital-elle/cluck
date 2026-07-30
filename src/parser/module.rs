@@ -1,6 +1,6 @@
-/// Functionality related to parsing modules.  These include the module itself, but also the
-/// various top-level definitions that can be found in a module.  i.e procedures, clusters, and
-/// iterators.
+//! Parse modules and their top-level procedures.
+//! Clusters and iterators are not yet supported.
+
 use crate::lex::{token::TokenKind, Token, TokenStream};
 use crate::parser::ast::Module;
 use crate::parser::typespec::parse_typespec;

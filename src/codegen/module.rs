@@ -1,6 +1,5 @@
-//! Codegeneration for a CLU module.   This includes the "module element" itself, but
-//! also the other top level items that are defined at the module level (i.e. procs, iters, and
-//! clusters)
+//! Code generation for a CLU module and its top-level procedures.
+//! Iterators and clusters are not yet supported.
 
 use inkwell::module::Linkage;
 use inkwell::types::BasicType;
@@ -72,8 +71,8 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
                     .builder
                     .build_return(Some(&context.context.i64_type().const_zero()))?;
             } else {
-                // we put this here to make sure we have valid LLVM structure. Supporing tracking whether all
-                // paths have some sort of return should be handled in the semantic analysis.
+                // We emit this to keep the LLVM structure valid. Tracking whether all paths
+                // return a value should be handled in semantic analysis.
                 let fn_ret = self.returns[0].to_basic_type(context);
                 let zero_val = fn_ret.const_zero();
                 context.builder.build_return(Some(&zero_val))?;

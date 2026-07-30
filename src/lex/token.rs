@@ -1,3 +1,5 @@
+//! Define CLU tokens, token categories, operator precedence, and source lexing.
+
 use super::LexicalError;
 use logos::Logos;
 
