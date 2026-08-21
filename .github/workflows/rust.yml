@@ -19,7 +19,7 @@ jobs:
     - name: Install LLVM and Clang (LLVM >= 7.1)
       uses: KyleMayes/install-llvm-action@v2
       with:
-        version: "17.0"
+        version: "22.1"
     - name: llvm-config
       run: llvm-config --version --bindir --libdir
     - name: Check formatting
