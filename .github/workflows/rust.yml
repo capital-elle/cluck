@@ -8,25 +8,25 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  LLVM_SYS_221_PREFIX: /usr/lib/llvm-22
 
 jobs:
   build:
 
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 provides LLVM 22 directly from its package repository.
+    runs-on: ubuntu-26.04
 
     steps:
     - uses: actions/checkout@v4
-    - name: Install LLVM and Clang (LLVM >= 7.1)
-      uses: KyleMayes/install-llvm-action@v2
-      with:
-        version: "17.0"
+    - name: Install LLVM 22
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends llvm-22-dev
     - name: llvm-config
-      run: llvm-config --version --bindir --libdir
+      run: llvm-config-22 --version --bindir --libdir
     - name: Check formatting
       run: cargo fmt --check
     - name: Clippy
       run: cargo clippy --all-targets -- -D warnings
-    - name: Build
-      run: cargo build --verbose
     - name: Run tests
       run: cargo test --verbose

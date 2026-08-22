@@ -172,7 +172,7 @@ impl Precedence {
 /// identifiers are transformed into lower case.
 pub enum Token {
     // Comments
-    #[regex(r"%[^\n]*", logos::skip)]
+    #[regex(r"%[^\n]*", logos::skip, allow_greedy = true)]
     Comment,
 
     // Keywords
@@ -295,7 +295,14 @@ pub enum Token {
     // Numbers
     #[regex(r"\d+", |lex| lex.slice().parse::<i64>().map_err(|_| LexicalError::InvalidToken))]
     IntegerLiteral(i64),
-    #[regex(r"[0-9]*\.?([0-9]*([eE][-+]?[0-9]+)?)?", |lex| lex.slice().parse::<f64>().map_err(|_| LexicalError::InvalidToken))]
+    // `priority` breaks the tie with `BadIdentifier` for inputs like "123e5": both patterns
+    // match the same span, but a digit sequence followed by a valid exponent is a real
+    // literal, not a malformed identifier.
+    #[regex(
+        r"[0-9]+\.[0-9]*(?:[eE][-+]?[0-9]+)?|\.[0-9]+(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+",
+        |lex| lex.slice().parse::<f64>().map_err(|_| LexicalError::InvalidToken),
+        priority = 5
+    )]
     RealLiteral(f64),
 
     // Boolean literals

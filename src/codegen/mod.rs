@@ -168,7 +168,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             .build_call(start_up_function, &[], "call_start_up")?;
 
         if has_return {
-            let val = call_result.try_as_basic_value().left().ok_or_else(|| {
+            let val = call_result.try_as_basic_value().basic().ok_or_else(|| {
                 error::CodeGenError::LLVMError(
                     "start_up call did not produce a return value.".to_owned(),
                 )
