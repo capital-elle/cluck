@@ -12,10 +12,26 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(googletest)
 
+# bdwgc (the Boehm-Demers-Weiser garbage collector, "libgc") has no static
+# archive in most distro package managers (e.g. Arch's `gc` package ships
+# only libgc.so), so build it from source as a static library instead of
+# depending on a system-installed libgc.a.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(build_tests OFF CACHE BOOL "" FORCE)
+set(build_cord OFF CACHE BOOL "" FORCE)
+set(enable_docs OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+  bdwgc
+  GIT_REPOSITORY https://github.com/ivmai/bdwgc.git
+  GIT_TAG v8.2.12
+)
+FetchContent_MakeAvailable(bdwgc)
+
 add_library(cluck
     src/array.cpp
 )
-target_link_libraries(cluck "libgc.a")
+target_link_libraries(cluck gc)
 
 enable_testing()
 add_executable(array_tests src/array_test.cpp)
