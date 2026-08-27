@@ -1,4 +1,5 @@
-//! Cluck is an LLVM-based compiler for the CLU programming language.
+//! Cluck -- the "CLU Compiler (kinda)" -- is an LLVM-based compiler for the CLU
+//! programming language.
 //!
 //! The crate is split into this library, which owns the whole compiler
 //! pipeline (lex → parse → semantic analysis → codegen → object output),

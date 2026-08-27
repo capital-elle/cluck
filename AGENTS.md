@@ -1,7 +1,8 @@
 # cluck contributor guide
 
-`cluck` is a Rust compiler for the CLU programming language. It uses `logos`
-for lexing and Inkwell/LLVM 22.1 for code generation.
+`cluck` -- the "CLU Compiler (kinda)" -- is a Rust compiler for the CLU
+programming language. It uses `logos` for lexing and Inkwell/LLVM 22.1 for code
+generation.
 
 ## Compiler pipeline
 
