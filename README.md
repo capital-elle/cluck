@@ -1,8 +1,8 @@
-# cluck - LLVM Compiler for CLU
+# cluck - CLU Compiler (kinda)
 
 ## Introduction
 
-Welcome to cluck -- the CLU Compiling Kaleidoscope, a compiler for
+Welcome to cluck -- the **CLU Compiler (kinda)**, a compiler for
 the [CLU programing](https://en.wikipedia.org/wiki/CLU_(programming_language)) language, a programming language
 developed by Turning Award winner Barbara Liskov in the 1970's at MIT. The language did not see much usage outside 
 of MIT, but still introduced a number of key concepts that influenced later languages - including data abstractions,
@@ -15,9 +15,10 @@ school)and [clu2c](http://woodsheep.jp/clu2c.html) both of which compile to C fi
 and can be difficult to get working on your own system. This project is an attempt to make CLU work in a modern compiler
 environment by building a LLVM front end for the language.
 
-This compiler is called a "Kaleidoscope" since it is meant to be toy, for playing around with the language rather than
-building production worthy software. Although it will have it's own command line interface, it intends to be as
-compatible as possible with that of PCLU to be able to be used with existing CLU projects that may still exist. But at
+The name is a backronym -- "CLU Compiler (kinda)" -- and the "(kinda)" is load-bearing: this is meant to be a toy,
+for playing around with the language rather than building production worthy software. Although it will have it's own
+command line interface, it intends to be as compatible as possible with that of PCLU to be able to be used with
+existing CLU projects that may still exist. But at
 the end of the day, this project exists to try and let people interested in software engineering history play around
 with a lesser known language that still has influence on the languages of today.
 
