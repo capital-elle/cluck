@@ -129,7 +129,7 @@
 <opt-tag-binding> ::= "(" <idn> ":" <type-spec> ")" | <empty>
 <opt-tagcase-others> ::= "others" ":" <body> | <empty>
 
-<when-handler-list> ::= <when-handler> <when-handler-list> | <when-handler>
+<when-handler-list> ::= <when-handler> <when-handler-list> | <when-handler> | <empty>
 <when-handler> ::= "when" <name-list> <opt-handler-arguments> ":" <body>
 <opt-handler-arguments> ::= "(" <decl-list> ")" | "(" "*" ")" | <empty>
 <opt-others-handler> ::= <others-handler> | <empty>
@@ -226,9 +226,17 @@
 <printing-ascii-except-double-quote-or-backslash> ::= <common-printing-character> | "'"
 <common-printing-character> ::= <letter> | <digit> | " " | "!" | "#" | "$" | "%" | "&" | "(" | ")" | "*" | "+" | "," | "-" | "." | "/" | ":" | ";" | "<" | "=" | ">" | "?" | "@" | "[" | "]" | "^" | "_" | "`" | "{" | "|" | "}" | "~"
 
-# An identifier must not be a reserved word. Reserved words are all
-# alphabetic terminals shown above (for example proc, end, if, and returns).
-# Comments begin with % and end at
+# An identifier must not be a reserved word. The reserved words are:
+#
+#     any, array, begin, bool, break, cand, char, cluster, continue, cor,
+#     cvt, do, down, else, elseif, end, except, exit, false, for, force, has,
+#     if, in, int, is, iter, itertype, nil, null, oneof, others, own, proc,
+#     proctype, real, record, rep, resignal, return, returns, sequence,
+#     signal, signals, string, struct, tag, tagcase, then, true, type, up,
+#     variant, when, where, while, yield, yields
+#
+# The exponent terminals "e" and "E" are not reserved, so identifiers such
+# as e remain valid. Comments begin with % and end at
 # newline. Spaces, tabs, vertical tabs, carriage returns, newlines, form feeds,
 # and comments are separators. At least one separator is required between two
 # adjacent reserved words, identifiers, integer literals, or real literals.

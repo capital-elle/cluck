@@ -67,6 +67,6 @@ All three commands must pass.
 
 ## Language Documentation
 
-Since CLU isn't a well known language, it sometimes can be hard to know about the
-way the language is intended to work.  clu_docs is the library of reference materials
-containing the language reference as well as a BNF version of the language's grammar.
+Because CLU is not a well-known language, its intended use can be hard to
+determine. clu_docs is the library of reference materials containing the language
+reference as well as a BNF version of the language's grammar.
