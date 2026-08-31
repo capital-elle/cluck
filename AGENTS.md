@@ -64,3 +64,9 @@ cargo test
 ```
 
 All three commands must pass.
+
+## Language Documentation
+
+Because CLU is not a well-known language, its intended behavior can be hard to
+determine. clu_docs is the library of reference materials containing the language
+reference as well as a BNF version of the language's grammar.

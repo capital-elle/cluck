@@ -1,0 +1,242 @@
+# CLU grammar in BNF
+#
+# Transcribed from Appendix I (Syntax) of the CLU Reference Manual.
+# Terminals are quoted; nonterminals are enclosed in angle brackets.
+# <empty> denotes the empty string. Keywords and identifiers are
+# case-insensitive.
+#
+# IMPORTANT: Every semicolon in CLU is optional. This grammar represents that
+# explicitly with <opt-semicolon>. A parser must therefore accept a semicolon
+# wherever <opt-semicolon> occurs, but must never require one.
+
+<module> ::= <equate-list> <procedure>
+           | <equate-list> <iterator>
+           | <equate-list> <cluster>
+
+<procedure> ::= <idn> "=" "proc" <opt-parms> <args> <opt-returns> <opt-signals> <opt-where> <opt-semicolon> <routine-body> "end" <idn> <opt-semicolon>
+
+<iterator> ::= <idn> "=" "iter" <opt-parms> <args> <opt-yields> <opt-signals> <opt-where> <opt-semicolon> <routine-body> "end" <idn> <opt-semicolon>
+
+<cluster> ::= <idn> "=" "cluster" <opt-parms> "is" <idn-list> <opt-where> <opt-semicolon> <cluster-body> "end" <idn> <opt-semicolon>
+
+<opt-parms> ::= <parms> | <empty>
+<parms> ::= "[" <opt-parm-list> "]"
+<opt-parm-list> ::= <parm-list> | <empty>
+<parm-list> ::= <parm> | <parm-list> "," <parm>
+<parm> ::= <idn-list> ":" "type"
+         | <idn-list> ":" <type-spec>
+
+<args> ::= "(" <opt-decl-list> ")"
+<opt-decl-list> ::= <decl-list> | <empty>
+<decl-list> ::= <decl> | <decl-list> "," <decl>
+<decl> ::= <idn-list> ":" <type-spec>
+
+<opt-returns> ::= <returns> | <empty>
+<returns> ::= "returns" "(" <type-spec-list> ")"
+<opt-yields> ::= <yields> | <empty>
+<yields> ::= "yields" "(" <type-spec-list> ")"
+<opt-signals> ::= <signals> | <empty>
+<signals> ::= "signals" "(" <exception-list> ")"
+<exception-list> ::= <exception> | <exception-list> "," <exception>
+<exception> ::= <name> <opt-exception-types>
+<opt-exception-types> ::= "(" <type-spec-list> ")" | <empty>
+
+<opt-where> ::= <where> | <empty>
+<where> ::= "where" <restriction-list>
+<restriction-list> ::= <restriction> | <restriction-list> "," <restriction>
+<restriction> ::= <idn> "has" <oper-decl-list>
+                | <idn> "in" <type-set>
+
+<type-set> ::= "{" <idn> "|" <idn> "has" <oper-decl-list> ":" <equate-list> "}"
+             | <idn>
+<oper-decl-list> ::= <oper-decl> | <oper-decl-list> "," <oper-decl>
+<oper-decl> ::= <op-name-list> ":" <type-spec>
+<op-name-list> ::= <op-name> | <op-name-list> "," <op-name>
+<op-name> ::= <name> <opt-constant-parameters>
+<opt-constant-parameters> ::= "[" <constant-list> "]" | <empty>
+<constant-list> ::= <constant> | <constant-list> "," <constant>
+<constant> ::= <expression> | <type-spec>
+
+<routine-body> ::= <equate-list> <own-var-list> <statement-list>
+<cluster-body> ::= <equate-list> "rep" "=" <type-spec> <opt-semicolon> <equate-list> <own-var-list> <routine> <routine-list>
+<routine> ::= <procedure> | <iterator>
+<routine-list> ::= <routine> <routine-list> | <empty>
+
+<equate-list> ::= <equate> <equate-list> | <empty>
+<equate> ::= <idn> "=" <constant> <opt-semicolon>
+           | <idn> "=" <type-set> <opt-semicolon>
+
+<own-var-list> ::= <own-var> <own-var-list> | <empty>
+<own-var> ::= "own" <decl> <opt-semicolon>
+            | "own" <idn> ":" <type-spec> ":=" <expression> <opt-semicolon>
+            | "own" <decl-list> ":=" <invocation> <opt-semicolon>
+
+<type-spec> ::= "null"
+              | "bool"
+              | "int"
+              | "real"
+              | "char"
+              | "string"
+              | "any"
+              | "rep"
+              | "cvt"
+              | "array" "[" <type-spec> "]"
+              | "sequence" "[" <type-spec> "]"
+              | "record" "[" <field-spec-list> "]"
+              | "struct" "[" <field-spec-list> "]"
+              | "oneof" "[" <field-spec-list> "]"
+              | "variant" "[" <field-spec-list> "]"
+              | "proctype" "(" <opt-type-spec-list> ")" <opt-returns> <opt-signals>
+              | "itertype" "(" <opt-type-spec-list> ")" <opt-yields> <opt-signals>
+              | <idn> "[" <constant-list> "]"
+              | <idn>
+
+<opt-type-spec-list> ::= <type-spec-list> | <empty>
+<type-spec-list> ::= <type-spec> | <type-spec-list> "," <type-spec>
+<field-spec-list> ::= <field-spec> | <field-spec-list> "," <field-spec>
+<field-spec> ::= <name-list> ":" <type-spec>
+
+<statement-list> ::= <statement> <statement-list> | <empty>
+<statement> ::= <basic-statement> <opt-semicolon>
+              | <statement> "resignal" <name-list>
+              | <statement> "except" <when-handler-list> <opt-others-handler> "end" <opt-semicolon>
+
+<basic-statement> ::= <decl>
+                    | <idn> ":" <type-spec> ":=" <expression>
+                    | <decl-list> ":=" <invocation>
+                    | <idn-list> ":=" <invocation>
+                    | <idn-list> ":=" <expression-list>
+                    | <primary> "." <name> ":=" <expression>
+                    | <primary> "[" <expression> "]" ":=" <expression>
+                    | <invocation>
+                    | "while" <expression> "do" <body> "end"
+                    | "for" "[" <decl-list> "]" "in" <invocation> "do" <body> "end"
+                    | "for" "[" <idn-list> "]" "in" <invocation> "do" <body> "end"
+                    | "if" <expression> "then" <body> <elseif-list> <opt-else> "end"
+                    | "tagcase" <expression> <tag-arm> <tag-arm-list> <opt-tagcase-others> "end"
+                    | "return" <opt-expression-tuple>
+                    | "yield" <opt-expression-tuple>
+                    | "signal" <name> <opt-expression-tuple>
+                    | "exit" <name> <opt-expression-tuple>
+                    | "break"
+                    | "continue"
+                    | "begin" <body> "end"
+
+<elseif-list> ::= "elseif" <expression> "then" <body> <elseif-list> | <empty>
+<opt-else> ::= "else" <body> | <empty>
+<tag-arm-list> ::= <tag-arm> <tag-arm-list> | <empty>
+<tag-arm> ::= "tag" <name-list> <opt-tag-binding> ":" <body>
+<opt-tag-binding> ::= "(" <idn> ":" <type-spec> ")" | <empty>
+<opt-tagcase-others> ::= "others" ":" <body> | <empty>
+
+<when-handler-list> ::= <when-handler> <when-handler-list> | <when-handler> | <empty>
+<when-handler> ::= "when" <name-list> <opt-handler-arguments> ":" <body>
+<opt-handler-arguments> ::= "(" <decl-list> ")" | "(" "*" ")" | <empty>
+<opt-others-handler> ::= <others-handler> | <empty>
+<others-handler> ::= "others" <opt-others-argument> ":" <body>
+<opt-others-argument> ::= "(" <idn> ":" <type-spec> ")" | <empty>
+
+<body> ::= <equate-list> <statement-list>
+<opt-expression-tuple> ::= "(" <expression-list> ")" | <empty>
+<expression-list> ::= <expression> | <expression-list> "," <expression>
+
+# The levels below encode the manual's precedence table. ** is right
+# associative; the remaining binary levels are written left-associatively.
+<expression> ::= <disjunction-expression>
+<disjunction-expression> ::= <conjunction-expression>
+                           | <disjunction-expression> "|" <conjunction-expression>
+                           | <disjunction-expression> "cor" <conjunction-expression>
+<conjunction-expression> ::= <comparison-expression>
+                           | <conjunction-expression> "&" <comparison-expression>
+                           | <conjunction-expression> "cand" <comparison-expression>
+<comparison-expression> ::= <additive-expression>
+                          | <comparison-expression> <comparison-operator> <additive-expression>
+<comparison-operator> ::= "<" | "<=" | "=" | ">=" | ">" | "~<" | "~<=" | "~=" | "~>=" | "~>"
+<additive-expression> ::= <multiplicative-expression>
+                        | <additive-expression> "+" <multiplicative-expression>
+                        | <additive-expression> "-" <multiplicative-expression>
+<multiplicative-expression> ::= <power-expression>
+                              | <multiplicative-expression> "//" <power-expression>
+                              | <multiplicative-expression> "/" <power-expression>
+                              | <multiplicative-expression> "*" <power-expression>
+<power-expression> ::= <unary-expression>
+                     | <unary-expression> "**" <power-expression>
+<unary-expression> ::= <primary> | "(" <expression> ")" | "~" <unary-expression> | "-" <unary-expression>
+
+<primary> ::= "nil"
+            | "true"
+            | "false"
+            | <int-literal>
+            | <real-literal>
+            | <char-literal>
+            | <string-literal>
+            | <idn>
+            | <idn> "[" <constant-list> "]"
+            | <primary> "." <name>
+            | <primary> "[" <expression> "]"
+            | <invocation>
+            | <type-spec> "$" "{" <field-list> "}"
+            | <type-spec> "$" "[" <opt-array-bounds> <opt-expression-list> "]"
+            | <type-spec> "$" <name> <opt-constant-parameters>
+            | "force" "[" <type-spec> "]"
+            | "up" "(" <expression> ")"
+            | "down" "(" <expression> ")"
+
+<invocation> ::= <primary> "(" <opt-expression-list> ")"
+<opt-expression-list> ::= <expression-list> | <empty>
+<opt-array-bounds> ::= <expression> ":" | <empty>
+<field-list> ::= <field> | <field-list> "," <field>
+<field> ::= <name-list> ":" <expression>
+
+<idn-list> ::= <idn> | <idn-list> "," <idn>
+<name-list> ::= <name> | <name-list> "," <name>
+<opt-semicolon> ::= ";" | <empty>
+<empty> ::=
+
+# Lexical productions. These spell out the prose definitions in Appendix I;
+# implementations may express the character sets with equivalent regexes.
+<idn> ::= <identifier>
+<name> ::= <identifier>
+<identifier> ::= <identifier-start> | <identifier> <identifier-rest>
+<identifier-start> ::= <letter> | "_"
+<identifier-rest> ::= <letter> | <digit> | "_"
+
+<int-literal> ::= <digit> | <int-literal> <digit>
+<real-literal> ::= <mantissa-with-period> <opt-exponent> | <int-literal> <exponent>
+<mantissa-with-period> ::= <int-literal> "." <opt-digits> | "." <int-literal>
+<opt-digits> ::= <int-literal> | <empty>
+<opt-exponent> ::= <exponent> | <empty>
+<exponent> ::= "e" <opt-sign> <int-literal> | "E" <opt-sign> <int-literal>
+<opt-sign> ::= "+" | "-" | <empty>
+
+<char-literal> ::= "'" <char-representation> "'"
+<string-literal> ::= "\"" <string-characters> "\""
+<string-characters> ::= <string-character> <string-characters> | <empty>
+<char-representation> ::= <printing-ascii-except-single-quote-or-backslash> | <escape-sequence>
+<string-character> ::= <printing-ascii-except-double-quote-or-backslash> | <escape-sequence>
+<escape-sequence> ::= "\\'" | "\\\"" | "\\\\" | "\\n" | "\\N" | "\\t" | "\\T" | "\\p" | "\\P" | "\\b" | "\\B" | "\\r" | "\\R" | "\\v" | "\\V" | "\\" <octal-digit> <octal-digit> <octal-digit>
+
+<digit> ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+<octal-digit> ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7"
+<letter> ::= <lowercase-letter> | <uppercase-letter>
+<lowercase-letter> ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z"
+<uppercase-letter> ::= "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z"
+
+<printing-ascii-except-single-quote-or-backslash> ::= <common-printing-character> | "\""
+<printing-ascii-except-double-quote-or-backslash> ::= <common-printing-character> | "'"
+<common-printing-character> ::= <letter> | <digit> | " " | "!" | "#" | "$" | "%" | "&" | "(" | ")" | "*" | "+" | "," | "-" | "." | "/" | ":" | ";" | "<" | "=" | ">" | "?" | "@" | "[" | "]" | "^" | "_" | "`" | "{" | "|" | "}" | "~"
+
+# An identifier must not be a reserved word. The reserved words are:
+#
+#     any, array, begin, bool, break, cand, char, cluster, continue, cor,
+#     cvt, do, down, else, elseif, end, except, exit, false, for, force, has,
+#     if, in, int, is, iter, itertype, nil, null, oneof, others, own, proc,
+#     proctype, real, record, rep, resignal, return, returns, sequence,
+#     signal, signals, string, struct, tag, tagcase, then, true, type, up,
+#     variant, when, where, while, yield, yields
+#
+# The exponent terminals "e" and "E" are not reserved, so identifiers such
+# as e remain valid. Comments begin with % and end at
+# newline. Spaces, tabs, vertical tabs, carriage returns, newlines, form feeds,
+# and comments are separators. At least one separator is required between two
+# adjacent reserved words, identifiers, integer literals, or real literals.
