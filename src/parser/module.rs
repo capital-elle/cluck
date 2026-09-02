@@ -41,6 +41,7 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
     Ok(Module { components })
 }
 
+/// Parse a procedure definition with its signature and body.
 fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, ParseError> {
     ts.expect_next(&Token::LParen)?;
     let args = parse_arg_list(ts)?;
@@ -85,6 +86,7 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
     }))
 }
 
+/// Parse a procedure's argument list, handling multi-name declarations.
 fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
     let mut token = ts.peek().ok_or(ParseError::UnexpectedEOF)?.clone();
     let mut ids = vec![];

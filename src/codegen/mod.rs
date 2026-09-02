@@ -24,6 +24,7 @@ mod typespec;
 
 mod inkwell_utils;
 
+/// Generate LLVM IR for a function call.
 fn codegen_call<'ctx>(
     target: &sem_tree::Primary,
     args: &[sem_tree::TypedExpression],
@@ -69,6 +70,7 @@ pub struct CodeGenContext<'ctx> {
 }
 
 impl<'ctx> CodeGenContext<'ctx> {
+    /// Create a new code generation context for a named module.
     pub fn new(context: &'ctx Context, mod_name: &str) -> Self {
         let builder = context.create_builder();
         let module = context.create_module(mod_name);
@@ -81,10 +83,12 @@ impl<'ctx> CodeGenContext<'ctx> {
         }
     }
 
+    /// Return the module's LLVM IR as a string.
     pub fn get_ir(&self) -> String {
         self.module.print_to_string().to_string()
     }
 
+    /// Generate a unique name with the given stem.
     pub fn get_name(&self, stem: &str) -> String {
         // use a dot to make sure it doesn't conflict with any user defined names
         let name = format!("{}.{}", stem, self.ctr.get());
@@ -92,14 +96,17 @@ impl<'ctx> CodeGenContext<'ctx> {
         name
     }
 
+    /// Push a new variable scope onto the scope stack.
     pub fn new_scope(&self) {
         self.scopes.borrow_mut().push(HashMap::new());
     }
 
+    /// Pop the most recent variable scope from the scope stack.
     pub fn pop_scope(&self) {
         self.scopes.borrow_mut().pop();
     }
 
+    /// Add a new symbol to the current scope.
     pub fn add_symbol(
         &self,
         name: &str,
@@ -121,6 +128,7 @@ impl<'ctx> CodeGenContext<'ctx> {
         Ok(())
     }
 
+    /// Look up a symbol by name in the scope stack, searching from innermost to outermost.
     fn lookup(&self, name: &str) -> Option<Symbol<'ctx>> {
         self.scopes
             .borrow()
@@ -129,7 +137,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             .find_map(|scope| scope.get(name).cloned())
     }
 
-    // Null values load as i1, matching their bool_type() lowering in typespec.rs.
+    /// Load the value of a symbol by name, using the symbol's type to determine the LLVM type.
     pub fn load_for_symbol(&self, name: &str) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
         let symbol = self
             .lookup(name)
@@ -140,6 +148,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             .build_load(symbol.typ.to_basic_type(self), symbol.ptr, name)?)
     }
 
+    /// Get the storage pointer for a symbol by name.
     pub fn get_symbol(&self, name: &str) -> Option<PointerValue<'ctx>> {
         self.scopes
             .borrow()
@@ -148,6 +157,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             .find_map(|scope| scope.get(name).map(|sym| sym.ptr))
     }
 
+    /// Emit a platform `main` function that calls the CLU `start_up` procedure.
     pub fn emit_main_shim(&self, has_return: bool) -> Result<(), error::CodeGenError> {
         let fn_type = if has_return {
             self.context.i32_type().fn_type(&[], false)

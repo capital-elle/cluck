@@ -40,6 +40,7 @@ impl fmt::Display for LexicalError {
 impl std::error::Error for LexicalError {}
 
 impl LexicalError {
+    /// Attach a source span to this error, unless it already has one.
     pub fn at(self, span: SourceSpan) -> Self {
         if matches!(self, LexicalError::Located { .. }) {
             return self;

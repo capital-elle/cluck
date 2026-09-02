@@ -62,6 +62,7 @@ impl Default for Library {
 }
 
 impl Library {
+    /// Create a new empty library.
     pub fn new() -> Library {
         Library {
             lib: HashMap::new(),
@@ -103,14 +104,17 @@ impl Library {
             .ok_or_else(|| LibraryError::NotFound(name.to_owned()))
     }
 
+    /// Record which module defines a given abstraction.
     pub fn set_definition_module(&mut self, abs_name: String, mod_name: String) {
         self.definitions.insert(abs_name, mod_name);
     }
 
+    /// Retrieve the name of the module that defines the given abstraction.
     pub fn get_definition_module(&self, abs_name: &str) -> Option<String> {
         self.definitions.get(abs_name).cloned()
     }
 
+    /// Register all procedures from a parsed module into the library.
     pub fn process_module(
         &mut self,
         mod_name: &str,
@@ -152,6 +156,7 @@ impl Library {
         Ok(())
     }
 
+    /// Return a deterministic string representation of the library, for snapshot testing.
     pub fn stable_string(&self) -> String {
         let mut sorted_lib: Vec<_> = self.lib.iter().collect();
         sorted_lib.sort_by(|a, b| a.0.cmp(b.0));

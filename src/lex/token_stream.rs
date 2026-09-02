@@ -35,6 +35,7 @@ pub enum TokenError {
 }
 
 impl TokenStream {
+    /// Create a new token stream from a vector of tokens without span information.
     pub fn new(tokens: Vec<Token>) -> TokenStream {
         let spans = vec![None; tokens.len()];
         TokenStream {
@@ -45,6 +46,7 @@ impl TokenStream {
         }
     }
 
+    /// Create a new token stream from a vector of spanned tokens.
     pub fn from_spanned(tokens: Vec<SpannedToken>) -> TokenStream {
         let (tokens, spans) = tokens
             .into_iter()
@@ -67,14 +69,17 @@ impl TokenStream {
             .or_else(|| self.spans.last().copied().flatten().map(eof_span))
     }
 
+    /// Save the current stream position for potential rollback.
     pub fn checkpoint(&mut self) {
         self.checkpoints.push(self.pos);
     }
 
+    /// Restore the stream position to the most recent checkpoint.
     pub fn rollback(&mut self) {
         self.pos = self.checkpoints.pop().expect("rollback without checkpoint");
     }
 
+    /// Discard the most recent checkpoint without restoring position.
     pub fn commit(&mut self) {
         self.checkpoints.pop();
     }
@@ -110,10 +115,12 @@ impl TokenStream {
         vec
     }
 
+    /// Returns `true` if there are no more tokens to consume.
     pub fn is_empty(&self) -> bool {
         self.pos >= self.tokens.len()
     }
 
+    /// Returns the number of tokens remaining in the stream.
     pub fn len(&self) -> usize {
         self.tokens.len() - self.pos
     }
@@ -138,7 +145,7 @@ impl TokenStream {
         }
     }
 
-    // Consume the next token in the stream if it matches the target token.
+    /// Consume the next token in the stream if it matches the target token.
     pub fn eat_if(&mut self, want: &Token) -> bool {
         if self.peek() == Some(want) {
             self.advance();
@@ -163,14 +170,12 @@ impl TokenStream {
         }
     }
 
-    /// Check to see if the next token is the one we expect.   This is just a boolean operation
-    /// and does not consume the token.
+    /// Returns `true` if the next token matches the expected token, without consuming it.
     pub fn is_next(&self, want: &Token) -> bool {
         self.peek() == Some(want)
     }
 
-    /// Check to see if the next n tokens match the expectation.  This will not consume
-    /// the tokens.  Returns OK if everything matches, and an error if it does not.
+    /// Check if the next n tokens match the expected sequence, without consuming them.
     pub fn check_tokens(&self, want: &[Token]) -> Result<(), TokenError> {
         let got = self.peek_n(want.len());
         if got.len() != want.len() {
@@ -190,8 +195,7 @@ impl TokenStream {
         Ok(())
     }
 
-    /// Check to see if the next n tokens match the expectation.  This will not consume
-    /// the tokens.  Returns OK if everything matches, and an error if it does not.
+    /// Check if the next n token kinds match the expected sequence, without consuming them.
     pub fn check_token_types(&self, want: &[TokenKind]) -> Result<(), TokenError> {
         let got = self.peek_n(want.len());
         if got.len() != want.len() {
@@ -211,8 +215,7 @@ impl TokenStream {
         Ok(())
     }
 
-    /// Skip the next token if it's a semi colon.  This is to handle the optional nature of
-    /// semicolons in the language.
+    /// Skip the next token if it is a semicolon, handling CLU's optional semicolons.
     pub fn skip_semi(&mut self) {
         if let Some(Token::Semicolon) = self.peek() {
             self.advance();
@@ -220,6 +223,7 @@ impl TokenStream {
     }
 }
 
+/// Create a zero-width span at the end of the given span, representing EOF position.
 fn eof_span(span: SourceSpan) -> SourceSpan {
     SourceSpan {
         start: span.end,

@@ -22,6 +22,7 @@ pub struct Analyzer<'lib> {
 }
 
 impl<'lib> Analyzer<'lib> {
+    /// Create a new analyzer for the named module, using the given library.
     pub fn new(name: &str, lib: &'lib Library) -> Self {
         Analyzer {
             module_name: name.to_owned(),
@@ -42,16 +43,19 @@ impl<'lib> Analyzer<'lib> {
         self.scope_list.pop();
     }
 
+    /// Get a mutable reference to the current scope.
     fn cur_scope(&mut self) -> &mut HashMap<String, super::sem_tree::TypeSpec> {
         self.scope_list
             .last_mut()
             .expect("scope stack is never empty")
     }
 
+    /// Add a variable and its type to the current scope.
     pub fn add_to_current_scope(&mut self, name: String, typ: super::sem_tree::TypeSpec) {
         self.cur_scope().insert(name, typ);
     }
 
+    /// Returns `true` if the given name is bound in any scope.
     pub fn in_scope(&self, name: &str) -> bool {
         for scope in &self.scope_list {
             if scope.contains_key(name) {
@@ -73,12 +77,14 @@ impl<'lib> Analyzer<'lib> {
         None
     }
 
+    /// Analyze a parsed module, performing type checking and producing a semantic tree.
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         let module = self.process_module(ast)?;
         let mut desugar = desugar::Desugar::new();
         Ok(desugar.desugar_module(module))
     }
 
+    /// Process a module's components, collecting prototypes for external procedures.
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         let mut tli_list = vec![];
         for item in &ast.components {

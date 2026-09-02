@@ -9,10 +9,12 @@ use super::sem_tree::{Module, Statement};
 pub struct Desugar {}
 
 impl Desugar {
+    /// Create a new desugarer.
     pub fn new() -> Desugar {
         Desugar {}
     }
 
+    /// Desugar a semantic module, simplifying syntactic sugar.
     pub fn desugar_module(&mut self, module: Module) -> Module {
         let components = module
             .components
@@ -29,6 +31,7 @@ impl Desugar {
         }
     }
 
+    /// Desugar a procedure definition.
     fn desugar_procedure(
         &mut self,
         proc: super::sem_tree::Procedure,
@@ -39,6 +42,7 @@ impl Desugar {
         }
     }
 
+    /// Desugar a routine body's statements.
     fn desugar_routine_body(
         &mut self,
         body: super::sem_tree::RoutineBody,

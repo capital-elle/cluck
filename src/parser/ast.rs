@@ -14,6 +14,7 @@ pub struct Spanned<T> {
 }
 
 impl<T> Spanned<T> {
+    /// Create a new spanned node with an optional source location.
     pub fn new(node: T, span: Option<SourceSpan>) -> Self {
         Self { node, span }
     }
@@ -159,6 +160,7 @@ pub enum BinaryOp {
 }
 
 impl BinaryOp {
+    /// Convert a token to its corresponding binary operator, if applicable.
     pub fn from_token(token: &Token) -> Option<BinaryOp> {
         match token {
             Token::Plus => Some(BinaryOp::Add),

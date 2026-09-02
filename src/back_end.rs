@@ -9,6 +9,8 @@ use crate::codegen::{self, CodeGen, CodeGenContext, CodeGenError};
 use crate::error::CluckError;
 use crate::{parser, semantic};
 
+/// Process a parsed module through semantic analysis and code generation, optionally emitting
+/// object and assembly files.
 pub fn process_module(
     source_path: &Path,
     module: &parser::ast::Module,
@@ -57,6 +59,7 @@ fn emit_main_shim_if_startup(
     Ok(())
 }
 
+/// Initialize LLVM and create a target machine for the host architecture.
 pub fn setup_target() -> TargetMachine {
     Target::initialize_native(&InitializationConfig::default())
         .expect("Failed to initialize native target");
@@ -80,6 +83,7 @@ pub fn setup_target() -> TargetMachine {
         .expect("Failed to create target machine")
 }
 
+/// Write the compiled module to an object file, and optionally to an assembly file.
 fn write_output(
     src_file: &Path,
     target_machine: &TargetMachine,
@@ -101,6 +105,7 @@ fn write_output(
     target_machine.write_to_file(&ctx.module, output_type, &output_path)
 }
 
+/// Append an extension to a path, preserving the original extension if present.
 fn appended_extension(path: &Path, extension: &str) -> PathBuf {
     let mut result = path.as_os_str().to_owned();
     result.push(".");
