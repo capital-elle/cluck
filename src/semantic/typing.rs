@@ -9,6 +9,7 @@ use super::{
     error::SemanticError,
     sem_tree::{Expression, TypeSpec, TypedExpression},
 };
+/// Returns `true` if an expression of type `from` can be implicitly cast to type `to`.
 pub fn can_cast(from: &TypeSpec, to: &TypeSpec) -> bool {
     match (from, to) {
         (TypeSpec::Int, TypeSpec::Real) => true,

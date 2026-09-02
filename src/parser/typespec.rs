@@ -4,6 +4,7 @@ use crate::lex::{Token, TokenStream};
 use crate::parser::ast::TypeSpec;
 use crate::parser::ParseError;
 
+/// Parse a CLU type specification: primitive types or array types.
 pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
     let span = ts.current_span();
     let tok = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();

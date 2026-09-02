@@ -7,10 +7,12 @@ use super::{
 };
 use crate::lex::{token::Precedence, Token, TokenStream};
 
+/// Parse an expression from the token stream using precedence climbing.
 pub fn parse_expression(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
     parse_expression_with_precedence(ts, Precedence::Minimum)
 }
 
+/// Parse an expression with a minimum operator precedence, used for precedence climbing.
 fn parse_expression_with_precedence(
     ts: &mut TokenStream,
     min_precedence: Precedence,
@@ -19,6 +21,7 @@ fn parse_expression_with_precedence(
     parse_expression_inner(ts, min_precedence).map_err(|error| error.at(span))
 }
 
+/// Parse an expression using precedence climbing, without initial span tracking.
 fn parse_expression_inner(
     ts: &mut TokenStream,
     min_precedence: Precedence,
@@ -55,6 +58,7 @@ fn parse_expression_inner(
     Ok(lhs)
 }
 
+/// Parse a primary expression: literals, identifiers, parenthesized expressions, and unary operators.
 fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
     let span = ts.current_span();
 
@@ -125,6 +129,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
     Ok(ast::Spanned::new(ast::Expression::Primary(primary), span))
 }
 
+/// Parse zero or more function call suffixes `(args)` following a primary expression.
 pub(super) fn parse_call_suffixes(
     ts: &mut TokenStream,
     mut primary: ast::Primary,
@@ -157,6 +162,7 @@ pub(super) fn parse_call_suffixes(
     Ok((primary, suffix_span))
 }
 
+/// Attempt to parse an array constructor, rolling back on failure.
 fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
     ts.checkpoint();
     let result = try_cluster_call_inner(ts);
@@ -173,6 +179,7 @@ fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseE
     result
 }
 
+/// Parse an array constructor of the form `TypeSpec$[elements]`.
 fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
     let Ok(typespec) = parse_typespec(ts) else {
         return Ok(None);

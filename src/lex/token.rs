@@ -70,6 +70,7 @@ pub enum TokenKind {
 }
 
 impl TokenKind {
+    /// Return the canonical display text for this token kind.
     pub const fn as_str(self) -> &'static str {
         match self {
             TokenKind::Comment => "comment",
@@ -151,6 +152,7 @@ pub(crate) enum Precedence {
 }
 
 impl Precedence {
+    /// Return the next-higher precedence level.
     pub const fn tighter(self) -> Self {
         match self {
             Self::Minimum => Self::Disjunction,
@@ -348,6 +350,7 @@ impl fmt::Display for Token {
 }
 
 impl Token {
+    /// Return the kind of this token, discarding any associated value.
     pub fn kind(&self) -> TokenKind {
         match self {
             Token::Comment => TokenKind::Comment,
@@ -409,10 +412,12 @@ impl Token {
         }
     }
 
+    /// Return the canonical display text for this token's kind.
     pub fn token_text(&self) -> &'static str {
         self.kind().as_str()
     }
 
+    /// Return the operator precedence of this token, if it is a binary operator.
     pub(crate) fn precedence(&self) -> Option<Precedence> {
         match self {
             Token::Power => Some(Precedence::Power),
@@ -434,6 +439,7 @@ impl Token {
         }
     }
 
+    /// Returns `true` if this token is a binary operator.
     pub fn is_bin_op(&self) -> bool {
         self.precedence().is_some()
     }
@@ -452,12 +458,13 @@ pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     all_tokens.into_iter().map(|t| t.unwrap()).collect()
 }
 
-/// A `\` followed by exactly 3 octal digits, e.g. `\101`.
+/// Returns `true` if the string is a `\` followed by exactly 3 octal digits, e.g. `\101`.
 fn is_octal_escape(s: &str) -> bool {
     s.strip_prefix('\\')
         .is_some_and(|rest| rest.len() == 3 && rest.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// Extract a character literal from the lexer, handling escape sequences.
 fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
     // remove the open and close single quotes from the literal.
     let mut chars = lex.slice().chars();
@@ -494,6 +501,7 @@ fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
     }
 }
 
+/// Extract a string literal from the lexer, handling escape sequences.
 fn extract_string(lex: &mut logos::Lexer<Token>) -> Result<String, LexicalError> {
     // remove the open and close quotes from the literal.
     let mut chars = lex.slice().chars();

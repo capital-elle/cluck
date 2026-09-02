@@ -12,6 +12,7 @@ use super::{
     ParseError,
 };
 
+/// Parse a single statement from the token stream, returning `None` at end of block.
 pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatement>, ParseError> {
     let span = ts.current_span();
     parse_statement_inner(ts)
@@ -19,6 +20,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatem
         .map_err(|error| error.at(span))
 }
 
+/// Parse a statement's contents without span tracking.
 fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
     // Cloned because the `Token::Identifier` arm below needs to extract the owned name, and the
     // arms consume further tokens from `ts` while `next`'s data is still in use.
@@ -72,6 +74,7 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
     }
 }
 
+/// Build a nested if statement from a condition, then-body, elseif branches, and optional else-body.
 fn build_if_statement(
     condition: ast::SpannedExpression,
     then_body: ast::Body,
@@ -98,6 +101,7 @@ fn build_if_statement(
     })
 }
 
+/// Parse a statement beginning with an identifier: declaration, assignment, or invocation.
 fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Statement, ParseError> {
     let next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
     match next {

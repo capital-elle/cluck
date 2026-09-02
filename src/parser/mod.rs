@@ -88,6 +88,7 @@ impl fmt::Display for ParseError {
 impl std::error::Error for ParseError {}
 
 impl ParseError {
+    /// Attach a source span to this error, unless it already has one.
     pub fn at(self, span: Option<SourceSpan>) -> Self {
         if matches!(self, ParseError::Located { .. }) {
             return self;

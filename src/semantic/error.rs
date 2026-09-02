@@ -36,6 +36,7 @@ impl fmt::Display for SemanticError {
 impl std::error::Error for SemanticError {}
 
 impl SemanticError {
+    /// Attach a source span to this error, unless it already has one.
     pub fn at(self, span: Option<SourceSpan>) -> Self {
         if matches!(self, SemanticError::Located { .. }) {
             return self;

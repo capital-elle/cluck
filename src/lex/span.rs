@@ -19,6 +19,7 @@ pub struct SourceSpan {
 }
 
 impl SourceSpan {
+    /// Convert a byte range into a source span with line and column positions.
     pub fn from_byte_range(source: &str, range: Range<usize>) -> Self {
         Self {
             start: position_at(source, range.start),
@@ -26,6 +27,7 @@ impl SourceSpan {
         }
     }
 
+    /// Return the smallest span that contains both this span and the other span.
     pub fn cover(self, other: Self) -> Self {
         let start = if self.start.offset <= other.start.offset {
             self.start
@@ -59,6 +61,7 @@ impl fmt::Display for SourceSpan {
     }
 }
 
+/// Convert a byte offset into a line and column position within the source text.
 fn position_at(source: &str, offset: usize) -> SourcePosition {
     let prefix = &source[..offset.min(source.len())];
     let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;

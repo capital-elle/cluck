@@ -26,12 +26,14 @@ pub fn process_file(
     Ok(Some(ast))
 }
 
+/// Validate a collection of token results, returning the spanned tokens or the first error.
 fn validate_tokens(
     tokens: Vec<Result<lex::SpannedToken, lex::LexicalError>>,
 ) -> Result<Vec<lex::SpannedToken>, lex::LexicalError> {
     tokens.into_iter().collect()
 }
 
+/// Lex a source file into a vector of spanned tokens.
 fn lex_file(file: &Path) -> Result<Vec<lex::SpannedToken>, CluckError> {
     let src = std::fs::read_to_string(file).map_err(|source| CluckError::Io {
         file: file.to_path_buf(),
