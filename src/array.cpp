@@ -3,7 +3,7 @@
 
 #include "array.h"
 
-#include <gc/gc.h>
+#include <gc.h>
 
 #include <cstring>
 

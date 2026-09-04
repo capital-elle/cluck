@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.14)
 project(cluck_std_lib LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 14)
@@ -42,10 +42,53 @@ function(add_bdwgc)
 endfunction()
 add_bdwgc()
 
+# The clu/abi.h headers defining the compiler <-> native module contract live
+# in the cluck compiler repository, not here, so that the ABI has a single
+# source of truth while it is still being developed. Resolution order:
+#
+#   1. -DCLU_ABI_INCLUDE_DIR=<cluck>/include, or the CLU_ABI_INCLUDE_DIR
+#      environment variable. Use this when working against a compiler checkout.
+#   2. -DFETCHCONTENT_SOURCE_DIR_CLU_ABI=<cluck>, CMake's per-dependency source
+#      override, which points the fetch below at a local work tree instead.
+#   3. The pinned compiler revision, fetched from GitHub. Note that the cluck
+#      repository is currently private, so this only works for those with
+#      credentials for it.
+#
+# No path to a compiler checkout is hard-coded here; developers supply their own
+# through one of the two overrides above.
+set(CLU_ABI_INCLUDE_DIR "$ENV{CLU_ABI_INCLUDE_DIR}" CACHE PATH
+    "Directory containing clu/abi.h from the cluck compiler")
+
+if(NOT CLU_ABI_INCLUDE_DIR)
+  FetchContent_Declare(
+    clu_abi
+    GIT_REPOSITORY https://github.com/capital-elle/cluck.git
+    GIT_TAG 5e16384ba882a1d7f8f8b7375910c62fe06e486c
+    GIT_SHALLOW FALSE
+  )
+  # cluck has no top-level CMakeLists.txt, so this populates the source tree
+  # without adding it to the build, which is all we want from it.
+  FetchContent_MakeAvailable(clu_abi)
+  set(CLU_ABI_INCLUDE_DIR "${clu_abi_SOURCE_DIR}/include")
+endif()
+
+if(NOT EXISTS "${CLU_ABI_INCLUDE_DIR}/clu/abi.h")
+  message(FATAL_ERROR
+    "clu/abi.h was not found under '${CLU_ABI_INCLUDE_DIR}'.\n"
+    "Point the build at a cluck compiler checkout, either by exporting\n"
+    "  CLU_ABI_INCLUDE_DIR=/path/to/cluck/include\n"
+    "or by configuring with\n"
+    "  -DCLU_ABI_INCLUDE_DIR=/path/to/cluck/include")
+endif()
+
+add_library(clu_abi_headers INTERFACE)
+add_library(clu::abi ALIAS clu_abi_headers)
+target_include_directories(clu_abi_headers SYSTEM INTERFACE "${CLU_ABI_INCLUDE_DIR}")
+
 add_library(cluck
     src/array.cpp
 )
-target_link_libraries(cluck gc)
+target_link_libraries(cluck PUBLIC gc clu::abi)
 
 enable_testing()
 add_executable(array_tests src/array_test.cpp)
