@@ -1,6 +1,18 @@
 # 3.16 is googletest 1.18.0's floor; the rest of this file needs only 3.14.
 cmake_minimum_required(VERSION 3.16)
 
+# An in-source build mixes generated files, downloaded dependencies, and test
+# discovery scripts with the source tree. Keep every build artifact in a
+# disposable build directory instead.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
+  message(FATAL_ERROR
+    "In-source builds are not supported. Configure with:\n"
+    "  cmake -S . -B build\n"
+    "Then build and test with:\n"
+    "  cmake --build build\n"
+    "  ctest --test-dir build")
+endif()
+
 # Extracted archives should be timestamped at extraction, so that changing a
 # dependency's URL actually rebuilds what depends on it.
 if(POLICY CMP0135)
