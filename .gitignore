@@ -57,3 +57,6 @@ build/
 #ide related files
 .vscode/
 .idea/
+
+# local (not checked in) docs
+localdocs/
