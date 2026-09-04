@@ -39,14 +39,14 @@ jobs:
           - { cc: gcc,   cxx: g++,     abi: head }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The CLU ABI headers live in the (private) compiler repository. Checking
       # them out here feeds CLU_ABI_INCLUDE_DIR, the first tier of the
       # resolution chain in CMakeLists.txt, so that FetchContent is never asked
       # to authenticate against a private remote.
       - name: Check out the CLU ABI headers
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: capital-elle/cluck
           ref: ${{ matrix.abi == 'head' && 'main' || env.CLUCK_ABI_REV }}
@@ -56,7 +56,7 @@ jobs:
       # googletest and bdwgc together are tens of megabytes of source plus a
       # from-source bdwgc build, so a cold _deps dominates the run time.
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/_deps
           key: deps-${{ runner.os }}-${{ matrix.cc }}-${{ hashFiles('CMakeLists.txt') }}
@@ -69,7 +69,7 @@ jobs:
           CLU_ABI_INCLUDE_DIR: ${{ github.workspace }}/.cluck/include
         # CMAKE_BUILD_TYPE is set explicitly rather than inherited from
         # whatever a dependency's CMakeLists happens to default it to.
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCLUCK_WERROR=ON
 
       - name: Build
         run: cmake --build build -j

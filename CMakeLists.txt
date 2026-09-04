@@ -1,4 +1,11 @@
 cmake_minimum_required(VERSION 3.14)
+
+# Extracted archives should be timestamped at extraction, so that changing a
+# dependency's URL actually rebuilds what depends on it.
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+
 project(cluck_std_lib LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 14)
@@ -8,7 +15,9 @@ include(FetchContent)
 
 FetchContent_Declare(
   googletest
-  URL https://github.com/google/googletest/archive/03597a01ee50ed33e9dfd640b249b4be3799d395.zip
+  # v1.15.2 is the last release that still supports C++14, which this project
+  # builds as. Moving past it means moving the whole project to C++17.
+  URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.tar.gz
 )
 FetchContent_MakeAvailable(googletest)
 
@@ -30,15 +39,11 @@ function(add_bdwgc)
   set(build_cord OFF)
   set(enable_docs OFF)
 
-  FetchContent_GetProperties(bdwgc)
-  if(NOT bdwgc_POPULATED)
-    FetchContent_Populate(bdwgc)
-    add_subdirectory(
-      "${bdwgc_SOURCE_DIR}"
-      "${bdwgc_BINARY_DIR}"
-      EXCLUDE_FROM_ALL
-    )
-  endif()
+  # Calling this inside the function is what keeps the options above local:
+  # MakeAvailable adds the subdirectory, which inherits this function's scope
+  # rather than the cache. The single-argument FetchContent_Populate this
+  # replaces is deprecated as of CMake 3.30 and warns on 4.x.
+  FetchContent_MakeAvailable(bdwgc)
 endfunction()
 add_bdwgc()
 
@@ -96,3 +101,18 @@ target_link_libraries(array_tests GTest::gtest_main cluck)
 
 include(GoogleTest)
 gtest_discover_tests(array_tests)
+
+# Warnings apply to this project's own targets only. The FetchContent
+# dependencies above are not ours to keep clean, and -Werror on them would make
+# the build hostage to an upstream bump.
+option(CLUCK_WERROR "Treat compiler warnings as errors (enabled in CI)" OFF)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  set(cluck_warnings -Wall -Wextra)
+  if(CLUCK_WERROR)
+    list(APPEND cluck_warnings -Werror)
+  endif()
+
+  target_compile_options(cluck PRIVATE ${cluck_warnings})
+  target_compile_options(array_tests PRIVATE ${cluck_warnings})
+endif()
