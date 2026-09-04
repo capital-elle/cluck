@@ -15,7 +15,7 @@ school)and [clu2c](http://woodsheep.jp/clu2c.html) both of which compile to C fi
 and can be difficult to get working on your own system. This project is an attempt to make CLU work in a modern compiler
 environment by building a LLVM front end for the language.
 
-The name is a backronym -- "CLU Compiler (kinda)" -- and the "(kinda)" is load-bearing: this is meant to be a toy,
+The name is a backronym -- "CLU Compiler (kinda)" -- and the "(kinda)" is intentional: this is meant to be a toy,
 for playing around with the language rather than building production worthy software. Although it will have it's own
 command line interface, it intends to be as compatible as possible with that of PCLU to be able to be used with
 existing CLU projects that may still exist. But at
