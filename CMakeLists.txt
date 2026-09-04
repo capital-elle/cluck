@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.14)
+# 3.16 is googletest 1.18.0's floor; the rest of this file needs only 3.14.
+cmake_minimum_required(VERSION 3.16)
 
 # Extracted archives should be timestamped at extraction, so that changing a
 # dependency's URL actually rebuilds what depends on it.
@@ -8,16 +9,21 @@ endif()
 
 project(cluck_std_lib LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 14)
+# googletest 1.18.0 requires C++17 or later, so this cannot go back below 17.
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Build against the standard proper rather than the GNU dialect extensions, so
+# that a consumer compiling this library under -std=c++20 sees the same language.
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
 
 FetchContent_Declare(
   googletest
-  # v1.15.2 is the last release that still supports C++14, which this project
-  # builds as. Moving past it means moving the whole project to C++17.
-  URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.tar.gz
+  URL https://github.com/google/googletest/archive/refs/tags/v1.18.0.tar.gz
+  # Verified against the tarball GitHub serves for the v1.18.0 tag. Recompute
+  # with `sha256sum` when bumping the URL above, or the download will fail.
+  URL_HASH SHA256=6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5
 )
 FetchContent_MakeAvailable(googletest)
 
