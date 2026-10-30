@@ -1,11 +1,15 @@
 #ifndef __ARRAY_H__
 #define __ARRAY_H__
 
-#include <cstdint>
 #include <cstddef>
+#include <cstdint>
 
 extern "C"
 {
+    // Private compiler/runtime entry points, not CLU Native ABI exports.
+    void *CLU_RT_array_create(int64_t low, int64_t elem_size);
+    void *CLU_RT_array_addh(void *array, uint64_t element);
+
     struct Array
     {
         void *data;
