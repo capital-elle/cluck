@@ -23,3 +23,7 @@ target_link_libraries(array_tests GTest::gtest_main cluck)
 
 include(GoogleTest)
 gtest_discover_tests(array_tests)
+
+add_test(NAME array_runtime_symbols
+  COMMAND ${CMAKE_COMMAND} "-DNM=${CMAKE_NM}" "-DLIBRARY=$<TARGET_FILE:cluck>"
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_array_symbols.cmake)
