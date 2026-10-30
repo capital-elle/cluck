@@ -67,3 +67,21 @@ fn ast_equality_ignores_span_provenance() {
 
     assert_eq!(spanned, unspanned);
 }
+
+#[test]
+fn array_constructor_errors_use_the_offending_element_span() {
+    let path = fixture("src/semantic/test_inputs/bad/array_constructor_element_mismatch.clu");
+    let ast = front_end::process_file(&path, &default_cli())
+        .expect("fixture should lex and parse")
+        .expect("normal compilation should produce an AST");
+    let mut library = Library::new();
+    library
+        .process_module(&path.to_string_lossy(), &ast)
+        .expect("fixture should build a library entry");
+
+    let error = Analyzer::new(&path.to_string_lossy(), &library)
+        .analyze(&ast)
+        .expect_err("fixture should fail semantic analysis");
+
+    insta::assert_snapshot!(error, @"type mismatch: expected Int, got Bool at line 2, columns 39-43");
+}

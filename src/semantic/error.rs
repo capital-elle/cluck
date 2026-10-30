@@ -13,7 +13,7 @@ pub enum SemanticError {
     DuplicateSymbol(String),
     TypeMismatch(String, String),
     /// Syntax that parses fine but isn't handled by semantic analysis yet (e.g. invoking a
-    /// non-identifier target, or array constructors).
+    /// non-identifier target).
     Unsupported(String),
     InvalidState,
 }

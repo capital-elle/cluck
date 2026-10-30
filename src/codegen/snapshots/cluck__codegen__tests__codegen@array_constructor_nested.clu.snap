@@ -1,0 +1,29 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/array_constructor_nested.clu
+---
+src: |
+  build = proc() returns (array[array[int]])
+      return (array[array[int]]$[array[int]$[1], array[int]$[]])
+  end build
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  declare ptr @CLU_RT_array_create(i64, i64)
+
+  declare ptr @CLU_RT_array_addh(ptr, i64)
+
+  define ptr @build() {
+  entry:
+    %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    %call1 = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    %call2 = call ptr @CLU_RT_array_addh(ptr %call1, i64 1)
+    %word = ptrtoint ptr %call2 to i64
+    %call3 = call ptr @CLU_RT_array_addh(ptr %call, i64 %word)
+    %call4 = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    %word5 = ptrtoint ptr %call4 to i64
+    %call6 = call ptr @CLU_RT_array_addh(ptr %call3, i64 %word5)
+    ret ptr %call6
+  }

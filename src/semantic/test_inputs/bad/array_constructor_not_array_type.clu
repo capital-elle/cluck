@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    foo: int := int$[1, 2]
+    return (0)
+end start_up

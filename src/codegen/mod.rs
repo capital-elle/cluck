@@ -7,7 +7,8 @@ use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;
 use inkwell::values::{
-    AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, PointerValue,
+    AnyValue, AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, FunctionValue,
+    PointerValue,
 };
 
 use crate::semantic::sem_tree;
@@ -34,21 +35,51 @@ fn codegen_call<'ctx>(
         sem_tree::Primary::Identifier(name) => name,
         _ => return Err(CodeGenError::UnsupportedType),
     };
-    let func = context
-        .module
-        .get_function(func_name)
-        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(func_name.clone()))?;
+    let func = lookup_function(func_name, context)?;
     let arg_vals = args
         .iter()
-        .map(|arg| {
-            let arg_val = arg.codegen(context)?;
-            BasicMetadataValueEnum::try_from(arg_val).map_err(|_| {
-                CodeGenError::BuildFailed("Failed to transform into a basic llvm type.".to_owned())
-            })
-        })
+        .map(|arg| to_call_arg(arg.codegen(context)?))
         .collect::<Result<Vec<_>, _>>()?;
 
     Ok(context.builder.build_call(func, &arg_vals, "call")?)
+}
+
+/// Generate LLVM IR for a chain of calls to a two-argument function. This loops rather than
+/// recursing so that the stack use doesn't grow with the length of the chain.
+fn codegen_chained_call<'ctx>(
+    target: &str,
+    first: &sem_tree::TypedExpression,
+    rest: &[sem_tree::TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let func = lookup_function(target, context)?;
+    let mut result = first.codegen(context)?;
+    for arg in rest {
+        let args = [to_call_arg(result)?, to_call_arg(arg.codegen(context)?)?];
+        result = context
+            .builder
+            .build_call(func, &args, "call")?
+            .as_any_value_enum();
+    }
+    Ok(result)
+}
+
+/// Find a function that has been declared in the module.
+fn lookup_function<'ctx>(
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    context
+        .module
+        .get_function(name)
+        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
+}
+
+/// Convert a generated value into a call argument.
+fn to_call_arg(value: AnyValueEnum<'_>) -> Result<BasicMetadataValueEnum<'_>, CodeGenError> {
+    BasicMetadataValueEnum::try_from(value).map_err(|_| {
+        CodeGenError::BuildFailed("Failed to transform into a basic llvm type.".to_owned())
+    })
 }
 
 /// A variable's storage location and its CLU type, kept together since they are always
@@ -198,6 +229,9 @@ pub trait CodeGen<'ctx> {
         context: &CodeGenContext<'ctx>,
     ) -> Result<AnyValueEnum<'ctx>, error::CodeGenError>;
 }
+
+#[cfg(test)]
+mod array_constructor_tests;
 
 #[cfg(test)]
 mod tests {
