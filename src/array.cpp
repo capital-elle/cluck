@@ -5,7 +5,7 @@
 #include "array.h"
 #include "array_internal.h"
 
-#include <gc/gc.h>
+#include <gc.h>
 
 #include <cstdio>
 #include <cstdlib>

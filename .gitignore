@@ -51,9 +51,32 @@ Module.symvers
 Mkfile.old
 dkms.conf
 
-#output directories
-build/
+# CMake build trees and generated output
+/build/
+/cmake-build-*/
+/out/
+/_deps/
+/bin/
+/lib/
 
-#ide related files
+# In-source CMake output
+/CMakeCache.txt
+/CMakeFiles/
+/CTestTestfile.cmake
+/DartConfiguration.tcl
+/Makefile
+/Testing/
+/cmake_install.cmake
+/compile_commands.json
+/install_manifest.txt
+/cmake_test_discovery_*.json
+/*_discovery.cmake
+/*_include.cmake
+/*_tests.cmake
+
+# IDE related files
 .vscode/
 .idea/
+
+# local (not checked in) docs
+localdocs/

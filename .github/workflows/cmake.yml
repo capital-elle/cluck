@@ -1,0 +1,78 @@
+name: CMake
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  # Fired by the cluck compiler's CI when include/clu/abi.h changes, so that an
+  # ABI edit immediately shows which standard library code it breaks.
+  repository_dispatch:
+    types: [ clu-abi-changed ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The cluck revision whose clu/abi.h this library is written against. Bump it
+  # deliberately: this pin is the record of which ABI revision we target.
+  # 5e16384 is the merge of capital-elle/cluck#16, which introduced clu/abi.h.
+  CLUCK_ABI_REV: 5e16384ba882a1d7f8f8b7375910c62fe06e486c
+
+jobs:
+  build:
+    name: ${{ matrix.cc }} / abi-${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    # The 'head' leg warns that the ABI moved under us. It is an early warning,
+    # not a gate, so it is allowed to fail without failing the workflow.
+    continue-on-error: ${{ matrix.abi == 'head' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cc: gcc,   cxx: g++,     abi: pinned }
+          - { cc: clang, cxx: clang++, abi: pinned }
+          - { cc: gcc,   cxx: g++,     abi: head }
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The CLU ABI headers live in the (private) compiler repository. Checking
+      # them out here feeds CLU_ABI_INCLUDE_DIR, the first tier of the
+      # resolution chain in CMakeLists.txt, so that FetchContent is never asked
+      # to authenticate against a private remote.
+      - name: Check out the CLU ABI headers
+        uses: actions/checkout@v7
+        with:
+          repository: capital-elle/cluck
+          ref: ${{ matrix.abi == 'head' && 'main' || env.CLUCK_ABI_REV }}
+          ssh-key: ${{ secrets.CLUCK_ABI_DEPLOY_KEY }}
+          path: .cluck
+
+      # googletest and bdwgc together are tens of megabytes of source plus a
+      # from-source bdwgc build, so a cold _deps dominates the run time.
+      - name: Cache FetchContent dependencies
+        uses: actions/cache@v6
+        with:
+          path: build/_deps
+          key: deps-${{ runner.os }}-${{ matrix.cc }}-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: deps-${{ runner.os }}-${{ matrix.cc }}-
+
+      - name: Configure
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+          CLU_ABI_INCLUDE_DIR: ${{ github.workspace }}/.cluck/include
+        # CMAKE_BUILD_TYPE is set explicitly rather than inherited from
+        # whatever a dependency's CMakeLists happens to default it to.
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCLUCK_WERROR=ON
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
