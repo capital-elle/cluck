@@ -1,0 +1,11 @@
+build = proc() returns (array[int])
+    return (array[int]$[10, 20])
+end build
+
+with_low_bound = proc(low: int) returns (array[int])
+    return (array[int]$[low + 1: 10])
+end with_low_bound
+
+empty = proc() returns (array[int])
+    return (array[int]$[])
+end empty

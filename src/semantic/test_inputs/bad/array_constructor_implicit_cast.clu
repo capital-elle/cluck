@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    foo: array[real] := array[real]$[1.5, 2]
+    return (0)
+end start_up

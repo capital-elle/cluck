@@ -409,15 +409,64 @@ impl<'lib> Analyzer<'lib> {
                         ));
                     }
                 }
-                // Array constructors are not supported by semantic analysis yet.
-                ast::Primary::ArrayConstructor { .. } => {
-                    return Err(SemanticError::Unsupported(
-                        "array constructors are not yet supported".to_owned(),
-                    ))
-                }
+                ast::Primary::ArrayConstructor {
+                    typ,
+                    low_bound,
+                    vals,
+                } => Expression::Primary(self.process_array_constructor(
+                    typ,
+                    low_bound.as_deref(),
+                    vals,
+                )?),
             },
         };
         self.add_type_to_expression(exp)
+    }
+
+    /// Check an array constructor. The type must name an array type, the low bound must be an
+    /// int, and every element must have the array's element type.
+    fn process_array_constructor(
+        &mut self,
+        typ: &ast::TypeSpec,
+        low_bound: Option<&ast::SpannedExpression>,
+        vals: &[ast::SpannedExpression],
+    ) -> Result<super::sem_tree::Primary, SemanticError> {
+        let TypeSpec::Array(elem_type) = self.process_typespec(typ)? else {
+            return Err(SemanticError::TypeMismatch(
+                format!("{:?}", typ),
+                "Array".to_string(),
+            ));
+        };
+        let low_bound = low_bound
+            .map(|low| self.process_expression_of_type(low, &TypeSpec::Int))
+            .transpose()?
+            .map(Box::new);
+        let vals = vals
+            .iter()
+            .map(|val| self.process_expression_of_type(val, &elem_type))
+            .collect::<Result<_, _>>()?;
+        Ok(super::sem_tree::Primary::ArrayConstructor {
+            elem_type: *elem_type,
+            low_bound,
+            vals,
+        })
+    }
+
+    /// Process an expression that must have the given type.
+    fn process_expression_of_type(
+        &mut self,
+        ast: &ast::SpannedExpression,
+        want: &TypeSpec,
+    ) -> Result<TypedExpression, SemanticError> {
+        let exp = self.process_expression(ast)?;
+        if exp.typ != *want {
+            return Err(SemanticError::TypeMismatch(
+                format!("{:?}", exp.typ),
+                format!("{:?}", want),
+            )
+            .at(ast.span));
+        }
+        Ok(exp)
     }
 
     fn add_type_to_expression(&self, exp: Expression) -> Result<TypedExpression, SemanticError> {
@@ -452,6 +501,10 @@ impl<'lib> Analyzer<'lib> {
                         ))
                     }
                 },
+                super::sem_tree::Primary::ChainedCall { first, .. } => first.typ.clone(),
+                super::sem_tree::Primary::ArrayConstructor { elem_type, .. } => {
+                    TypeSpec::Array(Box::new(elem_type.clone()))
+                }
             },
             Expression::UnaryExp { exp, .. } => exp.typ.clone(),
             Expression::BinaryExp { op, left, right } => {
@@ -469,6 +522,7 @@ impl<'lib> Analyzer<'lib> {
                 }
             }
             Expression::Cast { typ, .. } => typ.clone(),
+            Expression::RuntimeWord(_) => TypeSpec::Int,
         };
         Ok(TypedExpression { typ, exp })
     }

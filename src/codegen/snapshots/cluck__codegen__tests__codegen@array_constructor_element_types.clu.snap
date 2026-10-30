@@ -1,0 +1,89 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/array_constructor_element_types.clu
+---
+src: |
+  reals = proc(foo: real) returns (array[real])
+      return (array[real]$[1.5, foo])
+  end reals
+
+  bools = proc(foo: bool) returns (array[bool])
+      return (array[bool]$[true, foo])
+  end bools
+
+  chars = proc(foo: char) returns (array[char])
+      return (array[char]$['a', foo])
+  end chars
+
+  strings = proc(foo: string) returns (array[string])
+      return (array[string]$["hi", foo])
+  end strings
+
+  nulls = proc() returns (array[null])
+      return (array[null]$[nil])
+  end nulls
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  @str.0 = private unnamed_addr constant [3 x i8] c"hi\00", align 1
+
+  declare ptr @CLU_RT_array_create(i64, i64)
+
+  declare ptr @CLU_RT_array_addh(ptr, i64)
+
+  define ptr @reals(double %foo) {
+  entry:
+    %foo1 = alloca double, align 8
+    store double %foo, ptr %foo1, align 8
+    %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    %call2 = call ptr @CLU_RT_array_addh(ptr %call, i64 4609434218613702656)
+    %foo3 = load double, ptr %foo1, align 8
+    %word = bitcast double %foo3 to i64
+    %call4 = call ptr @CLU_RT_array_addh(ptr %call2, i64 %word)
+    ret ptr %call4
+  }
+
+  define ptr @bools(i1 %foo) {
+  entry:
+    %foo1 = alloca i1, align 1
+    store i1 %foo, ptr %foo1, align 1
+    %call = call ptr @CLU_RT_array_create(i64 1, i64 1)
+    %call2 = call ptr @CLU_RT_array_addh(ptr %call, i64 1)
+    %foo3 = load i1, ptr %foo1, align 1
+    %word = zext i1 %foo3 to i64
+    %call4 = call ptr @CLU_RT_array_addh(ptr %call2, i64 %word)
+    ret ptr %call4
+  }
+
+  define ptr @chars(i8 %foo) {
+  entry:
+    %foo1 = alloca i8, align 1
+    store i8 %foo, ptr %foo1, align 1
+    %call = call ptr @CLU_RT_array_create(i64 1, i64 1)
+    %call2 = call ptr @CLU_RT_array_addh(ptr %call, i64 97)
+    %foo3 = load i8, ptr %foo1, align 1
+    %word = zext i8 %foo3 to i64
+    %call4 = call ptr @CLU_RT_array_addh(ptr %call2, i64 %word)
+    ret ptr %call4
+  }
+
+  define ptr @strings(ptr %foo) {
+  entry:
+    %foo1 = alloca ptr, align 8
+    store ptr %foo, ptr %foo1, align 8
+    %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    %call2 = call ptr @CLU_RT_array_addh(ptr %call, i64 ptrtoint (ptr @str.0 to i64))
+    %foo3 = load ptr, ptr %foo1, align 8
+    %word = ptrtoint ptr %foo3 to i64
+    %call4 = call ptr @CLU_RT_array_addh(ptr %call2, i64 %word)
+    ret ptr %call4
+  }
+
+  define ptr @nulls() {
+  entry:
+    %call = call ptr @CLU_RT_array_create(i64 1, i64 1)
+    %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 0)
+    ret ptr %call1
+  }

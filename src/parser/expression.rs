@@ -204,7 +204,13 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
     let first = parse_expression(ts)?;
     let lower = if !ts.eat_if(&Token::Colon) {
         vals.push(first);
-        ts.eat_if(&Token::Comma);
+        let got_comma = ts.eat_if(&Token::Comma);
+        if !got_comma && !ts.is_next(&Token::RBracket) {
+            return Err(ParseError::UnexpectedSyntax {
+                got: ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone(),
+                want: SyntaxExpectation::CommaOrRightBracket,
+            });
+        }
         None
     } else {
         Some(Box::new(first))

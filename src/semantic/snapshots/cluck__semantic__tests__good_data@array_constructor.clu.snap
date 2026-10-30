@@ -1,0 +1,318 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/array_constructor.clu
+---
+src: |
+  start_up = proc() returns (int)
+      default_low: array[int] := array[int]$[10, 20]
+      explicit_low: array[int] := array[int]$[1 + 4: 10]
+      empty: array[int] := array[int]$[]
+      empty_with_low: array[int] := array[int]$[-3:]
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "default_low",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          target: "CLU_RT_array_addh",
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  Int,
+                                              ),
+                                              exp: Primary(
+                                                  Invocation {
+                                                      target: Identifier(
+                                                          "CLU_RT_array_create",
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      8,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: RuntimeWord(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  10,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: RuntimeWord(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  20,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "explicit_low",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          target: "CLU_RT_array_addh",
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  Int,
+                                              ),
+                                              exp: Primary(
+                                                  Invocation {
+                                                      target: Identifier(
+                                                          "CLU_RT_array_create",
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: BinaryExp {
+                                                                  op: Add,
+                                                                  left: TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              1,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                                  right: TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              4,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              },
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      8,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: RuntimeWord(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  10,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "empty",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "CLU_RT_array_create",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          8,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "empty_with_low",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "CLU_RT_array_create",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: UnaryExp {
+                                                      op: Negate,
+                                                      exp: TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  3,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  },
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          8,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [
+          Prototype {
+              name: "CLU_RT_array_create",
+              args: [
+                  Int,
+                  Int,
+              ],
+              returns: [
+                  Array(
+                      Int,
+                  ),
+              ],
+          },
+          Prototype {
+              name: "CLU_RT_array_addh",
+              args: [
+                  Array(
+                      Int,
+                  ),
+                  Int,
+              ],
+              returns: [
+                  Array(
+                      Int,
+                  ),
+              ],
+          },
+      ],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

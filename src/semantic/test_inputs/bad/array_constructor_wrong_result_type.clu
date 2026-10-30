@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    foo: array[int] := array[bool]$[true]
+    return (0)
+end start_up

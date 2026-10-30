@@ -1,0 +1,19 @@
+reals = proc(foo: real) returns (array[real])
+    return (array[real]$[1.5, foo])
+end reals
+
+bools = proc(foo: bool) returns (array[bool])
+    return (array[bool]$[true, foo])
+end bools
+
+chars = proc(foo: char) returns (array[char])
+    return (array[char]$['a', foo])
+end chars
+
+strings = proc(foo: string) returns (array[string])
+    return (array[string]$["hi", foo])
+end strings
+
+nulls = proc() returns (array[null])
+    return (array[null]$[nil])
+end nulls

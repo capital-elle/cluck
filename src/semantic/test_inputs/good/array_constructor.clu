@@ -1,0 +1,7 @@
+start_up = proc() returns (int)
+    default_low: array[int] := array[int]$[10, 20]
+    explicit_low: array[int] := array[int]$[1 + 4: 10]
+    empty: array[int] := array[int]$[]
+    empty_with_low: array[int] := array[int]$[-3:]
+    return (0)
+end start_up

@@ -1,0 +1,3 @@
+build = proc() returns (array[array[bool]])
+    return (array[array[bool]]$[array[bool]$[true], array[bool]$[]])
+end build

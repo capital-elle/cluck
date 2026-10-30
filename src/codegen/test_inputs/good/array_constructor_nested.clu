@@ -1,0 +1,3 @@
+build = proc() returns (array[array[int]])
+    return (array[array[int]]$[array[int]$[1], array[int]$[]])
+end build
