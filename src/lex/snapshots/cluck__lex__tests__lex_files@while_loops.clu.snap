@@ -1,0 +1,120 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/while_loops.clu
+---
+src: |
+  start_up = proc()
+    i: int := 0
+    while i < 10 do
+      j: int := 0
+      WHILE j < i Do
+        j := j + 1
+      End
+      i := i + 1
+    end
+
+    % keywords embedded in identifiers stay identifiers
+    done: bool := false
+    whiled: int := 0
+    do_it: int := 1
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Identifier(
+          "i",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      While,
+      Identifier(
+          "i",
+      ),
+      LessThan,
+      IntegerLiteral(
+          10,
+      ),
+      Do,
+      Identifier(
+          "j",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      While,
+      Identifier(
+          "j",
+      ),
+      LessThan,
+      Identifier(
+          "i",
+      ),
+      Do,
+      Identifier(
+          "j",
+      ),
+      Assign,
+      Identifier(
+          "j",
+      ),
+      Plus,
+      IntegerLiteral(
+          1,
+      ),
+      End,
+      Identifier(
+          "i",
+      ),
+      Assign,
+      Identifier(
+          "i",
+      ),
+      Plus,
+      IntegerLiteral(
+          1,
+      ),
+      End,
+      Identifier(
+          "done",
+      ),
+      Colon,
+      Bool,
+      Assign,
+      False,
+      Identifier(
+          "whiled",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      Identifier(
+          "do_it",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          1,
+      ),
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

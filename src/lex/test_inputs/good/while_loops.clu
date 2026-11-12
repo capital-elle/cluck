@@ -1,0 +1,15 @@
+start_up = proc()
+  i: int := 0
+  while i < 10 do
+    j: int := 0
+    WHILE j < i Do
+      j := j + 1
+    End
+    i := i + 1
+  end
+
+  % keywords embedded in identifiers stay identifiers
+  done: bool := false
+  whiled: int := 0
+  do_it: int := 1
+end start_up
