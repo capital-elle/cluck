@@ -1,0 +1,11 @@
+start_up = proc() returns (int)
+  if true then
+    if false then
+      return (1)
+    else
+      return (2)
+    end
+  else
+    return (3)
+  end
+end start_up

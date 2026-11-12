@@ -161,6 +161,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     context.builder.build_unconditional_branch(merge_bb)?;
                 }
                 context.builder.position_at_end(merge_bb);
+                if self.terminates() {
+                    context.builder.build_unreachable()?;
+                }
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
             sem_tree::Statement::Invocation { target, args } => {

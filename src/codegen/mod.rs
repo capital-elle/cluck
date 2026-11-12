@@ -295,7 +295,7 @@ mod tests {
             let (module, _) = analyze_str(&src_txt);
             let llvm_ctx = inkwell::context::Context::create();
             let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
-            _ = module.unwrap().codegen(&codegen_ctx);
+            module.unwrap().codegen(&codegen_ctx).unwrap();
             let r = TestData {
                 src: src_txt.to_owned(),
                 ir: codegen_ctx.get_ir(),
@@ -342,7 +342,7 @@ mod tests {
 
         let llvm_ctx = inkwell::context::Context::create();
         let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
-        _ = module.unwrap().codegen(&codegen_ctx);
+        module.unwrap().codegen(&codegen_ctx).unwrap();
         let r = TestData {
             src: src_txt.to_owned(),
             ir: codegen_ctx.get_ir(),
