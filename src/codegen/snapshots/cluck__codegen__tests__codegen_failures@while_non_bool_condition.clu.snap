@@ -1,0 +1,14 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/bad/while_non_bool_condition.clu
+---
+src: |
+  start_up = proc() returns (int)
+    i: int := 10
+    while i do
+      i := i - 1
+    end
+    return (i)
+  end start_up
+error: TypeMismatch("Int", "Bool")
