@@ -30,10 +30,12 @@ ir: |
     store i64 4, ptr %bar, align 4
     %foo1 = load i1, ptr %foo, align 1
     %ifcond = icmp ne i1 %foo1, false
+    %one = alloca i64, align 8
+    %baz = alloca i64, align 8
+    %two = alloca i64, align 8
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    %one = alloca i64, align 8
     store i64 1, ptr %one, align 4
     br label %ifcont
 
@@ -47,14 +49,12 @@ ir: |
     ret i64 0
 
   then4:                                            ; preds = %else
-    %baz = alloca i64, align 8
     %bar7 = load i64, ptr %bar, align 4
     %add = add i64 %bar7, 2
     store i64 %add, ptr %baz, align 4
     br label %ifcont6
 
   else5:                                            ; preds = %else
-    %two = alloca i64, align 8
     store i64 2, ptr %two, align 4
     br label %ifcont6
 

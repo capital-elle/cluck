@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;
+use inkwell::types::BasicTypeEnum;
 use inkwell::values::{
     AnyValue, AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, FunctionValue,
     PointerValue,
@@ -125,6 +126,38 @@ impl<'ctx> CodeGenContext<'ctx> {
         let name = format!("{}.{}", stem, self.ctr.get());
         self.ctr.set(self.ctr.get() + 1);
         name
+    }
+
+    /// Allocate stack storage for a local variable in the current function's entry block.
+    ///
+    /// Keeping every `alloca` in the entry block means a declaration inside a loop body reuses
+    /// one stack slot instead of allocating a new one on every iteration. When the builder is
+    /// already in the entry block the slot is emitted in place, so straight-line code keeps its
+    /// natural instruction order.
+    pub fn build_entry_alloca(
+        &self,
+        typ: BasicTypeEnum<'ctx>,
+        name: &str,
+    ) -> Result<PointerValue<'ctx>, CodeGenError> {
+        let current = self
+            .builder
+            .get_insert_block()
+            .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
+        let entry = current
+            .get_parent()
+            .and_then(|function| function.get_first_basic_block())
+            .ok_or_else(|| CodeGenError::BuildFailed("function has no entry block".to_owned()))?;
+        if current == entry {
+            return Ok(self.builder.build_alloca(typ, name)?);
+        }
+
+        // The entry block has already branched away, so insert before its terminator.
+        let entry_builder = self.context.create_builder();
+        match entry.get_terminator() {
+            Some(terminator) => entry_builder.position_before(&terminator),
+            None => entry_builder.position_at_end(entry),
+        }
+        Ok(entry_builder.build_alloca(typ, name)?)
     }
 
     /// Push a new variable scope onto the scope stack.

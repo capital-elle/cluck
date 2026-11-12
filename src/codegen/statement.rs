@@ -45,9 +45,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             }
             sem_tree::Statement::InitializeVariable { name, typ, exp } => {
                 // start by allocating the variable
-                let var = context
-                    .builder
-                    .build_alloca(typ.to_basic_type(context), name)?;
+                let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
                 context.add_symbol(name, var, typ)?;
                 // Emit the initialization code.
                 let init_val = exp.codegen(context)?;
@@ -60,9 +58,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             }
             sem_tree::Statement::Decl { vars, typ } => {
                 for name in vars {
-                    let var = context
-                        .builder
-                        .build_alloca(typ.to_basic_type(context), name)?;
+                    let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
                     context.add_symbol(name, var, typ)?;
                 }
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
