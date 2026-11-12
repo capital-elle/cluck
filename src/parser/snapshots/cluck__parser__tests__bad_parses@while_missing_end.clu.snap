@@ -1,0 +1,12 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/while_missing_end.clu
+---
+src: |
+  start_up = proc()
+    i: int := 0
+    while i < 10 do
+      i := i + 1
+  end start_up
+err: UnexpectedEOF

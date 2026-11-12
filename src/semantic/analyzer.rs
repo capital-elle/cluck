@@ -279,6 +279,9 @@ impl<'lib> Analyzer<'lib> {
                     else_: else_body,
                 })
             }
+            ast::Statement::While { .. } => {
+                Err(SemanticError::Unsupported("while loops".to_owned()))
+            }
             ast::Statement::Decl { vars, typ } => {
                 let my_type = self.process_typespec(typ)?;
                 for v in vars {

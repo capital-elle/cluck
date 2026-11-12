@@ -117,6 +117,10 @@ pub enum Statement {
         then: Body,
         else_: Option<Body>,
     },
+    While {
+        condition: SpannedExpression,
+        body: Body,
+    },
     Assign {
         name: String,
         exp: SpannedExpression,
