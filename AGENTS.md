@@ -52,8 +52,8 @@ feature one stage at a time, rather than changing the whole pipeline at once.
 
 ## Validation
 
-LLVM 17 is required by Inkwell. If builds fail while locating or linking LLVM,
-check the local LLVM 17 installation before changing compiler code.
+LLVM 22.1 is required by Inkwell. If builds fail while locating or linking LLVM,
+check the local LLVM 22.1 installation before changing compiler code.
 
 Before considering a change complete, run:
 

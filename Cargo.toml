@@ -6,9 +6,10 @@ edition = "2021"
 rust-version = "1.85"
 
 [lints.rust]
-# Homebrew's llvm@17 re-exports libunwind under an install name that doesn't match
-# its on-disk path, so the macOS (Xcode 15+) linker prints a benign note on every
-# link. Drop this allow if the homebrew packaging gets fixed.
+# Homebrew's LLVM re-exported libunwind under an install name that didn't match its
+# on-disk path, so the macOS (Xcode 15+) linker printed a benign note on every link.
+# This was seen with llvm@17 and hasn't been re-checked since the move to LLVM 22.1.
+# Drop this allow if the note no longer appears on macOS.
 linker_messages = "allow"
 
 [dependencies]
