@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 pub mod back_end;
 pub mod codegen;
+pub mod driver;
 pub mod error;
 pub mod front_end;
 pub mod lex;
