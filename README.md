@@ -38,10 +38,14 @@ Compilation errors prevent linking, including when old object files exist.
 To compile and link separately:
 
 ```sh
-cluck demo.clu helpers.clu
+cluck compile demo.clu helpers.clu
 cluck link demo.clu.o helpers.clu.o --runtime-dir ../cluck-std-lib/build -o demo
 ./demo
 ```
+
+`cluck <files>` remains shorthand for `cluck compile <files>`. Both accept the
+same compiler options, including `--emit-assembly` and `--no-write`. Compilation
+alone does not require the runtime library or a C++ driver.
 
 Linking requires a working host C++ toolchain (`c++` by default). Select another
 with `--driver g++` or `--driver clang++`. Repeat `--driver-arg=VALUE` to pass

@@ -18,6 +18,8 @@ struct CommandLine {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Compile CLU source files to object files without linking.
+    Compile(Cli),
     /// Compile CLU source files and link an executable.
     Build {
         #[arg(required = true)]
@@ -69,6 +71,7 @@ fn main() {
                 false
             }
         },
+        Some(Commands::Compile(options)) => driver::compile(&options).is_ok(),
         None => driver::compile(&cli.compile).is_ok(),
     };
     if !success {
