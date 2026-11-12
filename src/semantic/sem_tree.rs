@@ -121,6 +121,10 @@ pub enum Statement {
         then: Body,
         else_: Option<Body>,
     },
+    While {
+        condition: TypedExpression,
+        body: Body,
+    },
     Invocation {
         target: Primary,
         args: Vec<TypedExpression>,

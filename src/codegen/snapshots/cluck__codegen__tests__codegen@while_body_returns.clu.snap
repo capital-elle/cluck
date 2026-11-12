@@ -1,0 +1,51 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/while_body_returns.clu
+---
+src: |
+  start_up = proc() returns (int)
+    i: int := 0
+    while true do
+      i := i + 1
+      if i = 5 then
+        return (i)
+      end
+    end
+    return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @start_up() {
+  entry:
+    %i = alloca i64, align 8
+    store i64 0, ptr %i, align 4
+    br label %whilecond
+
+  whilecond:                                        ; preds = %ifcont, %entry
+    br i1 true, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    %i1 = load i64, ptr %i, align 4
+    %add = add i64 %i1, 1
+    store i64 %add, ptr %i, align 4
+    %i2 = load i64, ptr %i, align 4
+    %equals = icmp eq i64 %i2, 5
+    %ifcond = icmp ne i1 %equals, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %whilebody
+    %i3 = load i64, ptr %i, align 4
+    ret i64 %i3
+
+  else:                                             ; preds = %whilebody
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    br label %whilecond
+
+  whileexit:                                        ; preds = %whilecond
+    ret i64 0
+  }

@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/while_non_bool_condition.clu
+---
+src: |
+  start_up = proc()
+    i: int := 10
+    while i do
+      i := i - 1
+    end
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Bool",
+  )

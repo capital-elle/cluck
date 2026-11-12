@@ -35,6 +35,7 @@ ir: |
     store i1 %or, ptr %qux, align 1
     %ss_1 = alloca i1, align 1
     %foo3 = load i1, ptr %foo, align 1
+    %ss_2 = alloca i1, align 1
     br i1 %foo3, label %true, label %false
 
   true:                                             ; preds = %entry
@@ -47,7 +48,6 @@ ir: |
   merge:                                            ; preds = %false, %true
     %and_res = phi i1 [ %bar4, %true ], [ false, %false ]
     store i1 %and_res, ptr %ss_1, align 1
-    %ss_2 = alloca i1, align 1
     %foo5 = load i1, ptr %foo, align 1
     br i1 %foo5, label %true6, label %false7
 

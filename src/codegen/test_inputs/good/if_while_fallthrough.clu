@@ -1,0 +1,8 @@
+start_up = proc()
+  running: bool := true
+  if running then
+    while running do
+      running := false
+    end
+  end
+end start_up

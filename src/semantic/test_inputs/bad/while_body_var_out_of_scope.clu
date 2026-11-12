@@ -1,0 +1,8 @@
+start_up = proc()
+  i: int := 0
+  while i < 10 do
+    j: int := i
+    i := i + 1
+  end
+  j := 0
+end start_up

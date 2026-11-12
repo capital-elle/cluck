@@ -64,8 +64,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
 
         // pop the scope for the arguments;
         context.pop_scope();
-        let last_block = fn_val.get_last_basic_block().unwrap();
-        if last_block.get_terminator().is_none() {
+        // Nested control flow may append blocks after the current continuation.
+        let current_block = context.builder.get_insert_block().unwrap();
+        if current_block.get_terminator().is_none() {
             if self.returns.is_empty() {
                 context
                     .builder

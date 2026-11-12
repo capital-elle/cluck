@@ -1,0 +1,10 @@
+start_up = proc() returns (int)
+  i: int := 0
+  while true do
+    i := i + 1
+    if i = 5 then
+      return (i)
+    end
+  end
+  return (0)
+end start_up

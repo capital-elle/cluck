@@ -45,9 +45,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             }
             sem_tree::Statement::InitializeVariable { name, typ, exp } => {
                 // start by allocating the variable
-                let var = context
-                    .builder
-                    .build_alloca(typ.to_basic_type(context), name)?;
+                let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
                 context.add_symbol(name, var, typ)?;
                 // Emit the initialization code.
                 let init_val = exp.codegen(context)?;
@@ -60,9 +58,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             }
             sem_tree::Statement::Decl { vars, typ } => {
                 for name in vars {
-                    let var = context
-                        .builder
-                        .build_alloca(typ.to_basic_type(context), name)?;
+                    let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
                     context.add_symbol(name, var, typ)?;
                 }
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
@@ -75,6 +71,54 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 let exp_val = exp_val.to_basic_value()?;
                 context.builder.build_store(var, exp_val)?;
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
+            }
+            sem_tree::Statement::While { condition, body } => {
+                let my_function = context
+                    .builder
+                    .get_insert_block()
+                    .unwrap()
+                    .get_parent()
+                    .unwrap();
+                let cond_bb = context.context.append_basic_block(my_function, "whilecond");
+                let body_bb = context.context.append_basic_block(my_function, "whilebody");
+                let exit_bb = context.context.append_basic_block(my_function, "whileexit");
+
+                context.builder.build_unconditional_branch(cond_bb)?;
+
+                // The condition is re-evaluated before every iteration.
+                context.builder.position_at_end(cond_bb);
+                let cond_val = condition.codegen(context)?;
+                let cond_val = cond_val.to_basic_value()?;
+                let cond_val = context.builder.build_int_compare(
+                    inkwell::IntPredicate::NE,
+                    cond_val.into_int_value(),
+                    context.context.bool_type().const_zero(),
+                    "whilecond",
+                )?;
+                context
+                    .builder
+                    .build_conditional_branch(cond_val, body_bb, exit_bb)?;
+
+                context.builder.position_at_end(body_bb);
+                context.new_scope();
+                let body_result = body.codegen(context);
+                context.pop_scope();
+                body_result?;
+                if !body.terminates() {
+                    context.builder.build_unconditional_branch(cond_bb)?;
+                }
+
+                // Blocks emitted for the body (e.g. nested loops) were appended after `exit_bb`.
+                // Move it back to the end so that execution after the loop continues in the
+                // function's last block, which is where the implicit return is added.
+                let last_bb = my_function.get_last_basic_block().unwrap();
+                if last_bb != exit_bb {
+                    exit_bb.move_after(last_bb).map_err(|()| {
+                        CodeGenError::BuildFailed("failed to reorder while exit block".to_owned())
+                    })?;
+                }
+                context.builder.position_at_end(exit_bb);
+                Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
             sem_tree::Statement::If {
                 condition,
@@ -117,6 +161,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     context.builder.build_unconditional_branch(merge_bb)?;
                 }
                 context.builder.position_at_end(merge_bb);
+                if self.terminates() {
+                    context.builder.build_unreachable()?;
+                }
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
             sem_tree::Statement::Invocation { target, args } => {

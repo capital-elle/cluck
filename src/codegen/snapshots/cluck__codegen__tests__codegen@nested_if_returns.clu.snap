@@ -1,0 +1,43 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/nested_if_returns.clu
+---
+src: |
+  start_up = proc() returns (int)
+    if true then
+      if false then
+        return (1)
+      else
+        return (2)
+      end
+    else
+      return (3)
+    end
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @start_up() {
+  entry:
+    br i1 true, label %then, label %else
+
+  then:                                             ; preds = %entry
+    br i1 false, label %then1, label %else2
+
+  else:                                             ; preds = %entry
+    ret i64 3
+
+  ifcont:                                           ; No predecessors!
+    unreachable
+
+  then1:                                            ; preds = %then
+    ret i64 1
+
+  else2:                                            ; preds = %then
+    ret i64 2
+
+  ifcont3:                                          ; No predecessors!
+    unreachable
+  }
