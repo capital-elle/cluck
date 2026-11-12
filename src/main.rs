@@ -1,98 +1,127 @@
-use clap::Parser;
+use clap::{Parser, Subcommand};
+use cluck::{driver, link::LinkOptions, Cli};
+use std::path::PathBuf;
 
-use std::path::{Path, PathBuf};
-use std::process::exit;
-
-use cluck::{back_end, front_end, semantic, Cli};
-
-/// A source file that's made it through lexing and parsing, paired with its path so later
-/// phases (library building, codegen) can report which file they're working on.
-struct ParsedFile {
-    path: PathBuf,
-    kind: SourceKind,
-    ast: cluck::parser::ast::Module,
+#[derive(Parser)]
+#[command(
+    name = "cluck",
+    version,
+    about = "Compile and link CLU programs",
+    args_conflicts_with_subcommands = true
+)]
+struct CommandLine {
+    #[command(subcommand)]
+    command: Option<Commands>,
+    #[command(flatten)]
+    compile: Cli,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SourceKind {
-    Spec,
-    Impl,
-}
-
-impl SourceKind {
-    fn from_path(path: &Path) -> Self {
-        if path.extension().is_some_and(|extension| extension == "spc") {
-            Self::Spec
-        } else {
-            Self::Impl
-        }
-    }
+#[derive(Subcommand)]
+enum Commands {
+    /// Compile CLU source files to object files without linking.
+    Compile(Cli),
+    /// Compile CLU source files and link an executable.
+    Build {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Also emit assembly alongside object files.
+        #[arg(long)]
+        emit_assembly: bool,
+        #[command(flatten)]
+        options: LinkOptions,
+    },
+    /// Link object files into an executable.
+    Link {
+        #[arg(required = true)]
+        objects: Vec<PathBuf>,
+        #[command(flatten)]
+        options: LinkOptions,
+    },
 }
 
 fn main() {
-    let cli = Cli::parse();
-    if cli.files.is_empty() {
-        println!("No files given.  Exiting...");
-        exit(0);
-    }
-    let mut modules = vec![];
-    let mut had_error = false;
-
-    for file in &cli.files {
-        if cli.files.len() > 1 {
-            println!("Processing file: {}", file.display());
-        }
-        match front_end::process_file(file, &cli) {
-            Ok(Some(ast)) => modules.push(ParsedFile {
-                path: file.clone(),
-                kind: SourceKind::from_path(file),
-                ast,
-            }),
-            Ok(None) => continue,
-            Err(e) => {
-                eprintln!("Error processing {}: {}", file.display(), e);
-                had_error = true;
+    let cli = CommandLine::parse();
+    if cli.command.is_none() {
+        for path in &cli.compile.files {
+            if ["build", "link", "compile", "help"]
+                .iter()
+                .any(|name| path.as_os_str() == *name)
+            {
+                let path = path.display();
+                eprintln!(
+                    "error: subcommands must precede their options; \
+                     to compile a file named '{path}', use './{path}'"
+                );
+                std::process::exit(2);
             }
         }
     }
+    let success = match cli.command {
+        Some(Commands::Build {
+            files,
+            emit_assembly,
+            options,
+        }) => {
+            let result = build(files, emit_assembly, options);
+            if let Err(error) = &result {
+                eprintln!("error: {error}");
+            }
+            result.is_ok()
+        }
+        Some(Commands::Link { objects, options }) => match options.link(&objects) {
+            Ok(()) => true,
+            Err(error) => {
+                eprintln!("error: {error}");
+                false
+            }
+        },
+        Some(Commands::Compile(options)) => driver::compile(&options).is_ok(),
+        None => driver::compile(&cli.compile).is_ok(),
+    };
+    if !success {
+        std::process::exit(1);
+    }
+}
 
-    let mut lib = semantic::library::Library::new();
-    for m in &modules {
-        let module_name = m.path.to_string_lossy();
-        if let Err(e) = lib.process_module(&module_name, &m.ast) {
-            eprintln!(
-                "Error building library entry for {}: {}",
-                m.path.display(),
-                e
-            );
-            had_error = true;
+fn build(files: Vec<PathBuf>, emit_assembly: bool, options: LinkOptions) -> Result<(), String> {
+    if files
+        .iter()
+        .any(|path| cluck::link::same_file(path, &options.output))
+    {
+        return Err("output must not overwrite a source file".into());
+    }
+    for outputs in files
+        .iter()
+        .filter_map(|path| driver::planned_outputs(path, emit_assembly))
+    {
+        if cluck::link::same_file(&outputs.object, &options.output) {
+            return Err("output must not overwrite an object file".into());
+        }
+        if outputs
+            .assembly
+            .as_ref()
+            .is_some_and(|path| cluck::link::same_file(path, &options.output))
+        {
+            return Err("output must not overwrite an assembly file".into());
         }
     }
-
-    if cli.dump_lib {
-        println!("Library: {:#?}", lib);
+    let compile = Cli {
+        files,
+        emit_assembly,
+        ..Cli::default()
+    };
+    let emitted =
+        driver::compile(&compile).map_err(|_| "compilation failed; executable was not linked")?;
+    if emitted.is_empty() {
+        return Err("build requires at least one implementation source file".into());
     }
-
-    if had_error {
-        exit(1);
+    if emitted
+        .iter()
+        .filter_map(|files| files.assembly.as_ref())
+        .any(|path| cluck::link::same_file(path, &options.output))
+    {
+        return Err("output must not overwrite an assembly file".into());
     }
-
-    if cli.lex || cli.parse {
-        return;
-    }
-
-    let machine_target = back_end::setup_target();
-    for m in &modules {
-        if m.kind == SourceKind::Spec {
-            continue;
-        }
-        if let Err(e) = back_end::process_module(&m.path, &m.ast, &lib, &cli, &machine_target) {
-            eprintln!("Error processing module {}: {}", m.path.display(), e);
-            had_error = true;
-        }
-    }
-
-    if had_error {
-        exit(1);
-    }
+    let objects: Vec<_> = emitted.into_iter().map(|files| files.object).collect();
+    options.link(&objects)
 }

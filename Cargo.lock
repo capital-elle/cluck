@@ -149,6 +149,7 @@ dependencies = [
  "logos",
  "serde",
  "serde_yaml",
+ "tempfile",
 ]
 
 [[package]]
