@@ -1,0 +1,72 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/while_loop.clu
+---
+src: |
+  start_up = proc()
+    i: int := 0
+    while i < 10 do
+      i := i + 1
+    end
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      0,
+                                  ),
+                              ),
+                          },
+                          While {
+                              condition: BinaryExp {
+                                  op: LessThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          10,
+                                      ),
+                                  ),
+                              },
+                              body: Body {
+                                  statements: [
+                                      Assign {
+                                          name: "i",
+                                          exp: BinaryExp {
+                                              op: Add,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "i",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

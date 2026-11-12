@@ -1,0 +1,36 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/empty_while_loop.clu
+---
+src: |
+  start_up = proc()
+    while false do
+    end
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          While {
+                              condition: Primary(
+                                  BoolLiteral(
+                                      false,
+                                  ),
+                              ),
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

@@ -70,6 +70,15 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.skip_semi();
             Ok(Some(if_stmt))
         }
+        Token::While => {
+            ts.advance();
+            let condition = parse_expression(ts)?;
+            ts.expect_next(&Token::Do)?;
+            let body = super::body::parse_body(ts)?;
+            ts.expect_next(&Token::End)?;
+            ts.skip_semi();
+            Ok(Some(ast::Statement::While { condition, body }))
+        }
         _ => Ok(None),
     }
 }

@@ -1,0 +1,4 @@
+start_up = proc()
+  while false do
+  end
+end start_up
