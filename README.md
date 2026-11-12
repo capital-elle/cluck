@@ -22,6 +22,37 @@ existing CLU projects that may still exist. But at
 the end of the day, this project exists to try and let people interested in software engineering history play around
 with a lesser known language that still has influence on the languages of today.
 
-The compiler makes use of the LLVM frame work to generate object code for Unix like machines, but does not include 
-linking capabilities.  To make use of the compiler, first compile the CLU files to .o's using cluck, and then link them
-using gcc or clang.  
+## Compiling and linking
+
+Build an executable in one command:
+
+```sh
+cluck build demo.clu helpers.clu --runtime-dir ../cluck-std-lib/build -o demo
+```
+
+`build` compiles all sources together, then links only their emitted objects.
+It keeps the `.clu.o` files alongside the sources for inspection and reuse.
+Specification (`.spc`) files participate in compilation but are not linked.
+Compilation errors prevent linking, including when old object files exist.
+
+The existing `cluck demo.clu helpers.clu` command continues to emit object files
+without linking them.
+
+Linking requires a working host C++ toolchain (`c++` by default). Select another
+with `--driver g++` or `--driver clang++`. Repeat `--driver-arg=VALUE` to pass
+additional arguments after the objects and runtime libraries (for example,
+`--driver-arg=-lz` to link zlib), and use `--verbose` to display the command.
+Driver flags such as `--driver-arg=-fuse-ld=lld` also work in this position.
+
+Subcommands must precede their options: use `cluck build --emit-assembly x.clu`,
+not `cluck --emit-assembly build x.clu`. For files literally named `build`,
+`link`, `compile`, or `help`, use a path such as `./build` to avoid ambiguity.
+
+`--runtime-dir` (or a nonempty `CLUCK_RUNTIME_DIR`) must point to a directory containing
+`libcluck.a`. If `libgc.a` exists in the same directory, it is linked statically.
+Otherwise, `-lgc` asks the host linker to find the installed garbage collector.
+Use `--gc-library PATH` to select an explicit collector library instead.
+The runtime is linked statically; the executable still uses system C/C++ libraries.
+
+The initial link driver supports native Unix builds. Runtime archives must be
+built for the same platform and a compatible C++ toolchain as the executable.

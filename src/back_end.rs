@@ -9,6 +9,13 @@ use crate::codegen::{self, CodeGen, CodeGenContext, CodeGenError};
 use crate::error::CluckError;
 use crate::{parser, semantic};
 
+/// Files successfully emitted for one implementation module.
+#[derive(Debug)]
+pub struct EmittedFiles {
+    pub object: PathBuf,
+    pub assembly: Option<PathBuf>,
+}
+
 /// Process a parsed module through semantic analysis and code generation, optionally emitting
 /// object and assembly files.
 pub fn process_module(
@@ -17,14 +24,14 @@ pub fn process_module(
     lib: &semantic::library::Library,
     cli: &crate::Cli,
     machine_target: &TargetMachine,
-) -> Result<(), CluckError> {
+) -> Result<Option<EmittedFiles>, CluckError> {
     let mod_name = source_path.to_string_lossy();
     let sem_tree = semantic::analyzer::Analyzer::new(&mod_name, lib).analyze(module)?;
     if cli.dump_semantic_tree {
         println!("Module: {:#?}", sem_tree);
     }
     if cli.semantic {
-        return Ok(());
+        return Ok(None);
     }
     let llvm_ctx = inkwell::context::Context::create();
     let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, &mod_name);
@@ -34,15 +41,16 @@ pub fn process_module(
         println!("LLVM IR is:\n{}", codegen_ctx.get_ir());
     }
     if cli.codegen {
-        return Ok(());
+        return Ok(None);
     }
 
     if !cli.no_write {
         println!("Writing output...");
-        write_output(source_path, machine_target, &codegen_ctx, cli.emit_assembly)
-            .map_err(|e| CodeGenError::LLVMError(e.to_string()))?;
+        return write_output(source_path, machine_target, &codegen_ctx, cli.emit_assembly)
+            .map(Some)
+            .map_err(|e| CodeGenError::LLVMError(e.to_string()).into());
     }
-    Ok(())
+    Ok(None)
 }
 
 /// Emit the platform `main` shim when this module defines CLU's `start_up` entry point.
@@ -89,20 +97,24 @@ fn write_output(
     target_machine: &TargetMachine,
     ctx: &CodeGenContext,
     emit_assembly: bool,
-) -> Result<(), LLVMString> {
-    let output_path = appended_extension(src_file, "o");
+) -> Result<EmittedFiles, LLVMString> {
+    let output_path = object_path(src_file);
     let output_type = inkwell::targets::FileType::Object;
-    if emit_assembly {
-        let assembly_path = appended_extension(src_file, "s");
+    let assembly = emit_assembly.then(|| appended_extension(src_file, "s"));
+    if let Some(assembly_path) = &assembly {
         println!("Writing assembly to: {}", assembly_path.display());
         target_machine.write_to_file(
             &ctx.module,
             inkwell::targets::FileType::Assembly,
-            &assembly_path,
+            assembly_path,
         )?;
     }
     println!("Writing output to: {}", output_path.display());
-    target_machine.write_to_file(&ctx.module, output_type, &output_path)
+    target_machine.write_to_file(&ctx.module, output_type, &output_path)?;
+    Ok(EmittedFiles {
+        object: output_path,
+        assembly,
+    })
 }
 
 /// Append an extension to a path, preserving the original extension if present.
@@ -111,4 +123,9 @@ fn appended_extension(path: &Path, extension: &str) -> PathBuf {
     result.push(".");
     result.push(extension);
     result.into()
+}
+
+/// Path of the object emitted for an implementation source file.
+fn object_path(source: &Path) -> PathBuf {
+    appended_extension(source, "o")
 }

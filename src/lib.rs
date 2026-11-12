@@ -15,6 +15,7 @@ pub mod driver;
 pub mod error;
 pub mod front_end;
 pub mod lex;
+pub mod link;
 pub mod parser;
 pub mod semantic;
 
@@ -24,7 +25,7 @@ pub use error::CluckError;
 mod testing;
 
 /// Command-line options for the compiler; parsed by the binary in `main.rs`.
-#[derive(Parser, Debug)]
+#[derive(Parser, Debug, Default)]
 #[command(name = "cluck", version = "0.1.0")]
 pub struct Cli {
     /// Stop the compiler after the lexing phase.

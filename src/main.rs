@@ -1,8 +1,91 @@
-use clap::Parser;
-use cluck::{driver, Cli};
+use clap::{Parser, Subcommand};
+use cluck::{driver, link::LinkOptions, Cli};
+use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(
+    name = "cluck",
+    version,
+    about = "Compile and link CLU programs",
+    args_conflicts_with_subcommands = true
+)]
+struct CommandLine {
+    #[command(subcommand)]
+    command: Option<Commands>,
+    #[command(flatten)]
+    compile: Cli,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Compile CLU source files and link an executable.
+    Build {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Also emit assembly alongside object files.
+        #[arg(long)]
+        emit_assembly: bool,
+        #[command(flatten)]
+        options: LinkOptions,
+    },
+}
 
 fn main() {
-    if !driver::compile(&Cli::parse()) {
+    let cli = CommandLine::parse();
+    if cli.command.is_none() {
+        for path in &cli.compile.files {
+            if ["build", "link", "compile", "help"]
+                .iter()
+                .any(|name| path.as_os_str() == *name)
+            {
+                eprintln!("error: subcommands must precede their options; to compile a file named '{}', use './{}'", path.display(), path.display());
+                std::process::exit(2);
+            }
+        }
+    }
+    let success = match cli.command {
+        Some(Commands::Build {
+            files,
+            emit_assembly,
+            options,
+        }) => {
+            let result = build(files, emit_assembly, options);
+            if let Err(error) = &result {
+                eprintln!("error: {error}");
+            }
+            result.is_ok()
+        }
+        None => driver::compile(&cli.compile).is_ok(),
+    };
+    if !success {
         std::process::exit(1);
     }
+}
+
+fn build(files: Vec<PathBuf>, emit_assembly: bool, options: LinkOptions) -> Result<(), String> {
+    if files
+        .iter()
+        .any(|path| cluck::link::same_file(path, &options.output))
+    {
+        return Err("output must not overwrite a source file".into());
+    }
+    let compile = Cli {
+        files,
+        emit_assembly,
+        ..Cli::default()
+    };
+    let emitted =
+        driver::compile(&compile).map_err(|_| "compilation failed; executable was not linked")?;
+    if emitted.is_empty() {
+        return Err("build requires at least one implementation source file".into());
+    }
+    if emitted
+        .iter()
+        .filter_map(|files| files.assembly.as_ref())
+        .any(|path| cluck::link::same_file(path, &options.output))
+    {
+        return Err("output must not overwrite an assembly file".into());
+    }
+    let objects: Vec<_> = emitted.into_iter().map(|files| files.object).collect();
+    options.link(&objects)
 }

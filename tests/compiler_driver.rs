@@ -1,0 +1,77 @@
+use cluck::{driver, Cli};
+use std::fs;
+
+#[test]
+fn compilation_reports_only_files_it_emitted() {
+    let dir = tempfile::tempdir().unwrap();
+    let implementation = dir.path().join("main.clu");
+    let spec = dir.path().join("interface.spc");
+    fs::write(
+        &implementation,
+        "answer = proc() returns (int)\nreturn (42)\nend answer\n",
+    )
+    .unwrap();
+    fs::write(&spec, "external = proc()\nend external\n").unwrap();
+    let cli = Cli {
+        files: vec![implementation, spec],
+        emit_assembly: true,
+        ..Cli::default()
+    };
+    let report = driver::compile(&cli).unwrap();
+    assert_eq!(report.len(), 1);
+    assert_eq!(report[0].object, dir.path().join("main.clu.o"));
+    assert_eq!(
+        report[0].assembly.as_ref().unwrap(),
+        &dir.path().join("main.clu.s")
+    );
+    assert!(report[0].object.is_file());
+    assert!(report[0].assembly.as_ref().unwrap().is_file());
+}
+
+#[test]
+fn compilation_does_not_report_stale_objects_when_emission_is_disabled() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("main.clu");
+    let object = dir.path().join("main.clu.o");
+    fs::write(
+        &source,
+        "answer = proc() returns (int)\nreturn (42)\nend answer\n",
+    )
+    .unwrap();
+    fs::write(&object, "stale").unwrap();
+    for phase in ["lex", "parse", "semantic", "codegen", "no-write"] {
+        let cli = Cli {
+            files: vec![source.clone()],
+            lex: phase == "lex",
+            parse: phase == "parse",
+            semantic: phase == "semantic",
+            codegen: phase == "codegen",
+            no_write: phase == "no-write",
+            ..Cli::default()
+        };
+        assert!(driver::compile(&cli).unwrap().is_empty(), "{phase}");
+        assert_eq!(fs::read_to_string(&object).unwrap(), "stale");
+    }
+}
+
+#[test]
+fn compilation_errors_do_not_return_a_partial_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let good = dir.path().join("good.clu");
+    let bad = dir.path().join("bad.clu");
+    fs::write(
+        &good,
+        "answer = proc() returns (int)\nreturn (42)\nend answer\n",
+    )
+    .unwrap();
+    fs::write(
+        &bad,
+        "broken = proc() returns (int)\nreturn (missing)\nend broken\n",
+    )
+    .unwrap();
+    assert!(driver::compile(&Cli {
+        files: vec![good, bad],
+        ..Cli::default()
+    })
+    .is_err());
+}

@@ -26,10 +26,15 @@ impl SourceKind {
     }
 }
 
-pub fn compile(cli: &Cli) -> bool {
+/// Compilation failed; diagnostics have already been printed.
+#[derive(Debug)]
+pub struct CompilationFailed;
+
+/// Compile sources and report only files emitted by this invocation.
+pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFailed> {
     if cli.files.is_empty() {
         println!("No files given.  Exiting...");
-        return true;
+        return Ok(vec![]);
     }
     let mut modules = vec![];
     let mut had_error = false;
@@ -70,26 +75,31 @@ pub fn compile(cli: &Cli) -> bool {
     }
 
     if had_error {
-        return false;
+        return Err(CompilationFailed);
     }
 
     if cli.lex || cli.parse {
-        return true;
+        return Ok(vec![]);
     }
 
+    let mut emitted = vec![];
     let machine_target = back_end::setup_target();
     for m in &modules {
         if m.kind == SourceKind::Spec {
             continue;
         }
-        if let Err(e) = back_end::process_module(&m.path, &m.ast, &lib, cli, &machine_target) {
-            eprintln!("Error processing module {}: {}", m.path.display(), e);
-            had_error = true;
+        match back_end::process_module(&m.path, &m.ast, &lib, cli, &machine_target) {
+            Ok(Some(files)) => emitted.push(files),
+            Ok(None) => {}
+            Err(e) => {
+                eprintln!("Error processing module {}: {}", m.path.display(), e);
+                had_error = true;
+            }
         }
     }
 
     if had_error {
-        return false;
+        return Err(CompilationFailed);
     }
-    true
+    Ok(emitted)
 }
