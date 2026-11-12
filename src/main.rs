@@ -47,7 +47,11 @@ fn main() {
                 .iter()
                 .any(|name| path.as_os_str() == *name)
             {
-                eprintln!("error: subcommands must precede their options; to compile a file named '{}', use './{}'", path.display(), path.display());
+                let path = path.display();
+                eprintln!(
+                    "error: subcommands must precede their options; \
+                     to compile a file named '{path}', use './{path}'"
+                );
                 std::process::exit(2);
             }
         }
