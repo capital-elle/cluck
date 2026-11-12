@@ -35,8 +35,13 @@ It keeps the `.clu.o` files alongside the sources for inspection and reuse.
 Specification (`.spc`) files participate in compilation but are not linked.
 Compilation errors prevent linking, including when old object files exist.
 
-The existing `cluck demo.clu helpers.clu` command continues to emit object files
-without linking them.
+To compile and link separately:
+
+```sh
+cluck demo.clu helpers.clu
+cluck link demo.clu.o helpers.clu.o --runtime-dir ../cluck-std-lib/build -o demo
+./demo
+```
 
 Linking requires a working host C++ toolchain (`c++` by default). Select another
 with `--driver g++` or `--driver clang++`. Repeat `--driver-arg=VALUE` to pass

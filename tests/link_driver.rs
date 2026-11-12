@@ -5,6 +5,67 @@ fn cluck() -> Command {
     Command::new(env!("CARGO_BIN_EXE_cluck"))
 }
 
+#[test]
+fn missing_objects_are_reported_before_invoking_driver() {
+    let dir = tempfile::tempdir().unwrap();
+    let result = cluck()
+        .args(["link", "missing.o", "--runtime-dir"])
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    insta::assert_snapshot!(String::from_utf8(result.stderr).unwrap(), @"error: link input does not exist: missing.o");
+}
+
+#[cfg(unix)]
+#[test]
+fn driver_receives_paths_with_spaces_and_reports_failures() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = dir.path().join("runtime with spaces");
+    fs::create_dir(&runtime).unwrap();
+    for name in ["input.clu.o", "libcluck.a", "libgc.a"] {
+        fs::write(runtime.join(name), "").unwrap();
+    }
+    let script = dir.path().join("driver");
+    fs::write(
+        &script,
+        "#!/bin/sh\nfor arg do printf '%s\\n' \"$arg\"; done\nexit 7\n",
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let output = dir.path().join("program with spaces");
+    let result = cluck()
+        .arg("link")
+        .arg(runtime.join("input.clu.o"))
+        .arg("--runtime-dir")
+        .arg(&runtime)
+        .arg("--driver")
+        .arg(&script)
+        .arg("--driver-arg=-custom")
+        .arg("-o")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    let stdout = String::from_utf8(result.stdout).unwrap();
+    let args: Vec<_> = stdout.lines().collect();
+    assert_eq!(args[args.len() - 3], "-custom");
+    assert_eq!(args[0], runtime.join("input.clu.o").to_str().unwrap());
+    assert_eq!(args[1], runtime.join("libcluck.a").to_str().unwrap());
+    assert_eq!(args[2], runtime.join("libgc.a").to_str().unwrap());
+    assert_eq!(args[args.len() - 2], "-o");
+    assert_eq!(args[args.len() - 1], output.to_str().unwrap());
+    assert!(String::from_utf8(result.stderr)
+        .unwrap()
+        .contains("exit status: 7"));
+}
+
+#[test]
+fn link_requires_objects() {
+    assert!(!cluck().arg("link").output().unwrap().status.success());
+}
+
 #[cfg(unix)]
 #[test]
 fn build_compiles_multiple_sources_but_does_not_link_specifications() {

@@ -28,6 +28,13 @@ enum Commands {
         #[command(flatten)]
         options: LinkOptions,
     },
+    /// Link object files into an executable.
+    Link {
+        #[arg(required = true)]
+        objects: Vec<PathBuf>,
+        #[command(flatten)]
+        options: LinkOptions,
+    },
 }
 
 fn main() {
@@ -55,6 +62,13 @@ fn main() {
             }
             result.is_ok()
         }
+        Some(Commands::Link { objects, options }) => match options.link(&objects) {
+            Ok(()) => true,
+            Err(error) => {
+                eprintln!("error: {error}");
+                false
+            }
+        },
         None => driver::compile(&cli.compile).is_ok(),
     };
     if !success {
