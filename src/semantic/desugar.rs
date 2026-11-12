@@ -151,6 +151,10 @@ impl Desugar {
                 then: self.desugar_body(then),
                 else_: else_.map(|e| self.desugar_body(e)),
             },
+            Statement::While { condition, body } => Statement::While {
+                condition: self.desugar_expression(condition),
+                body: self.desugar_body(body),
+            },
             Statement::Invocation { target, args } => Statement::Invocation {
                 target: self.desugar_primary(target),
                 args: args

@@ -1,0 +1,116 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/while_body_scope.clu
+---
+src: |
+  start_up = proc()
+    done: bool := false
+    while ~done do
+      count: int := 1
+      done := true
+    end
+    count: bool := false
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "done",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BoolLiteral(
+                                          false,
+                                      ),
+                                  ),
+                              },
+                          },
+                          While {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: UnaryExp {
+                                      op: Not,
+                                      exp: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "done",
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                              body: Body {
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "count",
+                                          typ: Int,
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                      Assign {
+                                          name: "done",
+                                          exp: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                          InitializeVariable {
+                              name: "count",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BoolLiteral(
+                                          false,
+                                      ),
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

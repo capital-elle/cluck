@@ -1,0 +1,181 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/nested_while_loops.clu
+---
+src: |
+  start_up = proc()
+    i: int := 0
+    while i < 10 do
+      j: int := 0
+      while j < i do
+        j := j + 1
+      end
+      i := i + 1
+    end
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              },
+                          },
+                          While {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: LessThan,
+                                      left: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "i",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  10,
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                              body: Body {
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "j",
+                                          typ: Int,
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      0,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                      While {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: BinaryExp {
+                                                  op: LessThan,
+                                                  left: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "j",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                          body: Body {
+                                              statements: [
+                                                  Assign {
+                                                      name: "j",
+                                                      exp: TypedExpression {
+                                                          typ: Int,
+                                                          exp: BinaryExp {
+                                                              op: Add,
+                                                              left: TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "j",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              right: TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          },
+                                                      },
+                                                  },
+                                              ],
+                                          },
+                                      },
+                                      Assign {
+                                          name: "i",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: BinaryExp {
+                                                  op: Add,
+                                                  left: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

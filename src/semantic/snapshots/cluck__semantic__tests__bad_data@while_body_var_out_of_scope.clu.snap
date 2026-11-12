@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/while_body_var_out_of_scope.clu
+---
+src: |
+  start_up = proc()
+    i: int := 0
+    while i < 10 do
+      j: int := i
+      i := i + 1
+    end
+    j := 0
+  end start_up
+err: |-
+  UndefinedSymbol(
+      "j",
+  )

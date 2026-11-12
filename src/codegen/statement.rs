@@ -76,6 +76,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 context.builder.build_store(var, exp_val)?;
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
             }
+            sem_tree::Statement::While { .. } => Err(CodeGenError::Unimplemented),
             sem_tree::Statement::If {
                 condition,
                 then,

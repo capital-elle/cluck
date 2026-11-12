@@ -279,8 +279,24 @@ impl<'lib> Analyzer<'lib> {
                     else_: else_body,
                 })
             }
-            ast::Statement::While { .. } => {
-                Err(SemanticError::Unsupported("while loops".to_owned()))
+            ast::Statement::While { condition, body } => {
+                let cond = self.process_expression(condition)?;
+
+                if cond.typ != TypeSpec::Bool {
+                    return Err(SemanticError::TypeMismatch(
+                        format!("{:?}", cond.typ),
+                        "Bool".to_string(),
+                    ));
+                }
+
+                self.new_scope();
+                let body = self.process_body(body)?;
+                self.pop_scope();
+
+                Ok(Statement::While {
+                    condition: cond,
+                    body,
+                })
             }
             ast::Statement::Decl { vars, typ } => {
                 let my_type = self.process_typespec(typ)?;
