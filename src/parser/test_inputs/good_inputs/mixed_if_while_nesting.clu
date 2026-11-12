@@ -1,0 +1,21 @@
+start_up = proc()
+  i: int := 0
+  while i < 10 do
+    if i < 5 then
+      i := i + 1
+    else
+      i := i + 2
+    end
+    i := i + 1
+  end
+  i := 0
+  if i < 5 then
+    while i < 3 do
+      i := i + 1
+    end
+    i := i + 2
+  else
+    i := 10
+  end
+  i := i + 1
+end start_up
