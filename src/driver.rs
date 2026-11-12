@@ -103,3 +103,11 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
     }
     Ok(emitted)
 }
+
+/// Planned outputs for an implementation source, using the emission classification.
+pub fn planned_outputs(path: &Path, assembly: bool) -> Option<back_end::EmittedFiles> {
+    (SourceKind::from_path(path) == SourceKind::Impl).then(|| back_end::EmittedFiles {
+        object: back_end::object_path(path),
+        assembly: assembly.then(|| back_end::assembly_path(path)),
+    })
+}

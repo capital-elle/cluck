@@ -51,6 +51,8 @@ Linking requires a working host C++ toolchain (`c++` by default). Select another
 with `--driver g++` or `--driver clang++`. Repeat `--driver-arg=VALUE` to pass
 additional arguments after the objects and runtime libraries (for example,
 `--driver-arg=-lz` to link zlib), and use `--verbose` to display the command.
+Use repeatable `--library PATH` for additional library archives that reference
+CLU runtime symbols; these go after objects and before the runtime.
 Driver flags such as `--driver-arg=-fuse-ld=lld` also work in this position.
 
 Subcommands must precede their options: use `cluck build --emit-assembly x.clu`,

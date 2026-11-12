@@ -100,7 +100,7 @@ fn write_output(
 ) -> Result<EmittedFiles, LLVMString> {
     let output_path = object_path(src_file);
     let output_type = inkwell::targets::FileType::Object;
-    let assembly = emit_assembly.then(|| appended_extension(src_file, "s"));
+    let assembly = emit_assembly.then(|| assembly_path(src_file));
     if let Some(assembly_path) = &assembly {
         println!("Writing assembly to: {}", assembly_path.display());
         target_machine.write_to_file(
@@ -126,6 +126,11 @@ fn appended_extension(path: &Path, extension: &str) -> PathBuf {
 }
 
 /// Path of the object emitted for an implementation source file.
-fn object_path(source: &Path) -> PathBuf {
+pub fn object_path(source: &Path) -> PathBuf {
     appended_extension(source, "o")
+}
+
+/// Path of the assembly emitted for an implementation source file.
+pub fn assembly_path(source: &Path) -> PathBuf {
+    appended_extension(source, "s")
 }

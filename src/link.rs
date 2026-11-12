@@ -19,6 +19,9 @@ pub struct LinkOptions {
     /// Driver argument appended after objects and libraries; repeat as needed.
     #[arg(long, allow_hyphen_values = true)]
     pub driver_arg: Vec<OsString>,
+    /// Additional library archive, linked before the CLU runtime; repeat as needed.
+    #[arg(long = "library")]
+    pub libraries: Vec<PathBuf>,
     /// Executable output path.
     #[arg(short, long, default_value = "a.out")]
     pub output: PathBuf,
@@ -38,7 +41,12 @@ impl LinkOptions {
             let installed = runtime_dir.join("libgc.a");
             installed.is_file().then_some(installed)
         });
-        for path in objects.iter().chain([&runtime]).chain(gc.iter()) {
+        for path in objects
+            .iter()
+            .chain(&self.libraries)
+            .chain([&runtime])
+            .chain(gc.iter())
+        {
             if !path.is_file() {
                 if path == &runtime {
                     return Err(format!(
@@ -54,7 +62,7 @@ impl LinkOptions {
             }
         }
         let mut command = Command::new(&self.driver);
-        command.args(objects).arg(runtime);
+        command.args(objects).args(&self.libraries).arg(runtime);
         if let Some(gc) = gc {
             command.arg(gc);
         } else {
@@ -106,8 +114,16 @@ impl LinkOptions {
     }
 }
 
-/// Compare literal paths, or canonical paths when both already exist.
-/// Canonical comparison resolves symlinks and relative path aliases.
+/// Compare paths, resolving existing files or their parent directories.
 pub fn same_file(left: &Path, right: &Path) -> bool {
-    left == right || matches!((left.canonicalize(), right.canonicalize()), (Ok(a), Ok(b)) if a == b)
+    fn resolved(path: &Path) -> Option<PathBuf> {
+        path.canonicalize().ok().or_else(|| {
+            let parent = path
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            Some(parent.canonicalize().ok()?.join(path.file_name()?))
+        })
+    }
+    left == right || matches!((resolved(left), resolved(right)), (Some(a), Some(b)) if a == b)
 }

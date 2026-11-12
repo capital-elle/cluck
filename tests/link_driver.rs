@@ -174,6 +174,7 @@ fn collector_selection_uses_local_archive_or_system_library() {
     let mut options = LinkOptions {
         runtime_dir: Some(runtime.into()),
         gc_library: None,
+        libraries: vec![],
         driver: "c++".into(),
         driver_arg: vec![],
         output: runtime.join("demo"),
@@ -261,6 +262,7 @@ fn build_preserves_assembly_when_output_collides_with_it() {
         "start_up = proc() returns (int)\nreturn (42)\nend start_up\n",
     )
     .unwrap();
+    fs::write(dir.path().join("main.clu.s"), "existing assembly").unwrap();
     let result = cluck()
         .current_dir(dir.path())
         .args(["build", "main.clu", "--emit-assembly", "-o", "./main.clu.s"])
@@ -268,6 +270,56 @@ fn build_preserves_assembly_when_output_collides_with_it() {
         .unwrap();
     assert!(!result.status.success());
     insta::assert_snapshot!(String::from_utf8(result.stderr).unwrap(), @"error: output must not overwrite an assembly file");
-    let assembly = fs::read_to_string(dir.path().join("main.clu.s")).unwrap();
-    assert!(assembly.contains("start_up"));
+    assert_eq!(
+        fs::read_to_string(dir.path().join("main.clu.s")).unwrap(),
+        "existing assembly"
+    );
+    assert!(!dir.path().join("main.clu.o").exists());
+}
+
+#[test]
+fn rejected_build_preserves_existing_object() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("main.clu"),
+        "start_up = proc() returns (int)\nreturn (42)\nend start_up\n",
+    )
+    .unwrap();
+    let object = dir.path().join("main.clu.o");
+    fs::write(&object, "existing object").unwrap();
+    let result = cluck()
+        .current_dir(dir.path())
+        .args(["build", "main.clu", "-o", "./main.clu.o"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    insta::assert_snapshot!(String::from_utf8(result.stderr).unwrap(), @"error: output must not overwrite an object file");
+    assert_eq!(fs::read_to_string(object).unwrap(), "existing object");
+}
+
+#[test]
+fn additional_libraries_precede_runtime_and_driver_arguments() {
+    use cluck::link::LinkOptions;
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["main.o", "extra.a", "libcluck.a", "libgc.a"] {
+        fs::write(dir.path().join(name), "").unwrap();
+    }
+    let options = LinkOptions {
+        runtime_dir: Some(dir.path().into()),
+        gc_library: None,
+        driver: "c++".into(),
+        driver_arg: vec!["-lafter".into()],
+        libraries: vec![dir.path().join("extra.a")],
+        output: dir.path().join("demo"),
+        verbose: false,
+    };
+    let command = options.command(&[dir.path().join("main.o")]).unwrap();
+    let args: Vec<_> = command.get_args().collect();
+    for (arg, name) in args
+        .iter()
+        .zip(["main.o", "extra.a", "libcluck.a", "libgc.a"])
+    {
+        assert_eq!(*arg, dir.path().join(name));
+    }
+    assert_eq!(args[args.len() - 3], "-lafter");
 }

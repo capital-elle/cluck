@@ -90,6 +90,21 @@ fn build(files: Vec<PathBuf>, emit_assembly: bool, options: LinkOptions) -> Resu
     {
         return Err("output must not overwrite a source file".into());
     }
+    for outputs in files
+        .iter()
+        .filter_map(|path| driver::planned_outputs(path, emit_assembly))
+    {
+        if cluck::link::same_file(&outputs.object, &options.output) {
+            return Err("output must not overwrite an object file".into());
+        }
+        if outputs
+            .assembly
+            .as_ref()
+            .is_some_and(|path| cluck::link::same_file(path, &options.output))
+        {
+            return Err("output must not overwrite an assembly file".into());
+        }
+    }
     let compile = Cli {
         files,
         emit_assembly,
