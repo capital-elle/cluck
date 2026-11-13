@@ -1,0 +1,25 @@
+start_up = proc()
+  i: int := 0
+  while true do
+    i := i + 1
+    if i < 5 then
+      continue
+    end
+    if i > 10 then
+      break
+    end
+  end
+
+  % keywords are case-insensitive
+  while i > 0 do
+    i := i - 1
+    CONTINUE
+    Break
+  end
+
+  % keywords embedded in identifiers stay identifiers
+  breaker: int := 0
+  continued: bool := false
+  break_it: int := 1
+  continue_on: int := 2
+end start_up

@@ -33,6 +33,8 @@ pub enum TokenKind {
     ElseIf,
     While,
     Do,
+    Break,
+    Continue,
     Comma,
     Semicolon,
     Colon,
@@ -97,6 +99,8 @@ impl TokenKind {
             TokenKind::ElseIf => "elseif",
             TokenKind::While => "while",
             TokenKind::Do => "do",
+            TokenKind::Break => "break",
+            TokenKind::Continue => "continue",
             TokenKind::Comma => ",",
             TokenKind::Semicolon => ";",
             TokenKind::Colon => ":",
@@ -233,6 +237,10 @@ pub enum Token {
     While,
     #[regex("(?i)do")]
     Do,
+    #[regex("(?i)break")]
+    Break,
+    #[regex("(?i)continue")]
+    Continue,
 
     #[token(",")]
     Comma,
@@ -385,6 +393,8 @@ impl Token {
             Token::ElseIf => TokenKind::ElseIf,
             Token::While => TokenKind::While,
             Token::Do => TokenKind::Do,
+            Token::Break => TokenKind::Break,
+            Token::Continue => TokenKind::Continue,
             Token::Comma => TokenKind::Comma,
             Token::Semicolon => TokenKind::Semicolon,
             Token::Colon => TokenKind::Colon,
