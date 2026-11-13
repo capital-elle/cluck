@@ -298,6 +298,9 @@ impl<'lib> Analyzer<'lib> {
                     body,
                 })
             }
+            ast::Statement::Break | ast::Statement::Continue => {
+                Err(SemanticError::Unsupported("break and continue".to_owned()))
+            }
             ast::Statement::Decl { vars, typ } => {
                 let my_type = self.process_typespec(typ)?;
                 for v in vars {

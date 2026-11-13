@@ -79,6 +79,16 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.skip_semi();
             Ok(Some(ast::Statement::While { condition, body }))
         }
+        Token::Break => {
+            ts.advance();
+            ts.skip_semi();
+            Ok(Some(ast::Statement::Break))
+        }
+        Token::Continue => {
+            ts.advance();
+            ts.skip_semi();
+            Ok(Some(ast::Statement::Continue))
+        }
         _ => Ok(None),
     }
 }

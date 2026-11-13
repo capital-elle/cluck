@@ -1,0 +1,162 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/nested_break_continue.clu
+---
+src: |
+  start_up = proc()
+    i: int := 0
+    while i < 10 do
+      j: int := 0
+      while true do
+        j := j + 1
+        if j > i then
+          break
+        end
+        continue;
+      end
+      i := i + 1
+      if i = 5 then
+        break
+      end
+    end
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      0,
+                                  ),
+                              ),
+                          },
+                          While {
+                              condition: BinaryExp {
+                                  op: LessThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          10,
+                                      ),
+                                  ),
+                              },
+                              body: Body {
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "j",
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  0,
+                                              ),
+                                          ),
+                                      },
+                                      While {
+                                          condition: Primary(
+                                              BoolLiteral(
+                                                  true,
+                                              ),
+                                          ),
+                                          body: Body {
+                                              statements: [
+                                                  Assign {
+                                                      name: "j",
+                                                      exp: BinaryExp {
+                                                          op: Add,
+                                                          left: Primary(
+                                                              Identifier(
+                                                                  "j",
+                                                              ),
+                                                          ),
+                                                          right: Primary(
+                                                              IntLiteral(
+                                                                  1,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  },
+                                                  If {
+                                                      condition: BinaryExp {
+                                                          op: GreaterThan,
+                                                          left: Primary(
+                                                              Identifier(
+                                                                  "j",
+                                                              ),
+                                                          ),
+                                                          right: Primary(
+                                                              Identifier(
+                                                                  "i",
+                                                              ),
+                                                          ),
+                                                      },
+                                                      then: Body {
+                                                          statements: [
+                                                              Break,
+                                                          ],
+                                                      },
+                                                      else_: None,
+                                                  },
+                                                  Continue,
+                                              ],
+                                          },
+                                      },
+                                      Assign {
+                                          name: "i",
+                                          exp: BinaryExp {
+                                              op: Add,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "i",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                      If {
+                                          condition: BinaryExp {
+                                              op: Equals,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "i",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  IntLiteral(
+                                                      5,
+                                                  ),
+                                              ),
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Break,
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }
