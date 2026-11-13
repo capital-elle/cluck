@@ -110,8 +110,16 @@ target_include_directories(clu_abi_headers SYSTEM INTERFACE "${CLU_ABI_INCLUDE_D
 
 add_library(cluck
     src/array.cpp
+    $<TARGET_OBJECTS:gc>
 )
-target_link_libraries(cluck PUBLIC gc clu::abi)
+# Static-library dependencies are normally separate archives. Include GC's
+# objects directly so callers linking libcluck.a do not also need libgc.a.
+# Retain GC's headers and platform link requirements without linking gc again.
+target_include_directories(cluck PRIVATE $<TARGET_PROPERTY:gc,INTERFACE_INCLUDE_DIRECTORIES>)
+target_link_libraries(cluck PUBLIC clu::abi
+    PRIVATE $<TARGET_GENEX_EVAL:gc,$<TARGET_PROPERTY:gc,INTERFACE_LINK_LIBRARIES>>)
+# Also support a shared cluck build with the same embedded collector.
+set_target_properties(gc PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 enable_testing()
 add_executable(array_tests src/array_test.cpp)
@@ -119,6 +127,17 @@ target_link_libraries(array_tests GTest::gtest_main cluck)
 
 include(GoogleTest)
 gtest_discover_tests(array_tests)
+
+# Link by archive path rather than target to exercise a non-CMake consumer.
+get_target_property(cluck_type cluck TYPE)
+if(cluck_type STREQUAL "STATIC_LIBRARY")
+  add_executable(standalone_link_test tests/standalone_link.cpp)
+  target_include_directories(standalone_link_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(standalone_link_test PRIVATE "$<TARGET_FILE:cluck>"
+      $<TARGET_GENEX_EVAL:gc,$<TARGET_PROPERTY:gc,INTERFACE_LINK_LIBRARIES>>)
+  add_dependencies(standalone_link_test cluck)
+  add_test(NAME standalone_link COMMAND standalone_link_test)
+endif()
 
 add_test(NAME array_runtime_symbols
   COMMAND ${CMAKE_COMMAND} "-DNM=${CMAKE_NM}" "-DLIBRARY=$<TARGET_FILE:cluck>"

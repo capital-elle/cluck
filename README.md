@@ -14,3 +14,14 @@ cmake -S . -B build
 cmake --build build
 ctest --test-dir build
 ```
+
+The default static build embeds the Boehm GC object files in `libcluck.a`.
+Consumers do not need to install or link a separate `libgc`. For example,
+on Linux a C++ consumer can link with:
+
+```sh
+c++ main.o build/libcluck.a -pthread -ldl -o main
+```
+
+Normal platform libraries and the C++ runtime are still required. CMake
+consumers linking the `cluck` target inherit its platform link requirements.
