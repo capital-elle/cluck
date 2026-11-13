@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
+use inkwell::basic_block::BasicBlock;
 use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;
@@ -91,12 +92,23 @@ struct Symbol<'ctx> {
     typ: sem_tree::TypeSpec,
 }
 
+/// The blocks that `break` and `continue` branch to inside one enclosing loop.
+#[derive(Debug, Clone, Copy)]
+pub struct LoopTargets<'ctx> {
+    /// Where `continue` goes: the block that re-evaluates the loop condition.
+    pub continue_block: BasicBlock<'ctx>,
+    /// Where `break` goes: the first block after the loop.
+    pub break_block: BasicBlock<'ctx>,
+}
+
 #[derive(Debug)]
 pub struct CodeGenContext<'ctx> {
     pub context: &'ctx Context,
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
     scopes: RefCell<Vec<HashMap<String, Symbol<'ctx>>>>,
+    /// The loops enclosing the code being emitted, innermost last.
+    loops: RefCell<Vec<LoopTargets<'ctx>>>,
 
     ctr: Cell<usize>,
 }
@@ -111,6 +123,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             builder,
             module,
             scopes: RefCell::new(vec![HashMap::new()]),
+            loops: RefCell::new(vec![]),
             ctr: Cell::new(0),
         }
     }
@@ -168,6 +181,21 @@ impl<'ctx> CodeGenContext<'ctx> {
     /// Pop the most recent variable scope from the scope stack.
     pub fn pop_scope(&self) {
         self.scopes.borrow_mut().pop();
+    }
+
+    /// Enter a loop whose body may `break` or `continue` to the given blocks.
+    pub fn push_loop(&self, targets: LoopTargets<'ctx>) {
+        self.loops.borrow_mut().push(targets);
+    }
+
+    /// Leave the innermost loop.
+    pub fn pop_loop(&self) {
+        self.loops.borrow_mut().pop();
+    }
+
+    /// Return the branch targets of the innermost enclosing loop, if any.
+    pub fn innermost_loop(&self) -> Option<LoopTargets<'ctx>> {
+        self.loops.borrow().last().copied()
     }
 
     /// Add a new symbol to the current scope.

@@ -1,0 +1,34 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/dead_code_after_break.clu
+---
+src: |
+  start_up = proc() returns (int)
+    i: int := 0
+    while true do
+      break
+      i := 1
+    end
+    return (i)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @start_up() {
+  entry:
+    %i = alloca i64, align 8
+    store i64 0, ptr %i, align 4
+    br label %whilecond
+
+  whilecond:                                        ; preds = %entry
+    br i1 true, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    br label %whileexit
+
+  whileexit:                                        ; preds = %whilebody, %whilecond
+    %i1 = load i64, ptr %i, align 4
+    ret i64 %i1
+  }

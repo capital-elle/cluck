@@ -1,0 +1,16 @@
+% Sum the odd numbers below 10, stopping early once the sum passes 15.
+start_up = proc() returns (int)
+  i: int := 0
+  sum: int := 0
+  while true do
+    i := i + 1
+    if i // 2 = 0 then
+      continue
+    end
+    sum := sum + i
+    if sum > 15 then
+      break
+    end
+  end
+  return (sum)
+end start_up
