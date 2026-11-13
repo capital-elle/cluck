@@ -50,6 +50,51 @@ feature one stage at a time, rather than changing the whole pipeline at once.
 - Do not create commits unless explicitly requested. When asked to commit a
   multi-stage change, keep the stage-by-stage commits described above.
 
+## Code review
+
+- Apply these checks where relevant to the diff. Separate introduced defects
+  from pre-existing issues, and do not report hypothetical concerns as findings
+  without a concrete failure scenario.
+- Trace changed behavior through its callers and downstream compiler stages.
+  Respect the intended stage of a feature; explicitly deferred implementation
+  is not itself a defect.
+- Check language semantics against `clu_docs` rather than inferring intended
+  behavior from existing code or fixtures. Flag ambiguity explicitly.
+- Review feature interactions, including new behavior inside nested
+  conditionals and loops, procedure calls, short-circuit expressions, and
+  desugared expressions. Isolated feature tests can miss composition bugs.
+- Check evaluation order and frequency. Transformations must preserve side
+  effects, evaluate operands the correct number of times, and avoid evaluating
+  skipped branches.
+- Check representation boundaries where semantic types become LLVM values:
+  signedness, integer widths, pointer conversions, argument and return types,
+  and runtime calling conventions.
+- When changing a shared helper such as `terminates()`, inspect every consumer
+  and verify that its assumptions still hold.
+- Review error paths as carefully as successful paths. For every mutation of
+  compiler state (scope and loop stacks, current procedure, symbol tables, or
+  collected invocations), identify the invariant and trace every exit,
+  including `?`, early returns, and nested failures. Check that required cleanup
+  occurs before an error propagates.
+- Check public API behavior across repeated calls and reuse after errors.
+  Inspect current callers, but do not assume their usage is the only supported
+  usage unless the API documents or enforces that restriction.
+- For control-flow changes, check nested constructs, branch target selection,
+  terminators, merge blocks, and unreachable statements. LLVM verification and
+  snapshots alone do not prove runtime behavior; use focused execution checks
+  where they can distinguish correct behavior from plausible-looking IR.
+- Test suspected defects with a minimal reproducer when practical. For state
+  cleanup issues, check both the immediate failure and a subsequent operation
+  on the same instance, including preservation of pre-existing state.
+- Challenge the tests: identify plausible incorrect implementations that would
+  still pass, and add distinguishing cases when appropriate. Include boundary
+  values, expected diagnostics, and source locations where relevant.
+- Report concrete defects with a trigger, consequence, and source location.
+  Distinguish issues reachable by current callers from latent public API bugs,
+  and explain their practical impact. Keep optional coverage suggestions
+  separate from correctness findings; passing tests do not replace inspection
+  of untested paths.
+
 ## Validation
 
 LLVM 22.1 is required by Inkwell. If builds fail while locating or linking LLVM,
