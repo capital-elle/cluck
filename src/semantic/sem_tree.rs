@@ -125,6 +125,8 @@ pub enum Statement {
         condition: TypedExpression,
         body: Body,
     },
+    Break,
+    Continue,
     Invocation {
         target: Primary,
         args: Vec<TypedExpression>,
@@ -207,9 +209,11 @@ pub enum Primary {
 
 // Implementations for the AST nodes
 impl Statement {
+    /// Returns `true` if this statement always ends its basic block, so nothing after it in the
+    /// same body runs. `break` and `continue` count: they leave the block, though not the routine.
     pub fn terminates(&self) -> bool {
         match self {
-            Statement::Return(_) => true,
+            Statement::Return(_) | Statement::Break | Statement::Continue => true,
             Statement::If { then, else_, .. } => {
                 // An if statement terminates only if both branches exist and both terminate
                 then.terminates() && else_.as_ref().is_some_and(|e| e.terminates())

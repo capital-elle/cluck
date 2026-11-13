@@ -3,7 +3,7 @@
 use super::error::CodeGenError;
 use super::inkwell_utils::EnumToBasic;
 use super::typespec::LLVMTypes;
-use super::{codegen_call, CodeGen, CodeGenContext};
+use super::{codegen_call, CodeGen, CodeGenContext, LoopTargets};
 use crate::semantic::sem_tree;
 
 use inkwell::values::{AnyValue, AnyValueEnum};
@@ -101,7 +101,12 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
 
                 context.builder.position_at_end(body_bb);
                 context.new_scope();
+                context.push_loop(LoopTargets {
+                    continue_block: cond_bb,
+                    break_block: exit_bb,
+                });
                 let body_result = body.codegen(context);
+                context.pop_loop();
                 context.pop_scope();
                 body_result?;
                 if !body.terminates() {
@@ -118,6 +123,19 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     })?;
                 }
                 context.builder.position_at_end(exit_bb);
+                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+            }
+            sem_tree::Statement::Break | sem_tree::Statement::Continue => {
+                // Semantic analysis rejects `break` and `continue` outside a loop.
+                let targets = context.innermost_loop().ok_or_else(|| {
+                    CodeGenError::BuildFailed("break or continue outside of a loop".to_owned())
+                })?;
+                let target = if matches!(self, sem_tree::Statement::Break) {
+                    targets.break_block
+                } else {
+                    targets.continue_block
+                };
+                context.builder.build_unconditional_branch(target)?;
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
             sem_tree::Statement::If {

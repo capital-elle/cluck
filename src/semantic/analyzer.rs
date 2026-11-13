@@ -19,6 +19,9 @@ pub struct Analyzer<'lib> {
     cur_module: Option<&'lib Abstraction>,
     scope_list: Vec<HashMap<String, super::sem_tree::TypeSpec>>,
     invocations: BTreeSet<String>,
+    /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
+    /// one.
+    loop_depth: usize,
 }
 
 impl<'lib> Analyzer<'lib> {
@@ -30,6 +33,7 @@ impl<'lib> Analyzer<'lib> {
             cur_module: None,
             scope_list: vec![HashMap::new()],
             invocations: BTreeSet::new(),
+            loop_depth: 0,
         }
     }
 
@@ -41,6 +45,17 @@ impl<'lib> Analyzer<'lib> {
     /// End the current scope and return the the previous one.
     pub fn pop_scope(&mut self) {
         self.scope_list.pop();
+    }
+
+    /// Run analysis in a nested scope, removing it even when analysis fails.
+    fn with_scope<T>(
+        &mut self,
+        analyze: impl FnOnce(&mut Self) -> Result<T, SemanticError>,
+    ) -> Result<T, SemanticError> {
+        self.new_scope();
+        let result = analyze(self);
+        self.pop_scope();
+        result
     }
 
     /// Get a mutable reference to the current scope.
@@ -155,7 +170,13 @@ impl<'lib> Analyzer<'lib> {
         Ok(protos)
     }
     fn process_procedure(&mut self, ast: &ast::Procedure) -> Result<Procedure, SemanticError> {
-        self.new_scope();
+        self.with_scope(|analyzer| analyzer.process_procedure_inner(ast))
+    }
+
+    fn process_procedure_inner(
+        &mut self,
+        ast: &ast::Procedure,
+    ) -> Result<Procedure, SemanticError> {
         let mut args = vec![];
         for a in &ast.arg_list {
             args.push(self.process_declaration(a)?);
@@ -177,7 +198,6 @@ impl<'lib> Analyzer<'lib> {
             returns: rets,
             body: self.process_routine_body(&ast.body)?,
         };
-        self.pop_scope();
         Ok(proc)
     }
 
@@ -185,16 +205,17 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         ast: &ast::RoutineBody,
     ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
-        let mut statements = vec![];
-        self.new_scope();
-        for s in &ast.statements {
-            statements.push(
-                self.process_statement(&s.node)
-                    .map_err(|error| error.at(s.span))?,
-            );
-        }
-        self.pop_scope();
-        Ok(super::sem_tree::RoutineBody { statements })
+        self.with_scope(|analyzer| {
+            let mut statements = vec![];
+            for s in &ast.statements {
+                statements.push(
+                    analyzer
+                        .process_statement(&s.node)
+                        .map_err(|error| error.at(s.span))?,
+                );
+            }
+            Ok(super::sem_tree::RoutineBody { statements })
+        })
     }
 
     fn process_statement(
@@ -265,13 +286,10 @@ impl<'lib> Analyzer<'lib> {
                     ));
                 }
 
-                self.new_scope();
-                let then_body = self.process_body(then)?;
-                self.pop_scope();
-
-                self.new_scope();
-                let else_body = else_.as_ref().map(|b| self.process_body(b)).transpose()?;
-                self.pop_scope();
+                let then_body = self.with_scope(|analyzer| analyzer.process_body(then))?;
+                let else_body = self.with_scope(|analyzer| {
+                    else_.as_ref().map(|b| analyzer.process_body(b)).transpose()
+                })?;
 
                 Ok(Statement::If {
                     condition: cond,
@@ -289,18 +307,20 @@ impl<'lib> Analyzer<'lib> {
                     ));
                 }
 
-                self.new_scope();
-                let body = self.process_body(body)?;
-                self.pop_scope();
+                self.loop_depth += 1;
+                let body = self.with_scope(|analyzer| analyzer.process_body(body));
+                self.loop_depth -= 1;
+                let body = body?;
 
                 Ok(Statement::While {
                     condition: cond,
                     body,
                 })
             }
-            ast::Statement::Break | ast::Statement::Continue => {
-                Err(SemanticError::Unsupported("break and continue".to_owned()))
-            }
+            ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
+            ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
+            ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
+            ast::Statement::Continue => Err(SemanticError::OutsideLoop("continue".to_owned())),
             ast::Statement::Decl { vars, typ } => {
                 let my_type = self.process_typespec(typ)?;
                 for v in vars {
@@ -569,9 +589,52 @@ impl<'lib> Analyzer<'lib> {
 
 #[cfg(test)]
 mod tests {
-    use crate::semantic::{library::Library, sem_tree::TypeSpec};
+    use crate::semantic::{error::SemanticError, library::Library, sem_tree::TypeSpec};
+    use crate::testing::utils::parse_str;
 
     use super::Analyzer;
+
+    #[test]
+    fn failed_analysis_restores_loop_depth_and_scopes() {
+        for body in [
+            "while true do while true do missing := 1 end end",
+            "while true do if true then missing := 1 end end",
+            "while true do if false then else missing := 1 end end",
+            "missing := 1",
+        ] {
+            let failed = parse_str(&format!(
+                "start_up = proc(arg: int) local: int := 0 {body} end start_up"
+            ));
+            let valid = parse_str("start_up = proc(arg: int) local: int := 0 end start_up");
+            let mut lib = Library::new();
+            lib.process_module("test", &failed).unwrap();
+            let mut analyzer = Analyzer::new("test", &lib);
+            analyzer.add_to_current_scope("existing".to_owned(), TypeSpec::Bool);
+
+            assert_eq!(
+                analyzer.analyze(&failed).unwrap_err(),
+                SemanticError::UndefinedSymbol("missing".to_owned())
+            );
+            assert_eq!(analyzer.loop_depth, 0);
+            assert_eq!(analyzer.scope_list.len(), 1);
+            assert!(!analyzer.in_scope("arg"));
+            assert!(!analyzer.in_scope("local"));
+            assert_eq!(analyzer.get_type("existing"), Some(&TypeSpec::Bool));
+
+            for keyword in ["break", "continue"] {
+                let outside =
+                    parse_str(&format!("start_up = proc(arg: int) {keyword} end start_up"));
+                assert_eq!(
+                    analyzer.analyze(&outside).unwrap_err(),
+                    SemanticError::OutsideLoop(keyword.to_owned())
+                );
+                assert_eq!(analyzer.scope_list.len(), 1);
+            }
+            analyzer.analyze(&valid).unwrap();
+            analyzer.analyze(&valid).unwrap();
+            assert_eq!(analyzer.scope_list.len(), 1);
+        }
+    }
 
     #[test]
     fn test_scoping() {

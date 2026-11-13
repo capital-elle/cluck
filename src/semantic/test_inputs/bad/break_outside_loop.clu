@@ -1,0 +1,6 @@
+start_up = proc()
+  i: int := 0
+  if i = 0 then
+    break
+  end
+end start_up

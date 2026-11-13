@@ -15,6 +15,8 @@ pub enum SemanticError {
     /// Syntax that parses fine but isn't handled by semantic analysis yet (e.g. invoking a
     /// non-identifier target).
     Unsupported(String),
+    /// A `break` or `continue` that is not inside a loop.
+    OutsideLoop(String),
     InvalidState,
 }
 
@@ -28,6 +30,7 @@ impl fmt::Display for SemanticError {
                 write!(f, "type mismatch: expected {want}, got {got}")
             }
             SemanticError::Unsupported(what) => write!(f, "unsupported: {what}"),
+            SemanticError::OutsideLoop(stmt) => write!(f, "'{stmt}' outside of a loop"),
             SemanticError::InvalidState => write!(f, "invalid compiler state"),
         }
     }

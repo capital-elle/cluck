@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/continue_outside_loop.clu
+---
+src: |
+  start_up = proc()
+    continue
+  end start_up
+err: |-
+  OutsideLoop(
+      "continue",
+  )
