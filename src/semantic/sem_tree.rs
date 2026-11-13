@@ -125,6 +125,8 @@ pub enum Statement {
         condition: TypedExpression,
         body: Body,
     },
+    Break,
+    Continue,
     Invocation {
         target: Primary,
         args: Vec<TypedExpression>,

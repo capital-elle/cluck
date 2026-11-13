@@ -1,0 +1,133 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/break_continue.clu
+---
+src: |
+  start_up = proc()
+    i: int := 0
+    while true do
+      i := i + 1
+      if i < 5 then
+        continue
+      end
+      break
+    end
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              },
+                          },
+                          While {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BoolLiteral(
+                                          true,
+                                      ),
+                                  ),
+                              },
+                              body: Body {
+                                  statements: [
+                                      Assign {
+                                          name: "i",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: BinaryExp {
+                                                  op: Add,
+                                                  left: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                      },
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: BinaryExp {
+                                                  op: LessThan,
+                                                  left: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              5,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Continue,
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                      Break,
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

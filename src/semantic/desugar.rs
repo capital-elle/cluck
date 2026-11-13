@@ -162,7 +162,7 @@ impl Desugar {
                     .map(|arg| self.desugar_expression(arg))
                     .collect(),
             },
-            Statement::Decl { .. } => statement,
+            Statement::Decl { .. } | Statement::Break | Statement::Continue => statement,
         }
     }
 

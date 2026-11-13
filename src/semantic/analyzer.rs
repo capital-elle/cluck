@@ -19,6 +19,9 @@ pub struct Analyzer<'lib> {
     cur_module: Option<&'lib Abstraction>,
     scope_list: Vec<HashMap<String, super::sem_tree::TypeSpec>>,
     invocations: BTreeSet<String>,
+    /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
+    /// one.
+    loop_depth: usize,
 }
 
 impl<'lib> Analyzer<'lib> {
@@ -30,6 +33,7 @@ impl<'lib> Analyzer<'lib> {
             cur_module: None,
             scope_list: vec![HashMap::new()],
             invocations: BTreeSet::new(),
+            loop_depth: 0,
         }
     }
 
@@ -290,7 +294,9 @@ impl<'lib> Analyzer<'lib> {
                 }
 
                 self.new_scope();
+                self.loop_depth += 1;
                 let body = self.process_body(body)?;
+                self.loop_depth -= 1;
                 self.pop_scope();
 
                 Ok(Statement::While {
@@ -298,9 +304,10 @@ impl<'lib> Analyzer<'lib> {
                     body,
                 })
             }
-            ast::Statement::Break | ast::Statement::Continue => {
-                Err(SemanticError::Unsupported("break and continue".to_owned()))
-            }
+            ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
+            ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
+            ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
+            ast::Statement::Continue => Err(SemanticError::OutsideLoop("continue".to_owned())),
             ast::Statement::Decl { vars, typ } => {
                 let my_type = self.process_typespec(typ)?;
                 for v in vars {

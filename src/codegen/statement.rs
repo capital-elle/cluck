@@ -120,6 +120,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 context.builder.position_at_end(exit_bb);
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
+            sem_tree::Statement::Break | sem_tree::Statement::Continue => {
+                Err(CodeGenError::Unimplemented)
+            }
             sem_tree::Statement::If {
                 condition,
                 then,

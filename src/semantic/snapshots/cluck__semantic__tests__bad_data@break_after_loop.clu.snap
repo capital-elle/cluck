@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/break_after_loop.clu
+---
+src: |
+  start_up = proc()
+    i: int := 0
+    while i < 10 do
+      i := i + 1
+    end
+    break
+  end start_up
+err: |-
+  OutsideLoop(
+      "break",
+  )
