@@ -1,0 +1,5 @@
+start_up = proc()
+  while true do
+    break 5
+  end
+end start_up

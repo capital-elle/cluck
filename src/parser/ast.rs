@@ -121,6 +121,8 @@ pub enum Statement {
         condition: SpannedExpression,
         body: Body,
     },
+    Break,
+    Continue,
     Assign {
         name: String,
         exp: SpannedExpression,
