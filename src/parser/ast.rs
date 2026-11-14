@@ -123,6 +123,8 @@ pub enum Statement {
     },
     Break,
     Continue,
+    /// `begin <body> end`: groups statements in a new scope.
+    Block(Body),
     Assign {
         name: String,
         exp: SpannedExpression,

@@ -321,6 +321,9 @@ impl<'lib> Analyzer<'lib> {
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
             ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
             ast::Statement::Continue => Err(SemanticError::OutsideLoop("continue".to_owned())),
+            ast::Statement::Block(_) => Err(SemanticError::Unsupported(
+                "begin ... end blocks".to_owned(),
+            )),
             ast::Statement::Decl { vars, typ } => {
                 let my_type = self.process_typespec(typ)?;
                 for v in vars {
