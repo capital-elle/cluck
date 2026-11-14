@@ -7,12 +7,9 @@ use std::process::Command;
 
 #[derive(Args, Debug)]
 pub struct LinkOptions {
-    /// Directory containing libcluck.a (or set CLUCK_RUNTIME_DIR).
+    /// Directory containing libcluck.a (or set CLUCK_RUNTIME_DIR); otherwise search installed libraries.
     #[arg(long)]
     pub runtime_dir: Option<PathBuf>,
-    /// Explicit garbage collector library path (otherwise use local libgc.a or -lgc).
-    #[arg(long)]
-    pub gc_library: Option<PathBuf>,
     /// Host C++ compiler driver used for linking.
     #[arg(long, default_value = "c++")]
     pub driver: OsString,
@@ -35,24 +32,15 @@ impl LinkOptions {
         if objects.is_empty() {
             return Err("no object files to link".into());
         }
-        let runtime_dir = self.runtime_dir()?;
-        let runtime = runtime_dir.join("libcluck.a");
-        let gc = self.gc_library.clone().or_else(|| {
-            let installed = runtime_dir.join("libgc.a");
-            installed.is_file().then_some(installed)
-        });
-        for path in objects
-            .iter()
-            .chain(&self.libraries)
-            .chain([&runtime])
-            .chain(gc.iter())
-        {
+        let runtime_dir = self.runtime_dir();
+        let runtime = runtime_dir.as_ref().map(|dir| dir.join("libcluck.a"));
+        for path in objects.iter().chain(&self.libraries).chain(runtime.iter()) {
             if !path.is_file() {
-                if path == &runtime {
+                if Some(path) == runtime.as_ref() {
                     return Err(format!(
                         "runtime library not found in runtime directory '{}': \
                          expected libcluck.a (set --runtime-dir or CLUCK_RUNTIME_DIR)",
-                        runtime_dir.display()
+                        runtime_dir.as_ref().unwrap().display()
                     ));
                 }
                 return Err(format!("link input does not exist: {}", path.display()));
@@ -62,11 +50,11 @@ impl LinkOptions {
             }
         }
         let mut command = Command::new(&self.driver);
-        command.args(objects).args(&self.libraries).arg(runtime);
-        if let Some(gc) = gc {
-            command.arg(gc);
+        command.args(objects).args(&self.libraries);
+        if let Some(runtime) = runtime {
+            command.arg(runtime);
         } else {
-            command.arg("-lgc");
+            command.arg("-lcluck");
         }
         #[cfg(target_os = "linux")]
         command.arg("-ldl");
@@ -79,7 +67,7 @@ impl LinkOptions {
 
     /// Resolve the runtime directory from `--runtime-dir`, then `CLUCK_RUNTIME_DIR`,
     /// ignoring empty values so they never silently mean the current directory.
-    fn runtime_dir(&self) -> Result<PathBuf, String> {
+    fn runtime_dir(&self) -> Option<PathBuf> {
         self.runtime_dir
             .clone()
             .filter(|path| !path.as_os_str().is_empty())
@@ -87,11 +75,6 @@ impl LinkOptions {
                 std::env::var_os("CLUCK_RUNTIME_DIR")
                     .filter(|value| !value.is_empty())
                     .map(PathBuf::from)
-            })
-            .ok_or_else(|| {
-                "specify --runtime-dir or set CLUCK_RUNTIME_DIR \
-                 to the directory containing libcluck.a"
-                    .into()
             })
     }
 
