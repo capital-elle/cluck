@@ -1,0 +1,6 @@
+start_up = proc() returns (int)
+    low: char := '\200'
+    high: char := '\377'
+    accented: string := "\303\251"
+    return (0)
+end start_up
