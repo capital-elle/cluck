@@ -18,6 +18,8 @@ src: |
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
 
   declare ptr @CLU_RT_array_create(i64, i64)
 
@@ -34,8 +36,8 @@ ir: |
   define ptr @with_low_bound(i64 %low) {
   entry:
     %low1 = alloca i64, align 8
-    store i64 %low, ptr %low1, align 4
-    %low2 = load i64, ptr %low1, align 4
+    store i64 %low, ptr %low1, align 8
+    %low2 = load i64, ptr %low1, align 8
     %add = add i64 %low2, 1
     %call = call ptr @CLU_RT_array_create(i64 %add, i64 8)
     %call3 = call ptr @CLU_RT_array_addh(ptr %call, i64 10)

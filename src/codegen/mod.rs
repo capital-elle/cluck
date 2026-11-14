@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use inkwell::basic_block::BasicBlock;
 use inkwell::builder::Builder;
 use inkwell::context::Context;
+use inkwell::data_layout::DataLayout;
 use inkwell::module::Module;
+use inkwell::targets::{TargetMachine, TargetTriple};
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{
     AnyValue, AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, FunctionValue,
@@ -114,10 +116,26 @@ pub struct CodeGenContext<'ctx> {
 }
 
 impl<'ctx> CodeGenContext<'ctx> {
-    /// Create a new code generation context for a named module.
-    pub fn new(context: &'ctx Context, mod_name: &str) -> Self {
+    /// Create a code generation context for a named module that will be compiled for `target`.
+    pub fn new(context: &'ctx Context, mod_name: &str, target: &TargetMachine) -> Self {
+        let layout = target.get_target_data().get_data_layout();
+        Self::with_layout(context, mod_name, &target.get_triple(), &layout)
+    }
+
+    /// Create a code generation context for a named module with an explicit triple and data
+    /// layout.
+    pub fn with_layout(
+        context: &'ctx Context,
+        mod_name: &str,
+        triple: &TargetTriple,
+        layout: &DataLayout,
+    ) -> Self {
         let builder = context.create_builder();
         let module = context.create_module(mod_name);
+        // The IR builder takes type sizes and alignments from the module's data layout, so it
+        // must match the target before any code is generated.
+        module.set_triple(triple);
+        module.set_data_layout(layout);
         Self {
             context,
             builder,
@@ -300,6 +318,7 @@ mod tests {
     use crate::semantic::library::Library;
     use crate::testing::utils::{
         analyze_str, analyze_with_library, read_sibling_fixture, register_str,
+        snapshot_codegen_context,
     };
     use crate::{assert_pretty_snapshot, codegen};
 
@@ -319,9 +338,6 @@ mod tests {
 
     #[test]
     fn boolean_not_executes() {
-        use inkwell::targets::{InitializationConfig, Target};
-
-        Target::initialize_native(&InitializationConfig::default()).unwrap();
         let fixture = read_sibling_fixture(file!(), "test_inputs/good/boolean_not.clu");
         let src = format!(
             "{fixture}\ncheck = proc() returns (int)
@@ -344,7 +360,8 @@ mod tests {
         );
         let (module, _) = analyze_str(&src);
         let llvm_ctx = inkwell::context::Context::create();
-        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
+        let target = crate::back_end::setup_target();
+        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module", &target);
         module.unwrap().codegen(&codegen_ctx).unwrap();
         codegen_ctx.module.verify().unwrap();
         let engine = codegen_ctx
@@ -362,12 +379,43 @@ mod tests {
     }
 
     #[test]
+    fn module_uses_the_target_triple_and_data_layout() {
+        let llvm_ctx = inkwell::context::Context::create();
+        let target = crate::back_end::setup_target();
+        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module", &target);
+        assert_eq!(codegen_ctx.module.get_triple(), target.get_triple());
+        assert_eq!(
+            codegen_ctx.module.get_data_layout().as_str(),
+            target.get_target_data().get_data_layout().as_str()
+        );
+    }
+
+    #[test]
+    fn snapshot_context_uses_x86_64_alignment() {
+        let (module, _) = analyze_str(
+            "p = proc()
+               i: int := 0
+             end p",
+        );
+        let llvm_ctx = inkwell::context::Context::create();
+        let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+        module.unwrap().codegen(&codegen_ctx).unwrap();
+        let ir = codegen_ctx.get_ir();
+        assert!(
+            ir.contains("target triple = \"x86_64-unknown-linux-gnu\""),
+            "{ir}"
+        );
+        // LLVM's default layout gives i64 an ABI alignment of 4, which a store would use.
+        assert!(ir.contains("store i64 0, ptr %i, align 8"), "{ir}");
+    }
+
+    #[test]
     fn test_codegen() {
         insta::glob!("test_inputs/good/*.clu", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let (module, _) = analyze_str(&src_txt);
             let llvm_ctx = inkwell::context::Context::create();
-            let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
+            let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
             module.unwrap().codegen(&codegen_ctx).unwrap();
             let r = TestData {
                 src: src_txt.to_owned(),
@@ -394,7 +442,7 @@ mod tests {
             }
 
             let llvm_ctx = inkwell::context::Context::create();
-            let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
+            let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
             let res = module.unwrap().codegen(&codegen_ctx);
             let r = TestError {
                 src: src_txt.to_owned(),
@@ -414,7 +462,7 @@ mod tests {
         let module = analyze_with_library(&src_txt, "start_up_1.clu", &mut lib);
 
         let llvm_ctx = inkwell::context::Context::create();
-        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
+        let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
         module.unwrap().codegen(&codegen_ctx).unwrap();
         let r = TestData {
             src: src_txt.to_owned(),

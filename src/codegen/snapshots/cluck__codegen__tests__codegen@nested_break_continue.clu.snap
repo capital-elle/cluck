@@ -27,37 +27,39 @@ src: |
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
 
   define i64 @start_up() {
   entry:
     %count = alloca i64, align 8
-    store i64 0, ptr %count, align 4
+    store i64 0, ptr %count, align 8
     %i = alloca i64, align 8
-    store i64 0, ptr %i, align 4
+    store i64 0, ptr %i, align 8
     %j = alloca i64, align 8
     br label %whilecond
 
   whilecond:                                        ; preds = %whileexit6, %entry
-    %i1 = load i64, ptr %i, align 4
+    %i1 = load i64, ptr %i, align 8
     %less_than = icmp slt i64 %i1, 5
     %whilecond2 = icmp ne i1 %less_than, false
     br i1 %whilecond2, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond
-    %i3 = load i64, ptr %i, align 4
+    %i3 = load i64, ptr %i, align 8
     %add = add i64 %i3, 1
-    store i64 %add, ptr %i, align 4
-    store i64 0, ptr %j, align 4
+    store i64 %add, ptr %i, align 8
+    store i64 0, ptr %j, align 8
     br label %whilecond4
 
   whilecond4:                                       ; preds = %ifcont15, %then, %whilebody
     br i1 true, label %whilebody5, label %whileexit6
 
   whilebody5:                                       ; preds = %whilecond4
-    %j7 = load i64, ptr %j, align 4
+    %j7 = load i64, ptr %j, align 8
     %add8 = add i64 %j7, 1
-    store i64 %add8, ptr %j, align 4
-    %j9 = load i64, ptr %j, align 4
+    store i64 %add8, ptr %j, align 8
+    %j9 = load i64, ptr %j, align 8
     %equals = icmp eq i64 %j9, 2
     %ifcond = icmp ne i1 %equals, false
     br i1 %ifcond, label %then, label %else
@@ -69,8 +71,8 @@ ir: |
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    %j10 = load i64, ptr %j, align 4
-    %i11 = load i64, ptr %i, align 4
+    %j10 = load i64, ptr %j, align 8
+    %i11 = load i64, ptr %i, align 8
     %greater_than = icmp sgt i64 %j10, %i11
     %ifcond12 = icmp ne i1 %greater_than, false
     br i1 %ifcond12, label %then13, label %else14
@@ -82,15 +84,15 @@ ir: |
     br label %ifcont15
 
   ifcont15:                                         ; preds = %else14
-    %count16 = load i64, ptr %count, align 4
+    %count16 = load i64, ptr %count, align 8
     %add17 = add i64 %count16, 1
-    store i64 %add17, ptr %count, align 4
+    store i64 %add17, ptr %count, align 8
     br label %whilecond4
 
   whileexit6:                                       ; preds = %then13, %whilecond4
     br label %whilecond
 
   whileexit:                                        ; preds = %whilecond
-    %count18 = load i64, ptr %count, align 4
+    %count18 = load i64, ptr %count, align 8
     ret i64 %count18
   }

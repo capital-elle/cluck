@@ -209,10 +209,11 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Body {
 #[cfg(test)]
 mod tests {
     use super::super::error::CodeGenError;
-    use super::super::{CodeGen, CodeGenContext};
+    use super::super::CodeGen;
     use crate::semantic::sem_tree::{
         Body, Expression, Primary, Statement, TypeSpec, TypedExpression,
     };
+    use crate::testing::utils::snapshot_codegen_context;
 
     fn block(statements: Vec<Statement>) -> Statement {
         Statement::Block(Body { statements })
@@ -228,7 +229,7 @@ mod tests {
     #[test]
     fn failed_block_restores_scopes_for_later_statements() {
         let llvm = inkwell::context::Context::create();
-        let context = CodeGenContext::new(&llvm, "test");
+        let context = snapshot_codegen_context(&llvm, "test");
         let function = context
             .module
             .add_function("f", llvm.i64_type().fn_type(&[], false), None);

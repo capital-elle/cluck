@@ -17,27 +17,29 @@ src: |
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
 
   define i64 @start_up() {
   entry:
     %i = alloca i64, align 8
-    store i64 0, ptr %i, align 4
+    store i64 0, ptr %i, align 8
     br label %whilecond
 
   whilecond:                                        ; preds = %ifcont, %entry
     br i1 true, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond
-    %i1 = load i64, ptr %i, align 4
+    %i1 = load i64, ptr %i, align 8
     %add = add i64 %i1, 1
-    store i64 %add, ptr %i, align 4
-    %i2 = load i64, ptr %i, align 4
+    store i64 %add, ptr %i, align 8
+    %i2 = load i64, ptr %i, align 8
     %equals = icmp eq i64 %i2, 5
     %ifcond = icmp ne i1 %equals, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %whilebody
-    %i3 = load i64, ptr %i, align 4
+    %i3 = load i64, ptr %i, align 8
     ret i64 %i3
 
   else:                                             ; preds = %whilebody

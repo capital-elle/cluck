@@ -7,30 +7,32 @@ src: "start_up = proc() returns (int)\n \n  one: int := 1\n  two: int := 2\n\n  
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
 
   define i64 @start_up() {
   entry:
     %one = alloca i64, align 8
-    store i64 1, ptr %one, align 4
+    store i64 1, ptr %one, align 8
     %two = alloca i64, align 8
-    store i64 2, ptr %two, align 4
+    store i64 2, ptr %two, align 8
     %lit = alloca i1, align 1
     store i1 true, ptr %lit, align 1
     %lat = alloca i1, align 1
     store i1 false, ptr %lat, align 1
     %b0 = alloca i1, align 1
-    %one1 = load i64, ptr %one, align 4
-    %two2 = load i64, ptr %two, align 4
+    %one1 = load i64, ptr %one, align 8
+    %two2 = load i64, ptr %two, align 8
     %equals = icmp eq i64 %one1, %two2
     store i1 %equals, ptr %b0, align 1
     %b1 = alloca i1, align 1
-    %one3 = load i64, ptr %one, align 4
-    %two4 = load i64, ptr %two, align 4
+    %one3 = load i64, ptr %one, align 8
+    %two4 = load i64, ptr %two, align 8
     %greater_than = icmp sgt i64 %one3, %two4
     store i1 %greater_than, ptr %b1, align 1
     %b2 = alloca i1, align 1
-    %one5 = load i64, ptr %one, align 4
-    %two6 = load i64, ptr %two, align 4
+    %one5 = load i64, ptr %one, align 8
+    %two6 = load i64, ptr %two, align 8
     %less_than = icmp slt i64 %one5, %two6
     store i1 %less_than, ptr %b2, align 1
     %b3 = alloca i1, align 1
@@ -38,13 +40,13 @@ ir: |
     %b4 = alloca i1, align 1
     store i1 false, ptr %b4, align 1
     %b5 = alloca i1, align 1
-    %one7 = load i64, ptr %one, align 4
-    %two8 = load i64, ptr %two, align 4
+    %one7 = load i64, ptr %one, align 8
+    %two8 = load i64, ptr %two, align 8
     %greater_than_eq = icmp sge i64 %one7, %two8
     store i1 %greater_than_eq, ptr %b5, align 1
     %b6 = alloca i1, align 1
-    %one9 = load i64, ptr %one, align 4
-    %two10 = load i64, ptr %two, align 4
+    %one9 = load i64, ptr %one, align 8
+    %two10 = load i64, ptr %two, align 8
     %less_than_eq = icmp sle i64 %one9, %two10
     store i1 %less_than_eq, ptr %b6, align 1
     %b7 = alloca i1, align 1
@@ -52,8 +54,8 @@ ir: |
     %b8 = alloca i1, align 1
     store i1 false, ptr %b8, align 1
     %b9 = alloca i1, align 1
-    %one11 = load i64, ptr %one, align 4
-    %two12 = load i64, ptr %two, align 4
+    %one11 = load i64, ptr %one, align 8
+    %two12 = load i64, ptr %two, align 8
     %not_equals = icmp ne i64 %one11, %two12
     store i1 %not_equals, ptr %b9, align 1
     ret i64 1

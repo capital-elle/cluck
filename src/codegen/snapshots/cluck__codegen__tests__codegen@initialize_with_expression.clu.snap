@@ -7,20 +7,22 @@ src: "start_up = proc() returns (int)\n  foo: int := 42\n  bar: int := 3 * foo\n
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
 
   define i64 @start_up() {
   entry:
     %foo = alloca i64, align 8
-    store i64 42, ptr %foo, align 4
+    store i64 42, ptr %foo, align 8
     %bar = alloca i64, align 8
-    %foo1 = load i64, ptr %foo, align 4
+    %foo1 = load i64, ptr %foo, align 8
     %mul = mul i64 3, %foo1
-    store i64 %mul, ptr %bar, align 4
+    store i64 %mul, ptr %bar, align 8
     %baz = alloca i1, align 1
-    %foo2 = load i64, ptr %foo, align 4
-    %bar3 = load i64, ptr %bar, align 4
+    %foo2 = load i64, ptr %foo, align 8
+    %bar3 = load i64, ptr %bar, align 8
     %greater_than = icmp sgt i64 %foo2, %bar3
     store i1 %greater_than, ptr %baz, align 1
-    %bar4 = load i64, ptr %bar, align 4
+    %bar4 = load i64, ptr %bar, align 8
     ret i64 %bar4
   }
