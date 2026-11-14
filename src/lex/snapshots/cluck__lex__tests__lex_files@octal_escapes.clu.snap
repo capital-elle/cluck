@@ -1,0 +1,77 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/octal_escapes.clu
+---
+src: |
+  start_up = proc() returns (int)
+    ch : char := '\000'
+    ch := '\101'
+    ch := '\177'
+    str : string := "\000\101\177"
+    str := "\0101"
+    return (0)
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Identifier(
+          "ch",
+      ),
+      Colon,
+      Char,
+      Assign,
+      CharLiteral(
+          '\0',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          'A',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '\u{7f}',
+      ),
+      Identifier(
+          "str",
+      ),
+      Colon,
+      String,
+      Assign,
+      StringLiteral(
+          "\0A\u{7f}",
+      ),
+      Identifier(
+          "str",
+      ),
+      Assign,
+      StringLiteral(
+          "\u{8}1",
+      ),
+      Return,
+      LParen,
+      IntegerLiteral(
+          0,
+      ),
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

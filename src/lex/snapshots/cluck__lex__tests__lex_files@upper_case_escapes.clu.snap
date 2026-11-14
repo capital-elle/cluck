@@ -1,0 +1,101 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/upper_case_escapes.clu
+---
+src: |
+  start_up = proc() returns (int)
+    ch : char := '\N'
+    ch := '\T'
+    ch := '\P'
+    ch := '\B'
+    ch := '\R'
+    ch := '\V'
+    str : string := "\N\T\P\B\R\V"
+    str := "a\Nb\tc"
+    return (0)
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Identifier(
+          "ch",
+      ),
+      Colon,
+      Char,
+      Assign,
+      CharLiteral(
+          '\n',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '\t',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '\u{c}',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '\u{8}',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '\r',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '\u{b}',
+      ),
+      Identifier(
+          "str",
+      ),
+      Colon,
+      String,
+      Assign,
+      StringLiteral(
+          "\n\t\u{c}\u{8}\r\u{b}",
+      ),
+      Identifier(
+          "str",
+      ),
+      Assign,
+      StringLiteral(
+          "a\nb\tc",
+      ),
+      Return,
+      LParen,
+      IntegerLiteral(
+          0,
+      ),
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]
