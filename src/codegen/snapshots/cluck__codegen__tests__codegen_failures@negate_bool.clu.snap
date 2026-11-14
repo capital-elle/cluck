@@ -1,0 +1,10 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/bad/negate_bool.clu
+---
+src: |
+  invalid = proc(value: bool) returns (bool)
+    return (-value)
+  end invalid
+error: UnsupportedType

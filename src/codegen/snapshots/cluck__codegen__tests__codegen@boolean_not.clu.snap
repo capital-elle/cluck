@@ -1,0 +1,133 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/boolean_not.clu
+---
+src: |
+  invert = proc(value: bool) returns (bool)
+    return (~value)
+  end invert
+
+  composed = proc(left: bool, right: bool) returns (bool)
+    return (~(left cand ~right))
+  end composed
+
+  literals = proc() returns (bool)
+    return (~false & ~~true)
+  end literals
+
+  nested_cand = proc(left: bool, right: bool) returns (bool)
+    return (left cand ~(right cor ~left))
+  end nested_cand
+
+  nested_cor = proc(left: bool, right: bool) returns (bool)
+    return (left cor ~(right cand ~left))
+  end nested_cor
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i1 @invert(i1 %value) {
+  entry:
+    %value1 = alloca i1, align 1
+    store i1 %value, ptr %value1, align 1
+    %value2 = load i1, ptr %value1, align 1
+    %not = xor i1 %value2, true
+    ret i1 %not
+  }
+
+  define i1 @composed(i1 %left, i1 %right) {
+  entry:
+    %left1 = alloca i1, align 1
+    store i1 %left, ptr %left1, align 1
+    %right2 = alloca i1, align 1
+    store i1 %right, ptr %right2, align 1
+    %left3 = load i1, ptr %left1, align 1
+    br i1 %left3, label %true, label %false
+
+  true:                                             ; preds = %entry
+    %right4 = load i1, ptr %right2, align 1
+    %not = xor i1 %right4, true
+    br label %merge
+
+  false:                                            ; preds = %entry
+    br label %merge
+
+  merge:                                            ; preds = %false, %true
+    %and_res = phi i1 [ %not, %true ], [ false, %false ]
+    %not5 = xor i1 %and_res, true
+    ret i1 %not5
+  }
+
+  define i1 @literals() {
+  entry:
+    ret i1 true
+  }
+
+  define i1 @nested_cand(i1 %left, i1 %right) {
+  entry:
+    %left1 = alloca i1, align 1
+    store i1 %left, ptr %left1, align 1
+    %right2 = alloca i1, align 1
+    store i1 %right, ptr %right2, align 1
+    %left3 = load i1, ptr %left1, align 1
+    br i1 %left3, label %true, label %false
+
+  true:                                             ; preds = %entry
+    %right4 = load i1, ptr %right2, align 1
+    br i1 %right4, label %true5, label %false6
+
+  false:                                            ; preds = %entry
+    br label %merge
+
+  merge:                                            ; preds = %false, %merge7
+    %and_res = phi i1 [ %not9, %merge7 ], [ false, %false ]
+    ret i1 %and_res
+
+  true5:                                            ; preds = %true
+    br label %merge7
+
+  false6:                                           ; preds = %true
+    %left8 = load i1, ptr %left1, align 1
+    %not = xor i1 %left8, true
+    br label %merge7
+
+  merge7:                                           ; preds = %false6, %true5
+    %or_res = phi i1 [ true, %true5 ], [ %not, %false6 ]
+    %not9 = xor i1 %or_res, true
+    br label %merge
+  }
+
+  define i1 @nested_cor(i1 %left, i1 %right) {
+  entry:
+    %left1 = alloca i1, align 1
+    store i1 %left, ptr %left1, align 1
+    %right2 = alloca i1, align 1
+    store i1 %right, ptr %right2, align 1
+    %left3 = load i1, ptr %left1, align 1
+    br i1 %left3, label %true, label %false
+
+  true:                                             ; preds = %entry
+    br label %merge
+
+  false:                                            ; preds = %entry
+    %right4 = load i1, ptr %right2, align 1
+    br i1 %right4, label %true5, label %false6
+
+  merge:                                            ; preds = %merge7, %true
+    %or_res = phi i1 [ true, %true ], [ %not9, %merge7 ]
+    ret i1 %or_res
+
+  true5:                                            ; preds = %false
+    %left8 = load i1, ptr %left1, align 1
+    %not = xor i1 %left8, true
+    br label %merge7
+
+  false6:                                           ; preds = %false
+    br label %merge7
+
+  merge7:                                           ; preds = %false6, %true5
+    %and_res = phi i1 [ %not, %true5 ], [ false, %false6 ]
+    %not9 = xor i1 %and_res, true
+    br label %merge
+  }

@@ -135,7 +135,9 @@ fn codegen_unary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     match exp.typ {
-        sem_tree::TypeSpec::Int => codegen_int_unary_op(exp, context, op),
+        sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool => {
+            codegen_int_unary_op(exp, context, op)
+        }
         sem_tree::TypeSpec::Real => codegen_real_unary_op(exp, context, op),
         _ => Err(CodeGenError::UnsupportedType),
     }
@@ -158,7 +160,7 @@ fn codegen_int_unary_op<'ctx>(
             }
         }
         ast::UnaryOp::Not => {
-            if exp.typ == sem_tree::TypeSpec::Int {
+            if matches!(exp.typ, sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool) {
                 let res = context.builder.build_not(exp_val, "not")?;
                 Ok(res.as_any_value_enum())
             } else {
@@ -440,10 +442,12 @@ fn codegen_bool_short_op<'ctx>(
 
     context.builder.position_at_end(true_bb);
     let mut rhs_val = None;
+    let mut rhs_bb = None;
     if op == &ast::BinaryOp::Cor {
         context.builder.build_unconditional_branch(merge_bb)?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
+        rhs_bb = context.builder.get_insert_block();
         context.builder.build_unconditional_branch(merge_bb)?;
     }
 
@@ -452,6 +456,7 @@ fn codegen_bool_short_op<'ctx>(
         context.builder.build_unconditional_branch(merge_bb)?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
+        rhs_bb = context.builder.get_insert_block();
         context.builder.build_unconditional_branch(merge_bb)?;
     }
 
@@ -461,7 +466,7 @@ fn codegen_bool_short_op<'ctx>(
             .builder
             .build_phi(context.context.bool_type(), "and_res")?;
         phi.add_incoming(&[
-            (&rhs_val.unwrap(), true_bb),
+            (&rhs_val.unwrap(), rhs_bb.unwrap()),
             (&context.context.bool_type().const_zero(), false_bb),
         ]);
         phi.as_any_value_enum()
@@ -471,7 +476,7 @@ fn codegen_bool_short_op<'ctx>(
             .build_phi(context.context.bool_type(), "or_res")?;
         phi.add_incoming(&[
             (&context.context.bool_type().const_int(1, false), true_bb),
-            (&rhs_val.unwrap(), false_bb),
+            (&rhs_val.unwrap(), rhs_bb.unwrap()),
         ]);
         phi.as_any_value_enum()
     };

@@ -316,6 +316,51 @@ mod tests {
         pub src: String,
         pub error: String,
     }
+
+    #[test]
+    fn boolean_not_executes() {
+        use inkwell::targets::{InitializationConfig, Target};
+
+        Target::initialize_native(&InitializationConfig::default()).unwrap();
+        let fixture = read_sibling_fixture(file!(), "test_inputs/good/boolean_not.clu");
+        let src = format!(
+            "{fixture}\ncheck = proc() returns (int)
+              if invert(true) then return (1) end
+              if ~invert(false) then return (2) end
+              if composed(true, false) then return (3) end
+              if ~composed(true, true) then return (4) end
+              if ~composed(false, false) then return (5) end
+              if ~literals() then return (6) end
+              if nested_cand(false, false) then return (7) end
+              if nested_cand(false, true) then return (8) end
+              if ~nested_cand(true, false) then return (9) end
+              if nested_cand(true, true) then return (10) end
+              if ~nested_cor(false, false) then return (11) end
+              if nested_cor(false, true) then return (12) end
+              if ~nested_cor(true, false) then return (13) end
+              if ~nested_cor(true, true) then return (14) end
+              return (0)
+            end check"
+        );
+        let (module, _) = analyze_str(&src);
+        let llvm_ctx = inkwell::context::Context::create();
+        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module");
+        module.unwrap().codegen(&codegen_ctx).unwrap();
+        codegen_ctx.module.verify().unwrap();
+        let engine = codegen_ctx
+            .module
+            .create_jit_execution_engine(inkwell::OptimizationLevel::None)
+            .unwrap();
+        // SAFETY: check takes no arguments and returns a CLU int (i64).
+        let result = unsafe {
+            engine
+                .get_function::<unsafe extern "C" fn() -> i64>("check")
+                .unwrap()
+                .call()
+        };
+        assert_eq!(result, 0);
+    }
+
     #[test]
     fn test_codegen() {
         insta::glob!("test_inputs/good/*.clu", |path| {
