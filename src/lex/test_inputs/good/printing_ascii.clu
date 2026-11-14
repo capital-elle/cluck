@@ -1,0 +1,13 @@
+start_up = proc() returns (int)
+  ch : char := ' '
+  ch := '~'
+  ch := '"'
+  ch := '&'
+  ch := '('
+  ch := '['
+  ch := ']'
+  str : string := "'"
+  str := " !#[]~"
+  str := " !#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+  return (0)
+end start_up

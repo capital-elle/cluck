@@ -339,13 +339,20 @@ pub enum Token {
 
     // Character and String literals
     //
-    // Each literal holds plain characters or escape sequences. A plain char
-    // cannot be `'` or `\`, and a plain string character cannot be `"` or `\`.
+    // Each literal holds plain characters or escape sequences. A plain
+    // character must be printing ASCII: space through `~` (octal 40 to 176).
+    // Tabs, newlines, other control characters, DEL, and non-ASCII characters
+    // must be written as escapes instead.
+    //
+    // A plain char also cannot be `'` or `\`, so its class is space to `&`,
+    // `(` to `[`, and `]` to `~`. A plain string character cannot be `"` or
+    // `\`, so its class is space, `!`, `#` to `[`, and `]` to `~`.
+    //
     // An escape is a backslash followed by a quote, a backslash, one of the
     // letters n t p b r v in either case, or exactly three octal digits.
-    #[regex(r#"'([^'\\\n]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})'"#, extract_char)]
+    #[regex(r#"'([ -&(-\[\]-~]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})'"#, extract_char)]
     CharLiteral(char),
-    #[regex(r#""([^"\\]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})*""#, extract_string)]
+    #[regex(r#""([ !#-\[\]-~]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})*""#, extract_string)]
     StringLiteral(String),
 
     #[regex("(?i)nil")]

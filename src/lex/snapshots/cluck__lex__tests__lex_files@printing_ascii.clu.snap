@@ -1,0 +1,117 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/printing_ascii.clu
+---
+src: |
+  start_up = proc() returns (int)
+    ch : char := ' '
+    ch := '~'
+    ch := '"'
+    ch := '&'
+    ch := '('
+    ch := '['
+    ch := ']'
+    str : string := "'"
+    str := " !#[]~"
+    str := " !#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    return (0)
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Identifier(
+          "ch",
+      ),
+      Colon,
+      Char,
+      Assign,
+      CharLiteral(
+          ' ',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '~',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '"',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '&',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '(',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          '[',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          ']',
+      ),
+      Identifier(
+          "str",
+      ),
+      Colon,
+      String,
+      Assign,
+      StringLiteral(
+          "'",
+      ),
+      Identifier(
+          "str",
+      ),
+      Assign,
+      StringLiteral(
+          " !#[]~",
+      ),
+      Identifier(
+          "str",
+      ),
+      Assign,
+      StringLiteral(
+          " !#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+      ),
+      Return,
+      LParen,
+      IntegerLiteral(
+          0,
+      ),
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

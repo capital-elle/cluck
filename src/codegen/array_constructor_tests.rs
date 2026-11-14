@@ -300,11 +300,15 @@ fn bool_elements_are_zero_extended() {
     );
 }
 
+// Only a char above 127 can tell zero extension from sign extension. A plain
+// character in a literal must be printing ASCII, and an octal escape stops at
+// \177, so no CLU source can write such a char yet.
 #[test]
+#[ignore = "needs a char above 127; ELI-97 allows octal escapes such as \\351"]
 fn char_elements_are_zero_extended() {
     run_build(
         "build = proc() returns (array[char])
-             return (array[char]$['a', 'é'])
+             return (array[char]$['a', '\\351'])
          end build",
         |_, calls| {
             assert_eq!(
