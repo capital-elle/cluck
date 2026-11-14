@@ -1,0 +1,8 @@
+start_up = proc() returns (int)
+  ch : char := '\200'
+  ch := '\377'
+  str : string := "\303\251"
+  str := "a\200\377z"
+  str := "\3770\\377"
+  return (0)
+end start_up

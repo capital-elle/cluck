@@ -1,4 +1,4 @@
 start_up = proc() returns (int)
-  str : string := "\200"
+  str : string := "\400"
   return (0)
 end start_up

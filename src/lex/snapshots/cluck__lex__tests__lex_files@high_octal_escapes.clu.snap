@@ -1,0 +1,77 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/high_octal_escapes.clu
+---
+src: |
+  start_up = proc() returns (int)
+    ch : char := '\200'
+    ch := '\377'
+    str : string := "\303\251"
+    str := "a\200\377z"
+    str := "\3770\\377"
+    return (0)
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Identifier(
+          "ch",
+      ),
+      Colon,
+      Char,
+      Assign,
+      CharLiteral(
+          '\u{80}',
+      ),
+      Identifier(
+          "ch",
+      ),
+      Assign,
+      CharLiteral(
+          'ÿ',
+      ),
+      Identifier(
+          "str",
+      ),
+      Colon,
+      String,
+      Assign,
+      StringLiteral(
+          "Ã©",
+      ),
+      Identifier(
+          "str",
+      ),
+      Assign,
+      StringLiteral(
+          "a\u{80}ÿz",
+      ),
+      Identifier(
+          "str",
+      ),
+      Assign,
+      StringLiteral(
+          "ÿ0\\377",
+      ),
+      Return,
+      LParen,
+      IntegerLiteral(
+          0,
+      ),
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]
