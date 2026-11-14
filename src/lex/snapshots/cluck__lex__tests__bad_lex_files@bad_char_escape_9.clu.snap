@@ -1,0 +1,11 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/bad_char_escape_9.clu
+---
+src: |
+  start_up = proc() returns (int)
+    ch : char := '\777'
+    return (0)
+  end start_up
+err: InvalidToken

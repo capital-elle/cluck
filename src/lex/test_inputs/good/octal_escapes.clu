@@ -1,0 +1,8 @@
+start_up = proc() returns (int)
+  ch : char := '\000'
+  ch := '\101'
+  ch := '\177'
+  str : string := "\000\101\177"
+  str := "\0101"
+  return (0)
+end start_up

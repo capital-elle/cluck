@@ -338,12 +338,14 @@ pub enum Token {
     False,
 
     // Character and String literals
-    #[regex(
-        r#"(?i)'(.|\\'|\\"|\\\\|\\n|\\t|\\p|\\b|\\r|\\v|\\\d\d\d)'"#,
-        extract_char
-    )]
+    //
+    // Each literal holds plain characters or escape sequences. A plain char
+    // cannot be `'` or `\`, and a plain string character cannot be `"` or `\`.
+    // An escape is a backslash followed by a quote, a backslash, one of the
+    // letters n t p b r v in either case, or exactly three octal digits.
+    #[regex(r#"'([^'\\\n]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})'"#, extract_char)]
     CharLiteral(char),
-    #[regex(r#""([^"\\]|\\['"\\nNtTpPbBrRvV]|\\\d\d\d)*""#, extract_string)]
+    #[regex(r#""([^"\\]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})*""#, extract_string)]
     StringLiteral(String),
 
     #[regex("(?i)nil")]
@@ -487,7 +489,7 @@ pub fn lex_src_or_die(src: &str) -> Vec<Token> {
 /// Returns `true` if the string is a `\` followed by exactly 3 octal digits, e.g. `\101`.
 fn is_octal_escape(s: &str) -> bool {
     s.strip_prefix('\\')
-        .is_some_and(|rest| rest.len() == 3 && rest.chars().all(|c| c.is_ascii_digit()))
+        .is_some_and(|rest| rest.len() == 3 && rest.chars().all(|c| c.is_digit(8)))
 }
 
 /// Extract a character literal from the lexer, handling escape sequences.
@@ -548,7 +550,7 @@ fn extract_string(lex: &mut logos::Lexer<Token>) -> Result<String, LexicalError>
                     'b' | 'B' => str.push('\x08'),
                     'r' | 'R' => str.push('\r'),
                     'v' | 'V' => str.push('\x0B'),
-                    '0' | '1' => {
+                    '0'..='7' => {
                         let mut char_code = String::from(next);
                         let ch1 = chars.next();
                         let ch2 = chars.next();
