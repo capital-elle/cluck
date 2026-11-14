@@ -442,10 +442,12 @@ fn codegen_bool_short_op<'ctx>(
 
     context.builder.position_at_end(true_bb);
     let mut rhs_val = None;
+    let mut rhs_bb = None;
     if op == &ast::BinaryOp::Cor {
         context.builder.build_unconditional_branch(merge_bb)?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
+        rhs_bb = context.builder.get_insert_block();
         context.builder.build_unconditional_branch(merge_bb)?;
     }
 
@@ -454,6 +456,7 @@ fn codegen_bool_short_op<'ctx>(
         context.builder.build_unconditional_branch(merge_bb)?;
     } else {
         rhs_val = Some(rhs.codegen(context)?.into_int_value());
+        rhs_bb = context.builder.get_insert_block();
         context.builder.build_unconditional_branch(merge_bb)?;
     }
 
@@ -463,7 +466,7 @@ fn codegen_bool_short_op<'ctx>(
             .builder
             .build_phi(context.context.bool_type(), "and_res")?;
         phi.add_incoming(&[
-            (&rhs_val.unwrap(), true_bb),
+            (&rhs_val.unwrap(), rhs_bb.unwrap()),
             (&context.context.bool_type().const_zero(), false_bb),
         ]);
         phi.as_any_value_enum()
@@ -473,7 +476,7 @@ fn codegen_bool_short_op<'ctx>(
             .build_phi(context.context.bool_type(), "or_res")?;
         phi.add_incoming(&[
             (&context.context.bool_type().const_int(1, false), true_bb),
-            (&rhs_val.unwrap(), false_bb),
+            (&rhs_val.unwrap(), rhs_bb.unwrap()),
         ]);
         phi.as_any_value_enum()
     };

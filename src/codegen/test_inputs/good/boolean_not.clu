@@ -9,3 +9,11 @@ end composed
 literals = proc() returns (bool)
   return (~false & ~~true)
 end literals
+
+nested_cand = proc(left: bool, right: bool) returns (bool)
+  return (left cand ~(right cor ~left))
+end nested_cand
+
+nested_cor = proc(left: bool, right: bool) returns (bool)
+  return (left cor ~(right cand ~left))
+end nested_cor

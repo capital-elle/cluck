@@ -331,6 +331,14 @@ mod tests {
               if ~composed(true, true) then return (4) end
               if ~composed(false, false) then return (5) end
               if ~literals() then return (6) end
+              if nested_cand(false, false) then return (7) end
+              if nested_cand(false, true) then return (8) end
+              if ~nested_cand(true, false) then return (9) end
+              if nested_cand(true, true) then return (10) end
+              if ~nested_cor(false, false) then return (11) end
+              if nested_cor(false, true) then return (12) end
+              if ~nested_cor(true, false) then return (13) end
+              if ~nested_cor(true, true) then return (14) end
               return (0)
             end check"
         );
