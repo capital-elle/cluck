@@ -55,7 +55,7 @@ impl LexicalError {
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;
-    use crate::lex::token::{lex_src, lex_src_or_die};
+    use crate::lex::token::{lex_src, lex_src_or_die, Token};
     use crate::lex::{LexicalError, SourceSpan};
 
     use serde::Serialize;
@@ -85,6 +85,41 @@ mod tests {
                 span: original_span,
             }
         );
+    }
+
+    #[test]
+    fn char_literals_display_as_clu_source() {
+        let shown: Vec<String> = [
+            'a', ' ', '\'', '"', '\\', '\n', '\0', '\u{7f}', '\u{80}', '\u{ff}',
+        ]
+        .into_iter()
+        .map(|c| Token::CharLiteral(c).to_string())
+        .collect();
+        assert_eq!(
+            shown,
+            [
+                "'a'", "' '", "'\\''", "'\"'", "'\\\\'", "'\\n'", "'\\000'", "'\\177'", "'\\200'",
+                "'\\377'"
+            ]
+        );
+    }
+
+    #[test]
+    fn string_literals_display_as_clu_source() {
+        let token = Token::StringLiteral("\u{c3}\u{a9} \"'\\\t~".to_owned());
+        assert_eq!(token.to_string(), r#""\303\251 \"'\\\t~""#);
+    }
+
+    #[test]
+    fn every_byte_literal_relexes_from_its_display() {
+        for c in (0..=u8::MAX).map(char::from) {
+            for token in [
+                Token::CharLiteral(c),
+                Token::StringLiteral(format!("{c}x{c}")),
+            ] {
+                assert_eq!(lex_src_or_die(&token.to_string()), [token]);
+            }
+        }
     }
 
     #[test]

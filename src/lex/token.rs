@@ -377,8 +377,18 @@ impl fmt::Display for Token {
             Token::BadIdentifier(s) | Token::Identifier(s) => f.write_str(s),
             Token::IntegerLiteral(n) => write!(f, "{n}"),
             Token::RealLiteral(n) => write!(f, "{n}"),
-            Token::CharLiteral(c) => write!(f, "'{c}'"),
-            Token::StringLiteral(s) => write!(f, "\"{s}\""),
+            Token::CharLiteral(c) => {
+                f.write_str("'")?;
+                write_escaped(f, *c, '\'')?;
+                f.write_str("'")
+            }
+            Token::StringLiteral(s) => {
+                f.write_str("\"")?;
+                for c in s.chars() {
+                    write_escaped(f, c, '"')?;
+                }
+                f.write_str("\"")
+            }
             _ => f.write_str(self.token_text()),
         }
     }
@@ -482,6 +492,23 @@ impl Token {
     /// Returns `true` if this token is a binary operator.
     pub fn is_bin_op(&self) -> bool {
         self.precedence().is_some()
+    }
+}
+
+/// Write one char of a char or string literal as CLU source, so that diagnostics show the escape
+/// the programmer wrote rather than the raw byte. `quote` is the literal's delimiter.
+fn write_escaped(f: &mut fmt::Formatter, c: char, quote: char) -> fmt::Result {
+    match c {
+        '\\' => f.write_str("\\\\"),
+        '\n' => f.write_str("\\n"),
+        '\t' => f.write_str("\\t"),
+        '\x0C' => f.write_str("\\p"),
+        '\x08' => f.write_str("\\b"),
+        '\r' => f.write_str("\\r"),
+        '\x0B' => f.write_str("\\v"),
+        _ if c == quote => write!(f, "\\{c}"),
+        ' '..='~' => write!(f, "{c}"),
+        _ => write!(f, "\\{:03o}", u32::from(c)),
     }
 }
 

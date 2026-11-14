@@ -37,6 +37,17 @@ fn parse_errors_include_the_production_source_span() {
 }
 
 #[test]
+fn parse_errors_show_literals_as_clu_escapes() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/string_literal_as_type.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @r#"parse error: unexpected token "\303\251\n", expected type specifier at line 1, columns 21-33"#);
+}
+
+#[test]
 fn semantic_errors_use_the_offending_expression_span() {
     let path = fixture("src/semantic/test_inputs/bad/undefined_variable.clu");
     let ast = front_end::process_file(&path, &default_cli())
