@@ -53,7 +53,9 @@ fn driver_receives_paths_with_spaces_and_reports_failures() {
     assert_eq!(args[args.len() - 3], "-custom");
     assert_eq!(args[0], runtime.join("input.clu.o").to_str().unwrap());
     assert_eq!(args[1], runtime.join("libcluck.a").to_str().unwrap());
-    assert_eq!(args[2], runtime.join("libgc.a").to_str().unwrap());
+    assert!(!args
+        .iter()
+        .any(|arg| *arg == "-lgc" || arg.ends_with("libgc.a")));
     assert_eq!(args[args.len() - 2], "-o");
     assert_eq!(args[args.len() - 1], output.to_str().unwrap());
     assert!(String::from_utf8(result.stderr)
@@ -72,9 +74,7 @@ fn build_compiles_multiple_sources_but_does_not_link_specifications() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let runtime = dir.path();
-    for name in ["libcluck.a", "libgc.a"] {
-        fs::write(runtime.join(name), "").unwrap();
-    }
+    fs::write(runtime.join("libcluck.a"), "").unwrap();
     let main = runtime.join("main.clu");
     let helper = runtime.join("helper.clu");
     let spec = runtime.join("interface.spc");
@@ -164,77 +164,88 @@ fn build_rejects_overwriting_source() {
 }
 
 #[test]
-fn collector_selection_uses_local_archive_or_system_library() {
+fn runtime_bundles_collector_even_when_separate_archives_exist() {
     use cluck::link::LinkOptions;
     let dir = tempfile::tempdir().unwrap();
     let runtime = dir.path();
     let object = runtime.join("main.o");
     fs::write(&object, "").unwrap();
     fs::write(runtime.join("libcluck.a"), "").unwrap();
-    let mut options = LinkOptions {
+    let options = LinkOptions {
         runtime_dir: Some(runtime.into()),
-        gc_library: None,
         libraries: vec![],
         driver: "c++".into(),
         driver_arg: vec![],
         output: runtime.join("demo"),
         verbose: false,
     };
-    let collector = |options: &LinkOptions| {
+    let arguments = || {
         options
             .command(std::slice::from_ref(&object))
             .unwrap()
             .get_args()
-            .nth(2)
-            .unwrap()
-            .to_owned()
+            .map(|arg| arg.to_owned())
+            .collect::<Vec<_>>()
     };
-    options.driver_arg = vec!["-lextra".into()];
-    let command = options.command(std::slice::from_ref(&object)).unwrap();
-    let args: Vec<_> = command.get_args().collect();
-    assert_eq!(args[0], object.as_os_str());
-    assert_eq!(args[args.len() - 3], "-lextra");
+    let args = arguments();
+    let mut expected = vec![
+        object.as_os_str().to_owned(),
+        runtime.join("libcluck.a").into_os_string(),
+    ];
+    #[cfg(target_os = "linux")]
+    expected.push("-ldl".into());
+    #[cfg(all(unix, not(target_os = "macos")))]
+    expected.push("-pthread".into());
+    expected.extend(["-o".into(), options.output.clone().into_os_string()]);
+    assert_eq!(args, expected);
 
-    // A dependency's build layout must not affect collector discovery.
+    fs::write(runtime.join("libgc.a"), "").unwrap();
     fs::create_dir_all(runtime.join("_deps/bdwgc-build")).unwrap();
     fs::write(runtime.join("_deps/bdwgc-build/libgc.a"), "").unwrap();
-    insta::assert_snapshot!(collector(&options).to_string_lossy(), @"-lgc");
-
-    let local = runtime.join("libgc.a");
-    fs::write(&local, "").unwrap();
-    assert_eq!(collector(&options), local.as_os_str());
-
-    let explicit = runtime.join("custom-gc.a");
-    fs::write(&explicit, "").unwrap();
-    options.gc_library = Some(explicit.clone());
-    assert_eq!(collector(&options), explicit.as_os_str());
-
-    // A bad explicit override is an error, even when local libgc.a exists.
-    fs::remove_file(&explicit).unwrap();
-    let error = options.command(&[object]).unwrap_err();
-    assert_eq!(
-        error,
-        format!("link input does not exist: {}", explicit.display())
-    );
+    assert_eq!(arguments(), args);
 }
 
+#[cfg(unix)]
 #[test]
-fn empty_runtime_environment_does_not_select_current_directory() {
+fn unspecified_runtime_uses_system_library_search() {
+    use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("main.o"), "").unwrap();
+    // Even an archive in the current directory must not be implicitly selected.
+    fs::write(dir.path().join("libcluck.a"), "").unwrap();
+    let script = dir.path().join("driver");
     fs::write(
-        dir.path().join("main.clu"),
-        "start_up = proc() returns (int)\nreturn (42)\nend start_up\n",
+        &script,
+        "#!/bin/sh\nfor arg do printf '%s\\n' \"$arg\"; done\n",
     )
     .unwrap();
-    fs::write(dir.path().join("libcluck.a"), "").unwrap();
-    let result = cluck()
-        .current_dir(dir.path())
-        .env("CLUCK_RUNTIME_DIR", "")
-        .args(["build", "main.clu"])
-        .output()
-        .unwrap();
-    assert!(!result.status.success());
-    insta::assert_snapshot!(String::from_utf8(result.stderr).unwrap(), @"error: specify --runtime-dir or set CLUCK_RUNTIME_DIR to the directory containing libcluck.a");
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    for value in [None, Some("")] {
+        let mut command = cluck();
+        command
+            .current_dir(dir.path())
+            .env_remove("CLUCK_RUNTIME_DIR");
+        if let Some(value) = value {
+            command.env("CLUCK_RUNTIME_DIR", value);
+        }
+        let result = command
+            .args(["link", "main.o", "--driver"])
+            .arg(&script)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let stdout = String::from_utf8(result.stdout).unwrap();
+        assert_eq!(
+            stdout.lines().take(2).collect::<Vec<_>>(),
+            ["main.o", "-lcluck"]
+        );
+        assert!(!stdout.contains("libcluck.a"));
+        assert!(!stdout.contains("-lgc"));
+    }
 }
 
 #[test]
@@ -306,7 +317,6 @@ fn additional_libraries_precede_runtime_and_driver_arguments() {
     }
     let options = LinkOptions {
         runtime_dir: Some(dir.path().into()),
-        gc_library: None,
         driver: "c++".into(),
         driver_arg: vec!["-lafter".into()],
         libraries: vec![dir.path().join("extra.a")],
@@ -315,10 +325,7 @@ fn additional_libraries_precede_runtime_and_driver_arguments() {
     };
     let command = options.command(&[dir.path().join("main.o")]).unwrap();
     let args: Vec<_> = command.get_args().collect();
-    for (arg, name) in args
-        .iter()
-        .zip(["main.o", "extra.a", "libcluck.a", "libgc.a"])
-    {
+    for (arg, name) in args.iter().zip(["main.o", "extra.a", "libcluck.a"]) {
         assert_eq!(*arg, dir.path().join(name));
     }
     assert_eq!(args[args.len() - 3], "-lafter");

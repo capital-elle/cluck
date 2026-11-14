@@ -59,11 +59,11 @@ Subcommands must precede their options: use `cluck build --emit-assembly x.clu`,
 not `cluck --emit-assembly build x.clu`. For files literally named `build`,
 `link`, `compile`, or `help`, use a path such as `./build` to avoid ambiguity.
 
-`--runtime-dir` (or a nonempty `CLUCK_RUNTIME_DIR`) must point to a directory containing
-`libcluck.a`. If `libgc.a` exists in the same directory, it is linked statically.
-Otherwise, `-lgc` asks the host linker to find the installed garbage collector.
-Use `--gc-library PATH` to select an explicit collector library instead.
-The runtime is linked statically; the executable still uses system C/C++ libraries.
+`--runtime-dir` (or a nonempty `CLUCK_RUNTIME_DIR`) selects a directory containing
+`libcluck.a`. Without either setting, `-lcluck` asks the host linker to search its
+installed library paths. The runtime bundles the garbage collector, so no separate
+collector library is needed. An explicitly selected runtime is linked statically;
+the executable still uses system C/C++ libraries.
 
 The initial link driver supports native Unix builds. Runtime archives must be
 built for the same platform and a compatible C++ toolchain as the executable.
