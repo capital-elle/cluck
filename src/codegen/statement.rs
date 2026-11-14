@@ -184,7 +184,14 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 }
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
-            sem_tree::Statement::Block(_) => Err(CodeGenError::Unimplemented),
+            sem_tree::Statement::Block(body) => {
+                // A block has no control flow of its own, so its body is emitted inline into the
+                // current basic block. It only needs a scope for the names it declares.
+                context.new_scope();
+                let body_result = body.codegen(context);
+                context.pop_scope();
+                body_result
+            }
             sem_tree::Statement::Invocation { target, args } => {
                 Ok(codegen_call(target, args, context)?.as_any_value_enum())
             }
@@ -196,5 +203,63 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Body {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         codegen_statements(&self.statements, context)?;
         Ok(context.context.i32_type().const_zero().as_any_value_enum())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::error::CodeGenError;
+    use super::super::{CodeGen, CodeGenContext};
+    use crate::semantic::sem_tree::{
+        Body, Expression, Primary, Statement, TypeSpec, TypedExpression,
+    };
+
+    fn block(statements: Vec<Statement>) -> Statement {
+        Statement::Block(Body { statements })
+    }
+
+    fn declare(name: &str) -> Statement {
+        Statement::Decl {
+            vars: vec![name.to_owned()],
+            typ: TypeSpec::Int,
+        }
+    }
+
+    #[test]
+    fn failed_block_restores_scopes_for_later_statements() {
+        let llvm = inkwell::context::Context::create();
+        let context = CodeGenContext::new(&llvm, "test");
+        let function = context
+            .module
+            .add_function("f", llvm.i64_type().fn_type(&[], false), None);
+        context
+            .builder
+            .position_at_end(llvm.append_basic_block(function, "entry"));
+        declare("existing").codegen(&context).unwrap();
+
+        // `missing` is never declared, so codegen fails inside the nested block after `local`
+        // has been added to the block's scope.
+        let failing = block(vec![
+            declare("local"),
+            block(vec![Statement::Assign {
+                name: "missing".to_owned(),
+                exp: TypedExpression {
+                    typ: TypeSpec::Int,
+                    exp: Expression::Primary(Primary::IntLiteral(1)),
+                },
+            }]),
+        ]);
+        assert_eq!(
+            failing.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolNotFoundInScope("missing".to_owned())
+        );
+        assert_eq!(context.scopes.borrow().len(), 1);
+        assert!(context.get_symbol("local").is_none());
+        assert!(context.get_symbol("existing").is_some());
+
+        // The failed block's names are gone, so the same context can declare them again.
+        block(vec![declare("local")]).codegen(&context).unwrap();
+        declare("local").codegen(&context).unwrap();
+        assert_eq!(context.scopes.borrow().len(), 1);
     }
 }

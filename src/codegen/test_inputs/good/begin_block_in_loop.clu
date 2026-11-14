@@ -1,0 +1,21 @@
+start_up = proc() returns (int)
+  i: int := 0
+  total: int := 0
+  while true do
+    begin
+      i := i + 1
+      if i = 2 then
+        begin
+          continue
+        end
+      end
+      if i > 4 then
+        begin
+          break
+        end
+      end
+      total := total + i
+    end
+  end
+  return(total)
+end start_up
