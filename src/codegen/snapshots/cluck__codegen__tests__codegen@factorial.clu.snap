@@ -18,12 +18,14 @@ src: |-
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
 
   define i64 @factorial(i64 %n) {
   entry:
     %n1 = alloca i64, align 8
-    store i64 %n, ptr %n1, align 4
-    %n2 = load i64, ptr %n1, align 4
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
     %less_than_eq = icmp sle i64 %n2, 1
     %ifcond = icmp ne i1 %less_than_eq, false
     br i1 %ifcond, label %then, label %else
@@ -35,8 +37,8 @@ ir: |
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    %n3 = load i64, ptr %n1, align 4
-    %n4 = load i64, ptr %n1, align 4
+    %n3 = load i64, ptr %n1, align 8
+    %n4 = load i64, ptr %n1, align 8
     %sub = sub i64 %n4, 1
     %call = call i64 @factorial(i64 %sub)
     %mul = mul i64 %n3, %call
@@ -47,7 +49,7 @@ ir: |
   entry:
     %f = alloca i64, align 8
     %call = call i64 @factorial(i64 5)
-    store i64 %call, ptr %f, align 4
-    %f1 = load i64, ptr %f, align 4
+    store i64 %call, ptr %f, align 8
+    %f1 = load i64, ptr %f, align 8
     ret i64 %f1
   }

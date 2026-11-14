@@ -7,11 +7,11 @@ use std::cell::RefCell;
 use std::ffi::{c_char, CStr};
 
 use inkwell::context::Context;
-use inkwell::targets::{InitializationConfig, Target};
 use inkwell::OptimizationLevel;
 
 use super::{CodeGen, CodeGenContext};
-use crate::testing::utils::analyze_str;
+use crate::back_end::setup_target;
+use crate::testing::utils::{analyze_str, snapshot_codegen_context};
 
 /// One call that a compiled program made into the mock runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,9 +46,8 @@ extern "C" fn mock_addh(array: usize, element: u64) -> usize {
 
 /// Compile a source string, checking that both code generation and the LLVM verifier succeed.
 /// `test_codegen` can't catch either failure, since it only snapshots whatever IR was produced.
-fn compile<'ctx>(src: &str, llvm_ctx: &'ctx Context) -> CodeGenContext<'ctx> {
+fn compile<'ctx>(src: &str, codegen_ctx: CodeGenContext<'ctx>) -> CodeGenContext<'ctx> {
     let (module, _) = analyze_str(src);
-    let codegen_ctx = CodeGenContext::new(llvm_ctx, "clu_module");
     module
         .expect("source should analyze")
         .codegen(&codegen_ctx)
@@ -64,10 +63,11 @@ fn compile<'ctx>(src: &str, llvm_ctx: &'ctx Context) -> CodeGenContext<'ctx> {
 /// returned array handle and the recorded calls to `check`. The check runs while the JIT is still
 /// alive, so it can read string constants through the pointers that the program passed.
 fn run_build(src: &str, check: impl FnOnce(usize, &[Call])) {
-    Target::initialize_native(&InitializationConfig::default())
-        .expect("native target should initialize");
     let llvm_ctx = Context::create();
-    let codegen_ctx = compile(src, &llvm_ctx);
+    let codegen_ctx = compile(
+        src,
+        CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target()),
+    );
     let engine = codegen_ctx
         .module
         .create_jit_execution_engine(OptimizationLevel::None)
@@ -101,12 +101,14 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
         "build = proc() returns (array[int])
              return (array[int]$[5: 10, 20])
          end build",
-        &llvm_ctx,
+        snapshot_codegen_context(&llvm_ctx, "clu_module"),
     );
 
     insta::assert_snapshot!(codegen_ctx.get_ir(), @r#"
     ; ModuleID = 'clu_module'
     source_filename = "clu_module"
+    target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+    target triple = "x86_64-unknown-linux-gnu"
 
     declare ptr @CLU_RT_array_create(i64, i64)
 
@@ -132,7 +134,7 @@ fn ir_declares_each_runtime_function_once_across_procs() {
          second = proc() returns (array[real])
              return (array[real]$[2.5])
          end second",
-        &llvm_ctx,
+        snapshot_codegen_context(&llvm_ctx, "clu_module"),
     );
 
     let ir = codegen_ctx.get_ir();
@@ -149,7 +151,7 @@ fn ir_for_an_empty_constructor_does_not_reference_addh() {
         "build = proc() returns (array[int])
              return (array[int]$[])
          end build",
-        &llvm_ctx,
+        snapshot_codegen_context(&llvm_ctx, "clu_module"),
     );
 
     assert!(!codegen_ctx.get_ir().contains("CLU_RT_array_addh"));
@@ -500,7 +502,7 @@ fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
                build = proc() returns (array[int])
                    return (CLU_RT_array_addh(array[int]$[1], 2))
                end build";
-    let ir = compile(src, &llvm_ctx).get_ir();
+    let ir = compile(src, snapshot_codegen_context(&llvm_ctx, "clu_module")).get_ir();
     assert!(ir.contains("define ptr @clu_rt_array_addh(ptr %a, i64 %word)"));
     assert!(ir.contains("declare ptr @CLU_RT_array_addh(ptr, i64)"));
 

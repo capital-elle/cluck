@@ -34,7 +34,7 @@ pub fn process_module(
         return Ok(None);
     }
     let llvm_ctx = inkwell::context::Context::create();
-    let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, &mod_name);
+    let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, &mod_name, machine_target);
     sem_tree.codegen(&codegen_ctx)?;
     emit_main_shim_if_startup(module, &codegen_ctx)?;
     if cli.dump_llir {

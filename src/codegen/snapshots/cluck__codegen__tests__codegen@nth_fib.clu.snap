@@ -21,12 +21,14 @@ src: |-
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
 
   define i64 @fib(i64 %n) {
   entry:
     %n1 = alloca i64, align 8
-    store i64 %n, ptr %n1, align 4
-    %n2 = load i64, ptr %n1, align 4
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
     %equals = icmp eq i64 %n2, 0
     %ifcond = icmp ne i1 %equals, false
     br i1 %ifcond, label %then, label %else
@@ -38,7 +40,7 @@ ir: |
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    %n3 = load i64, ptr %n1, align 4
+    %n3 = load i64, ptr %n1, align 8
     %equals4 = icmp eq i64 %n3, 1
     %ifcond5 = icmp ne i1 %equals4, false
     br i1 %ifcond5, label %then6, label %else7
@@ -50,10 +52,10 @@ ir: |
     br label %ifcont8
 
   ifcont8:                                          ; preds = %else7
-    %n9 = load i64, ptr %n1, align 4
+    %n9 = load i64, ptr %n1, align 8
     %sub = sub i64 %n9, 1
     %call = call i64 @fib(i64 %sub)
-    %n10 = load i64, ptr %n1, align 4
+    %n10 = load i64, ptr %n1, align 8
     %sub11 = sub i64 %n10, 2
     %call12 = call i64 @fib(i64 %sub11)
     %add = add i64 %call, %call12
@@ -64,7 +66,7 @@ ir: |
   entry:
     %f = alloca i64, align 8
     %call = call i64 @fib(i64 10)
-    store i64 %call, ptr %f, align 4
-    %f1 = load i64, ptr %f, align 4
+    store i64 %call, ptr %f, align 8
+    %f1 = load i64, ptr %f, align 8
     ret i64 %f1
   }

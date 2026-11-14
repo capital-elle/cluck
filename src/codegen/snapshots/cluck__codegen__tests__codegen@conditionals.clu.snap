@@ -21,13 +21,15 @@ src: |
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
 
   define i64 @start_up() {
   entry:
     %foo = alloca i1, align 1
     store i1 true, ptr %foo, align 1
     %bar = alloca i64, align 8
-    store i64 4, ptr %bar, align 4
+    store i64 4, ptr %bar, align 8
     %foo1 = load i1, ptr %foo, align 1
     %ifcond = icmp ne i1 %foo1, false
     %one = alloca i64, align 8
@@ -36,11 +38,11 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    store i64 1, ptr %one, align 4
+    store i64 1, ptr %one, align 8
     br label %ifcont
 
   else:                                             ; preds = %entry
-    %bar2 = load i64, ptr %bar, align 4
+    %bar2 = load i64, ptr %bar, align 8
     %greater_than = icmp sgt i64 %bar2, 9
     %ifcond3 = icmp ne i1 %greater_than, false
     br i1 %ifcond3, label %then4, label %else5
@@ -49,13 +51,13 @@ ir: |
     ret i64 0
 
   then4:                                            ; preds = %else
-    %bar7 = load i64, ptr %bar, align 4
+    %bar7 = load i64, ptr %bar, align 8
     %add = add i64 %bar7, 2
-    store i64 %add, ptr %baz, align 4
+    store i64 %add, ptr %baz, align 8
     br label %ifcont6
 
   else5:                                            ; preds = %else
-    store i64 2, ptr %two, align 4
+    store i64 2, ptr %two, align 8
     br label %ifcont6
 
   ifcont6:                                          ; preds = %else5, %then4

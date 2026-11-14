@@ -1,7 +1,12 @@
-//! Provide helpers for parsing, semantic analysis, fixtures, and snapshot assertions in tests.
+//! Provide helpers for parsing, semantic analysis, code generation, fixtures, and snapshot
+//! assertions in tests.
 
 use std::path::Path;
 
+use inkwell::context::Context;
+use inkwell::targets::{TargetData, TargetTriple};
+
+use crate::codegen::CodeGenContext;
 use crate::parser::{self, ast, ParseError};
 use crate::semantic::{
     analyzer::Analyzer,
@@ -66,4 +71,25 @@ macro_rules! assert_pretty_snapshot {
         let s = serde_yaml::to_string(&$r).unwrap();
         insta::assert_snapshot!(s);
     };
+}
+
+const SNAPSHOT_TRIPLE: &str = "x86_64-unknown-linux-gnu";
+
+// Written out instead of asking LLVM's X86 backend, so the tests don't need an LLVM build that
+// includes that backend.
+const SNAPSHOT_DATA_LAYOUT: &str =
+    "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128";
+
+/// Create a code generation context for a fixed target, so IR snapshots don't depend on the host.
+pub fn snapshot_codegen_context<'ctx>(
+    llvm_ctx: &'ctx Context,
+    mod_name: &str,
+) -> CodeGenContext<'ctx> {
+    let layout = TargetData::create(SNAPSHOT_DATA_LAYOUT).get_data_layout();
+    CodeGenContext::with_layout(
+        llvm_ctx,
+        mod_name,
+        &TargetTriple::create(SNAPSHOT_TRIPLE),
+        &layout,
+    )
 }
