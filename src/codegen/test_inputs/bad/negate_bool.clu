@@ -1,0 +1,3 @@
+invalid = proc(value: bool) returns (bool)
+  return (-value)
+end invalid

@@ -135,7 +135,9 @@ fn codegen_unary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     match exp.typ {
-        sem_tree::TypeSpec::Int => codegen_int_unary_op(exp, context, op),
+        sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool => {
+            codegen_int_unary_op(exp, context, op)
+        }
         sem_tree::TypeSpec::Real => codegen_real_unary_op(exp, context, op),
         _ => Err(CodeGenError::UnsupportedType),
     }
@@ -158,7 +160,7 @@ fn codegen_int_unary_op<'ctx>(
             }
         }
         ast::UnaryOp::Not => {
-            if exp.typ == sem_tree::TypeSpec::Int {
+            if matches!(exp.typ, sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool) {
                 let res = context.builder.build_not(exp_val, "not")?;
                 Ok(res.as_any_value_enum())
             } else {

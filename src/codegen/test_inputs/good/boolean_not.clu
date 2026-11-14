@@ -1,0 +1,11 @@
+invert = proc(value: bool) returns (bool)
+  return (~value)
+end invert
+
+composed = proc(left: bool, right: bool) returns (bool)
+  return (~(left cand ~right))
+end composed
+
+literals = proc() returns (bool)
+  return (~false & ~~true)
+end literals
