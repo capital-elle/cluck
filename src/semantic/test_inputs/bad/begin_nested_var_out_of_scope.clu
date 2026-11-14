@@ -1,0 +1,8 @@
+start_up = proc()
+  begin
+    begin
+      inner: int := 1
+    end
+    inner := 2
+  end
+end start_up

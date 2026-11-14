@@ -184,6 +184,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 }
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
+            sem_tree::Statement::Block(_) => Err(CodeGenError::Unimplemented),
             sem_tree::Statement::Invocation { target, args } => {
                 Ok(codegen_call(target, args, context)?.as_any_value_enum())
             }

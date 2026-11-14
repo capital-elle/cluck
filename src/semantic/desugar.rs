@@ -155,6 +155,7 @@ impl Desugar {
                 condition: self.desugar_expression(condition),
                 body: self.desugar_body(body),
             },
+            Statement::Block(body) => Statement::Block(self.desugar_body(body)),
             Statement::Invocation { target, args } => Statement::Invocation {
                 target: self.desugar_primary(target),
                 args: args
@@ -477,6 +478,9 @@ mod tests {
                      use(array[int]$[4])
                  else
                      v := array[int]$[5]
+                 end
+                 begin
+                     v := array[int]$[9]
                  end
                  return (size(array[int]$[6]))
              end start_up",

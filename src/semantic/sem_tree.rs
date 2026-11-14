@@ -127,6 +127,8 @@ pub enum Statement {
     },
     Break,
     Continue,
+    /// `begin <body> end`. The body's declarations are local to the block.
+    Block(Body),
     Invocation {
         target: Primary,
         args: Vec<TypedExpression>,
@@ -218,6 +220,8 @@ impl Statement {
                 // An if statement terminates only if both branches exist and both terminate
                 then.terminates() && else_.as_ref().is_some_and(|e| e.terminates())
             }
+            // A block runs its body inline, so it terminates whenever its body does.
+            Statement::Block(body) => body.terminates(),
             _ => false,
         }
     }
@@ -226,5 +230,70 @@ impl Statement {
 impl Body {
     pub fn terminates(&self) -> bool {
         self.statements.iter().any(|s| s.terminates())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Body, Expression, Primary, Statement, TypeSpec, TypedExpression};
+
+    fn block(statements: Vec<Statement>) -> Statement {
+        Statement::Block(Body { statements })
+    }
+
+    #[test]
+    fn block_terminates_only_when_its_body_does() {
+        assert!(!block(vec![]).terminates());
+        assert!(!block(vec![Statement::Decl {
+            vars: vec!["x".to_owned()],
+            typ: TypeSpec::Int,
+        }])
+        .terminates());
+        assert!(block(vec![Statement::Return(vec![])]).terminates());
+        assert!(block(vec![Statement::Break]).terminates());
+        assert!(block(vec![Statement::Continue]).terminates());
+        assert!(block(vec![block(vec![block(vec![Statement::Return(vec![])])])]).terminates());
+        assert!(!block(vec![block(vec![block(vec![])])]).terminates());
+    }
+
+    fn condition() -> TypedExpression {
+        TypedExpression {
+            typ: TypeSpec::Bool,
+            exp: Expression::Primary(Primary::BoolLiteral(true)),
+        }
+    }
+
+    fn returning_block() -> Body {
+        Body {
+            statements: vec![block(vec![Statement::Return(vec![])])],
+        }
+    }
+
+    #[test]
+    fn block_termination_composes_with_if_and_while() {
+        let both_branches = Statement::If {
+            condition: condition(),
+            then: returning_block(),
+            else_: Some(returning_block()),
+        };
+        assert!(both_branches.terminates());
+        assert!(block(vec![both_branches]).terminates());
+
+        let no_else = Statement::If {
+            condition: condition(),
+            then: returning_block(),
+            else_: None,
+        };
+        assert!(!no_else.terminates());
+        assert!(!block(vec![no_else]).terminates());
+
+        // `break` ends the loop body, not the block that contains the loop.
+        let loop_with_break = Statement::While {
+            condition: condition(),
+            body: Body {
+                statements: vec![block(vec![Statement::Break])],
+            },
+        };
+        assert!(!block(vec![loop_with_break]).terminates());
     }
 }

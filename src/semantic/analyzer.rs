@@ -321,8 +321,8 @@ impl<'lib> Analyzer<'lib> {
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
             ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
             ast::Statement::Continue => Err(SemanticError::OutsideLoop("continue".to_owned())),
-            ast::Statement::Block(_) => Err(SemanticError::Unsupported(
-                "begin ... end blocks".to_owned(),
+            ast::Statement::Block(body) => Ok(Statement::Block(
+                self.with_scope(|analyzer| analyzer.process_body(body))?,
             )),
             ast::Statement::Decl { vars, typ } => {
                 let my_type = self.process_typespec(typ)?;
@@ -599,11 +599,20 @@ mod tests {
 
     #[test]
     fn failed_analysis_restores_loop_depth_and_scopes() {
-        for body in [
-            "while true do while true do missing := 1 end end",
-            "while true do if true then missing := 1 end end",
-            "while true do if false then else missing := 1 end end",
-            "missing := 1",
+        let missing = SemanticError::UndefinedSymbol("missing".to_owned());
+        let duplicate = SemanticError::DuplicateSymbol("local".to_owned());
+        for (body, expected) in [
+            ("while true do while true do missing := 1 end end", &missing),
+            ("while true do if true then missing := 1 end end", &missing),
+            (
+                "while true do if false then else missing := 1 end end",
+                &missing,
+            ),
+            ("begin begin missing := 1 end end", &missing),
+            ("while true do begin missing := 1 end end", &missing),
+            ("begin block_local: int := 0 missing := 1 end", &missing),
+            ("begin first, local: int end", &duplicate),
+            ("missing := 1", &missing),
         ] {
             let failed = parse_str(&format!(
                 "start_up = proc(arg: int) local: int := 0 {body} end start_up"
@@ -614,14 +623,13 @@ mod tests {
             let mut analyzer = Analyzer::new("test", &lib);
             analyzer.add_to_current_scope("existing".to_owned(), TypeSpec::Bool);
 
-            assert_eq!(
-                analyzer.analyze(&failed).unwrap_err(),
-                SemanticError::UndefinedSymbol("missing".to_owned())
-            );
+            assert_eq!(&analyzer.analyze(&failed).unwrap_err(), expected);
             assert_eq!(analyzer.loop_depth, 0);
             assert_eq!(analyzer.scope_list.len(), 1);
             assert!(!analyzer.in_scope("arg"));
             assert!(!analyzer.in_scope("local"));
+            assert!(!analyzer.in_scope("block_local"));
+            assert!(!analyzer.in_scope("first"));
             assert_eq!(analyzer.get_type("existing"), Some(&TypeSpec::Bool));
 
             for keyword in ["break", "continue"] {

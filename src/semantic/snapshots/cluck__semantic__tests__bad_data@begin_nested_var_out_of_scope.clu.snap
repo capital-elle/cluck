@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/begin_nested_var_out_of_scope.clu
+---
+src: |
+  start_up = proc()
+    begin
+      begin
+        inner: int := 1
+      end
+      inner := 2
+    end
+  end start_up
+err: |-
+  UndefinedSymbol(
+      "inner",
+  )
