@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/begin_decl_shadowed_var.clu
+---
+src: |
+  start_up = proc()
+    begin
+      x: int := 1
+      begin
+        y, x: bool
+      end
+    end
+  end start_up
+err: |-
+  DuplicateSymbol(
+      "x",
+  )

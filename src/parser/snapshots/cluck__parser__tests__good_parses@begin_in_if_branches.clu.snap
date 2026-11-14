@@ -1,0 +1,200 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/begin_in_if_branches.clu
+---
+src: |
+  start_up = proc()
+    x: int := 0
+    if x = 0 then
+      begin
+        x := 1
+      end
+      x := x + 1
+    elseif x = 1 then
+      begin
+        x := 2
+      end
+      x := x + 2
+    else
+      begin
+        x := 3
+      end
+      x := x + 3
+    end
+    return(x)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "x",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      0,
+                                  ),
+                              ),
+                          },
+                          If {
+                              condition: BinaryExp {
+                                  op: Equals,
+                                  left: Primary(
+                                      Identifier(
+                                          "x",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Block(
+                                          Body {
+                                              statements: [
+                                                  Assign {
+                                                      name: "x",
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                      Assign {
+                                          name: "x",
+                                          exp: BinaryExp {
+                                              op: Add,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "x",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          If {
+                                              condition: BinaryExp {
+                                                  op: Equals,
+                                                  left: Primary(
+                                                      Identifier(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                                  right: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                              then: Body {
+                                                  statements: [
+                                                      Block(
+                                                          Body {
+                                                              statements: [
+                                                                  Assign {
+                                                                      name: "x",
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              2,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                      Assign {
+                                                          name: "x",
+                                                          exp: BinaryExp {
+                                                              op: Add,
+                                                              left: Primary(
+                                                                  Identifier(
+                                                                      "x",
+                                                                  ),
+                                                              ),
+                                                              right: Primary(
+                                                                  IntLiteral(
+                                                                      2,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      },
+                                                  ],
+                                              },
+                                              else_: Some(
+                                                  Body {
+                                                      statements: [
+                                                          Block(
+                                                              Body {
+                                                                  statements: [
+                                                                      Assign {
+                                                                          name: "x",
+                                                                          exp: Primary(
+                                                                              IntLiteral(
+                                                                                  3,
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                          Assign {
+                                                              name: "x",
+                                                              exp: BinaryExp {
+                                                                  op: Add,
+                                                                  left: Primary(
+                                                                      Identifier(
+                                                                          "x",
+                                                                      ),
+                                                                  ),
+                                                                  right: Primary(
+                                                                      IntLiteral(
+                                                                          3,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "x",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

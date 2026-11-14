@@ -1,0 +1,15 @@
+empty = proc()
+  begin end
+end empty
+
+nested_empty = proc()
+  begin
+    begin end
+  end
+end nested_empty
+
+start_up = proc() returns (int)
+  empty()
+  nested_empty()
+  return(0)
+end start_up

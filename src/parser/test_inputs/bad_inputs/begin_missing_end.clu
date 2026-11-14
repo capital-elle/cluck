@@ -1,0 +1,5 @@
+start_up = proc()
+  x: int := 0
+  begin
+    x := x + 1
+end start_up

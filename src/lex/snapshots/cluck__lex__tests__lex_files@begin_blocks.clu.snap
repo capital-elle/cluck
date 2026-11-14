@@ -1,0 +1,138 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/begin_blocks.clu
+---
+src: |
+  start_up = proc()
+    x: int := 1
+    y: int := 2
+    begin
+      t: int := x
+      x := y
+      y := t
+    end
+
+    % keywords are case-insensitive, and blocks nest
+    BEGIN
+      Begin
+        x := x + 1
+      END
+    end;
+    bEgIn eNd
+
+    % keywords embedded in identifiers stay identifiers
+    beginning: int := 0
+    begin_at: int := 1
+    rebegin: bool := false
+    begin1: int := 2
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Identifier(
+          "x",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          1,
+      ),
+      Identifier(
+          "y",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          2,
+      ),
+      Begin,
+      Identifier(
+          "t",
+      ),
+      Colon,
+      Int,
+      Assign,
+      Identifier(
+          "x",
+      ),
+      Identifier(
+          "x",
+      ),
+      Assign,
+      Identifier(
+          "y",
+      ),
+      Identifier(
+          "y",
+      ),
+      Assign,
+      Identifier(
+          "t",
+      ),
+      End,
+      Begin,
+      Begin,
+      Identifier(
+          "x",
+      ),
+      Assign,
+      Identifier(
+          "x",
+      ),
+      Plus,
+      IntegerLiteral(
+          1,
+      ),
+      End,
+      End,
+      Semicolon,
+      Begin,
+      End,
+      Identifier(
+          "beginning",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      Identifier(
+          "begin_at",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          1,
+      ),
+      Identifier(
+          "rebegin",
+      ),
+      Colon,
+      Bool,
+      Assign,
+      False,
+      Identifier(
+          "begin1",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          2,
+      ),
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

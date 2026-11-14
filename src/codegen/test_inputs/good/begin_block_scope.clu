@@ -1,0 +1,16 @@
+start_up = proc() returns (int)
+  x: int := 1
+  begin
+    t: bool := true
+    begin
+      u: int := x + 1
+      x := u
+    end
+  end
+  begin
+    t: int := 5
+    x := x + t
+  end
+  t: int := 100
+  return(x + t)
+end start_up

@@ -1,0 +1,57 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/begin_block_returns.clu
+---
+src: |
+  pick = proc(b: bool) returns (int)
+    if b then
+      begin
+        return(1)
+      end
+    else
+      begin
+        return(2)
+      end
+    end
+  end pick
+
+  start_up = proc() returns (int)
+    begin
+      begin
+        return(pick(true) + pick(false))
+      end
+      unreachable: int := 3
+    end
+    dead: int := 4
+    return(dead)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @pick(i1 %b) {
+  entry:
+    %b1 = alloca i1, align 1
+    store i1 %b, ptr %b1, align 1
+    %b2 = load i1, ptr %b1, align 1
+    %ifcond = icmp ne i1 %b2, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    ret i64 2
+
+  ifcont:                                           ; No predecessors!
+    unreachable
+  }
+
+  define i64 @start_up() {
+  entry:
+    %call = call i64 @pick(i1 true)
+    %call1 = call i64 @pick(i1 false)
+    %add = add i64 %call, %call1
+    ret i64 %add
+  }

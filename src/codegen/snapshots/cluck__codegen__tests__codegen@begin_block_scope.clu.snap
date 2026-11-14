@@ -1,0 +1,51 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/begin_block_scope.clu
+---
+src: |
+  start_up = proc() returns (int)
+    x: int := 1
+    begin
+      t: bool := true
+      begin
+        u: int := x + 1
+        x := u
+      end
+    end
+    begin
+      t: int := 5
+      x := x + t
+    end
+    t: int := 100
+    return(x + t)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @start_up() {
+  entry:
+    %x = alloca i64, align 8
+    store i64 1, ptr %x, align 4
+    %t = alloca i1, align 1
+    store i1 true, ptr %t, align 1
+    %u = alloca i64, align 8
+    %x1 = load i64, ptr %x, align 4
+    %add = add i64 %x1, 1
+    store i64 %add, ptr %u, align 4
+    %u2 = load i64, ptr %u, align 4
+    store i64 %u2, ptr %x, align 4
+    %t3 = alloca i64, align 8
+    store i64 5, ptr %t3, align 4
+    %x4 = load i64, ptr %x, align 4
+    %t5 = load i64, ptr %t3, align 4
+    %add6 = add i64 %x4, %t5
+    store i64 %add6, ptr %x, align 4
+    %t7 = alloca i64, align 8
+    store i64 100, ptr %t7, align 4
+    %x8 = load i64, ptr %x, align 4
+    %t9 = load i64, ptr %t7, align 4
+    %add10 = add i64 %x8, %t9
+    ret i64 %add10
+  }

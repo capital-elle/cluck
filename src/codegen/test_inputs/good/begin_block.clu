@@ -1,0 +1,11 @@
+start_up = proc() returns (int)
+  x: int := 1
+  y: int := 2
+  begin
+    t: int := x
+    x := y
+    y := t
+  end
+  begin end
+  return(x * 10 + y)
+end start_up

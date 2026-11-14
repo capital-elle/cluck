@@ -1,0 +1,23 @@
+start_up = proc()
+  x: int := 1
+  y: int := 2
+  begin
+    t: int := x
+    x := y
+    y := t
+  end
+
+  % keywords are case-insensitive, and blocks nest
+  BEGIN
+    Begin
+      x := x + 1
+    END
+  end;
+  bEgIn eNd
+
+  % keywords embedded in identifiers stay identifiers
+  beginning: int := 0
+  begin_at: int := 1
+  rebegin: bool := false
+  begin1: int := 2
+end start_up

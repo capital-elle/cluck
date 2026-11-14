@@ -1,0 +1,22 @@
+pick = proc(b: bool) returns (int)
+  if b then
+    begin
+      return(1)
+    end
+  else
+    begin
+      return(2)
+    end
+  end
+end pick
+
+start_up = proc() returns (int)
+  begin
+    begin
+      return(pick(true) + pick(false))
+    end
+    unreachable: int := 3
+  end
+  dead: int := 4
+  return(dead)
+end start_up

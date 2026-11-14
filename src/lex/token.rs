@@ -35,6 +35,7 @@ pub enum TokenKind {
     Do,
     Break,
     Continue,
+    Begin,
     Comma,
     Semicolon,
     Colon,
@@ -101,6 +102,7 @@ impl TokenKind {
             TokenKind::Do => "do",
             TokenKind::Break => "break",
             TokenKind::Continue => "continue",
+            TokenKind::Begin => "begin",
             TokenKind::Comma => ",",
             TokenKind::Semicolon => ";",
             TokenKind::Colon => ":",
@@ -241,6 +243,10 @@ pub enum Token {
     Break,
     #[regex("(?i)continue")]
     Continue,
+
+    // Blocks
+    #[regex("(?i)begin")]
+    Begin,
 
     #[token(",")]
     Comma,
@@ -395,6 +401,7 @@ impl Token {
             Token::Do => TokenKind::Do,
             Token::Break => TokenKind::Break,
             Token::Continue => TokenKind::Continue,
+            Token::Begin => TokenKind::Begin,
             Token::Comma => TokenKind::Comma,
             Token::Semicolon => TokenKind::Semicolon,
             Token::Colon => TokenKind::Colon,

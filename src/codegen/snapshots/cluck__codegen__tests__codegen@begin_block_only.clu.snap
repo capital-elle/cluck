@@ -1,0 +1,41 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/begin_block_only.clu
+---
+src: |
+  empty = proc()
+    begin end
+  end empty
+
+  nested_empty = proc()
+    begin
+      begin end
+    end
+  end nested_empty
+
+  start_up = proc() returns (int)
+    empty()
+    nested_empty()
+    return(0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @empty() {
+  entry:
+    ret i64 0
+  }
+
+  define i64 @nested_empty() {
+  entry:
+    ret i64 0
+  }
+
+  define i64 @start_up() {
+  entry:
+    %call = call i64 @empty()
+    %call1 = call i64 @nested_empty()
+    ret i64 0
+  }

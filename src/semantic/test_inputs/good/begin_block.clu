@@ -1,0 +1,52 @@
+start_up = proc() returns (int)
+  x: int := 1
+  y: int := 2
+  % the example from the issue: outer names are visible inside a block
+  begin
+    t: int := x
+    x := y
+    y := t
+  end
+  begin end
+
+  % sibling blocks may reuse a name, and a name may be declared again once
+  % the block that declared it has ended
+  begin
+    t: bool := true
+  end
+  begin
+    t: string := "two"
+    begin
+      u: int := x
+      x := u + y
+    end
+    u: char := 'u'
+  end
+  t: int := 3
+
+  i: int := 0
+  while i < 10 do
+    begin
+      i := i + 1
+      if i < 3 then
+        begin
+          continue
+        end
+      end
+      begin
+        break
+      end
+    end
+  end
+
+  if x > y then
+    begin
+      x := y
+    end
+  else
+    begin
+      y := x
+    end
+  end
+  return(x + y + t + i)
+end start_up

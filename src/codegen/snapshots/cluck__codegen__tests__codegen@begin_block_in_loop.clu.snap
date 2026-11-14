@@ -1,0 +1,80 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/begin_block_in_loop.clu
+---
+src: |
+  start_up = proc() returns (int)
+    i: int := 0
+    total: int := 0
+    while true do
+      begin
+        i := i + 1
+        if i = 2 then
+          begin
+            continue
+          end
+        end
+        if i > 4 then
+          begin
+            break
+          end
+        end
+        total := total + i
+      end
+    end
+    return(total)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+
+  define i64 @start_up() {
+  entry:
+    %i = alloca i64, align 8
+    store i64 0, ptr %i, align 4
+    %total = alloca i64, align 8
+    store i64 0, ptr %total, align 4
+    br label %whilecond
+
+  whilecond:                                        ; preds = %ifcont7, %then, %entry
+    br i1 true, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    %i1 = load i64, ptr %i, align 4
+    %add = add i64 %i1, 1
+    store i64 %add, ptr %i, align 4
+    %i2 = load i64, ptr %i, align 4
+    %equals = icmp eq i64 %i2, 2
+    %ifcond = icmp ne i1 %equals, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %whilebody
+    br label %whilecond
+
+  else:                                             ; preds = %whilebody
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %i3 = load i64, ptr %i, align 4
+    %greater_than = icmp sgt i64 %i3, 4
+    %ifcond4 = icmp ne i1 %greater_than, false
+    br i1 %ifcond4, label %then5, label %else6
+
+  then5:                                            ; preds = %ifcont
+    br label %whileexit
+
+  else6:                                            ; preds = %ifcont
+    br label %ifcont7
+
+  ifcont7:                                          ; preds = %else6
+    %total8 = load i64, ptr %total, align 4
+    %i9 = load i64, ptr %i, align 4
+    %add10 = add i64 %total8, %i9
+    store i64 %add10, ptr %total, align 4
+    br label %whilecond
+
+  whileexit:                                        ; preds = %then5, %whilecond
+    %total11 = load i64, ptr %total, align 4
+    ret i64 %total11
+  }

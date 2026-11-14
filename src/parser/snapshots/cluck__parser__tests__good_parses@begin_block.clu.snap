@@ -1,0 +1,96 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/begin_block.clu
+---
+src: |
+  start_up = proc()
+    x: int := 1
+    y: int := 2
+    begin
+      t: int := x
+      x := y
+      y := t
+    end
+    begin end;
+    return(x)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "x",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "y",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      2,
+                                  ),
+                              ),
+                          },
+                          Block(
+                              Body {
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "t",
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "x",
+                                              ),
+                                          ),
+                                      },
+                                      Assign {
+                                          name: "x",
+                                          exp: Primary(
+                                              Identifier(
+                                                  "y",
+                                              ),
+                                          ),
+                                      },
+                                      Assign {
+                                          name: "y",
+                                          exp: Primary(
+                                              Identifier(
+                                                  "t",
+                                              ),
+                                          ),
+                                      },
+                                  ],
+                              },
+                          ),
+                          Block(
+                              Body {
+                                  statements: [],
+                              },
+                          ),
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "x",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }
