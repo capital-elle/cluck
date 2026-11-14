@@ -1,0 +1,11 @@
+start_up = proc() returns (int)
+  ch : char := '\N'
+  ch := '\T'
+  ch := '\P'
+  ch := '\B'
+  ch := '\R'
+  ch := '\V'
+  str : string := "\N\T\P\B\R\V"
+  str := "a\Nb\tc"
+  return (0)
+end start_up

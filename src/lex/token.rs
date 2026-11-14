@@ -343,10 +343,7 @@ pub enum Token {
         extract_char
     )]
     CharLiteral(char),
-    #[regex(
-        r#""([^"\\]|(\\'|\\"|\\\\|\\n|\\t|\\p|\\b|\\r|\\v|\\\d\d\d))*""#,
-        extract_string
-    )]
+    #[regex(r#""([^"\\]|\\['"\\nNtTpPbBrRvV]|\\\d\d\d)*""#, extract_string)]
     StringLiteral(String),
 
     #[regex("(?i)nil")]
