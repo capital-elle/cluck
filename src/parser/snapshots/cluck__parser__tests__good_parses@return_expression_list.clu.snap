@@ -1,0 +1,242 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/return_expression_list.clu
+---
+src: |
+  divmod = proc (a, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  mixed = proc (n: int) returns (int, bool, string)
+      if n > 0 then
+          return (n, true, "positive")
+      end
+      return (-n, false, "not positive")
+  end mixed
+
+  nested_calls = proc (a, b: int) returns (int, int)
+      return (min(a, b), max(a, b))
+  end nested_calls
+
+  stop = proc ()
+      return
+  end stop
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "divmod",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  BinaryExp {
+                                      op: Div,
+                                      left: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  BinaryExp {
+                                      op: Remainder,
+                                      left: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "mixed",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "n",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                      Bool,
+                      String,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          If {
+                              condition: BinaryExp {
+                                  op: GreaterThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "n",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  Identifier(
+                                                      "n",
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  StringLiteral(
+                                                      "positive",
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  UnaryExp {
+                                      op: Negate,
+                                      exp: Primary(
+                                          Identifier(
+                                              "n",
+                                          ),
+                                      ),
+                                  },
+                                  Primary(
+                                      BoolLiteral(
+                                          false,
+                                      ),
+                                  ),
+                                  Primary(
+                                      StringLiteral(
+                                          "not positive",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "nested_calls",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "min",
+                                          ),
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                                  Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "max",
+                                          ),
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "stop",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

@@ -1,0 +1,11 @@
+sign_and_size = proc (n: int) returns (bool, int)
+    if n < 0 then
+        return (true, -n)
+    elseif n > 0 then
+        return (false, n)
+    end
+end sign_and_size
+
+stop = proc ()
+    return
+end stop

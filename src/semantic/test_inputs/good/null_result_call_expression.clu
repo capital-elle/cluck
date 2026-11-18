@@ -1,0 +1,8 @@
+unit = proc () returns (null)
+    return (nil)
+end unit
+
+p = proc () returns (int)
+    x: null := unit()
+    return (0)
+end p

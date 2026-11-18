@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use cluck::lex::token::lex_src_or_die;
 use cluck::parser::parse_module;
-use cluck::semantic::{analyzer::Analyzer, library::Library};
+use cluck::semantic::{analyzer::Analyzer, error::SemanticError, library::Library};
 use cluck::{front_end, Cli};
 
 fn fixture(relative: &str) -> PathBuf {
@@ -37,6 +37,50 @@ fn parse_errors_include_the_production_source_span() {
 }
 
 #[test]
+fn returns_list_errors_point_at_the_token_after_a_type() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/returns_missing_comma.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected token bool, expected comma or right paren at line 1, columns 25-29");
+}
+
+#[test]
+fn returns_list_cut_off_after_a_type_reports_the_end_of_file() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/returns_eof_after_type.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected end of file at line 1, columns 24-24");
+}
+
+#[test]
+fn returns_list_cut_off_after_a_comma_reports_the_end_of_file() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/returns_eof_after_comma.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected end of file at line 1, columns 25-25");
+}
+
+#[test]
+fn return_list_errors_point_at_the_token_after_a_value() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/return_missing_second_comma.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected token 3, expected comma or right paren at line 2, columns 16-17");
+}
+
+#[test]
 fn parse_errors_show_literals_as_clu_escapes() {
     let error = front_end::process_file(
         &fixture("src/parser/test_inputs/bad_inputs/string_literal_as_type.clu"),
@@ -47,9 +91,8 @@ fn parse_errors_show_literals_as_clu_escapes() {
     insta::assert_snapshot!(error, @r#"parse error: unexpected token "\303\251\n", expected type specifier at line 1, columns 21-33"#);
 }
 
-#[test]
-fn semantic_errors_use_the_offending_expression_span() {
-    let path = fixture("src/semantic/test_inputs/bad/undefined_variable.clu");
+fn semantic_error(relative: &str) -> SemanticError {
+    let path = fixture(relative);
     let ast = front_end::process_file(&path, &default_cli())
         .expect("fixture should lex and parse")
         .expect("normal compilation should produce an AST");
@@ -58,11 +101,45 @@ fn semantic_errors_use_the_offending_expression_span() {
         .process_module(&path.to_string_lossy(), &ast)
         .expect("fixture should build a library entry");
 
-    let error = Analyzer::new(&path.to_string_lossy(), &library)
+    Analyzer::new(&path.to_string_lossy(), &library)
         .analyze(&ast)
-        .expect_err("fixture should fail semantic analysis");
+        .expect_err("fixture should fail semantic analysis")
+}
+
+#[test]
+fn semantic_errors_use_the_offending_expression_span() {
+    let error = semantic_error("src/semantic/test_inputs/bad/undefined_variable.clu");
 
     insta::assert_snapshot!(error, @"undefined symbol 'bar' at line 2, columns 3-6");
+}
+
+#[test]
+fn return_type_errors_point_at_the_mismatched_value() {
+    let error = semantic_error("src/semantic/test_inputs/bad/return_second_value_mismatch.clu");
+
+    insta::assert_snapshot!(error, @"type mismatch: expected Bool, got Int at line 2, columns 14-15");
+}
+
+#[test]
+fn return_values_are_checked_left_to_right() {
+    let error =
+        semantic_error("src/semantic/test_inputs/bad/return_values_checked_left_to_right.clu");
+
+    insta::assert_snapshot!(error, @"type mismatch: expected Int, got Bool at line 2, columns 11-15");
+}
+
+#[test]
+fn return_count_errors_point_at_the_nested_return() {
+    let error = semantic_error("src/semantic/test_inputs/bad/return_count_mismatch_nested.clu");
+
+    insta::assert_snapshot!(error, @"wrong number of return values: expected 2, got 1 at line 4, columns 7-13");
+}
+
+#[test]
+fn multiple_result_call_errors_point_at_the_inner_call() {
+    let error = semantic_error("src/semantic/test_inputs/bad/two_result_call_as_argument.clu");
+
+    insta::assert_snapshot!(error, @"'pair' returns 2 values, but a call used as an expression must return exactly one at line 10, columns 16-22");
 }
 
 #[test]
@@ -81,18 +158,8 @@ fn ast_equality_ignores_span_provenance() {
 
 #[test]
 fn array_constructor_errors_use_the_offending_element_span() {
-    let path = fixture("src/semantic/test_inputs/bad/array_constructor_element_mismatch.clu");
-    let ast = front_end::process_file(&path, &default_cli())
-        .expect("fixture should lex and parse")
-        .expect("normal compilation should produce an AST");
-    let mut library = Library::new();
-    library
-        .process_module(&path.to_string_lossy(), &ast)
-        .expect("fixture should build a library entry");
-
-    let error = Analyzer::new(&path.to_string_lossy(), &library)
-        .analyze(&ast)
-        .expect_err("fixture should fail semantic analysis");
+    let error =
+        semantic_error("src/semantic/test_inputs/bad/array_constructor_element_mismatch.clu");
 
     insta::assert_snapshot!(error, @"type mismatch: expected Int, got Bool at line 2, columns 39-43");
 }

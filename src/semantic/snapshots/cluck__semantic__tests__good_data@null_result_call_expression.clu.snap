@@ -1,0 +1,118 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/null_result_call_expression.clu
+---
+src: |
+  unit = proc () returns (null)
+      return (nil)
+  end unit
+
+  p = proc () returns (int)
+      x: null := unit()
+      return (0)
+  end p
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "unit",
+                  arg_list: [],
+                  returns: [
+                      Null,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Null,
+                                      exp: Primary(
+                                          Nil,
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "p",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "x",
+                              typ: Null,
+                              exp: TypedExpression {
+                                  typ: Null,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "unit",
+                                          ),
+                                          args: [],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "p",
+          Proc {
+              name: "p",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "unit",
+          Proc {
+              name: "unit",
+              args: [],
+              returns: [
+                  Null,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "p",
+          "test_module",
+      ),
+      (
+          "unit",
+          "test_module",
+      ),
+  ]

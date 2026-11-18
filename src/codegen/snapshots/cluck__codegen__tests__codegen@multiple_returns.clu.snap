@@ -1,0 +1,63 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/multiple_returns.clu
+---
+src: |
+  sign_and_size = proc (n: int) returns (bool, int)
+      if n < 0 then
+          return (true, -n)
+      elseif n > 0 then
+          return (false, n)
+      end
+  end sign_and_size
+
+  stop = proc ()
+      return
+  end stop
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define { i1, i64 } @sign_and_size(i64 %n) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %less_than = icmp slt i64 %n2, 0
+    %ifcond = icmp ne i1 %less_than, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    %n3 = load i64, ptr %n1, align 8
+    %negate = sub i64 0, %n3
+    %mrv = insertvalue { i1, i64 } { i1 true, i64 poison }, i64 %negate, 1
+    ret { i1, i64 } %mrv
+
+  else:                                             ; preds = %entry
+    %n4 = load i64, ptr %n1, align 8
+    %greater_than = icmp sgt i64 %n4, 0
+    %ifcond5 = icmp ne i1 %greater_than, false
+    br i1 %ifcond5, label %then6, label %else7
+
+  ifcont:                                           ; preds = %ifcont8
+    ret { i1, i64 } zeroinitializer
+
+  then6:                                            ; preds = %else
+    %n9 = load i64, ptr %n1, align 8
+    %mrv10 = insertvalue { i1, i64 } { i1 false, i64 poison }, i64 %n9, 1
+    ret { i1, i64 } %mrv10
+
+  else7:                                            ; preds = %else
+    br label %ifcont8
+
+  ifcont8:                                          ; preds = %else7
+    br label %ifcont
+  }
+
+  define i64 @stop() {
+  entry:
+    ret i64 0
+  }

@@ -1,0 +1,159 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/multiple_results_call_statement.clu
+---
+src: |
+  pair = proc () returns (int, bool)
+      return (1, true)
+  end pair
+
+  nothing = proc ()
+      return
+  end nothing
+
+  start_up = proc () returns (int)
+      pair()
+      nothing()
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pair",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                      Bool,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          BoolLiteral(
+                                              true,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "nothing",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Invocation {
+                              target: Identifier(
+                                  "pair",
+                              ),
+                              args: [],
+                          },
+                          Invocation {
+                              target: Identifier(
+                                  "nothing",
+                              ),
+                              args: [],
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "nothing",
+          Proc {
+              name: "nothing",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+      (
+          "pair",
+          Proc {
+              name: "pair",
+              args: [],
+              returns: [
+                  Int,
+                  Bool,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "nothing",
+          "test_module",
+      ),
+      (
+          "pair",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

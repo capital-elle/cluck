@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/return_too_many_values.clu
+---
+src: |
+  p = proc() returns (int)
+    return (1, 2)
+  end p
+err: |-
+  ReturnCountMismatch {
+      expected: 1,
+      got: 2,
+  }

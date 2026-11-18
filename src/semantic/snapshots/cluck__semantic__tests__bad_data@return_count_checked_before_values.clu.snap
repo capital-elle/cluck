@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/return_count_checked_before_values.clu
+---
+src: |
+  p = proc() returns (int, int)
+    return (missing)
+  end p
+err: |-
+  ReturnCountMismatch {
+      expected: 2,
+      got: 1,
+  }

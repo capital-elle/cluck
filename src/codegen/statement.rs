@@ -2,11 +2,11 @@
 
 use super::error::CodeGenError;
 use super::inkwell_utils::EnumToBasic;
-use super::typespec::LLVMTypes;
+use super::typespec::{return_type, LLVMTypes};
 use super::{codegen_call, CodeGen, CodeGenContext, LoopTargets};
 use crate::semantic::sem_tree;
 
-use inkwell::values::{AnyValue, AnyValueEnum};
+use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum};
 
 /// Emits each statement in order into the current basic block.
 ///
@@ -37,11 +37,23 @@ pub(super) fn codegen_statements<'ctx>(
 impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         match self {
-            sem_tree::Statement::Return(expr) => {
-                let ret_val = expr[0].codegen(context)?;
-                let basic_val = ret_val.to_basic_value()?;
-                context.builder.build_return(Some(&basic_val))?;
-                Ok(ret_val)
+            sem_tree::Statement::Return(exprs) => {
+                let mut values = Vec::with_capacity(exprs.len());
+                for exp in exprs {
+                    let value = exp.codegen(context)?;
+                    values.push(
+                        BasicValueEnum::try_from(value)
+                            .map_err(|()| CodeGenError::UnsupportedType)?,
+                    );
+                }
+                let ret = match values.as_slice() {
+                    [] => context
+                        .builder
+                        .build_return(Some(&return_type(&[], context).const_zero()))?,
+                    [value] => context.builder.build_return(Some(value))?,
+                    results => context.builder.build_aggregate_return(results)?,
+                };
+                Ok(ret.as_any_value_enum())
             }
             sem_tree::Statement::InitializeVariable { name, typ, exp } => {
                 // start by allocating the variable

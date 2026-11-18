@@ -1,0 +1,2 @@
+p = proc() returns (int,)
+end p

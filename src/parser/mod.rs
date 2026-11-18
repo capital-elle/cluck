@@ -11,8 +11,34 @@ mod typespec;
 use std::fmt;
 
 use crate::lex::token_stream::TokenError;
-use crate::lex::{token::TokenKind, SourceSpan};
+use crate::lex::{token::TokenKind, SourceSpan, Token, TokenStream};
 pub use module::parse_module;
+
+/// Parse `( item, item, ... )` with at least one item, such as a `returns` type list or the
+/// values of a `return` statement.
+fn parse_parenthesized_list<T>(
+    ts: &mut TokenStream,
+    mut parse_item: impl FnMut(&mut TokenStream) -> Result<T, ParseError>,
+) -> Result<Vec<T>, ParseError> {
+    ts.expect_next(&Token::LParen)?;
+    let mut items = vec![parse_item(ts)?];
+    while !ts.eat_if(&Token::RParen) {
+        let span = ts.current_span();
+        if !ts.eat_if(&Token::Comma) {
+            let got = ts
+                .advance()
+                .ok_or_else(|| ParseError::UnexpectedEOF.at(span))?
+                .clone();
+            return Err(ParseError::UnexpectedSyntax {
+                got,
+                want: SyntaxExpectation::CommaOrRightParen,
+            }
+            .at(span));
+        }
+        items.push(parse_item(ts)?);
+    }
+    Ok(items)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyntaxExpectation {

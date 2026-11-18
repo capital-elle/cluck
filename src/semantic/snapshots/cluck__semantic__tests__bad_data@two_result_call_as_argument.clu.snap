@@ -1,0 +1,22 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/two_result_call_as_argument.clu
+---
+src: |
+  pair = proc () returns (int, bool)
+      return (1, true)
+  end pair
+
+  id = proc (i: int) returns (int)
+      return (i)
+  end id
+
+  p = proc () returns (int)
+      return (id(pair()))
+  end p
+err: |-
+  CallNotSingleValued {
+      name: "pair",
+      results: 2,
+  }

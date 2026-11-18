@@ -1,0 +1,18 @@
+divmod = proc (a, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+mixed = proc (n: int) returns (int, bool, string)
+    if n > 0 then
+        return (n, true, "positive")
+    end
+    return (-n, false, "not positive")
+end mixed
+
+nested_calls = proc (a, b: int) returns (int, int)
+    return (min(a, b), max(a, b))
+end nested_calls
+
+stop = proc ()
+    return
+end stop

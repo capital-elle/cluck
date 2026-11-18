@@ -1,0 +1,85 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/returns_type_list.clu
+---
+src: |
+  pair = proc() returns (int, bool)
+  end pair
+
+  many = proc(s: string) returns (int, real, char, string, array[int])
+  end many
+
+  no_spaces = proc() returns (int,int)
+  end no_spaces
+
+  one = proc() returns (null)
+  end one
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pair",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                      Bool,
+                  ],
+                  body: RoutineBody {
+                      statements: [],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "many",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: String,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                      Real,
+                      Char,
+                      String,
+                      Array(
+                          Int,
+                      ),
+                  ],
+                  body: RoutineBody {
+                      statements: [],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "no_spaces",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "one",
+                  arg_list: [],
+                  returns: [
+                      Null,
+                  ],
+                  body: RoutineBody {
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+  }

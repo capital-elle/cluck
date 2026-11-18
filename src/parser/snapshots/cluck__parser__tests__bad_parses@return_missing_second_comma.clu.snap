@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/return_missing_second_comma.clu
+---
+src: |
+  p = proc() returns (int, int, int)
+    return (1, 2 3)
+  end p
+err: 'UnexpectedSyntax { got: IntegerLiteral(3), want: CommaOrRightParen }'

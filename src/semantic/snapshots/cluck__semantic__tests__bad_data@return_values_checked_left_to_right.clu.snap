@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/return_values_checked_left_to_right.clu
+---
+src: |
+  p = proc() returns (int, bool)
+    return (true, missing)
+  end p
+err: |-
+  TypeMismatch(
+      "Bool",
+      "Int",
+  )

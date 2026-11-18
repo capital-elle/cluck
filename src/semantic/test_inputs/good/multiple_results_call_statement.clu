@@ -1,0 +1,13 @@
+pair = proc () returns (int, bool)
+    return (1, true)
+end pair
+
+nothing = proc ()
+    return
+end nothing
+
+start_up = proc () returns (int)
+    pair()
+    nothing()
+    return (0)
+end start_up

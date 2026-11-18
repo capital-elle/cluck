@@ -1,0 +1,14 @@
+divmod = proc (a, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+describe = proc (n: int) returns (int, bool, string)
+    if n > 0 then
+        return (n, true, "positive")
+    end
+    return (-n, false, "not positive")
+end describe
+
+stop = proc ()
+    return
+end stop

@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/two_result_call_as_array_low_bound.clu
+---
+src: |
+  pair = proc () returns (int, bool)
+      return (1, true)
+  end pair
+
+  p = proc () returns (array[int])
+      return (array[int]$[pair(): 1])
+  end p
+err: |-
+  CallNotSingleValued {
+      name: "pair",
+      results: 2,
+  }

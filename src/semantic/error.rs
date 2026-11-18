@@ -12,6 +12,17 @@ pub enum SemanticError {
     UndefinedSymbol(String),
     DuplicateSymbol(String),
     TypeMismatch(String, String),
+    /// A `return` statement gives a different number of values than the routine's `returns`
+    /// clause declares.
+    ReturnCountMismatch {
+        expected: usize,
+        got: usize,
+    },
+    /// A call used as an expression names a routine that doesn't return exactly one value.
+    CallNotSingleValued {
+        name: String,
+        results: usize,
+    },
     /// Syntax that parses fine but isn't handled by semantic analysis yet (e.g. invoking a
     /// non-identifier target).
     Unsupported(String),
@@ -29,6 +40,16 @@ impl fmt::Display for SemanticError {
             SemanticError::TypeMismatch(got, want) => {
                 write!(f, "type mismatch: expected {want}, got {got}")
             }
+            SemanticError::ReturnCountMismatch { expected, got } => {
+                write!(
+                    f,
+                    "wrong number of return values: expected {expected}, got {got}"
+                )
+            }
+            SemanticError::CallNotSingleValued { name, results } => write!(
+                f,
+                "'{name}' returns {results} values, but a call used as an expression must return exactly one"
+            ),
             SemanticError::Unsupported(what) => write!(f, "unsupported: {what}"),
             SemanticError::OutsideLoop(stmt) => write!(f, "'{stmt}' outside of a loop"),
             SemanticError::InvalidState => write!(f, "invalid compiler state"),
