@@ -16,6 +16,9 @@ pub enum CodeGenError {
     EmptyRoutineBody,
     /// An operator reached a codegen helper that doesn't know how to handle it.
     InvalidOperator(String),
+    /// `start_up` declares this many results, but its result becomes the exit status, so it can
+    /// have at most one.
+    MultiResultStartUp(usize),
 }
 
 impl fmt::Display for CodeGenError {
@@ -36,6 +39,10 @@ impl fmt::Display for CodeGenError {
                 write!(f, "routine body produced no value to return")
             }
             CodeGenError::InvalidOperator(op) => write!(f, "invalid operator: {op}"),
+            CodeGenError::MultiResultStartUp(results) => write!(
+                f,
+                "start_up returns {results} values; expected at most one result for the process exit status"
+            ),
         }
     }
 }

@@ -61,7 +61,7 @@ fn emit_main_shim_if_startup(
     for item in &module.components {
         let parser::ast::TopLevelItem::Procedure(proc) = &item.node;
         if proc.name == "start_up" {
-            return context.emit_main_shim(!proc.returns.is_empty());
+            return context.emit_main_shim(proc.returns.len());
         }
     }
     Ok(())

@@ -267,8 +267,13 @@ impl<'ctx> CodeGenContext<'ctx> {
             .find_map(|scope| scope.get(name).map(|sym| sym.ptr))
     }
 
-    /// Emit a platform `main` function that calls the CLU `start_up` procedure.
-    pub fn emit_main_shim(&self, has_return: bool) -> Result<(), error::CodeGenError> {
+    /// Emit a platform `main` function that calls the CLU `start_up` procedure, which has
+    /// `results` results. Its result, if any, becomes the process exit status.
+    pub fn emit_main_shim(&self, results: usize) -> Result<(), error::CodeGenError> {
+        if results > 1 {
+            return Err(error::CodeGenError::MultiResultStartUp(results));
+        }
+        let has_return = results == 1;
         let fn_type = if has_return {
             self.context.i32_type().fn_type(&[], false)
         } else {

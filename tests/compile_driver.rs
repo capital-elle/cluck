@@ -80,3 +80,31 @@ fn compile_and_shorthand_report_the_same_errors() {
     insta::assert_snapshot!(stderr, @"Error processing module bad.clu: semantic error: undefined symbol 'missing' at line 2, columns 9-16");
     assert!(!dir.join("bad.clu.o").exists());
 }
+
+#[test]
+fn compile_rejects_a_start_up_with_several_results() {
+    for (returns, values) in [("int, int", "0, 1"), ("int, int, int", "0, 1, 2")] {
+        for flags in [&[][..], &["--no-write"], &["--emit-assembly"]] {
+            let directory = tempfile::tempdir().unwrap();
+            let dir = directory.path();
+            fs::write(
+                dir.join("main.clu"),
+                format!("start_up = proc() returns ({returns})\nreturn ({values})\nend start_up\n"),
+            )
+            .unwrap();
+            let result = compile(dir, true, &[&["main.clu"][..], flags].concat());
+            assert!(!result.status.success(), "{returns} {flags:?}");
+            assert!(!dir.join("main.clu.o").exists());
+            assert!(!dir.join("main.clu.s").exists());
+            let count = returns.split(',').count();
+            assert_eq!(
+                String::from_utf8(result.stderr).unwrap(),
+                format!(
+                    "Error processing module main.clu: code generation error: start_up returns \
+                     {count} values; expected at most one result for the process exit status\n"
+                ),
+                "{flags:?}"
+            );
+        }
+    }
+}
