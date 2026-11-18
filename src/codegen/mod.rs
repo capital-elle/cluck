@@ -378,6 +378,26 @@ mod tests {
         assert_eq!(result, 0);
     }
 
+    // A string is a pointer in address space 0, so its literal must be too, even when the target
+    // puts globals somewhere else by default.
+    #[test]
+    fn string_literals_stay_in_address_space_zero() {
+        let (module, _) = analyze_str(
+            r#"greet = proc() returns (string)
+                 return ("a")
+               end greet"#,
+        );
+        let llvm_ctx = inkwell::context::Context::create();
+        let target = crate::back_end::setup_target();
+        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module", &target);
+        let layout = inkwell::targets::TargetData::create("e-p:64:64-G1");
+        codegen_ctx
+            .module
+            .set_data_layout(&layout.get_data_layout());
+        module.unwrap().codegen(&codegen_ctx).unwrap();
+        codegen_ctx.module.verify().unwrap();
+    }
+
     #[test]
     fn module_uses_the_target_triple_and_data_layout() {
         let llvm_ctx = inkwell::context::Context::create();

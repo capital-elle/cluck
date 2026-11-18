@@ -5,7 +5,9 @@ use super::{codegen_call, codegen_chained_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
 
+use inkwell::module::Linkage;
 use inkwell::values::{AnyValue, AnyValueEnum};
+use inkwell::AddressSpace;
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
@@ -70,15 +72,27 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 let v = context
                     .context
                     .i8_type()
-                    .const_int(*ch as u64, false)
+                    .const_int(char_to_byte(*ch)?.into(), false)
                     .as_any_value_enum();
                 Ok(v)
             }
             sem_tree::Primary::StringLiteral(str) => {
-                let v = context
-                    .builder
-                    .build_global_string_ptr(str, &context.get_name("str"))?;
-                Ok(v.as_any_value_enum())
+                let bytes = str
+                    .chars()
+                    .map(char_to_byte)
+                    .collect::<Result<Vec<_>, _>>()?;
+                let value = context.context.const_string(&bytes, true);
+                let global = context.module.add_global(
+                    value.get_type(),
+                    Some(AddressSpace::default()),
+                    &context.get_name("str"),
+                );
+                global.set_linkage(Linkage::Private);
+                global.set_unnamed_addr(true);
+                global.set_constant(true);
+                global.set_alignment(1);
+                global.set_initializer(&value);
+                Ok(global.as_pointer_value().as_any_value_enum())
             }
             sem_tree::Primary::Identifier(var_name) => {
                 let var_load = context.load_for_symbol(var_name)?;
@@ -97,6 +111,13 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             )),
         }
     }
+}
+
+/// Convert a char from a literal to the byte it stands for. The lexer stores each byte as the char
+/// with the same code point, so anything above U+00FF means an earlier stage broke that rule.
+fn char_to_byte(ch: char) -> Result<u8, CodeGenError> {
+    u8::try_from(ch)
+        .map_err(|_| CodeGenError::BuildFailed(format!("char literal {ch:?} is not a byte")))
 }
 
 /// Encode a value as the i64 word that the runtime's generic array functions take. See

@@ -5,7 +5,7 @@ input_file: src/lex/test_inputs/bad/bad_string_escape_6.clu
 ---
 src: |
   start_up = proc() returns (int)
-    str : string := "\200"
+    str : string := "\400"
     return (0)
   end start_up
 err: InvalidToken

@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/string_literal_as_type.clu
+---
+src: |
+  start_up = proc(s : "\303\251\n") returns (int)
+    return (0)
+  end start_up
+err: 'ExpectedTypeSpecifier { got: StringLiteral("Ã©\n") }'

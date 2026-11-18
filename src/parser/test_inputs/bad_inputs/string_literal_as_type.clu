@@ -1,0 +1,3 @@
+start_up = proc(s : "\303\251\n") returns (int)
+  return (0)
+end start_up

@@ -302,11 +302,8 @@ fn bool_elements_are_zero_extended() {
     );
 }
 
-// Only a char above 127 can tell zero extension from sign extension. A plain
-// character in a literal must be printing ASCII, and an octal escape stops at
-// \177, so no CLU source can write such a char yet.
+// Only a char above 127 can tell zero extension from sign extension.
 #[test]
-#[ignore = "needs a char above 127; ELI-97 allows octal escapes such as \\351"]
 fn char_elements_are_zero_extended() {
     run_build(
         "build = proc() returns (array[char])
@@ -376,6 +373,49 @@ fn string_elements_are_passed_as_pointers() {
             // stays alive as long as the JIT does.
             let string = unsafe { CStr::from_ptr(element as usize as *const c_char) };
             assert_eq!(string.to_str(), Ok("hello"));
+        },
+    );
+}
+
+#[test]
+fn string_escapes_above_127_are_one_byte_each() {
+    run_build(
+        r#"build = proc() returns (array[string])
+               return (array[string]$["\303\251\200\377"])
+           end build"#,
+        |_, calls| {
+            let [Create { .. }, Addh { array: 1, element }] = *calls else {
+                panic!("unexpected runtime calls: {calls:?}");
+            };
+            // SAFETY: the program passed the address of a NUL-terminated global string, which
+            // stays alive as long as the JIT does.
+            let string = unsafe { CStr::from_ptr(element as usize as *const c_char) };
+            assert_eq!(string.to_bytes(), [0xC3, 0xA9, 0x80, 0xFF]);
+        },
+    );
+}
+
+#[test]
+fn string_literals_keep_embedded_and_trailing_nul_bytes() {
+    run_build(
+        r#"build = proc() returns (array[string])
+               return (array[string]$["", "a\000\377"])
+           end build"#,
+        |_, calls| {
+            let [Create { .. }, Addh { element: empty, .. }, Addh { element: nul, .. }] = *calls
+            else {
+                panic!("unexpected runtime calls: {calls:?}");
+            };
+            // SAFETY: each address is a global byte array as long as its literal plus a NUL
+            // terminator, and the globals stay alive as long as the JIT does.
+            let (empty, nul) = unsafe {
+                (
+                    std::slice::from_raw_parts(empty as usize as *const u8, 1),
+                    std::slice::from_raw_parts(nul as usize as *const u8, 4),
+                )
+            };
+            assert_eq!(empty, [0]);
+            assert_eq!(nul, [b'a', 0, 0xFF, 0]);
         },
     );
 }

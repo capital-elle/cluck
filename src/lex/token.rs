@@ -350,6 +350,11 @@ pub enum Token {
     //
     // An escape is a backslash followed by a quote, a backslash, one of the
     // letters n t p b r v in either case, or exactly three octal digits.
+    //
+    // A CLU char is one byte, so an octal escape can go up to `\377`. A byte
+    // is stored as the Rust char with the same code point (U+0000 to U+00FF).
+    // Each char in a string literal is therefore one byte, not UTF-8 text:
+    // `"\303\251"` holds two chars, and codegen must emit each as one byte.
     #[regex(r#"'([ -&(-\[\]-~]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})'"#, extract_char)]
     CharLiteral(char),
     #[regex(r#""([ !#-\[\]-~]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})*""#, extract_string)]
@@ -372,8 +377,18 @@ impl fmt::Display for Token {
             Token::BadIdentifier(s) | Token::Identifier(s) => f.write_str(s),
             Token::IntegerLiteral(n) => write!(f, "{n}"),
             Token::RealLiteral(n) => write!(f, "{n}"),
-            Token::CharLiteral(c) => write!(f, "'{c}'"),
-            Token::StringLiteral(s) => write!(f, "\"{s}\""),
+            Token::CharLiteral(c) => {
+                f.write_str("'")?;
+                write_escaped(f, *c, '\'')?;
+                f.write_str("'")
+            }
+            Token::StringLiteral(s) => {
+                f.write_str("\"")?;
+                for c in s.chars() {
+                    write_escaped(f, c, '"')?;
+                }
+                f.write_str("\"")
+            }
             _ => f.write_str(self.token_text()),
         }
     }
@@ -480,6 +495,23 @@ impl Token {
     }
 }
 
+/// Write one char of a char or string literal as CLU source, so that diagnostics show the escape
+/// the programmer wrote rather than the raw byte. `quote` is the literal's delimiter.
+fn write_escaped(f: &mut fmt::Formatter, c: char, quote: char) -> fmt::Result {
+    match c {
+        '\\' => f.write_str("\\\\"),
+        '\n' => f.write_str("\\n"),
+        '\t' => f.write_str("\\t"),
+        '\x0C' => f.write_str("\\p"),
+        '\x08' => f.write_str("\\b"),
+        '\r' => f.write_str("\\r"),
+        '\x0B' => f.write_str("\\v"),
+        _ if c == quote => write!(f, "\\{c}"),
+        ' '..='~' => write!(f, "{c}"),
+        _ => write!(f, "\\{:03o}", u32::from(c)),
+    }
+}
+
 /// Create a Lexer object from a string.
 pub fn lex_src(src: &str) -> logos::Lexer<'_, Token> {
     Token::lexer(src)
@@ -521,14 +553,9 @@ fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
                 let mut chars = char_as_string.chars();
                 chars.next();
                 let code_point_str: String = chars.collect();
-                if let Ok(ascii_code) = u8::from_str_radix(&code_point_str, 8) {
-                    if ascii_code > 127 {
-                        return Err(LexicalError::InvalidToken);
-                    } else {
-                        return Ok(char::from_u32(ascii_code.into()).unwrap());
-                    }
-                }
-                Err(LexicalError::InvalidToken)
+                u8::from_str_radix(&code_point_str, 8)
+                    .map(char::from)
+                    .map_err(|_| LexicalError::InvalidToken)
             } else {
                 Ok(char_as_string.chars().next().unwrap())
             }
@@ -568,12 +595,9 @@ fn extract_string(lex: &mut logos::Lexer<Token>) -> Result<String, LexicalError>
                             }
                             _ => return Err(LexicalError::InvalidToken),
                         }
-                        let code_point = u32::from_str_radix(char_code.as_str(), 8).unwrap();
-                        if code_point > 127 {
-                            return Err(LexicalError::InvalidToken);
-                        }
-                        let decoded_char = char::from_u32(code_point).unwrap();
-                        str.push(decoded_char);
+                        let byte = u8::from_str_radix(char_code.as_str(), 8)
+                            .map_err(|_| LexicalError::InvalidToken)?;
+                        str.push(char::from(byte));
                     }
                     _ => return Err(LexicalError::InvalidToken),
                 }
