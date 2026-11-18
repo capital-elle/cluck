@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/return_trailing_comma.clu
+---
+src: |
+  p = proc() returns (int)
+    return (1,)
+  end p
+err: UnhandledCase

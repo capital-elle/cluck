@@ -1,0 +1,12 @@
+grouped = proc () returns (int)
+    return ((1))
+end grouped
+
+grouped_first = proc () returns (int, int)
+    return ((1 + 2), 3); f()
+end grouped_first
+
+bare_then_call = proc ()
+    return
+    f(1, 2)
+end bare_then_call

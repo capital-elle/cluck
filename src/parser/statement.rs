@@ -8,6 +8,7 @@ use crate::lex::{token::TokenKind, Token, TokenStream};
 use super::{
     ast,
     expression::{parse_call_suffixes, parse_expression},
+    parse_parenthesized_list,
     typespec::parse_typespec,
     ParseError,
 };
@@ -29,15 +30,12 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
     };
     match next {
         Token::Return => {
-            let mut exprs = vec![];
             ts.advance();
-            // if there is a return value it will be wrapped in parens.
-            if ts.is_next(&Token::LParen) {
-                ts.advance();
-                let expr = parse_expression(ts)?;
-                exprs.push(expr);
-                ts.expect_next(&Token::RParen)?;
-            }
+            let exprs = if ts.is_next(&Token::LParen) {
+                parse_parenthesized_list(ts, parse_expression)?
+            } else {
+                vec![]
+            };
             ts.skip_semi();
             Ok(Some(ast::Statement::Return(exprs)))
         }

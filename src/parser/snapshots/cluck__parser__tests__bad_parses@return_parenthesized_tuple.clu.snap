@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/return_parenthesized_tuple.clu
+---
+src: |
+  p = proc() returns (int)
+    return ((1, 2))
+  end p
+err: 'UnexpectedToken { got: Comma, want: RParen }'

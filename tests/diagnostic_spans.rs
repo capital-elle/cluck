@@ -70,6 +70,17 @@ fn returns_list_cut_off_after_a_comma_reports_the_end_of_file() {
 }
 
 #[test]
+fn return_list_errors_point_at_the_token_after_a_value() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/return_missing_second_comma.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected token 3, expected comma or right paren at line 2, columns 16-17");
+}
+
+#[test]
 fn parse_errors_show_literals_as_clu_escapes() {
     let error = front_end::process_file(
         &fixture("src/parser/test_inputs/bad_inputs/string_literal_as_type.clu"),

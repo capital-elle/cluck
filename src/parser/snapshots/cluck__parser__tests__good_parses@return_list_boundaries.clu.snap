@@ -1,0 +1,118 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/return_list_boundaries.clu
+---
+src: |
+  grouped = proc () returns (int)
+      return ((1))
+  end grouped
+
+  grouped_first = proc () returns (int, int)
+      return ((1 + 2), 3); f()
+  end grouped_first
+
+  bare_then_call = proc ()
+      return
+      f(1, 2)
+  end bare_then_call
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "grouped",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "grouped_first",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  BinaryExp {
+                                      op: Add,
+                                      left: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                                  Primary(
+                                      IntLiteral(
+                                          3,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          Invocation {
+                              target: Identifier(
+                                  "f",
+                              ),
+                              args: [],
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "bare_then_call",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [],
+                          ),
+                          Invocation {
+                              target: Identifier(
+                                  "f",
+                              ),
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                                  Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

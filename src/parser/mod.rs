@@ -14,7 +14,8 @@ use crate::lex::token_stream::TokenError;
 use crate::lex::{token::TokenKind, SourceSpan, Token, TokenStream};
 pub use module::parse_module;
 
-/// Parse `( item, item, ... )` with at least one item, such as a `returns` type list.
+/// Parse `( item, item, ... )` with at least one item, such as a `returns` type list or the
+/// values of a `return` statement.
 fn parse_parenthesized_list<T>(
     ts: &mut TokenStream,
     mut parse_item: impl FnMut(&mut TokenStream) -> Result<T, ParseError>,
