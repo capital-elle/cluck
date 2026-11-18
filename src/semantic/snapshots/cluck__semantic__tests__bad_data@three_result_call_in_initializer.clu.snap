@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/three_result_call_in_initializer.clu
+---
+src: |
+  triple = proc () returns (int, int, int)
+      return (1, 2, 3)
+  end triple
+
+  p = proc () returns (int)
+      x: int := triple()
+      return (x)
+  end p
+err: |-
+  CallNotSingleValued {
+      name: "triple",
+      results: 3,
+  }

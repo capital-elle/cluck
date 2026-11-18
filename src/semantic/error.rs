@@ -18,6 +18,11 @@ pub enum SemanticError {
         expected: usize,
         got: usize,
     },
+    /// A call used as an expression names a routine that doesn't return exactly one value.
+    CallNotSingleValued {
+        name: String,
+        results: usize,
+    },
     /// Syntax that parses fine but isn't handled by semantic analysis yet (e.g. invoking a
     /// non-identifier target).
     Unsupported(String),
@@ -41,6 +46,10 @@ impl fmt::Display for SemanticError {
                     "wrong number of return values: expected {expected}, got {got}"
                 )
             }
+            SemanticError::CallNotSingleValued { name, results } => write!(
+                f,
+                "'{name}' returns {results} values, but a call used as an expression must return exactly one"
+            ),
             SemanticError::Unsupported(what) => write!(f, "unsupported: {what}"),
             SemanticError::OutsideLoop(stmt) => write!(f, "'{stmt}' outside of a loop"),
             SemanticError::InvalidState => write!(f, "invalid compiler state"),

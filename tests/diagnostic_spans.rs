@@ -136,6 +136,13 @@ fn return_count_errors_point_at_the_nested_return() {
 }
 
 #[test]
+fn multiple_result_call_errors_point_at_the_inner_call() {
+    let error = semantic_error("src/semantic/test_inputs/bad/two_result_call_as_argument.clu");
+
+    insta::assert_snapshot!(error, @"'pair' returns 2 values, but a call used as an expression must return exactly one at line 10, columns 16-22");
+}
+
+#[test]
 fn ast_equality_ignores_span_provenance() {
     let path = fixture("src/parser/test_inputs/good_inputs/simple_proc.clu");
     let source = std::fs::read_to_string(&path).expect("fixture should be readable");

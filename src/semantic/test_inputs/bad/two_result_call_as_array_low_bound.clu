@@ -1,0 +1,7 @@
+pair = proc () returns (int, bool)
+    return (1, true)
+end pair
+
+p = proc () returns (array[int])
+    return (array[int]$[pair(): 1])
+end p

@@ -1,0 +1,11 @@
+pair = proc () returns (int, bool)
+    return (1, true)
+end pair
+
+id = proc (i: int) returns (int)
+    return (i)
+end id
+
+p = proc () returns (int)
+    return (id(pair()))
+end p

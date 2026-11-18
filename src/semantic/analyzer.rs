@@ -524,11 +524,13 @@ impl<'lib> Analyzer<'lib> {
                             .get_proc(name)
                             .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
                         let Abstraction::Proc { returns, .. } = proc;
-                        if !returns.is_empty() {
-                            self.process_typespec(&returns[0])?
-                        } else {
-                            super::sem_tree::TypeSpec::Null
-                        }
+                        let [result] = returns.as_slice() else {
+                            return Err(SemanticError::CallNotSingleValued {
+                                name: name.clone(),
+                                results: returns.len(),
+                            });
+                        };
+                        self.process_typespec(result)?
                     }
                     _ => {
                         return Err(SemanticError::Unsupported(

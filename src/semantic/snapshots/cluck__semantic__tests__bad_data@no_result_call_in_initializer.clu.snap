@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/no_result_call_in_initializer.clu
+---
+src: |
+  nothing = proc ()
+      return
+  end nothing
+
+  p = proc () returns (int)
+      x: null := nothing()
+      return (0)
+  end p
+err: |-
+  CallNotSingleValued {
+      name: "nothing",
+      results: 0,
+  }

@@ -1,0 +1,8 @@
+triple = proc () returns (int, int, int)
+    return (1, 2, 3)
+end triple
+
+p = proc () returns (int)
+    x: int := triple()
+    return (x)
+end p

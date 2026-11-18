@@ -1,0 +1,21 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/two_result_call_as_condition.clu
+---
+src: |
+  pair = proc () returns (int, bool)
+      return (1, true)
+  end pair
+
+  p = proc () returns (int)
+      while pair() do
+          return (1)
+      end
+      return (0)
+  end p
+err: |-
+  CallNotSingleValued {
+      name: "pair",
+      results: 2,
+  }
