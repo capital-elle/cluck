@@ -1,0 +1,11 @@
+pair = proc() returns (int, bool)
+end pair
+
+many = proc(s: string) returns (int, real, char, string, array[int])
+end many
+
+no_spaces = proc() returns (int,int)
+end no_spaces
+
+one = proc() returns (null)
+end one

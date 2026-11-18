@@ -4,7 +4,7 @@
 use crate::lex::{token::TokenKind, Token, TokenStream};
 use crate::parser::ast::Module;
 use crate::parser::typespec::parse_typespec;
-use crate::parser::{ast, ParseError, SyntaxExpectation};
+use crate::parser::{ast, parse_parenthesized_list, ParseError, SyntaxExpectation};
 
 use super::routine::parse_routine_body;
 
@@ -47,15 +47,11 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
     let args = parse_arg_list(ts)?;
     ts.expect_next(&Token::RParen)?;
 
-    let mut returns = Vec::new();
-    if ts.is_next(&Token::Returns) {
-        ts.advance();
-        ts.expect_next(&Token::LParen)?;
-        // For now we only allow a single type.
-        let return_type = parse_typespec(ts)?;
-        returns.push(return_type);
-        ts.expect_next(&Token::RParen)?;
-    }
+    let returns = if ts.eat_if(&Token::Returns) {
+        parse_parenthesized_list(ts, parse_typespec)?
+    } else {
+        Vec::new()
+    };
     ts.skip_semi();
 
     let body = parse_routine_body(ts)?;

@@ -37,6 +37,39 @@ fn parse_errors_include_the_production_source_span() {
 }
 
 #[test]
+fn returns_list_errors_point_at_the_token_after_a_type() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/returns_missing_comma.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected token bool, expected comma or right paren at line 1, columns 25-29");
+}
+
+#[test]
+fn returns_list_cut_off_after_a_type_reports_the_end_of_file() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/returns_eof_after_type.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected end of file at line 1, columns 24-24");
+}
+
+#[test]
+fn returns_list_cut_off_after_a_comma_reports_the_end_of_file() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/returns_eof_after_comma.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected end of file at line 1, columns 25-25");
+}
+
+#[test]
 fn parse_errors_show_literals_as_clu_escapes() {
     let error = front_end::process_file(
         &fixture("src/parser/test_inputs/bad_inputs/string_literal_as_type.clu"),
