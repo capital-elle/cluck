@@ -6,7 +6,7 @@ use inkwell::types::BasicType;
 use inkwell::values::{AnyValue, AnyValueEnum};
 
 use super::error::CodeGenError;
-use super::typespec::LLVMTypes;
+use super::typespec::{return_type, LLVMTypes};
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::sem_tree;
 
@@ -67,17 +67,10 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
         // Nested control flow may append blocks after the current continuation.
         let current_block = context.builder.get_insert_block().unwrap();
         if current_block.get_terminator().is_none() {
-            if self.returns.is_empty() {
-                context
-                    .builder
-                    .build_return(Some(&context.context.i64_type().const_zero()))?;
-            } else {
-                // We emit this to keep the LLVM structure valid. Tracking whether all paths
-                // return a value should be handled in semantic analysis.
-                let fn_ret = self.returns[0].to_basic_type(context);
-                let zero_val = fn_ret.const_zero();
-                context.builder.build_return(Some(&zero_val))?;
-            }
+            // For a routine with results, this keeps the LLVM structure valid. Tracking whether
+            // all paths return a value should be handled in semantic analysis.
+            let zero = return_type(&self.returns, context).const_zero();
+            context.builder.build_return(Some(&zero))?;
         }
 
         if !fn_val.verify(true) {
@@ -119,14 +112,7 @@ fn declare_function<'ctx, 'typ>(
         .into_iter()
         .map(|arg| arg.to_basic_type(context).into())
         .collect::<Vec<_>>();
-    // Only the first return value is lowered; multi-value returns are not yet supported. An empty
-    // returns list is lowered to i64, matching the i64 zero emitted for fall-through in
-    // sem_tree::Procedure::codegen.
-    let ret_type = returns.first().map_or_else(
-        || context.context.i64_type().into(),
-        |typ| typ.to_basic_type(context),
-    );
-    let fn_type = ret_type.fn_type(&llvm_args, false);
+    let fn_type = return_type(returns, context).fn_type(&llvm_args, false);
     context
         .module
         .add_function(name, fn_type, Some(Linkage::External))

@@ -313,6 +313,9 @@ pub trait CodeGen<'ctx> {
 mod array_constructor_tests;
 
 #[cfg(test)]
+mod multiple_returns_tests;
+
+#[cfg(test)]
 mod tests {
     use crate::codegen::CodeGen;
     use crate::semantic::library::Library;
