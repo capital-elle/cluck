@@ -11,6 +11,6 @@ src: |
   end start_up
 err: |-
   TypeMismatch(
-      "[Bool]",
-      "[Int]",
+      "Bool",
+      "Int",
   )

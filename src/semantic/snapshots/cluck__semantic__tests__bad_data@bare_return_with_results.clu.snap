@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/bare_return_with_results.clu
+---
+src: |
+  p = proc() returns (int, int)
+    return
+  end p
+err: |-
+  ReturnCountMismatch {
+      expected: 2,
+      got: 0,
+  }

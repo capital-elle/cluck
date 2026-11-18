@@ -224,29 +224,19 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<super::sem_tree::Statement, SemanticError> {
         match ast {
             ast::Statement::Return(exprs) => {
-                let mut expressions = vec![];
-                let mut return_types = vec![];
-                for e in exprs {
-                    let exp = self.process_expression(e)?;
-                    return_types.push(exp.typ.clone());
-                    expressions.push(exp);
-                }
-                let mut want_types = vec![];
-                if let Some(proc) = &self.cur_module {
-                    let Abstraction::Proc { returns, .. } = proc;
-                    {
-                        for r in returns {
-                            want_types.push(self.process_typespec(r)?);
-                        }
-                    }
-                } else {
+                let Some(Abstraction::Proc { returns, .. }) = self.cur_module else {
                     return Err(SemanticError::InvalidState);
+                };
+                if exprs.len() != returns.len() {
+                    return Err(SemanticError::ReturnCountMismatch {
+                        expected: returns.len(),
+                        got: exprs.len(),
+                    });
                 }
-                if return_types != want_types {
-                    return Err(SemanticError::TypeMismatch(
-                        format!("{:?}", return_types),
-                        format!("{:?}", want_types),
-                    ));
+                let mut expressions = vec![];
+                for (exp, want) in exprs.iter().zip(returns) {
+                    let want = self.process_typespec(want)?;
+                    expressions.push(self.process_expression_of_type(exp, &want)?);
                 }
                 Ok(Statement::Return(expressions))
             }

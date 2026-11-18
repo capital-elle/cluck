@@ -12,6 +12,12 @@ pub enum SemanticError {
     UndefinedSymbol(String),
     DuplicateSymbol(String),
     TypeMismatch(String, String),
+    /// A `return` statement gives a different number of values than the routine's `returns`
+    /// clause declares.
+    ReturnCountMismatch {
+        expected: usize,
+        got: usize,
+    },
     /// Syntax that parses fine but isn't handled by semantic analysis yet (e.g. invoking a
     /// non-identifier target).
     Unsupported(String),
@@ -28,6 +34,12 @@ impl fmt::Display for SemanticError {
             SemanticError::DuplicateSymbol(name) => write!(f, "duplicate symbol '{name}'"),
             SemanticError::TypeMismatch(got, want) => {
                 write!(f, "type mismatch: expected {want}, got {got}")
+            }
+            SemanticError::ReturnCountMismatch { expected, got } => {
+                write!(
+                    f,
+                    "wrong number of return values: expected {expected}, got {got}"
+                )
             }
             SemanticError::Unsupported(what) => write!(f, "unsupported: {what}"),
             SemanticError::OutsideLoop(stmt) => write!(f, "'{stmt}' outside of a loop"),

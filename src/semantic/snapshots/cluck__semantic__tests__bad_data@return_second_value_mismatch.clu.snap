@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/return_second_value_mismatch.clu
+---
+src: |
+  p = proc() returns (int, bool)
+    return (1, 2)
+  end p
+err: |-
+  TypeMismatch(
+      "Int",
+      "Bool",
+  )

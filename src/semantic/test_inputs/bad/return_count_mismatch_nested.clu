@@ -1,0 +1,9 @@
+p = proc (n: int) returns (int, int)
+  while n > 0 do
+    if n > 10 then
+      return (n)
+    end
+    n := n - 1
+  end
+  return (n, 0)
+end p
