@@ -36,10 +36,14 @@ pub fn process_module(
     let llvm_ctx = inkwell::context::Context::create();
     let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, &mod_name, machine_target);
     sem_tree.codegen(&codegen_ctx)?;
-    emit_main_shim_if_startup(module, &codegen_ctx)?;
+    emit_main_shim_if_startup(&sem_tree, &codegen_ctx)?;
     if cli.dump_llir {
         println!("LLVM IR is:\n{}", codegen_ctx.get_ir());
     }
+    codegen_ctx
+        .module
+        .verify()
+        .map_err(|e| CodeGenError::LLVMError(e.to_string()))?;
     if cli.codegen {
         return Ok(None);
     }
@@ -55,13 +59,13 @@ pub fn process_module(
 
 /// Emit the platform `main` shim when this module defines CLU's `start_up` entry point.
 fn emit_main_shim_if_startup(
-    module: &parser::ast::Module,
+    module: &semantic::sem_tree::Module,
     context: &CodeGenContext<'_>,
 ) -> Result<(), CodeGenError> {
     for item in &module.components {
-        let parser::ast::TopLevelItem::Procedure(proc) = &item.node;
+        let semantic::sem_tree::TopLevelItem::Procedure(proc) = item;
         if proc.name == "start_up" {
-            return context.emit_main_shim(proc.returns.len());
+            return context.emit_main_shim(proc);
         }
     }
     Ok(())

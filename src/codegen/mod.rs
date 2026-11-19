@@ -267,23 +267,37 @@ impl<'ctx> CodeGenContext<'ctx> {
             .find_map(|scope| scope.get(name).map(|sym| sym.ptr))
     }
 
-    /// Emit a platform `main` function that calls the CLU `start_up` procedure. `start_up`'s
-    /// result, if it has one, becomes the process exit status.
-    pub fn emit_main_shim(&self, result_count: usize) -> Result<(), error::CodeGenError> {
-        if result_count > 1 {
-            return Err(error::CodeGenError::MultiResultStartUp(result_count));
+    /// Emit a platform `main` function that calls the CLU `start_up` procedure.
+    ///
+    /// `start_up` must take no parameters and return either nothing or a single `int`. When it
+    /// returns an `int`, the 64-bit CLU value is truncated to C `int` (`i32`) as the process exit
+    /// status, matching standard narrowing conversion for values outside the 32-bit signed range.
+    /// When it returns nothing, `main` returns `0`.
+    pub fn emit_main_shim(
+        &self,
+        start_up: &sem_tree::Procedure,
+    ) -> Result<(), error::CodeGenError> {
+        let arg_count: usize = start_up.arg_list.iter().map(|decl| decl.names.len()).sum();
+        if arg_count > 0 {
+            return Err(error::CodeGenError::StartUpTakesArguments(arg_count));
         }
-        let has_return = result_count == 1;
-        let fn_type = if has_return {
-            self.context.i32_type().fn_type(&[], false)
-        } else {
-            self.context.void_type().fn_type(&[], false)
+        let returns_int = match start_up.returns.as_slice() {
+            [] => false,
+            [sem_tree::TypeSpec::Int] => true,
+            [other] => return Err(error::CodeGenError::NonIntStartUpReturn(other.clone())),
+            results => return Err(error::CodeGenError::MultiResultStartUp(results.len())),
         };
 
         let start_up_function = self
             .module
-            .get_function("start_up")
-            .ok_or_else(|| error::CodeGenError::SymbolNotFoundInScope("start_up".to_owned()))?;
+            .get_function(&start_up.name)
+            .ok_or_else(|| error::CodeGenError::SymbolNotFoundInScope(start_up.name.clone()))?;
+        if self.module.get_function("main").is_some() {
+            return Err(error::CodeGenError::SymbolAlreadyDefined("main".to_owned()));
+        }
+
+        let i32_type = self.context.i32_type();
+        let fn_type = i32_type.fn_type(&[], false);
 
         let main_function = self.module.add_function("main", fn_type, None);
         let entry_block = self.context.append_basic_block(main_function, "entry");
@@ -292,15 +306,26 @@ impl<'ctx> CodeGenContext<'ctx> {
             .builder
             .build_call(start_up_function, &[], "call_start_up")?;
 
-        if has_return {
+        let exit_status = if returns_int {
             let val = call_result.try_as_basic_value().basic().ok_or_else(|| {
                 error::CodeGenError::LLVMError(
                     "start_up call did not produce a return value.".to_owned(),
                 )
             })?;
-            self.builder.build_return(Some(&val))?;
+            let BasicValueEnum::IntValue(val) = val else {
+                return Err(error::CodeGenError::LLVMError(
+                    "start_up call did not return an integer.".to_owned(),
+                ));
+            };
+            self.builder
+                .build_int_truncate(val, i32_type, "exit_status")?
         } else {
-            self.builder.build_return(None)?;
+            i32_type.const_zero()
+        };
+        self.builder.build_return(Some(&exit_status))?;
+
+        if !main_function.verify(true) {
+            return Err(error::CodeGenError::VerificationFailed);
         }
         Ok(())
     }
@@ -316,6 +341,9 @@ pub trait CodeGen<'ctx> {
 
 #[cfg(test)]
 mod array_constructor_tests;
+
+#[cfg(test)]
+mod main_shim_tests;
 
 #[cfg(test)]
 mod multiple_returns_tests;
@@ -494,6 +522,7 @@ mod tests {
             let llvm_ctx = inkwell::context::Context::create();
             let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
             module.unwrap().codegen(&codegen_ctx).unwrap();
+            codegen_ctx.module.verify().unwrap();
             let r = TestData {
                 src: src_txt.to_owned(),
                 ir: codegen_ctx.get_ir(),
