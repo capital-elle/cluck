@@ -32,7 +32,7 @@ tokens: |-
       Char,
       Assign,
       CharLiteral(
-          '\0',
+          '\000',
       ),
       Identifier(
           "ch",
@@ -46,7 +46,7 @@ tokens: |-
       ),
       Assign,
       CharLiteral(
-          '\u{7f}',
+          '\177',
       ),
       Identifier(
           "str",
@@ -55,14 +55,14 @@ tokens: |-
       String,
       Assign,
       StringLiteral(
-          "\0A\u{7f}",
+          "\000A\177",
       ),
       Identifier(
           "str",
       ),
       Assign,
       StringLiteral(
-          "\u{8}1",
+          "\b1",
       ),
       Return,
       LParen,

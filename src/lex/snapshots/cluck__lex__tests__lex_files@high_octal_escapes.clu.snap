@@ -32,14 +32,14 @@ tokens: |-
       Char,
       Assign,
       CharLiteral(
-          '\u{80}',
+          '\200',
       ),
       Identifier(
           "ch",
       ),
       Assign,
       CharLiteral(
-          'ÿ',
+          '\377',
       ),
       Identifier(
           "str",
@@ -48,21 +48,21 @@ tokens: |-
       String,
       Assign,
       StringLiteral(
-          "Ã©",
+          "\303\251",
       ),
       Identifier(
           "str",
       ),
       Assign,
       StringLiteral(
-          "a\u{80}ÿz",
+          "a\200\377z",
       ),
       Identifier(
           "str",
       ),
       Assign,
       StringLiteral(
-          "ÿ0\\377",
+          "\3770\\377",
       ),
       Return,
       LParen,

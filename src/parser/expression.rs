@@ -104,8 +104,12 @@ fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
         }
         Token::IntegerLiteral(i) => ast::Expression::Primary(ast::Primary::IntLiteral(i)),
         Token::RealLiteral(r) => ast::Expression::Primary(ast::Primary::RealLiteral(r)),
-        Token::CharLiteral(c) => ast::Expression::Primary(ast::Primary::CharLiteral(c)),
-        Token::StringLiteral(s) => ast::Expression::Primary(ast::Primary::StringLiteral(s)),
+        Token::CharLiteral(c) => {
+            ast::Expression::Primary(ast::Primary::CharLiteral(char::from(c.0)))
+        }
+        Token::StringLiteral(s) => ast::Expression::Primary(ast::Primary::StringLiteral(
+            s.0.into_iter().map(char::from).collect(),
+        )),
         Token::Nil => ast::Expression::Primary(ast::Primary::Nil),
         Token::True => ast::Expression::Primary(ast::Primary::BoolLiteral(true)),
         Token::False => ast::Expression::Primary(ast::Primary::BoolLiteral(false)),

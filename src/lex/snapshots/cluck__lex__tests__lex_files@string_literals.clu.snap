@@ -68,7 +68,7 @@ tokens: |-
       ),
       Assign,
       StringLiteral(
-          "\u{10}",
+          "\020",
       ),
       Return,
       LParen,

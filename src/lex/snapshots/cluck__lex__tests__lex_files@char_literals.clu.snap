@@ -68,7 +68,7 @@ tokens: |-
       ),
       Assign,
       CharLiteral(
-          '\u{10}',
+          '\020',
       ),
       Return,
       LParen,
