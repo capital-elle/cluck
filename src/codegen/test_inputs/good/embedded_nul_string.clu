@@ -1,0 +1,5 @@
+start_up = proc() returns (int)
+    nul: char := '\000'
+    s: string := "a\000b"
+    return (0)
+end start_up
