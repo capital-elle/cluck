@@ -3,33 +3,13 @@
 //! (like a ** b-> foo$pow(a, b)) are defined in the language spec, while others (like array construction)
 //! are defined by our standard library and useful there.
 //!
-//! # Array constructors
-//!
-//! An array constructor is an expression, so it desugars to the equivalent of nested calls rather
-//! than a sequence of statements. `array[T]$[low: a, b]` becomes these built-in operations:
-//!
-//! ```text
-//! constructor_addh(constructor_addh(array[T]$create(low), a), b)
-//! ```
-//!
-//! which code generation emits as:
-//!
-//! ```text
-//! CLU_RT_array_addh(CLU_RT_array_addh(CLU_RT_array_create(low, elem_size), a), b)
-//! ```
-//!
-//! The appends are held in the tree as one flat `Primary::ChainedCall`, so a constructor with many
-//! elements doesn't produce a tree as deep as its element count. The low bound is evaluated first,
-//! then each element in source order. The low bound defaults to 1 when the source omits it.
-//!
-//! `semantic::builtins` describes the runtime functions and how their arguments are encoded.
-//!
-//! A constructor with no elements emits only the `CLU_RT_array_create` call.
+//! An array constructor `array[T]$[low: a, b]` becomes
+//! `constructor_addh(constructor_addh(array[T]$create(low), a), b)`, held as one flat
+//! `Primary::ChainedCall` so that a long constructor doesn't build a deep tree.
 
 use super::builtins::{ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
 use super::sem_tree::{Expression, Module, Primary, Statement, TypeSpec, TypedExpression};
 
-/// The low bound of an array constructor that doesn't specify one.
 const DEFAULT_LOW_BOUND: i64 = 1;
 
 #[derive(Default)]
@@ -180,7 +160,6 @@ impl Desugar {
         }
     }
 
-    /// Rewrite an array constructor into the built-in calls described in the module docs.
     fn desugar_array_constructor(
         &mut self,
         elem_type: TypeSpec,
