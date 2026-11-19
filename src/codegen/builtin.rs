@@ -23,6 +23,22 @@ pub fn codegen_builtin_call<'ctx>(
     emit_builtin(op, &vals, context)
 }
 
+/// Generate a chain of calls to a two-argument built-in operation. This loops rather than
+/// recursing so that the stack use doesn't grow with the length of the chain.
+pub fn codegen_builtin_chain<'ctx>(
+    op: &ResolvedOp,
+    first: &TypedExpression,
+    rest: &[TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let mut result = first.codegen(context)?;
+    for arg in rest {
+        let arg = arg.codegen(context)?;
+        result = emit_builtin(op, &[result, arg], context)?;
+    }
+    Ok(result)
+}
+
 /// Apply a built-in operation to arguments that are already evaluated.
 pub fn emit_builtin<'ctx>(
     op: &ResolvedOp,
@@ -126,7 +142,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
 }
 
 /// Encode a value as the 64-bit word that runtime functions take for an element.
-pub fn encode_word<'ctx>(
+fn encode_word<'ctx>(
     val: AnyValueEnum<'ctx>,
     typ: &TypeSpec,
     context: &CodeGenContext<'ctx>,

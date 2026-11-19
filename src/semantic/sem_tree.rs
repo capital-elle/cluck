@@ -170,10 +170,6 @@ pub enum Expression {
         typ: TypeSpec,
         exp: Box<TypedExpression>,
     },
-    /// The bits of a value as the 64-bit word the runtime's generic array functions take. Unlike
-    /// `Cast` this never converts the value numerically. Introduced only by desugaring; see
-    /// `desugar` for the encoding of each type.
-    RuntimeWord(Box<TypedExpression>),
 }
 
 /// Primaries, as defined in the spec, are the building-block expressions that have value on their
@@ -197,17 +193,17 @@ pub enum Primary {
         op: ResolvedOp,
         args: Vec<TypedExpression>,
     },
-    /// A two-argument function applied repeatedly, equivalent to the nested calls
-    /// `target(target(first, rest[0]), rest[1])` and evaluated in the same order. It is kept flat
+    /// A two-argument built-in operation applied repeatedly, equivalent to the nested calls
+    /// `op(op(first, rest[0]), rest[1])` and evaluated in the same order. It is kept flat
     /// because long chains would otherwise make the tree as deep as the chain, and every
     /// recursive pass over the tree, including dropping it, could overflow the stack. Introduced
     /// only by desugaring.
     ChainedCall {
-        target: String,
+        op: ResolvedOp,
         first: Box<TypedExpression>,
         rest: Vec<TypedExpression>,
     },
-    /// `array[elem_type]$[low_bound: vals]`. Desugaring replaces this with runtime calls, so it
+    /// `array[elem_type]$[low_bound: vals]`. Desugaring replaces this with built-in calls, so it
     /// never reaches code generation.
     ArrayConstructor {
         elem_type: TypeSpec,

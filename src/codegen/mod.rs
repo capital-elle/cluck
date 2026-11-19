@@ -11,7 +11,7 @@ use inkwell::module::Module;
 use inkwell::targets::{TargetMachine, TargetTriple};
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{
-    AnyValue, AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, FunctionValue,
+    AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, FunctionValue,
     PointerValue,
 };
 
@@ -47,26 +47,6 @@ fn codegen_call<'ctx>(
         .collect::<Result<Vec<_>, _>>()?;
 
     Ok(context.builder.build_call(func, &arg_vals, "call")?)
-}
-
-/// Generate LLVM IR for a chain of calls to a two-argument function. This loops rather than
-/// recursing so that the stack use doesn't grow with the length of the chain.
-fn codegen_chained_call<'ctx>(
-    target: &str,
-    first: &sem_tree::TypedExpression,
-    rest: &[sem_tree::TypedExpression],
-    context: &CodeGenContext<'ctx>,
-) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let func = lookup_function(target, context)?;
-    let mut result = first.codegen(context)?;
-    for arg in rest {
-        let args = [to_call_arg(result)?, to_call_arg(arg.codegen(context)?)?];
-        result = context
-            .builder
-            .build_call(func, &args, "call")?
-            .as_any_value_enum();
-    }
-    Ok(result)
 }
 
 /// Find a function that has been declared in the module.

@@ -31,10 +31,6 @@ ir: |
 
   @str.0 = private unnamed_addr constant [3 x i8] c"hi\00", align 1
 
-  declare ptr @CLU_RT_array_create(i64, i64)
-
-  declare ptr @CLU_RT_array_addh(ptr, i64)
-
   define ptr @reals(double %foo) {
   entry:
     %foo1 = alloca double, align 8
@@ -89,3 +85,7 @@ ir: |
     %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 0)
     ret ptr %call1
   }
+
+  declare ptr @CLU_RT_array_create(i64, i64)
+
+  declare ptr @CLU_RT_array_addh(ptr, i64)

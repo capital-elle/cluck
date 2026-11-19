@@ -1,8 +1,8 @@
 //! Code generation for routines and routine bodies.
 
-use super::builtin::{codegen_builtin_call, encode_word};
+use super::builtin::{codegen_builtin_call, codegen_builtin_chain};
 use super::error::CodeGenError;
-use super::{codegen_call, codegen_chained_call, CodeGen, CodeGenContext};
+use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
 
@@ -34,7 +34,6 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 };
                 Ok(casted_val)
             }
-            sem_tree::Expression::RuntimeWord(exp) => codegen_runtime_word(exp, context),
         }
     }
 }
@@ -99,23 +98,14 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 Ok(codegen_call(target, args, context)?.as_any_value_enum())
             }
             sem_tree::Primary::BuiltinCall { op, args } => codegen_builtin_call(op, args, context),
-            sem_tree::Primary::ChainedCall {
-                target,
-                first,
-                rest,
-            } => codegen_chained_call(target, first, rest, context),
+            sem_tree::Primary::ChainedCall { op, first, rest } => {
+                codegen_builtin_chain(op, first, rest, context)
+            }
             sem_tree::Primary::ArrayConstructor { .. } => Err(CodeGenError::BuildFailed(
                 "array constructor reached codegen without being desugared".to_owned(),
             )),
         }
     }
-}
-
-fn codegen_runtime_word<'ctx>(
-    exp: &sem_tree::TypedExpression,
-    context: &CodeGenContext<'ctx>,
-) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    encode_word(exp.codegen(context)?, &exp.typ, context)
 }
 
 fn codegen_unary_op<'ctx>(

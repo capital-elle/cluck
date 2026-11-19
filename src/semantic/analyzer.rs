@@ -568,7 +568,6 @@ impl<'lib> Analyzer<'lib> {
                 }
             }
             Expression::Cast { typ, .. } => typ.clone(),
-            Expression::RuntimeWord(_) => TypeSpec::Int,
         };
         Ok(TypedExpression { typ, exp })
     }

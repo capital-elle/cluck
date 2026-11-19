@@ -6,7 +6,13 @@
 //! # Array constructors
 //!
 //! An array constructor is an expression, so it desugars to the equivalent of nested calls rather
-//! than a sequence of statements. `array[T]$[low: a, b]` becomes:
+//! than a sequence of statements. `array[T]$[low: a, b]` becomes these built-in operations:
+//!
+//! ```text
+//! constructor_addh(constructor_addh(array[T]$create(low), a), b)
+//! ```
+//!
+//! which code generation emits as:
 //!
 //! ```text
 //! CLU_RT_array_addh(CLU_RT_array_addh(CLU_RT_array_create(low, elem_size), a), b)
@@ -15,9 +21,6 @@
 //! The appends are held in the tree as one flat `Primary::ChainedCall`, so a constructor with many
 //! elements doesn't produce a tree as deep as its element count. The low bound is evaluated first,
 //! then each element in source order. The low bound defaults to 1 when the source omits it.
-//!
-//! The runtime symbols contain uppercase letters, which guarantees that they can't collide with a
-//! CLU proc: the lexer lowercases every identifier, so no CLU name can produce those symbols.
 //!
 //! The runtime that defines these functions lives outside this compiler and is linked with the
 //! object files at the final gcc/clang step. They are plain C symbols, called directly: they are
@@ -56,24 +59,14 @@
 //!
 //! A constructor with no elements emits only the `CLU_RT_array_create` call.
 
-use super::sem_tree::{
-    Expression, Module, Primary, Prototype, Statement, TypeSpec, TypedExpression,
-};
-
-// These names must keep an uppercase letter. See the module docs.
-/// Runtime function that creates an empty array.
-const ARRAY_CREATE: &str = "CLU_RT_array_create";
-/// Runtime function that appends an element to an array.
-const ARRAY_ADDH: &str = "CLU_RT_array_addh";
+use super::builtins::{ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
+use super::sem_tree::{Expression, Module, Primary, Statement, TypeSpec, TypedExpression};
 
 /// The low bound of an array constructor that doesn't specify one.
 const DEFAULT_LOW_BOUND: i64 = 1;
 
 #[derive(Default)]
-pub struct Desugar {
-    /// Prototypes of the runtime functions used by the desugared code, in order of first use.
-    protos_used: Vec<Prototype>,
-}
+pub struct Desugar {}
 
 impl Desugar {
     /// Create a new desugarer.
@@ -92,11 +85,9 @@ impl Desugar {
                 }
             })
             .collect();
-        let mut external_prototypes = module.external_prototypes;
-        external_prototypes.append(&mut self.protos_used);
         Module {
             components,
-            external_prototypes,
+            external_prototypes: module.external_prototypes,
         }
     }
 
@@ -193,9 +184,6 @@ impl Desugar {
                 typ,
                 exp: Box::new(self.desugar_expression(*exp)),
             },
-            Expression::RuntimeWord(exp) => {
-                Expression::RuntimeWord(Box::new(self.desugar_expression(*exp)))
-            }
         };
         TypedExpression { exp, ..expr }
     }
@@ -204,6 +192,13 @@ impl Desugar {
         match primary {
             Primary::Invocation { target, args } => Primary::Invocation {
                 target: Box::new(self.desugar_primary(*target)),
+                args: args
+                    .into_iter()
+                    .map(|arg| self.desugar_expression(arg))
+                    .collect(),
+            },
+            Primary::BuiltinCall { op, args } => Primary::BuiltinCall {
+                op,
                 args: args
                     .into_iter()
                     .map(|arg| self.desugar_expression(arg))
@@ -218,7 +213,7 @@ impl Desugar {
         }
     }
 
-    /// Rewrite an array constructor into the runtime calls described in the module docs.
+    /// Rewrite an array constructor into the built-in calls described in the module docs.
     fn desugar_array_constructor(
         &mut self,
         elem_type: TypeSpec,
@@ -229,68 +224,37 @@ impl Desugar {
             Some(low) => self.desugar_expression(*low),
             None => int_literal(DEFAULT_LOW_BOUND),
         };
-        let size = int_literal(element_size(&elem_type));
-        self.use_runtime_proc(ARRAY_CREATE, vec![TypeSpec::Int, TypeSpec::Int]);
-        let create = runtime_call(ARRAY_CREATE, vec![low, size]);
+        let array_type = TypeSpec::Array(Box::new(elem_type));
+        let create = Primary::BuiltinCall {
+            op: array_op(&ARRAY_CREATE, &array_type),
+            args: vec![low],
+        };
         if vals.is_empty() {
             return create;
         }
-        self.use_runtime_proc(ARRAY_ADDH, vec![runtime_array_type(), TypeSpec::Int]);
         let rest = vals
             .into_iter()
-            .map(|val| TypedExpression {
-                typ: TypeSpec::Int,
-                exp: Expression::RuntimeWord(Box::new(self.desugar_expression(val))),
-            })
+            .map(|val| self.desugar_expression(val))
             .collect();
         Primary::ChainedCall {
-            target: ARRAY_ADDH.to_owned(),
+            op: array_op(&CONSTRUCTOR_ADDH, &array_type),
             first: Box::new(TypedExpression {
-                typ: TypeSpec::Array(Box::new(elem_type)),
+                typ: array_type,
                 exp: Expression::Primary(create),
             }),
             rest,
         }
     }
-
-    /// Record that the desugared code calls a runtime function returning an array, so that it is
-    /// declared once in the module no matter how many calls there are.
-    fn use_runtime_proc(&mut self, name: &str, args: Vec<TypeSpec>) {
-        if self.protos_used.iter().all(|proto| proto.name != name) {
-            self.protos_used.push(Prototype {
-                name: name.to_owned(),
-                args,
-                returns: vec![runtime_array_type()],
-            });
-        }
-    }
 }
 
-/// The array type used in runtime prototypes. One runtime function serves every array type, and
-/// codegen lowers them all to the same opaque pointer, so `Array(Int)` stands in for all of them.
-fn runtime_array_type() -> TypeSpec {
-    TypeSpec::Array(Box::new(TypeSpec::Int))
-}
-
-/// The `elem_size` passed to the runtime for an element type. See the table in the module docs.
-fn element_size(elem_type: &TypeSpec) -> i64 {
-    match elem_type {
-        TypeSpec::Null | TypeSpec::Bool | TypeSpec::Char => 1,
-        TypeSpec::Int | TypeSpec::Real | TypeSpec::String | TypeSpec::Array(_) => 8,
-    }
+fn array_op(op: &'static super::builtins::Operation, array_type: &TypeSpec) -> ResolvedOp {
+    ResolvedOp::new(op, array_type.clone()).expect("array operations apply to every array type")
 }
 
 fn int_literal(value: i64) -> TypedExpression {
     TypedExpression {
         typ: TypeSpec::Int,
         exp: Expression::Primary(Primary::IntLiteral(value)),
-    }
-}
-
-fn runtime_call(name: &str, args: Vec<TypedExpression>) -> Primary {
-    Primary::Invocation {
-        target: Box::new(Primary::Identifier(name.to_owned())),
-        args,
     }
 }
 
@@ -317,17 +281,13 @@ mod tests {
         TypeSpec::Array(Box::new(TypeSpec::Int))
     }
 
-    fn word(value: i64) -> TypedExpression {
-        TypedExpression {
-            typ: TypeSpec::Int,
-            exp: Expression::RuntimeWord(Box::new(int_literal(value))),
-        }
-    }
-
-    fn call(typ: &TypeSpec, name: &str, args: Vec<TypedExpression>) -> TypedExpression {
+    fn create(typ: &TypeSpec, low: i64) -> TypedExpression {
         TypedExpression {
             typ: typ.clone(),
-            exp: Expression::Primary(runtime_call(name, args)),
+            exp: Expression::Primary(Primary::BuiltinCall {
+                op: array_op(&ARRAY_CREATE, typ),
+                args: vec![int_literal(low)],
+            }),
         }
     }
 
@@ -340,13 +300,12 @@ mod tests {
         );
 
         let typ = int_array();
-        let create = call(&typ, ARRAY_CREATE, vec![int_literal(5), int_literal(8)]);
         let chain = TypedExpression {
-            typ,
+            typ: typ.clone(),
             exp: Expression::Primary(Primary::ChainedCall {
-                target: ARRAY_ADDH.to_owned(),
-                first: Box::new(create),
-                rest: vec![word(10), word(20)],
+                op: array_op(&CONSTRUCTOR_ADDH, &typ),
+                first: Box::new(create(&typ, 5)),
+                rest: vec![int_literal(10), int_literal(20)],
             }),
         };
         assert_eq!(returned_expression(&module), &chain);
@@ -360,107 +319,25 @@ mod tests {
              end build",
         );
 
-        let create = call(
-            &int_array(),
-            ARRAY_CREATE,
-            vec![int_literal(1), int_literal(8)],
-        );
-        assert_eq!(returned_expression(&module), &create);
+        assert_eq!(returned_expression(&module), &create(&int_array(), 1));
     }
 
     #[test]
-    fn runtime_calls_keep_the_type_of_the_source_array() {
+    fn built_in_calls_keep_the_type_of_the_source_array() {
         let module = analyze(
             "build = proc() returns (array[bool])
                  return (array[bool]$[true])
              end build",
         );
 
-        assert_eq!(
-            returned_expression(&module).typ,
-            TypeSpec::Array(Box::new(TypeSpec::Bool))
-        );
-    }
-
-    #[test]
-    fn element_size_follows_the_documented_table() {
-        let sizes = [
-            (TypeSpec::Null, 1),
-            (TypeSpec::Bool, 1),
-            (TypeSpec::Char, 1),
-            (TypeSpec::Int, 8),
-            (TypeSpec::Real, 8),
-            (TypeSpec::String, 8),
-            (int_array(), 8),
-        ];
-        for (typ, size) in sizes {
-            assert_eq!(element_size(&typ), size, "element size of {typ}");
-        }
-    }
-
-    #[test]
-    fn each_runtime_function_is_declared_once() {
-        let module = analyze(
-            "build = proc() returns (array[array[int]])
-                 first: array[int] := array[int]$[1, 2]
-                 second: array[int] := array[int]$[3]
-                 return (array[array[int]]$[first, second, array[int]$[]])
-             end build",
-        );
-
-        assert_eq!(
-            module.external_prototypes,
-            vec![
-                Prototype {
-                    name: ARRAY_CREATE.to_owned(),
-                    args: vec![TypeSpec::Int, TypeSpec::Int],
-                    returns: vec![int_array()],
-                },
-                Prototype {
-                    name: ARRAY_ADDH.to_owned(),
-                    args: vec![int_array(), TypeSpec::Int],
-                    returns: vec![int_array()],
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn empty_constructor_declares_only_create() {
-        let module = analyze(
-            "build = proc() returns (array[int])
-                 return (array[int]$[])
-             end build",
-        );
-
-        let names: Vec<_> = module
-            .external_prototypes
-            .iter()
-            .map(|proto| proto.name.as_str())
-            .collect();
-        assert_eq!(names, [ARRAY_CREATE]);
-    }
-
-    #[test]
-    fn runtime_symbols_cannot_be_spelled_by_a_clu_identifier() {
-        for name in [ARRAY_CREATE, ARRAY_ADDH] {
-            assert_ne!(
-                name,
-                name.to_ascii_lowercase(),
-                "{name} needs an uppercase letter"
-            );
-        }
-    }
-
-    #[test]
-    fn programs_without_constructors_declare_no_runtime_functions() {
-        let module = analyze(
-            "build = proc(foo: array[int]) returns (array[int])
-                 return (foo)
-             end build",
-        );
-
-        assert!(module.external_prototypes.is_empty());
+        let bool_array = TypeSpec::Array(Box::new(TypeSpec::Bool));
+        let Expression::Primary(Primary::ChainedCall { op, first, .. }) =
+            &returned_expression(&module).exp
+        else {
+            panic!("expected a chained call");
+        };
+        assert_eq!(op.owner(), &bool_array);
+        assert_eq!(first.typ, bool_array);
     }
 
     #[test]
