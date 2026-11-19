@@ -1,0 +1,32 @@
+raise = proc(base: int, exponent: int) returns (int)
+  return (base ** exponent)
+end raise
+
+cube = proc(x: int) returns (int)
+  return (x ** 3)
+end cube
+
+% ** groups right to left, so this is 2 ** (3 ** 2).
+tower = proc() returns (int)
+  return (2 ** 3 ** 2)
+end tower
+
+% The exponent emits its own power loop, so the outer power's loop is entered from the inner
+% loop's exit block rather than from the block where the expression began.
+nested_exponent = proc(n: int) returns (int)
+  return (2 ** (n + 2 ** 2))
+end nested_exponent
+
+sum_of_squares = proc(n: int) returns (int)
+  total: int := 0
+  i: int := 0
+  while i < n do
+    total := total + i ** 2
+    i := i + 1
+  end
+  return (total)
+end sum_of_squares
+
+start_up = proc() returns (int)
+  return (tower())
+end start_up

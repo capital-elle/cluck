@@ -41,7 +41,15 @@ fn parse_expression_inner(
         let op = BinaryOp::from_token(&token).ok_or(ParseError::UnhandledCase)?;
 
         let precedence = token.precedence().ok_or(ParseError::UnhandledCase)?;
-        let rhs = parse_expression_with_precedence(ts, precedence.tighter())?;
+        // Operators of equal precedence group left to right, except `**`, which groups right to
+        // left (CLU manual §10.9). Parsing its right operand at the same level lets that operand
+        // absorb a following `**`, so `a ** b ** c` is `a ** (b ** c)`.
+        let rhs_precedence = if precedence == Precedence::Power {
+            precedence
+        } else {
+            precedence.tighter()
+        };
+        let rhs = parse_expression_with_precedence(ts, rhs_precedence)?;
         let span = [lhs.span, operator_span, rhs.span]
             .into_iter()
             .flatten()

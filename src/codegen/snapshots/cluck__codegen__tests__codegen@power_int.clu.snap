@@ -1,0 +1,283 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/power_int.clu
+---
+src: |
+  raise = proc(base: int, exponent: int) returns (int)
+    return (base ** exponent)
+  end raise
+
+  cube = proc(x: int) returns (int)
+    return (x ** 3)
+  end cube
+
+  % ** groups right to left, so this is 2 ** (3 ** 2).
+  tower = proc() returns (int)
+    return (2 ** 3 ** 2)
+  end tower
+
+  % The exponent emits its own power loop, so the outer power's loop is entered from the inner
+  % loop's exit block rather than from the block where the expression began.
+  nested_exponent = proc(n: int) returns (int)
+    return (2 ** (n + 2 ** 2))
+  end nested_exponent
+
+  sum_of_squares = proc(n: int) returns (int)
+    total: int := 0
+    i: int := 0
+    while i < n do
+      total := total + i ** 2
+      i := i + 1
+    end
+    return (total)
+  end sum_of_squares
+
+  start_up = proc() returns (int)
+    return (tower())
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i64 @raise(i64 %base, i64 %exponent) {
+  entry:
+    %base1 = alloca i64, align 8
+    store i64 %base, ptr %base1, align 8
+    %exponent2 = alloca i64, align 8
+    store i64 %exponent, ptr %exponent2, align 8
+    %base3 = load i64, ptr %base1, align 8
+    %exponent4 = load i64, ptr %exponent2, align 8
+    %pow.is_negative = icmp slt i64 %exponent4, 0
+    br i1 %pow.is_negative, label %pow.negative, label %pow.loop
+
+  pow.negative:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  pow.loop:                                         ; preds = %pow.body, %entry
+    %pow.result = phi i64 [ 1, %entry ], [ %pow.next_result, %pow.body ]
+    %pow.factor = phi i64 [ %base3, %entry ], [ %pow.next_factor, %pow.body ]
+    %pow.remaining = phi i64 [ %exponent4, %entry ], [ %pow.next_remaining, %pow.body ]
+    %pow.finished = icmp eq i64 %pow.remaining, 0
+    br i1 %pow.finished, label %pow.done, label %pow.body
+
+  pow.body:                                         ; preds = %pow.loop
+    %pow.low_bit = and i64 %pow.remaining, 1
+    %pow.is_odd = icmp ne i64 %pow.low_bit, 0
+    %pow.multiplied = mul i64 %pow.result, %pow.factor
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
+    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.next_remaining = lshr i64 %pow.remaining, 1
+    br label %pow.loop
+
+  pow.done:                                         ; preds = %pow.loop
+    ret i64 %pow.result
+  }
+
+  define i64 @cube(i64 %x) {
+  entry:
+    %x1 = alloca i64, align 8
+    store i64 %x, ptr %x1, align 8
+    %x2 = load i64, ptr %x1, align 8
+    br i1 false, label %pow.negative, label %pow.loop
+
+  pow.negative:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  pow.loop:                                         ; preds = %pow.body, %entry
+    %pow.result = phi i64 [ 1, %entry ], [ %pow.next_result, %pow.body ]
+    %pow.factor = phi i64 [ %x2, %entry ], [ %pow.next_factor, %pow.body ]
+    %pow.remaining = phi i64 [ 3, %entry ], [ %pow.next_remaining, %pow.body ]
+    %pow.finished = icmp eq i64 %pow.remaining, 0
+    br i1 %pow.finished, label %pow.done, label %pow.body
+
+  pow.body:                                         ; preds = %pow.loop
+    %pow.low_bit = and i64 %pow.remaining, 1
+    %pow.is_odd = icmp ne i64 %pow.low_bit, 0
+    %pow.multiplied = mul i64 %pow.result, %pow.factor
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
+    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.next_remaining = lshr i64 %pow.remaining, 1
+    br label %pow.loop
+
+  pow.done:                                         ; preds = %pow.loop
+    ret i64 %pow.result
+  }
+
+  define i64 @tower() {
+  entry:
+    br i1 false, label %pow.negative, label %pow.loop
+
+  pow.negative:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  pow.loop:                                         ; preds = %pow.body, %entry
+    %pow.result = phi i64 [ 1, %entry ], [ %pow.next_result, %pow.body ]
+    %pow.factor = phi i64 [ 3, %entry ], [ %pow.next_factor, %pow.body ]
+    %pow.remaining = phi i64 [ 2, %entry ], [ %pow.next_remaining, %pow.body ]
+    %pow.finished = icmp eq i64 %pow.remaining, 0
+    br i1 %pow.finished, label %pow.done, label %pow.body
+
+  pow.body:                                         ; preds = %pow.loop
+    %pow.low_bit = and i64 %pow.remaining, 1
+    %pow.is_odd = icmp ne i64 %pow.low_bit, 0
+    %pow.multiplied = mul i64 %pow.result, %pow.factor
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
+    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.next_remaining = lshr i64 %pow.remaining, 1
+    br label %pow.loop
+
+  pow.done:                                         ; preds = %pow.loop
+    %pow.is_negative = icmp slt i64 %pow.result, 0
+    br i1 %pow.is_negative, label %pow.negative1, label %pow.loop2
+
+  pow.negative1:                                    ; preds = %pow.done
+    call void @llvm.trap()
+    unreachable
+
+  pow.loop2:                                        ; preds = %pow.body3, %pow.done
+    %pow.result5 = phi i64 [ 1, %pow.done ], [ %pow.next_result12, %pow.body3 ]
+    %pow.factor6 = phi i64 [ 2, %pow.done ], [ %pow.next_factor13, %pow.body3 ]
+    %pow.remaining7 = phi i64 [ %pow.result, %pow.done ], [ %pow.next_remaining14, %pow.body3 ]
+    %pow.finished8 = icmp eq i64 %pow.remaining7, 0
+    br i1 %pow.finished8, label %pow.done4, label %pow.body3
+
+  pow.body3:                                        ; preds = %pow.loop2
+    %pow.low_bit9 = and i64 %pow.remaining7, 1
+    %pow.is_odd10 = icmp ne i64 %pow.low_bit9, 0
+    %pow.multiplied11 = mul i64 %pow.result5, %pow.factor6
+    %pow.next_result12 = select i1 %pow.is_odd10, i64 %pow.multiplied11, i64 %pow.result5
+    %pow.next_factor13 = mul i64 %pow.factor6, %pow.factor6
+    %pow.next_remaining14 = lshr i64 %pow.remaining7, 1
+    br label %pow.loop2
+
+  pow.done4:                                        ; preds = %pow.loop2
+    ret i64 %pow.result5
+  }
+
+  define i64 @nested_exponent(i64 %n) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    br i1 false, label %pow.negative, label %pow.loop
+
+  pow.negative:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  pow.loop:                                         ; preds = %pow.body, %entry
+    %pow.result = phi i64 [ 1, %entry ], [ %pow.next_result, %pow.body ]
+    %pow.factor = phi i64 [ 2, %entry ], [ %pow.next_factor, %pow.body ]
+    %pow.remaining = phi i64 [ 2, %entry ], [ %pow.next_remaining, %pow.body ]
+    %pow.finished = icmp eq i64 %pow.remaining, 0
+    br i1 %pow.finished, label %pow.done, label %pow.body
+
+  pow.body:                                         ; preds = %pow.loop
+    %pow.low_bit = and i64 %pow.remaining, 1
+    %pow.is_odd = icmp ne i64 %pow.low_bit, 0
+    %pow.multiplied = mul i64 %pow.result, %pow.factor
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
+    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.next_remaining = lshr i64 %pow.remaining, 1
+    br label %pow.loop
+
+  pow.done:                                         ; preds = %pow.loop
+    %add = add i64 %n2, %pow.result
+    %pow.is_negative = icmp slt i64 %add, 0
+    br i1 %pow.is_negative, label %pow.negative3, label %pow.loop4
+
+  pow.negative3:                                    ; preds = %pow.done
+    call void @llvm.trap()
+    unreachable
+
+  pow.loop4:                                        ; preds = %pow.body5, %pow.done
+    %pow.result7 = phi i64 [ 1, %pow.done ], [ %pow.next_result14, %pow.body5 ]
+    %pow.factor8 = phi i64 [ 2, %pow.done ], [ %pow.next_factor15, %pow.body5 ]
+    %pow.remaining9 = phi i64 [ %add, %pow.done ], [ %pow.next_remaining16, %pow.body5 ]
+    %pow.finished10 = icmp eq i64 %pow.remaining9, 0
+    br i1 %pow.finished10, label %pow.done6, label %pow.body5
+
+  pow.body5:                                        ; preds = %pow.loop4
+    %pow.low_bit11 = and i64 %pow.remaining9, 1
+    %pow.is_odd12 = icmp ne i64 %pow.low_bit11, 0
+    %pow.multiplied13 = mul i64 %pow.result7, %pow.factor8
+    %pow.next_result14 = select i1 %pow.is_odd12, i64 %pow.multiplied13, i64 %pow.result7
+    %pow.next_factor15 = mul i64 %pow.factor8, %pow.factor8
+    %pow.next_remaining16 = lshr i64 %pow.remaining9, 1
+    br label %pow.loop4
+
+  pow.done6:                                        ; preds = %pow.loop4
+    ret i64 %pow.result7
+  }
+
+  define i64 @sum_of_squares(i64 %n) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %total = alloca i64, align 8
+    store i64 0, ptr %total, align 8
+    %i = alloca i64, align 8
+    store i64 0, ptr %i, align 8
+    br label %whilecond
+
+  whilecond:                                        ; preds = %pow.done, %entry
+    %i2 = load i64, ptr %i, align 8
+    %n3 = load i64, ptr %n1, align 8
+    %less_than = icmp slt i64 %i2, %n3
+    %whilecond4 = icmp ne i1 %less_than, false
+    br i1 %whilecond4, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    %total5 = load i64, ptr %total, align 8
+    %i6 = load i64, ptr %i, align 8
+    br i1 false, label %pow.negative, label %pow.loop
+
+  pow.negative:                                     ; preds = %whilebody
+    call void @llvm.trap()
+    unreachable
+
+  pow.loop:                                         ; preds = %pow.body, %whilebody
+    %pow.result = phi i64 [ 1, %whilebody ], [ %pow.next_result, %pow.body ]
+    %pow.factor = phi i64 [ %i6, %whilebody ], [ %pow.next_factor, %pow.body ]
+    %pow.remaining = phi i64 [ 2, %whilebody ], [ %pow.next_remaining, %pow.body ]
+    %pow.finished = icmp eq i64 %pow.remaining, 0
+    br i1 %pow.finished, label %pow.done, label %pow.body
+
+  pow.body:                                         ; preds = %pow.loop
+    %pow.low_bit = and i64 %pow.remaining, 1
+    %pow.is_odd = icmp ne i64 %pow.low_bit, 0
+    %pow.multiplied = mul i64 %pow.result, %pow.factor
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
+    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.next_remaining = lshr i64 %pow.remaining, 1
+    br label %pow.loop
+
+  pow.done:                                         ; preds = %pow.loop
+    %add = add i64 %total5, %pow.result
+    store i64 %add, ptr %total, align 8
+    %i7 = load i64, ptr %i, align 8
+    %add8 = add i64 %i7, 1
+    store i64 %add8, ptr %i, align 8
+    br label %whilecond
+
+  whileexit:                                        ; preds = %whilecond
+    %total9 = load i64, ptr %total, align 8
+    ret i64 %total9
+  }
+
+  define i64 @start_up() {
+  entry:
+    %call = call i64 @tower()
+    ret i64 %call
+  }
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #0
+
+  attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }

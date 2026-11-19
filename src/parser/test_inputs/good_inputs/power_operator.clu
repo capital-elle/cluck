@@ -1,0 +1,10 @@
+start_up = proc() returns (int)
+    right: int := 2 ** 3 ** 2
+    grouped: int := (2 ** 3) ** 2
+    tighter_than_mul: int := 2 * 3 ** 2 + 1
+    mul_on_right: int := 2 ** 3 * 4
+    prefix_first: int := -2 ** 2
+    negative_exponent: int := 2 ** -1
+    prefix_in_exponent: int := 2 ** -3 ** 2
+    return (right)
+end start_up
