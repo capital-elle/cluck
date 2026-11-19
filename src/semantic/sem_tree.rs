@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use super::builtins::ResolvedOp;
 use crate::lex::{CluChar, CluString};
 use crate::parser::ast;
 
@@ -189,6 +190,11 @@ pub enum Primary {
     Identifier(String),
     Invocation {
         target: Box<Primary>,
+        args: Vec<TypedExpression>,
+    },
+    /// A call to a built-in operation from the operation table.
+    BuiltinCall {
+        op: ResolvedOp,
         args: Vec<TypedExpression>,
     },
     /// A two-argument function applied repeatedly, equivalent to the nested calls

@@ -19,6 +19,7 @@ use crate::semantic::sem_tree;
 
 use self::typespec::LLVMTypes;
 
+mod builtin;
 mod error;
 pub use error::CodeGenError;
 mod expression;

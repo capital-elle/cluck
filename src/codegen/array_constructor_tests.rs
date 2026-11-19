@@ -11,11 +11,12 @@ use inkwell::OptimizationLevel;
 
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
+use crate::semantic::sem_tree;
 use crate::testing::utils::{analyze_str, snapshot_codegen_context};
 
 /// One call that a compiled program made into the mock runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Call {
+pub(super) enum Call {
     Create { low: i64, elem_size: i64 },
     Addh { array: usize, element: u64 },
 }
@@ -48,10 +49,14 @@ extern "C" fn mock_addh(array: usize, element: u64) -> usize {
 /// `test_codegen` can't catch either failure, since it only snapshots whatever IR was produced.
 fn compile<'ctx>(src: &str, codegen_ctx: CodeGenContext<'ctx>) -> CodeGenContext<'ctx> {
     let (module, _) = analyze_str(src);
-    module
-        .expect("source should analyze")
-        .codegen(&codegen_ctx)
-        .expect("source should compile");
+    compile_module(module.expect("source should analyze"), codegen_ctx)
+}
+
+fn compile_module<'ctx>(
+    module: sem_tree::Module,
+    codegen_ctx: CodeGenContext<'ctx>,
+) -> CodeGenContext<'ctx> {
+    module.codegen(&codegen_ctx).expect("module should compile");
     codegen_ctx
         .module
         .verify()
@@ -63,9 +68,15 @@ fn compile<'ctx>(src: &str, codegen_ctx: CodeGenContext<'ctx>) -> CodeGenContext
 /// returned array handle and the recorded calls to `check`. The check runs while the JIT is still
 /// alive, so it can read string constants through the pointers that the program passed.
 fn run_build(src: &str, check: impl FnOnce(usize, &[Call])) {
+    let (module, _) = analyze_str(src);
+    run_module(module.expect("source should analyze"), check);
+}
+
+/// Like `run_build`, for a semantic tree that was built by hand.
+pub(super) fn run_module(module: sem_tree::Module, check: impl FnOnce(usize, &[Call])) {
     let llvm_ctx = Context::create();
-    let codegen_ctx = compile(
-        src,
+    let codegen_ctx = compile_module(
+        module,
         CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target()),
     );
     let engine = codegen_ctx
