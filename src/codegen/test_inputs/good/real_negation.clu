@@ -1,0 +1,15 @@
+neg = proc(x: real) returns (real)
+  return (-x)
+end neg
+
+literal = proc() returns (real)
+  return (-2.0)
+end literal
+
+inv_square = proc(x: real) returns (real)
+  return (x ** -2.0)
+end inv_square
+
+double_neg = proc(x: real) returns (real)
+  return (--x)
+end double_neg
