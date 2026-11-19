@@ -1,6 +1,7 @@
 //! Provide helpers for parsing, semantic analysis, code generation, fixtures, and snapshot
 //! assertions in tests.
 
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 
 use inkwell::context::Context;
@@ -63,6 +64,52 @@ pub fn read_sibling_fixture(current_file: &str, relative: impl AsRef<Path>) -> S
         .expect("test module should have a parent directory")
         .join(relative);
     std::fs::read_to_string(path).expect("test fixture should be readable")
+}
+
+/// Run `check` on every `.clu` fixture in `dir`, which is relative to the directory of
+/// `current_file` (pass `file!()`). Each fixture's snapshot is named after its file, and every
+/// fixture runs even if an earlier one fails.
+///
+/// This replaces `insta::glob!`, which keeps its failure count in process-wide state: while a glob
+/// test runs, a failing snapshot in any other test thread is counted against the glob, and the
+/// test that really failed passes.
+pub fn for_each_fixture(current_file: &str, dir: &str, check: impl Fn(&Path)) {
+    assert!(
+        std::env::var_os("INSTA_GLOB_FILTER").is_none(),
+        "INSTA_GLOB_FILTER is not supported, because fixture tests don't use insta::glob!. \
+         Unset it, and name a test to run with `cargo test <name>` instead."
+    );
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(current_file)
+        .parent()
+        .expect("test module should have a parent directory")
+        .join(dir);
+    let mut paths: Vec<_> = std::fs::read_dir(&dir)
+        .expect("fixture directory should be readable")
+        .map(|entry| entry.expect("fixture entry should be readable").path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("clu"))
+        })
+        .collect();
+    paths.sort();
+    assert!(!paths.is_empty(), "no fixtures in {}", dir.display());
+
+    let mut failed = vec![];
+    for path in &paths {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("fixture names should be UTF-8");
+        let mut settings = insta::Settings::clone_current();
+        settings.set_input_file(path);
+        settings.set_snapshot_suffix(name);
+        let result = settings.bind(|| panic::catch_unwind(AssertUnwindSafe(|| check(path))));
+        if result.is_err() {
+            failed.push(name);
+        }
+    }
+    assert!(failed.is_empty(), "fixtures failed: {failed:?}");
 }
 
 #[macro_export]

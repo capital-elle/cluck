@@ -59,6 +59,7 @@ mod tests {
     use crate::assert_pretty_snapshot;
     use crate::lex::token::{lex_src, lex_src_or_die, Token};
     use crate::lex::{CluChar, CluString, LexicalError, SourceSpan};
+    use crate::testing::utils::for_each_fixture;
 
     use serde::Serialize;
 
@@ -156,7 +157,7 @@ mod tests {
 
     #[test]
     fn test_lex_files() {
-        insta::glob!("test_inputs/good/*.clu", |path| {
+        for_each_fixture(file!(), "test_inputs/good", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let tokens = lex_src_or_die(&src_txt);
             let r = TestData {
@@ -169,7 +170,7 @@ mod tests {
 
     #[test]
     fn test_bad_lex_files() {
-        insta::glob!("test_inputs/bad/*.clu", |path| {
+        for_each_fixture(file!(), "test_inputs/bad", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let tokens: Vec<_> = lex_src(&src_txt).collect();
             let mut err = None;
