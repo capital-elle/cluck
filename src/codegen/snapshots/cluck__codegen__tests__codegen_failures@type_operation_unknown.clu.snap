@@ -1,0 +1,10 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/bad/type_operation_unknown.clu
+---
+src: |
+  start_up = proc() returns (int)
+      return (int$add(1, 2))
+  end start_up
+error: 'UnknownOperation { typ: "Int", name: "add" }'

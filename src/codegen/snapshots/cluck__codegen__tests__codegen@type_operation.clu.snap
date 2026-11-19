@@ -1,0 +1,48 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/type_operation.clu
+---
+src: |
+  % array$create is the only operation in the built-in table so far.
+  size_of = proc(a: array[bool]) returns (int)
+      return (0)
+  end size_of
+
+  start_up = proc() returns (int)
+      a: array[int] := array[int]$create(5)
+      a := array[int]$create(-1)
+      nested: array[array[bool]] := array[array[bool]]$create(size_of(array[bool]$create(0)))
+      return (size_of(array[bool]$create(1 + 2)))
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i64 @size_of(ptr %a) {
+  entry:
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    ret i64 0
+  }
+
+  define i64 @start_up() {
+  entry:
+    %a = alloca ptr, align 8
+    %call = call ptr @CLU_RT_array_create(i64 5, i64 8)
+    store ptr %call, ptr %a, align 8
+    %call1 = call ptr @CLU_RT_array_create(i64 -1, i64 8)
+    store ptr %call1, ptr %a, align 8
+    %nested = alloca ptr, align 8
+    %call2 = call ptr @CLU_RT_array_create(i64 0, i64 1)
+    %call3 = call i64 @size_of(ptr %call2)
+    %call4 = call ptr @CLU_RT_array_create(i64 %call3, i64 8)
+    store ptr %call4, ptr %nested, align 8
+    %call5 = call ptr @CLU_RT_array_create(i64 3, i64 1)
+    %call6 = call i64 @size_of(ptr %call5)
+    ret i64 %call6
+  }
+
+  declare ptr @CLU_RT_array_create(i64, i64)
