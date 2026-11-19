@@ -108,3 +108,86 @@ fn compile_rejects_a_start_up_with_several_results() {
         }
     }
 }
+
+#[test]
+fn compile_rejects_start_up_with_non_int_return() {
+    for flags in [&[][..], &["--no-write"], &["--emit-assembly"]] {
+        let directory = tempfile::tempdir().unwrap();
+        let dir = directory.path();
+        fs::write(
+            dir.join("main.clu"),
+            "start_up = proc() returns (string)\nreturn (\"hi\")\nend start_up\n",
+        )
+        .unwrap();
+        let result = compile(dir, true, &[&["main.clu"][..], flags].concat());
+        assert!(!result.status.success(), "{flags:?}");
+        assert!(!dir.join("main.clu.o").exists());
+        assert!(!dir.join("main.clu.s").exists());
+        assert_eq!(
+            String::from_utf8(result.stderr).unwrap(),
+            "Error processing module main.clu: code generation error: start_up returns String; \
+             expected Int or no result for the process exit status\n",
+            "{flags:?}"
+        );
+    }
+}
+
+#[test]
+fn compile_rejects_start_up_with_arguments() {
+    for flags in [&[][..], &["--no-write"], &["--emit-assembly"]] {
+        let directory = tempfile::tempdir().unwrap();
+        let dir = directory.path();
+        fs::write(
+            dir.join("main.clu"),
+            "start_up = proc(x: int) returns (int)\nreturn (x)\nend start_up\n",
+        )
+        .unwrap();
+        let result = compile(dir, true, &[&["main.clu"][..], flags].concat());
+        assert!(!result.status.success(), "{flags:?}");
+        assert!(!dir.join("main.clu.o").exists());
+        assert!(!dir.join("main.clu.s").exists());
+        assert_eq!(
+            String::from_utf8(result.stderr).unwrap(),
+            "Error processing module main.clu: code generation error: start_up takes 1 argument; \
+             expected no arguments for the program entry point\n",
+            "{flags:?}"
+        );
+    }
+}
+
+#[test]
+fn compiled_startup_returning_42_builds_and_exits_with_42() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        "start_up = proc () returns (int)\n    return (42)\nend start_up\n",
+    )
+    .unwrap();
+    let compiled = compile(dir, true, &["main.clu"]);
+    assert!(
+        compiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+    let object = dir.join("main.clu.o");
+    assert!(object.is_file());
+
+    let executable = dir.join("program");
+    let linked = Command::new("c++")
+        .arg(&object)
+        .arg("-o")
+        .arg(&executable)
+        .output()
+        .expect("c++ driver should execute");
+    assert!(
+        linked.status.success(),
+        "{}",
+        String::from_utf8_lossy(&linked.stderr)
+    );
+
+    let run = Command::new(&executable)
+        .output()
+        .expect("compiled program should execute");
+    assert_eq!(run.status.code(), Some(42));
+}

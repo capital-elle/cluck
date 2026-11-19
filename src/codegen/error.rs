@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::semantic::sem_tree;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 //TODO: Rationalize these errors so that their use is consistent throughout the compiler.
 pub enum CodeGenError {
@@ -16,9 +18,13 @@ pub enum CodeGenError {
     EmptyRoutineBody,
     /// An operator reached a codegen helper that doesn't know how to handle it.
     InvalidOperator(String),
+    /// `start_up` declares parameters, which the platform `main` shim cannot supply.
+    StartUpTakesArguments(usize),
     /// `start_up` declares this many results, but its result becomes the exit status, so it can
     /// have at most one.
     MultiResultStartUp(usize),
+    /// `start_up` declares a single non-`int` result, which cannot become the `i32` exit status.
+    NonIntStartUpReturn(sem_tree::TypeSpec),
 }
 
 impl fmt::Display for CodeGenError {
@@ -39,9 +45,20 @@ impl fmt::Display for CodeGenError {
                 write!(f, "routine body produced no value to return")
             }
             CodeGenError::InvalidOperator(op) => write!(f, "invalid operator: {op}"),
+            CodeGenError::StartUpTakesArguments(args) => {
+                let noun = if *args == 1 { "argument" } else { "arguments" };
+                write!(
+                    f,
+                    "start_up takes {args} {noun}; expected no arguments for the program entry point"
+                )
+            }
             CodeGenError::MultiResultStartUp(results) => write!(
                 f,
                 "start_up returns {results} values; expected at most one result for the process exit status"
+            ),
+            CodeGenError::NonIntStartUpReturn(typ) => write!(
+                f,
+                "start_up returns {typ}; expected Int or no result for the process exit status"
             ),
         }
     }
