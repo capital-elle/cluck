@@ -135,6 +135,11 @@ pub enum Statement {
         target: Primary,
         args: Vec<TypedExpression>,
     },
+    /// A call to a built-in operation as a statement. Its results, if any, are discarded.
+    BuiltinCall {
+        op: ResolvedOp,
+        args: Vec<TypedExpression>,
+    },
 }
 
 /// The body represents a sequence of statements, along with optional equates. This essentially

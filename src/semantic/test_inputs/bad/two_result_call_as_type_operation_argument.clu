@@ -1,0 +1,8 @@
+pair = proc() returns (int, int)
+    return (1, 2)
+end pair
+
+start_up = proc() returns (int)
+    array[int]$create(pair())
+    return (0)
+end start_up

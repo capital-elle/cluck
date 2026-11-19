@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/two_result_call_as_type_operation_argument.clu
+---
+src: |
+  pair = proc() returns (int, int)
+      return (1, 2)
+  end pair
+
+  start_up = proc() returns (int)
+      array[int]$create(pair())
+      return (0)
+  end start_up
+err: |-
+  CallNotSingleValued {
+      name: "pair",
+      results: 2,
+  }

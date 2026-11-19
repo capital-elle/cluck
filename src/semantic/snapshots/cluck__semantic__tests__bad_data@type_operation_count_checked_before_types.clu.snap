@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_operation_count_checked_before_types.clu
+---
+src: |
+  start_up = proc() returns (int)
+      a: array[int] := array[int]$create(true, false)
+      return (0)
+  end start_up
+err: |-
+  ArgumentCountMismatch {
+      name: "array$create",
+      expected: 1,
+      got: 2,
+  }

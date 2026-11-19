@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    a: array[int] := array[int]$create(missing, 0)
+    return (0)
+end start_up

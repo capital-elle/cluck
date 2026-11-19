@@ -207,6 +207,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             sem_tree::Statement::Invocation { target, args } => {
                 Ok(codegen_call(target, args, context)?.as_any_value_enum())
             }
+            sem_tree::Statement::BuiltinCall { .. } => Err(CodeGenError::Unimplemented),
         }
     }
 }
