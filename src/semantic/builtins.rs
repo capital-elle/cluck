@@ -1,0 +1,319 @@
+//! The built-in operation table: every operation of a built-in type that the compiler knows, with
+//! its signature, the signals it can raise, and how code generation implements it.
+//!
+//! # libcluck
+//!
+//! An operation that isn't inline is a plain C function in libcluck, the runtime, which is linked
+//! with the object files at the final gcc/clang step. These functions are private to the compiler
+//! and runtime, and are not exports of a Native ABI v1 module.
+//!
+//! ## Symbol names
+//!
+//! A runtime function is named `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
+//! `array$create`. The uppercase letters guarantee that no CLU proc can define the same symbol,
+//! because the lexer lowercases every identifier. The array constructor's append has no CLU name,
+//! and uses `CLU_RT_array_addh`.
+//!
+//! ## Value encoding
+//!
+//! An argument or result is passed as the LLVM type of its CLU type: `int` is an `int64_t`,
+//! `real` a `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string` and `array[t]` a
+//! pointer. One runtime function serves every instance of a parameterised type, so an argument of
+//! the parameter type `t` is a 64-bit word instead. Operations that need to know how big `t` is
+//! take `elem_size` after their own arguments. `elem_size` is the number of low-order bytes of the
+//! word that hold the value:
+//!
+//! | CLU type        | `elem_size` | word                                |
+//! |-----------------|-------------|-------------------------------------|
+//! | `int`           | 8           | the value                           |
+//! | `real`          | 8           | the IEEE 754 binary64 bits          |
+//! | `bool`          | 1           | zero-extended 0 or 1                |
+//! | `char`          | 1           | the zero-extended byte              |
+//! | `null`          | 1           | zero-extended, and carries no value |
+//! | `string`        | 8           | the pointer, as an integer          |
+//! | `array[T]`      | 8           | the pointer, as an integer          |
+//!
+//! No operation returns a `t` yet, so code generation rejects one.
+//!
+//! ## Runtime functions
+//!
+//! ```c
+//! #include <stdint.h>
+//!
+//! /* array$create: returns a new array with the given low bound and no elements. */
+//! void *CLU_RT_array_create(int64_t low, int64_t elem_size);
+//!
+//! /* The array constructor's append: appends element after the array's last element and
+//!    returns array. */
+//! void *CLU_RT_array_addh(void *array, uint64_t element);
+//! ```
+//!
+//! `CLU_RT_array_addh` must return the same pointer it was given. Arrays are mutable objects with
+//! identity, so growing an array must not change its address; a header that points to separately
+//! allocated element storage satisfies this. Signals are not implemented yet, so a runtime
+//! function can't report one to its caller. These functions must abort the program instead, for
+//! example on an allocation failure or if an array's high bound would overflow an `int64_t`.
+
+use std::fmt;
+
+use super::sem_tree::TypeSpec;
+
+/// The built-in types that operations belong to. A parameterised type has one entry for every
+/// parameter, so `array[int]` and `array[bool]` share `Array`'s operations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuiltinType {
+    Null,
+    Bool,
+    Int,
+    Real,
+    Char,
+    String,
+    Array,
+}
+
+impl BuiltinType {
+    pub fn of(typ: &TypeSpec) -> BuiltinType {
+        match typ {
+            TypeSpec::Null => BuiltinType::Null,
+            TypeSpec::Bool => BuiltinType::Bool,
+            TypeSpec::Int => BuiltinType::Int,
+            TypeSpec::Real => BuiltinType::Real,
+            TypeSpec::Char => BuiltinType::Char,
+            TypeSpec::String => BuiltinType::String,
+            TypeSpec::Array(_) => BuiltinType::Array,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            BuiltinType::Null => "null",
+            BuiltinType::Bool => "bool",
+            BuiltinType::Int => "int",
+            BuiltinType::Real => "real",
+            BuiltinType::Char => "char",
+            BuiltinType::String => "string",
+            BuiltinType::Array => "array",
+        }
+    }
+}
+
+/// A type in an operation's signature, before the owner's parameters are substituted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpType {
+    Int,
+    /// The type the operation belongs to, such as `array[t]` for `array$create`.
+    Owner,
+    /// The element type `t` of an `array[t]` operation.
+    Elem,
+}
+
+/// One built-in operation, as the reference manual's Appendix II defines it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Operation {
+    pub owner: BuiltinType,
+    pub name: &'static str,
+    pub args: &'static [OpType],
+    pub returns: &'static [OpType],
+    /// The signals the manual lists. Every operation can also signal `failure`, so it isn't listed.
+    pub signals: &'static [&'static str],
+    pub implementation: Implementation,
+}
+
+impl fmt::Debug for Operation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}${}", self.owner.name(), self.name)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Implementation {
+    /// Code generation emits the operation as inline LLVM code.
+    Inline(InlineOp),
+    /// Code generation calls a function in libcluck.
+    Runtime(RuntimeFn),
+}
+
+/// The operations that code generation emits inline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InlineOp {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuntimeFn {
+    pub symbol: &'static str,
+    /// Whether the size of `t` is passed after the operation's own arguments.
+    pub elem_size: bool,
+}
+
+pub static ARRAY_CREATE: Operation = Operation {
+    owner: BuiltinType::Array,
+    name: "create",
+    args: &[OpType::Int],
+    returns: &[OpType::Owner],
+    signals: &[],
+    implementation: Implementation::Runtime(RuntimeFn {
+        symbol: "CLU_RT_array_create",
+        elem_size: true,
+    }),
+};
+
+/// Appends an element to an array and returns the array, so that an array constructor stays one
+/// expression. This isn't `array$addh`, which returns nothing, so `lookup` can't find it.
+pub static CONSTRUCTOR_ADDH: Operation = Operation {
+    owner: BuiltinType::Array,
+    name: "constructor_addh",
+    args: &[OpType::Owner, OpType::Elem],
+    returns: &[OpType::Owner],
+    signals: &[],
+    implementation: Implementation::Runtime(RuntimeFn {
+        symbol: "CLU_RT_array_addh",
+        elem_size: false,
+    }),
+};
+
+/// The operations that a CLU program can name as `T$op`.
+static TABLE: &[&Operation] = &[&ARRAY_CREATE];
+
+/// An operation applied to a specific owner type, with that type's parameters substituted into
+/// its signature.
+#[derive(Clone, PartialEq)]
+pub struct ResolvedOp {
+    op: &'static Operation,
+    owner: TypeSpec,
+    args: Vec<TypeSpec>,
+    returns: Vec<TypeSpec>,
+}
+
+impl ResolvedOp {
+    /// Apply `op` to `owner`, or return `None` if `op` doesn't belong to that type.
+    pub fn new(op: &'static Operation, owner: TypeSpec) -> Option<ResolvedOp> {
+        if BuiltinType::of(&owner) != op.owner {
+            return None;
+        }
+        let substitute = |types: &[OpType]| -> Option<Vec<TypeSpec>> {
+            types.iter().map(|typ| substitute(*typ, &owner)).collect()
+        };
+        Some(ResolvedOp {
+            op,
+            args: substitute(op.args)?,
+            returns: substitute(op.returns)?,
+            owner,
+        })
+    }
+
+    pub fn op(&self) -> &'static Operation {
+        self.op
+    }
+
+    pub fn owner(&self) -> &TypeSpec {
+        &self.owner
+    }
+
+    pub fn args(&self) -> &[TypeSpec] {
+        &self.args
+    }
+
+    pub fn returns(&self) -> &[TypeSpec] {
+        &self.returns
+    }
+}
+
+// The signature follows from the operation and the owner, so it's left out.
+impl fmt::Debug for ResolvedOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ResolvedOp")
+            .field(&self.op)
+            .field(&self.owner)
+            .finish()
+    }
+}
+
+fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
+    match (typ, owner) {
+        (OpType::Int, _) => Some(TypeSpec::Int),
+        (OpType::Owner, _) => Some(owner.clone()),
+        (OpType::Elem, TypeSpec::Array(elem)) => Some(elem.as_ref().clone()),
+        (OpType::Elem, _) => None,
+    }
+}
+
+/// Find the operation `owner$name`.
+pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
+    let owner_type = BuiltinType::of(owner);
+    let op = TABLE
+        .iter()
+        .find(|op| op.owner == owner_type && op.name == name)?;
+    ResolvedOp::new(op, owner.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn array(elem: TypeSpec) -> TypeSpec {
+        TypeSpec::Array(Box::new(elem))
+    }
+
+    #[test]
+    fn lookup_substitutes_the_owners_parameter() {
+        let owner = array(array(TypeSpec::Bool));
+        let create = lookup(&owner, "create").expect("array$create should exist");
+
+        assert_eq!(create.op(), &ARRAY_CREATE);
+        assert_eq!(create.owner(), &owner);
+        assert_eq!(create.args(), [TypeSpec::Int]);
+        assert_eq!(create.returns(), std::slice::from_ref(&owner));
+    }
+
+    #[test]
+    fn lookup_needs_both_the_owner_and_the_name_to_match() {
+        assert_eq!(lookup(&TypeSpec::Int, "create"), None);
+        assert_eq!(lookup(&array(TypeSpec::Int), "make"), None);
+        assert_eq!(lookup(&array(TypeSpec::Int), "Create"), None);
+    }
+
+    #[test]
+    fn lookup_cannot_find_the_constructor_append() {
+        assert_eq!(lookup(&array(TypeSpec::Int), CONSTRUCTOR_ADDH.name), None);
+
+        let addh = ResolvedOp::new(&CONSTRUCTOR_ADDH, array(TypeSpec::Char)).unwrap();
+        assert_eq!(addh.args(), [array(TypeSpec::Char), TypeSpec::Char]);
+        assert_eq!(addh.returns(), [array(TypeSpec::Char)]);
+    }
+
+    #[test]
+    fn an_operation_only_applies_to_its_own_type() {
+        assert_eq!(ResolvedOp::new(&ARRAY_CREATE, TypeSpec::Int), None);
+        assert_eq!(ResolvedOp::new(&CONSTRUCTOR_ADDH, TypeSpec::String), None);
+    }
+
+    #[test]
+    fn table_names_are_unique_per_type() {
+        for (i, op) in TABLE.iter().enumerate() {
+            for other in &TABLE[i + 1..] {
+                assert!(
+                    op.owner != other.owner || op.name != other.name,
+                    "{op:?} is in the table twice"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn runtime_symbols_cannot_be_spelled_by_a_clu_identifier() {
+        for op in TABLE.iter().copied().chain([&CONSTRUCTOR_ADDH]) {
+            if let Implementation::Runtime(runtime) = op.implementation {
+                let symbol = runtime.symbol;
+                assert_ne!(
+                    symbol,
+                    symbol.to_ascii_lowercase(),
+                    "{symbol} needs an uppercase letter"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn operations_print_as_clu_names() {
+        assert_eq!(format!("{ARRAY_CREATE:?}"), "array$create");
+    }
+}

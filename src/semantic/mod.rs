@@ -1,6 +1,7 @@
 //! Analyze parsed CLU modules, track library abstractions, and produce semantic trees for code generation.
 
 pub mod analyzer;
+pub mod builtins;
 pub mod desugar;
 pub mod error;
 pub mod library;

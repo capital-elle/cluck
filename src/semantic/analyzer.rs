@@ -538,6 +538,15 @@ impl<'lib> Analyzer<'lib> {
                         ))
                     }
                 },
+                super::sem_tree::Primary::BuiltinCall { op, .. } => {
+                    let [result] = op.returns() else {
+                        return Err(SemanticError::CallNotSingleValued {
+                            name: format!("{:?}", op.op()),
+                            results: op.returns().len(),
+                        });
+                    };
+                    result.clone()
+                }
                 super::sem_tree::Primary::ChainedCall { first, .. } => first.typ.clone(),
                 super::sem_tree::Primary::ArrayConstructor { elem_type, .. } => {
                     TypeSpec::Array(Box::new(elem_type.clone()))
@@ -559,7 +568,6 @@ impl<'lib> Analyzer<'lib> {
                 }
             }
             Expression::Cast { typ, .. } => typ.clone(),
-            Expression::RuntimeWord(_) => TypeSpec::Int,
         };
         Ok(TypedExpression { typ, exp })
     }

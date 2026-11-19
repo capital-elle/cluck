@@ -1,7 +1,8 @@
 //! Code generation for routines and routine bodies.
 
+use super::builtin::{codegen_builtin_call, codegen_builtin_chain};
 use super::error::CodeGenError;
-use super::{codegen_call, codegen_chained_call, CodeGen, CodeGenContext};
+use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
 
@@ -33,7 +34,6 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 };
                 Ok(casted_val)
             }
-            sem_tree::Expression::RuntimeWord(exp) => codegen_runtime_word(exp, context),
         }
     }
 }
@@ -97,46 +97,15 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             sem_tree::Primary::Invocation { target, args } => {
                 Ok(codegen_call(target, args, context)?.as_any_value_enum())
             }
-            sem_tree::Primary::ChainedCall {
-                target,
-                first,
-                rest,
-            } => codegen_chained_call(target, first, rest, context),
+            sem_tree::Primary::BuiltinCall { op, args } => codegen_builtin_call(op, args, context),
+            sem_tree::Primary::ChainedCall { op, first, rest } => {
+                codegen_builtin_chain(op, first, rest, context)
+            }
             sem_tree::Primary::ArrayConstructor { .. } => Err(CodeGenError::BuildFailed(
                 "array constructor reached codegen without being desugared".to_owned(),
             )),
         }
     }
-}
-
-/// Encode a value as the i64 word that the runtime's generic array functions take. See
-/// `semantic::desugar` for the encoding of each type.
-fn codegen_runtime_word<'ctx>(
-    exp: &sem_tree::TypedExpression,
-    context: &CodeGenContext<'ctx>,
-) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let val = exp.codegen(context)?;
-    let word_type = context.context.i64_type();
-    let word = match exp.typ {
-        // The zero-extension is a no-op for i64 values, including a call to a proc with no
-        // returns, which is typed Null but lowers to i64.
-        sem_tree::TypeSpec::Int
-        | sem_tree::TypeSpec::Bool
-        | sem_tree::TypeSpec::Null
-        | sem_tree::TypeSpec::Char => context
-            .builder
-            .build_int_z_extend_or_bit_cast(val.into_int_value(), word_type, "word")?
-            .as_any_value_enum(),
-        sem_tree::TypeSpec::Real => context
-            .builder
-            .build_bit_cast(val.into_float_value(), word_type, "word")?
-            .as_any_value_enum(),
-        sem_tree::TypeSpec::String | sem_tree::TypeSpec::Array(_) => context
-            .builder
-            .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
-            .as_any_value_enum(),
-    };
-    Ok(word)
 }
 
 fn codegen_unary_op<'ctx>(

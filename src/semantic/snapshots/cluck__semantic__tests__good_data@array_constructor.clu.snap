@@ -34,15 +34,23 @@ res: |-
                                   ),
                                   exp: Primary(
                                       ChainedCall {
-                                          target: "CLU_RT_array_addh",
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  Int,
+                                              ),
+                                          ),
                                           first: TypedExpression {
                                               typ: Array(
                                                   Int,
                                               ),
                                               exp: Primary(
-                                                  Invocation {
-                                                      target: Identifier(
-                                                          "CLU_RT_array_create",
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              Int,
+                                                          ),
                                                       ),
                                                       args: [
                                                           TypedExpression {
@@ -53,14 +61,6 @@ res: |-
                                                                   ),
                                                               ),
                                                           },
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  IntLiteral(
-                                                                      8,
-                                                                  ),
-                                                              ),
-                                                          },
                                                       ],
                                                   },
                                               ),
@@ -68,28 +68,18 @@ res: |-
                                           rest: [
                                               TypedExpression {
                                                   typ: Int,
-                                                  exp: RuntimeWord(
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              IntLiteral(
-                                                                  10,
-                                                              ),
-                                                          ),
-                                                      },
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          10,
+                                                      ),
                                                   ),
                                               },
                                               TypedExpression {
                                                   typ: Int,
-                                                  exp: RuntimeWord(
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              IntLiteral(
-                                                                  20,
-                                                              ),
-                                                          ),
-                                                      },
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          20,
+                                                      ),
                                                   ),
                                               },
                                           ],
@@ -108,15 +98,23 @@ res: |-
                                   ),
                                   exp: Primary(
                                       ChainedCall {
-                                          target: "CLU_RT_array_addh",
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  Int,
+                                              ),
+                                          ),
                                           first: TypedExpression {
                                               typ: Array(
                                                   Int,
                                               ),
                                               exp: Primary(
-                                                  Invocation {
-                                                      target: Identifier(
-                                                          "CLU_RT_array_create",
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              Int,
+                                                          ),
                                                       ),
                                                       args: [
                                                           TypedExpression {
@@ -141,14 +139,6 @@ res: |-
                                                                   },
                                                               },
                                                           },
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  IntLiteral(
-                                                                      8,
-                                                                  ),
-                                                              ),
-                                                          },
                                                       ],
                                                   },
                                               ),
@@ -156,15 +146,10 @@ res: |-
                                           rest: [
                                               TypedExpression {
                                                   typ: Int,
-                                                  exp: RuntimeWord(
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              IntLiteral(
-                                                                  10,
-                                                              ),
-                                                          ),
-                                                      },
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          10,
+                                                      ),
                                                   ),
                                               },
                                           ],
@@ -182,9 +167,12 @@ res: |-
                                       Int,
                                   ),
                                   exp: Primary(
-                                      Invocation {
-                                          target: Identifier(
-                                              "CLU_RT_array_create",
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$create,
+                                              Array(
+                                                  Int,
+                                              ),
                                           ),
                                           args: [
                                               TypedExpression {
@@ -192,14 +180,6 @@ res: |-
                                                   exp: Primary(
                                                       IntLiteral(
                                                           1,
-                                                      ),
-                                                  ),
-                                              },
-                                              TypedExpression {
-                                                  typ: Int,
-                                                  exp: Primary(
-                                                      IntLiteral(
-                                                          8,
                                                       ),
                                                   ),
                                               },
@@ -218,9 +198,12 @@ res: |-
                                       Int,
                                   ),
                                   exp: Primary(
-                                      Invocation {
-                                          target: Identifier(
-                                              "CLU_RT_array_create",
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$create,
+                                              Array(
+                                                  Int,
+                                              ),
                                           ),
                                           args: [
                                               TypedExpression {
@@ -236,14 +219,6 @@ res: |-
                                                           ),
                                                       },
                                                   },
-                                              },
-                                              TypedExpression {
-                                                  typ: Int,
-                                                  exp: Primary(
-                                                      IntLiteral(
-                                                          8,
-                                                      ),
-                                                  ),
                                               },
                                           ],
                                       },
@@ -267,34 +242,7 @@ res: |-
               },
           ),
       ],
-      external_prototypes: [
-          Prototype {
-              name: "CLU_RT_array_create",
-              args: [
-                  Int,
-                  Int,
-              ],
-              returns: [
-                  Array(
-                      Int,
-                  ),
-              ],
-          },
-          Prototype {
-              name: "CLU_RT_array_addh",
-              args: [
-                  Array(
-                      Int,
-                  ),
-                  Int,
-              ],
-              returns: [
-                  Array(
-                      Int,
-                  ),
-              ],
-          },
-      ],
+      external_prototypes: [],
   }
 lib: |-
   lib: [
