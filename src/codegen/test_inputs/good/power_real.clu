@@ -1,0 +1,16 @@
+square = proc(x: real) returns (real)
+  return (x ** 2.0)
+end square
+
+root = proc(x: real) returns (real)
+  return (x ** 0.5)
+end root
+
+% ** groups right to left, so this is 2.0 ** (3.0 ** 2.0).
+tower = proc() returns (real)
+  return (2.0 ** 3.0 ** 2.0)
+end tower
+
+start_up = proc() returns (int)
+  return (0)
+end start_up

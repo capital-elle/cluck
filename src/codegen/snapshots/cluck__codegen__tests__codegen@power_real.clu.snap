@@ -1,0 +1,62 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/power_real.clu
+---
+src: |
+  square = proc(x: real) returns (real)
+    return (x ** 2.0)
+  end square
+
+  root = proc(x: real) returns (real)
+    return (x ** 0.5)
+  end root
+
+  % ** groups right to left, so this is 2.0 ** (3.0 ** 2.0).
+  tower = proc() returns (real)
+    return (2.0 ** 3.0 ** 2.0)
+  end tower
+
+  start_up = proc() returns (int)
+    return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define double @square(double %x) {
+  entry:
+    %x1 = alloca double, align 8
+    store double %x, ptr %x1, align 8
+    %x2 = load double, ptr %x1, align 8
+    %pow = call double @llvm.pow.f64(double %x2, double 2.000000e+00)
+    ret double %pow
+  }
+
+  define double @root(double %x) {
+  entry:
+    %x1 = alloca double, align 8
+    store double %x, ptr %x1, align 8
+    %x2 = load double, ptr %x1, align 8
+    %pow = call double @llvm.pow.f64(double %x2, double 5.000000e-01)
+    ret double %pow
+  }
+
+  define double @tower() {
+  entry:
+    %pow = call double @llvm.pow.f64(double 3.000000e+00, double 2.000000e+00)
+    %pow1 = call double @llvm.pow.f64(double 2.000000e+00, double %pow)
+    ret double %pow1
+  }
+
+  define i64 @start_up() {
+  entry:
+    ret i64 0
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.pow.f64(double, double) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

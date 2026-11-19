@@ -249,7 +249,7 @@ fn codegen_int_binary_op<'ctx>(
                 .build_int_signed_rem(lhs_val, rhs_val, "rem")?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::Pow => Err(CodeGenError::Unimplemented),
+        ast::BinaryOp::Pow => codegen_int_power(context, lhs_val, rhs_val),
         ast::BinaryOp::Equals
         | ast::BinaryOp::LessThan
         | ast::BinaryOp::GreaterThan
@@ -281,6 +281,148 @@ fn codegen_int_binary_op<'ctx>(
             Err(CodeGenError::UnsupportedType)
         }
     }
+}
+
+/// Generate `base ** exponent` for ints, which the manual defines as `int$power` (Appendix II,
+/// section 3).
+///
+/// This is exponentiation by squaring, emitted inline as a loop. The names match the IR's
+/// `pow.*` values:
+///
+/// ```text
+/// result = 1, factor = base, remaining = exponent
+/// while remaining != 0:
+///     if remaining is odd: result = result * factor
+///     factor = factor * factor
+///     remaining = remaining >> 1
+/// ```
+///
+/// `power(0, 0)` is 1, as the manual requires. `int$power` signals `negative_exponent` for a
+/// negative exponent. Signals aren't implemented yet, so that case aborts the program instead.
+/// Overflow also goes unreported for now: the multiplications wrap, exactly as `*` does.
+///
+/// When overflow is reported, don't simply check every multiplication here. The last pass
+/// squares `factor` without using the square, and that can overflow when the result fits: for
+/// `2 ** 62` it computes 2^64.
+///
+/// Both operands are already evaluated, so each is evaluated once no matter how the loop runs.
+fn codegen_int_power<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    base: inkwell::values::IntValue<'ctx>,
+    exponent: inkwell::values::IntValue<'ctx>,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let int_type = context.context.i64_type();
+    let builder = &context.builder;
+    // The operands may have emitted blocks of their own, so the loop is entered from wherever
+    // the builder is now, not from the block the expression started in.
+    let entry_bb = builder
+        .get_insert_block()
+        .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
+    let function = entry_bb
+        .get_parent()
+        .ok_or_else(|| CodeGenError::BuildFailed("insert block has no function".to_owned()))?;
+    // Look this up before adding any blocks, so a failure leaves the function unchanged.
+    let trap = trap_function(context)?;
+
+    let negative_bb = context.context.append_basic_block(function, "pow.negative");
+    let loop_bb = context.context.append_basic_block(function, "pow.loop");
+    let body_bb = context.context.append_basic_block(function, "pow.body");
+    let done_bb = context.context.append_basic_block(function, "pow.done");
+
+    let is_negative = builder.build_int_compare(
+        inkwell::IntPredicate::SLT,
+        exponent,
+        int_type.const_zero(),
+        "pow.is_negative",
+    )?;
+    builder.build_conditional_branch(is_negative, negative_bb, loop_bb)?;
+
+    builder.position_at_end(negative_bb);
+    builder.build_call(trap, &[], "")?;
+    builder.build_unreachable()?;
+
+    builder.position_at_end(loop_bb);
+    let result = builder.build_phi(int_type, "pow.result")?;
+    let factor = builder.build_phi(int_type, "pow.factor")?;
+    let remaining = builder.build_phi(int_type, "pow.remaining")?;
+    let result_val = result.as_basic_value().into_int_value();
+    let factor_val = factor.as_basic_value().into_int_value();
+    let remaining_val = remaining.as_basic_value().into_int_value();
+    let finished = builder.build_int_compare(
+        inkwell::IntPredicate::EQ,
+        remaining_val,
+        int_type.const_zero(),
+        "pow.finished",
+    )?;
+    builder.build_conditional_branch(finished, done_bb, body_bb)?;
+
+    builder.position_at_end(body_bb);
+    let low_bit = builder.build_and(remaining_val, int_type.const_int(1, false), "pow.low_bit")?;
+    let is_odd = builder.build_int_compare(
+        inkwell::IntPredicate::NE,
+        low_bit,
+        int_type.const_zero(),
+        "pow.is_odd",
+    )?;
+    let multiplied = builder.build_int_mul(result_val, factor_val, "pow.multiplied")?;
+    let next_result = builder
+        .build_select(is_odd, multiplied, result_val, "pow.next_result")?
+        .into_int_value();
+    let next_factor = builder.build_int_mul(factor_val, factor_val, "pow.next_factor")?;
+    // The exponent is known to be non-negative here, so a logical shift is the same as halving.
+    let next_remaining = builder.build_right_shift(
+        remaining_val,
+        int_type.const_int(1, false),
+        false,
+        "pow.next_remaining",
+    )?;
+    builder.build_unconditional_branch(loop_bb)?;
+
+    result.add_incoming(&[
+        (&int_type.const_int(1, false), entry_bb),
+        (&next_result, body_bb),
+    ]);
+    factor.add_incoming(&[(&base, entry_bb), (&next_factor, body_bb)]);
+    remaining.add_incoming(&[(&exponent, entry_bb), (&next_remaining, body_bb)]);
+
+    builder.position_at_end(done_bb);
+    Ok(result_val.as_any_value_enum())
+}
+
+/// Generate `base ** exponent` for reals, which the manual defines as `real$power` (Appendix II,
+/// section 4), with LLVM's `pow` intrinsic. It lowers to a call to the C library's `pow`.
+///
+/// `real$power` signals `zero_divide`, `complex_result`, `overflow` and `underflow` in cases where
+/// `pow` returns an infinity, a NaN, or a zero or subnormal result. Signals aren't implemented
+/// yet, so the IEEE results stand in for them until they are.
+fn codegen_real_power<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    base: inkwell::values::FloatValue<'ctx>,
+    exponent: inkwell::values::FloatValue<'ctx>,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let pow = intrinsic_function(context, "llvm.pow", &[context.context.f64_type().into()])?;
+    let call = context
+        .builder
+        .build_call(pow, &[base.into(), exponent.into()], "pow")?;
+    Ok(call.as_any_value_enum())
+}
+
+/// The `llvm.trap` intrinsic, which aborts the program.
+fn trap_function<'ctx>(
+    context: &CodeGenContext<'ctx>,
+) -> Result<inkwell::values::FunctionValue<'ctx>, CodeGenError> {
+    intrinsic_function(context, "llvm.trap", &[])
+}
+
+/// Declare (or find) an LLVM intrinsic in the module.
+fn intrinsic_function<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    name: &str,
+    overload_types: &[inkwell::types::BasicTypeEnum<'ctx>],
+) -> Result<inkwell::values::FunctionValue<'ctx>, CodeGenError> {
+    inkwell::intrinsics::Intrinsic::find(name)
+        .and_then(|intrinsic| intrinsic.get_declaration(&context.module, overload_types))
+        .ok_or_else(|| CodeGenError::LLVMError(format!("LLVM intrinsic {name} is unavailable")))
 }
 
 fn int_predicate_from_binary_op(op: &ast::BinaryOp) -> Result<inkwell::IntPredicate, CodeGenError> {
@@ -342,7 +484,7 @@ fn codegen_real_binary_op<'ctx>(
             let res = context.builder.build_float_rem(lhs_val, rhs_val, "rem")?;
             Ok(res.as_any_value_enum())
         }
-        ast::BinaryOp::Pow => Err(CodeGenError::Unimplemented),
+        ast::BinaryOp::Pow => codegen_real_power(context, lhs_val, rhs_val),
         ast::BinaryOp::Equals
         | ast::BinaryOp::LessThan
         | ast::BinaryOp::GreaterThan

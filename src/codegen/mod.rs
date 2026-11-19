@@ -321,6 +321,9 @@ mod array_constructor_tests;
 mod multiple_returns_tests;
 
 #[cfg(test)]
+mod power_tests;
+
+#[cfg(test)]
 mod tests {
     use crate::codegen::CodeGen;
     use crate::semantic::library::Library;
