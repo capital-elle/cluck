@@ -1,5 +1,58 @@
 //! The built-in operation table: every operation of a built-in type that the compiler knows, with
 //! its signature, the signals it can raise, and how code generation implements it.
+//!
+//! # libcluck
+//!
+//! An operation that isn't inline is a plain C function in libcluck, the runtime, which is linked
+//! with the object files at the final gcc/clang step. These functions are private to the compiler
+//! and runtime, and are not exports of a Native ABI v1 module.
+//!
+//! ## Symbol names
+//!
+//! A runtime function is named `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
+//! `array$create`. The uppercase letters guarantee that no CLU proc can define the same symbol,
+//! because the lexer lowercases every identifier. The array constructor's append has no CLU name,
+//! and uses `CLU_RT_array_addh`.
+//!
+//! ## Value encoding
+//!
+//! An argument or result is passed as the LLVM type of its CLU type: `int` is an `int64_t`,
+//! `real` a `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string` and `array[t]` a
+//! pointer. One runtime function serves every instance of a parameterised type, so an argument of
+//! the parameter type `t` is a 64-bit word instead. Operations that need to know how big `t` is
+//! take `elem_size` after their own arguments. `elem_size` is the number of low-order bytes of the
+//! word that hold the value:
+//!
+//! | CLU type        | `elem_size` | word                                |
+//! |-----------------|-------------|-------------------------------------|
+//! | `int`           | 8           | the value                           |
+//! | `real`          | 8           | the IEEE 754 binary64 bits          |
+//! | `bool`          | 1           | zero-extended 0 or 1                |
+//! | `char`          | 1           | the zero-extended byte              |
+//! | `null`          | 1           | zero-extended, and carries no value |
+//! | `string`        | 8           | the pointer, as an integer          |
+//! | `array[T]`      | 8           | the pointer, as an integer          |
+//!
+//! No operation returns a `t` yet, so code generation rejects one.
+//!
+//! ## Runtime functions
+//!
+//! ```c
+//! #include <stdint.h>
+//!
+//! /* array$create: returns a new array with the given low bound and no elements. */
+//! void *CLU_RT_array_create(int64_t low, int64_t elem_size);
+//!
+//! /* The array constructor's append: appends element after the array's last element and
+//!    returns array. */
+//! void *CLU_RT_array_addh(void *array, uint64_t element);
+//! ```
+//!
+//! `CLU_RT_array_addh` must return the same pointer it was given. Arrays are mutable objects with
+//! identity, so growing an array must not change its address; a header that points to separately
+//! allocated element storage satisfies this. Signals are not implemented yet, so a runtime
+//! function can't report one to its caller. These functions must abort the program instead, for
+//! example on an allocation failure or if an array's high bound would overflow an `int64_t`.
 
 use std::fmt;
 
@@ -90,9 +143,6 @@ pub struct RuntimeFn {
     /// Whether the size of `t` is passed after the operation's own arguments.
     pub elem_size: bool,
 }
-
-// Runtime symbols must keep an uppercase letter, so that no CLU proc can define them: the lexer
-// lowercases every identifier.
 
 pub static ARRAY_CREATE: Operation = Operation {
     owner: BuiltinType::Array,

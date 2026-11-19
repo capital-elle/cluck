@@ -22,40 +22,7 @@
 //! elements doesn't produce a tree as deep as its element count. The low bound is evaluated first,
 //! then each element in source order. The low bound defaults to 1 when the source omits it.
 //!
-//! The runtime that defines these functions lives outside this compiler and is linked with the
-//! object files at the final gcc/clang step. They are plain C symbols, called directly: they are
-//! private to the compiler and runtime, and are not exports of a Native ABI v1 module. The
-//! compiler expects these definitions:
-//!
-//! ```c
-//! #include <stdint.h>
-//!
-//! /* Returns a new array with the given low bound and no elements. */
-//! void *CLU_RT_array_create(int64_t low, int64_t elem_size);
-//!
-//! /* Appends element after the array's last element and returns array. */
-//! void *CLU_RT_array_addh(void *array, uint64_t element);
-//! ```
-//!
-//! `CLU_RT_array_addh` must return the same pointer it was given. Arrays are mutable objects with
-//! identity, so growing an array must not change its address; a header that points to separately
-//! allocated element storage satisfies this. Neither function has a way to report failure to its
-//! caller, because signals are not implemented yet, so they must abort the program on an
-//! allocation failure or if the array's high bound would overflow an `int64_t`.
-//!
-//! One pair of functions serves every element type, so `element` is always a 64-bit word.
-//! `elem_size` is the number of low-order bytes of that word that hold the value, which is the
-//! most the runtime needs to store per element:
-//!
-//! | CLU type        | `elem_size` | `element`                           |
-//! |-----------------|-------------|-------------------------------------|
-//! | `int`           | 8           | the value                           |
-//! | `real`          | 8           | the IEEE 754 binary64 bits          |
-//! | `bool`          | 1           | zero-extended 0 or 1                |
-//! | `char`          | 1           | the zero-extended byte              |
-//! | `null`          | 1           | zero-extended, and carries no value |
-//! | `string`        | 8           | the pointer, as an integer          |
-//! | `array[T]`      | 8           | the pointer, as an integer          |
+//! `semantic::builtins` describes the runtime functions and how their arguments are encoded.
 //!
 //! A constructor with no elements emits only the `CLU_RT_array_create` call.
 

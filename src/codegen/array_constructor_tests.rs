@@ -1,4 +1,4 @@
-//! Validate that array constructors call the runtime functions documented in `semantic::desugar`.
+//! Validate that array constructors call the runtime functions documented in `semantic::builtins`.
 //!
 //! The IR tests pin down the emitted declarations and calls. The execution tests run the generated
 //! code in a JIT with a mock runtime, which records every call the compiled program makes.
