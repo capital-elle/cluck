@@ -1,5 +1,6 @@
 //! Code generation for statements, conditional bodies, and shared statement lists.
 
+use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
 use super::inkwell_utils::EnumToBasic;
 use super::typespec::{return_type, LLVMTypes};
@@ -206,6 +207,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             }
             sem_tree::Statement::Invocation { target, args } => {
                 Ok(codegen_call(target, args, context)?.as_any_value_enum())
+            }
+            sem_tree::Statement::BuiltinCall { op, args } => {
+                codegen_builtin_call(op, args, context)
             }
         }
     }

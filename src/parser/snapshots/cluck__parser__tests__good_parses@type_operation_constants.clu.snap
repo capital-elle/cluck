@@ -1,0 +1,113 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/type_operation_constants.clu
+---
+src: |
+  % Constants can mix types, bare operation references, calls and unary expressions.
+  start_up = proc() returns (int)
+      p: int := int$op[-1, ~true, int$add, array[int]$create(1), array[array[int]], (2)]
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "p",
+                              typ: Int,
+                              exp: Primary(
+                                  TypeOperation {
+                                      typ: Int,
+                                      name: "op",
+                                      parameters: [
+                                          Expression(
+                                              UnaryExp {
+                                                  op: Negate,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          Expression(
+                                              UnaryExp {
+                                                  op: Not,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          Expression(
+                                              Primary(
+                                                  TypeOperation {
+                                                      typ: Int,
+                                                      name: "add",
+                                                      parameters: [],
+                                                  },
+                                              ),
+                                          ),
+                                          Expression(
+                                              Primary(
+                                                  Invocation {
+                                                      target: TypeOperation {
+                                                          typ: Array(
+                                                              Int,
+                                                          ),
+                                                          name: "create",
+                                                          parameters: [],
+                                                      },
+                                                      args: [
+                                                          Primary(
+                                                              IntLiteral(
+                                                                  1,
+                                                              ),
+                                                          ),
+                                                      ],
+                                                  },
+                                              ),
+                                          ),
+                                          Type(
+                                              Array(
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                          ),
+                                          Expression(
+                                              Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

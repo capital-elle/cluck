@@ -1,0 +1,8 @@
+% An invocation statement can start with a type (manual section 11.1).
+start_up = proc() returns (int)
+    a: array[int] := array[int]$create(1)
+    array[int]$remh(a)
+    string$append("a", 'b');
+    int$add(1, 2)
+    return (0)
+end start_up

@@ -1,0 +1,11 @@
+% array$create is the only operation in the built-in table so far.
+size_of = proc(a: array[bool]) returns (int)
+    return (0)
+end size_of
+
+start_up = proc() returns (int)
+    a: array[int] := array[int]$create(5)
+    a := array[int]$create(-1)
+    nested: array[array[bool]] := array[array[bool]]$create(size_of(array[bool]$create(0)))
+    return (size_of(array[bool]$create(1 + 2)))
+end start_up

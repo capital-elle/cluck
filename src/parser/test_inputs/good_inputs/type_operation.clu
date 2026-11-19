@@ -1,0 +1,9 @@
+% `T$name` names an operation of a type, and is usually invoked straight away.
+start_up = proc() returns (int)
+    a: array[int] := array[int]$create(5)
+    n: int := int$add(1, 2)
+    m: int := int$add(int$sub(n, 2), 3) * 2
+    nested: array[array[bool]] := array[array[bool]]$create(0)
+    shouted: int := INT$ADD(1, 2)
+    return (int$add(n, m))
+end start_up

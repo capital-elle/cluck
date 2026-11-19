@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::parser::ast;
 
+use super::builtins::{self, ResolvedOp};
 use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
@@ -344,6 +345,18 @@ impl<'lib> Analyzer<'lib> {
                     exp: initializer,
                 })
             }
+            ast::Statement::Invocation {
+                target:
+                    ast::Primary::TypeOperation {
+                        typ,
+                        name,
+                        parameters,
+                    },
+                args,
+            } => {
+                let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
+                Ok(Statement::BuiltinCall { op, args })
+            }
             ast::Statement::Invocation { target, args } => {
                 let mut new_args = vec![];
                 for a in args {
@@ -426,6 +439,17 @@ impl<'lib> Analyzer<'lib> {
                     Expression::Primary(super::sem_tree::Primary::Identifier(name.clone()))
                 }
                 ast::Primary::Invocation { target, args } => {
+                    if let ast::Primary::TypeOperation {
+                        typ,
+                        name,
+                        parameters,
+                    } = &**target
+                    {
+                        let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
+                        return self.add_type_to_expression(Expression::Primary(
+                            super::sem_tree::Primary::BuiltinCall { op, args },
+                        ));
+                    }
                     let mut new_args = vec![];
                     for a in args {
                         new_args.push(self.process_expression(a)?);
@@ -453,6 +477,16 @@ impl<'lib> Analyzer<'lib> {
                     low_bound.as_deref(),
                     vals,
                 )?),
+                ast::Primary::TypeOperation {
+                    typ,
+                    name,
+                    parameters,
+                } => {
+                    self.resolve_type_operation(typ, name, parameters)?;
+                    return Err(SemanticError::Unsupported(
+                        "a type operation used as a value".to_owned(),
+                    ));
+                }
             },
         };
         self.add_type_to_expression(exp)
@@ -484,6 +518,50 @@ impl<'lib> Analyzer<'lib> {
             elem_type: *elem_type,
             low_bound,
             vals,
+        })
+    }
+
+    /// Resolve `typ$name` and check the arguments of a call to it. The argument count is checked
+    /// before any argument is analyzed.
+    fn process_builtin_call(
+        &mut self,
+        typ: &ast::TypeSpec,
+        name: &str,
+        parameters: &[ast::Constant],
+        args: &[ast::SpannedExpression],
+    ) -> Result<(ResolvedOp, Vec<TypedExpression>), SemanticError> {
+        let op = self.resolve_type_operation(typ, name, parameters)?;
+        if args.len() != op.args().len() {
+            return Err(SemanticError::ArgumentCountMismatch {
+                name: format!("{:?}", op.op()),
+                expected: op.args().len(),
+                got: args.len(),
+            });
+        }
+        let args = args
+            .iter()
+            .zip(op.args())
+            .map(|(arg, want)| self.process_expression_of_type(arg, want))
+            .collect::<Result<_, _>>()?;
+        Ok((op, args))
+    }
+
+    /// Find the built-in operation that `typ$name` names.
+    fn resolve_type_operation(
+        &self,
+        typ: &ast::TypeSpec,
+        name: &str,
+        parameters: &[ast::Constant],
+    ) -> Result<ResolvedOp, SemanticError> {
+        if !parameters.is_empty() {
+            return Err(SemanticError::Unsupported(
+                "parameters on a type operation".to_owned(),
+            ));
+        }
+        let owner = self.process_typespec(typ)?;
+        builtins::lookup(&owner, name).ok_or_else(|| SemanticError::UnknownOperation {
+            typ: format!("{owner:?}"),
+            name: name.to_owned(),
         })
     }
 

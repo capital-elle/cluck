@@ -69,6 +69,13 @@ impl TokenStream {
             .or_else(|| self.spans.last().copied().flatten().map(eof_span))
     }
 
+    /// The span of the most recently consumed token, if any.
+    pub fn previous_span(&self) -> Option<SourceSpan> {
+        self.pos
+            .checked_sub(1)
+            .and_then(|index| self.spans.get(index).copied().flatten())
+    }
+
     /// Save the current stream position for potential rollback.
     pub fn checkpoint(&mut self) {
         self.checkpoints.push(self.pos);

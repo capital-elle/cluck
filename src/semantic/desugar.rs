@@ -101,6 +101,13 @@ impl Desugar {
                     .map(|arg| self.desugar_expression(arg))
                     .collect(),
             },
+            Statement::BuiltinCall { op, args } => Statement::BuiltinCall {
+                op,
+                args: args
+                    .into_iter()
+                    .map(|arg| self.desugar_expression(arg))
+                    .collect(),
+            },
             Statement::Decl { .. } | Statement::Break | Statement::Continue => statement,
         }
     }

@@ -67,7 +67,7 @@ fn compile_module<'ctx>(
 /// Compile the source, call its no-argument `build` proc against the mock runtime, and pass the
 /// returned array handle and the recorded calls to `check`. The check runs while the JIT is still
 /// alive, so it can read string constants through the pointers that the program passed.
-fn run_build(src: &str, check: impl FnOnce(usize, &[Call])) {
+pub(super) fn run_build(src: &str, check: impl FnOnce(usize, &[Call])) {
     let (module, _) = analyze_str(src);
     run_module(module.expect("source should analyze"), check);
 }

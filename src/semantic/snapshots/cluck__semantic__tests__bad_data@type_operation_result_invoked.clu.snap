@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_operation_result_invoked.clu
+---
+src: |
+  start_up = proc() returns (int)
+      a: array[int] := array[int]$create(1)(2)
+      return (0)
+  end start_up
+err: |-
+  Unsupported(
+      "invocation of a non-identifier target",
+  )

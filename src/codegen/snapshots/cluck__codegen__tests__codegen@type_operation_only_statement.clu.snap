@@ -1,0 +1,34 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/type_operation_only_statement.clu
+---
+src: |
+  % A proc whose body is a single type operation statement.
+  fill = proc()
+      array[int]$create(1)
+  end fill
+
+  start_up = proc() returns (int)
+      fill()
+      return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i64 @fill() {
+  entry:
+    %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    ret i64 0
+  }
+
+  define i64 @start_up() {
+  entry:
+    %call = call i64 @fill()
+    ret i64 0
+  }
+
+  declare ptr @CLU_RT_array_create(i64, i64)

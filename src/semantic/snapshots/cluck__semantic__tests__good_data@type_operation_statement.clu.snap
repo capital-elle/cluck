@@ -1,0 +1,245 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/type_operation_statement.clu
+---
+src: |
+  % An invocation statement discards the operation's result (manual section 11.1).
+  size_of = proc(a: array[bool]) returns (int)
+      return (0)
+  end size_of
+
+  start_up = proc() returns (int)
+      array[int]$create(1)
+      while true do
+          if true then
+              array[string]$create(size_of(array[bool]$[false]))
+          end
+          break
+      end
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "size_of",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                          ],
+                          typ: Array(
+                              Bool,
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  array$create,
+                                  Array(
+                                      Int,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          While {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BoolLiteral(
+                                          true,
+                                      ),
+                                  ),
+                              },
+                              body: Body {
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              String,
+                                                          ),
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Invocation {
+                                                                      target: Identifier(
+                                                                          "size_of",
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Array(
+                                                                                  Bool,
+                                                                              ),
+                                                                              exp: Primary(
+                                                                                  ChainedCall {
+                                                                                      op: ResolvedOp(
+                                                                                          array$constructor_addh,
+                                                                                          Array(
+                                                                                              Bool,
+                                                                                          ),
+                                                                                      ),
+                                                                                      first: TypedExpression {
+                                                                                          typ: Array(
+                                                                                              Bool,
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              BuiltinCall {
+                                                                                                  op: ResolvedOp(
+                                                                                                      array$create,
+                                                                                                      Array(
+                                                                                                          Bool,
+                                                                                                      ),
+                                                                                                  ),
+                                                                                                  args: [
+                                                                                                      TypedExpression {
+                                                                                                          typ: Int,
+                                                                                                          exp: Primary(
+                                                                                                              IntLiteral(
+                                                                                                                  1,
+                                                                                                              ),
+                                                                                                          ),
+                                                                                                      },
+                                                                                                  ],
+                                                                                              },
+                                                                                          ),
+                                                                                      },
+                                                                                      rest: [
+                                                                                          TypedExpression {
+                                                                                              typ: Bool,
+                                                                                              exp: Primary(
+                                                                                                  BoolLiteral(
+                                                                                                      false,
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                      Break,
+                                  ],
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "size_of",
+          Proc {
+              name: "size_of",
+              args: [
+                  Array(
+                      Bool,
+                  ),
+              ],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "size_of",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

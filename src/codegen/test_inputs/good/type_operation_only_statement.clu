@@ -1,0 +1,9 @@
+% A proc whose body is a single type operation statement.
+fill = proc()
+    array[int]$create(1)
+end fill
+
+start_up = proc() returns (int)
+    fill()
+    return (0)
+end start_up

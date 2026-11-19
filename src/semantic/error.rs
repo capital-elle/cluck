@@ -23,6 +23,17 @@ pub enum SemanticError {
         name: String,
         results: usize,
     },
+    /// `typ$name` names an operation that the type doesn't have.
+    UnknownOperation {
+        typ: String,
+        name: String,
+    },
+    /// A call passes a different number of arguments than the routine takes.
+    ArgumentCountMismatch {
+        name: String,
+        expected: usize,
+        got: usize,
+    },
     /// Syntax that parses fine but isn't handled by semantic analysis yet (e.g. invoking a
     /// non-identifier target).
     Unsupported(String),
@@ -50,6 +61,14 @@ impl fmt::Display for SemanticError {
                 f,
                 "'{name}' returns {results} values, but a call used as an expression must return exactly one"
             ),
+            SemanticError::UnknownOperation { typ, name } => {
+                write!(f, "type {typ} has no operation '{name}'")
+            }
+            SemanticError::ArgumentCountMismatch {
+                name,
+                expected,
+                got,
+            } => write!(f, "'{name}' takes {expected} arguments, but was given {got}"),
             SemanticError::Unsupported(what) => write!(f, "unsupported: {what}"),
             SemanticError::OutsideLoop(stmt) => write!(f, "'{stmt}' outside of a loop"),
             SemanticError::InvalidState => write!(f, "invalid compiler state"),

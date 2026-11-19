@@ -1,0 +1,12 @@
+% An invocation statement discards the operation's result (manual section 11.1).
+start_up = proc() returns (int)
+    array[int]$create(1)
+    while true do
+        if true then
+            array[string]$create(2)
+        end
+        break
+    end
+    array[real]$create(3);
+    return (0)
+end start_up

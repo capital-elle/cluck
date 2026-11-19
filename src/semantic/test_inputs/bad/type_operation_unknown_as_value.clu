@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    n: int := int$add
+    return (0)
+end start_up

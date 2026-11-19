@@ -1,0 +1,5 @@
+% Constants can mix types, bare operation references, calls and unary expressions.
+start_up = proc() returns (int)
+    p: int := int$op[-1, ~true, int$add, array[int]$create(1), array[array[int]], (2)]
+    return (0)
+end start_up

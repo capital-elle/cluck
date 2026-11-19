@@ -1,0 +1,9 @@
+% A type operation can be named without invoking it, take constant parameters, and have its
+% result invoked again.
+start_up = proc() returns (int)
+    p: int := int$add
+    q: int := int$parse[int, 3 + 4, array[bool], x](s)
+    r: int := int$maker(1)(2, 3)
+    t: int := int$parse[array[int]$create(1)](s)
+    return (0)
+end start_up

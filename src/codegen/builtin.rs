@@ -173,7 +173,7 @@ mod tests {
 
     use super::*;
     use crate::codegen::array_constructor_tests::{
-        run_module,
+        run_build, run_module,
         Call::{Addh, Create},
     };
     use crate::semantic::builtins::{ARRAY_CREATE, CONSTRUCTOR_ADDH};
@@ -289,6 +289,63 @@ mod tests {
                 ]
             );
         });
+    }
+
+    #[test]
+    fn type_operation_statements_run_each_time_and_discard_their_results() {
+        run_build(
+            "size_of = proc(a: array[bool]) returns (int)
+                 return (0)
+             end size_of
+             build = proc() returns (array[bool])
+                 i: int := 1
+                 while true do
+                     array[int]$create(i)
+                     if i = 3 then
+                         break
+                     end
+                     i := i + 1
+                     if false then
+                         array[int]$create(99)
+                     end
+                 end
+                 array[char]$create(size_of(array[bool]$create(5)))
+                 return (array[bool]$create(10))
+             end build",
+            |returned, calls| {
+                assert_eq!(returned, 6);
+                assert_eq!(
+                    calls,
+                    [
+                        Create {
+                            low: 1,
+                            elem_size: 8
+                        },
+                        Create {
+                            low: 2,
+                            elem_size: 8
+                        },
+                        Create {
+                            low: 3,
+                            elem_size: 8
+                        },
+                        // The argument's own call runs once, before the call it's passed to.
+                        Create {
+                            low: 5,
+                            elem_size: 1
+                        },
+                        Create {
+                            low: 0,
+                            elem_size: 1
+                        },
+                        Create {
+                            low: 10,
+                            elem_size: 1
+                        },
+                    ]
+                );
+            },
+        );
     }
 
     #[test]
