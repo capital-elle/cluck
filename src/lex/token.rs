@@ -1,5 +1,6 @@
 //! Define CLU tokens, token categories, operator precedence, and source lexing.
 
+use super::literal::{CluChar, CluString};
 use super::LexicalError;
 use logos::Logos;
 
@@ -351,14 +352,12 @@ pub enum Token {
     // An escape is a backslash followed by a quote, a backslash, one of the
     // letters n t p b r v in either case, or exactly three octal digits.
     //
-    // A CLU char is one byte, so an octal escape can go up to `\377`. A byte
-    // is stored as the Rust char with the same code point (U+0000 to U+00FF).
-    // Each char in a string literal is therefore one byte, not UTF-8 text:
-    // `"\303\251"` holds two chars, and codegen must emit each as one byte.
+    // A CLU char is one byte, so an octal escape can go up to `\377`. A string
+    // literal holds bytes, not UTF-8 text: `"\303\251"` holds two chars.
     #[regex(r#"'([ -&(-\[\]-~]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})'"#, extract_char)]
-    CharLiteral(char),
+    CharLiteral(CluChar),
     #[regex(r#""([ !#-\[\]-~]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})*""#, extract_string)]
-    StringLiteral(String),
+    StringLiteral(CluString),
 
     #[regex("(?i)nil")]
     Nil,
@@ -377,18 +376,8 @@ impl fmt::Display for Token {
             Token::BadIdentifier(s) | Token::Identifier(s) => f.write_str(s),
             Token::IntegerLiteral(n) => write!(f, "{n}"),
             Token::RealLiteral(n) => write!(f, "{n}"),
-            Token::CharLiteral(c) => {
-                f.write_str("'")?;
-                write_escaped(f, *c, '\'')?;
-                f.write_str("'")
-            }
-            Token::StringLiteral(s) => {
-                f.write_str("\"")?;
-                for c in s.chars() {
-                    write_escaped(f, c, '"')?;
-                }
-                f.write_str("\"")
-            }
+            Token::CharLiteral(c) => write!(f, "{c}"),
+            Token::StringLiteral(s) => write!(f, "{s}"),
             _ => f.write_str(self.token_text()),
         }
     }
@@ -495,23 +484,6 @@ impl Token {
     }
 }
 
-/// Write one char of a char or string literal as CLU source, so that diagnostics show the escape
-/// the programmer wrote rather than the raw byte. `quote` is the literal's delimiter.
-fn write_escaped(f: &mut fmt::Formatter, c: char, quote: char) -> fmt::Result {
-    match c {
-        '\\' => f.write_str("\\\\"),
-        '\n' => f.write_str("\\n"),
-        '\t' => f.write_str("\\t"),
-        '\x0C' => f.write_str("\\p"),
-        '\x08' => f.write_str("\\b"),
-        '\r' => f.write_str("\\r"),
-        '\x0B' => f.write_str("\\v"),
-        _ if c == quote => write!(f, "\\{c}"),
-        ' '..='~' => write!(f, "{c}"),
-        _ => write!(f, "\\{:03o}", u32::from(c)),
-    }
-}
-
 /// Create a Lexer object from a string.
 pub fn lex_src(src: &str) -> logos::Lexer<'_, Token> {
     Token::lexer(src)
@@ -525,85 +497,58 @@ pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     all_tokens.into_iter().map(|t| t.unwrap()).collect()
 }
 
-/// Returns `true` if the string is a `\` followed by exactly 3 octal digits, e.g. `\101`.
-fn is_octal_escape(s: &str) -> bool {
-    s.strip_prefix('\\')
-        .is_some_and(|rest| rest.len() == 3 && rest.chars().all(|c| c.is_digit(8)))
-}
-
 /// Extract a character literal from the lexer, handling escape sequences.
-fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<char, LexicalError> {
-    // remove the open and close single quotes from the literal.
-    let mut chars = lex.slice().chars();
-    chars.next();
-    chars.next_back();
-    let char_as_string: String = chars.collect();
-    match char_as_string.as_str() {
-        "\\'" => Ok('\''),
-        "\\\"" => Ok('\"'),
-        "\\\\" => Ok('\\'),
-        "\\n" | "\\N" => Ok('\n'),
-        "\\t" | "\\T" => Ok('\t'),
-        "\\p" | "\\P" => Ok('\x0C'),
-        "\\b" | "\\B" => Ok('\x08'),
-        "\\r" | "\\R" => Ok('\r'),
-        "\\v" | "\\V" => Ok('\x0B'),
-        _ => {
-            if is_octal_escape(char_as_string.as_str()) {
-                let mut chars = char_as_string.chars();
-                chars.next();
-                let code_point_str: String = chars.collect();
-                u8::from_str_radix(&code_point_str, 8)
-                    .map(char::from)
-                    .map_err(|_| LexicalError::InvalidToken)
-            } else {
-                Ok(char_as_string.chars().next().unwrap())
-            }
-        }
+fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<CluChar, LexicalError> {
+    // The token's regex allows exactly one plain char or escape between the quotes.
+    match decode_literal(lex.slice())?.as_slice() {
+        [byte] => Ok(CluChar(*byte)),
+        _ => Err(LexicalError::InvalidToken),
     }
 }
 
 /// Extract a string literal from the lexer, handling escape sequences.
-fn extract_string(lex: &mut logos::Lexer<Token>) -> Result<String, LexicalError> {
-    // remove the open and close quotes from the literal.
-    let mut chars = lex.slice().chars();
-    chars.next();
-    chars.next_back();
-    let mut str: String = String::from("");
-    while let Some(ch) = chars.next() {
-        match ch {
-            '\\' => {
-                let next = chars.next().unwrap();
-                match next {
-                    '\'' => str.push('\''),
-                    '\"' => str.push('\"'),
-                    '\\' => str.push('\\'),
-                    'n' | 'N' => str.push('\n'),
-                    't' | 'T' => str.push('\t'),
-                    'p' | 'P' => str.push('\x0C'),
-                    'b' | 'B' => str.push('\x08'),
-                    'r' | 'R' => str.push('\r'),
-                    'v' | 'V' => str.push('\x0B'),
-                    '0'..='7' => {
-                        let mut char_code = String::from(next);
-                        let ch1 = chars.next();
-                        let ch2 = chars.next();
-                        match (ch1, ch2) {
-                            (Some(c1), Some(c2)) => {
-                                char_code.push(c1);
-                                char_code.push(c2);
-                            }
-                            _ => return Err(LexicalError::InvalidToken),
-                        }
-                        let byte = u8::from_str_radix(char_code.as_str(), 8)
-                            .map_err(|_| LexicalError::InvalidToken)?;
-                        str.push(char::from(byte));
-                    }
-                    _ => return Err(LexicalError::InvalidToken),
-                }
+fn extract_string(lex: &mut logos::Lexer<Token>) -> Result<CluString, LexicalError> {
+    decode_literal(lex.slice()).map(CluString)
+}
+
+/// Decode the bytes between the delimiters of a char or string literal, replacing each escape
+/// with the byte it stands for. The token regexes only admit ASCII, so each source byte is either
+/// a plain char or part of an escape.
+fn decode_literal(literal: &str) -> Result<Vec<u8>, LexicalError> {
+    let body = &literal.as_bytes()[1..literal.len() - 1];
+    let mut bytes = Vec::with_capacity(body.len());
+    let mut rest = body.iter();
+    while let Some(&byte) = rest.next() {
+        if byte != b'\\' {
+            bytes.push(byte);
+            continue;
+        }
+        let decoded = match rest.next().ok_or(LexicalError::InvalidToken)? {
+            b'\'' => b'\'',
+            b'"' => b'"',
+            b'\\' => b'\\',
+            b'n' | b'N' => b'\n',
+            b't' | b'T' => b'\t',
+            b'p' | b'P' => b'\x0C',
+            b'b' | b'B' => b'\x08',
+            b'r' | b'R' => b'\r',
+            b'v' | b'V' => b'\x0B',
+            &first @ b'0'..=b'7' => {
+                let (Some(&second), Some(&third)) = (rest.next(), rest.next()) else {
+                    return Err(LexicalError::InvalidToken);
+                };
+                let value = [first, second, third]
+                    .into_iter()
+                    .try_fold(0u16, |value, digit| match digit {
+                        b'0'..=b'7' => Ok(value * 8 + u16::from(digit - b'0')),
+                        _ => Err(LexicalError::InvalidToken),
+                    })?;
+                // `\400` to `\777` don't fit in a byte, so they are rejected here.
+                u8::try_from(value).map_err(|_| LexicalError::InvalidToken)?
             }
-            _ => str.push(ch),
+            _ => return Err(LexicalError::InvalidToken),
         };
+        bytes.push(decoded);
     }
-    Ok(str)
+    Ok(bytes)
 }

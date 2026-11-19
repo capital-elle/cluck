@@ -1,12 +1,14 @@
 //! Lex CLU source into tokens and expose source spans, token streams, and lexical errors.
 
+mod literal;
 mod span;
 pub mod token;
 pub mod token_stream;
 
 use std::fmt;
 
-// re-export the token and token_stream modules
+// Re-export the lexer's public types.
+pub use literal::{CluChar, CluString};
 pub use span::{SourcePosition, SourceSpan};
 pub use token::Token;
 pub use token_stream::{SpannedToken, TokenStream};
@@ -56,7 +58,7 @@ impl LexicalError {
 mod tests {
     use crate::assert_pretty_snapshot;
     use crate::lex::token::{lex_src, lex_src_or_die, Token};
-    use crate::lex::{LexicalError, SourceSpan};
+    use crate::lex::{CluChar, CluString, LexicalError, SourceSpan};
 
     use serde::Serialize;
 
@@ -90,10 +92,10 @@ mod tests {
     #[test]
     fn char_literals_display_as_clu_source() {
         let shown: Vec<String> = [
-            'a', ' ', '\'', '"', '\\', '\n', '\0', '\u{7f}', '\u{80}', '\u{ff}',
+            b'a', b' ', b'\'', b'"', b'\\', b'\n', 0, 0o177, 0o200, 0o377,
         ]
         .into_iter()
-        .map(|c| Token::CharLiteral(c).to_string())
+        .map(|c| Token::CharLiteral(CluChar(c)).to_string())
         .collect();
         assert_eq!(
             shown,
@@ -106,16 +108,46 @@ mod tests {
 
     #[test]
     fn string_literals_display_as_clu_source() {
-        let token = Token::StringLiteral("\u{c3}\u{a9} \"'\\\t~".to_owned());
+        let token = Token::StringLiteral(CluString(b"\xc3\xa9 \"'\\\t~".to_vec()));
         assert_eq!(token.to_string(), r#""\303\251 \"'\\\t~""#);
+    }
+
+    // Snapshots print literals through the same escape table the lexer decodes with, so they
+    // can't catch two escapes swapped in both. Check each named escape against its byte.
+    #[test]
+    fn named_escapes_decode_to_their_bytes() {
+        let escapes = [
+            ("'", b'\''),
+            ("\"", b'"'),
+            ("\\", b'\\'),
+            ("n", b'\n'),
+            ("t", b'\t'),
+            ("p", 0x0C),
+            ("b", 0x08),
+            ("r", b'\r'),
+            ("v", 0x0B),
+        ];
+        for (escape, byte) in escapes {
+            for escape in [escape.to_owned(), escape.to_uppercase()] {
+                let src = format!("'\\{escape}' \"\\{escape}\"");
+                assert_eq!(
+                    lex_src_or_die(&src),
+                    [
+                        Token::CharLiteral(CluChar(byte)),
+                        Token::StringLiteral(CluString(vec![byte])),
+                    ],
+                    "escape \\{escape}"
+                );
+            }
+        }
     }
 
     #[test]
     fn every_byte_literal_relexes_from_its_display() {
-        for c in (0..=u8::MAX).map(char::from) {
+        for c in 0..=u8::MAX {
             for token in [
-                Token::CharLiteral(c),
-                Token::StringLiteral(format!("{c}x{c}")),
+                Token::CharLiteral(CluChar(c)),
+                Token::StringLiteral(CluString(vec![c, b'x', c])),
             ] {
                 assert_eq!(lex_src_or_die(&token.to_string()), [token]);
             }

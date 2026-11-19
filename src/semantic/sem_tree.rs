@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use crate::lex::{CluChar, CluString};
 use crate::parser::ast;
 
 /// A module is the top level structure of a CLU program. It contains the various top-level
@@ -183,8 +184,8 @@ pub enum Primary {
     BoolLiteral(bool),
     IntLiteral(i64),
     RealLiteral(f64),
-    CharLiteral(char),
-    StringLiteral(String),
+    CharLiteral(CluChar),
+    StringLiteral(CluString),
     Identifier(String),
     Invocation {
         target: Box<Primary>,

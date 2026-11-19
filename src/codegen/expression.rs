@@ -72,16 +72,12 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 let v = context
                     .context
                     .i8_type()
-                    .const_int(char_to_byte(*ch)?.into(), false)
+                    .const_int(ch.0.into(), false)
                     .as_any_value_enum();
                 Ok(v)
             }
             sem_tree::Primary::StringLiteral(str) => {
-                let bytes = str
-                    .chars()
-                    .map(char_to_byte)
-                    .collect::<Result<Vec<_>, _>>()?;
-                let value = context.context.const_string(&bytes, true);
+                let value = context.context.const_string(&str.0, true);
                 let global = context.module.add_global(
                     value.get_type(),
                     Some(AddressSpace::default()),
@@ -111,13 +107,6 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             )),
         }
     }
-}
-
-/// Convert a char from a literal to the byte it stands for. The lexer stores each byte as the char
-/// with the same code point, so anything above U+00FF means an earlier stage broke that rule.
-fn char_to_byte(ch: char) -> Result<u8, CodeGenError> {
-    u8::try_from(ch)
-        .map_err(|_| CodeGenError::BuildFailed(format!("char literal {ch:?} is not a byte")))
 }
 
 /// Encode a value as the i64 word that the runtime's generic array functions take. See

@@ -1,0 +1,27 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/embedded_nul_string.clu
+---
+src: |
+  start_up = proc() returns (int)
+      nul: char := '\000'
+      s: string := "a\000b"
+      return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant [4 x i8] c"a\00b\00", align 1
+
+  define i64 @start_up() {
+  entry:
+    %nul = alloca i8, align 1
+    store i8 0, ptr %nul, align 1
+    %s = alloca ptr, align 8
+    store ptr @str.0, ptr %s, align 8
+    ret i64 0
+  }

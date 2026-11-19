@@ -49,14 +49,14 @@ tokens: |-
       ),
       Assign,
       CharLiteral(
-          '\u{c}',
+          '\p',
       ),
       Identifier(
           "ch",
       ),
       Assign,
       CharLiteral(
-          '\u{8}',
+          '\b',
       ),
       Identifier(
           "ch",
@@ -70,7 +70,7 @@ tokens: |-
       ),
       Assign,
       CharLiteral(
-          '\u{b}',
+          '\v',
       ),
       Identifier(
           "str",
@@ -79,7 +79,7 @@ tokens: |-
       String,
       Assign,
       StringLiteral(
-          "\n\t\u{c}\u{8}\r\u{b}",
+          "\n\t\p\b\r\v",
       ),
       Identifier(
           "str",
