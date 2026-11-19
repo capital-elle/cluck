@@ -286,4 +286,17 @@ pub enum Primary {
         low_bound: Option<Box<SpannedExpression>>,
         vals: Vec<SpannedExpression>,
     },
+    /// `typ$name[parameters]`: names an operation of a type, such as `int$add`.
+    TypeOperation {
+        typ: TypeSpec,
+        name: String,
+        parameters: Vec<Constant>,
+    },
+}
+
+/// An actual parameter of a parameterised routine or type, such as `int` in `sort[int]`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Constant {
+    Expression(SpannedExpression),
+    Type(TypeSpec),
 }

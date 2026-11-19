@@ -1,0 +1,20 @@
+% Type operation statements inside nested bodies. Each body still ends at its `end`, `else` or
+% `elseif`, and the statement after each `end` belongs to the enclosing body.
+start_up = proc() returns (int)
+    a: array[int] := array[int]$create(1)
+    if true then
+        array[int]$remh(a)
+    elseif false then
+        array[int]$addh(a, 1)
+    else
+        while true do
+            begin
+                int$add(1, 2)
+            end
+            array[int]$trim(a, 1, 2)
+        end
+        array[int]$remh(a)
+    end
+    array[int]$addh(a, 2)
+    return (0)
+end start_up

@@ -1,0 +1,119 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/type_operation_statement.clu
+---
+src: |
+  % An invocation statement can start with a type (manual section 11.1).
+  start_up = proc() returns (int)
+      a: array[int] := array[int]$create(1)
+      array[int]$remh(a)
+      string$append("a", 'b');
+      int$add(1, 2)
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "a",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Array(
+                                              Int,
+                                          ),
+                                          name: "create",
+                                          parameters: [],
+                                      },
+                                      args: [
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  name: "remh",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "a",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: String,
+                                  name: "append",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      StringLiteral(
+                                          "a",
+                                      ),
+                                  ),
+                                  Primary(
+                                      CharLiteral(
+                                          'b',
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: Int,
+                                  name: "add",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                                  Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

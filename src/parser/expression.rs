@@ -70,9 +70,7 @@ fn parse_expression_inner(
 fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
     let span = ts.current_span();
 
-    // This is a little messy, but we want to see if we start with a "Typsepec" followed by a '$'
-    if let Some(cluster_call) = try_cluster_call(ts)? {
-        let (primary, suffix_span) = parse_call_suffixes(ts, cluster_call)?;
+    if let Some((primary, suffix_span)) = parse_type_primary(ts)? {
         let span = [span, suffix_span]
             .into_iter()
             .flatten()
@@ -137,6 +135,19 @@ fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
     Ok(ast::Spanned::new(ast::Expression::Primary(primary), span))
 }
 
+/// Parse a primary that starts with `TypeSpec$`, and any call suffixes after it. Returns `None`,
+/// consuming nothing, if the tokens don't start that way.
+pub(super) fn parse_type_primary(
+    ts: &mut TokenStream,
+) -> Result<Option<(ast::Primary, Option<crate::lex::SourceSpan>)>, ParseError> {
+    let Some(primary) = try_cluster_call(ts)? else {
+        return Ok(None);
+    };
+    let end = ts.previous_span();
+    let (primary, suffix_span) = parse_call_suffixes(ts, primary)?;
+    Ok(Some((primary, suffix_span.or(end))))
+}
+
 /// Parse zero or more function call suffixes `(args)` following a primary expression.
 pub(super) fn parse_call_suffixes(
     ts: &mut TokenStream,
@@ -170,7 +181,7 @@ pub(super) fn parse_call_suffixes(
     Ok((primary, suffix_span))
 }
 
-/// Attempt to parse an array constructor, rolling back on failure.
+/// Attempt to parse a form that starts with `TypeSpec$`, rolling back on failure.
 fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
     ts.checkpoint();
     let result = try_cluster_call_inner(ts);
@@ -179,15 +190,15 @@ fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseE
         // tokens / rewind cleanly, no error to propagate past this point.
         Ok(Some(_)) => ts.commit(),
         Ok(None) => ts.rollback(),
-        // A real parse error partway through an already-committed-to array constructor
-        // (e.g. after consuming `$[`) must still roll back so the checkpoint stack stays
-        // balanced for the caller, which will go on to try other primaries.
+        // A real parse error partway through an already-committed-to `T$` form (e.g. after
+        // consuming `$[`) still pops the checkpoint, so that the stack stays balanced for any
+        // caller that has checkpoints of its own.
         Err(_) => ts.rollback(),
     }
     result
 }
 
-/// Parse an array constructor of the form `TypeSpec$[elements]`.
+/// Parse `TypeSpec$` followed by an array constructor's `[elements]` or an operation's name.
 fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
     let Ok(typespec) = parse_typespec(ts) else {
         return Ok(None);
@@ -195,17 +206,53 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
     if !ts.eat_if(&Token::Dollar) {
         return Ok(None);
     }
-    if !ts.eat_if(&Token::LBracket) {
-        return Ok(None);
+    match ts.peek().cloned() {
+        Some(Token::LBracket) => {
+            ts.advance();
+            parse_array_constructor(ts, typespec).map(Some)
+        }
+        Some(Token::Identifier(name)) => {
+            ts.advance();
+            Ok(Some(ast::Primary::TypeOperation {
+                typ: typespec,
+                name,
+                parameters: parse_constant_parameters(ts)?,
+            }))
+        }
+        _ => Err(unexpected_syntax(
+            ts,
+            SyntaxExpectation::OperationNameOrLeftBracket,
+        )),
     }
+}
+
+/// Consume the next token and report that it isn't what `want` describes, at the token's own
+/// location rather than at the start of the enclosing expression.
+fn unexpected_syntax(ts: &mut TokenStream, want: SyntaxExpectation) -> ParseError {
+    let span = ts.current_span();
+    match ts.advance() {
+        Some(got) => ParseError::UnexpectedSyntax {
+            got: got.clone(),
+            want,
+        }
+        .at(span),
+        None => ParseError::UnexpectedEOF.at(span),
+    }
+}
+
+/// Parse the rest of an array constructor after `TypeSpec$[`.
+fn parse_array_constructor(
+    ts: &mut TokenStream,
+    typespec: ast::TypeSpec,
+) -> Result<ast::Primary, ParseError> {
     // check for empty initializer
     if ts.is_next(&Token::RBracket) {
         ts.advance();
-        return Ok(Some(ast::Primary::ArrayConstructor {
+        return Ok(ast::Primary::ArrayConstructor {
             typ: typespec,
             low_bound: None,
             vals: vec![],
-        }));
+        });
     }
     // Normal case where there's an expression in the constructor.
     let mut vals = vec![];
@@ -241,11 +288,45 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
             });
         }
     }
-    Ok(Some(ast::Primary::ArrayConstructor {
+    Ok(ast::Primary::ArrayConstructor {
         typ: typespec,
         low_bound: lower,
         vals,
-    }))
+    })
+}
+
+/// Parse an operation name's optional `[constant, ...]` suffix.
+fn parse_constant_parameters(ts: &mut TokenStream) -> Result<Vec<ast::Constant>, ParseError> {
+    let mut parameters = vec![];
+    if !ts.eat_if(&Token::LBracket) {
+        return Ok(parameters);
+    }
+    loop {
+        parameters.push(parse_constant(ts)?);
+        if ts.eat_if(&Token::RBracket) {
+            return Ok(parameters);
+        }
+        if !ts.eat_if(&Token::Comma) {
+            return Err(unexpected_syntax(
+                ts,
+                SyntaxExpectation::CommaOrRightBracket,
+            ));
+        }
+    }
+}
+
+/// Parse a constant, which is a type spec or an expression. The only expressions that start with a
+/// type spec are `TypeSpec$` forms such as `array[int]$create(1)`.
+fn parse_constant(ts: &mut TokenStream) -> Result<ast::Constant, ParseError> {
+    ts.checkpoint();
+    if let Ok(typ) = parse_typespec(ts) {
+        if !ts.is_next(&Token::Dollar) {
+            ts.commit();
+            return Ok(ast::Constant::Type(typ));
+        }
+    }
+    ts.rollback();
+    parse_expression(ts).map(ast::Constant::Expression)
 }
 
 #[cfg(test)]
@@ -254,6 +335,50 @@ mod tests {
     use crate::lex::token::lex_src;
     use crate::lex::{SourceSpan, SpannedToken, TokenStream};
     use crate::parser::ast::{Expression, Primary};
+    use crate::parser::ParseError;
+
+    fn spanned_stream(source: &str) -> TokenStream {
+        let tokens = lex_src(source)
+            .spanned()
+            .map(|(token, range)| SpannedToken {
+                token: token.expect("source should lex"),
+                span: SourceSpan::from_byte_range(source, range),
+            })
+            .collect();
+        TokenStream::from_spanned(tokens)
+    }
+
+    /// The byte range that a parse error of `source` is reported at.
+    fn error_range(source: &str) -> (usize, usize) {
+        match parse_expression(&mut spanned_stream(source)).expect_err("source should not parse") {
+            ParseError::Located { span, .. } => (span.start.offset, span.end.offset),
+            error => panic!("expected a located error, got {error:?}"),
+        }
+    }
+
+    #[test]
+    fn type_operation_errors_point_at_the_offending_token() {
+        assert_eq!(error_range("int$(1, 2);"), (4, 5));
+        assert_eq!(error_range("int$op[int bool](1);"), (11, 15));
+    }
+
+    #[test]
+    fn bare_type_operation_span_covers_its_parameters() {
+        let source = "int$op[int, 3];";
+        let expression =
+            parse_expression(&mut spanned_stream(source)).expect("source should parse");
+        let span = expression.span.expect("reference span");
+        assert_eq!((span.start.offset, span.end.offset), (0, source.len() - 1));
+    }
+
+    #[test]
+    fn invoked_type_operation_span_ends_at_its_closing_paren() {
+        let source = "array[int]$create(5);";
+        let expression =
+            parse_expression(&mut spanned_stream(source)).expect("source should parse");
+        let span = expression.span.expect("call span");
+        assert_eq!((span.start.offset, span.end.offset), (0, source.len() - 1));
+    }
 
     #[test]
     fn binary_expression_spans_cover_their_own_operands() {

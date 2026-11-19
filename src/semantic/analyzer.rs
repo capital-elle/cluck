@@ -453,6 +453,11 @@ impl<'lib> Analyzer<'lib> {
                     low_bound.as_deref(),
                     vals,
                 )?),
+                ast::Primary::TypeOperation { .. } => {
+                    return Err(SemanticError::Unsupported(
+                        "type operation references".to_owned(),
+                    ))
+                }
             },
         };
         self.add_type_to_expression(exp)

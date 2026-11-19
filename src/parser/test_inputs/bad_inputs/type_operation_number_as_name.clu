@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    n: int := int$5
+    return (n)
+end start_up

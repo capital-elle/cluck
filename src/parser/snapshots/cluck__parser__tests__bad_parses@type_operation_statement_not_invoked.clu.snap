@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/type_operation_statement_not_invoked.clu
+---
+src: |
+  start_up = proc() returns (int)
+      int$add
+      return (0)
+  end start_up
+err: ParseFailed("a statement that starts with a type must be an invocation")

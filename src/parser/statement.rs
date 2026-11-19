@@ -7,7 +7,7 @@ use crate::lex::{token::TokenKind, Token, TokenStream};
 
 use super::{
     ast,
-    expression::{parse_call_suffixes, parse_expression},
+    expression::{parse_call_suffixes, parse_expression, parse_type_primary},
     parse_parenthesized_list,
     typespec::parse_typespec,
     ParseError,
@@ -94,7 +94,19 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.skip_semi();
             Ok(Some(ast::Statement::Block(body)))
         }
-        _ => Ok(None),
+        _ => match parse_type_primary(ts)? {
+            Some((ast::Primary::Invocation { target, args }, _)) => {
+                ts.skip_semi();
+                Ok(Some(ast::Statement::Invocation {
+                    target: *target,
+                    args,
+                }))
+            }
+            Some(_) => Err(ParseError::ParseFailed(
+                "a statement that starts with a type must be an invocation".to_owned(),
+            )),
+            None => Ok(None),
+        },
     }
 }
 

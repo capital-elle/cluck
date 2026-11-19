@@ -1,0 +1,209 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/type_operation.clu
+---
+src: |
+  % `T$name` names an operation of a type, and is usually invoked straight away.
+  start_up = proc() returns (int)
+      a: array[int] := array[int]$create(5)
+      n: int := int$add(1, 2)
+      m: int := int$add(int$sub(n, 2), 3) * 2
+      nested: array[array[bool]] := array[array[bool]]$create(0)
+      shouted: int := INT$ADD(1, 2)
+      return (int$add(n, m))
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "a",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Array(
+                                              Int,
+                                          ),
+                                          name: "create",
+                                          parameters: [],
+                                      },
+                                      args: [
+                                          Primary(
+                                              IntLiteral(
+                                                  5,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "n",
+                              typ: Int,
+                              exp: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Int,
+                                          name: "add",
+                                          parameters: [],
+                                      },
+                                      args: [
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "m",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Mul,
+                                  left: Primary(
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Int,
+                                              name: "add",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  Invocation {
+                                                      target: TypeOperation {
+                                                          typ: Int,
+                                                          name: "sub",
+                                                          parameters: [],
+                                                      },
+                                                      args: [
+                                                          Primary(
+                                                              Identifier(
+                                                                  "n",
+                                                              ),
+                                                          ),
+                                                          Primary(
+                                                              IntLiteral(
+                                                                  2,
+                                                              ),
+                                                          ),
+                                                      ],
+                                                  },
+                                              ),
+                                              Primary(
+                                                  IntLiteral(
+                                                      3,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "nested",
+                              typ: Array(
+                                  Array(
+                                      Bool,
+                                  ),
+                              ),
+                              exp: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Array(
+                                              Array(
+                                                  Bool,
+                                              ),
+                                          ),
+                                          name: "create",
+                                          parameters: [],
+                                      },
+                                      args: [
+                                          Primary(
+                                              IntLiteral(
+                                                  0,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "shouted",
+                              typ: Int,
+                              exp: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Int,
+                                          name: "add",
+                                          parameters: [],
+                                      },
+                                      args: [
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Int,
+                                              name: "add",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "n",
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  Identifier(
+                                                      "m",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }
