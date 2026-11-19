@@ -1,0 +1,219 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/power_operator.clu
+---
+src: |
+  start_up = proc() returns (int)
+      right: int := 2 ** 3 ** 2
+      grouped: int := (2 ** 3) ** 2
+      tighter_than_mul: int := 2 * 3 ** 2 + 1
+      mul_on_right: int := 2 ** 3 * 4
+      prefix_first: int := -2 ** 2
+      negative_exponent: int := 2 ** -1
+      prefix_in_exponent: int := 2 ** -3 ** 2
+      return (right)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "right",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Pow,
+                                  left: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                                  right: BinaryExp {
+                                      op: Pow,
+                                      left: Primary(
+                                          IntLiteral(
+                                              3,
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                              },
+                          },
+                          InitializeVariable {
+                              name: "grouped",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Pow,
+                                  left: BinaryExp {
+                                      op: Pow,
+                                      left: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              3,
+                                          ),
+                                      ),
+                                  },
+                                  right: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "tighter_than_mul",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Add,
+                                  left: BinaryExp {
+                                      op: Mul,
+                                      left: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                      right: BinaryExp {
+                                          op: Pow,
+                                          left: Primary(
+                                              IntLiteral(
+                                                  3,
+                                              ),
+                                          ),
+                                          right: Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                      },
+                                  },
+                                  right: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "mul_on_right",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Mul,
+                                  left: BinaryExp {
+                                      op: Pow,
+                                      left: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              3,
+                                          ),
+                                      ),
+                                  },
+                                  right: Primary(
+                                      IntLiteral(
+                                          4,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "prefix_first",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Pow,
+                                  left: UnaryExp {
+                                      op: Negate,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                                  right: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "negative_exponent",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Pow,
+                                  left: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                                  right: UnaryExp {
+                                      op: Negate,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              },
+                          },
+                          InitializeVariable {
+                              name: "prefix_in_exponent",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Pow,
+                                  left: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                                  right: BinaryExp {
+                                      op: Pow,
+                                      left: UnaryExp {
+                                          op: Negate,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  3,
+                                              ),
+                                          ),
+                                      },
+                                      right: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                              },
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "right",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }
