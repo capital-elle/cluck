@@ -185,18 +185,11 @@ fn codegen_real_unary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     op: &ast::UnaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let exp_val = exp.codegen(context)?.into_float_value();
     match op {
-        ast::UnaryOp::Negate => {
-            if exp.typ == sem_tree::TypeSpec::Int {
-                let zero = context.context.f64_type().const_float(0.0);
-                let res = context
-                    .builder
-                    .build_float_sub(zero, exp_val, "negate_fl")?;
-                Ok(res.as_any_value_enum())
-            } else {
-                Err(CodeGenError::UnsupportedType)
-            }
+        ast::UnaryOp::Negate if exp.typ == sem_tree::TypeSpec::Real => {
+            let exp_val = exp.codegen(context)?.into_float_value();
+            let res = context.builder.build_float_neg(exp_val, "negate_fl")?;
+            Ok(res.as_any_value_enum())
         }
         _ => Err(CodeGenError::UnsupportedType),
     }

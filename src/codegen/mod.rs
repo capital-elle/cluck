@@ -389,6 +389,52 @@ mod tests {
         assert_eq!(result, 0);
     }
 
+    #[test]
+    fn real_negation_executes() {
+        let fixture = read_sibling_fixture(file!(), "test_inputs/good/real_negation.clu");
+        let (module, _) = analyze_str(&fixture);
+        let llvm_ctx = inkwell::context::Context::create();
+        let target = crate::back_end::setup_target();
+        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module", &target);
+        module.unwrap().codegen(&codegen_ctx).unwrap();
+        codegen_ctx.module.verify().unwrap();
+        let engine = codegen_ctx
+            .module
+            .create_jit_execution_engine(inkwell::OptimizationLevel::None)
+            .unwrap();
+        // SAFETY: each proc in real_negation.clu takes zero or one CLU real (f64) and returns one.
+        unsafe {
+            let neg = engine
+                .get_function::<unsafe extern "C" fn(f64) -> f64>("neg")
+                .unwrap();
+            let literal = engine
+                .get_function::<unsafe extern "C" fn() -> f64>("literal")
+                .unwrap();
+            let inv_square = engine
+                .get_function::<unsafe extern "C" fn(f64) -> f64>("inv_square")
+                .unwrap();
+            let double_neg = engine
+                .get_function::<unsafe extern "C" fn(f64) -> f64>("double_neg")
+                .unwrap();
+
+            assert_eq!(neg.call(1.5), -1.5);
+            assert_eq!(neg.call(-3.25), 3.25);
+            assert_eq!(neg.call(0.0).to_bits(), (-0.0_f64).to_bits());
+            assert_eq!(neg.call(-0.0).to_bits(), 0.0_f64.to_bits());
+            assert_eq!(neg.call(f64::MAX), f64::MIN);
+            assert_eq!(neg.call(f64::MIN), f64::MAX);
+            assert_eq!(
+                neg.call(f64::from_bits(1)).to_bits(),
+                (-f64::from_bits(1)).to_bits()
+            );
+            assert_eq!(neg.call(f64::INFINITY), f64::NEG_INFINITY);
+            assert_eq!(literal.call(), -2.0);
+            assert_eq!(inv_square.call(2.0), 0.25);
+            assert_eq!(inv_square.call(-4.0), 0.0625);
+            assert_eq!(double_neg.call(2.5), 2.5);
+        }
+    }
+
     // A string is a pointer in address space 0, so its literal must be too, even when the target
     // puts globals somewhere else by default.
     #[test]
