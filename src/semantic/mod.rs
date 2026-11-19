@@ -13,7 +13,7 @@ mod tests {
     use crate::assert_pretty_snapshot;
     use crate::semantic::library::Library;
     use crate::testing::utils::{
-        analyze_str, analyze_with_library, read_sibling_fixture, register_str,
+        analyze_str, analyze_with_library, for_each_fixture, read_sibling_fixture, register_str,
     };
 
     use serde::Serialize;
@@ -33,7 +33,7 @@ mod tests {
 
     #[test]
     fn test_good_data() {
-        insta::glob!("test_inputs/good/*.clu", |path| {
+        for_each_fixture(file!(), "test_inputs/good", |path| {
             println!("Testing file: {:?}", path);
             let src_txt = std::fs::read_to_string(path).unwrap();
             let (module, lib) = analyze_str(&src_txt);
@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn test_bad_data() {
-        insta::glob!("test_inputs/bad/*.clu", |path| {
+        for_each_fixture(file!(), "test_inputs/bad", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let (module, _) = analyze_str(&src_txt);
             let r = TestBadData {

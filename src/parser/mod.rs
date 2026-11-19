@@ -146,7 +146,7 @@ impl From<TokenError> for ParseError {
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;
-    use crate::testing::utils::{parse_str, try_parse_str};
+    use crate::testing::utils::{for_each_fixture, parse_str, try_parse_str};
 
     use serde::Serialize;
 
@@ -169,7 +169,7 @@ mod tests {
 
     #[test]
     fn test_bad_parses() {
-        insta::glob!("test_inputs/bad_inputs/*.clu", |path| {
+        for_each_fixture(file!(), "test_inputs/bad_inputs", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let module = try_parse_str(&src_txt);
             assert!(module.is_err());
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn test_good_parses() {
-        insta::glob!("test_inputs/good_inputs/*.clu", |path| {
+        for_each_fixture(file!(), "test_inputs/good_inputs", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let module = parse_str(&src_txt);
             let r = TestGoodData {

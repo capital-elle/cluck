@@ -356,7 +356,7 @@ mod tests {
     use crate::codegen::CodeGen;
     use crate::semantic::library::Library;
     use crate::testing::utils::{
-        analyze_str, analyze_with_library, read_sibling_fixture, register_str,
+        analyze_str, analyze_with_library, for_each_fixture, read_sibling_fixture, register_str,
         snapshot_codegen_context,
     };
     use crate::{assert_pretty_snapshot, codegen};
@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn test_codegen() {
-        insta::glob!("test_inputs/good/*.clu", |path| {
+        for_each_fixture(file!(), "test_inputs/good", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let (module, _) = analyze_str(&src_txt);
             let llvm_ctx = inkwell::context::Context::create();
@@ -533,7 +533,7 @@ mod tests {
 
     #[test]
     fn test_codegen_failures() {
-        insta::glob!("test_inputs/bad/*.clu", |path| {
+        for_each_fixture(file!(), "test_inputs/bad", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let (module, _) = analyze_str(&src_txt);
 
