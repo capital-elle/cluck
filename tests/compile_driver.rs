@@ -155,15 +155,10 @@ fn compile_rejects_start_up_with_arguments() {
     }
 }
 
-#[test]
-fn compiled_startup_returning_42_builds_and_exits_with_42() {
+fn build_and_run_exit_code(src: &str) -> Option<i32> {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
-    fs::write(
-        dir.join("main.clu"),
-        "start_up = proc () returns (int)\n    return (42)\nend start_up\n",
-    )
-    .unwrap();
+    fs::write(dir.join("main.clu"), src).unwrap();
     let compiled = compile(dir, true, &["main.clu"]);
     assert!(
         compiled.status.success(),
@@ -186,8 +181,23 @@ fn compiled_startup_returning_42_builds_and_exits_with_42() {
         String::from_utf8_lossy(&linked.stderr)
     );
 
-    let run = Command::new(&executable)
+    Command::new(&executable)
         .output()
-        .expect("compiled program should execute");
-    assert_eq!(run.status.code(), Some(42));
+        .expect("compiled program should execute")
+        .status
+        .code()
+}
+
+#[test]
+fn compiled_startup_returning_42_builds_and_exits_with_42() {
+    let code = build_and_run_exit_code(
+        "start_up = proc () returns (int)\n    return (42)\nend start_up\n",
+    );
+    assert_eq!(code, Some(42));
+}
+
+#[test]
+fn compiled_startup_without_results_builds_and_exits_with_0() {
+    let code = build_and_run_exit_code("start_up = proc ()\n    return\nend start_up\n");
+    assert_eq!(code, Some(0));
 }

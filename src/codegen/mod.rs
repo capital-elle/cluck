@@ -272,6 +272,7 @@ impl<'ctx> CodeGenContext<'ctx> {
     /// `start_up` must take no parameters and return either nothing or a single `int`. When it
     /// returns an `int`, the 64-bit CLU value is truncated to C `int` (`i32`) as the process exit
     /// status, matching standard narrowing conversion for values outside the 32-bit signed range.
+    /// When it returns nothing, `main` returns `0`.
     pub fn emit_main_shim(
         &self,
         start_up: &sem_tree::Procedure,
@@ -295,11 +296,8 @@ impl<'ctx> CodeGenContext<'ctx> {
             return Err(error::CodeGenError::SymbolAlreadyDefined("main".to_owned()));
         }
 
-        let fn_type = if returns_int {
-            self.context.i32_type().fn_type(&[], false)
-        } else {
-            self.context.void_type().fn_type(&[], false)
-        };
+        let i32_type = self.context.i32_type();
+        let fn_type = i32_type.fn_type(&[], false);
 
         let main_function = self.module.add_function("main", fn_type, None);
         let entry_block = self.context.append_basic_block(main_function, "entry");
@@ -308,7 +306,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             .builder
             .build_call(start_up_function, &[], "call_start_up")?;
 
-        if returns_int {
+        let exit_status = if returns_int {
             let val = call_result.try_as_basic_value().basic().ok_or_else(|| {
                 error::CodeGenError::LLVMError(
                     "start_up call did not produce a return value.".to_owned(),
@@ -319,13 +317,12 @@ impl<'ctx> CodeGenContext<'ctx> {
                     "start_up call did not return an integer.".to_owned(),
                 ));
             };
-            let exit_status =
-                self.builder
-                    .build_int_truncate(val, self.context.i32_type(), "exit_status")?;
-            self.builder.build_return(Some(&exit_status))?;
+            self.builder
+                .build_int_truncate(val, i32_type, "exit_status")?
         } else {
-            self.builder.build_return(None)?;
-        }
+            i32_type.const_zero()
+        };
+        self.builder.build_return(Some(&exit_status))?;
 
         if !main_function.verify(true) {
             return Err(error::CodeGenError::VerificationFailed);

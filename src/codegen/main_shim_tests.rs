@@ -102,7 +102,7 @@ fn start_up_truncates_int_results_outside_i32_range() {
 }
 
 #[test]
-fn start_up_without_results_emits_verified_void_main() {
+fn start_up_without_results_emits_verified_i32_main_returning_zero() {
     let src = "start_up = proc ()\n  return\nend start_up\n";
     let llvm_ctx = Context::create();
     let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
@@ -110,10 +110,29 @@ fn start_up_without_results_emits_verified_void_main() {
     codegen_ctx
         .module
         .verify()
-        .expect("module with void main shim should verify");
+        .expect("module with zero-exit main shim should verify");
     let ir = codegen_ctx.get_ir();
-    assert!(ir.contains("define void @main()"), "{ir}");
-    assert!(ir.contains("ret void"), "{ir}");
+    assert!(ir.contains("define i32 @main()"), "{ir}");
+    assert!(ir.contains("ret i32 0"), "{ir}");
+
+    let jit_ctx = CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target());
+    compile_with_shim(src, &jit_ctx).expect("shim emission should succeed");
+    jit_ctx
+        .module
+        .verify()
+        .expect("JIT module with zero-exit main shim should verify");
+    let engine = jit_ctx
+        .module
+        .create_jit_execution_engine(OptimizationLevel::None)
+        .expect("JIT should start");
+    // SAFETY: `main` takes no arguments and returns C `int` (`i32`).
+    let exit_code = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn() -> i32>("main")
+            .expect("main should exist")
+            .call()
+    };
+    assert_eq!(exit_code, 0);
 }
 
 #[test]
