@@ -72,14 +72,15 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 let v = context
                     .context
                     .i8_type()
-                    .const_int(char_to_byte(*ch)?.into(), false)
+                    .const_int(char_to_byte(char::from(ch.0))?.into(), false)
                     .as_any_value_enum();
                 Ok(v)
             }
             sem_tree::Primary::StringLiteral(str) => {
                 let bytes = str
-                    .chars()
-                    .map(char_to_byte)
+                    .0
+                    .iter()
+                    .map(|&b| char_to_byte(char::from(b)))
                     .collect::<Result<Vec<_>, _>>()?;
                 let value = context.context.const_string(&bytes, true);
                 let global = context.module.add_global(

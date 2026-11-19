@@ -1,6 +1,6 @@
 //! The Abstract Syntax tree for the CLU language.  The CLU specification provides the eBNF for
 // the language. These items are used to represent that structure in memory.
-use crate::lex::{SourceSpan, Token};
+use crate::lex::{CluChar, CluString, SourceSpan, Token};
 use std::fmt;
 
 /// An AST node paired structurally with its optional source location.
@@ -274,8 +274,8 @@ pub enum Primary {
     BoolLiteral(bool),
     IntLiteral(i64),
     RealLiteral(f64),
-    CharLiteral(char),
-    StringLiteral(String),
+    CharLiteral(CluChar),
+    StringLiteral(CluString),
     Identifier(String),
     Invocation {
         target: Box<Primary>,
