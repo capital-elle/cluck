@@ -1,0 +1,3 @@
+start_up = proc() returns (array[int])
+    return (array[int]$[1,])
+end start_up

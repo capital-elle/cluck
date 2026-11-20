@@ -9,6 +9,7 @@ src: |
       return (0)
   end start_up
 err: |-
-  Unsupported(
-      "parameters on a type operation",
-  )
+  OperationTakesNoParameters {
+      typ: "Array(Int)",
+      name: "create",
+  }

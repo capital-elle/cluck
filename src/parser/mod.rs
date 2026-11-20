@@ -45,6 +45,8 @@ pub enum SyntaxExpectation {
     CommaOrColon,
     CommaOrRightBracket,
     CommaOrRightParen,
+    Constant,
+    Expression,
     OperationNameOrLeftBracket,
 }
 
@@ -54,6 +56,8 @@ impl fmt::Display for SyntaxExpectation {
             SyntaxExpectation::CommaOrColon => "comma or colon",
             SyntaxExpectation::CommaOrRightBracket => "comma or right bracket",
             SyntaxExpectation::CommaOrRightParen => "comma or right paren",
+            SyntaxExpectation::Constant => "constant",
+            SyntaxExpectation::Expression => "expression",
             SyntaxExpectation::OperationNameOrLeftBracket => "operation name or left bracket",
         })
     }

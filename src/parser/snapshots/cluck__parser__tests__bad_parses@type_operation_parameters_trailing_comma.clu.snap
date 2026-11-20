@@ -8,4 +8,4 @@ src: |
       n: int := int$add[int,](1, 2)
       return (n)
   end start_up
-err: UnhandledCase
+err: 'UnexpectedSyntax { got: RBracket, want: Constant }'

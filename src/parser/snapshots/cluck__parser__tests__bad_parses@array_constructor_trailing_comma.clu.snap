@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/array_constructor_trailing_comma.clu
+---
+src: |
+  start_up = proc() returns (array[int])
+      return (array[int]$[1,])
+  end start_up
+err: 'UnexpectedSyntax { got: RBracket, want: Expression }'
