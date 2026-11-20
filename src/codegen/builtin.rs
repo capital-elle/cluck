@@ -75,7 +75,12 @@ fn emit_runtime_call<'ctx>(
         .zip(args)
         .map(|((op_type, typ), &val)| match op_type {
             OpType::Elem => to_call_arg(encode_word(val, typ, context)?),
-            OpType::Int | OpType::Bool | OpType::Owner => to_call_arg(val),
+            OpType::Int
+            | OpType::Bool
+            | OpType::Real
+            | OpType::String
+            | OpType::CharArray
+            | OpType::Owner => to_call_arg(val),
         })
         .collect::<Result<Vec<_>, _>>()?;
     if runtime.elem_size {
@@ -97,6 +102,16 @@ fn runtime_function<'ctx>(
     if op.op().returns.contains(&OpType::Elem) {
         return Err(CodeGenError::Unimplemented);
     }
+    let converts = [OpType::Real, OpType::String, OpType::CharArray];
+    if op
+        .op()
+        .args
+        .iter()
+        .chain(op.op().returns)
+        .any(|typ| converts.contains(typ))
+    {
+        return Err(CodeGenError::Unimplemented);
+    }
     let word_type = context.context.i64_type();
     let mut params: Vec<BasicMetadataTypeEnum> = op
         .op()
@@ -105,7 +120,12 @@ fn runtime_function<'ctx>(
         .zip(op.args())
         .map(|(op_type, typ)| match op_type {
             OpType::Elem => word_type.into(),
-            OpType::Int | OpType::Bool | OpType::Owner => typ.to_basic_type(context).into(),
+            OpType::Int
+            | OpType::Bool
+            | OpType::Real
+            | OpType::String
+            | OpType::CharArray
+            | OpType::Owner => typ.to_basic_type(context).into(),
         })
         .collect();
     if runtime.elem_size {

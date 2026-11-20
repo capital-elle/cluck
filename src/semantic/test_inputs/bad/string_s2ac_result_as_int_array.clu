@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    a: array[int] := string$s2ac("x")
+    return (0)
+end start_up

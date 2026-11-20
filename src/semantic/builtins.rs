@@ -56,6 +56,18 @@
 //! /* The array constructor's append: appends element after the array's last element and
 //!    returns array. */
 //! void *CLU_RT_array_addh(void *array, uint64_t element);
+//!
+//! /* int$parse and int$unparse. */
+//! int64_t CLU_RT_int_parse(const void *string);
+//! void *CLU_RT_int_unparse(int64_t value);
+//!
+//! /* real$parse and real$unparse. */
+//! double CLU_RT_real_parse(const void *string);
+//! void *CLU_RT_real_unparse(double value);
+//!
+//! /* string$s2ac returns a new array[char]; string$ac2s takes one. */
+//! void *CLU_RT_string_s2ac(const void *string);
+//! void *CLU_RT_string_ac2s(const void *array);
 //! ```
 //!
 //! `CLU_RT_array_addh` must return the same pointer it was given. Arrays are mutable objects with
@@ -120,6 +132,10 @@ impl BuiltinType {
 pub enum OpType {
     Int,
     Bool,
+    Real,
+    String,
+    /// `array[char]`, whatever type the operation belongs to.
+    CharArray,
     /// The type the operation belongs to, such as `array[t]` for `array$create`.
     Owner,
     /// The element type `t` of an `array[t]` operation.
@@ -229,6 +245,78 @@ const INT: &[OpType] = &[OpType::Int];
 const INTS: &[OpType] = &[OpType::Int, OpType::Int];
 const BOOL: &[OpType] = &[OpType::Bool];
 
+const fn runtime_op(
+    owner: BuiltinType,
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    Operation {
+        owner,
+        name,
+        args,
+        returns,
+        signals,
+        implementation: Implementation::Runtime(RuntimeFn {
+            symbol,
+            elem_size: false,
+        }),
+    }
+}
+
+static CONVERSION_OPS: &[Operation] = &[
+    runtime_op(
+        BuiltinType::Int,
+        "parse",
+        &[OpType::String],
+        INT,
+        &["bad_format", "overflow"],
+        "CLU_RT_int_parse",
+    ),
+    runtime_op(
+        BuiltinType::Int,
+        "unparse",
+        INT,
+        &[OpType::String],
+        &[],
+        "CLU_RT_int_unparse",
+    ),
+    runtime_op(
+        BuiltinType::Real,
+        "parse",
+        &[OpType::String],
+        &[OpType::Real],
+        &["bad_format", "overflow", "underflow"],
+        "CLU_RT_real_parse",
+    ),
+    runtime_op(
+        BuiltinType::Real,
+        "unparse",
+        &[OpType::Real],
+        &[OpType::String],
+        &[],
+        "CLU_RT_real_unparse",
+    ),
+    runtime_op(
+        BuiltinType::String,
+        "s2ac",
+        &[OpType::String],
+        &[OpType::CharArray],
+        &[],
+        "CLU_RT_string_s2ac",
+    ),
+    runtime_op(
+        BuiltinType::String,
+        "ac2s",
+        &[OpType::CharArray],
+        &[OpType::String],
+        &[],
+        "CLU_RT_string_ac2s",
+    ),
+];
+
 static INT_OPS: &[Operation] = &[
     int_op("add", INTS, INT, &["overflow"], IntOp::Add),
     int_op("sub", INTS, INT, &["overflow"], IntOp::Sub),
@@ -255,7 +343,9 @@ static INT_OPS: &[Operation] = &[
 
 /// The operations that a CLU program can name as `T$op`.
 fn table() -> impl Iterator<Item = &'static Operation> {
-    std::iter::once(&ARRAY_CREATE).chain(INT_OPS)
+    std::iter::once(&ARRAY_CREATE)
+        .chain(INT_OPS)
+        .chain(CONVERSION_OPS)
 }
 
 /// An operation applied to a specific owner type, with that type's parameters substituted into
@@ -316,6 +406,9 @@ fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
     match (typ, owner) {
         (OpType::Int, _) => Some(TypeSpec::Int),
         (OpType::Bool, _) => Some(TypeSpec::Bool),
+        (OpType::Real, _) => Some(TypeSpec::Real),
+        (OpType::String, _) => Some(TypeSpec::String),
+        (OpType::CharArray, _) => Some(TypeSpec::Array(Box::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),
         (OpType::Elem, TypeSpec::Array(elem)) => Some(elem.as_ref().clone()),
         (OpType::Elem, _) => None,

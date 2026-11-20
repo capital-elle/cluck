@@ -1,0 +1,5 @@
+% There is no implicit conversion from int to real.
+start_up = proc() returns (int)
+    s: string := real$unparse(1)
+    return (0)
+end start_up
