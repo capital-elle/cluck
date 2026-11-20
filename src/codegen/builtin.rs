@@ -54,7 +54,7 @@ pub fn emit_builtin<'ctx>(
         )));
     }
     match op.op().implementation {
-        Implementation::Inline(inline) => match inline {},
+        Implementation::Inline(_) => Err(CodeGenError::Unimplemented),
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
@@ -74,7 +74,7 @@ fn emit_runtime_call<'ctx>(
         .zip(args)
         .map(|((op_type, typ), &val)| match op_type {
             OpType::Elem => to_call_arg(encode_word(val, typ, context)?),
-            OpType::Int | OpType::Owner => to_call_arg(val),
+            OpType::Int | OpType::Bool | OpType::Owner => to_call_arg(val),
         })
         .collect::<Result<Vec<_>, _>>()?;
     if runtime.elem_size {
@@ -104,7 +104,7 @@ fn runtime_function<'ctx>(
         .zip(op.args())
         .map(|(op_type, typ)| match op_type {
             OpType::Elem => word_type.into(),
-            OpType::Int | OpType::Owner => typ.to_basic_type(context).into(),
+            OpType::Int | OpType::Bool | OpType::Owner => typ.to_basic_type(context).into(),
         })
         .collect();
     if runtime.elem_size {

@@ -101,6 +101,7 @@ impl BuiltinType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpType {
     Int,
+    Bool,
     /// The type the operation belongs to, such as `array[t]` for `array$create`.
     Owner,
     /// The element type `t` of an `array[t]` operation.
@@ -135,7 +136,26 @@ pub enum Implementation {
 
 /// The operations that code generation emits inline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InlineOp {}
+pub enum InlineOp {
+    Int(IntOp),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntOp {
+    Add,
+    Sub,
+    Mul,
+    Minus,
+    Div,
+    Mod,
+    Power,
+    Lt,
+    Le,
+    Ge,
+    Gt,
+    Equal,
+    Copy,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RuntimeFn {
@@ -170,8 +190,55 @@ pub static CONSTRUCTOR_ADDH: Operation = Operation {
     }),
 };
 
+const fn int_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    op: IntOp,
+) -> Operation {
+    Operation {
+        owner: BuiltinType::Int,
+        name,
+        args,
+        returns,
+        signals,
+        implementation: Implementation::Inline(InlineOp::Int(op)),
+    }
+}
+
+const INT: &[OpType] = &[OpType::Int];
+const INTS: &[OpType] = &[OpType::Int, OpType::Int];
+const BOOL: &[OpType] = &[OpType::Bool];
+
+static INT_OPS: &[Operation] = &[
+    int_op("add", INTS, INT, &["overflow"], IntOp::Add),
+    int_op("sub", INTS, INT, &["overflow"], IntOp::Sub),
+    int_op("mul", INTS, INT, &["overflow"], IntOp::Mul),
+    int_op("minus", INT, INT, &["overflow"], IntOp::Minus),
+    int_op("div", INTS, INT, &["zero_divide", "overflow"], IntOp::Div),
+    int_op("mod", INTS, INT, &["zero_divide", "overflow"], IntOp::Mod),
+    int_op(
+        "power",
+        INTS,
+        INT,
+        &["negative_exponent", "overflow"],
+        IntOp::Power,
+    ),
+    int_op("lt", INTS, BOOL, &[], IntOp::Lt),
+    int_op("le", INTS, BOOL, &[], IntOp::Le),
+    int_op("ge", INTS, BOOL, &[], IntOp::Ge),
+    int_op("gt", INTS, BOOL, &[], IntOp::Gt),
+    int_op("equal", INTS, BOOL, &[], IntOp::Equal),
+    // Ints are immutable, so two ints are the same object exactly when they're equal.
+    int_op("similar", INTS, BOOL, &[], IntOp::Equal),
+    int_op("copy", INT, INT, &[], IntOp::Copy),
+];
+
 /// The operations that a CLU program can name as `T$op`.
-static TABLE: &[&Operation] = &[&ARRAY_CREATE];
+fn table() -> impl Iterator<Item = &'static Operation> {
+    std::iter::once(&ARRAY_CREATE).chain(INT_OPS)
+}
 
 /// An operation applied to a specific owner type, with that type's parameters substituted into
 /// its signature.
@@ -230,6 +297,7 @@ impl fmt::Debug for ResolvedOp {
 fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
     match (typ, owner) {
         (OpType::Int, _) => Some(TypeSpec::Int),
+        (OpType::Bool, _) => Some(TypeSpec::Bool),
         (OpType::Owner, _) => Some(owner.clone()),
         (OpType::Elem, TypeSpec::Array(elem)) => Some(elem.as_ref().clone()),
         (OpType::Elem, _) => None,
@@ -239,9 +307,7 @@ fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
 /// Find the operation `owner$name`.
 pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
     let owner_type = BuiltinType::of(owner);
-    let op = TABLE
-        .iter()
-        .find(|op| op.owner == owner_type && op.name == name)?;
+    let op = table().find(|op| op.owner == owner_type && op.name == name)?;
     ResolvedOp::new(op, owner.clone())
 }
 
@@ -288,8 +354,9 @@ mod tests {
 
     #[test]
     fn table_names_are_unique_per_type() {
-        for (i, op) in TABLE.iter().enumerate() {
-            for other in &TABLE[i + 1..] {
+        let table: Vec<_> = table().collect();
+        for (i, op) in table.iter().enumerate() {
+            for other in &table[i + 1..] {
                 assert!(
                     op.owner != other.owner || op.name != other.name,
                     "{op:?} is in the table twice"
@@ -300,7 +367,7 @@ mod tests {
 
     #[test]
     fn runtime_symbols_cannot_be_spelled_by_a_clu_identifier() {
-        for op in TABLE.iter().copied().chain([&CONSTRUCTOR_ADDH]) {
+        for op in table().chain([&CONSTRUCTOR_ADDH]) {
             if let Implementation::Runtime(runtime) = op.implementation {
                 let symbol = runtime.symbol;
                 assert_ne!(

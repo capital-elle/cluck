@@ -5,11 +5,11 @@ input_file: src/semantic/test_inputs/bad/type_operation_unknown_scalar.clu
 ---
 src: |
   start_up = proc() returns (int)
-      n: int := int$add(1, 2)
+      n: int := int$nosuch(1, 2)
       return (0)
   end start_up
 err: |-
   UnknownOperation {
       typ: "Int",
-      name: "add",
+      name: "nosuch",
   }
