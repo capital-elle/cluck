@@ -50,6 +50,23 @@ feature one stage at a time, rather than changing the whole pipeline at once.
 - Do not create commits unless explicitly requested. When asked to commit a
   multi-stage change, keep the stage-by-stage commits described above.
 
+## Runtime memory (libcluck)
+
+libcluck, the runtime in the `cluck-std-lib` repository, always uses the bdwgc
+garbage collector. CLU has no way to free an object, so any other allocation of
+a CLU value leaks for the life of the program.
+
+- Allocate every string, array and other CLU object with `GC_MALLOC` (if it can
+  hold pointers) or `GC_MALLOC_ATOMIC` (if it can't). Grow with `GC_REALLOC`.
+  Never use `malloc`, `calloc`, `realloc` or `new` for them. Placement `new`
+  into GC memory is fine.
+- Never keep the only pointer to a GC object in memory the collector doesn't
+  scan.
+- Generated code must not allocate CLU objects itself. It calls libcluck, and
+  the generated `main` calls `CLU_RT_init` before `start_up`.
+- If existing code allocates outside the GC, report it as a defect. Don't copy
+  the pattern.
+
 ## Code review
 
 - Apply these checks where relevant to the diff. Separate introduced defects
