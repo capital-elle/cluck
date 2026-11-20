@@ -20,6 +20,15 @@ int_mod = proc(a, b: int) returns (int)
     return (int$mod(a, b))
 end int_mod
 
+int_power = proc(a, b: int) returns (int)
+    return (int$power(a, b))
+end int_power
+
+% ** is int$power (section 10.7), and shares its code.
+power_operator = proc(a, b: int) returns (int)
+    return (a ** b)
+end power_operator
+
 int_minus = proc(a: int) returns (int)
     return (int$minus(a))
 end int_minus

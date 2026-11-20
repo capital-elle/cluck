@@ -95,6 +95,12 @@ fn arithmetic_matches_the_mathematical_result_when_it_fits() {
                 }
             }
         }
+        // int$power shares its loop with **, which power_tests covers in depth.
+        let power = binary(engine, "int_power");
+        assert_eq!(power(3, 4), 81);
+        assert_eq!(power(-2, 3), -8);
+        assert_eq!(power(5, 0), 1);
+        assert_eq!(power(-2, 63), i64::MIN);
         let minus = unary(engine, "int_minus");
         for a in EDGES.into_iter().filter(|&a| a != i64::MIN) {
             assert_eq!(minus(a), -a, "int_minus({a})");
@@ -198,6 +204,18 @@ const ABORTS: &[(&str, &str, &[i64])] = &[
     ("div_zero_by_zero", "int_div", &[0, 0]),
     ("div_min_by_minus_one", "int_div", &[i64::MIN, -1]),
     ("mod_by_zero", "int_mod", &[1, 0]),
+    ("power_negative_exponent", "int_power", &[2, -1]),
+    ("power_negative_exponent_of_zero", "int_power", &[0, -1]),
+    ("power_overflow", "int_power", &[2, 63]),
+    ("power_overflow_odd_bits", "int_power", &[3, 40]),
+    ("power_overflow_on_square", "int_power", &[1 << 32, 2]),
+    ("power_min_squared", "int_power", &[i64::MIN, 2]),
+    ("power_operator_overflow", "power_operator", &[2, 63]),
+    (
+        "power_operator_negative_exponent",
+        "power_operator",
+        &[2, -1],
+    ),
     ("discarded_add_overflow", "add_discarded", &[i64::MAX, 1]),
 ];
 
@@ -209,6 +227,9 @@ const NO_ABORTS: &[(&str, &str, &[i64])] = &[
     ("discarded_add", "add_discarded", &[i64::MAX, 0]),
     ("div_min_by_one", "int_div", &[i64::MIN, 1]),
     ("mod_min_by_minus_one", "int_mod", &[i64::MIN, -1]),
+    ("power_to_max_bit", "int_power", &[2, 62]),
+    ("power_to_min", "int_power", &[-2, 63]),
+    ("power_operator_to_min", "power_operator", &[-2, 63]),
 ];
 
 fn run_case(case: &str) -> (std::process::ExitStatus, String) {

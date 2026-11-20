@@ -2,6 +2,7 @@
 
 use super::builtin::{codegen_builtin_call, codegen_builtin_chain};
 use super::error::CodeGenError;
+use super::int_ops::{trap_if, with_overflow};
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
@@ -255,41 +256,36 @@ fn codegen_int_binary_op<'ctx>(
 /// result = 1, factor = base, remaining = exponent
 /// while remaining != 0:
 ///     if remaining is odd: result = result * factor
-///     factor = factor * factor
 ///     remaining = remaining >> 1
+///     if remaining != 0: factor = factor * factor
 /// ```
 ///
 /// `power(0, 0)` is 1, as the manual requires. `int$power` signals `negative_exponent` for a
-/// negative exponent. Signals aren't implemented yet, so that case aborts the program instead.
-/// Overflow also goes unreported for now: the multiplications wrap, exactly as `*` does.
+/// negative exponent and `overflow` when the result doesn't fit. Signals aren't implemented yet,
+/// so both cases abort the program instead.
 ///
-/// When overflow is reported, don't simply check every multiplication here. The last pass
-/// squares `factor` without using the square, and that can overflow when the result fits: for
-/// `2 ** 62` it computes 2^64.
+/// Only a multiplication whose product is used is checked for overflow. The last pass doesn't
+/// need the next square of `factor`, and that square can overflow when the result fits: for
+/// `2 ** 62` it would be 2^64. Every product that is used is a power of `base` no higher than
+/// the result, so it overflows only when the result does. The one value whose negation doesn't
+/// fit, `int_min`, can only be the final result, as in `(-2) ** 63`: a square is positive, and a
+/// partial result with that magnitude would leave a larger final one.
 ///
 /// Both operands are already evaluated, so each is evaluated once no matter how the loop runs.
-fn codegen_int_power<'ctx>(
+pub(super) fn codegen_int_power<'ctx>(
     context: &CodeGenContext<'ctx>,
     base: inkwell::values::IntValue<'ctx>,
     exponent: inkwell::values::IntValue<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let int_type = context.context.i64_type();
     let builder = &context.builder;
-    // The operands may have emitted blocks of their own, so the loop is entered from wherever
-    // the builder is now, not from the block the expression started in.
-    let entry_bb = builder
+    let function = builder
         .get_insert_block()
-        .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
-    let function = entry_bb
-        .get_parent()
-        .ok_or_else(|| CodeGenError::BuildFailed("insert block has no function".to_owned()))?;
-    // Look this up before adding any blocks, so a failure leaves the function unchanged.
-    let trap = trap_function(context)?;
-
-    let negative_bb = context.context.append_basic_block(function, "pow.negative");
-    let loop_bb = context.context.append_basic_block(function, "pow.loop");
-    let body_bb = context.context.append_basic_block(function, "pow.body");
-    let done_bb = context.context.append_basic_block(function, "pow.done");
+        .and_then(|block| block.get_parent())
+        .ok_or_else(|| CodeGenError::BuildFailed("builder has no function".to_owned()))?;
+    // Look these up before adding any blocks, so a failure leaves the function unchanged.
+    trap_function(context)?;
+    intrinsic_function(context, "llvm.smul.with.overflow", &[int_type.into()])?;
 
     let is_negative = builder.build_int_compare(
         inkwell::IntPredicate::SLT,
@@ -297,11 +293,17 @@ fn codegen_int_power<'ctx>(
         int_type.const_zero(),
         "pow.is_negative",
     )?;
-    builder.build_conditional_branch(is_negative, negative_bb, loop_bb)?;
+    trap_if(context, is_negative, "pow.negative_exponent")?;
+    // The operands may have emitted blocks of their own, so the loop is entered from wherever
+    // the builder is now, not from the block the expression started in.
+    let entry_bb = builder
+        .get_insert_block()
+        .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
 
-    builder.position_at_end(negative_bb);
-    builder.build_call(trap, &[], "")?;
-    builder.build_unreachable()?;
+    let loop_bb = context.context.append_basic_block(function, "pow.loop");
+    let body_bb = context.context.append_basic_block(function, "pow.body");
+    let done_bb = context.context.append_basic_block(function, "pow.done");
+    builder.build_unconditional_branch(loop_bb)?;
 
     builder.position_at_end(loop_bb);
     let result = builder.build_phi(int_type, "pow.result")?;
@@ -326,11 +328,16 @@ fn codegen_int_power<'ctx>(
         int_type.const_zero(),
         "pow.is_odd",
     )?;
-    let multiplied = builder.build_int_mul(result_val, factor_val, "pow.multiplied")?;
+    let (multiplied, multiply_overflowed) = with_overflow(
+        context,
+        "llvm.smul.with.overflow",
+        result_val,
+        factor_val,
+        "pow.multiplied",
+    )?;
     let next_result = builder
         .build_select(is_odd, multiplied, result_val, "pow.next_result")?
         .into_int_value();
-    let next_factor = builder.build_int_mul(factor_val, factor_val, "pow.next_factor")?;
     // The exponent is known to be non-negative here, so a logical shift is the same as halving.
     let next_remaining = builder.build_right_shift(
         remaining_val,
@@ -338,14 +345,36 @@ fn codegen_int_power<'ctx>(
         false,
         "pow.next_remaining",
     )?;
+    let more = builder.build_int_compare(
+        inkwell::IntPredicate::NE,
+        next_remaining,
+        int_type.const_zero(),
+        "pow.more",
+    )?;
+    let (next_factor, square_overflowed) = with_overflow(
+        context,
+        "llvm.smul.with.overflow",
+        factor_val,
+        factor_val,
+        "pow.next_factor",
+    )?;
+    let used_product_overflowed = builder.build_or(
+        builder.build_and(is_odd, multiply_overflowed, "pow.result_overflowed")?,
+        builder.build_and(more, square_overflowed, "pow.factor_overflowed")?,
+        "pow.overflowed",
+    )?;
+    trap_if(context, used_product_overflowed, "pow.overflow")?;
+    let latch_bb = builder
+        .get_insert_block()
+        .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
     builder.build_unconditional_branch(loop_bb)?;
 
     result.add_incoming(&[
         (&int_type.const_int(1, false), entry_bb),
-        (&next_result, body_bb),
+        (&next_result, latch_bb),
     ]);
-    factor.add_incoming(&[(&base, entry_bb), (&next_factor, body_bb)]);
-    remaining.add_incoming(&[(&exponent, entry_bb), (&next_remaining, body_bb)]);
+    factor.add_incoming(&[(&base, entry_bb), (&next_factor, latch_bb)]);
+    remaining.add_incoming(&[(&exponent, entry_bb), (&next_remaining, latch_bb)]);
 
     builder.position_at_end(done_bb);
     Ok(result_val.as_any_value_enum())

@@ -7,7 +7,7 @@ use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 use inkwell::IntPredicate;
 
 use super::error::CodeGenError;
-use super::expression::{intrinsic_function, trap_function};
+use super::expression::{codegen_int_power, intrinsic_function, trap_function};
 use super::CodeGenContext;
 use crate::semantic::builtins::IntOp;
 
@@ -30,7 +30,7 @@ pub fn emit_int_op<'ctx>(
         IntOp::Copy => arg(0),
         IntOp::Div => euclidean_div(context, arg(0), arg(1))?,
         IntOp::Mod => euclidean_mod(context, arg(0), arg(1))?,
-        IntOp::Power => return Err(CodeGenError::Unimplemented),
+        IntOp::Power => return codegen_int_power(context, arg(0), arg(1)),
     };
     Ok(result.as_any_value_enum())
 }
@@ -185,6 +185,20 @@ fn checked<'ctx>(
     rhs: IntValue<'ctx>,
     name: &str,
 ) -> Result<IntValue<'ctx>, CodeGenError> {
+    let (result, overflowed) = with_overflow(context, intrinsic, lhs, rhs, name)?;
+    trap_if(context, overflowed, &format!("{name}.overflow"))?;
+    Ok(result)
+}
+
+/// Apply one of LLVM's `*.with.overflow` intrinsics, returning the wrapped result and whether it
+/// overflowed.
+pub(super) fn with_overflow<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    intrinsic: &str,
+    lhs: IntValue<'ctx>,
+    rhs: IntValue<'ctx>,
+    name: &str,
+) -> Result<(IntValue<'ctx>, IntValue<'ctx>), CodeGenError> {
     let function = intrinsic_function(context, intrinsic, &[context.context.i64_type().into()])?;
     let builder = &context.builder;
     let pair = builder
@@ -199,12 +213,11 @@ fn checked<'ctx>(
     let overflowed = builder
         .build_extract_value(pair, 1, &format!("{name}.overflowed"))?
         .into_int_value();
-    trap_if(context, overflowed, &format!("{name}.overflow"))?;
-    Ok(result)
+    Ok((result, overflowed))
 }
 
 /// Abort the program if `condition` is true, and continue in a new block otherwise.
-pub fn trap_if<'ctx>(
+pub(super) fn trap_if<'ctx>(
     context: &CodeGenContext<'ctx>,
     condition: IntValue<'ctx>,
     name: &str,
