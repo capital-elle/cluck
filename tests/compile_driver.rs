@@ -168,9 +168,14 @@ fn build_and_run_exit_code(src: &str) -> Option<i32> {
     let object = dir.join("main.clu.o");
     assert!(object.is_file());
 
+    // Every main() starts libcluck, which these tests don't link, so stand in for it.
+    let runtime = dir.join("runtime_stub.cpp");
+    fs::write(&runtime, "extern \"C\" void CLU_RT_init(void) {}\n").unwrap();
+
     let executable = dir.join("program");
     let linked = Command::new("c++")
         .arg(&object)
+        .arg(&runtime)
         .arg("-o")
         .arg(&executable)
         .output()

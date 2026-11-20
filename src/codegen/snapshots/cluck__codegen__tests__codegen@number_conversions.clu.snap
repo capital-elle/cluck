@@ -1,0 +1,52 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/number_conversions.clu
+---
+src: |
+  % int$parse, int$unparse, real$parse, real$unparse, string$s2ac and string$ac2s.
+  start_up = proc() returns (int)
+      r: real := real$parse(real$unparse(2.5))
+      chars: array[char] := string$s2ac("-7")
+      s: string := string$ac2s(chars)
+      return (int$parse(int$unparse(int$parse(s))))
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"-7" }, align 8
+
+  define i64 @start_up() {
+  entry:
+    %r = alloca double, align 8
+    %call = call ptr @CLU_RT_real_unparse(double 2.500000e+00)
+    %call1 = call double @CLU_RT_real_parse(ptr %call)
+    store double %call1, ptr %r, align 8
+    %chars = alloca ptr, align 8
+    %call2 = call ptr @CLU_RT_string_s2ac(ptr @str.0)
+    store ptr %call2, ptr %chars, align 8
+    %s = alloca ptr, align 8
+    %chars3 = load ptr, ptr %chars, align 8
+    %call4 = call ptr @CLU_RT_string_ac2s(ptr %chars3)
+    store ptr %call4, ptr %s, align 8
+    %s5 = load ptr, ptr %s, align 8
+    %call6 = call i64 @CLU_RT_int_parse(ptr %s5)
+    %call7 = call ptr @CLU_RT_int_unparse(i64 %call6)
+    %call8 = call i64 @CLU_RT_int_parse(ptr %call7)
+    ret i64 %call8
+  }
+
+  declare ptr @CLU_RT_real_unparse(double)
+
+  declare double @CLU_RT_real_parse(ptr)
+
+  declare ptr @CLU_RT_string_s2ac(ptr)
+
+  declare ptr @CLU_RT_string_ac2s(ptr)
+
+  declare i64 @CLU_RT_int_parse(ptr)
+
+  declare ptr @CLU_RT_int_unparse(i64)

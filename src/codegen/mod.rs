@@ -7,7 +7,7 @@ use inkwell::basic_block::BasicBlock;
 use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::data_layout::DataLayout;
-use inkwell::module::Module;
+use inkwell::module::{Linkage, Module};
 use inkwell::targets::{TargetMachine, TargetTriple};
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{
@@ -255,6 +255,22 @@ impl<'ctx> CodeGenContext<'ctx> {
     /// returns an `int`, the 64-bit CLU value is truncated to C `int` (`i32`) as the process exit
     /// status, matching standard narrowing conversion for values outside the 32-bit signed range.
     /// When it returns nothing, `main` returns `0`.
+    /// libcluck's `CLU_RT_init`, which starts the garbage collector. `main` calls it before
+    /// `start_up`, so that nothing is allocated before the collector is ready.
+    fn runtime_init_function(&self) -> Result<FunctionValue<'ctx>, error::CodeGenError> {
+        const SYMBOL: &str = "CLU_RT_init";
+        let fn_type = self.context.void_type().fn_type(&[], false);
+        match self.module.get_function(SYMBOL) {
+            Some(function) if function.get_type() == fn_type => Ok(function),
+            Some(_) => Err(error::CodeGenError::BuildFailed(format!(
+                "{SYMBOL} is already declared with a different type"
+            ))),
+            None => Ok(self
+                .module
+                .add_function(SYMBOL, fn_type, Some(Linkage::External))),
+        }
+    }
+
     pub fn emit_main_shim(
         &self,
         start_up: &sem_tree::Procedure,
@@ -281,9 +297,11 @@ impl<'ctx> CodeGenContext<'ctx> {
         let i32_type = self.context.i32_type();
         let fn_type = i32_type.fn_type(&[], false);
 
+        let runtime_init = self.runtime_init_function()?;
         let main_function = self.module.add_function("main", fn_type, None);
         let entry_block = self.context.append_basic_block(main_function, "entry");
         self.builder.position_at_end(entry_block);
+        self.builder.build_call(runtime_init, &[], "")?;
         let call_result = self
             .builder
             .build_call(start_up_function, &[], "call_start_up")?;

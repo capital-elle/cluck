@@ -1,6 +1,8 @@
 //! Verify `emit_main_shim` produces valid LLVM IR for `start_up` entry points and rejects
 //! signatures that cannot be called or returned from C's `main`.
 
+use std::cell::Cell;
+
 use inkwell::context::Context;
 use inkwell::OptimizationLevel;
 
@@ -28,6 +30,40 @@ fn compile_with_shim<'ctx>(
     Ok(module)
 }
 
+thread_local! {
+    // Thread local because the tests run in parallel and JIT code runs on the calling thread.
+    static INIT_CALLS: Cell<u32> = const { Cell::new(0) };
+}
+
+extern "C" fn mock_runtime_init() {
+    INIT_CALLS.set(INIT_CALLS.get() + 1);
+}
+
+/// Run the module's `main` in a JIT, with a mock `CLU_RT_init`, and return its exit code. Also
+/// checks that `main` started the runtime exactly once.
+fn run_main(codegen_ctx: &CodeGenContext) -> i32 {
+    let engine = codegen_ctx
+        .module
+        .create_jit_execution_engine(OptimizationLevel::None)
+        .expect("JIT should start");
+    let init = codegen_ctx
+        .module
+        .get_function("CLU_RT_init")
+        .expect("main should declare CLU_RT_init");
+    engine.add_global_mapping(&init, mock_runtime_init as *const () as usize);
+    INIT_CALLS.set(0);
+    // SAFETY: `main` takes no arguments and returns C `int` (`i32`), and `CLU_RT_init` is mapped
+    // to a function with its C type.
+    let exit_code = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn() -> i32>("main")
+            .expect("main should exist")
+            .call()
+    };
+    assert_eq!(INIT_CALLS.get(), 1, "main should call CLU_RT_init once");
+    exit_code
+}
+
 #[test]
 fn start_up_returning_int_emits_verified_i32_main() {
     let src = "start_up = proc () returns (int)\n  return (42)\nend start_up\n";
@@ -41,6 +77,14 @@ fn start_up_returning_int_emits_verified_i32_main() {
     let ir = snapshot_ctx.get_ir();
     assert!(ir.contains("define i32 @main()"), "{ir}");
     assert!(ir.contains("trunc i64"), "{ir}");
+    // The collector has to be running before start_up allocates anything.
+    let init = ir
+        .find("call void @CLU_RT_init()")
+        .expect("main should call CLU_RT_init");
+    let start_up = ir
+        .find("call i64 @start_up()")
+        .expect("main should call start_up");
+    assert!(init < start_up, "{ir}");
     assert!(ir.contains("ret i32"), "{ir}");
 
     let jit_ctx = CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target());
@@ -49,17 +93,7 @@ fn start_up_returning_int_emits_verified_i32_main() {
         .module
         .verify()
         .expect("JIT module with main shim should verify");
-    let engine = jit_ctx
-        .module
-        .create_jit_execution_engine(OptimizationLevel::None)
-        .expect("JIT should start");
-    // SAFETY: `main` takes no arguments and returns C `int` (`i32`).
-    let exit_code = unsafe {
-        engine
-            .get_function::<unsafe extern "C" fn() -> i32>("main")
-            .expect("main should exist")
-            .call()
-    };
+    let exit_code = run_main(&jit_ctx);
     assert_eq!(exit_code, 42);
 }
 
@@ -86,17 +120,7 @@ fn start_up_truncates_int_results_outside_i32_range() {
             .module
             .verify()
             .expect("module with main shim should verify");
-        let engine = codegen_ctx
-            .module
-            .create_jit_execution_engine(OptimizationLevel::None)
-            .expect("JIT should start");
-        // SAFETY: `main` takes no arguments and returns C `int` (`i32`).
-        let actual = unsafe {
-            engine
-                .get_function::<unsafe extern "C" fn() -> i32>("main")
-                .expect("main should exist")
-                .call()
-        };
+        let actual = run_main(&codegen_ctx);
         assert_eq!(actual, expected, "expr = {expr}");
     }
 }
@@ -121,17 +145,7 @@ fn start_up_without_results_emits_verified_i32_main_returning_zero() {
         .module
         .verify()
         .expect("JIT module with zero-exit main shim should verify");
-    let engine = jit_ctx
-        .module
-        .create_jit_execution_engine(OptimizationLevel::None)
-        .expect("JIT should start");
-    // SAFETY: `main` takes no arguments and returns C `int` (`i32`).
-    let exit_code = unsafe {
-        engine
-            .get_function::<unsafe extern "C" fn() -> i32>("main")
-            .expect("main should exist")
-            .call()
-    };
+    let exit_code = run_main(&jit_ctx);
     assert_eq!(exit_code, 0);
 }
 

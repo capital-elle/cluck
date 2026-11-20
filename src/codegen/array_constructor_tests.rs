@@ -4,7 +4,6 @@
 //! code in a JIT with a mock runtime, which records every call the compiled program makes.
 
 use std::cell::RefCell;
-use std::ffi::{c_char, CStr};
 
 use inkwell::context::Context;
 use inkwell::OptimizationLevel;
@@ -12,7 +11,7 @@ use inkwell::OptimizationLevel;
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::semantic::sem_tree;
-use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+use crate::testing::utils::{analyze_str, snapshot_codegen_context, string_bytes};
 
 /// One call that a compiled program made into the mock runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -380,10 +379,9 @@ fn string_elements_are_passed_as_pointers() {
             else {
                 panic!("unexpected runtime calls: {calls:?}");
             };
-            // SAFETY: the program passed the address of a NUL-terminated global string, which
-            // stays alive as long as the JIT does.
-            let string = unsafe { CStr::from_ptr(element as usize as *const c_char) };
-            assert_eq!(string.to_str(), Ok("hello"));
+            // SAFETY: the program passed the address of a global string, which stays alive as
+            // long as the JIT does.
+            assert_eq!(unsafe { string_bytes(element) }, b"hello");
         },
     );
 }
@@ -398,10 +396,9 @@ fn string_escapes_above_127_are_one_byte_each() {
             let [Create { .. }, Addh { array: 1, element }] = *calls else {
                 panic!("unexpected runtime calls: {calls:?}");
             };
-            // SAFETY: the program passed the address of a NUL-terminated global string, which
-            // stays alive as long as the JIT does.
-            let string = unsafe { CStr::from_ptr(element as usize as *const c_char) };
-            assert_eq!(string.to_bytes(), [0xC3, 0xA9, 0x80, 0xFF]);
+            // SAFETY: the program passed the address of a global string, which stays alive as
+            // long as the JIT does.
+            assert_eq!(unsafe { string_bytes(element) }, [0xC3, 0xA9, 0x80, 0xFF]);
         },
     );
 }
@@ -410,22 +407,17 @@ fn string_escapes_above_127_are_one_byte_each() {
 fn string_literals_keep_embedded_and_trailing_nul_bytes() {
     run_build(
         r#"build = proc() returns (array[string])
-               return (array[string]$["", "a\000\377"])
+               return (array[string]$["", "a\000\377\000"])
            end build"#,
         |_, calls| {
             let [Create { .. }, Addh { element: empty, .. }, Addh { element: nul, .. }] = *calls
             else {
                 panic!("unexpected runtime calls: {calls:?}");
             };
-            // SAFETY: each address is a global byte array as long as its literal plus a NUL
-            // terminator, and the globals stay alive as long as the JIT does.
-            let (empty, nul) = unsafe {
-                (
-                    std::slice::from_raw_parts(empty as usize as *const u8, 1),
-                    std::slice::from_raw_parts(nul as usize as *const u8, 4),
-                )
-            };
-            assert_eq!(empty, [0]);
+            // SAFETY: each address is a global string, and the globals stay alive as long as the
+            // JIT does.
+            let (empty, nul) = unsafe { (string_bytes(empty), string_bytes(nul)) };
+            assert_eq!(empty, b"");
             assert_eq!(nul, [b'a', 0, 0xFF, 0]);
         },
     );

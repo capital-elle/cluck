@@ -140,3 +140,15 @@ pub fn snapshot_codegen_context<'ctx>(
         &layout,
     )
 }
+
+/// Read the bytes of a string in libcluck's layout: an `i64` size, then that many bytes.
+///
+/// # Safety
+///
+/// `address` must point to a live string in that layout, such as a literal in a JIT that is still
+/// running.
+pub unsafe fn string_bytes<'a>(address: u64) -> &'a [u8] {
+    let header = address as usize as *const i64;
+    let size = usize::try_from(header.read()).expect("string size should not be negative");
+    std::slice::from_raw_parts(header.add(1).cast::<u8>(), size)
+}

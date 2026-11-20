@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/real_unparse_given_an_int.clu
+---
+src: |
+  % There is no implicit conversion from int to real.
+  start_up = proc() returns (int)
+      s: string := real$unparse(1)
+      return (0)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Real",
+  )
