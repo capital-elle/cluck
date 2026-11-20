@@ -1,0 +1,476 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/int_operations.clu
+---
+src: |
+  % Each int operation (Appendix II, section 3) in a proc of its own, so tests can call it.
+  % The comparisons return 1 or 0, since a CLU bool can't be returned to the test directly.
+  int_add = proc(a, b: int) returns (int)
+      return (int$add(a, b))
+  end int_add
+
+  int_sub = proc(a, b: int) returns (int)
+      return (int$sub(a, b))
+  end int_sub
+
+  int_mul = proc(a, b: int) returns (int)
+      return (int$mul(a, b))
+  end int_mul
+
+  int_minus = proc(a: int) returns (int)
+      return (int$minus(a))
+  end int_minus
+
+  int_copy = proc(a: int) returns (int)
+      return (int$copy(a))
+  end int_copy
+
+  int_lt = proc(a, b: int) returns (int)
+      if int$lt(a, b) then return (1) end
+      return (0)
+  end int_lt
+
+  int_le = proc(a, b: int) returns (int)
+      if int$le(a, b) then return (1) end
+      return (0)
+  end int_le
+
+  int_ge = proc(a, b: int) returns (int)
+      if int$ge(a, b) then return (1) end
+      return (0)
+  end int_ge
+
+  int_gt = proc(a, b: int) returns (int)
+      if int$gt(a, b) then return (1) end
+      return (0)
+  end int_gt
+
+  int_equal = proc(a, b: int) returns (int)
+      if int$equal(a, b) then return (1) end
+      return (0)
+  end int_equal
+
+  int_similar = proc(a, b: int) returns (int)
+      if int$similar(a, b) then return (1) end
+      return (0)
+  end int_similar
+
+  % The result is discarded, but an overflow must still abort.
+  add_discarded = proc(a, b: int) returns (int)
+      int$add(a, b)
+      return (0)
+  end add_discarded
+
+  % Operations nested in each other, in a loop condition and in a cand.
+  sum_of_abs_below = proc(n, limit: int) returns (int)
+      total: int := 0
+      i: int := int$minus(n)
+      while int$le(i, n) do
+          if int$gt(int$mul(i, i), 0) cand int$lt(total, limit) then
+              if int$lt(i, 0) then
+                  total := int$add(total, int$minus(i))
+              else
+                  total := int$add(total, i)
+              end
+          end
+          i := int$add(i, 1)
+      end
+      return (total)
+  end sum_of_abs_below
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i64 @int_add(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %a3, i64 %b4)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %entry
+    ret i64 %add.result
+  }
+
+  define i64 @int_sub(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %sub = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %a3, i64 %b4)
+    %sub.result = extractvalue { i64, i1 } %sub, 0
+    %sub.overflowed = extractvalue { i64, i1 } %sub, 1
+    br i1 %sub.overflowed, label %sub.overflow, label %sub.overflow.ok
+
+  sub.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  sub.overflow.ok:                                  ; preds = %entry
+    ret i64 %sub.result
+  }
+
+  define i64 @int_mul(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %a3, i64 %b4)
+    %mul.result = extractvalue { i64, i1 } %mul, 0
+    %mul.overflowed = extractvalue { i64, i1 } %mul, 1
+    br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %entry
+    ret i64 %mul.result
+  }
+
+  define i64 @int_minus(i64 %a) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %a2 = load i64, ptr %a1, align 8
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %a2)
+    %minus.result = extractvalue { i64, i1 } %minus, 0
+    %minus.overflowed = extractvalue { i64, i1 } %minus, 1
+    br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
+
+  minus.overflow:                                   ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok:                                ; preds = %entry
+    ret i64 %minus.result
+  }
+
+  define i64 @int_copy(i64 %a) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %a2 = load i64, ptr %a1, align 8
+    ret i64 %a2
+  }
+
+  define i64 @int_lt(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %lt = icmp slt i64 %a3, %b4
+    %ifcond = icmp ne i1 %lt, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    ret i64 0
+  }
+
+  define i64 @int_le(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %le = icmp sle i64 %a3, %b4
+    %ifcond = icmp ne i1 %le, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    ret i64 0
+  }
+
+  define i64 @int_ge(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %ge = icmp sge i64 %a3, %b4
+    %ifcond = icmp ne i1 %ge, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    ret i64 0
+  }
+
+  define i64 @int_gt(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %gt = icmp sgt i64 %a3, %b4
+    %ifcond = icmp ne i1 %gt, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    ret i64 0
+  }
+
+  define i64 @int_equal(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %equal = icmp eq i64 %a3, %b4
+    %ifcond = icmp ne i1 %equal, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    ret i64 0
+  }
+
+  define i64 @int_similar(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %equal = icmp eq i64 %a3, %b4
+    %ifcond = icmp ne i1 %equal, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i64 1
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    ret i64 0
+  }
+
+  define i64 @add_discarded(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %a3, i64 %b4)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %entry
+    ret i64 0
+  }
+
+  define i64 @sum_of_abs_below(i64 %n, i64 %limit) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %limit2 = alloca i64, align 8
+    store i64 %limit, ptr %limit2, align 8
+    %total = alloca i64, align 8
+    store i64 0, ptr %total, align 8
+    %i = alloca i64, align 8
+    %n3 = load i64, ptr %n1, align 8
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %n3)
+    %minus.result = extractvalue { i64, i1 } %minus, 0
+    %minus.overflowed = extractvalue { i64, i1 } %minus, 1
+    br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
+
+  minus.overflow:                                   ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok:                                ; preds = %entry
+    store i64 %minus.result, ptr %i, align 8
+    br label %whilecond
+
+  whilecond:                                        ; preds = %add.overflow.ok36, %minus.overflow.ok
+    %i4 = load i64, ptr %i, align 8
+    %n5 = load i64, ptr %n1, align 8
+    %le = icmp sle i64 %i4, %n5
+    %whilecond6 = icmp ne i1 %le, false
+    br i1 %whilecond6, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    %i7 = load i64, ptr %i, align 8
+    %i8 = load i64, ptr %i, align 8
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %i7, i64 %i8)
+    %mul.result = extractvalue { i64, i1 } %mul, 0
+    %mul.overflowed = extractvalue { i64, i1 } %mul, 1
+    br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %whilebody
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %whilebody
+    %gt = icmp sgt i64 %mul.result, 0
+    br i1 %gt, label %true, label %false
+
+  true:                                             ; preds = %mul.overflow.ok
+    %total9 = load i64, ptr %total, align 8
+    %limit10 = load i64, ptr %limit2, align 8
+    %lt = icmp slt i64 %total9, %limit10
+    br label %merge
+
+  false:                                            ; preds = %mul.overflow.ok
+    br label %merge
+
+  merge:                                            ; preds = %false, %true
+    %and_res = phi i1 [ %lt, %true ], [ false, %false ]
+    %ifcond = icmp ne i1 %and_res, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %merge
+    %i11 = load i64, ptr %i, align 8
+    %lt12 = icmp slt i64 %i11, 0
+    %ifcond13 = icmp ne i1 %lt12, false
+    br i1 %ifcond13, label %then14, label %else15
+
+  else:                                             ; preds = %merge
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else, %ifcont16
+    %i31 = load i64, ptr %i, align 8
+    %add32 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i31, i64 1)
+    %add.result33 = extractvalue { i64, i1 } %add32, 0
+    %add.overflowed34 = extractvalue { i64, i1 } %add32, 1
+    br i1 %add.overflowed34, label %add.overflow35, label %add.overflow.ok36
+
+  then14:                                           ; preds = %then
+    %total17 = load i64, ptr %total, align 8
+    %i18 = load i64, ptr %i, align 8
+    %minus19 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %i18)
+    %minus.result20 = extractvalue { i64, i1 } %minus19, 0
+    %minus.overflowed21 = extractvalue { i64, i1 } %minus19, 1
+    br i1 %minus.overflowed21, label %minus.overflow22, label %minus.overflow.ok23
+
+  else15:                                           ; preds = %then
+    %total24 = load i64, ptr %total, align 8
+    %i25 = load i64, ptr %i, align 8
+    %add26 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %total24, i64 %i25)
+    %add.result27 = extractvalue { i64, i1 } %add26, 0
+    %add.overflowed28 = extractvalue { i64, i1 } %add26, 1
+    br i1 %add.overflowed28, label %add.overflow29, label %add.overflow.ok30
+
+  ifcont16:                                         ; preds = %add.overflow.ok30, %add.overflow.ok
+    br label %ifcont
+
+  minus.overflow22:                                 ; preds = %then14
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok23:                              ; preds = %then14
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %total17, i64 %minus.result20)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %minus.overflow.ok23
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %minus.overflow.ok23
+    store i64 %add.result, ptr %total, align 8
+    br label %ifcont16
+
+  add.overflow29:                                   ; preds = %else15
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok30:                                ; preds = %else15
+    store i64 %add.result27, ptr %total, align 8
+    br label %ifcont16
+
+  add.overflow35:                                   ; preds = %ifcont
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok36:                                ; preds = %ifcont
+    store i64 %add.result33, ptr %i, align 8
+    br label %whilecond
+
+  whileexit:                                        ; preds = %whilecond
+    %total37 = load i64, ptr %total, align 8
+    ret i64 %total37
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

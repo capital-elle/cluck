@@ -23,6 +23,7 @@ mod builtin;
 mod error;
 pub use error::CodeGenError;
 mod expression;
+mod int_ops;
 mod module;
 mod routine;
 mod statement;
@@ -328,6 +329,9 @@ mod main_shim_tests;
 
 #[cfg(test)]
 mod multiple_returns_tests;
+
+#[cfg(all(test, unix))]
+mod int_ops_tests;
 
 #[cfg(test)]
 mod power_tests;

@@ -370,14 +370,14 @@ fn codegen_real_power<'ctx>(
 }
 
 /// The `llvm.trap` intrinsic, which aborts the program.
-fn trap_function<'ctx>(
+pub(super) fn trap_function<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<inkwell::values::FunctionValue<'ctx>, CodeGenError> {
     intrinsic_function(context, "llvm.trap", &[])
 }
 
 /// Declare (or find) an LLVM intrinsic in the module.
-fn intrinsic_function<'ctx>(
+pub(super) fn intrinsic_function<'ctx>(
     context: &CodeGenContext<'ctx>,
     name: &str,
     overload_types: &[inkwell::types::BasicTypeEnum<'ctx>],

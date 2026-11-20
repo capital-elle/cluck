@@ -1,0 +1,74 @@
+% Each int operation (Appendix II, section 3) in a proc of its own, so tests can call it.
+% The comparisons return 1 or 0, since a CLU bool can't be returned to the test directly.
+int_add = proc(a, b: int) returns (int)
+    return (int$add(a, b))
+end int_add
+
+int_sub = proc(a, b: int) returns (int)
+    return (int$sub(a, b))
+end int_sub
+
+int_mul = proc(a, b: int) returns (int)
+    return (int$mul(a, b))
+end int_mul
+
+int_minus = proc(a: int) returns (int)
+    return (int$minus(a))
+end int_minus
+
+int_copy = proc(a: int) returns (int)
+    return (int$copy(a))
+end int_copy
+
+int_lt = proc(a, b: int) returns (int)
+    if int$lt(a, b) then return (1) end
+    return (0)
+end int_lt
+
+int_le = proc(a, b: int) returns (int)
+    if int$le(a, b) then return (1) end
+    return (0)
+end int_le
+
+int_ge = proc(a, b: int) returns (int)
+    if int$ge(a, b) then return (1) end
+    return (0)
+end int_ge
+
+int_gt = proc(a, b: int) returns (int)
+    if int$gt(a, b) then return (1) end
+    return (0)
+end int_gt
+
+int_equal = proc(a, b: int) returns (int)
+    if int$equal(a, b) then return (1) end
+    return (0)
+end int_equal
+
+int_similar = proc(a, b: int) returns (int)
+    if int$similar(a, b) then return (1) end
+    return (0)
+end int_similar
+
+% The result is discarded, but an overflow must still abort.
+add_discarded = proc(a, b: int) returns (int)
+    int$add(a, b)
+    return (0)
+end add_discarded
+
+% Operations nested in each other, in a loop condition and in a cand.
+sum_of_abs_below = proc(n, limit: int) returns (int)
+    total: int := 0
+    i: int := int$minus(n)
+    while int$le(i, n) do
+        if int$gt(int$mul(i, i), 0) cand int$lt(total, limit) then
+            if int$lt(i, 0) then
+                total := int$add(total, int$minus(i))
+            else
+                total := int$add(total, i)
+            end
+        end
+        i := int$add(i, 1)
+    end
+    return (total)
+end sum_of_abs_below
