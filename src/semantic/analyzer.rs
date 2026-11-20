@@ -553,16 +553,18 @@ impl<'lib> Analyzer<'lib> {
         name: &str,
         parameters: &[ast::Constant],
     ) -> Result<ResolvedOp, SemanticError> {
-        if !parameters.is_empty() {
-            return Err(SemanticError::Unsupported(
-                "parameters on a type operation".to_owned(),
-            ));
-        }
         let owner = self.process_typespec(typ)?;
-        builtins::lookup(&owner, name).ok_or_else(|| SemanticError::UnknownOperation {
+        let op = builtins::lookup(&owner, name).ok_or_else(|| SemanticError::UnknownOperation {
             typ: format!("{owner:?}"),
             name: name.to_owned(),
-        })
+        })?;
+        if !parameters.is_empty() {
+            return Err(SemanticError::OperationTakesNoParameters {
+                typ: format!("{owner:?}"),
+                name: name.to_owned(),
+            });
+        }
+        Ok(op)
     }
 
     /// Process an expression that must have the given type.

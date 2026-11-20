@@ -28,6 +28,10 @@ pub enum SemanticError {
         typ: String,
         name: String,
     },
+    OperationTakesNoParameters {
+        typ: String,
+        name: String,
+    },
     /// A call passes a different number of arguments than the routine takes.
     ArgumentCountMismatch {
         name: String,
@@ -63,6 +67,9 @@ impl fmt::Display for SemanticError {
             ),
             SemanticError::UnknownOperation { typ, name } => {
                 write!(f, "type {typ} has no operation '{name}'")
+            }
+            SemanticError::OperationTakesNoParameters { typ, name } => {
+                write!(f, "operation '{typ}${name}' takes no parameters")
             }
             SemanticError::ArgumentCountMismatch {
                 name,
