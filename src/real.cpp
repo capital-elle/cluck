@@ -1,6 +1,8 @@
 #include "real.h"
 #include "string_internal.h"
 
+#include <gc.h>
+
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -224,10 +226,10 @@ extern "C" double CLU_RT_real_parse(const void *handle)
     if (c_locale == locale_t{}) {
         real_failure("parse: no C locale");
     }
-    // strtod_l needs a terminated copy. It is freed before returning, so it
-    // doesn't need the collector.
+    // strtod_l needs a terminated copy. Its bytes hold no pointers, so it is
+    // pointer-free to the collector.
     const size_t length = size - start;
-    auto *text = static_cast<char *>(std::malloc(length + 1));
+    auto *text = static_cast<char *>(GC_MALLOC_ATOMIC(length + 1));
     if (text == nullptr) {
         real_failure("parse: allocation failed");
     }
@@ -235,9 +237,7 @@ extern "C" double CLU_RT_real_parse(const void *handle)
     text[length] = '\0';
     char *end = nullptr;
     const double magnitude = strtod_l(text, &end, c_locale);
-    const bool converted = end == text + length;
-    std::free(text);
-    if (!converted) {
+    if (end != text + length) {
         real_failure("parse: conversion failed");
     }
     return negative ? -magnitude : magnitude;
