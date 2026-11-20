@@ -1,0 +1,7 @@
+f = proc(a: int) returns (int)
+    return (a)
+end f
+
+start_up = proc() returns (int)
+    return (f(true, "extra"))
+end start_up

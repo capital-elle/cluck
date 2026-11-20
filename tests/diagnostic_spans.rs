@@ -202,3 +202,27 @@ fn type_operation_statement_argument_type_errors_point_at_the_argument() {
 
     insta::assert_snapshot!(error, @"type mismatch: expected Int, got String at line 2, columns 23-28");
 }
+
+#[test]
+fn proc_expression_argument_count_errors_point_at_the_call() {
+    let error =
+        semantic_error("src/semantic/test_inputs/bad/proc_expression_too_many_arguments.clu");
+
+    insta::assert_snapshot!(error, @"'f' takes 1 arguments, but was given 2 at line 6, columns 13-29");
+}
+
+#[test]
+fn proc_expression_argument_type_errors_point_at_the_argument() {
+    let error =
+        semantic_error("src/semantic/test_inputs/bad/proc_expression_wrong_argument_type.clu");
+
+    insta::assert_snapshot!(error, @"type mismatch: expected Int, got Bool at line 6, columns 26-31");
+}
+
+#[test]
+fn proc_statement_argument_type_errors_point_at_the_argument() {
+    let error =
+        semantic_error("src/semantic/test_inputs/bad/proc_statement_wrong_argument_type.clu");
+
+    insta::assert_snapshot!(error, @"type mismatch: expected Array(Int), got Array(Bool) at line 6, columns 12-30");
+}

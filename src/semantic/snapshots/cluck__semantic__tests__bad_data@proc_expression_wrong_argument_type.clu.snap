@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proc_expression_wrong_argument_type.clu
+---
+src: |
+  choose = proc(ready: bool, value: int) returns (int)
+      return (value)
+  end choose
+
+  start_up = proc() returns (int)
+      return (choose(true, false))
+  end start_up
+err: |-
+  TypeMismatch(
+      "Bool",
+      "Int",
+  )

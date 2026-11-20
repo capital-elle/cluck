@@ -1,0 +1,7 @@
+accept = proc(values: array[int])
+    return
+end accept
+
+start_up = proc()
+    accept(array[bool]$[true])
+end start_up

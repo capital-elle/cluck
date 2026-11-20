@@ -2,6 +2,7 @@
 //! The analyzer also collects external procedure prototypes and applies desugaring.
 
 use std::collections::{BTreeSet, HashMap};
+use std::fmt;
 
 use crate::parser::ast;
 
@@ -95,7 +96,9 @@ impl<'lib> Analyzer<'lib> {
 
     /// Analyze a parsed module, performing type checking and producing a semantic tree.
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
-        let module = self.process_module(ast)?;
+        let module = self.process_module(ast);
+        self.invocations.clear();
+        let module = module?;
         let mut desugar = desugar::Desugar::new();
         Ok(desugar.desugar_module(module))
     }
@@ -358,26 +361,8 @@ impl<'lib> Analyzer<'lib> {
                 Ok(Statement::BuiltinCall { op, args })
             }
             ast::Statement::Invocation { target, args } => {
-                let mut new_args = vec![];
-                for a in args {
-                    new_args.push(self.process_expression(a)?);
-                }
-                // For now we only allow invocation of an identifier
-                // TODO: Add support for other invocations
-                if let ast::Primary::Identifier(name) = target {
-                    self.lib
-                        .get_proc(name)
-                        .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
-                    self.invocations.insert(name.clone());
-                    Ok(super::sem_tree::Statement::Invocation {
-                        target: super::sem_tree::Primary::Identifier(name.clone()),
-                        args: new_args,
-                    })
-                } else {
-                    Err(SemanticError::Unsupported(
-                        "invocation of a non-identifier target".to_owned(),
-                    ))
-                }
+                let (target, args) = self.process_proc_call(target, args)?;
+                Ok(Statement::Invocation { target, args })
             }
         }
     }
@@ -450,23 +435,11 @@ impl<'lib> Analyzer<'lib> {
                             super::sem_tree::Primary::BuiltinCall { op, args },
                         ));
                     }
-                    let mut new_args = vec![];
-                    for a in args {
-                        new_args.push(self.process_expression(a)?);
-                    }
-                    // For now we only allow invocation of an identifier
-                    // TODO: Add support for other invocations
-                    if let ast::Primary::Identifier(name) = &**target {
-                        self.invocations.insert(name.clone());
-                        Expression::Primary(super::sem_tree::Primary::Invocation {
-                            target: Box::new(super::sem_tree::Primary::Identifier(name.clone())),
-                            args: new_args,
-                        })
-                    } else {
-                        return Err(SemanticError::Unsupported(
-                            "invocation of a non-identifier target".to_owned(),
-                        ));
-                    }
+                    let (target, args) = self.process_proc_call(target, args)?;
+                    Expression::Primary(super::sem_tree::Primary::Invocation {
+                        target: Box::new(target),
+                        args,
+                    })
                 }
                 ast::Primary::ArrayConstructor {
                     typ,
@@ -521,8 +494,30 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
-    /// Resolve `typ$name` and check the arguments of a call to it. The argument count is checked
-    /// before any argument is analyzed.
+    fn process_proc_call(
+        &mut self,
+        target: &ast::Primary,
+        args: &[ast::SpannedExpression],
+    ) -> Result<(super::sem_tree::Primary, Vec<TypedExpression>), SemanticError> {
+        let ast::Primary::Identifier(name) = target else {
+            return Err(SemanticError::Unsupported(
+                "invocation of a non-identifier target".to_owned(),
+            ));
+        };
+        let Abstraction::Proc { args: formals, .. } = self
+            .lib
+            .get_proc(name)
+            .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
+        let formals = formals
+            .iter()
+            .map(|formal| self.process_typespec(formal))
+            .collect::<Result<Vec<_>, _>>()?;
+        let args = self.process_call_arguments(name, args, &formals)?;
+        self.invocations.insert(name.clone());
+        Ok((super::sem_tree::Primary::Identifier(name.clone()), args))
+    }
+
+    /// Resolve `typ$name` and check the arguments of a call to it.
     fn process_builtin_call(
         &mut self,
         typ: &ast::TypeSpec,
@@ -531,19 +526,29 @@ impl<'lib> Analyzer<'lib> {
         args: &[ast::SpannedExpression],
     ) -> Result<(ResolvedOp, Vec<TypedExpression>), SemanticError> {
         let op = self.resolve_type_operation(typ, name, parameters)?;
-        if args.len() != op.args().len() {
+        let args = self.process_call_arguments(format_args!("{:?}", op.op()), args, op.args())?;
+        Ok((op, args))
+    }
+
+    // Report the count mismatch before analyzing any argument, so it takes precedence over
+    // errors in arguments that cannot be matched to the signature.
+    fn process_call_arguments(
+        &mut self,
+        name: impl fmt::Display,
+        args: &[ast::SpannedExpression],
+        formals: &[TypeSpec],
+    ) -> Result<Vec<TypedExpression>, SemanticError> {
+        if args.len() != formals.len() {
             return Err(SemanticError::ArgumentCountMismatch {
-                name: format!("{:?}", op.op()),
-                expected: op.args().len(),
+                name: name.to_string(),
+                expected: formals.len(),
                 got: args.len(),
             });
         }
-        let args = args
-            .iter()
-            .zip(op.args())
+        args.iter()
+            .zip(formals)
             .map(|(arg, want)| self.process_expression_of_type(arg, want))
-            .collect::<Result<_, _>>()?;
-        Ok((op, args))
+            .collect()
     }
 
     /// Find the built-in operation that `typ$name` names.
@@ -725,6 +730,44 @@ mod tests {
             analyzer.analyze(&valid).unwrap();
             assert_eq!(analyzer.scope_list.len(), 1);
         }
+    }
+
+    #[test]
+    fn external_prototypes_are_scoped_to_each_analysis() {
+        let externals = parse_str(
+            "value = proc() returns (int) return (1) end value
+             accept = proc(i: int, b: bool) end accept",
+        );
+        let invalid = parse_str("start_up = proc() accept(value(), 2) end start_up");
+        let with_call = parse_str("start_up = proc() accept(value(), true) end start_up");
+        let valid = parse_str("start_up = proc() end start_up");
+        let mut lib = Library::new();
+        lib.process_module("external", &externals).unwrap();
+        lib.process_module("test", &invalid).unwrap();
+
+        let mut analyzer = Analyzer::new("test", &lib);
+        assert_eq!(
+            analyzer.analyze(&invalid).unwrap_err(),
+            SemanticError::TypeMismatch("Int".to_owned(), "Bool".to_owned())
+        );
+        assert!(analyzer
+            .analyze(&valid)
+            .unwrap()
+            .external_prototypes
+            .is_empty());
+
+        let analyzed = analyzer.analyze(&with_call).unwrap();
+        let names: Vec<_> = analyzed
+            .external_prototypes
+            .iter()
+            .map(|prototype| prototype.name.as_str())
+            .collect();
+        assert_eq!(names, ["accept", "value"]);
+        assert!(analyzer
+            .analyze(&valid)
+            .unwrap()
+            .external_prototypes
+            .is_empty());
     }
 
     #[test]

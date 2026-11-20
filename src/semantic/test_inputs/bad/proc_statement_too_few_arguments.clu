@@ -1,0 +1,7 @@
+accept = proc(a, b: int)
+    return
+end accept
+
+start_up = proc()
+    accept(1)
+end start_up

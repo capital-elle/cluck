@@ -1,0 +1,15 @@
+note = proc(ready: bool, value: int)
+    return
+end note
+
+pick = proc(ready: bool, a, b: int) returns (int)
+    if ready then
+        return (a)
+    end
+    return (b)
+end pick
+
+start_up = proc() returns (int)
+    note(true, 3)
+    return (pick(false, 10, 3))
+end start_up
