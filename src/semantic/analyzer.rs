@@ -2,6 +2,7 @@
 //! The analyzer also collects external procedure prototypes and applies desugaring.
 
 use std::collections::{BTreeSet, HashMap};
+use std::fmt;
 
 use crate::parser::ast;
 
@@ -507,7 +508,11 @@ impl<'lib> Analyzer<'lib> {
             .lib
             .get_proc(name)
             .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
-        let args = self.process_call_arguments(name, args, formals.iter().map(TypeSpec::from))?;
+        let formals = formals
+            .iter()
+            .map(|formal| self.process_typespec(formal))
+            .collect::<Result<Vec<_>, _>>()?;
+        let args = self.process_call_arguments(name, args, &formals)?;
         self.invocations.insert(name.clone());
         Ok((super::sem_tree::Primary::Identifier(name.clone()), args))
     }
@@ -521,30 +526,28 @@ impl<'lib> Analyzer<'lib> {
         args: &[ast::SpannedExpression],
     ) -> Result<(ResolvedOp, Vec<TypedExpression>), SemanticError> {
         let op = self.resolve_type_operation(typ, name, parameters)?;
-        let args = self.process_call_arguments(
-            &format!("{:?}", op.op()),
-            args,
-            op.args().iter().cloned(),
-        )?;
+        let args = self.process_call_arguments(format_args!("{:?}", op.op()), args, op.args())?;
         Ok((op, args))
     }
 
+    // Report the count mismatch before analyzing any argument, so it takes precedence over
+    // errors in arguments that cannot be matched to the signature.
     fn process_call_arguments(
         &mut self,
-        name: &str,
+        name: impl fmt::Display,
         args: &[ast::SpannedExpression],
-        formals: impl ExactSizeIterator<Item = TypeSpec>,
+        formals: &[TypeSpec],
     ) -> Result<Vec<TypedExpression>, SemanticError> {
         if args.len() != formals.len() {
             return Err(SemanticError::ArgumentCountMismatch {
-                name: name.to_owned(),
+                name: name.to_string(),
                 expected: formals.len(),
                 got: args.len(),
             });
         }
         args.iter()
             .zip(formals)
-            .map(|(arg, want)| self.process_expression_of_type(arg, &want))
+            .map(|(arg, want)| self.process_expression_of_type(arg, want))
             .collect()
     }
 
@@ -730,12 +733,13 @@ mod tests {
     }
 
     #[test]
-    fn failed_call_does_not_leave_external_prototypes_for_next_analysis() {
+    fn external_prototypes_are_scoped_to_each_analysis() {
         let externals = parse_str(
             "value = proc() returns (int) return (1) end value
              accept = proc(i: int, b: bool) end accept",
         );
         let invalid = parse_str("start_up = proc() accept(value(), 2) end start_up");
+        let with_call = parse_str("start_up = proc() accept(value(), true) end start_up");
         let valid = parse_str("start_up = proc() end start_up");
         let mut lib = Library::new();
         lib.process_module("external", &externals).unwrap();
@@ -746,6 +750,19 @@ mod tests {
             analyzer.analyze(&invalid).unwrap_err(),
             SemanticError::TypeMismatch("Int".to_owned(), "Bool".to_owned())
         );
+        assert!(analyzer
+            .analyze(&valid)
+            .unwrap()
+            .external_prototypes
+            .is_empty());
+
+        let analyzed = analyzer.analyze(&with_call).unwrap();
+        let names: Vec<_> = analyzed
+            .external_prototypes
+            .iter()
+            .map(|prototype| prototype.name.as_str())
+            .collect();
+        assert_eq!(names, ["accept", "value"]);
         assert!(analyzer
             .analyze(&valid)
             .unwrap()

@@ -1,0 +1,251 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/proc_call_argument_order.clu
+---
+src: |
+  note = proc(ready: bool, value: int)
+      return
+  end note
+
+  pick = proc(ready: bool, a, b: int) returns (int)
+      if ready then
+          return (a)
+      end
+      return (b)
+  end pick
+
+  start_up = proc() returns (int)
+      note(true, 3)
+      return (pick(false, 10, 3))
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "note",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "ready",
+                          ],
+                          typ: Bool,
+                      },
+                      Decl {
+                          names: [
+                              "value",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "pick",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "ready",
+                          ],
+                          typ: Bool,
+                      },
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      Identifier(
+                                          "ready",
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "a",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Invocation {
+                              target: Identifier(
+                                  "note",
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          BoolLiteral(
+                                              true,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              3,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "pick",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Bool,
+                                                      exp: Primary(
+                                                          BoolLiteral(
+                                                              false,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              10,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              3,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "note",
+          Proc {
+              name: "note",
+              args: [
+                  Bool,
+                  Int,
+              ],
+              returns: [],
+              convention: Native,
+          },
+      ),
+      (
+          "pick",
+          Proc {
+              name: "pick",
+              args: [
+                  Bool,
+                  Int,
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "note",
+          "test_module",
+      ),
+      (
+          "pick",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]
