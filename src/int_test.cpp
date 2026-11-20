@@ -1,0 +1,68 @@
+#include "int.h"
+#include "test_strings.h"
+
+#include <gtest/gtest.h>
+
+#include <limits>
+#include <string>
+
+using cluck::test::make;
+using cluck::test::text_of;
+
+namespace
+{
+constexpr int64_t min_int = std::numeric_limits<int64_t>::min();
+constexpr int64_t max_int = std::numeric_limits<int64_t>::max();
+
+int64_t parse(const std::string &text)
+{
+    return CLU_RT_int_parse(make(text));
+}
+} // namespace
+
+TEST(IntRuntimeTest, UnparseWritesAnIntegerLiteral)
+{
+    EXPECT_EQ(text_of(CLU_RT_int_unparse(0)), "0");
+    EXPECT_EQ(text_of(CLU_RT_int_unparse(42)), "42");
+    EXPECT_EQ(text_of(CLU_RT_int_unparse(-7)), "-7");
+    EXPECT_EQ(text_of(CLU_RT_int_unparse(min_int)), "-9223372036854775808");
+    EXPECT_EQ(text_of(CLU_RT_int_unparse(max_int)), "9223372036854775807");
+}
+
+TEST(IntRuntimeTest, ParseAcceptsASignAndLeadingZeros)
+{
+    EXPECT_EQ(parse("0"), 0);
+    EXPECT_EQ(parse("-0"), 0);
+    EXPECT_EQ(parse("+15"), 15);
+    EXPECT_EQ(parse("-15"), -15);
+    EXPECT_EQ(parse("007"), 7);
+    EXPECT_EQ(parse("-9223372036854775808"), min_int);
+    EXPECT_EQ(parse("9223372036854775807"), max_int);
+}
+
+TEST(IntRuntimeTest, ParseUndoesUnparse)
+{
+    for (int64_t value : {min_int, min_int + 1, int64_t{-10}, int64_t{-1}, int64_t{0}, int64_t{1},
+                          int64_t{10}, max_int - 1, max_int}) {
+        EXPECT_EQ(CLU_RT_int_parse(CLU_RT_int_unparse(value)), value);
+    }
+}
+
+#if GTEST_HAS_DEATH_TEST
+TEST(IntRuntimeDeathTest, ParseOfAnythingButAnIntegerLiteralIsBadFormat)
+{
+    for (const std::string &text :
+         {std::string(""), std::string("+"), std::string("-"), std::string("+-1"),
+          std::string(" 1"), std::string("1 "), std::string("1.0"), std::string("1e3"),
+          std::string("0x10"), std::string("1\0", 2), std::string("99999999999999999999x")}) {
+        EXPECT_DEATH(parse(text), "parse: bad_format") << '"' << text << '"';
+    }
+}
+
+TEST(IntRuntimeDeathTest, ParseOutsideTheIntRangeIsOverflow)
+{
+    EXPECT_DEATH(parse("9223372036854775808"), "parse: overflow");
+    EXPECT_DEATH(parse("-9223372036854775809"), "parse: overflow");
+    EXPECT_DEATH(parse("100000000000000000000"), "parse: overflow");
+}
+#endif
