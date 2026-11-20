@@ -53,6 +53,14 @@
 //! allocated element storage satisfies this. Signals are not implemented yet, so a runtime
 //! function can't report one to its caller. These functions must abort the program instead, for
 //! example on an allocation failure or if an array's high bound would overflow an `int64_t`.
+//!
+//! ## Memory
+//!
+//! CLU has no way to free an object, so every string and array that libcluck returns comes from
+//! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init(void)`
+//! before `start_up`, so the collector is running before anything is allocated. The collector
+//! finds pointers on the stack, in registers and in global data. String literals are constants
+//! outside the collected heap, which the collector ignores.
 
 use std::fmt;
 
