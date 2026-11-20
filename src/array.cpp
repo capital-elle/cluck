@@ -29,9 +29,11 @@ namespace
 // so storage is independent of host endianness. Pointer words are never owned.
 //
 // The header is the mutable object's stable identity; only its separate storage
-// moves during geometric growth. Arrays live until process exit (no GC or free
-// operation). Even an empty array must have a representable high bound, low
-// - 1. All size, bound, byte-count and allocation failures abort with a
+// moves during geometric growth. Both come from the garbage collector. The
+// header and eight-byte element storage are scanned for pointers, because an
+// element word may be a string or array; one-byte elements never are, so their
+// storage is pointer-free. Even an empty array must have a representable high
+// bound, low - 1. All size, bound, byte-count and allocation failures abort with a
 // diagnostic; no exception may cross this C boundary.
 extern "C" void *CLU_RT_array_create(int64_t low, int64_t elem_size)
 {
@@ -41,11 +43,11 @@ extern "C" void *CLU_RT_array_create(int64_t low, int64_t elem_size)
     if (low == std::numeric_limits<int64_t>::min()) {
         array_failure("high bound overflow");
     }
-    auto *array = new (std::nothrow) cluck::RuntimeArray{low, 0, 0, elem_size, nullptr};
-    if (array == nullptr) {
+    void *header = GC_MALLOC(sizeof(cluck::RuntimeArray));
+    if (header == nullptr) {
         array_failure("header allocation failed");
     }
-    return array;
+    return new (header) cluck::RuntimeArray{low, 0, 0, elem_size, nullptr};
 }
 
 extern "C" void *CLU_RT_array_addh(void *handle, uint64_t element)
@@ -73,7 +75,9 @@ extern "C" void *CLU_RT_array_addh(void *handle, uint64_t element)
         if (capacity < next_size) {
             capacity = capacity > max_capacity / 2 ? max_capacity : capacity * 2;
         }
-        void *elements = std::realloc(array->elements, capacity * width);
+        void *elements = array->elements == nullptr
+                             ? cluck::new_elements(array->elem_size, capacity)
+                             : GC_REALLOC(array->elements, capacity * width);
         if (elements == nullptr) {
             array_failure("element storage allocation failed");
         }
@@ -88,6 +92,12 @@ extern "C" void *CLU_RT_array_addh(void *handle, uint64_t element)
     }
     ++array->size;
     return handle;
+}
+
+void *cluck::new_elements(int64_t elem_size, size_t capacity)
+{
+    const size_t bytes = capacity * static_cast<size_t>(elem_size);
+    return elem_size == 1 ? GC_MALLOC_ATOMIC(bytes) : GC_MALLOC(bytes);
 }
 
 // Constructors for Arrays.

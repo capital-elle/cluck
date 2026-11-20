@@ -110,6 +110,10 @@ target_include_directories(clu_abi_headers SYSTEM INTERFACE "${CLU_ABI_INCLUDE_D
 
 add_library(cluck
     src/array.cpp
+    src/clu_string.cpp
+    src/int.cpp
+    src/real.cpp
+    src/runtime.cpp
     $<TARGET_OBJECTS:gc>
 )
 # Static-library dependencies are normally separate archives. Include GC's
@@ -122,11 +126,14 @@ target_link_libraries(cluck PUBLIC clu::abi
 set_target_properties(gc PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 enable_testing()
-add_executable(array_tests src/array_test.cpp)
-target_link_libraries(array_tests GTest::gtest_main cluck)
-
 include(GoogleTest)
-gtest_discover_tests(array_tests)
+set(cluck_test_suites array int real string)
+foreach(suite IN LISTS cluck_test_suites)
+  add_executable(${suite}_tests src/${suite}_test.cpp src/test_runtime.cpp)
+  target_include_directories(${suite}_tests PRIVATE $<TARGET_PROPERTY:gc,INTERFACE_INCLUDE_DIRECTORIES>)
+  target_link_libraries(${suite}_tests GTest::gtest_main cluck)
+  gtest_discover_tests(${suite}_tests)
+endforeach()
 
 # Link by archive path rather than target to exercise a non-CMake consumer.
 get_target_property(cluck_type cluck TYPE)
@@ -139,9 +146,9 @@ if(cluck_type STREQUAL "STATIC_LIBRARY")
   add_test(NAME standalone_link COMMAND standalone_link_test)
 endif()
 
-add_test(NAME array_runtime_symbols
+add_test(NAME runtime_symbols
   COMMAND ${CMAKE_COMMAND} "-DNM=${CMAKE_NM}" "-DLIBRARY=$<TARGET_FILE:cluck>"
-          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_array_symbols.cmake)
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_runtime_symbols.cmake)
 
 # Warnings apply to this project's own targets only. The FetchContent
 # dependencies above are not ours to keep clean, and -Werror on them would make
@@ -155,5 +162,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   endif()
 
   target_compile_options(cluck PRIVATE ${cluck_warnings})
-  target_compile_options(array_tests PRIVATE ${cluck_warnings})
+  foreach(suite IN LISTS cluck_test_suites)
+    target_compile_options(${suite}_tests PRIVATE ${cluck_warnings})
+  endforeach()
 endif()

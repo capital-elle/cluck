@@ -15,6 +15,10 @@ struct RuntimeArray
     int64_t elem_size;
     void *elements;
 };
+
+// Element storage for `capacity` elements, from the garbage collector. The
+// caller checks that the byte count can't overflow. Returns nullptr on failure.
+void *new_elements(int64_t elem_size, size_t capacity);
 } // namespace cluck
 
 #endif

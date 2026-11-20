@@ -1,10 +1,12 @@
 #include "array.h"
 #include "array_internal.h"
+#include "test_gc.h"
 
 #include <gtest/gtest.h>
 
 #include <cstring>
 #include <limits>
+#include <utility>
 
 TEST(ArrayTest, array_construct)
 {
@@ -76,6 +78,23 @@ TEST(ArrayRuntimeTest, GrowthPreservesIdentityAndAppendOrder)
                 ASSERT_EQ(word_at(array, i), i);
             }
         }
+    }
+}
+
+TEST(ArrayRuntimeTest, ArraysComeFromTheCollector)
+{
+    using cluck::test::gc_kind;
+    using cluck::test::GcKind;
+    // Eight-byte elements may be strings or arrays, so their storage must be
+    // scanned; one-byte elements can never be pointers.
+    for (auto [width, storage] : {std::pair{int64_t{1}, GcKind::PointerFree},
+                                  std::pair{int64_t{8}, GcKind::Scanned}}) {
+        auto *array = create(1, width);
+        EXPECT_EQ(gc_kind(array), GcKind::Scanned);
+        for (uint64_t i = 0; i < 100; ++i) {
+            CLU_RT_array_addh(array, i);
+        }
+        EXPECT_EQ(gc_kind(array->elements), storage) << "width " << width;
     }
 }
 
