@@ -6,7 +6,8 @@ endif()
 
 foreach(symbol
     CLU_RT_init
-    CLU_RT_array_create CLU_RT_array_addh)
+    CLU_RT_array_create CLU_RT_array_addh
+    CLU_RT_string_s2ac CLU_RT_string_ac2s)
   # Mach-O prefixes C symbols with one underscore; ELF does not.
   if(NOT symbols MATCHES "[ \t]T[ \t]+_?${symbol}(\r?\n|$)")
     message(FATAL_ERROR "Missing unmangled C definition: ${symbol}")
