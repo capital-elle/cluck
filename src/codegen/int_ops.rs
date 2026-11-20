@@ -28,9 +28,129 @@ pub fn emit_int_op<'ctx>(
         IntOp::Gt => compare(context, IntPredicate::SGT, arg(0), arg(1), "gt")?,
         IntOp::Equal => compare(context, IntPredicate::EQ, arg(0), arg(1), "equal")?,
         IntOp::Copy => arg(0),
-        IntOp::Div | IntOp::Mod | IntOp::Power => return Err(CodeGenError::Unimplemented),
+        IntOp::Div => euclidean_div(context, arg(0), arg(1))?,
+        IntOp::Mod => euclidean_mod(context, arg(0), arg(1))?,
+        IntOp::Power => return Err(CodeGenError::Unimplemented),
     };
     Ok(result.as_any_value_enum())
+}
+
+// div and mod are Euclidean: the remainder is in [0, |divisor|) whatever the operands' signs
+// (Appendix II, section 3). LLVM's sdiv and srem truncate toward zero instead, so their results
+// are corrected whenever srem's remainder is negative.
+
+fn euclidean_div<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    dividend: IntValue<'ctx>,
+    divisor: IntValue<'ctx>,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let builder = &context.builder;
+    let int_type = context.context.i64_type();
+    trap_if_zero(context, divisor, "div")?;
+    // int_min div -1 is the one quotient that doesn't fit. LLVM leaves sdiv and srem undefined
+    // for it, so the check must come before them.
+    let is_min = builder.build_int_compare(
+        IntPredicate::EQ,
+        dividend,
+        int_type.const_int(i64::MIN as u64, true),
+        "div.is_min",
+    )?;
+    let is_minus_one = builder.build_int_compare(
+        IntPredicate::EQ,
+        divisor,
+        int_type.const_all_ones(),
+        "div.by_minus_one",
+    )?;
+    let overflows = builder.build_and(is_min, is_minus_one, "div.overflows")?;
+    trap_if(context, overflows, "div.overflow")?;
+
+    let quotient = builder.build_int_signed_div(dividend, divisor, "div.sdiv")?;
+    let remainder = builder.build_int_signed_rem(dividend, divisor, "div.srem")?;
+    // A negative remainder means truncation stopped one step short of the Euclidean quotient,
+    // which is one more step against the divisor's sign: -7 div 2 is -4, and -7 div -2 is 4.
+    let needs_step = is_negative(context, remainder, "div.needs_step")?;
+    let step = builder
+        .build_select(
+            is_negative(context, divisor, "div.divisor_is_negative")?,
+            int_type.const_int(1, false),
+            int_type.const_all_ones(),
+            "div.step",
+        )?
+        .into_int_value();
+    let adjusted = builder.build_int_add(quotient, step, "div.adjusted")?;
+    Ok(builder
+        .build_select(needs_step, adjusted, quotient, "div")?
+        .into_int_value())
+}
+
+/// The remainder always fits, so `mod` never signals `overflow`, although the manual lists it.
+fn euclidean_mod<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    dividend: IntValue<'ctx>,
+    divisor: IntValue<'ctx>,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let builder = &context.builder;
+    let int_type = context.context.i64_type();
+    trap_if_zero(context, divisor, "mod")?;
+    // srem is undefined for int_min and -1. Dividing by 1 leaves the same remainder, zero.
+    let is_minus_one = builder.build_int_compare(
+        IntPredicate::EQ,
+        divisor,
+        int_type.const_all_ones(),
+        "mod.by_minus_one",
+    )?;
+    let divisor = builder
+        .build_select(
+            is_minus_one,
+            int_type.const_int(1, false),
+            divisor,
+            "mod.divisor",
+        )?
+        .into_int_value();
+
+    let remainder = builder.build_int_signed_rem(dividend, divisor, "mod.srem")?;
+    // Adding |divisor| brings a negative remainder into range. |int_min| wraps, but the sum
+    // fits, so the wrapping arithmetic still gives the exact result.
+    let plus = builder.build_int_add(remainder, divisor, "mod.plus")?;
+    let minus = builder.build_int_sub(remainder, divisor, "mod.minus")?;
+    let adjusted = builder
+        .build_select(
+            is_negative(context, divisor, "mod.divisor_is_negative")?,
+            minus,
+            plus,
+            "mod.adjusted",
+        )?
+        .into_int_value();
+    Ok(builder
+        .build_select(
+            is_negative(context, remainder, "mod.srem_is_negative")?,
+            adjusted,
+            remainder,
+            "mod",
+        )?
+        .into_int_value())
+}
+
+fn trap_if_zero<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    divisor: IntValue<'ctx>,
+    name: &str,
+) -> Result<(), CodeGenError> {
+    let is_zero = context.builder.build_int_compare(
+        IntPredicate::EQ,
+        divisor,
+        zero(context),
+        &format!("{name}.is_zero"),
+    )?;
+    trap_if(context, is_zero, &format!("{name}.zero_divide"))
+}
+
+fn is_negative<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    val: IntValue<'ctx>,
+    name: &str,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    compare(context, IntPredicate::SLT, val, zero(context), name)
 }
 
 fn zero<'ctx>(context: &CodeGenContext<'ctx>) -> IntValue<'ctx> {

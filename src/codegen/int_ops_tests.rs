@@ -103,6 +103,45 @@ fn arithmetic_matches_the_mathematical_result_when_it_fits() {
 }
 
 #[test]
+fn div_and_mod_are_euclidean() {
+    with_engine(|engine| {
+        let div = binary(engine, "int_div");
+        let modulo = binary(engine, "int_mod");
+        // Truncating and floor division both disagree with these for some signs.
+        assert_eq!((div(7, 2), modulo(7, 2)), (3, 1));
+        assert_eq!((div(-7, 2), modulo(-7, 2)), (-4, 1));
+        assert_eq!((div(7, -2), modulo(7, -2)), (-3, 1));
+        assert_eq!((div(-7, -2), modulo(-7, -2)), (4, 1));
+        assert_eq!(modulo(i64::MIN, -1), 0);
+        assert_eq!(modulo(i64::MIN + 1, i64::MIN), 1);
+        assert_eq!(modulo(-1, i64::MIN), i64::MAX);
+        for a in EDGES {
+            for b in EDGES.into_iter().filter(|&b| b != 0) {
+                if let Some(expected) = a.checked_div_euclid(b) {
+                    assert_eq!(div(a, b), expected, "int_div({a}, {b})");
+                }
+                let expected = if b == -1 { 0 } else { a.rem_euclid(b) };
+                assert_eq!(modulo(a, b), expected, "int_mod({a}, {b})");
+            }
+        }
+    });
+}
+
+#[test]
+fn skipped_divisions_do_not_abort() {
+    with_engine(|engine| {
+        let divides = binary(engine, "divides");
+        let quotient_or_zero = binary(engine, "quotient_or_zero");
+        assert_eq!(divides(4, 0), 0);
+        assert_eq!(divides(4, 2), 1);
+        assert_eq!(divides(5, 2), 0);
+        assert_eq!(quotient_or_zero(4, 0), 0);
+        assert_eq!(quotient_or_zero(-4, 2), 0);
+        assert_eq!(quotient_or_zero(7, 2), 3);
+    });
+}
+
+#[test]
 fn copy_returns_its_argument() {
     with_engine(|engine| {
         let copy = unary(engine, "int_copy");
@@ -155,6 +194,10 @@ const ABORTS: &[(&str, &str, &[i64])] = &[
     ("mul_overflow", "int_mul", &[1 << 32, 1 << 31]),
     ("mul_min_by_minus_one", "int_mul", &[i64::MIN, -1]),
     ("minus_min", "int_minus", &[i64::MIN]),
+    ("div_by_zero", "int_div", &[1, 0]),
+    ("div_zero_by_zero", "int_div", &[0, 0]),
+    ("div_min_by_minus_one", "int_div", &[i64::MIN, -1]),
+    ("mod_by_zero", "int_mod", &[1, 0]),
     ("discarded_add_overflow", "add_discarded", &[i64::MAX, 1]),
 ];
 
@@ -164,6 +207,8 @@ const NO_ABORTS: &[(&str, &str, &[i64])] = &[
     ("add_to_max", "int_add", &[i64::MAX - 1, 1]),
     ("mul_to_min", "int_mul", &[1 << 32, -(1 << 31)]),
     ("discarded_add", "add_discarded", &[i64::MAX, 0]),
+    ("div_min_by_one", "int_div", &[i64::MIN, 1]),
+    ("mod_min_by_minus_one", "int_mod", &[i64::MIN, -1]),
 ];
 
 fn run_case(case: &str) -> (std::process::ExitStatus, String) {

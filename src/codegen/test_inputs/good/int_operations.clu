@@ -12,6 +12,14 @@ int_mul = proc(a, b: int) returns (int)
     return (int$mul(a, b))
 end int_mul
 
+int_div = proc(a, b: int) returns (int)
+    return (int$div(a, b))
+end int_div
+
+int_mod = proc(a, b: int) returns (int)
+    return (int$mod(a, b))
+end int_mod
+
 int_minus = proc(a: int) returns (int)
     return (int$minus(a))
 end int_minus
@@ -72,3 +80,14 @@ sum_of_abs_below = proc(n, limit: int) returns (int)
     end
     return (total)
 end sum_of_abs_below
+
+% The division in each right operand runs only when b isn't zero, so b = 0 mustn't abort.
+divides = proc(a, b: int) returns (int)
+    if ~int$equal(b, 0) cand int$equal(int$mod(a, b), 0) then return (1) end
+    return (0)
+end divides
+
+quotient_or_zero = proc(a, b: int) returns (int)
+    if int$equal(b, 0) cor int$lt(int$div(a, b), 0) then return (0) end
+    return (int$div(a, b))
+end quotient_or_zero

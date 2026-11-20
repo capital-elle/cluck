@@ -18,6 +18,14 @@ src: |
       return (int$mul(a, b))
   end int_mul
 
+  int_div = proc(a, b: int) returns (int)
+      return (int$div(a, b))
+  end int_div
+
+  int_mod = proc(a, b: int) returns (int)
+      return (int$mod(a, b))
+  end int_mod
+
   int_minus = proc(a: int) returns (int)
       return (int$minus(a))
   end int_minus
@@ -78,6 +86,17 @@ src: |
       end
       return (total)
   end sum_of_abs_below
+
+  % The division in each right operand runs only when b isn't zero, so b = 0 mustn't abort.
+  divides = proc(a, b: int) returns (int)
+      if ~int$equal(b, 0) cand int$equal(int$mod(a, b), 0) then return (1) end
+      return (0)
+  end divides
+
+  quotient_or_zero = proc(a, b: int) returns (int)
+      if int$equal(b, 0) cor int$lt(int$div(a, b), 0) then return (0) end
+      return (int$div(a, b))
+  end quotient_or_zero
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
@@ -145,6 +164,70 @@ ir: |
 
   mul.overflow.ok:                                  ; preds = %entry
     ret i64 %mul.result
+  }
+
+  define i64 @int_div(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %div.is_zero = icmp eq i64 %b4, 0
+    br i1 %div.is_zero, label %div.zero_divide, label %div.zero_divide.ok
+
+  div.zero_divide:                                  ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  div.zero_divide.ok:                               ; preds = %entry
+    %div.is_min = icmp eq i64 %a3, -9223372036854775808
+    %div.by_minus_one = icmp eq i64 %b4, -1
+    %div.overflows = and i1 %div.is_min, %div.by_minus_one
+    br i1 %div.overflows, label %div.overflow, label %div.overflow.ok
+
+  div.overflow:                                     ; preds = %div.zero_divide.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.overflow.ok:                                  ; preds = %div.zero_divide.ok
+    %div.sdiv = sdiv i64 %a3, %b4
+    %div.srem = srem i64 %a3, %b4
+    %div.needs_step = icmp slt i64 %div.srem, 0
+    %div.divisor_is_negative = icmp slt i64 %b4, 0
+    %div.step = select i1 %div.divisor_is_negative, i64 1, i64 -1
+    %div.adjusted = add i64 %div.sdiv, %div.step
+    %div = select i1 %div.needs_step, i64 %div.adjusted, i64 %div.sdiv
+    ret i64 %div
+  }
+
+  define i64 @int_mod(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %mod.is_zero = icmp eq i64 %b4, 0
+    br i1 %mod.is_zero, label %mod.zero_divide, label %mod.zero_divide.ok
+
+  mod.zero_divide:                                  ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  mod.zero_divide.ok:                               ; preds = %entry
+    %mod.by_minus_one = icmp eq i64 %b4, -1
+    %mod.divisor = select i1 %mod.by_minus_one, i64 1, i64 %b4
+    %mod.srem = srem i64 %a3, %mod.divisor
+    %mod.plus = add i64 %mod.srem, %mod.divisor
+    %mod.minus = sub i64 %mod.srem, %mod.divisor
+    %mod.divisor_is_negative = icmp slt i64 %mod.divisor, 0
+    %mod.adjusted = select i1 %mod.divisor_is_negative, i64 %mod.minus, i64 %mod.plus
+    %mod.srem_is_negative = icmp slt i64 %mod.srem, 0
+    %mod = select i1 %mod.srem_is_negative, i64 %mod.adjusted, i64 %mod.srem
+    ret i64 %mod
   }
 
   define i64 @int_minus(i64 %a) {
@@ -458,6 +541,144 @@ ir: |
   whileexit:                                        ; preds = %whilecond
     %total37 = load i64, ptr %total, align 8
     ret i64 %total37
+  }
+
+  define i64 @divides(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %b3 = load i64, ptr %b2, align 8
+    %equal = icmp eq i64 %b3, 0
+    %not = xor i1 %equal, true
+    br i1 %not, label %true, label %false
+
+  true:                                             ; preds = %entry
+    %a4 = load i64, ptr %a1, align 8
+    %b5 = load i64, ptr %b2, align 8
+    %mod.is_zero = icmp eq i64 %b5, 0
+    br i1 %mod.is_zero, label %mod.zero_divide, label %mod.zero_divide.ok
+
+  false:                                            ; preds = %entry
+    br label %merge
+
+  merge:                                            ; preds = %false, %mod.zero_divide.ok
+    %and_res = phi i1 [ %equal6, %mod.zero_divide.ok ], [ false, %false ]
+    %ifcond = icmp ne i1 %and_res, false
+    br i1 %ifcond, label %then, label %else
+
+  mod.zero_divide:                                  ; preds = %true
+    call void @llvm.trap()
+    unreachable
+
+  mod.zero_divide.ok:                               ; preds = %true
+    %mod.by_minus_one = icmp eq i64 %b5, -1
+    %mod.divisor = select i1 %mod.by_minus_one, i64 1, i64 %b5
+    %mod.srem = srem i64 %a4, %mod.divisor
+    %mod.plus = add i64 %mod.srem, %mod.divisor
+    %mod.minus = sub i64 %mod.srem, %mod.divisor
+    %mod.divisor_is_negative = icmp slt i64 %mod.divisor, 0
+    %mod.adjusted = select i1 %mod.divisor_is_negative, i64 %mod.minus, i64 %mod.plus
+    %mod.srem_is_negative = icmp slt i64 %mod.srem, 0
+    %mod = select i1 %mod.srem_is_negative, i64 %mod.adjusted, i64 %mod.srem
+    %equal6 = icmp eq i64 %mod, 0
+    br label %merge
+
+  then:                                             ; preds = %merge
+    ret i64 1
+
+  else:                                             ; preds = %merge
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    ret i64 0
+  }
+
+  define i64 @quotient_or_zero(i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %b3 = load i64, ptr %b2, align 8
+    %equal = icmp eq i64 %b3, 0
+    br i1 %equal, label %true, label %false
+
+  true:                                             ; preds = %entry
+    br label %merge
+
+  false:                                            ; preds = %entry
+    %a4 = load i64, ptr %a1, align 8
+    %b5 = load i64, ptr %b2, align 8
+    %div.is_zero = icmp eq i64 %b5, 0
+    br i1 %div.is_zero, label %div.zero_divide, label %div.zero_divide.ok
+
+  merge:                                            ; preds = %div.overflow.ok, %true
+    %or_res = phi i1 [ true, %true ], [ %lt, %div.overflow.ok ]
+    %ifcond = icmp ne i1 %or_res, false
+    br i1 %ifcond, label %then, label %else
+
+  div.zero_divide:                                  ; preds = %false
+    call void @llvm.trap()
+    unreachable
+
+  div.zero_divide.ok:                               ; preds = %false
+    %div.is_min = icmp eq i64 %a4, -9223372036854775808
+    %div.by_minus_one = icmp eq i64 %b5, -1
+    %div.overflows = and i1 %div.is_min, %div.by_minus_one
+    br i1 %div.overflows, label %div.overflow, label %div.overflow.ok
+
+  div.overflow:                                     ; preds = %div.zero_divide.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.overflow.ok:                                  ; preds = %div.zero_divide.ok
+    %div.sdiv = sdiv i64 %a4, %b5
+    %div.srem = srem i64 %a4, %b5
+    %div.needs_step = icmp slt i64 %div.srem, 0
+    %div.divisor_is_negative = icmp slt i64 %b5, 0
+    %div.step = select i1 %div.divisor_is_negative, i64 1, i64 -1
+    %div.adjusted = add i64 %div.sdiv, %div.step
+    %div = select i1 %div.needs_step, i64 %div.adjusted, i64 %div.sdiv
+    %lt = icmp slt i64 %div, 0
+    br label %merge
+
+  then:                                             ; preds = %merge
+    ret i64 0
+
+  else:                                             ; preds = %merge
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %a6 = load i64, ptr %a1, align 8
+    %b7 = load i64, ptr %b2, align 8
+    %div.is_zero8 = icmp eq i64 %b7, 0
+    br i1 %div.is_zero8, label %div.zero_divide9, label %div.zero_divide.ok10
+
+  div.zero_divide9:                                 ; preds = %ifcont
+    call void @llvm.trap()
+    unreachable
+
+  div.zero_divide.ok10:                             ; preds = %ifcont
+    %div.is_min11 = icmp eq i64 %a6, -9223372036854775808
+    %div.by_minus_one12 = icmp eq i64 %b7, -1
+    %div.overflows13 = and i1 %div.is_min11, %div.by_minus_one12
+    br i1 %div.overflows13, label %div.overflow14, label %div.overflow.ok15
+
+  div.overflow14:                                   ; preds = %div.zero_divide.ok10
+    call void @llvm.trap()
+    unreachable
+
+  div.overflow.ok15:                                ; preds = %div.zero_divide.ok10
+    %div.sdiv16 = sdiv i64 %a6, %b7
+    %div.srem17 = srem i64 %a6, %b7
+    %div.needs_step18 = icmp slt i64 %div.srem17, 0
+    %div.divisor_is_negative19 = icmp slt i64 %b7, 0
+    %div.step20 = select i1 %div.divisor_is_negative19, i64 1, i64 -1
+    %div.adjusted21 = add i64 %div.sdiv16, %div.step20
+    %div22 = select i1 %div.needs_step18, i64 %div.adjusted21, i64 %div.sdiv16
+    ret i64 %div22
   }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
