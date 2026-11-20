@@ -180,13 +180,19 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     .build_conditional_branch(cond_val, then_bb, else_bb)?;
 
                 context.builder.position_at_end(then_bb);
-                then.codegen(context)?;
+                context.new_scope();
+                let then_result = then.codegen(context);
+                context.pop_scope();
+                then_result?;
                 if !then.terminates() {
                     context.builder.build_unconditional_branch(merge_bb)?;
                 }
                 context.builder.position_at_end(else_bb);
                 if let Some(e) = else_ {
-                    e.codegen(context)?;
+                    context.new_scope();
+                    let else_result = e.codegen(context);
+                    context.pop_scope();
+                    else_result?;
                 }
                 if else_.is_none() || !else_.as_ref().unwrap().terminates() {
                     context.builder.build_unconditional_branch(merge_bb)?;
@@ -277,6 +283,68 @@ mod tests {
         // The failed block's names are gone, so the same context can declare them again.
         block(vec![declare("local")]).codegen(&context).unwrap();
         declare("local").codegen(&context).unwrap();
+        assert_eq!(context.scopes.borrow().len(), 1);
+    }
+
+    #[test]
+    fn failed_if_branches_restore_scopes_for_later_statements() {
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "test");
+        let function = context
+            .module
+            .add_function("f", llvm.i64_type().fn_type(&[], false), None);
+        context
+            .builder
+            .position_at_end(llvm.append_basic_block(function, "entry"));
+        declare("existing").codegen(&context).unwrap();
+
+        let assign_missing = |name: &str| Statement::Assign {
+            name: name.to_owned(),
+            exp: TypedExpression {
+                typ: TypeSpec::Int,
+                exp: Expression::Primary(Primary::IntLiteral(1)),
+            },
+        };
+        let cond = || TypedExpression {
+            typ: TypeSpec::Bool,
+            exp: Expression::Primary(Primary::BoolLiteral(true)),
+        };
+
+        let failing_then = Statement::If {
+            condition: cond(),
+            then: Body {
+                statements: vec![declare("then_local"), assign_missing("missing_then")],
+            },
+            else_: None,
+        };
+        assert_eq!(
+            failing_then.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolNotFoundInScope("missing_then".to_owned())
+        );
+        assert_eq!(context.scopes.borrow().len(), 1);
+        assert!(context.get_symbol("then_local").is_none());
+        assert!(context.get_symbol("existing").is_some());
+
+        let failing_else = Statement::If {
+            condition: cond(),
+            then: Body {
+                statements: vec![declare("then_local")],
+            },
+            else_: Some(Body {
+                statements: vec![declare("else_local"), assign_missing("missing_else")],
+            }),
+        };
+        assert_eq!(
+            failing_else.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolNotFoundInScope("missing_else".to_owned())
+        );
+        assert_eq!(context.scopes.borrow().len(), 1);
+        assert!(context.get_symbol("then_local").is_none());
+        assert!(context.get_symbol("else_local").is_none());
+        assert!(context.get_symbol("existing").is_some());
+
+        declare("then_local").codegen(&context).unwrap();
+        declare("else_local").codegen(&context).unwrap();
         assert_eq!(context.scopes.borrow().len(), 1);
     }
 }

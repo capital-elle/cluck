@@ -1,0 +1,84 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/if_branch_scope.clu
+---
+src: |
+  start_up = proc() returns (int)
+    foo: int := 3
+    if foo > 2 then
+      bar: bool := false
+      if bar then
+        foo := 0
+      end
+    elseif foo = 2 then
+      bar: int := 4
+      foo := bar
+    else
+      bar: int := 5
+      foo := bar
+    end
+    bar: int := 9
+    return (bar)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i64 @start_up() {
+  entry:
+    %foo = alloca i64, align 8
+    store i64 3, ptr %foo, align 8
+    %foo1 = load i64, ptr %foo, align 8
+    %greater_than = icmp sgt i64 %foo1, 2
+    %ifcond = icmp ne i1 %greater_than, false
+    %bar = alloca i1, align 1
+    %bar12 = alloca i64, align 8
+    %bar14 = alloca i64, align 8
+    %bar16 = alloca i64, align 8
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    store i1 false, ptr %bar, align 1
+    %bar2 = load i1, ptr %bar, align 1
+    %ifcond3 = icmp ne i1 %bar2, false
+    br i1 %ifcond3, label %then4, label %else5
+
+  else:                                             ; preds = %entry
+    %foo7 = load i64, ptr %foo, align 8
+    %equals = icmp eq i64 %foo7, 2
+    %ifcond8 = icmp ne i1 %equals, false
+    br i1 %ifcond8, label %then9, label %else10
+
+  ifcont:                                           ; preds = %ifcont11, %ifcont6
+    store i64 9, ptr %bar16, align 8
+    %bar17 = load i64, ptr %bar16, align 8
+    ret i64 %bar17
+
+  then4:                                            ; preds = %then
+    store i64 0, ptr %foo, align 8
+    br label %ifcont6
+
+  else5:                                            ; preds = %then
+    br label %ifcont6
+
+  ifcont6:                                          ; preds = %else5, %then4
+    br label %ifcont
+
+  then9:                                            ; preds = %else
+    store i64 4, ptr %bar12, align 8
+    %bar13 = load i64, ptr %bar12, align 8
+    store i64 %bar13, ptr %foo, align 8
+    br label %ifcont11
+
+  else10:                                           ; preds = %else
+    store i64 5, ptr %bar14, align 8
+    %bar15 = load i64, ptr %bar14, align 8
+    store i64 %bar15, ptr %foo, align 8
+    br label %ifcont11
+
+  ifcont11:                                         ; preds = %else10, %then9
+    br label %ifcont
+  }
