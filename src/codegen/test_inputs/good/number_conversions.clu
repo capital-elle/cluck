@@ -1,0 +1,7 @@
+% int$parse, int$unparse, real$parse, real$unparse, string$s2ac and string$ac2s.
+start_up = proc() returns (int)
+    r: real := real$parse(real$unparse(2.5))
+    chars: array[char] := string$s2ac("-7")
+    s: string := string$ac2s(chars)
+    return (int$parse(int$unparse(int$parse(s))))
+end start_up

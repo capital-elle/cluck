@@ -102,16 +102,6 @@ fn runtime_function<'ctx>(
     if op.op().returns.contains(&OpType::Elem) {
         return Err(CodeGenError::Unimplemented);
     }
-    let converts = [OpType::Real, OpType::String, OpType::CharArray];
-    if op
-        .op()
-        .args
-        .iter()
-        .chain(op.op().returns)
-        .any(|typ| converts.contains(typ))
-    {
-        return Err(CodeGenError::Unimplemented);
-    }
     let word_type = context.context.i64_type();
     let mut params: Vec<BasicMetadataTypeEnum> = op
         .op()
