@@ -77,20 +77,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                     .as_any_value_enum();
                 Ok(v)
             }
-            sem_tree::Primary::StringLiteral(str) => {
-                let value = context.context.const_string(&str.0, true);
-                let global = context.module.add_global(
-                    value.get_type(),
-                    Some(AddressSpace::default()),
-                    &context.get_name("str"),
-                );
-                global.set_linkage(Linkage::Private);
-                global.set_unnamed_addr(true);
-                global.set_constant(true);
-                global.set_alignment(1);
-                global.set_initializer(&value);
-                Ok(global.as_pointer_value().as_any_value_enum())
-            }
+            sem_tree::Primary::StringLiteral(str) => Ok(codegen_string_literal(&str.0, context)),
             sem_tree::Primary::Identifier(var_name) => {
                 let var_load = context.load_for_symbol(var_name)?;
                 Ok(var_load.as_any_value_enum())
@@ -107,6 +94,36 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             )),
         }
     }
+}
+
+/// Emit a string literal as a constant in libcluck's string layout: the size as an `i64`,
+/// followed by that many bytes.
+fn codegen_string_literal<'ctx>(
+    bytes: &[u8],
+    context: &CodeGenContext<'ctx>,
+) -> AnyValueEnum<'ctx> {
+    let size = context
+        .context
+        .i64_type()
+        .const_int(bytes.len() as u64, false);
+    let value = context.context.const_struct(
+        &[
+            size.into(),
+            context.context.const_string(bytes, false).into(),
+        ],
+        false,
+    );
+    let global = context.module.add_global(
+        value.get_type(),
+        Some(AddressSpace::default()),
+        &context.get_name("str"),
+    );
+    global.set_linkage(Linkage::Private);
+    global.set_unnamed_addr(true);
+    global.set_constant(true);
+    global.set_alignment(8);
+    global.set_initializer(&value);
+    global.as_pointer_value().as_any_value_enum()
 }
 
 fn codegen_unary_op<'ctx>(

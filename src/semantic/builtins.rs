@@ -35,6 +35,16 @@
 //!
 //! No operation returns a `t` yet, so code generation rejects one.
 //!
+//! ## String layout
+//!
+//! A `string` points to its size as an `int64_t`, followed by exactly that many bytes, with no
+//! terminator. A string may contain NUL bytes. Code generation emits string literals in this
+//! layout, and libcluck allocates strings in it.
+//!
+//! ```c
+//! struct clu_string { int64_t size; uint8_t bytes[]; };
+//! ```
+//!
 //! ## Runtime functions
 //!
 //! ```c

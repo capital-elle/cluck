@@ -9,7 +9,6 @@
 //! the returned expressions ran.
 
 use std::cell::RefCell;
-use std::ffi::{c_char, CStr};
 
 use inkwell::context::Context;
 use inkwell::types::BasicTypeEnum;
@@ -20,7 +19,7 @@ use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::semantic::library::Library;
 use crate::testing::utils::{
-    analyze_str, analyze_with_library, register_str, snapshot_codegen_context,
+    analyze_str, analyze_with_library, register_str, snapshot_codegen_context, string_bytes,
 };
 
 const STAMP: &str = "stamp = proc (n: int) returns (array[int])
@@ -343,9 +342,8 @@ fn pointer_null_and_edge_results_keep_their_values() {
                      return (nil, "hi", '\377', -5, stamp(7))
                  end misc"#;
     with_result(src, "misc", &[], 1, |result, _| {
-        // SAFETY: the JIT is alive, and string literals end with a NUL byte.
-        let string = unsafe { CStr::from_ptr(result as usize as *const c_char) };
-        assert_eq!(string.to_bytes(), b"hi");
+        // SAFETY: the JIT is alive, and the result is the address of a string literal.
+        assert_eq!(unsafe { string_bytes(result) }, b"hi");
     });
     assert_eq!(result_of(src, "misc", &[], 2), 0o377);
     assert_eq!(result_of(src, "misc", &[], 3), (-5i64) as u64);
