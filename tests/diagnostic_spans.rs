@@ -168,14 +168,14 @@ fn array_constructor_errors_use_the_offending_element_span() {
 fn unknown_operation_errors_point_at_the_call() {
     let error = semantic_error("src/semantic/test_inputs/bad/type_operation_unknown_scalar.clu");
 
-    insta::assert_snapshot!(error, @"type Int has no operation 'add' at line 2, columns 15-28");
+    insta::assert_snapshot!(error, @"type Int has no operation 'nosuch' at line 2, columns 15-31");
 }
 
 #[test]
 fn unknown_operation_statements_point_at_the_statement() {
     let error = semantic_error("src/semantic/test_inputs/bad/type_operation_unknown_statement.clu");
 
-    insta::assert_snapshot!(error, @"type Int has no operation 'add' at line 2, columns 5-8");
+    insta::assert_snapshot!(error, @"type Int has no operation 'nosuch' at line 2, columns 5-8");
 }
 
 #[test]

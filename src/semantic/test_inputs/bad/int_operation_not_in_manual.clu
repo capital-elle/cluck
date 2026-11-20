@@ -1,0 +1,4 @@
+% Later CLU implementations have int$abs, but the reference manual doesn't.
+start_up = proc() returns (int)
+    return (int$abs(-1))
+end start_up

@@ -51,30 +51,48 @@ ir: |
     %base3 = load i64, ptr %base1, align 8
     %exponent4 = load i64, ptr %exponent2, align 8
     %pow.is_negative = icmp slt i64 %exponent4, 0
-    br i1 %pow.is_negative, label %pow.negative, label %pow.loop
+    br i1 %pow.is_negative, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
-  pow.negative:                                     ; preds = %entry
+  pow.negative_exponent:                            ; preds = %entry
     call void @llvm.trap()
     unreachable
 
-  pow.loop:                                         ; preds = %pow.body, %entry
-    %pow.result = phi i64 [ 1, %entry ], [ %pow.next_result, %pow.body ]
-    %pow.factor = phi i64 [ %base3, %entry ], [ %pow.next_factor, %pow.body ]
-    %pow.remaining = phi i64 [ %exponent4, %entry ], [ %pow.next_remaining, %pow.body ]
+  pow.negative_exponent.ok:                         ; preds = %entry
+    br label %pow.loop
+
+  pow.loop:                                         ; preds = %pow.overflow.ok, %pow.negative_exponent.ok
+    %pow.result = phi i64 [ 1, %pow.negative_exponent.ok ], [ %pow.next_result, %pow.overflow.ok ]
+    %pow.factor = phi i64 [ %base3, %pow.negative_exponent.ok ], [ %pow.next_factor.result, %pow.overflow.ok ]
+    %pow.remaining = phi i64 [ %exponent4, %pow.negative_exponent.ok ], [ %pow.next_remaining, %pow.overflow.ok ]
     %pow.finished = icmp eq i64 %pow.remaining, 0
     br i1 %pow.finished, label %pow.done, label %pow.body
 
   pow.body:                                         ; preds = %pow.loop
     %pow.low_bit = and i64 %pow.remaining, 1
     %pow.is_odd = icmp ne i64 %pow.low_bit, 0
-    %pow.multiplied = mul i64 %pow.result, %pow.factor
-    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
-    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.multiplied = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.result, i64 %pow.factor)
+    %pow.multiplied.result = extractvalue { i64, i1 } %pow.multiplied, 0
+    %pow.multiplied.overflowed = extractvalue { i64, i1 } %pow.multiplied, 1
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied.result, i64 %pow.result
     %pow.next_remaining = lshr i64 %pow.remaining, 1
-    br label %pow.loop
+    %pow.more = icmp ne i64 %pow.next_remaining, 0
+    %pow.next_factor = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.factor, i64 %pow.factor)
+    %pow.next_factor.result = extractvalue { i64, i1 } %pow.next_factor, 0
+    %pow.next_factor.overflowed = extractvalue { i64, i1 } %pow.next_factor, 1
+    %pow.result_overflowed = and i1 %pow.is_odd, %pow.multiplied.overflowed
+    %pow.factor_overflowed = and i1 %pow.more, %pow.next_factor.overflowed
+    %pow.overflowed = or i1 %pow.result_overflowed, %pow.factor_overflowed
+    br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
     ret i64 %pow.result
+
+  pow.overflow:                                     ; preds = %pow.body
+    call void @llvm.trap()
+    unreachable
+
+  pow.overflow.ok:                                  ; preds = %pow.body
+    br label %pow.loop
   }
 
   define i64 @cube(i64 %x) {
@@ -82,82 +100,136 @@ ir: |
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
     %x2 = load i64, ptr %x1, align 8
-    br i1 false, label %pow.negative, label %pow.loop
+    br i1 false, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
-  pow.negative:                                     ; preds = %entry
+  pow.negative_exponent:                            ; preds = %entry
     call void @llvm.trap()
     unreachable
 
-  pow.loop:                                         ; preds = %pow.body, %entry
-    %pow.result = phi i64 [ 1, %entry ], [ %pow.next_result, %pow.body ]
-    %pow.factor = phi i64 [ %x2, %entry ], [ %pow.next_factor, %pow.body ]
-    %pow.remaining = phi i64 [ 3, %entry ], [ %pow.next_remaining, %pow.body ]
+  pow.negative_exponent.ok:                         ; preds = %entry
+    br label %pow.loop
+
+  pow.loop:                                         ; preds = %pow.overflow.ok, %pow.negative_exponent.ok
+    %pow.result = phi i64 [ 1, %pow.negative_exponent.ok ], [ %pow.next_result, %pow.overflow.ok ]
+    %pow.factor = phi i64 [ %x2, %pow.negative_exponent.ok ], [ %pow.next_factor.result, %pow.overflow.ok ]
+    %pow.remaining = phi i64 [ 3, %pow.negative_exponent.ok ], [ %pow.next_remaining, %pow.overflow.ok ]
     %pow.finished = icmp eq i64 %pow.remaining, 0
     br i1 %pow.finished, label %pow.done, label %pow.body
 
   pow.body:                                         ; preds = %pow.loop
     %pow.low_bit = and i64 %pow.remaining, 1
     %pow.is_odd = icmp ne i64 %pow.low_bit, 0
-    %pow.multiplied = mul i64 %pow.result, %pow.factor
-    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
-    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.multiplied = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.result, i64 %pow.factor)
+    %pow.multiplied.result = extractvalue { i64, i1 } %pow.multiplied, 0
+    %pow.multiplied.overflowed = extractvalue { i64, i1 } %pow.multiplied, 1
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied.result, i64 %pow.result
     %pow.next_remaining = lshr i64 %pow.remaining, 1
-    br label %pow.loop
+    %pow.more = icmp ne i64 %pow.next_remaining, 0
+    %pow.next_factor = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.factor, i64 %pow.factor)
+    %pow.next_factor.result = extractvalue { i64, i1 } %pow.next_factor, 0
+    %pow.next_factor.overflowed = extractvalue { i64, i1 } %pow.next_factor, 1
+    %pow.result_overflowed = and i1 %pow.is_odd, %pow.multiplied.overflowed
+    %pow.factor_overflowed = and i1 %pow.more, %pow.next_factor.overflowed
+    %pow.overflowed = or i1 %pow.result_overflowed, %pow.factor_overflowed
+    br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
     ret i64 %pow.result
+
+  pow.overflow:                                     ; preds = %pow.body
+    call void @llvm.trap()
+    unreachable
+
+  pow.overflow.ok:                                  ; preds = %pow.body
+    br label %pow.loop
   }
 
   define i64 @tower() {
   entry:
-    br i1 false, label %pow.negative, label %pow.loop
+    br i1 false, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
-  pow.negative:                                     ; preds = %entry
+  pow.negative_exponent:                            ; preds = %entry
     call void @llvm.trap()
     unreachable
 
-  pow.loop:                                         ; preds = %pow.body, %entry
-    %pow.result = phi i64 [ 1, %entry ], [ %pow.next_result, %pow.body ]
-    %pow.factor = phi i64 [ 3, %entry ], [ %pow.next_factor, %pow.body ]
-    %pow.remaining = phi i64 [ 2, %entry ], [ %pow.next_remaining, %pow.body ]
+  pow.negative_exponent.ok:                         ; preds = %entry
+    br label %pow.loop
+
+  pow.loop:                                         ; preds = %pow.overflow.ok, %pow.negative_exponent.ok
+    %pow.result = phi i64 [ 1, %pow.negative_exponent.ok ], [ %pow.next_result, %pow.overflow.ok ]
+    %pow.factor = phi i64 [ 3, %pow.negative_exponent.ok ], [ %pow.next_factor.result, %pow.overflow.ok ]
+    %pow.remaining = phi i64 [ 2, %pow.negative_exponent.ok ], [ %pow.next_remaining, %pow.overflow.ok ]
     %pow.finished = icmp eq i64 %pow.remaining, 0
     br i1 %pow.finished, label %pow.done, label %pow.body
 
   pow.body:                                         ; preds = %pow.loop
     %pow.low_bit = and i64 %pow.remaining, 1
     %pow.is_odd = icmp ne i64 %pow.low_bit, 0
-    %pow.multiplied = mul i64 %pow.result, %pow.factor
-    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
-    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.multiplied = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.result, i64 %pow.factor)
+    %pow.multiplied.result = extractvalue { i64, i1 } %pow.multiplied, 0
+    %pow.multiplied.overflowed = extractvalue { i64, i1 } %pow.multiplied, 1
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied.result, i64 %pow.result
     %pow.next_remaining = lshr i64 %pow.remaining, 1
-    br label %pow.loop
+    %pow.more = icmp ne i64 %pow.next_remaining, 0
+    %pow.next_factor = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.factor, i64 %pow.factor)
+    %pow.next_factor.result = extractvalue { i64, i1 } %pow.next_factor, 0
+    %pow.next_factor.overflowed = extractvalue { i64, i1 } %pow.next_factor, 1
+    %pow.result_overflowed = and i1 %pow.is_odd, %pow.multiplied.overflowed
+    %pow.factor_overflowed = and i1 %pow.more, %pow.next_factor.overflowed
+    %pow.overflowed = or i1 %pow.result_overflowed, %pow.factor_overflowed
+    br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
     %pow.is_negative = icmp slt i64 %pow.result, 0
-    br i1 %pow.is_negative, label %pow.negative1, label %pow.loop2
+    br i1 %pow.is_negative, label %pow.negative_exponent1, label %pow.negative_exponent.ok2
 
-  pow.negative1:                                    ; preds = %pow.done
+  pow.overflow:                                     ; preds = %pow.body
     call void @llvm.trap()
     unreachable
 
-  pow.loop2:                                        ; preds = %pow.body3, %pow.done
-    %pow.result5 = phi i64 [ 1, %pow.done ], [ %pow.next_result12, %pow.body3 ]
-    %pow.factor6 = phi i64 [ 2, %pow.done ], [ %pow.next_factor13, %pow.body3 ]
-    %pow.remaining7 = phi i64 [ %pow.result, %pow.done ], [ %pow.next_remaining14, %pow.body3 ]
-    %pow.finished8 = icmp eq i64 %pow.remaining7, 0
-    br i1 %pow.finished8, label %pow.done4, label %pow.body3
+  pow.overflow.ok:                                  ; preds = %pow.body
+    br label %pow.loop
 
-  pow.body3:                                        ; preds = %pow.loop2
-    %pow.low_bit9 = and i64 %pow.remaining7, 1
-    %pow.is_odd10 = icmp ne i64 %pow.low_bit9, 0
-    %pow.multiplied11 = mul i64 %pow.result5, %pow.factor6
-    %pow.next_result12 = select i1 %pow.is_odd10, i64 %pow.multiplied11, i64 %pow.result5
-    %pow.next_factor13 = mul i64 %pow.factor6, %pow.factor6
-    %pow.next_remaining14 = lshr i64 %pow.remaining7, 1
-    br label %pow.loop2
+  pow.negative_exponent1:                           ; preds = %pow.done
+    call void @llvm.trap()
+    unreachable
 
-  pow.done4:                                        ; preds = %pow.loop2
-    ret i64 %pow.result5
+  pow.negative_exponent.ok2:                        ; preds = %pow.done
+    br label %pow.loop3
+
+  pow.loop3:                                        ; preds = %pow.overflow.ok25, %pow.negative_exponent.ok2
+    %pow.result6 = phi i64 [ 1, %pow.negative_exponent.ok2 ], [ %pow.next_result15, %pow.overflow.ok25 ]
+    %pow.factor7 = phi i64 [ 2, %pow.negative_exponent.ok2 ], [ %pow.next_factor.result19, %pow.overflow.ok25 ]
+    %pow.remaining8 = phi i64 [ %pow.result, %pow.negative_exponent.ok2 ], [ %pow.next_remaining16, %pow.overflow.ok25 ]
+    %pow.finished9 = icmp eq i64 %pow.remaining8, 0
+    br i1 %pow.finished9, label %pow.done5, label %pow.body4
+
+  pow.body4:                                        ; preds = %pow.loop3
+    %pow.low_bit10 = and i64 %pow.remaining8, 1
+    %pow.is_odd11 = icmp ne i64 %pow.low_bit10, 0
+    %pow.multiplied12 = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.result6, i64 %pow.factor7)
+    %pow.multiplied.result13 = extractvalue { i64, i1 } %pow.multiplied12, 0
+    %pow.multiplied.overflowed14 = extractvalue { i64, i1 } %pow.multiplied12, 1
+    %pow.next_result15 = select i1 %pow.is_odd11, i64 %pow.multiplied.result13, i64 %pow.result6
+    %pow.next_remaining16 = lshr i64 %pow.remaining8, 1
+    %pow.more17 = icmp ne i64 %pow.next_remaining16, 0
+    %pow.next_factor18 = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.factor7, i64 %pow.factor7)
+    %pow.next_factor.result19 = extractvalue { i64, i1 } %pow.next_factor18, 0
+    %pow.next_factor.overflowed20 = extractvalue { i64, i1 } %pow.next_factor18, 1
+    %pow.result_overflowed21 = and i1 %pow.is_odd11, %pow.multiplied.overflowed14
+    %pow.factor_overflowed22 = and i1 %pow.more17, %pow.next_factor.overflowed20
+    %pow.overflowed23 = or i1 %pow.result_overflowed21, %pow.factor_overflowed22
+    br i1 %pow.overflowed23, label %pow.overflow24, label %pow.overflow.ok25
+
+  pow.done5:                                        ; preds = %pow.loop3
+    ret i64 %pow.result6
+
+  pow.overflow24:                                   ; preds = %pow.body4
+    call void @llvm.trap()
+    unreachable
+
+  pow.overflow.ok25:                                ; preds = %pow.body4
+    br label %pow.loop3
   }
 
   define i64 @nested_exponent(i64 %n) {
@@ -165,55 +237,91 @@ ir: |
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    br i1 false, label %pow.negative, label %pow.loop
+    br i1 false, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
-  pow.negative:                                     ; preds = %entry
+  pow.negative_exponent:                            ; preds = %entry
     call void @llvm.trap()
     unreachable
 
-  pow.loop:                                         ; preds = %pow.body, %entry
-    %pow.result = phi i64 [ 1, %entry ], [ %pow.next_result, %pow.body ]
-    %pow.factor = phi i64 [ 2, %entry ], [ %pow.next_factor, %pow.body ]
-    %pow.remaining = phi i64 [ 2, %entry ], [ %pow.next_remaining, %pow.body ]
+  pow.negative_exponent.ok:                         ; preds = %entry
+    br label %pow.loop
+
+  pow.loop:                                         ; preds = %pow.overflow.ok, %pow.negative_exponent.ok
+    %pow.result = phi i64 [ 1, %pow.negative_exponent.ok ], [ %pow.next_result, %pow.overflow.ok ]
+    %pow.factor = phi i64 [ 2, %pow.negative_exponent.ok ], [ %pow.next_factor.result, %pow.overflow.ok ]
+    %pow.remaining = phi i64 [ 2, %pow.negative_exponent.ok ], [ %pow.next_remaining, %pow.overflow.ok ]
     %pow.finished = icmp eq i64 %pow.remaining, 0
     br i1 %pow.finished, label %pow.done, label %pow.body
 
   pow.body:                                         ; preds = %pow.loop
     %pow.low_bit = and i64 %pow.remaining, 1
     %pow.is_odd = icmp ne i64 %pow.low_bit, 0
-    %pow.multiplied = mul i64 %pow.result, %pow.factor
-    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
-    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.multiplied = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.result, i64 %pow.factor)
+    %pow.multiplied.result = extractvalue { i64, i1 } %pow.multiplied, 0
+    %pow.multiplied.overflowed = extractvalue { i64, i1 } %pow.multiplied, 1
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied.result, i64 %pow.result
     %pow.next_remaining = lshr i64 %pow.remaining, 1
-    br label %pow.loop
+    %pow.more = icmp ne i64 %pow.next_remaining, 0
+    %pow.next_factor = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.factor, i64 %pow.factor)
+    %pow.next_factor.result = extractvalue { i64, i1 } %pow.next_factor, 0
+    %pow.next_factor.overflowed = extractvalue { i64, i1 } %pow.next_factor, 1
+    %pow.result_overflowed = and i1 %pow.is_odd, %pow.multiplied.overflowed
+    %pow.factor_overflowed = and i1 %pow.more, %pow.next_factor.overflowed
+    %pow.overflowed = or i1 %pow.result_overflowed, %pow.factor_overflowed
+    br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
     %add = add i64 %n2, %pow.result
     %pow.is_negative = icmp slt i64 %add, 0
-    br i1 %pow.is_negative, label %pow.negative3, label %pow.loop4
+    br i1 %pow.is_negative, label %pow.negative_exponent3, label %pow.negative_exponent.ok4
 
-  pow.negative3:                                    ; preds = %pow.done
+  pow.overflow:                                     ; preds = %pow.body
     call void @llvm.trap()
     unreachable
 
-  pow.loop4:                                        ; preds = %pow.body5, %pow.done
-    %pow.result7 = phi i64 [ 1, %pow.done ], [ %pow.next_result14, %pow.body5 ]
-    %pow.factor8 = phi i64 [ 2, %pow.done ], [ %pow.next_factor15, %pow.body5 ]
-    %pow.remaining9 = phi i64 [ %add, %pow.done ], [ %pow.next_remaining16, %pow.body5 ]
-    %pow.finished10 = icmp eq i64 %pow.remaining9, 0
-    br i1 %pow.finished10, label %pow.done6, label %pow.body5
+  pow.overflow.ok:                                  ; preds = %pow.body
+    br label %pow.loop
 
-  pow.body5:                                        ; preds = %pow.loop4
-    %pow.low_bit11 = and i64 %pow.remaining9, 1
-    %pow.is_odd12 = icmp ne i64 %pow.low_bit11, 0
-    %pow.multiplied13 = mul i64 %pow.result7, %pow.factor8
-    %pow.next_result14 = select i1 %pow.is_odd12, i64 %pow.multiplied13, i64 %pow.result7
-    %pow.next_factor15 = mul i64 %pow.factor8, %pow.factor8
-    %pow.next_remaining16 = lshr i64 %pow.remaining9, 1
-    br label %pow.loop4
+  pow.negative_exponent3:                           ; preds = %pow.done
+    call void @llvm.trap()
+    unreachable
 
-  pow.done6:                                        ; preds = %pow.loop4
-    ret i64 %pow.result7
+  pow.negative_exponent.ok4:                        ; preds = %pow.done
+    br label %pow.loop5
+
+  pow.loop5:                                        ; preds = %pow.overflow.ok27, %pow.negative_exponent.ok4
+    %pow.result8 = phi i64 [ 1, %pow.negative_exponent.ok4 ], [ %pow.next_result17, %pow.overflow.ok27 ]
+    %pow.factor9 = phi i64 [ 2, %pow.negative_exponent.ok4 ], [ %pow.next_factor.result21, %pow.overflow.ok27 ]
+    %pow.remaining10 = phi i64 [ %add, %pow.negative_exponent.ok4 ], [ %pow.next_remaining18, %pow.overflow.ok27 ]
+    %pow.finished11 = icmp eq i64 %pow.remaining10, 0
+    br i1 %pow.finished11, label %pow.done7, label %pow.body6
+
+  pow.body6:                                        ; preds = %pow.loop5
+    %pow.low_bit12 = and i64 %pow.remaining10, 1
+    %pow.is_odd13 = icmp ne i64 %pow.low_bit12, 0
+    %pow.multiplied14 = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.result8, i64 %pow.factor9)
+    %pow.multiplied.result15 = extractvalue { i64, i1 } %pow.multiplied14, 0
+    %pow.multiplied.overflowed16 = extractvalue { i64, i1 } %pow.multiplied14, 1
+    %pow.next_result17 = select i1 %pow.is_odd13, i64 %pow.multiplied.result15, i64 %pow.result8
+    %pow.next_remaining18 = lshr i64 %pow.remaining10, 1
+    %pow.more19 = icmp ne i64 %pow.next_remaining18, 0
+    %pow.next_factor20 = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.factor9, i64 %pow.factor9)
+    %pow.next_factor.result21 = extractvalue { i64, i1 } %pow.next_factor20, 0
+    %pow.next_factor.overflowed22 = extractvalue { i64, i1 } %pow.next_factor20, 1
+    %pow.result_overflowed23 = and i1 %pow.is_odd13, %pow.multiplied.overflowed16
+    %pow.factor_overflowed24 = and i1 %pow.more19, %pow.next_factor.overflowed22
+    %pow.overflowed25 = or i1 %pow.result_overflowed23, %pow.factor_overflowed24
+    br i1 %pow.overflowed25, label %pow.overflow26, label %pow.overflow.ok27
+
+  pow.done7:                                        ; preds = %pow.loop5
+    ret i64 %pow.result8
+
+  pow.overflow26:                                   ; preds = %pow.body6
+    call void @llvm.trap()
+    unreachable
+
+  pow.overflow.ok27:                                ; preds = %pow.body6
+    br label %pow.loop5
   }
 
   define i64 @sum_of_squares(i64 %n) {
@@ -236,27 +344,38 @@ ir: |
   whilebody:                                        ; preds = %whilecond
     %total5 = load i64, ptr %total, align 8
     %i6 = load i64, ptr %i, align 8
-    br i1 false, label %pow.negative, label %pow.loop
+    br i1 false, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
-  pow.negative:                                     ; preds = %whilebody
+  pow.negative_exponent:                            ; preds = %whilebody
     call void @llvm.trap()
     unreachable
 
-  pow.loop:                                         ; preds = %pow.body, %whilebody
-    %pow.result = phi i64 [ 1, %whilebody ], [ %pow.next_result, %pow.body ]
-    %pow.factor = phi i64 [ %i6, %whilebody ], [ %pow.next_factor, %pow.body ]
-    %pow.remaining = phi i64 [ 2, %whilebody ], [ %pow.next_remaining, %pow.body ]
+  pow.negative_exponent.ok:                         ; preds = %whilebody
+    br label %pow.loop
+
+  pow.loop:                                         ; preds = %pow.overflow.ok, %pow.negative_exponent.ok
+    %pow.result = phi i64 [ 1, %pow.negative_exponent.ok ], [ %pow.next_result, %pow.overflow.ok ]
+    %pow.factor = phi i64 [ %i6, %pow.negative_exponent.ok ], [ %pow.next_factor.result, %pow.overflow.ok ]
+    %pow.remaining = phi i64 [ 2, %pow.negative_exponent.ok ], [ %pow.next_remaining, %pow.overflow.ok ]
     %pow.finished = icmp eq i64 %pow.remaining, 0
     br i1 %pow.finished, label %pow.done, label %pow.body
 
   pow.body:                                         ; preds = %pow.loop
     %pow.low_bit = and i64 %pow.remaining, 1
     %pow.is_odd = icmp ne i64 %pow.low_bit, 0
-    %pow.multiplied = mul i64 %pow.result, %pow.factor
-    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied, i64 %pow.result
-    %pow.next_factor = mul i64 %pow.factor, %pow.factor
+    %pow.multiplied = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.result, i64 %pow.factor)
+    %pow.multiplied.result = extractvalue { i64, i1 } %pow.multiplied, 0
+    %pow.multiplied.overflowed = extractvalue { i64, i1 } %pow.multiplied, 1
+    %pow.next_result = select i1 %pow.is_odd, i64 %pow.multiplied.result, i64 %pow.result
     %pow.next_remaining = lshr i64 %pow.remaining, 1
-    br label %pow.loop
+    %pow.more = icmp ne i64 %pow.next_remaining, 0
+    %pow.next_factor = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %pow.factor, i64 %pow.factor)
+    %pow.next_factor.result = extractvalue { i64, i1 } %pow.next_factor, 0
+    %pow.next_factor.overflowed = extractvalue { i64, i1 } %pow.next_factor, 1
+    %pow.result_overflowed = and i1 %pow.is_odd, %pow.multiplied.overflowed
+    %pow.factor_overflowed = and i1 %pow.more, %pow.next_factor.overflowed
+    %pow.overflowed = or i1 %pow.result_overflowed, %pow.factor_overflowed
+    br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
     %add = add i64 %total5, %pow.result
@@ -265,6 +384,13 @@ ir: |
     %add8 = add i64 %i7, 1
     store i64 %add8, ptr %i, align 8
     br label %whilecond
+
+  pow.overflow:                                     ; preds = %pow.body
+    call void @llvm.trap()
+    unreachable
+
+  pow.overflow.ok:                                  ; preds = %pow.body
+    br label %pow.loop
 
   whileexit:                                        ; preds = %whilecond
     %total9 = load i64, ptr %total, align 8
@@ -280,4 +406,8 @@ ir: |
   ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
   declare void @llvm.trap() #0
 
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #1
+
   attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }
+  attributes #1 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
