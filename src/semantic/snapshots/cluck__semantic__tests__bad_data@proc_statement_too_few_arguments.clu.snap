@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proc_statement_too_few_arguments.clu
+---
+src: |
+  accept = proc(a, b: int)
+      return
+  end accept
+
+  start_up = proc()
+      accept(1)
+  end start_up
+err: |-
+  ArgumentCountMismatch {
+      name: "accept",
+      expected: 2,
+      got: 1,
+  }

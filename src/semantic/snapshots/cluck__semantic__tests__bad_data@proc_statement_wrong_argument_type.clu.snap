@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proc_statement_wrong_argument_type.clu
+---
+src: |
+  accept = proc(values: array[int])
+      return
+  end accept
+
+  start_up = proc()
+      accept(array[bool]$[true])
+  end start_up
+err: |-
+  TypeMismatch(
+      "Array(Bool)",
+      "Array(Int)",
+  )

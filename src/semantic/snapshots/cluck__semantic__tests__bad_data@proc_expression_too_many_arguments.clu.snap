@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proc_expression_too_many_arguments.clu
+---
+src: |
+  f = proc(a: int) returns (int)
+      return (a)
+  end f
+
+  start_up = proc() returns (int)
+      return (f(true, "extra"))
+  end start_up
+err: |-
+  ArgumentCountMismatch {
+      name: "f",
+      expected: 1,
+      got: 2,
+  }

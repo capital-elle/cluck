@@ -1,0 +1,7 @@
+choose = proc(ready: bool, value: int) returns (int)
+    return (value)
+end choose
+
+start_up = proc() returns (int)
+    return (choose(true, false))
+end start_up
