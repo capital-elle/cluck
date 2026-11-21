@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/duplicate_param_case_insensitive.clu
+---
+src: |
+  f = proc(a: int, A: bool) returns (int)
+      return (0)
+  end f
+err: |-
+  DuplicateSymbol(
+      "a",
+  )

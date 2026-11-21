@@ -226,3 +226,10 @@ fn proc_statement_argument_type_errors_point_at_the_argument() {
 
     insta::assert_snapshot!(error, @"type mismatch: expected Array(Int), got Array(Bool) at line 6, columns 12-30");
 }
+
+#[test]
+fn duplicate_formal_parameter_errors_point_at_the_procedure() {
+    let error = semantic_error("src/semantic/test_inputs/bad/duplicate_param_across_decls.clu");
+
+    insta::assert_snapshot!(error, @"duplicate symbol 'a' at line 1, columns 1-2");
+}
