@@ -127,26 +127,29 @@ fn start_up_truncates_int_results_outside_i32_range() {
 
 #[test]
 fn start_up_without_results_emits_verified_i32_main_returning_zero() {
-    let src = "start_up = proc ()\n  return\nend start_up\n";
-    let llvm_ctx = Context::create();
-    let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
-    compile_with_shim(src, &codegen_ctx).expect("shim emission should succeed");
-    codegen_ctx
-        .module
-        .verify()
-        .expect("module with zero-exit main shim should verify");
-    let ir = codegen_ctx.get_ir();
-    assert!(ir.contains("define i32 @main()"), "{ir}");
-    assert!(ir.contains("ret i32 0"), "{ir}");
+    let explicit_return = "start_up = proc ()\n  return\nend start_up\n";
+    let falls_off_end = "start_up = proc ()\n  foo: int := 4\nend start_up\n";
+    for src in [explicit_return, falls_off_end] {
+        let llvm_ctx = Context::create();
+        let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+        compile_with_shim(src, &codegen_ctx).expect("shim emission should succeed");
+        codegen_ctx
+            .module
+            .verify()
+            .expect("module with zero-exit main shim should verify");
+        let ir = codegen_ctx.get_ir();
+        assert!(ir.contains("define i32 @main()"), "{ir}");
+        assert!(ir.contains("ret i32 0"), "{ir}");
 
-    let jit_ctx = CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target());
-    compile_with_shim(src, &jit_ctx).expect("shim emission should succeed");
-    jit_ctx
-        .module
-        .verify()
-        .expect("JIT module with zero-exit main shim should verify");
-    let exit_code = run_main(&jit_ctx);
-    assert_eq!(exit_code, 0);
+        let jit_ctx = CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target());
+        compile_with_shim(src, &jit_ctx).expect("shim emission should succeed");
+        jit_ctx
+            .module
+            .verify()
+            .expect("JIT module with zero-exit main shim should verify");
+        let exit_code = run_main(&jit_ctx);
+        assert_eq!(exit_code, 0, "src = {src}");
+    }
 }
 
 #[test]

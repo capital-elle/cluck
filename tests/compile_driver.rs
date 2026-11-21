@@ -206,3 +206,9 @@ fn compiled_startup_without_results_builds_and_exits_with_0() {
     let code = build_and_run_exit_code("start_up = proc ()\n    return\nend start_up\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn compiled_startup_without_results_or_return_exits_with_0() {
+    let code = build_and_run_exit_code("start_up = proc()\n  foo: int := 4\nend start_up\n");
+    assert_eq!(code, Some(0));
+}
