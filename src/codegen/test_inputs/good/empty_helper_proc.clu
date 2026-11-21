@@ -1,0 +1,6 @@
+f = proc()
+end f
+
+start_up = proc()
+  f()
+end start_up

@@ -212,3 +212,17 @@ fn compiled_startup_without_results_or_return_exits_with_0() {
     let code = build_and_run_exit_code("start_up = proc()\n  foo: int := 4\nend start_up\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn compiled_empty_startup_exits_with_0() {
+    let code = build_and_run_exit_code("start_up = proc()\nend start_up\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn compiled_call_to_empty_procedure_returns_to_caller() {
+    let code = build_and_run_exit_code(
+        "f = proc()\nend f\n\nstart_up = proc() returns (int)\n  f()\n  return (37)\nend start_up\n",
+    );
+    assert_eq!(code, Some(37));
+}
