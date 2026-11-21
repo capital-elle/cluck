@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/assign_to_proc_name.clu
+---
+src: |
+  f = proc()
+      f := 1
+  end f
+err: |-
+  UndefinedSymbol(
+      "f",
+  )

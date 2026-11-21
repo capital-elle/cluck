@@ -14,12 +14,23 @@ use super::sem_tree::{
     Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
 
+/// A symbol bound in a lexical scope.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Binding {
+    /// A formal parameter or local variable with its CLU type.
+    Variable(TypeSpec),
+    /// The enclosing module's own abstraction name (CLU §13). Bound so nested scopes cannot
+    /// redeclare it, while remaining distinct from typed variables until routines can be used as
+    /// values.
+    Procedure,
+}
+
 #[derive(Debug)]
 pub struct Analyzer<'lib> {
     module_name: String,
     lib: &'lib Library,
     cur_module: Option<&'lib Abstraction>,
-    scope_list: Vec<HashMap<String, super::sem_tree::TypeSpec>>,
+    scope_list: Vec<HashMap<String, Binding>>,
     invocations: BTreeSet<String>,
     /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
     /// one.
@@ -61,7 +72,7 @@ impl<'lib> Analyzer<'lib> {
     }
 
     /// Get a mutable reference to the current scope.
-    fn cur_scope(&mut self) -> &mut HashMap<String, super::sem_tree::TypeSpec> {
+    fn cur_scope(&mut self) -> &mut HashMap<String, Binding> {
         self.scope_list
             .last_mut()
             .expect("scope stack is never empty")
@@ -69,7 +80,7 @@ impl<'lib> Analyzer<'lib> {
 
     /// Add a variable and its type to the current scope.
     pub fn add_to_current_scope(&mut self, name: String, typ: super::sem_tree::TypeSpec) {
-        self.cur_scope().insert(name, typ);
+        self.cur_scope().insert(name, Binding::Variable(typ));
     }
 
     /// Returns `true` if the given name is bound in any scope.
@@ -87,8 +98,11 @@ impl<'lib> Analyzer<'lib> {
     /// to be consistent to how we think about the problem.
     pub fn get_type(&self, name: &str) -> Option<&super::sem_tree::TypeSpec> {
         for scope in self.scope_list.iter().rev() {
-            if let Some(typ) = scope.get(name) {
-                return Some(typ);
+            if let Some(binding) = scope.get(name) {
+                return match binding {
+                    Binding::Variable(typ) => Some(typ),
+                    Binding::Procedure => None,
+                };
             }
         }
         None
@@ -140,8 +154,15 @@ impl<'lib> Analyzer<'lib> {
                     .lib
                     .get_proc(&p.name)
                     .map_err(|_| SemanticError::UndefinedSymbol(p.name.clone()))?;
-                self.cur_module = Some(my_mod);
-                Ok(TopLevelItem::Procedure(self.process_procedure(p)?))
+                let prev_module = self.cur_module.replace(my_mod);
+                let result = self.with_scope(|analyzer| {
+                    analyzer
+                        .cur_scope()
+                        .insert(p.name.clone(), Binding::Procedure);
+                    analyzer.process_procedure(p)
+                });
+                self.cur_module = prev_module;
+                Ok(TopLevelItem::Procedure(result?))
             }
         }
     }
@@ -420,7 +441,7 @@ impl<'lib> Analyzer<'lib> {
                 }
                 ast::Primary::Nil => Expression::Primary(super::sem_tree::Primary::Nil),
                 ast::Primary::Identifier(name) => {
-                    if !self.in_scope(name) {
+                    if self.get_type(name).is_none() {
                         return Err(SemanticError::UndefinedSymbol(name.clone()));
                     }
                     Expression::Primary(super::sem_tree::Primary::Identifier(name.clone()))
@@ -745,6 +766,8 @@ mod tests {
         for (params, duplicate) in [
             ("first, second, second: int", "second"),
             ("first: int, existing: bool", "existing"),
+            ("start_up: int", "start_up"),
+            ("first: int, START_UP: bool", "start_up"),
         ] {
             let failed = parse_str(&format!("start_up = proc({params}) end start_up"));
             assert_eq!(
@@ -752,11 +775,14 @@ mod tests {
                 SemanticError::DuplicateSymbol(duplicate.to_owned())
             );
             assert_eq!(analyzer.scope_list.len(), 1);
+            assert!(analyzer.cur_module.is_none());
+            assert!(!analyzer.in_scope("start_up"));
             assert!(!analyzer.in_scope("first"));
             assert!(!analyzer.in_scope("second"));
             assert_eq!(analyzer.get_type("existing"), Some(&TypeSpec::Bool));
             analyzer.analyze(&valid).unwrap();
             assert_eq!(analyzer.scope_list.len(), 1);
+            assert!(analyzer.cur_module.is_none());
         }
     }
 

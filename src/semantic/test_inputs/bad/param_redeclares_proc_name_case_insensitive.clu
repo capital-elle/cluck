@@ -1,0 +1,3 @@
+f = proc(F: int) returns (int)
+    return (0)
+end f

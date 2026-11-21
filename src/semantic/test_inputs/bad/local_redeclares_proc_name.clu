@@ -1,0 +1,4 @@
+f = proc() returns (int)
+    f: int := 1
+    return (f)
+end f

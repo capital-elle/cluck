@@ -1,0 +1,5 @@
+f = proc()
+    begin
+        f: int
+    end
+end f
