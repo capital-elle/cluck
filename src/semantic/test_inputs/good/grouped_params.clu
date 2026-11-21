@@ -1,0 +1,13 @@
+sum_if = proc(a, b: int, use_first, negate: bool) returns (int)
+    if use_first then
+        if negate then
+            return (-a)
+        end
+        return (a)
+    end
+    return (a + b)
+end sum_if
+
+other = proc(a, b: bool) returns (bool)
+    return (a & b)
+end other

@@ -1,0 +1,229 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/grouped_params.clu
+---
+src: |
+  sum_if = proc(a, b: int, use_first, negate: bool) returns (int)
+      if use_first then
+          if negate then
+              return (-a)
+          end
+          return (a)
+      end
+      return (a + b)
+  end sum_if
+
+  other = proc(a, b: bool) returns (bool)
+      return (a & b)
+  end other
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "sum_if",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Int,
+                      },
+                      Decl {
+                          names: [
+                              "use_first",
+                              "negate",
+                          ],
+                          typ: Bool,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      Identifier(
+                                          "use_first",
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "negate",
+                                                  ),
+                                              ),
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Return(
+                                                      [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: UnaryExp {
+                                                                  op: Negate,
+                                                                  exp: TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "a",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              },
+                                                          },
+                                                      ],
+                                                  ),
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "a",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Add,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "other",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Bool,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: BinaryExp {
+                                          op: And,
+                                          left: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "other",
+          Proc {
+              name: "other",
+              args: [
+                  Bool,
+                  Bool,
+              ],
+              returns: [
+                  Bool,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "sum_if",
+          Proc {
+              name: "sum_if",
+              args: [
+                  Int,
+                  Int,
+                  Bool,
+                  Bool,
+              ],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "other",
+          "test_module",
+      ),
+      (
+          "sum_if",
+          "test_module",
+      ),
+  ]

@@ -181,14 +181,16 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         ast: &ast::Procedure,
     ) -> Result<Procedure, SemanticError> {
-        let mut args = vec![];
+        let mut args = Vec::with_capacity(ast.arg_list.len());
         for a in &ast.arg_list {
-            args.push(self.process_declaration(a)?);
-        }
-        for a in &args {
-            for v in &a.names {
-                self.add_to_current_scope(v.clone(), a.typ.clone());
+            let decl = self.process_declaration(a)?;
+            for v in &decl.names {
+                if self.in_scope(v) {
+                    return Err(SemanticError::DuplicateSymbol(v.clone()));
+                }
+                self.add_to_current_scope(v.clone(), decl.typ.clone());
             }
+            args.push(decl);
         }
 
         let mut rets = vec![];
@@ -727,6 +729,32 @@ mod tests {
                 assert_eq!(analyzer.scope_list.len(), 1);
             }
             analyzer.analyze(&valid).unwrap();
+            analyzer.analyze(&valid).unwrap();
+            assert_eq!(analyzer.scope_list.len(), 1);
+        }
+    }
+
+    #[test]
+    fn duplicate_formal_parameter_restores_scopes() {
+        let valid = parse_str("start_up = proc(first: int, second: bool) end start_up");
+        let mut lib = Library::new();
+        lib.process_module("test", &valid).unwrap();
+        let mut analyzer = Analyzer::new("test", &lib);
+        analyzer.add_to_current_scope("existing".to_owned(), TypeSpec::Bool);
+
+        for (params, duplicate) in [
+            ("first, second, second: int", "second"),
+            ("first: int, existing: bool", "existing"),
+        ] {
+            let failed = parse_str(&format!("start_up = proc({params}) end start_up"));
+            assert_eq!(
+                analyzer.analyze(&failed).unwrap_err(),
+                SemanticError::DuplicateSymbol(duplicate.to_owned())
+            );
+            assert_eq!(analyzer.scope_list.len(), 1);
+            assert!(!analyzer.in_scope("first"));
+            assert!(!analyzer.in_scope("second"));
+            assert_eq!(analyzer.get_type("existing"), Some(&TypeSpec::Bool));
             analyzer.analyze(&valid).unwrap();
             assert_eq!(analyzer.scope_list.len(), 1);
         }
