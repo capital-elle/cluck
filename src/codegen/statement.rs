@@ -15,24 +15,17 @@ use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum};
 /// exactly one terminator. Emitting an instruction after a `ret` would cause the function to fail
 /// verification, so statements after a `return` are treated as unreachable and intentionally
 /// dropped.
-///
-/// `Ok(None)` means the statement list was empty and nothing was emitted. `Ok(Some(value))`
-/// contains the value of the last statement actually emitted, which is not necessarily the final
-/// statement in the list when emission stops early. [`sem_tree::RoutineBody`] maps `None` to
-/// [`CodeGenError::EmptyRoutineBody`], while [`sem_tree::Body`] ignores it and yields a constant
-/// zero because an empty `if` branch is legal.
 pub(super) fn codegen_statements<'ctx>(
     statements: &[sem_tree::Statement],
     context: &CodeGenContext<'ctx>,
-) -> Result<Option<AnyValueEnum<'ctx>>, CodeGenError> {
-    let mut last_value = None;
+) -> Result<(), CodeGenError> {
     for statement in statements {
-        last_value = Some(statement.codegen(context)?);
+        statement.codegen(context)?;
         if statement.terminates() {
             break;
         }
     }
-    Ok(last_value)
+    Ok(())
 }
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
