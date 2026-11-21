@@ -1,0 +1,3 @@
+f = proc()
+    f := 1
+end f

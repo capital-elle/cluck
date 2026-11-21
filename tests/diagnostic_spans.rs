@@ -233,3 +233,17 @@ fn duplicate_formal_parameter_errors_point_at_the_procedure() {
 
     insta::assert_snapshot!(error, @"duplicate symbol 'a' at line 1, columns 1-2");
 }
+
+#[test]
+fn formal_parameter_redeclaring_procedure_name_points_at_the_procedure() {
+    let error = semantic_error("src/semantic/test_inputs/bad/param_redeclares_proc_name.clu");
+
+    insta::assert_snapshot!(error, @"duplicate symbol 'f' at line 1, columns 1-2");
+}
+
+#[test]
+fn local_variable_redeclaring_procedure_name_points_at_the_declaration() {
+    let error = semantic_error("src/semantic/test_inputs/bad/local_redeclares_proc_name.clu");
+
+    insta::assert_snapshot!(error, @"duplicate symbol 'f' at line 2, columns 5-6");
+}

@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/param_redeclares_proc_name.clu
+---
+src: |
+  f = proc(f: int) returns (int)
+      return (f)
+  end f
+err: |-
+  DuplicateSymbol(
+      "f",
+  )
