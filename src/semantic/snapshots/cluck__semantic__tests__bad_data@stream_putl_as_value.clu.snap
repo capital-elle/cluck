@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/stream_putl_as_value.clu
+---
+src: |
+  % putl has no results, so a call to it can't be used as a value.
+  start_up = proc() returns (int)
+      out: stream := stream$primary_output()
+      x: int := stream$putl(out, "x")
+      return (x)
+  end start_up
+err: |-
+  CallNotSingleValued {
+      name: "stream$putl",
+      results: 0,
+  }

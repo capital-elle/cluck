@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/stream_is_not_a_string.clu
+---
+src: |
+  % A stream and a string are both pointers in generated code, but they are different types.
+  start_up = proc() returns (int)
+      s: string := stream$primary_output()
+      return (0)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Stream",
+      "String",
+  )

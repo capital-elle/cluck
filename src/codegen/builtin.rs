@@ -148,7 +148,11 @@ fn element_type(op: &ResolvedOp) -> Result<&TypeSpec, CodeGenError> {
 fn element_size(elem_type: &TypeSpec) -> u64 {
     match elem_type {
         TypeSpec::Null | TypeSpec::Bool | TypeSpec::Char => 1,
-        TypeSpec::Int | TypeSpec::Real | TypeSpec::String | TypeSpec::Array(_) => 8,
+        TypeSpec::Int
+        | TypeSpec::Real
+        | TypeSpec::String
+        | TypeSpec::Array(_)
+        | TypeSpec::Stream => 8,
     }
 }
 
@@ -170,7 +174,7 @@ fn encode_word<'ctx>(
             .builder
             .build_bit_cast(val.into_float_value(), word_type, "word")?
             .as_any_value_enum(),
-        TypeSpec::String | TypeSpec::Array(_) => context
+        TypeSpec::String | TypeSpec::Array(_) | TypeSpec::Stream => context
             .builder
             .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
             .as_any_value_enum(),

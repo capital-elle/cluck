@@ -1,0 +1,5 @@
+% A stream and a string are both pointers in generated code, but they are different types.
+start_up = proc() returns (int)
+    s: string := stream$primary_output()
+    return (0)
+end start_up

@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    stream$putl(stream$primary_output(), 42)
+    return (0)
+end start_up

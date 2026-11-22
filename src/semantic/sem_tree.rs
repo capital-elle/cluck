@@ -74,6 +74,8 @@ pub enum TypeSpec {
     Char,
     String,
     Array(Box<TypeSpec>),
+    /// The library's text stream type (Appendix III).
+    Stream,
 }
 
 impl fmt::Display for TypeSpec {
@@ -97,6 +99,7 @@ impl TryFrom<&ast::TypeSpec> for TypeSpec {
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
             ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(inner.as_ref().try_into()?)),
+            ast::TypeSpec::Named(name) if name == "stream" => TypeSpec::Stream,
             ast::TypeSpec::Named(name) => return Err(SemanticError::UndefinedSymbol(name.clone())),
         })
     }
