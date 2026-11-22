@@ -114,6 +114,7 @@ add_library(cluck
     src/int.cpp
     src/real.cpp
     src/runtime.cpp
+    src/stream.cpp
     $<TARGET_OBJECTS:gc>
 )
 # Static-library dependencies are normally separate archives. Include GC's
@@ -127,7 +128,7 @@ set_target_properties(gc PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 enable_testing()
 include(GoogleTest)
-set(cluck_test_suites array int real string)
+set(cluck_test_suites array int real stream string)
 foreach(suite IN LISTS cluck_test_suites)
   add_executable(${suite}_tests src/${suite}_test.cpp src/test_runtime.cpp)
   target_include_directories(${suite}_tests PRIVATE $<TARGET_PROPERTY:gc,INTERFACE_INCLUDE_DIRECTORIES>)

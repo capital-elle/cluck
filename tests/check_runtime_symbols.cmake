@@ -9,6 +9,7 @@ foreach(symbol
     CLU_RT_array_create CLU_RT_array_addh
     CLU_RT_int_parse CLU_RT_int_unparse
     CLU_RT_real_parse CLU_RT_real_unparse
+    CLU_RT_stream_primary_output CLU_RT_stream_puts CLU_RT_stream_putl
     CLU_RT_string_s2ac CLU_RT_string_ac2s)
   # Mach-O prefixes C symbols with one underscore; ELF does not.
   if(NOT symbols MATCHES "[ \t]T[ \t]+_?${symbol}(\r?\n|$)")
