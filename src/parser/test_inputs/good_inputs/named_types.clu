@@ -1,0 +1,8 @@
+% A type that isn't a reserved word, such as the library type stream, is named by an identifier.
+echo = proc(out: stream, text: string) returns (stream)
+    s: stream := out
+    t, u: stream
+    stream$putl(s, text)
+    stream$puts(stream$primary_output(), int$unparse(1))
+    return (s)
+end echo

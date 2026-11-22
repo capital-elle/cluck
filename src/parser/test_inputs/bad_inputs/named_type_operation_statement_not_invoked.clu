@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    stream$primary_output
+    return (0)
+end start_up

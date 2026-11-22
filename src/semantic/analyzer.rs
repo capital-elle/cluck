@@ -496,9 +496,10 @@ impl<'lib> Analyzer<'lib> {
         low_bound: Option<&ast::SpannedExpression>,
         vals: &[ast::SpannedExpression],
     ) -> Result<super::sem_tree::Primary, SemanticError> {
-        let TypeSpec::Array(elem_type) = self.process_typespec(typ)? else {
+        let resolved = self.process_typespec(typ)?;
+        let TypeSpec::Array(elem_type) = resolved else {
             return Err(SemanticError::TypeMismatch(
-                format!("{:?}", typ),
+                format!("{resolved:?}"),
                 "Array".to_string(),
             ));
         };
@@ -680,15 +681,11 @@ impl<'lib> Analyzer<'lib> {
         Ok(TypedExpression { typ, exp })
     }
 
-    /// `ast::TypeSpec` and `sem_tree::TypeSpec` are structurally identical, so the conversion
-    /// itself is infallible and lives as a `From` impl on `sem_tree::TypeSpec`; this stays
-    /// `Result`-returning so call sites (mid-conversion to a `Result`-threaded tree) don't all
-    /// need to change if that ever stops being true.
     fn process_typespec(
         &self,
         ast: &ast::TypeSpec,
     ) -> Result<super::sem_tree::TypeSpec, SemanticError> {
-        Ok(ast.into())
+        ast.try_into()
     }
     fn process_declaration(&self, ast: &ast::Decl) -> Result<Decl, SemanticError> {
         Ok(Decl {

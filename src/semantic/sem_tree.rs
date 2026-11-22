@@ -4,6 +4,7 @@
 use std::fmt;
 
 use super::builtins::ResolvedOp;
+use super::error::SemanticError;
 use crate::lex::{CluChar, CluString};
 use crate::parser::ast;
 
@@ -73,6 +74,8 @@ pub enum TypeSpec {
     Char,
     String,
     Array(Box<TypeSpec>),
+    /// The library's text stream type (Appendix III).
+    Stream,
 }
 
 impl fmt::Display for TypeSpec {
@@ -82,21 +85,23 @@ impl fmt::Display for TypeSpec {
     }
 }
 
-/// `ast::TypeSpec` and `sem_tree::TypeSpec` are structurally identical — the semantic tree
-/// keeps its own copy so it isn't coupled to the parser's tree, but the conversion between them
-/// is otherwise mechanical and infallible, so it lives here as one `From` impl instead of being
-/// hand-rolled at every `process_typespec` call site in the analyzer.
-impl From<&ast::TypeSpec> for TypeSpec {
-    fn from(typ: &ast::TypeSpec) -> Self {
-        match typ {
+/// The semantic tree keeps its own copy of the parser's types, so it isn't coupled to the parser's
+/// tree. A named type is resolved here, and fails if the name isn't a type.
+impl TryFrom<&ast::TypeSpec> for TypeSpec {
+    type Error = SemanticError;
+
+    fn try_from(typ: &ast::TypeSpec) -> Result<Self, SemanticError> {
+        Ok(match typ {
             ast::TypeSpec::Null => TypeSpec::Null,
             ast::TypeSpec::Bool => TypeSpec::Bool,
             ast::TypeSpec::Int => TypeSpec::Int,
             ast::TypeSpec::Real => TypeSpec::Real,
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
-            ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(inner.as_ref().into())),
-        }
+            ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(inner.as_ref().try_into()?)),
+            ast::TypeSpec::Named(name) if name == "stream" => TypeSpec::Stream,
+            ast::TypeSpec::Named(name) => return Err(SemanticError::UndefinedSymbol(name.clone())),
+        })
     }
 }
 

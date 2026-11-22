@@ -121,7 +121,12 @@ fn runtime_function<'ctx>(
     if runtime.elem_size {
         params.push(word_type.into());
     }
-    let fn_type = return_type(op.returns(), context).fn_type(&params, false);
+    // A CLU proc with no results returns an unused i64, but libcluck's functions are C, so one
+    // with no results must be declared void to match its definition.
+    let fn_type = match op.returns() {
+        [] => context.context.void_type().fn_type(&params, false),
+        returns => return_type(returns, context).fn_type(&params, false),
+    };
     match context.module.get_function(runtime.symbol) {
         Some(function) if function.get_type() == fn_type => Ok(function),
         Some(_) => Err(CodeGenError::BuildFailed(format!(
@@ -148,7 +153,11 @@ fn element_type(op: &ResolvedOp) -> Result<&TypeSpec, CodeGenError> {
 fn element_size(elem_type: &TypeSpec) -> u64 {
     match elem_type {
         TypeSpec::Null | TypeSpec::Bool | TypeSpec::Char => 1,
-        TypeSpec::Int | TypeSpec::Real | TypeSpec::String | TypeSpec::Array(_) => 8,
+        TypeSpec::Int
+        | TypeSpec::Real
+        | TypeSpec::String
+        | TypeSpec::Array(_)
+        | TypeSpec::Stream => 8,
     }
 }
 
@@ -170,7 +179,7 @@ fn encode_word<'ctx>(
             .builder
             .build_bit_cast(val.into_float_value(), word_type, "word")?
             .as_any_value_enum(),
-        TypeSpec::String | TypeSpec::Array(_) => context
+        TypeSpec::String | TypeSpec::Array(_) | TypeSpec::Stream => context
             .builder
             .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
             .as_any_value_enum(),

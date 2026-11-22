@@ -1,0 +1,14 @@
+% stream$primary_output, puts and putl (Appendix III), with int$unparse to print a number.
+% Identifiers aren't case sensitive, so Stream names the same type as stream.
+greet = proc(out: Stream, name: string) returns (stream)
+    stream$puts(out, "hello, ")
+    stream$putl(out, name)
+    return (out)
+end greet
+
+start_up = proc() returns (int)
+    out: stream := stream$primary_output()
+    out := greet(out, "world")
+    stream$putl(stream$primary_output(), int$unparse(42))
+    return (0)
+end start_up

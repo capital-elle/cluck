@@ -1,0 +1,77 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/identifier_statements_still_parse.clu
+---
+src: |
+  % Statements that start with an identifier but aren't a type operation are unchanged.
+  start_up = proc() returns (int)
+      stream: int := 1
+      stream := stream + 1
+      f(stream)
+      return (stream)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "stream",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          },
+                          Assign {
+                              name: "stream",
+                              exp: BinaryExp {
+                                  op: Add,
+                                  left: Primary(
+                                      Identifier(
+                                          "stream",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Invocation {
+                              target: Identifier(
+                                  "f",
+                              ),
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "stream",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "stream",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

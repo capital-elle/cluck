@@ -1,0 +1,6 @@
+% A bare identifier in a constant list stays an expression, since it could name a variable.
+start_up = proc() returns (int)
+    x: int := 1
+    p: int := int$op[stream, x + 1, stream$primary_output(), array[stream]]
+    return (x)
+end start_up

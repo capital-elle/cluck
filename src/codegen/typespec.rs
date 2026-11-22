@@ -37,7 +37,9 @@ impl LLVMTypes for sem_tree::TypeSpec {
             TypeSpec::Real => context.context.f64_type().into(),
             TypeSpec::Char => context.context.i8_type().into(),
             TypeSpec::String => context.context.ptr_type(AddressSpace::default()).into(),
-            TypeSpec::Array(..) => context.context.ptr_type(AddressSpace::default()).into(),
+            TypeSpec::Array(..) | TypeSpec::Stream => {
+                context.context.ptr_type(AddressSpace::default()).into()
+            }
         };
         llvm_type
     }

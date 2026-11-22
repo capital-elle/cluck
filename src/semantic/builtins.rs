@@ -17,8 +17,8 @@
 //! ## Value encoding
 //!
 //! An argument or result is passed as the LLVM type of its CLU type: `int` is an `int64_t`,
-//! `real` a `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string` and `array[t]` a
-//! pointer. One runtime function serves every instance of a parameterised type, so an argument of
+//! `real` a `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string`, `array[t]` and
+//! `stream` a pointer. A function for an operation with no results returns `void`. One runtime function serves every instance of a parameterised type, so an argument of
 //! the parameter type `t` is a 64-bit word instead. Operations that need to know how big `t` is
 //! take `elem_size` after their own arguments. `elem_size` is the number of low-order bytes of the
 //! word that hold the value:
@@ -32,6 +32,7 @@
 //! | `null`          | 1           | zero-extended, and carries no value |
 //! | `string`        | 8           | the pointer, as an integer          |
 //! | `array[T]`      | 8           | the pointer, as an integer          |
+//! | `stream`        | 8           | the pointer, as an integer          |
 //!
 //! No operation returns a `t` yet, so code generation rejects one.
 //!
@@ -68,6 +69,12 @@
 //! /* string$s2ac returns a new array[char]; string$ac2s takes one. */
 //! void *CLU_RT_string_s2ac(const void *string);
 //! void *CLU_RT_string_ac2s(const void *array);
+//!
+//! /* stream$primary_output returns the same stream every time. stream$puts writes the string's
+//!    bytes, and stream$putl writes them followed by a newline. */
+//! void *CLU_RT_stream_primary_output(void);
+//! void CLU_RT_stream_puts(void *stream, const void *string);
+//! void CLU_RT_stream_putl(void *stream, const void *string);
 //! ```
 //!
 //! `CLU_RT_array_addh` must return the same pointer it was given. Arrays are mutable objects with
@@ -99,6 +106,7 @@ pub enum BuiltinType {
     Char,
     String,
     Array,
+    Stream,
 }
 
 impl BuiltinType {
@@ -111,6 +119,7 @@ impl BuiltinType {
             TypeSpec::Char => BuiltinType::Char,
             TypeSpec::String => BuiltinType::String,
             TypeSpec::Array(_) => BuiltinType::Array,
+            TypeSpec::Stream => BuiltinType::Stream,
         }
     }
 
@@ -123,6 +132,7 @@ impl BuiltinType {
             BuiltinType::Char => "char",
             BuiltinType::String => "string",
             BuiltinType::Array => "array",
+            BuiltinType::Stream => "stream",
         }
     }
 }
@@ -317,6 +327,33 @@ static CONVERSION_OPS: &[Operation] = &[
     ),
 ];
 
+static STREAM_OPS: &[Operation] = &[
+    runtime_op(
+        BuiltinType::Stream,
+        "primary_output",
+        &[],
+        &[OpType::Owner],
+        &[],
+        "CLU_RT_stream_primary_output",
+    ),
+    runtime_op(
+        BuiltinType::Stream,
+        "puts",
+        &[OpType::Owner, OpType::String],
+        &[],
+        &["not_possible"],
+        "CLU_RT_stream_puts",
+    ),
+    runtime_op(
+        BuiltinType::Stream,
+        "putl",
+        &[OpType::Owner, OpType::String],
+        &[],
+        &["not_possible"],
+        "CLU_RT_stream_putl",
+    ),
+];
+
 static INT_OPS: &[Operation] = &[
     int_op("add", INTS, INT, &["overflow"], IntOp::Add),
     int_op("sub", INTS, INT, &["overflow"], IntOp::Sub),
@@ -346,6 +383,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
     std::iter::once(&ARRAY_CREATE)
         .chain(INT_OPS)
         .chain(CONVERSION_OPS)
+        .chain(STREAM_OPS)
 }
 
 /// An operation applied to a specific owner type, with that type's parameters substituted into
