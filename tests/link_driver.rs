@@ -194,6 +194,8 @@ fn runtime_bundles_collector_even_when_separate_archives_exist() {
     ];
     #[cfg(target_os = "linux")]
     expected.push("-ldl".into());
+    #[cfg(all(unix, not(any(target_os = "macos", target_os = "haiku"))))]
+    expected.push("-lm".into());
     #[cfg(all(unix, not(target_os = "macos")))]
     expected.push("-pthread".into());
     expected.extend(["-o".into(), options.output.clone().into_os_string()]);
