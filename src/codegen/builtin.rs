@@ -121,7 +121,12 @@ fn runtime_function<'ctx>(
     if runtime.elem_size {
         params.push(word_type.into());
     }
-    let fn_type = return_type(op.returns(), context).fn_type(&params, false);
+    // A CLU proc with no results returns an unused i64, but libcluck's functions are C, so one
+    // with no results must be declared void to match its definition.
+    let fn_type = match op.returns() {
+        [] => context.context.void_type().fn_type(&params, false),
+        returns => return_type(returns, context).fn_type(&params, false),
+    };
     match context.module.get_function(runtime.symbol) {
         Some(function) if function.get_type() == fn_type => Ok(function),
         Some(_) => Err(CodeGenError::BuildFailed(format!(

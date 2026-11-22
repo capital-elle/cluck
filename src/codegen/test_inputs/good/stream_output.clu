@@ -1,0 +1,14 @@
+% puts and putl have no results, so their runtime functions return void. An array element that
+% is a stream is passed to the runtime as an 8-byte word holding the pointer.
+greet = proc(out: stream, name: string) returns (stream)
+    stream$puts(out, "hello, ")
+    stream$putl(out, name)
+    return (out)
+end greet
+
+start_up = proc() returns (int)
+    out: stream := greet(stream$primary_output(), "world")
+    stream$putl(stream$primary_output(), int$unparse(42))
+    outs: array[stream] := array[stream]$[out]
+    return (0)
+end start_up

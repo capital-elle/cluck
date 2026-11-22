@@ -1,0 +1,73 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/stream_output.clu
+---
+src: |
+  % puts and putl have no results, so their runtime functions return void. An array element that
+  % is a stream is passed to the runtime as an 8-byte word holding the pointer.
+  greet = proc(out: stream, name: string) returns (stream)
+      stream$puts(out, "hello, ")
+      stream$putl(out, name)
+      return (out)
+  end greet
+
+  start_up = proc() returns (int)
+      out: stream := greet(stream$primary_output(), "world")
+      stream$putl(stream$primary_output(), int$unparse(42))
+      outs: array[stream] := array[stream]$[out]
+      return (0)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"hello, " }, align 8
+  @str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"world" }, align 8
+
+  define ptr @greet(ptr %out, ptr %name) {
+  entry:
+    %out1 = alloca ptr, align 8
+    store ptr %out, ptr %out1, align 8
+    %name2 = alloca ptr, align 8
+    store ptr %name, ptr %name2, align 8
+    %out3 = load ptr, ptr %out1, align 8
+    call void @CLU_RT_stream_puts(ptr %out3, ptr @str.0)
+    %out4 = load ptr, ptr %out1, align 8
+    %name5 = load ptr, ptr %name2, align 8
+    call void @CLU_RT_stream_putl(ptr %out4, ptr %name5)
+    %out6 = load ptr, ptr %out1, align 8
+    ret ptr %out6
+  }
+
+  define i64 @start_up() {
+  entry:
+    %out = alloca ptr, align 8
+    %call = call ptr @CLU_RT_stream_primary_output()
+    %call1 = call ptr @greet(ptr %call, ptr @str.1)
+    store ptr %call1, ptr %out, align 8
+    %call2 = call ptr @CLU_RT_stream_primary_output()
+    %call3 = call ptr @CLU_RT_int_unparse(i64 42)
+    call void @CLU_RT_stream_putl(ptr %call2, ptr %call3)
+    %outs = alloca ptr, align 8
+    %call4 = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    %out5 = load ptr, ptr %out, align 8
+    %word = ptrtoint ptr %out5 to i64
+    %call6 = call ptr @CLU_RT_array_addh(ptr %call4, i64 %word)
+    store ptr %call6, ptr %outs, align 8
+    ret i64 0
+  }
+
+  declare void @CLU_RT_stream_puts(ptr, ptr)
+
+  declare void @CLU_RT_stream_putl(ptr, ptr)
+
+  declare ptr @CLU_RT_stream_primary_output()
+
+  declare ptr @CLU_RT_int_unparse(i64)
+
+  declare ptr @CLU_RT_array_create(i64, i64)
+
+  declare ptr @CLU_RT_array_addh(ptr, i64)
