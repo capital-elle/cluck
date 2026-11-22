@@ -1,0 +1,7 @@
+% Statements that start with an identifier but aren't a type operation are unchanged.
+start_up = proc() returns (int)
+    stream: int := 1
+    stream := stream + 1
+    f(stream)
+    return (stream)
+end start_up

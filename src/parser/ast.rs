@@ -96,6 +96,8 @@ pub enum TypeSpec {
     Char,
     String,
     Array(Box<TypeSpec>),
+    /// A type named by an identifier rather than a reserved word, such as `stream`.
+    Named(String),
 }
 
 /// The statement is a core building block of the language.  The types of statements will be built

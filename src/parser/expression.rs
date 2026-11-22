@@ -307,11 +307,12 @@ fn parse_constant_parameters(ts: &mut TokenStream) -> Result<Vec<ast::Constant>,
 }
 
 /// Parse a constant, which is a type spec or an expression. The only expressions that start with a
-/// type spec are `TypeSpec$` forms such as `array[int]$create(1)`.
+/// type spec are `TypeSpec$` forms such as `array[int]$create(1)`. A lone identifier could name
+/// either a type or a variable, so it's left as an expression for semantic analysis to resolve.
 fn parse_constant(ts: &mut TokenStream) -> Result<ast::Constant, ParseError> {
     ts.checkpoint();
     if let Ok(typ) = parse_typespec(ts) {
-        if !ts.is_next(&Token::Dollar) {
+        if !ts.is_next(&Token::Dollar) && !matches!(typ, ast::TypeSpec::Named(_)) {
             ts.commit();
             return Ok(ast::Constant::Type(typ));
         }

@@ -1,0 +1,138 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/named_types.clu
+---
+src: |
+  % A type that isn't a reserved word, such as the library type stream, is named by an identifier.
+  echo = proc(out: stream, text: string) returns (stream)
+      s: stream := out
+      t, u: stream
+      stream$putl(s, text)
+      stream$puts(stream$primary_output(), int$unparse(1))
+      return (s)
+  end echo
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "echo",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "out",
+                          ],
+                          typ: Named(
+                              "stream",
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "text",
+                          ],
+                          typ: String,
+                      },
+                  ],
+                  returns: [
+                      Named(
+                          "stream",
+                      ),
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "s",
+                              typ: Named(
+                                  "stream",
+                              ),
+                              exp: Primary(
+                                  Identifier(
+                                      "out",
+                                  ),
+                              ),
+                          },
+                          Decl {
+                              vars: [
+                                  "t",
+                                  "u",
+                              ],
+                              typ: Named(
+                                  "stream",
+                              ),
+                          },
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: Named(
+                                      "stream",
+                                  ),
+                                  name: "putl",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "s",
+                                      ),
+                                  ),
+                                  Primary(
+                                      Identifier(
+                                          "text",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: Named(
+                                      "stream",
+                                  ),
+                                  name: "puts",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Named(
+                                                  "stream",
+                                              ),
+                                              name: "primary_output",
+                                              parameters: [],
+                                          },
+                                          args: [],
+                                      },
+                                  ),
+                                  Primary(
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Int,
+                                              name: "unparse",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "s",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

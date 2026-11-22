@@ -39,6 +39,9 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.skip_semi();
             Ok(Some(ast::Statement::Return(exprs)))
         }
+        Token::Identifier(_) if matches!(ts.peek_n(2), [_, Token::Dollar]) => {
+            parse_type_statement(ts)
+        }
         Token::Identifier(name) => {
             ts.advance(); // consume the identifier
             let statement = process_identifier(ts, name)?;
@@ -94,19 +97,24 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.skip_semi();
             Ok(Some(ast::Statement::Block(body)))
         }
-        _ => match parse_type_primary(ts)? {
-            Some((ast::Primary::Invocation { target, args }, _)) => {
-                ts.skip_semi();
-                Ok(Some(ast::Statement::Invocation {
-                    target: *target,
-                    args,
-                }))
-            }
-            Some(_) => Err(ParseError::ParseFailed(
-                "a statement that starts with a type must be an invocation".to_owned(),
-            )),
-            None => Ok(None),
-        },
+        _ => parse_type_statement(ts),
+    }
+}
+
+/// Parse a statement that starts with `TypeSpec$`, or return `None` at the end of a block.
+fn parse_type_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
+    match parse_type_primary(ts)? {
+        Some((ast::Primary::Invocation { target, args }, _)) => {
+            ts.skip_semi();
+            Ok(Some(ast::Statement::Invocation {
+                target: *target,
+                args,
+            }))
+        }
+        Some(_) => Err(ParseError::ParseFailed(
+            "a statement that starts with a type must be an invocation".to_owned(),
+        )),
+        None => Ok(None),
     }
 }
 
