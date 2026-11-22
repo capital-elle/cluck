@@ -58,6 +58,10 @@ impl LinkOptions {
         }
         #[cfg(target_os = "linux")]
         command.arg("-ldl");
+        // Real `**` and `//` can lower to `pow` and `fmod`, which C drivers don't link implicitly.
+        // macOS and Haiku have no separate libm, and Haiku's linker rejects `-lm`.
+        #[cfg(all(unix, not(any(target_os = "macos", target_os = "haiku"))))]
+        command.arg("-lm");
         #[cfg(all(unix, not(target_os = "macos")))]
         command.arg("-pthread");
         command.args(&self.driver_arg);
