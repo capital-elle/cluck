@@ -2,15 +2,18 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// The directory holding the real libcluck.a, which these tests link against.
+/// The directory holding the real libcluck.a, which these tests link against: `CLUCK_RUNTIME_DIR`,
+/// or the in-tree `runtime/build` when that is unset or empty.
 fn runtime_dir() -> PathBuf {
     let dir = std::env::var_os("CLUCK_RUNTIME_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .expect("console output tests link libcluck: set CLUCK_RUNTIME_DIR to its build directory");
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("runtime/build"));
     assert!(
         dir.join("libcluck.a").is_file(),
-        "CLUCK_RUNTIME_DIR ({}) has no libcluck.a",
+        "console output tests link libcluck, but {} has no libcluck.a. Build it with \
+         `cmake -S runtime -B runtime/build && cmake --build runtime/build --target cluck`, \
+         or set CLUCK_RUNTIME_DIR to another build directory",
         dir.display()
     );
     dir
