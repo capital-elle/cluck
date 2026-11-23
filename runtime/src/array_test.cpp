@@ -21,6 +21,23 @@ TEST(ArrayTest, array_construct)
     ASSERT_EQ(data_ptr[9], 10);
 }
 
+TEST(ArrayTest, ConstructedStorageKindFollowsElementWidth)
+{
+    using cluck::test::GcKind;
+    using cluck::test::gc_kind;
+    uint8_t bytes[] = {1, 2, 3};
+    EXPECT_EQ(gc_kind(__Array_construct(0, bytes, 3, sizeof(uint8_t)).data), GcKind::PointerFree);
+    void *words[] = {bytes, nullptr};
+    EXPECT_EQ(gc_kind(__Array_construct(0, words, 2, sizeof(void *)).data), GcKind::Scanned);
+}
+
+TEST(ArrayDeathTest, ConstructByteCountOverflowAborts)
+{
+    uint64_t word = 0;
+    const size_t len = std::numeric_limits<size_t>::max() / sizeof(word) + 1;
+    EXPECT_DEATH(__Array_construct(0, &word, len, sizeof(word)), "byte count overflow");
+}
+
 namespace
 {
 cluck::RuntimeArray *create(int64_t low, int64_t width)
