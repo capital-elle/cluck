@@ -1,3 +1,5 @@
+mod common;
+
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -26,21 +28,30 @@ fn compile_and_shorthand_emit_objects_without_linking() {
     )
     .unwrap();
     for explicit in [true, false] {
-        let result = compile(
-            dir,
-            explicit,
-            &["main.clu", "helper.clu", "--emit-assembly"],
-        );
-        assert!(
-            result.status.success(),
-            "{}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-        for file in ["main.clu.o", "helper.clu.o", "main.clu.s", "helper.clu.s"] {
-            assert!(fs::metadata(dir.join(file)).unwrap().len() > 0);
-            fs::remove_file(dir.join(file)).unwrap();
+        for assembly in [false, true] {
+            let mut args = vec!["main.clu", "helper.clu"];
+            if assembly {
+                args.push("--emit-assembly");
+            }
+            let result = compile(dir, explicit, &args);
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            for file in ["main.clu.o", "helper.clu.o"] {
+                assert!(fs::metadata(dir.join(file)).unwrap().len() > 0);
+                fs::remove_file(dir.join(file)).unwrap();
+            }
+            for file in ["main.clu.s", "helper.clu.s"] {
+                assert_eq!(dir.join(file).exists(), assembly, "{file}");
+                if assembly {
+                    assert!(fs::metadata(dir.join(file)).unwrap().len() > 0);
+                    fs::remove_file(dir.join(file)).unwrap();
+                }
+            }
+            assert!(!dir.join("a.out").exists());
         }
-        assert!(!dir.join("a.out").exists());
     }
 }
 
@@ -156,41 +167,7 @@ fn compile_rejects_start_up_with_arguments() {
 }
 
 fn build_and_run_exit_code(src: &str) -> Option<i32> {
-    let directory = tempfile::tempdir().unwrap();
-    let dir = directory.path();
-    fs::write(dir.join("main.clu"), src).unwrap();
-    let compiled = compile(dir, true, &["main.clu"]);
-    assert!(
-        compiled.status.success(),
-        "{}",
-        String::from_utf8_lossy(&compiled.stderr)
-    );
-    let object = dir.join("main.clu.o");
-    assert!(object.is_file());
-
-    // Every main() starts libcluck, which these tests don't link, so stand in for it.
-    let runtime = dir.join("runtime_stub.cpp");
-    fs::write(&runtime, "extern \"C\" void CLU_RT_init(void) {}\n").unwrap();
-
-    let executable = dir.join("program");
-    let linked = Command::new("c++")
-        .arg(&object)
-        .arg(&runtime)
-        .arg("-o")
-        .arg(&executable)
-        .output()
-        .expect("c++ driver should execute");
-    assert!(
-        linked.status.success(),
-        "{}",
-        String::from_utf8_lossy(&linked.stderr)
-    );
-
-    Command::new(&executable)
-        .output()
-        .expect("compiled program should execute")
-        .status
-        .code()
+    common::build_and_run(src).status.code()
 }
 
 #[test]
