@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  LLVM_SYS_221_PREFIX: /usr/lib/llvm-22
+
+jobs:
+  runtime:
+    name: runtime (${{ matrix.cc }})
+    # Ubuntu 26.04 provides LLVM 22 for the compiler job. The runtime builds on the same image, so
+    # the libcluck that the compiler tests link is built by the toolchain tested here.
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cc: gcc,   cxx: g++ }
+          - { cc: clang, cxx: clang++ }
+
+    steps:
+    - uses: actions/checkout@v7
+    # googletest and bdwgc together are tens of megabytes of source plus a from-source bdwgc
+    # build, so a cold _deps dominates the run time.
+    - name: Cache FetchContent dependencies
+      uses: actions/cache@v6
+      with:
+        path: runtime/build/_deps
+        key: deps-${{ runner.os }}-${{ matrix.cc }}-${{ hashFiles('runtime/CMakeLists.txt') }}
+        restore-keys: deps-${{ runner.os }}-${{ matrix.cc }}-
+    - name: Configure
+      env:
+        CC: ${{ matrix.cc }}
+        CXX: ${{ matrix.cxx }}
+      run: cmake -S runtime -B runtime/build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCLUCK_WERROR=ON
+    - name: Build
+      run: cmake --build runtime/build -j
+    - name: Test
+      run: ctest --test-dir runtime/build --output-on-failure
+
+  compiler:
+    runs-on: ubuntu-26.04
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install LLVM 22
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends llvm-22-dev
+    - name: llvm-config
+      run: llvm-config-22 --version --bindir --libdir
+    - name: Check formatting
+      run: cargo fmt --check
+    - name: Clippy
+      run: cargo clippy --all-targets -- -D warnings
+    # Restore the gcc runtime job's dependencies without saving, so the two jobs don't race to
+    # save the same key.
+    - name: Restore FetchContent dependencies
+      uses: actions/cache/restore@v6
+      with:
+        path: runtime/build/_deps
+        key: deps-${{ runner.os }}-gcc-${{ hashFiles('runtime/CMakeLists.txt') }}
+        restore-keys: deps-${{ runner.os }}-gcc-
+    - name: Build libcluck
+      # The same compilers as the gcc runtime job, so the restored dependencies don't rebuild.
+      env:
+        CC: gcc
+        CXX: g++
+      run: |
+        cmake -S runtime -B runtime/build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCLUCK_WERROR=ON
+        cmake --build runtime/build --target cluck -j
+    - name: Run tests
+      env:
+        CLUCK_RUNTIME_DIR: ${{ github.workspace }}/runtime/build
+      run: cargo test --verbose
