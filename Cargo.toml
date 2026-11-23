@@ -2,8 +2,8 @@
 name = "cluck"
 version = "0.1.0"
 edition = "2021"
-# MSRV: bounded by clap 4.6.
-rust-version = "1.85"
+# MSRV: bounded by inkwell 0.10, which uses let chains.
+rust-version = "1.88"
 
 [lints.rust]
 # Homebrew's LLVM re-exported libunwind under an install name that didn't match its

@@ -22,12 +22,53 @@ existing CLU projects that may still exist. But at
 the end of the day, this project exists to try and let people interested in software engineering history play around
 with a lesser known language that still has influence on the languages of today.
 
+## Building cluck
+
+This repository holds two pieces, which are built separately:
+
+- `cluck`, the compiler, written in Rust, at the top level.
+- libcluck, the runtime, written in C++20, in `runtime/`. Every compiled CLU
+  program links against it, and it bundles the garbage collector.
+
+You need:
+
+- Rust 1.88 or later.
+- LLVM 22.1. The build finds `llvm-config` on your `PATH`, or under
+  `LLVM_SYS_221_PREFIX` if you set it (for example `/usr/lib/llvm-22`).
+- CMake 3.20 or later and a C++20 compiler (gcc or clang).
+- Git, which CMake uses to fetch the garbage collector.
+- Network access the first time you configure the runtime. CMake downloads
+  googletest and the bdwgc garbage collector into the build directory.
+
+Build and test the runtime first. CMake builds must use a separate build
+directory:
+
+```sh
+cmake -S runtime -B runtime/build
+cmake --build runtime/build
+ctest --test-dir runtime/build
+```
+
+Then build and test the compiler:
+
+```sh
+cargo build --release
+cargo test
+```
+
+The compiler ends up at `target/release/cluck`. The examples below call it
+`cluck`, so add `target/release` to your `PATH` or use the full path. `cargo test` includes
+end-to-end tests that compile CLU programs and link them against
+`runtime/build/libcluck.a`. Set `CLUCK_RUNTIME_DIR` to use a runtime built
+somewhere else. Cargo doesn't rebuild the runtime, so run
+`cmake --build runtime/build` again after you change it.
+
 ## Compiling and linking
 
 Build an executable in one command:
 
 ```sh
-cluck build demo.clu helpers.clu --runtime-dir ../cluck-std-lib/build -o demo
+cluck build demo.clu helpers.clu --runtime-dir runtime/build -o demo
 ```
 
 `build` compiles all sources together, then links only their emitted objects.
@@ -39,7 +80,7 @@ To compile and link separately:
 
 ```sh
 cluck compile demo.clu helpers.clu
-cluck link demo.clu.o helpers.clu.o --runtime-dir ../cluck-std-lib/build -o demo
+cluck link demo.clu.o helpers.clu.o --runtime-dir runtime/build -o demo
 ./demo
 ```
 

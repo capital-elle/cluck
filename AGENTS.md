@@ -41,6 +41,9 @@ feature one stage at a time, rather than changing the whole pipeline at once.
 - Run tests normally first. Only set `INSTA_UPDATE=always` when a requested
   change intentionally updates snapshots, then review every snapshot diff.
 - Do not modify snapshots without a corresponding fixture or behaviour change.
+- Runtime tests use googletest, in `runtime/src/<suite>_test.cpp`. End-to-end
+  tests in `tests/` compile CLU programs and link them against the real
+  libcluck.
 
 ## Working conventions
 
@@ -50,22 +53,49 @@ feature one stage at a time, rather than changing the whole pipeline at once.
 - Do not create commits unless explicitly requested. When asked to commit a
   multi-stage change, keep the stage-by-stage commits described above.
 
-## Runtime memory (libcluck)
+## Runtime (libcluck)
 
-libcluck, the runtime in the `cluck-std-lib` repository, always uses the bdwgc
-garbage collector. CLU has no way to free an object, so any other allocation of
-a CLU value leaks for the life of the program.
+libcluck, in `runtime/`, is the C++20 runtime that every compiled CLU program
+links against. Its symbols are `CLU_RT_*` functions with C linkage, which
+generated code calls directly. `src/semantic/builtins.rs` documents the
+contract: symbol names, value encoding and the string layout. libcluck builds
+against the ABI header in `include/clu/abi.h`.
 
-- Allocate every string, array and other CLU object with `GC_MALLOC` (if it can
-  hold pointers) or `GC_MALLOC_ATOMIC` (if it can't). Grow with `GC_REALLOC`.
-  Never use `malloc`, `calloc`, `realloc` or `new` for them. Placement `new`
-  into GC memory is fine.
+A built-in operation implemented in the runtime changes both sides. Change the
+operation table, the runtime function and both sets of tests in the same
+change.
+
+### Always use the garbage collector
+
+CLU has no way to free an object, so every CLU value that libcluck allocates
+must come from the bdwgc garbage collector. Any other allocation leaks for the
+life of the program.
+
+- Allocate objects that can hold pointers with `GC_MALLOC`. These include
+  array headers and 8-byte element storage, which may hold strings or arrays.
+- Allocate pointer-free objects with `GC_MALLOC_ATOMIC`. These include strings
+  and 1-byte element storage.
+- Grow with `GC_REALLOC`, which keeps the object's kind.
+- Never use `malloc`, `calloc`, `realloc` or `new` for runtime objects.
+  Placement `new` into GC memory is fine.
 - Never keep the only pointer to a GC object in memory the collector doesn't
-  scan.
-- Generated code must not allocate CLU objects itself. It calls libcluck, and
-  the generated `main` calls `CLU_RT_init` before `start_up`.
+  scan, such as `malloc`'d storage or a pointer-free GC object. The collector
+  would free it while it is still in use.
+- Generated code must not allocate CLU objects itself. It calls libcluck.
+- `CLU_RT_init` starts the collector. The generated `main` calls it before
+  `start_up`, and each runtime test binary calls it through
+  `runtime/src/test_runtime.cpp`.
+- Runtime tests check allocation kinds with `cluck::test::gc_kind` from
+  `runtime/src/test_gc.h`.
 - If existing code allocates outside the GC, report it as a defect. Don't copy
   the pattern.
+
+### No exceptions across the C boundary
+
+Runtime functions are called from generated code that has no C++ exception
+handling. Report every failure through the function's own abort path, and
+don't call anything that can throw, such as `std::string` or `std::vector`
+growth.
 
 ## Code review
 
@@ -120,12 +150,20 @@ check the local LLVM 22.1 installation before changing compiler code.
 Before considering a change complete, run:
 
 ```sh
+cmake -S runtime -B runtime/build -DCLUCK_WERROR=ON
+cmake --build runtime/build
+ctest --test-dir runtime/build
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-All three commands must pass.
+All of these must pass. Build the runtime in its own build directory, never in
+the source tree. `cargo test` links `runtime/build/libcluck.a`, or the one in
+`CLUCK_RUNTIME_DIR` when that is set, but Cargo doesn't rebuild it, so run
+`cmake --build runtime/build` again after changing the runtime. CI builds and
+tests the runtime with both gcc and clang, so a runtime change must build
+without warnings under both.
 
 ## Language Documentation
 

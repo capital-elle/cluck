@@ -69,9 +69,9 @@ keeps bare names such as `@signaller` so it's easier to read.
 
 The convention also changes the signature of every libcluck function behind a CLU operation, but
 not its name. If the compiler and libcluck come from different commits, the program still links,
-and a callee writes through an argument it mistakes for the buffer pointer. Moving libcluck into
-the compiler repository keeps both sides built and tested together, so the calling convention
-change can update both at once.
+and a callee writes through an argument it mistakes for the buffer pointer. libcluck lives in the
+compiler repository, in `runtime/`, so both sides are built and tested together, and the calling
+convention change updates both at once.
 
 ### Status numbers
 
