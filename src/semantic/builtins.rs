@@ -107,7 +107,10 @@
 //!
 //! CLU has no way to free an object, so every string and array that libcluck returns comes from
 //! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init(void)`
-//! before `start_up`, so the collector is running before anything is allocated.
+//! before `start_up`, so the collector is running before anything is allocated. The collector
+//! finds pointers on the stack, in registers and in global data. String literals are constants
+//! outside the collected heap, which the collector ignores. The outcome buffers that calls share
+//! are on the stack, so a string or array in a slot stays alive.
 //!
 //! ## Program exit and call sites
 //!
@@ -126,10 +129,8 @@
 //! void CLU_RT_bad_status(uint32_t status);
 //! ```
 //!
-//! Every call to a compiled CLU routine calls `CLU_RT_bad_status` for a status other than normal
-//! return or `failure`. The collector
-//! finds pointers on the stack, in registers and in global data. String literals are constants
-//! outside the collected heap, which the collector ignores.
+//! Every call to a compiled CLU routine or a runtime function calls `CLU_RT_bad_status` for a
+//! status other than normal return or `failure`.
 
 use std::fmt;
 
