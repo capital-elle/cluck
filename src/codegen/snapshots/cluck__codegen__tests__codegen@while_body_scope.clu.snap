@@ -19,7 +19,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @CLU_proc_start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
     %i = alloca i64, align 8
     store i64 0, ptr %i, align 8
@@ -44,5 +44,6 @@ ir: |
   whileexit:                                        ; preds = %whilecond
     store i64 7, ptr %count5, align 8
     %count6 = load i64, ptr %count5, align 8
-    ret i64 %count6
+    store i64 %count6, ptr %out, align 8
+    ret i32 0
   }

@@ -25,19 +25,53 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @CLU_proc_empty() {
+  define i32 @CLU_proc_empty(ptr %out) {
   entry:
-    ret i64 0
+    ret i32 0
   }
 
-  define i64 @CLU_proc_nested_empty() {
+  define i32 @CLU_proc_nested_empty(ptr %out) {
   entry:
-    ret i64 0
+    ret i32 0
   }
 
-  define i64 @CLU_proc_start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
-    %call = call i64 @CLU_proc_empty()
-    %call1 = call i64 @CLU_proc_nested_empty()
-    ret i64 0
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_proc_empty(ptr %buffer)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %status1 = call i32 @CLU_proc_nested_empty(ptr %buffer)
+    switch i32 %status1, label %call.bad_status3 [
+      i32 0, label %call.ok4
+      i32 1, label %call.failure2
+    ]
+
+  call.failure2:                                    ; preds = %call.ok
+    %message5 = load ptr, ptr %buffer, align 8
+    store ptr %message5, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status3:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status1)
+    unreachable
+
+  call.ok4:                                         ; preds = %call.ok
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
+
+  declare void @CLU_RT_bad_status(i32)

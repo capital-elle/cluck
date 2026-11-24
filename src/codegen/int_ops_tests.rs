@@ -10,11 +10,10 @@ use std::process::Command;
 
 use inkwell::context::Context;
 use inkwell::execution_engine::ExecutionEngine;
-use inkwell::OptimizationLevel;
 
-use super::{proc_symbol, CodeGen, CodeGenContext};
+use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
-use crate::testing::utils::{analyze_str, read_sibling_fixture};
+use crate::testing::utils::{analyze_str, jit_engine, proc1, proc2, read_sibling_fixture};
 
 const FIXTURE: &str = "test_inputs/good/int_operations.clu";
 const ABORT_CASE: &str = "CLUCK_INT_ABORT_CASE";
@@ -53,28 +52,22 @@ fn with_engine(run: impl FnOnce(&ExecutionEngine)) {
         .module
         .verify()
         .expect("generated module should verify");
-    let engine = codegen_ctx
-        .module
-        .create_jit_execution_engine(OptimizationLevel::None)
-        .unwrap();
-    run(&engine);
+    run(&jit_engine(&codegen_ctx.module));
 }
 
-type Unary = unsafe extern "C" fn(i64) -> i64;
-type Binary = unsafe extern "C" fn(i64, i64) -> i64;
 type CheckedOp = fn(i64, i64) -> Option<i64>;
 type Comparison = fn(&i64, &i64) -> bool;
 
 fn unary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64) -> i64 + 'a {
     // SAFETY: the fixture's unary procs take one CLU int (i64) and return one.
-    let function = unsafe { engine.get_function::<Unary>(&proc_symbol(name)).unwrap() };
-    move |a| unsafe { function.call(a) }
+    let function = unsafe { proc1::<i64>(engine, name) };
+    move |a| function(a) as i64
 }
 
 fn binary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64, i64) -> i64 + 'a {
     // SAFETY: the fixture's binary procs take two CLU ints (i64) and return one.
-    let function = unsafe { engine.get_function::<Binary>(&proc_symbol(name)).unwrap() };
-    move |a, b| unsafe { function.call(a, b) }
+    let function = unsafe { proc2::<i64, i64>(engine, name) };
+    move |a, b| function(a, b) as i64
 }
 
 #[test]

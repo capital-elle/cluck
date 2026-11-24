@@ -19,7 +19,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"-7" }, align 8
 
-  define i64 @CLU_proc_start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
     %r = alloca double, align 8
     %call = call ptr @CLU_RT_real_unparse(double 2.500000e+00)
@@ -36,7 +36,8 @@ ir: |
     %call6 = call i64 @CLU_RT_int_parse(ptr %s5)
     %call7 = call ptr @CLU_RT_int_unparse(i64 %call6)
     %call8 = call i64 @CLU_RT_int_parse(ptr %call7)
-    ret i64 %call8
+    store i64 %call8, ptr %out, align 8
+    ret i32 0
   }
 
   declare ptr @CLU_RT_real_unparse(double)

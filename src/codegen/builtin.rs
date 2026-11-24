@@ -6,7 +6,7 @@ use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 
 use super::error::CodeGenError;
 use super::int_ops::emit_int_op;
-use super::typespec::{return_type, LLVMTypes};
+use super::typespec::LLVMTypes;
 use super::{to_call_arg, CodeGen, CodeGenContext};
 use crate::semantic::builtins::{Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn};
 use crate::semantic::sem_tree::{TypeSpec, TypedExpression};
@@ -121,11 +121,10 @@ fn runtime_function<'ctx>(
     if runtime.elem_size {
         params.push(word_type.into());
     }
-    // A CLU proc with no results returns an unused i64, but libcluck's functions are C, so one
-    // with no results must be declared void to match its definition.
     let fn_type = match op.returns() {
         [] => context.context.void_type().fn_type(&params, false),
-        returns => return_type(returns, context).fn_type(&params, false),
+        [result] => result.to_basic_type(context).fn_type(&params, false),
+        _ => return Err(CodeGenError::Unimplemented),
     };
     match context.module.get_function(runtime.symbol) {
         Some(function) if function.get_type() == fn_type => Ok(function),
@@ -169,8 +168,7 @@ fn encode_word<'ctx>(
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let word_type = context.context.i64_type();
     let word = match typ {
-        // The zero-extension is a no-op for i64 values, including a call to a proc with no
-        // returns, which is typed Null but lowers to i64.
+        // The zero-extension is a no-op for i64 values.
         TypeSpec::Int | TypeSpec::Bool | TypeSpec::Null | TypeSpec::Char => context
             .builder
             .build_int_z_extend_or_bit_cast(val.into_int_value(), word_type, "word")?
@@ -262,11 +260,12 @@ mod tests {
         target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
         target triple = "x86_64-unknown-linux-gnu"
 
-        define ptr @CLU_proc_build() {
+        define i32 @CLU_proc_build(ptr %out) {
         entry:
           %call = call ptr @CLU_RT_array_create(i64 3, i64 8)
           %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 4609434218613702656)
-          ret ptr %call1
+          store ptr %call1, ptr %out, align 8
+          ret i32 0
         }
 
         declare ptr @CLU_RT_array_create(i64, i64)

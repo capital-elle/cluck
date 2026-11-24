@@ -1,0 +1,305 @@
+//! The status and outcome buffer calling convention from `cluck_internals/exceptions.md`.
+//!
+//! Every compiled routine is `i32 (ptr %out, <arguments>)`. The result is a status, and `%out`
+//! points to the caller's buffer of 8-byte slots, which holds the results of a normal return or
+//! the values of a signal.
+
+use inkwell::types::{BasicMetadataTypeEnum, BasicTypeEnum};
+use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum, FunctionValue, PointerValue};
+use inkwell::AddressSpace;
+
+use super::error::CodeGenError;
+use super::typespec::LLVMTypes;
+use super::CodeGenContext;
+use crate::semantic::sem_tree::{
+    Body, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
+};
+
+/// The routine returned normally.
+pub(super) const NORMAL: u64 = 0;
+/// The routine signalled `failure`, and slot 0 holds the message.
+pub(super) const FAILURE: u64 = 1;
+
+/// The number of slots a routine's buffer needs for the calls in its body, or 0 if it makes none.
+///
+/// This runs over the desugared body, so it sees calls that desugaring adds, such as the ones an
+/// array constructor becomes.
+pub(super) fn buffer_slots(
+    body: &RoutineBody,
+    context: &CodeGenContext<'_>,
+) -> Result<u32, CodeGenError> {
+    let mut sizer = BufferSizer { slots: 0, context };
+    sizer.statements(&body.statements)?;
+    Ok(sizer.slots)
+}
+
+struct BufferSizer<'a, 'ctx> {
+    slots: u32,
+    context: &'a CodeGenContext<'ctx>,
+}
+
+impl BufferSizer<'_, '_> {
+    /// Every call needs a slot for `failure`'s message, and one for each of the callee's results.
+    fn call(&mut self, results: usize) -> Result<(), CodeGenError> {
+        let results = u32::try_from(results)
+            .map_err(|_| CodeGenError::BuildFailed("too many results".to_owned()))?;
+        self.slots = self.slots.max(results).max(1);
+        Ok(())
+    }
+
+    /// Like code generation, this stops at the first statement that terminates, since nothing
+    /// after it is emitted.
+    fn statements(&mut self, statements: &[Statement]) -> Result<(), CodeGenError> {
+        for statement in statements {
+            self.statement(statement)?;
+            if statement.terminates() {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn body(&mut self, body: &Body) -> Result<(), CodeGenError> {
+        self.statements(&body.statements)
+    }
+
+    fn statement(&mut self, statement: &Statement) -> Result<(), CodeGenError> {
+        match statement {
+            Statement::Return(exps) => self.expressions(exps),
+            Statement::InitializeVariable { exp, .. } | Statement::Assign { exp, .. } => {
+                self.expression(exp)
+            }
+            Statement::Decl { .. } | Statement::Break | Statement::Continue => Ok(()),
+            Statement::If {
+                condition,
+                then,
+                else_,
+            } => {
+                self.expression(condition)?;
+                self.body(then)?;
+                else_.iter().try_for_each(|e| self.body(e))
+            }
+            Statement::While { condition, body } => {
+                self.expression(condition)?;
+                self.body(body)
+            }
+            Statement::Block(body) => self.body(body),
+            Statement::Invocation { target, args } => self.invocation(target, args),
+            Statement::BuiltinCall { args, .. } => self.expressions(args),
+        }
+    }
+
+    fn expressions(&mut self, exps: &[TypedExpression]) -> Result<(), CodeGenError> {
+        exps.iter().try_for_each(|e| self.expression(e))
+    }
+
+    fn expression(&mut self, exp: &TypedExpression) -> Result<(), CodeGenError> {
+        match &exp.exp {
+            Expression::Primary(primary) => self.primary(primary),
+            Expression::UnaryExp { exp, .. } | Expression::Cast { exp, .. } => self.expression(exp),
+            Expression::BinaryExp { left, right, .. } => {
+                self.expression(left)?;
+                self.expression(right)
+            }
+        }
+    }
+
+    fn primary(&mut self, primary: &Primary) -> Result<(), CodeGenError> {
+        match primary {
+            Primary::Nil
+            | Primary::BoolLiteral(_)
+            | Primary::IntLiteral(_)
+            | Primary::RealLiteral(_)
+            | Primary::CharLiteral(_)
+            | Primary::StringLiteral(_)
+            | Primary::Identifier(_) => Ok(()),
+            Primary::Invocation { target, args } => self.invocation(target, args),
+            Primary::BuiltinCall { args, .. } => self.expressions(args),
+            Primary::ChainedCall { first, rest, .. } => {
+                self.expression(first)?;
+                self.expressions(rest)
+            }
+            Primary::ArrayConstructor { .. } => Err(CodeGenError::BuildFailed(
+                "array constructor reached codegen without being desugared".to_owned(),
+            )),
+        }
+    }
+
+    fn invocation(
+        &mut self,
+        target: &Primary,
+        args: &[TypedExpression],
+    ) -> Result<(), CodeGenError> {
+        let results = self.context.proc_results(target)?.len();
+        self.call(results)?;
+        self.expressions(args)
+    }
+}
+
+/// The address of slot `index` in a buffer.
+fn slot<'ctx>(
+    buffer: PointerValue<'ctx>,
+    index: u32,
+    context: &CodeGenContext<'ctx>,
+) -> Result<PointerValue<'ctx>, CodeGenError> {
+    if index == 0 {
+        return Ok(buffer);
+    }
+    let i64_type = context.context.i64_type();
+    // SAFETY: the buffer is sized so that every slot a routine writes or reads is inside it.
+    Ok(unsafe {
+        context.builder.build_in_bounds_gep(
+            i64_type,
+            buffer,
+            &[i64_type.const_int(index.into(), false)],
+            "slot",
+        )?
+    })
+}
+
+/// `bool` and `null` are `i1` in registers but a byte in a slot, since only an `i1` store
+/// defines an `i1` load and C never makes one.
+fn is_byte_flag(typ: &TypeSpec) -> bool {
+    matches!(typ, TypeSpec::Bool | TypeSpec::Null)
+}
+
+/// Store a value of type `typ` at the start of slot `index`.
+pub(super) fn store_slot<'ctx>(
+    buffer: PointerValue<'ctx>,
+    index: u32,
+    value: BasicValueEnum<'ctx>,
+    typ: &TypeSpec,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let address = slot(buffer, index, context)?;
+    let value: BasicValueEnum = if is_byte_flag(typ) {
+        context
+            .builder
+            .build_int_z_extend(value.into_int_value(), context.context.i8_type(), "byte")?
+            .into()
+    } else {
+        value
+    };
+    context.builder.build_store(address, value)?;
+    Ok(())
+}
+
+/// Load a value of type `typ` from the start of slot `index`.
+pub(super) fn load_slot<'ctx>(
+    buffer: PointerValue<'ctx>,
+    index: u32,
+    typ: &TypeSpec,
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+    let address = slot(buffer, index, context)?;
+    if is_byte_flag(typ) {
+        let byte = context
+            .builder
+            .build_load(context.context.i8_type(), address, "byte")?
+            .into_int_value();
+        return Ok(context
+            .builder
+            .build_int_compare(
+                inkwell::IntPredicate::NE,
+                byte,
+                context.context.i8_type().const_zero(),
+                "flag",
+            )?
+            .into());
+    }
+    Ok(context
+        .builder
+        .build_load(typ.to_basic_type(context), address, name)?)
+}
+
+/// The LLVM type of a routine with these arguments.
+pub(super) fn routine_type<'ctx>(
+    args: &[BasicTypeEnum<'ctx>],
+    context: &CodeGenContext<'ctx>,
+) -> inkwell::types::FunctionType<'ctx> {
+    let mut params: Vec<BasicMetadataTypeEnum> =
+        vec![context.context.ptr_type(AddressSpace::default()).into()];
+    params.extend(args.iter().map(|&arg| BasicMetadataTypeEnum::from(arg)));
+    context.context.i32_type().fn_type(&params, false)
+}
+
+/// The `%out` buffer that the current routine's caller passed in.
+pub(super) fn caller_buffer<'ctx>(
+    context: &CodeGenContext<'ctx>,
+) -> Result<PointerValue<'ctx>, CodeGenError> {
+    context
+        .builder
+        .get_insert_block()
+        .and_then(|block| block.get_parent())
+        .and_then(|function| function.get_first_param())
+        .map(|param| param.into_pointer_value())
+        .ok_or_else(|| CodeGenError::BuildFailed("routine has no outcome buffer".to_owned()))
+}
+
+/// Return from the current routine with `status`.
+pub(super) fn return_status(status: u64, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
+    let status = context.context.i32_type().const_int(status, false);
+    context.builder.build_return(Some(&status))?;
+    Ok(())
+}
+
+/// Call a routine under the convention, passing the current routine's buffer, and dispatch on
+/// its status. The builder continues in the block for a normal return, where the results are in
+/// the buffer, which this returns.
+///
+/// Signals and handlers don't exist yet, so the only other status is `failure`, which the
+/// routine's implicit handler passes to its own caller unchanged.
+pub(super) fn call_routine<'ctx>(
+    function: FunctionValue<'ctx>,
+    args: &[BasicMetadataValueEnum<'ctx>],
+    context: &CodeGenContext<'ctx>,
+) -> Result<PointerValue<'ctx>, CodeGenError> {
+    let buffer = context.outcome_buffer()?;
+    let out = caller_buffer(context)?;
+    let bad_status_function = context.bad_status_function()?;
+    let current = context
+        .builder
+        .get_insert_block()
+        .and_then(|block| block.get_parent())
+        .ok_or_else(|| CodeGenError::BuildFailed("builder has no function".to_owned()))?;
+
+    let mut call_args = vec![buffer.into()];
+    call_args.extend_from_slice(args);
+    let status = context
+        .builder
+        .build_call(function, &call_args, "status")?
+        .try_as_basic_value()
+        .basic()
+        .ok_or_else(|| CodeGenError::BuildFailed("routine returned no status".to_owned()))?
+        .into_int_value();
+
+    let failure_bb = context.context.append_basic_block(current, "call.failure");
+    let bad_status_bb = context
+        .context
+        .append_basic_block(current, "call.bad_status");
+    let ok_bb = context.context.append_basic_block(current, "call.ok");
+    let i32_type = context.context.i32_type();
+    context.builder.build_switch(
+        status,
+        bad_status_bb,
+        &[
+            (i32_type.const_int(NORMAL, false), ok_bb),
+            (i32_type.const_int(FAILURE, false), failure_bb),
+        ],
+    )?;
+
+    context.builder.position_at_end(failure_bb);
+    let message = load_slot(buffer, 0, &TypeSpec::String, "message", context)?;
+    store_slot(out, 0, message, &TypeSpec::String, context)?;
+    return_status(FAILURE, context)?;
+
+    context.builder.position_at_end(bad_status_bb);
+    context
+        .builder
+        .build_call(bad_status_function, &[status.into()], "")?;
+    context.builder.build_unreachable()?;
+
+    context.builder.position_at_end(ok_bb);
+    Ok(buffer)
+}

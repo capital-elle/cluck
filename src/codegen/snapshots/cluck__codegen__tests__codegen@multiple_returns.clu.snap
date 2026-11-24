@@ -21,7 +21,9 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define { i1, i64 } @CLU_proc_sign_and_size(i64 %n) {
+  @str.0 = private unnamed_addr constant { i64, [16 x i8] } { i64 16, [16 x i8] c"no return values" }, align 8
+
+  define i32 @CLU_proc_sign_and_size(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -33,8 +35,10 @@ ir: |
   then:                                             ; preds = %entry
     %n3 = load i64, ptr %n1, align 8
     %negate = sub i64 0, %n3
-    %mrv = insertvalue { i1, i64 } { i1 true, i64 poison }, i64 %negate, 1
-    ret { i1, i64 } %mrv
+    store i8 1, ptr %out, align 1
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store i64 %negate, ptr %slot, align 8
+    ret i32 0
 
   else:                                             ; preds = %entry
     %n4 = load i64, ptr %n1, align 8
@@ -43,12 +47,15 @@ ir: |
     br i1 %ifcond5, label %then6, label %else7
 
   ifcont:                                           ; preds = %ifcont8
-    ret { i1, i64 } zeroinitializer
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   then6:                                            ; preds = %else
     %n9 = load i64, ptr %n1, align 8
-    %mrv10 = insertvalue { i1, i64 } { i1 false, i64 poison }, i64 %n9, 1
-    ret { i1, i64 } %mrv10
+    store i8 0, ptr %out, align 1
+    %slot10 = getelementptr inbounds i64, ptr %out, i64 1
+    store i64 %n9, ptr %slot10, align 8
+    ret i32 0
 
   else7:                                            ; preds = %else
     br label %ifcont8
@@ -57,7 +64,7 @@ ir: |
     br label %ifcont
   }
 
-  define i64 @CLU_proc_stop() {
+  define i32 @CLU_proc_stop(ptr %out) {
   entry:
-    ret i64 0
+    ret i32 0
   }

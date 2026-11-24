@@ -6,22 +6,6 @@ use crate::semantic::sem_tree::{self, TypeSpec};
 
 use super::CodeGenContext;
 
-/// The LLVM return type for a routine's results. A routine without results returns an unused i64,
-/// and one with several results returns them together as a struct.
-pub fn return_type<'ctx>(
-    returns: &[TypeSpec],
-    context: &CodeGenContext<'ctx>,
-) -> BasicTypeEnum<'ctx> {
-    match returns {
-        [] => context.context.i64_type().into(),
-        [result] => result.to_basic_type(context),
-        results => {
-            let fields: Vec<_> = results.iter().map(|r| r.to_basic_type(context)).collect();
-            context.context.struct_type(&fields, false).into()
-        }
-    }
-}
-
 pub trait LLVMTypes {
     fn to_basic_type<'ctx>(&self, context: &CodeGenContext<'ctx>) -> BasicTypeEnum<'ctx>;
 }

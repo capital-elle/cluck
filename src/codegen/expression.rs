@@ -83,7 +83,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 Ok(var_load.as_any_value_enum())
             }
             sem_tree::Primary::Invocation { target, args } => {
-                Ok(codegen_call(target, args, context)?.as_any_value_enum())
+                codegen_call(target, args, true, context)?
+                    .map(|result| result.as_any_value_enum())
+                    .ok_or_else(|| CodeGenError::BuildFailed("call produced no result".to_owned()))
             }
             sem_tree::Primary::BuiltinCall { op, args } => codegen_builtin_call(op, args, context),
             sem_tree::Primary::ChainedCall { op, first, rest } => {
@@ -98,7 +100,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
 
 /// Emit a string literal as a constant in libcluck's string layout: the size as an `i64`,
 /// followed by that many bytes.
-fn codegen_string_literal<'ctx>(
+pub(super) fn codegen_string_literal<'ctx>(
     bytes: &[u8],
     context: &CodeGenContext<'ctx>,
 ) -> AnyValueEnum<'ctx> {

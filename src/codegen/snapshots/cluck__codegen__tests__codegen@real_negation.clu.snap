@@ -25,37 +25,41 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define double @CLU_proc_neg(double %x) {
+  define i32 @CLU_proc_neg(ptr %out, double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
     %x2 = load double, ptr %x1, align 8
     %negate_fl = fneg double %x2
-    ret double %negate_fl
+    store double %negate_fl, ptr %out, align 8
+    ret i32 0
   }
 
-  define double @CLU_proc_literal() {
+  define i32 @CLU_proc_literal(ptr %out) {
   entry:
-    ret double -2.000000e+00
+    store double -2.000000e+00, ptr %out, align 8
+    ret i32 0
   }
 
-  define double @CLU_proc_inv_square(double %x) {
+  define i32 @CLU_proc_inv_square(ptr %out, double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
     %x2 = load double, ptr %x1, align 8
     %pow = call double @llvm.pow.f64(double %x2, double -2.000000e+00)
-    ret double %pow
+    store double %pow, ptr %out, align 8
+    ret i32 0
   }
 
-  define double @CLU_proc_double_neg(double %x) {
+  define i32 @CLU_proc_double_neg(ptr %out, double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
     %x2 = load double, ptr %x1, align 8
     %negate_fl = fneg double %x2
     %negate_fl3 = fneg double %negate_fl
-    ret double %negate_fl3
+    store double %negate_fl3, ptr %out, align 8
+    ret i32 0
   }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)

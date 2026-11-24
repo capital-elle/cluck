@@ -5,9 +5,12 @@ use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 
 use inkwell::context::Context;
+use inkwell::execution_engine::ExecutionEngine;
+use inkwell::module::Module;
 use inkwell::targets::{TargetData, TargetTriple};
+use inkwell::OptimizationLevel;
 
-use crate::codegen::CodeGenContext;
+use crate::codegen::{proc_symbol, CodeGenContext};
 use crate::parser::{self, ast, ParseError};
 use crate::semantic::{
     analyzer::Analyzer,
@@ -151,4 +154,84 @@ pub unsafe fn string_bytes<'a>(address: u64) -> &'a [u8] {
     let header = address as usize as *const i64;
     let size = usize::try_from(header.read()).expect("string size should not be negative");
     std::slice::from_raw_parts(header.add(1).cast::<u8>(), size)
+}
+
+/// Stands in for libcluck's `CLU_RT_bad_status` in a JIT. No compiled routine should ever return
+/// a status its caller doesn't expect, so reaching this is a compiler bug.
+extern "C" fn jit_bad_status(status: u32) -> ! {
+    eprintln!("cluck: internal error: invalid status {status}");
+    std::process::abort();
+}
+
+/// Start a JIT for a module, with libcluck's call-site hooks mapped to stand-ins.
+pub fn jit_engine<'ctx>(module: &Module<'ctx>) -> ExecutionEngine<'ctx> {
+    let engine = module
+        .create_jit_execution_engine(OptimizationLevel::None)
+        .expect("JIT should start");
+    if let Some(function) = module.get_function("CLU_RT_bad_status") {
+        engine.add_global_mapping(&function, jit_bad_status as *const () as usize);
+    }
+    engine
+}
+
+/// The number of slots in the outcome buffer that tests pass to compiled routines.
+pub const TEST_SLOTS: usize = 16;
+
+/// Call a compiled routine through `call`, which is passed an outcome buffer of `TEST_SLOTS`
+/// slots, and return every slot once it has returned normally.
+pub fn slots_returned_by(call: impl FnOnce(*mut u64) -> u32) -> [u64; TEST_SLOTS] {
+    let mut slots = [0; TEST_SLOTS];
+    let status = call(slots.as_mut_ptr());
+    assert_eq!(status, 0, "the routine should return normally");
+    slots
+}
+
+/// Like `slots_returned_by`, for a routine with one result.
+pub fn returned_by(call: impl FnOnce(*mut u64) -> u32) -> u64 {
+    slots_returned_by(call)[0]
+}
+
+/// Look up a compiled CLU procedure in a JIT, as a function that takes no arguments, returns
+/// normally, and gives slot 0 of its outcome buffer.
+///
+/// # Safety
+///
+/// The procedure must take no arguments and have at most `TEST_SLOTS` results.
+pub unsafe fn proc0<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> u64 + 'a {
+    let function = engine
+        .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&proc_symbol(name))
+        .expect("the procedure should be defined");
+    move || returned_by(|out| function.call(out))
+}
+
+/// Like `proc0`, for a procedure with one argument.
+///
+/// # Safety
+///
+/// The procedure must take one argument whose LLVM type matches `A`, and have at most
+/// `TEST_SLOTS` results.
+pub unsafe fn proc1<'a, A: Copy + 'a>(
+    engine: &'a ExecutionEngine,
+    name: &str,
+) -> impl Fn(A) -> u64 + 'a {
+    let function = engine
+        .get_function::<unsafe extern "C" fn(*mut u64, A) -> u32>(&proc_symbol(name))
+        .expect("the procedure should be defined");
+    move |a| returned_by(|out| function.call(out, a))
+}
+
+/// Like `proc0`, for a procedure with two arguments.
+///
+/// # Safety
+///
+/// The procedure must take two arguments whose LLVM types match `A` and `B`, and have at most
+/// `TEST_SLOTS` results.
+pub unsafe fn proc2<'a, A: Copy + 'a, B: Copy + 'a>(
+    engine: &'a ExecutionEngine,
+    name: &str,
+) -> impl Fn(A, B) -> u64 + 'a {
+    let function = engine
+        .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
+        .expect("the procedure should be defined");
+    move |a, b| returned_by(|out| function.call(out, a, b))
 }

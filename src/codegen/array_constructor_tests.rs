@@ -6,12 +6,13 @@
 use std::cell::RefCell;
 
 use inkwell::context::Context;
-use inkwell::OptimizationLevel;
 
-use super::{proc_symbol, CodeGen, CodeGenContext};
+use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::semantic::sem_tree;
-use crate::testing::utils::{analyze_str, snapshot_codegen_context, string_bytes};
+use crate::testing::utils::{
+    analyze_str, jit_engine, proc0, snapshot_codegen_context, string_bytes,
+};
 
 /// One call that a compiled program made into the mock runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,10 +79,7 @@ pub(super) fn run_module(module: sem_tree::Module, check: impl FnOnce(usize, &[C
         module,
         CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target()),
     );
-    let engine = codegen_ctx
-        .module
-        .create_jit_execution_engine(OptimizationLevel::None)
-        .expect("JIT should start");
+    let engine = jit_engine(&codegen_ctx.module);
     let mocks = [
         ("CLU_RT_array_create", mock_create as *const () as usize),
         ("CLU_RT_array_addh", mock_addh as *const () as usize),
@@ -94,12 +92,7 @@ pub(super) fn run_module(module: sem_tree::Module, check: impl FnOnce(usize, &[C
 
     CALLS.with_borrow_mut(Vec::clear);
     // SAFETY: every `build` proc in this file takes no arguments and returns an array pointer.
-    let returned = unsafe {
-        let build = engine
-            .get_function::<unsafe extern "C" fn() -> usize>(&proc_symbol("build"))
-            .expect("source should define build");
-        build.call()
-    };
+    let returned = unsafe { proc0(&engine, "build")() } as usize;
     let calls = CALLS.with_borrow(Vec::clone);
     check(returned, &calls);
 }
@@ -120,12 +113,13 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    define ptr @CLU_proc_build() {
+    define i32 @CLU_proc_build(ptr %out) {
     entry:
       %call = call ptr @CLU_RT_array_create(i64 5, i64 8)
       %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 10)
       %call2 = call ptr @CLU_RT_array_addh(ptr %call1, i64 20)
-      ret ptr %call2
+      store ptr %call2, ptr %out, align 8
+      ret i32 0
     }
 
     declare ptr @CLU_RT_array_create(i64, i64)
@@ -546,7 +540,7 @@ fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
                    return (CLU_RT_array_addh(array[int]$[1], 2))
                end build";
     let ir = compile(src, snapshot_codegen_context(&llvm_ctx, "clu_module")).get_ir();
-    assert!(ir.contains("define ptr @CLU_proc_clu_rt_array_addh(ptr %a, i64 %word)"));
+    assert!(ir.contains("define i32 @CLU_proc_clu_rt_array_addh(ptr %out, ptr %a, i64 %word)"));
     assert!(ir.contains("declare ptr @CLU_RT_array_addh(ptr, i64)"));
 
     // Only the constructor's element reaches the runtime. The explicit call runs the CLU proc.
