@@ -1,0 +1,172 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/multi_assign_invocation.clu
+---
+src: |
+  divmod = proc(a, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  start_up = proc()
+      q, r: int
+      q, r := divmod(7, 2)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "divmod",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Div,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Remainder,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          Decl {
+                              vars: [
+                                  "q",
+                                  "r",
+                              ],
+                              typ: Int,
+                          },
+                          MultiAssignInvocation {
+                              names: [
+                                  "q",
+                                  "r",
+                              ],
+                              target: Identifier(
+                                  "divmod",
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              7,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "divmod",
+          Proc {
+              name: "divmod",
+              args: [
+                  Int,
+                  Int,
+              ],
+              returns: [
+                  Int,
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "divmod",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

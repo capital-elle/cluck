@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/multi_assign_invocation_single_result.clu
+---
+src: |
+  id = proc(x: int) returns (int)
+      return (x)
+  end id
+
+  start_up = proc()
+      q, r: int
+      q, r := id(7)
+  end start_up
+err: |-
+  AssignmentCountMismatch {
+      expected: 2,
+      got: 1,
+  }

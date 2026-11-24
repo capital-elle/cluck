@@ -123,6 +123,23 @@ pub enum Statement {
         name: String,
         exp: TypedExpression,
     },
+    /// `idn, ... := exp, ...`: assigns each expression to the corresponding variable.
+    MultiAssign {
+        names: Vec<String>,
+        exps: Vec<TypedExpression>,
+    },
+    /// `idn, ... := invocation`: assigns the results of a procedure invocation to variables.
+    MultiAssignInvocation {
+        names: Vec<String>,
+        target: Primary,
+        args: Vec<TypedExpression>,
+    },
+    /// `idn, ... := type$op(...)`: assigns the results of a built-in operation to variables.
+    MultiAssignBuiltinCall {
+        names: Vec<String>,
+        op: ResolvedOp,
+        args: Vec<TypedExpression>,
+    },
     If {
         condition: TypedExpression,
         then: Body,

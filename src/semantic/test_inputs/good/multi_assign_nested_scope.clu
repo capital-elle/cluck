@@ -1,0 +1,19 @@
+divmod = proc(a, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+start_up = proc()
+    x, y: int
+    x := 10
+    y := 3
+    if x > y then
+        local_q: int
+        local_q, y := divmod(x, y)
+    else
+        x, y := y, x
+    end
+    while x > 0 do
+        step: int
+        step, x := x, x - 1
+    end
+end start_up

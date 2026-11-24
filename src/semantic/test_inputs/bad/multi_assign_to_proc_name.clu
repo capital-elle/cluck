@@ -1,0 +1,4 @@
+f = proc()
+    a: int
+    a, f := 1, 2
+end f

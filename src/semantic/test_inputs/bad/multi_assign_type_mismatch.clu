@@ -1,0 +1,5 @@
+start_up = proc()
+    a: int
+    b: bool
+    a, b := 1, 2
+end start_up

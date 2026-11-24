@@ -211,6 +211,11 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             sem_tree::Statement::BuiltinCall { op, args } => {
                 codegen_builtin_call(op, args, context)
             }
+            sem_tree::Statement::MultiAssign { .. }
+            | sem_tree::Statement::MultiAssignInvocation { .. }
+            | sem_tree::Statement::MultiAssignBuiltinCall { .. } => {
+                Err(CodeGenError::Unimplemented)
+            }
         }
     }
 }

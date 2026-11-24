@@ -258,3 +258,17 @@ fn local_variable_redeclaring_procedure_name_points_at_the_declaration() {
 
     insta::assert_snapshot!(error, @"duplicate symbol 'f' at line 2, columns 5-6");
 }
+
+#[test]
+fn multi_assign_list_item_type_mismatch_points_at_offending_expression() {
+    let error = semantic_error("src/semantic/test_inputs/bad/multi_assign_type_mismatch.clu");
+
+    insta::assert_snapshot!(error, @"type mismatch: expected Bool, got Int at line 4, columns 16-17");
+}
+
+#[test]
+fn multi_assign_call_in_list_points_at_the_call() {
+    let error = semantic_error("src/semantic/test_inputs/bad/multi_assign_call_in_list.clu");
+
+    insta::assert_snapshot!(error, @"'divmod' returns 2 values, but a call used as an expression must return exactly one at line 7, columns 13-25");
+}

@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/multi_assign_call_in_list.clu
+---
+src: |
+  divmod = proc(a, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  start_up = proc()
+      a, b: int
+      a, b := divmod(7, 2), 3
+  end start_up
+err: |-
+  CallNotSingleValued {
+      name: "divmod",
+      results: 2,
+  }

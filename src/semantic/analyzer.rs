@@ -1,7 +1,7 @@
 //! Validate symbols and types while transforming parser AST modules into semantic trees.
 //! The analyzer also collects external procedure prototypes and applies desugaring.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
 use crate::parser::ast;
@@ -371,8 +371,58 @@ impl<'lib> Analyzer<'lib> {
                     exp: initializer,
                 })
             }
-            ast::Statement::MultiAssign { .. } | ast::Statement::MultiAssignInvocation { .. } => {
-                Err(SemanticError::Unsupported("multiple assignment".to_owned()))
+            ast::Statement::MultiAssign { names, exps } => {
+                // Check arity before resolving targets or evaluating expressions, matching `Return`
+                // and `process_call_arguments`.
+                check_assignment_count(names.len(), exps.len())?;
+                let target_types = self.resolve_assignment_targets(names)?;
+                let mut expressions = Vec::with_capacity(exps.len());
+                for (exp, want) in exps.iter().zip(&target_types) {
+                    expressions.push(self.process_expression_of_type(exp, want)?);
+                }
+                Ok(Statement::MultiAssign {
+                    names: names.clone(),
+                    exps: expressions,
+                })
+            }
+            ast::Statement::MultiAssignInvocation {
+                names,
+                target:
+                    ast::Primary::TypeOperation {
+                        typ,
+                        name,
+                        parameters,
+                    },
+                args,
+            } => {
+                // Check the invocation and its arguments first, matching expression/statement
+                // calls, then verify result count, targets, and result types left to right.
+                let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
+                check_assignment_count(names.len(), op.returns().len())?;
+                self.check_multi_assign_results(names, op.returns())?;
+                Ok(Statement::MultiAssignBuiltinCall {
+                    names: names.clone(),
+                    op,
+                    args,
+                })
+            }
+            ast::Statement::MultiAssignInvocation {
+                names,
+                target,
+                args,
+            } => {
+                let (target, args, raw_returns) = self.process_proc_call(target, args)?;
+                check_assignment_count(names.len(), raw_returns.len())?;
+                let returns = raw_returns
+                    .iter()
+                    .map(|ret| self.process_typespec(ret))
+                    .collect::<Result<Vec<_>, _>>()?;
+                self.check_multi_assign_results(names, &returns)?;
+                Ok(Statement::MultiAssignInvocation {
+                    names: names.clone(),
+                    target,
+                    args,
+                })
             }
             ast::Statement::Invocation {
                 target:
@@ -387,7 +437,7 @@ impl<'lib> Analyzer<'lib> {
                 Ok(Statement::BuiltinCall { op, args })
             }
             ast::Statement::Invocation { target, args } => {
-                let (target, args) = self.process_proc_call(target, args)?;
+                let (target, args, _) = self.process_proc_call(target, args)?;
                 Ok(Statement::Invocation { target, args })
             }
         }
@@ -461,7 +511,7 @@ impl<'lib> Analyzer<'lib> {
                             super::sem_tree::Primary::BuiltinCall { op, args },
                         ));
                     }
-                    let (target, args) = self.process_proc_call(target, args)?;
+                    let (target, args, _) = self.process_proc_call(target, args)?;
                     Expression::Primary(super::sem_tree::Primary::Invocation {
                         target: Box::new(target),
                         args,
@@ -521,17 +571,63 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
+    /// Resolve and validate the left-hand targets of a multiple assignment left to right.
+    fn resolve_assignment_targets(&self, names: &[String]) -> Result<Vec<TypeSpec>, SemanticError> {
+        let mut seen = HashSet::with_capacity(names.len());
+        let mut types = Vec::with_capacity(names.len());
+        for name in names {
+            let typ = self
+                .get_type(name)
+                .ok_or_else(|| SemanticError::UndefinedSymbol(name.clone()))?
+                .clone();
+            if !seen.insert(name.as_str()) {
+                return Err(SemanticError::DuplicateAssignmentTarget(name.clone()));
+            }
+            types.push(typ);
+        }
+        Ok(types)
+    }
+
+    /// Check that `names` are valid targets whose types match an invocation's `returns`.
+    fn check_multi_assign_results(
+        &self,
+        names: &[String],
+        returns: &[TypeSpec],
+    ) -> Result<(), SemanticError> {
+        let target_types = self.resolve_assignment_targets(names)?;
+        for (want, got) in target_types.iter().zip(returns) {
+            if got != want {
+                return Err(SemanticError::TypeMismatch(
+                    format!("{got:?}"),
+                    format!("{want:?}"),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn process_proc_call(
         &mut self,
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
-    ) -> Result<(super::sem_tree::Primary, Vec<TypedExpression>), SemanticError> {
+    ) -> Result<
+        (
+            super::sem_tree::Primary,
+            Vec<TypedExpression>,
+            &'lib [ast::TypeSpec],
+        ),
+        SemanticError,
+    > {
         let ast::Primary::Identifier(name) = target else {
             return Err(SemanticError::Unsupported(
                 "invocation of a non-identifier target".to_owned(),
             ));
         };
-        let Abstraction::Proc { args: formals, .. } = self
+        let Abstraction::Proc {
+            args: formals,
+            returns,
+            ..
+        } = self
             .lib
             .get_proc(name)
             .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
@@ -541,7 +637,11 @@ impl<'lib> Analyzer<'lib> {
             .collect::<Result<Vec<_>, _>>()?;
         let args = self.process_call_arguments(name, args, &formals)?;
         self.invocations.insert(name.clone());
-        Ok((super::sem_tree::Primary::Identifier(name.clone()), args))
+        Ok((
+            super::sem_tree::Primary::Identifier(name.clone()),
+            args,
+            returns,
+        ))
     }
 
     /// Resolve `typ$name` and check the arguments of a call to it.
@@ -696,6 +796,16 @@ impl<'lib> Analyzer<'lib> {
             typ: self.process_typespec(&ast.typ)?,
         })
     }
+}
+
+fn check_assignment_count(targets: usize, values: usize) -> Result<(), SemanticError> {
+    if targets != values {
+        return Err(SemanticError::AssignmentCountMismatch {
+            expected: targets,
+            got: values,
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]
