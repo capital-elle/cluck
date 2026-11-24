@@ -1,0 +1,8 @@
+id = proc(x: int) returns (int)
+    return (x)
+end id
+
+start_up = proc()
+    q, r: int
+    q, r := id(7)
+end start_up

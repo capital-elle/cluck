@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/multi_assign_trailing_comma.clu
+---
+src: |
+  start_up = proc()
+    a, b := c,
+  end start_up
+err: UnhandledCase

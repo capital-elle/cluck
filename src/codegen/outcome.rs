@@ -70,6 +70,9 @@ impl BufferSizer<'_, '_> {
             Statement::InitializeVariable { exp, .. } | Statement::Assign { exp, .. } => {
                 self.expression(exp)
             }
+            Statement::MultiAssign { exps, .. } => self.expressions(exps),
+            Statement::MultiAssignInvocation { target, args, .. } => self.invocation(target, args),
+            Statement::MultiAssignBuiltinCall { op, args, .. } => self.builtin(op, args),
             Statement::Decl { .. } | Statement::Break | Statement::Continue => Ok(()),
             Statement::If {
                 condition,

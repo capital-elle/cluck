@@ -3,14 +3,14 @@
 
 use std::vec;
 
-use crate::lex::{token::TokenKind, Token, TokenStream};
+use crate::lex::{Token, TokenStream};
 
 use super::{
     ast,
     expression::{parse_call_suffixes, parse_expression, parse_type_primary},
     parse_parenthesized_list,
     typespec::parse_typespec,
-    ParseError,
+    ParseError, SyntaxExpectation,
 };
 
 /// Parse a single statement from the token stream, returning `None` at end of block.
@@ -187,18 +187,52 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
                 next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
             }
 
-            if next != Token::Colon {
-                return Err(ParseError::UnexpectedToken {
-                    got: next,
-                    want: TokenKind::Colon,
-                });
+            match next {
+                Token::Colon => {
+                    ts.advance(); // consume the colon
+                    let type_spec = parse_typespec(ts)?;
+                    Ok(ast::Statement::Decl {
+                        vars,
+                        typ: type_spec,
+                    })
+                }
+                Token::Assign => {
+                    ts.advance(); // consume the assign
+                    let starts_with_paren = ts.is_next(&Token::LParen);
+                    let first = parse_expression(ts)?;
+                    if ts.eat_if(&Token::Comma) {
+                        let mut exps = vec![first, parse_expression(ts)?];
+                        while ts.eat_if(&Token::Comma) {
+                            exps.push(parse_expression(ts)?);
+                        }
+                        Ok(ast::Statement::MultiAssign { names: vars, exps })
+                    } else {
+                        match first {
+                            ast::Spanned {
+                                node:
+                                    ast::Expression::Primary(ast::Primary::Invocation { target, args }),
+                                ..
+                            } if !starts_with_paren => Ok(ast::Statement::MultiAssignInvocation {
+                                names: vars,
+                                target: *target,
+                                args,
+                            }),
+                            first => Ok(ast::Statement::MultiAssign {
+                                names: vars,
+                                exps: vec![first],
+                            }),
+                        }
+                    }
+                }
+                _ => {
+                    let span = ts.current_span();
+                    Err(ParseError::UnexpectedSyntax {
+                        got: next,
+                        want: SyntaxExpectation::ColonOrAssign,
+                    }
+                    .at(span))
+                }
             }
-            ts.advance(); // consume the colon
-            let type_spec = parse_typespec(ts)?;
-            Ok(ast::Statement::Decl {
-                vars,
-                typ: type_spec,
-            })
         }
         Token::Assign => {
             ts.advance(); // consume the assign

@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/multi_assign_type_mismatch.clu
+---
+src: |
+  start_up = proc()
+      a: int
+      b: bool
+      a, b := 1, 2
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Bool",
+  )

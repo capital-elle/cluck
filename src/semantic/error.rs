@@ -18,6 +18,13 @@ pub enum SemanticError {
         expected: usize,
         got: usize,
     },
+    /// A multiple assignment has a different number of target variables than right-hand values.
+    AssignmentCountMismatch {
+        expected: usize,
+        got: usize,
+    },
+    /// A variable appears more than once on the left-hand side of a multiple assignment.
+    DuplicateAssignmentTarget(String),
     /// A call used as an expression names a routine that doesn't return exactly one value.
     CallNotSingleValued {
         name: String,
@@ -60,6 +67,15 @@ impl fmt::Display for SemanticError {
                     f,
                     "wrong number of return values: expected {expected}, got {got}"
                 )
+            }
+            SemanticError::AssignmentCountMismatch { expected, got } => {
+                write!(
+                    f,
+                    "wrong number of values in assignment: expected {expected}, got {got}"
+                )
+            }
+            SemanticError::DuplicateAssignmentTarget(name) => {
+                write!(f, "duplicate assignment target '{name}'")
             }
             SemanticError::CallNotSingleValued { name, results } => write!(
                 f,

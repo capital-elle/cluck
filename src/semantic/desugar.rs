@@ -80,6 +80,35 @@ impl Desugar {
                 name,
                 exp: self.desugar_expression(exp),
             },
+            Statement::MultiAssign { names, exps } => Statement::MultiAssign {
+                names,
+                exps: exps
+                    .into_iter()
+                    .map(|e| self.desugar_expression(e))
+                    .collect(),
+            },
+            Statement::MultiAssignInvocation {
+                names,
+                target,
+                args,
+            } => Statement::MultiAssignInvocation {
+                names,
+                target: self.desugar_primary(target),
+                args: args
+                    .into_iter()
+                    .map(|arg| self.desugar_expression(arg))
+                    .collect(),
+            },
+            Statement::MultiAssignBuiltinCall { names, op, args } => {
+                Statement::MultiAssignBuiltinCall {
+                    names,
+                    op,
+                    args: args
+                        .into_iter()
+                        .map(|arg| self.desugar_expression(arg))
+                        .collect(),
+                }
+            }
             Statement::If {
                 condition,
                 then,
@@ -301,9 +330,15 @@ mod tests {
              end size
              use = proc(a: array[int])
              end use
+             pair_arr = proc(a: array[int]) returns (array[int], array[int])
+                 return (a, a)
+             end pair_arr
              start_up = proc() returns (int)
                  v: array[int] := array[int]$[size(array[int]$[1]): 1]
+                 w: array[int] := array[int]$[0]
                  v := array[int]$[size(array[int]$[7]) + size(array[int]$[8]): 1]
+                 v, w := array[int]$[10], array[int]$[11]
+                 v, w := pair_arr(array[int]$[12])
                  if size(array[int]$[2]) = -size(array[int]$[3]) then
                      use(array[int]$[4])
                  else

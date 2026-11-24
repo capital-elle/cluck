@@ -1,0 +1,17 @@
+inc = proc(x: int) returns (int)
+    return (x + 1)
+end inc
+
+start_up = proc()
+    a, b, c: int
+    a := 1
+    b := 2
+    c := 3
+    a, b := b, a
+    a, b, c := b, c, a
+    a, b := inc(a), a + b
+
+    i: int
+    s: string
+    i, s := 1, "x"
+end start_up

@@ -8,7 +8,32 @@ use super::typespec::LLVMTypes;
 use super::{codegen_call, CodeGen, CodeGenContext, LoopTargets};
 use crate::semantic::sem_tree;
 
-use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum};
+use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, PointerValue};
+
+fn lookup_vars<'ctx>(
+    names: &[String],
+    context: &CodeGenContext<'ctx>,
+) -> Result<Vec<PointerValue<'ctx>>, CodeGenError> {
+    names
+        .iter()
+        .map(|name| {
+            context
+                .get_symbol(name)
+                .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
+        })
+        .collect()
+}
+
+fn store_vars<'ctx>(
+    vars: &[PointerValue<'ctx>],
+    values: Vec<BasicValueEnum<'ctx>>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    for (&var, value) in vars.iter().zip(values) {
+        context.builder.build_store(var, value)?;
+    }
+    Ok(())
+}
 
 /// Emits each statement in order into the current basic block.
 ///
@@ -205,12 +230,44 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 body_result
             }
             sem_tree::Statement::Invocation { target, args } => {
-                codegen_call(target, args, false, context)?;
+                codegen_call(target, args, None, context)?;
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
             sem_tree::Statement::BuiltinCall { op, args } => {
                 codegen_builtin_call(op, args, context)
             }
+            sem_tree::Statement::MultiAssign { names, exps } => {
+                if names.len() != exps.len() {
+                    return Err(CodeGenError::BuildFailed(format!(
+                        "multiple assignment has {} targets and {} expressions",
+                        names.len(),
+                        exps.len()
+                    )));
+                }
+                let vars = lookup_vars(names, context)?;
+                // Evaluate every right-hand expression before any store so reads see the old values.
+                let mut values = Vec::with_capacity(exps.len());
+                for exp in exps {
+                    let value = exp.codegen(context)?;
+                    values.push(
+                        BasicValueEnum::try_from(value)
+                            .map_err(|()| CodeGenError::UnsupportedType)?,
+                    );
+                }
+                store_vars(&vars, values, context)?;
+                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+            }
+            sem_tree::Statement::MultiAssignInvocation {
+                names,
+                target,
+                args,
+            } => {
+                let vars = lookup_vars(names, context)?;
+                let values = codegen_call(target, args, Some(vars.len()), context)?;
+                store_vars(&vars, values, context)?;
+                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+            }
+            sem_tree::Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
         }
     }
 }

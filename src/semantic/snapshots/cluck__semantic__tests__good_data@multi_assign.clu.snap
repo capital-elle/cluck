@@ -1,0 +1,305 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/multi_assign.clu
+---
+src: |
+  inc = proc(x: int) returns (int)
+      return (x + 1)
+  end inc
+
+  start_up = proc()
+      a, b, c: int
+      a := 1
+      b := 2
+      c := 3
+      a, b := b, a
+      a, b, c := b, c, a
+      a, b := inc(a), a + b
+
+      i: int
+      s: string
+      i, s := 1, "x"
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "inc",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Add,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "x",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          Decl {
+                              vars: [
+                                  "a",
+                                  "b",
+                                  "c",
+                              ],
+                              typ: Int,
+                          },
+                          Assign {
+                              name: "a",
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "b",
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "c",
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          3,
+                                      ),
+                                  ),
+                              },
+                          },
+                          MultiAssign {
+                              names: [
+                                  "a",
+                                  "b",
+                              ],
+                              exps: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "a",
+                                  "b",
+                                  "c",
+                              ],
+                              exps: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "c",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "a",
+                                  "b",
+                              ],
+                              exps: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "inc",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "a",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Add,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          },
+                          Decl {
+                              vars: [
+                                  "i",
+                              ],
+                              typ: Int,
+                          },
+                          Decl {
+                              vars: [
+                                  "s",
+                              ],
+                              typ: String,
+                          },
+                          MultiAssign {
+                              names: [
+                                  "i",
+                                  "s",
+                              ],
+                              exps: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          StringLiteral(
+                                              "x",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "inc",
+          Proc {
+              name: "inc",
+              args: [
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "inc",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

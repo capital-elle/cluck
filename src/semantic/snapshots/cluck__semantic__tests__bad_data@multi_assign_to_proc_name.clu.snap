@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/multi_assign_to_proc_name.clu
+---
+src: |
+  f = proc()
+      a: int
+      a, f := 1, 2
+  end f
+err: |-
+  UndefinedSymbol(
+      "f",
+  )

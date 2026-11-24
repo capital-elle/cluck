@@ -1,0 +1,10 @@
+divmod = proc (a, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+start_up = proc () returns (int)
+    q, r: int
+    q, r := divmod(7, 2)
+    q, r := r, q
+    return (q * 10 + r)
+end start_up

@@ -1,0 +1,4 @@
+start_up = proc()
+    a: int
+    a, missing := 1, 2
+end start_up

@@ -1,0 +1,260 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/multi_assign.clu
+---
+src: |
+  start_up = proc()
+    a, b := b, a
+    i, j, k := j, k, i
+    a, b := (a + b), (a - b)
+    a, b := a + b, -a
+    x, y := f(1, 2), g(a, b)
+    q, r := (divmod(7, 2))
+    q, r := divmod(7, 2) + 1
+    q, r := int$foo
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          MultiAssign {
+                              names: [
+                                  "a",
+                                  "b",
+                              ],
+                              exps: [
+                                  Primary(
+                                      Identifier(
+                                          "b",
+                                      ),
+                                  ),
+                                  Primary(
+                                      Identifier(
+                                          "a",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "i",
+                                  "j",
+                                  "k",
+                              ],
+                              exps: [
+                                  Primary(
+                                      Identifier(
+                                          "j",
+                                      ),
+                                  ),
+                                  Primary(
+                                      Identifier(
+                                          "k",
+                                      ),
+                                  ),
+                                  Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "a",
+                                  "b",
+                              ],
+                              exps: [
+                                  BinaryExp {
+                                      op: Add,
+                                      left: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  BinaryExp {
+                                      op: Sub,
+                                      left: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "a",
+                                  "b",
+                              ],
+                              exps: [
+                                  BinaryExp {
+                                      op: Add,
+                                      left: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  UnaryExp {
+                                      op: Negate,
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "x",
+                                  "y",
+                              ],
+                              exps: [
+                                  Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "f",
+                                          ),
+                                          args: [
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                                  Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "g",
+                                          ),
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "q",
+                                  "r",
+                              ],
+                              exps: [
+                                  Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "divmod",
+                                          ),
+                                          args: [
+                                              Primary(
+                                                  IntLiteral(
+                                                      7,
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "q",
+                                  "r",
+                              ],
+                              exps: [
+                                  BinaryExp {
+                                      op: Add,
+                                      left: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "divmod",
+                                              ),
+                                              args: [
+                                                  Primary(
+                                                      IntLiteral(
+                                                          7,
+                                                      ),
+                                                  ),
+                                                  Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
+                                                  ),
+                                              ],
+                                          },
+                                      ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          MultiAssign {
+                              names: [
+                                  "q",
+                                  "r",
+                              ],
+                              exps: [
+                                  Primary(
+                                      TypeOperation {
+                                          typ: Int,
+                                          name: "foo",
+                                          parameters: [],
+                                      },
+                                  ),
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

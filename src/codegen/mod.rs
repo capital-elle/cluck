@@ -31,38 +31,45 @@ mod typespec;
 
 mod inkwell_utils;
 
-/// Generate a call to a CLU procedure. When `want_result` is set, the call is an expression and
-/// this returns its single result.
+/// Generate a call to a CLU procedure. When `expected_results` is `Some(count)`, check that the
+/// procedure returns `count` values and load each one from its outcome buffer slot.
 fn codegen_call<'ctx>(
     target: &sem_tree::Primary,
     args: &[sem_tree::TypedExpression],
-    want_result: bool,
+    expected_results: Option<usize>,
     context: &CodeGenContext<'ctx>,
-) -> Result<Option<BasicValueEnum<'ctx>>, CodeGenError> {
+) -> Result<Vec<BasicValueEnum<'ctx>>, CodeGenError> {
     let func_name = match target {
         sem_tree::Primary::Identifier(name) => name,
         _ => return Err(CodeGenError::UnsupportedType),
     };
     let func = lookup_function(func_name, context)?;
     let results = context.proc_results(target)?;
+    if let Some(expected) = expected_results {
+        if results.len() != expected {
+            return Err(CodeGenError::BuildFailed(format!(
+                "{func_name} returns {} results, expected {expected}",
+                results.len()
+            )));
+        }
+    }
     let arg_vals = args
         .iter()
         .map(|arg| to_call_arg(arg.codegen(context)?))
         .collect::<Result<Vec<_>, _>>()?;
 
     let buffer = outcome::call_routine(func, &arg_vals, context)?;
-    if !want_result {
-        return Ok(None);
-    }
-    let [result] = results.as_slice() else {
-        return Err(CodeGenError::BuildFailed(format!(
-            "{func_name} returns {} results, but a call expression needs one",
-            results.len()
-        )));
+    let Some(expected) = expected_results else {
+        return Ok(Vec::new());
     };
-    Ok(Some(outcome::load_slot(
-        buffer, 0, result, "result", context,
-    )?))
+    (0..expected)
+        .zip(&results)
+        .map(|(index, typ)| {
+            let slot = u32::try_from(index)
+                .map_err(|_| CodeGenError::BuildFailed("too many results".to_owned()))?;
+            outcome::load_slot(buffer, slot, typ, "result", context)
+        })
+        .collect()
 }
 
 /// The symbol of a CLU procedure. The lexer lowercases every identifier, so the uppercase prefix
@@ -464,6 +471,9 @@ mod array_constructor_tests;
 
 #[cfg(test)]
 mod main_shim_tests;
+
+#[cfg(test)]
+mod multiple_assignment_tests;
 
 #[cfg(test)]
 mod multiple_returns_tests;

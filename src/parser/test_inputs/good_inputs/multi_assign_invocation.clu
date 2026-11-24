@@ -1,0 +1,4 @@
+start_up = proc()
+  q, r := divmod(7, 2)
+  q, r := int$foo(7, 2)
+end start_up

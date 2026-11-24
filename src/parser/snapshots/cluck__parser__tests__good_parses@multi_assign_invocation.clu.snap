@@ -1,0 +1,70 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/multi_assign_invocation.clu
+---
+src: |
+  start_up = proc()
+    q, r := divmod(7, 2)
+    q, r := int$foo(7, 2)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          MultiAssignInvocation {
+                              names: [
+                                  "q",
+                                  "r",
+                              ],
+                              target: Identifier(
+                                  "divmod",
+                              ),
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          7,
+                                      ),
+                                  ),
+                                  Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              ],
+                          },
+                          MultiAssignInvocation {
+                              names: [
+                                  "q",
+                                  "r",
+                              ],
+                              target: TypeOperation {
+                                  typ: Int,
+                                  name: "foo",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          7,
+                                      ),
+                                  ),
+                                  Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

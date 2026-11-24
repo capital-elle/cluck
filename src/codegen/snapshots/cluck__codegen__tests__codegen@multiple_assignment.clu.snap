@@ -1,0 +1,79 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/multiple_assignment.clu
+---
+src: |
+  divmod = proc (a, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  start_up = proc () returns (int)
+      q, r: int
+      q, r := divmod(7, 2)
+      q, r := r, q
+      return (q * 10 + r)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_divmod(ptr %out, i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %div = sdiv i64 %a3, %b4
+    %a5 = load i64, ptr %a1, align 8
+    %b6 = load i64, ptr %b2, align 8
+    %rem = srem i64 %a5, %b6
+    store i64 %div, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store i64 %rem, ptr %slot, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_start_up(ptr %out) {
+  entry:
+    %buffer = alloca [2 x i64], align 8
+    %q = alloca i64, align 8
+    %r = alloca i64, align 8
+    %status = call i32 @CLU_proc_divmod(ptr %buffer, i64 7, i64 2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    %slot = getelementptr inbounds i64, ptr %buffer, i64 1
+    %result1 = load i64, ptr %slot, align 8
+    store i64 %result, ptr %q, align 8
+    store i64 %result1, ptr %r, align 8
+    %r2 = load i64, ptr %r, align 8
+    %q3 = load i64, ptr %q, align 8
+    store i64 %r2, ptr %q, align 8
+    store i64 %q3, ptr %r, align 8
+    %q4 = load i64, ptr %q, align 8
+    %mul = mul i64 %q4, 10
+    %r5 = load i64, ptr %r, align 8
+    %add = add i64 %mul, %r5
+    store i64 %add, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)

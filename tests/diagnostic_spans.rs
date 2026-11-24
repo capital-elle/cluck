@@ -81,6 +81,17 @@ fn return_list_errors_point_at_the_token_after_a_value() {
 }
 
 #[test]
+fn multiple_target_separator_errors_point_at_the_separator() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/multi_assign_equals.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected token =, expected ':' or ':=' at line 2, columns 8-9");
+}
+
+#[test]
 fn parse_errors_show_literals_as_clu_escapes() {
     let error = front_end::process_file(
         &fixture("src/parser/test_inputs/bad_inputs/string_literal_as_type.clu"),
@@ -246,4 +257,18 @@ fn local_variable_redeclaring_procedure_name_points_at_the_declaration() {
     let error = semantic_error("src/semantic/test_inputs/bad/local_redeclares_proc_name.clu");
 
     insta::assert_snapshot!(error, @"duplicate symbol 'f' at line 2, columns 5-6");
+}
+
+#[test]
+fn multi_assign_list_item_type_mismatch_points_at_offending_expression() {
+    let error = semantic_error("src/semantic/test_inputs/bad/multi_assign_type_mismatch.clu");
+
+    insta::assert_snapshot!(error, @"type mismatch: expected Bool, got Int at line 4, columns 16-17");
+}
+
+#[test]
+fn multi_assign_call_in_list_points_at_the_call() {
+    let error = semantic_error("src/semantic/test_inputs/bad/multi_assign_call_in_list.clu");
+
+    insta::assert_snapshot!(error, @"'divmod' returns 2 values, but a call used as an expression must return exactly one at line 7, columns 13-25");
 }
