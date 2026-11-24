@@ -81,6 +81,17 @@ fn return_list_errors_point_at_the_token_after_a_value() {
 }
 
 #[test]
+fn multiple_target_separator_errors_point_at_the_separator() {
+    let error = front_end::process_file(
+        &fixture("src/parser/test_inputs/bad_inputs/multi_assign_equals.clu"),
+        &default_cli(),
+    )
+    .expect_err("fixture should fail parsing");
+
+    insta::assert_snapshot!(error, @"parse error: unexpected token =, expected ':' or ':=' at line 2, columns 8-9");
+}
+
+#[test]
 fn parse_errors_show_literals_as_clu_escapes() {
     let error = front_end::process_file(
         &fixture("src/parser/test_inputs/bad_inputs/string_literal_as_type.clu"),

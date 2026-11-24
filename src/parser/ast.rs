@@ -131,6 +131,17 @@ pub enum Statement {
         name: String,
         exp: SpannedExpression,
     },
+    /// `idn, ... := exp, ...`: assigns multiple expressions to variables.
+    MultiAssign {
+        names: Vec<String>,
+        exps: Vec<SpannedExpression>,
+    },
+    /// `idn, ... := invocation`: assigns the results of an invocation to variables.
+    MultiAssignInvocation {
+        names: Vec<String>,
+        target: Primary,
+        args: Vec<SpannedExpression>,
+    },
     Invocation {
         target: Primary,
         args: Vec<SpannedExpression>,

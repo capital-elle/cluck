@@ -42,6 +42,7 @@ fn parse_parenthesized_list<T>(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyntaxExpectation {
+    ColonOrAssign,
     CommaOrColon,
     CommaOrRightBracket,
     CommaOrRightParen,
@@ -53,6 +54,7 @@ pub enum SyntaxExpectation {
 impl fmt::Display for SyntaxExpectation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            SyntaxExpectation::ColonOrAssign => "':' or ':='",
             SyntaxExpectation::CommaOrColon => "comma or colon",
             SyntaxExpectation::CommaOrRightBracket => "comma or right bracket",
             SyntaxExpectation::CommaOrRightParen => "comma or right paren",

@@ -1,0 +1,10 @@
+start_up = proc()
+  a, b := b, a
+  i, j, k := j, k, i
+  a, b := (a + b), (a - b)
+  a, b := a + b, -a
+  x, y := f(1, 2), g(a, b)
+  q, r := (divmod(7, 2))
+  q, r := divmod(7, 2) + 1
+  q, r := int$foo
+end start_up

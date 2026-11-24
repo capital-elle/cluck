@@ -371,6 +371,9 @@ impl<'lib> Analyzer<'lib> {
                     exp: initializer,
                 })
             }
+            ast::Statement::MultiAssign { .. } | ast::Statement::MultiAssignInvocation { .. } => {
+                Err(SemanticError::Unsupported("multiple assignment".to_owned()))
+            }
             ast::Statement::Invocation {
                 target:
                     ast::Primary::TypeOperation {

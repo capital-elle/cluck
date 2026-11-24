@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/multi_assign_missing_lhs_id.clu
+---
+src: |
+  start_up = proc()
+    a, := b
+  end start_up
+err: ParseFailed("Failed to parse statement with identifier")
