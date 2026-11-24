@@ -21,7 +21,24 @@ ir: |
 
   define i32 @CLU_proc_fill(ptr %out) {
   entry:
-    %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
     ret i32 0
   }
 
@@ -48,6 +65,6 @@ ir: |
     ret i32 0
   }
 
-  declare ptr @CLU_RT_array_create(i64, i64)
+  declare i32 @CLU_RT_array_create(ptr, i64, i64)
 
   declare void @CLU_RT_bad_status(i32)

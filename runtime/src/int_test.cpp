@@ -1,4 +1,5 @@
 #include "int.h"
+#include "test_ops.h"
 #include "test_strings.h"
 
 #include <gtest/gtest.h>
@@ -16,17 +17,17 @@ constexpr int64_t max_int = std::numeric_limits<int64_t>::max();
 
 int64_t parse(const std::string &text)
 {
-    return CLU_RT_int_parse(make(text));
+    return cluck::test::int_parse(make(text));
 }
 } // namespace
 
 TEST(IntRuntimeTest, UnparseWritesAnIntegerLiteral)
 {
-    EXPECT_EQ(text_of(CLU_RT_int_unparse(0)), "0");
-    EXPECT_EQ(text_of(CLU_RT_int_unparse(42)), "42");
-    EXPECT_EQ(text_of(CLU_RT_int_unparse(-7)), "-7");
-    EXPECT_EQ(text_of(CLU_RT_int_unparse(min_int)), "-9223372036854775808");
-    EXPECT_EQ(text_of(CLU_RT_int_unparse(max_int)), "9223372036854775807");
+    EXPECT_EQ(text_of(cluck::test::int_unparse(0)), "0");
+    EXPECT_EQ(text_of(cluck::test::int_unparse(42)), "42");
+    EXPECT_EQ(text_of(cluck::test::int_unparse(-7)), "-7");
+    EXPECT_EQ(text_of(cluck::test::int_unparse(min_int)), "-9223372036854775808");
+    EXPECT_EQ(text_of(cluck::test::int_unparse(max_int)), "9223372036854775807");
 }
 
 TEST(IntRuntimeTest, ParseAcceptsASignAndLeadingZeros)
@@ -44,7 +45,7 @@ TEST(IntRuntimeTest, ParseUndoesUnparse)
 {
     for (int64_t value : {min_int, min_int + 1, int64_t{-10}, int64_t{-1}, int64_t{0}, int64_t{1},
                           int64_t{10}, max_int - 1, max_int}) {
-        EXPECT_EQ(CLU_RT_int_parse(CLU_RT_int_unparse(value)), value);
+        EXPECT_EQ(cluck::test::int_parse(cluck::test::int_unparse(value)), value);
     }
 }
 

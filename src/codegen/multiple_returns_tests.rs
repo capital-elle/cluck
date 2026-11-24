@@ -30,11 +30,17 @@ thread_local! {
 
 /// Mock `CLU_RT_array_create`. The handle it returns is 1 for the first array created, 2 for the
 /// second, and so on. These are never dereferenced.
-extern "C" fn mock_create(low: i64, _elem_size: i64) -> usize {
-    STAMPS.with_borrow_mut(|stamps| {
+///
+/// # Safety
+///
+/// `out` must point to an outcome buffer, as it does when compiled code calls this.
+unsafe extern "C" fn mock_create(out: *mut usize, low: i64, _elem_size: i64) -> u32 {
+    let handle = STAMPS.with_borrow_mut(|stamps| {
         stamps.push(low);
         stamps.len()
-    })
+    });
+    out.write(handle);
+    0
 }
 
 /// Compile a source string, checking that both code generation and the LLVM verifier succeed.

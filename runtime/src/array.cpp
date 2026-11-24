@@ -33,9 +33,10 @@ namespace
 // header and eight-byte element storage are scanned for pointers, because an
 // element word may be a string or array; one-byte elements never are, so their
 // storage is pointer-free. Even an empty array must have a representable high
-// bound, low - 1. All size, bound, byte-count and allocation failures abort with a
-// diagnostic; no exception may cross this C boundary.
-extern "C" void *CLU_RT_array_create(int64_t low, int64_t elem_size)
+// bound, low - 1. An allocation failure signals failure("out of memory"). Size,
+// bound and byte-count failures abort with a diagnostic until the operations
+// signal them; no exception may cross this C boundary.
+extern "C" uint32_t CLU_RT_array_create(clu_slot *out, int64_t low, int64_t elem_size)
 {
     if (elem_size != 1 && elem_size != 8) {
         array_failure("invalid elem_size (expected 1 or 8)");
@@ -45,12 +46,14 @@ extern "C" void *CLU_RT_array_create(int64_t low, int64_t elem_size)
     }
     void *header = GC_MALLOC(sizeof(cluck::RuntimeArray));
     if (header == nullptr) {
-        array_failure("header allocation failed");
+        return cluck::fail_out_of_memory(out);
     }
-    return new (header) cluck::RuntimeArray{low, 0, 0, elem_size, nullptr};
+    out[0].p = new (header) cluck::RuntimeArray{low, 0, 0, elem_size, nullptr};
+    return CLU_RT_NORMAL;
 }
 
-extern "C" void *CLU_RT_array_addh(void *handle, uint64_t element)
+// A failed growth leaves the array unchanged.
+extern "C" uint32_t CLU_RT_array_addh(clu_slot *out, void *handle, uint64_t element)
 {
     auto *array = static_cast<cluck::RuntimeArray *>(handle);
     const int64_t max_size = std::numeric_limits<int64_t>::max();
@@ -79,7 +82,7 @@ extern "C" void *CLU_RT_array_addh(void *handle, uint64_t element)
                              ? cluck::new_elements(array->elem_size, capacity)
                              : GC_REALLOC(array->elements, capacity * width);
         if (elements == nullptr) {
-            array_failure("element storage allocation failed");
+            return cluck::fail_out_of_memory(out);
         }
         array->elements = elements;
         array->capacity = capacity;
@@ -91,7 +94,8 @@ extern "C" void *CLU_RT_array_addh(void *handle, uint64_t element)
         std::memcpy(destination, &element, sizeof(element));
     }
     ++array->size;
-    return handle;
+    out[0].p = handle;
+    return CLU_RT_NORMAL;
 }
 
 void *cluck::new_elements(int64_t elem_size, size_t capacity)

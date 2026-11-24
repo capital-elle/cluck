@@ -27,7 +27,7 @@ cluck::RuntimeStream *cluck::new_stream(std::FILE *file)
 {
     auto *stream = static_cast<RuntimeStream *>(GC_MALLOC_ATOMIC(sizeof(RuntimeStream)));
     if (stream == nullptr) {
-        stream_failure("stream allocation failed");
+        return nullptr;
     }
     stream->file = file;
     return stream;
@@ -40,25 +40,31 @@ namespace
 cluck::RuntimeStream *primary_output = nullptr;
 } // namespace
 
-extern "C" void *CLU_RT_stream_primary_output(void)
+extern "C" uint32_t CLU_RT_stream_primary_output(clu_slot *out)
 {
     if (primary_output == nullptr) {
         primary_output = cluck::new_stream(stdout);
+        if (primary_output == nullptr) {
+            return cluck::fail_out_of_memory(out);
+        }
     }
-    return primary_output;
+    out[0].p = primary_output;
+    return CLU_RT_NORMAL;
 }
 
-extern "C" void CLU_RT_stream_puts(void *stream, const void *string)
+extern "C" uint32_t CLU_RT_stream_puts(clu_slot *, void *stream, const void *string)
 {
     if (!write_string(static_cast<cluck::RuntimeStream *>(stream), string)) {
         stream_failure("puts: not_possible");
     }
+    return CLU_RT_NORMAL;
 }
 
-extern "C" void CLU_RT_stream_putl(void *handle, const void *string)
+extern "C" uint32_t CLU_RT_stream_putl(clu_slot *, void *handle, const void *string)
 {
     auto *stream = static_cast<cluck::RuntimeStream *>(handle);
     if (!write_string(stream, string) || std::fputc('\n', stream->file) == EOF) {
         stream_failure("putl: not_possible");
     }
+    return CLU_RT_NORMAL;
 }

@@ -10,6 +10,7 @@ struct RuntimeStream
     std::FILE *file;
 };
 
+// Returns nullptr if the stream can't be allocated.
 RuntimeStream *new_stream(std::FILE *file);
 } // namespace cluck
 

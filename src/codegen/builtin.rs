@@ -1,11 +1,11 @@
 //! Code generation for calls to built-in operations: inline LLVM code, or a call into libcluck.
 
-use inkwell::module::Linkage;
-use inkwell::types::{BasicMetadataTypeEnum, BasicType};
+use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 
 use super::error::CodeGenError;
 use super::int_ops::emit_int_op;
+use super::outcome::{call_routine, load_slot, routine_type};
 use super::typespec::LLVMTypes;
 use super::{to_call_arg, CodeGen, CodeGenContext};
 use crate::semantic::builtins::{Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn};
@@ -67,6 +67,12 @@ fn emit_runtime_call<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let function = runtime_function(op, runtime, context)?;
+    // Look up the result type before emitting the call, so a failure leaves the block as it was.
+    let result = match op.returns() {
+        [] => None,
+        [result] => Some(result),
+        _ => return Err(CodeGenError::Unimplemented),
+    };
     let mut call_args = op
         .op()
         .args
@@ -87,10 +93,12 @@ fn emit_runtime_call<'ctx>(
         let size = element_size(element_type(op)?);
         call_args.push(context.context.i64_type().const_int(size, false).into());
     }
-    Ok(context
-        .builder
-        .build_call(function, &call_args, "call")?
-        .as_any_value_enum())
+    let buffer = call_routine(function, &call_args, context)?;
+    Ok(match result {
+        Some(result) => load_slot(buffer, 0, result, "result", context)?.as_any_value_enum(),
+        // An operation without results is only ever a statement, which ignores this.
+        None => context.context.i32_type().const_zero().as_any_value_enum(),
+    })
 }
 
 /// Find the runtime function's declaration in the module, declaring it on first use.
@@ -103,7 +111,7 @@ fn runtime_function<'ctx>(
         return Err(CodeGenError::Unimplemented);
     }
     let word_type = context.context.i64_type();
-    let mut params: Vec<BasicMetadataTypeEnum> = op
+    let mut params: Vec<BasicTypeEnum> = op
         .op()
         .args
         .iter()
@@ -115,27 +123,13 @@ fn runtime_function<'ctx>(
             | OpType::Real
             | OpType::String
             | OpType::CharArray
-            | OpType::Owner => typ.to_basic_type(context).into(),
+            | OpType::Owner => typ.to_basic_type(context),
         })
         .collect();
     if runtime.elem_size {
         params.push(word_type.into());
     }
-    let fn_type = match op.returns() {
-        [] => context.context.void_type().fn_type(&params, false),
-        [result] => result.to_basic_type(context).fn_type(&params, false),
-        _ => return Err(CodeGenError::Unimplemented),
-    };
-    match context.module.get_function(runtime.symbol) {
-        Some(function) if function.get_type() == fn_type => Ok(function),
-        Some(_) => Err(CodeGenError::BuildFailed(format!(
-            "{} is already declared with a different type",
-            runtime.symbol
-        ))),
-        None => Ok(context
-            .module
-            .add_function(runtime.symbol, fn_type, Some(Linkage::External))),
-    }
+    context.runtime_function(runtime.symbol, routine_type(&params, context))
 }
 
 fn element_type(op: &ResolvedOp) -> Result<&TypeSpec, CodeGenError> {
@@ -262,15 +256,50 @@ mod tests {
 
         define i32 @CLU_proc_build(ptr %out) {
         entry:
-          %call = call ptr @CLU_RT_array_create(i64 3, i64 8)
-          %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 4609434218613702656)
-          store ptr %call1, ptr %out, align 8
+          %buffer = alloca [1 x i64], align 8
+          %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 3, i64 8)
+          switch i32 %status, label %call.bad_status [
+            i32 0, label %call.ok
+            i32 1, label %call.failure
+          ]
+
+        call.failure:                                     ; preds = %entry
+          %message = load ptr, ptr %buffer, align 8
+          store ptr %message, ptr %out, align 8
+          ret i32 1
+
+        call.bad_status:                                  ; preds = %entry
+          call void @CLU_RT_bad_status(i32 %status)
+          unreachable
+
+        call.ok:                                          ; preds = %entry
+          %result = load ptr, ptr %buffer, align 8
+          %status1 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 4609434218613702656)
+          switch i32 %status1, label %call.bad_status3 [
+            i32 0, label %call.ok4
+            i32 1, label %call.failure2
+          ]
+
+        call.failure2:                                    ; preds = %call.ok
+          %message5 = load ptr, ptr %buffer, align 8
+          store ptr %message5, ptr %out, align 8
+          ret i32 1
+
+        call.bad_status3:                                 ; preds = %call.ok
+          call void @CLU_RT_bad_status(i32 %status1)
+          unreachable
+
+        call.ok4:                                         ; preds = %call.ok
+          %result6 = load ptr, ptr %buffer, align 8
+          store ptr %result6, ptr %out, align 8
           ret i32 0
         }
 
-        declare ptr @CLU_RT_array_create(i64, i64)
+        declare i32 @CLU_RT_array_create(ptr, i64, i64)
 
-        declare ptr @CLU_RT_array_addh(ptr, i64)
+        declare void @CLU_RT_bad_status(i32)
+
+        declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
         "###);
     }
 
@@ -388,9 +417,11 @@ mod tests {
         let llvm_ctx = Context::create();
         let context = snapshot_codegen_context(&llvm_ctx, "clu_module");
         let wrong = llvm_ctx.i64_type().fn_type(&[], false);
-        context
-            .module
-            .add_function("CLU_RT_array_create", wrong, Some(Linkage::External));
+        context.module.add_function(
+            "CLU_RT_array_create",
+            wrong,
+            Some(inkwell::module::Linkage::External),
+        );
         let create = call(
             &ARRAY_CREATE,
             &array(TypeSpec::Int),

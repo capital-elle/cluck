@@ -33,6 +33,10 @@ extern "C" void CLU_RT_init(void)
     static const char message[] = "out of memory";
     out_of_memory =
         cluck::new_string(reinterpret_cast<const uint8_t *>(message), sizeof(message) - 1);
+    if (out_of_memory == nullptr) {
+        std::fputs("cluck: out of memory at start-up\n", stderr);
+        std::abort();
+    }
 }
 
 // Output still buffered when the program ends is lost if the flush fails, so

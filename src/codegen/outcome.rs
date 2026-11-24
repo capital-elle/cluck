@@ -11,6 +11,7 @@ use inkwell::AddressSpace;
 use super::error::CodeGenError;
 use super::typespec::LLVMTypes;
 use super::CodeGenContext;
+use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
     Body, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
 };
@@ -85,7 +86,7 @@ impl BufferSizer<'_, '_> {
             }
             Statement::Block(body) => self.body(body),
             Statement::Invocation { target, args } => self.invocation(target, args),
-            Statement::BuiltinCall { args, .. } => self.expressions(args),
+            Statement::BuiltinCall { op, args } => self.builtin(op, args),
         }
     }
 
@@ -114,8 +115,9 @@ impl BufferSizer<'_, '_> {
             | Primary::StringLiteral(_)
             | Primary::Identifier(_) => Ok(()),
             Primary::Invocation { target, args } => self.invocation(target, args),
-            Primary::BuiltinCall { args, .. } => self.expressions(args),
-            Primary::ChainedCall { first, rest, .. } => {
+            Primary::BuiltinCall { op, args } => self.builtin(op, args),
+            Primary::ChainedCall { op, first, rest } => {
+                self.builtin(op, &[])?;
                 self.expression(first)?;
                 self.expressions(rest)
             }
@@ -123,6 +125,14 @@ impl BufferSizer<'_, '_> {
                 "array constructor reached codegen without being desugared".to_owned(),
             )),
         }
+    }
+
+    /// An operation that code generation emits inline doesn't use the convention.
+    fn builtin(&mut self, op: &ResolvedOp, args: &[TypedExpression]) -> Result<(), CodeGenError> {
+        if matches!(op.op().implementation, Implementation::Runtime(_)) {
+            self.call(op.returns().len())?;
+        }
+        self.expressions(args)
     }
 
     fn invocation(
