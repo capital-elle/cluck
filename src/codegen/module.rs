@@ -41,10 +41,8 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        let fn_val = match context.module.get_function(&proc_symbol(&self.name)) {
-            Some(f) => f,
-            None => declare_procedure(self, context)?,
-        };
+        // This finds the module's forward declaration, after checking that it matches.
+        let fn_val = declare_procedure(self, context)?;
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
         let slots = buffer_slots(&self.body, context)?;
@@ -123,7 +121,14 @@ fn declare_procedure<'ctx>(
         .iter()
         .flat_map(|decl| decl.params())
         .map(|(_, typ)| typ);
+    let declared = context
+        .module
+        .get_function(&proc_symbol(&proc.name))
+        .is_some();
     let fn_val = declare_function(&proc.name, arg_types, &proc.returns, context)?;
+    if declared {
+        return Ok(fn_val);
+    }
 
     let mut params = fn_val.get_param_iter();
     if let Some(out) = params.next() {

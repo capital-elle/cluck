@@ -415,3 +415,24 @@ fn a_conflicting_declaration_is_rejected_without_changing_the_signature() {
         Some(vec![crate::semantic::sem_tree::TypeSpec::Int; 2])
     );
 }
+
+#[test]
+fn a_procedure_is_not_emitted_into_a_declaration_with_another_signature() {
+    let (module, _) = analyze_str(
+        "pair = proc () returns (int, int)
+             return (1, 2)
+         end pair",
+    );
+    let module = module.expect("pair should analyze");
+    let crate::semantic::sem_tree::TopLevelItem::Procedure(pair) = &module.components[0];
+    let llvm_ctx = Context::create();
+    let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+    let mut single = pair.clone();
+    single.returns.pop();
+    single.codegen(&codegen_ctx).expect("single should compile");
+
+    assert_eq!(
+        pair.codegen(&codegen_ctx).unwrap_err(),
+        crate::codegen::CodeGenError::SymbolAlreadyDefined("pair".to_owned())
+    );
+}
