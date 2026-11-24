@@ -27,7 +27,7 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"hello, " }, align 8
   @str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"world" }, align 8
 
-  define ptr @greet(ptr %out, ptr %name) {
+  define ptr @CLU_proc_greet(ptr %out, ptr %name) {
   entry:
     %out1 = alloca ptr, align 8
     store ptr %out, ptr %out1, align 8
@@ -42,11 +42,11 @@ ir: |
     ret ptr %out6
   }
 
-  define i64 @start_up() {
+  define i64 @CLU_proc_start_up() {
   entry:
     %out = alloca ptr, align 8
     %call = call ptr @CLU_RT_stream_primary_output()
-    %call1 = call ptr @greet(ptr %call, ptr @str.1)
+    %call1 = call ptr @CLU_proc_greet(ptr %call, ptr @str.1)
     store ptr %call1, ptr %out, align 8
     %call2 = call ptr @CLU_RT_stream_primary_output()
     %call3 = call ptr @CLU_RT_int_unparse(i64 42)

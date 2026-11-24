@@ -31,7 +31,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"hi" }, align 8
 
-  define ptr @reals(double %foo) {
+  define ptr @CLU_proc_reals(double %foo) {
   entry:
     %foo1 = alloca double, align 8
     store double %foo, ptr %foo1, align 8
@@ -43,7 +43,7 @@ ir: |
     ret ptr %call4
   }
 
-  define ptr @bools(i1 %foo) {
+  define ptr @CLU_proc_bools(i1 %foo) {
   entry:
     %foo1 = alloca i1, align 1
     store i1 %foo, ptr %foo1, align 1
@@ -55,7 +55,7 @@ ir: |
     ret ptr %call4
   }
 
-  define ptr @chars(i8 %foo) {
+  define ptr @CLU_proc_chars(i8 %foo) {
   entry:
     %foo1 = alloca i8, align 1
     store i8 %foo, ptr %foo1, align 1
@@ -67,7 +67,7 @@ ir: |
     ret ptr %call4
   }
 
-  define ptr @strings(ptr %foo) {
+  define ptr @CLU_proc_strings(ptr %foo) {
   entry:
     %foo1 = alloca ptr, align 8
     store ptr %foo, ptr %foo1, align 8
@@ -79,7 +79,7 @@ ir: |
     ret ptr %call4
   }
 
-  define ptr @nulls() {
+  define ptr @CLU_proc_nulls() {
   entry:
     %call = call ptr @CLU_RT_array_create(i64 1, i64 1)
     %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 0)

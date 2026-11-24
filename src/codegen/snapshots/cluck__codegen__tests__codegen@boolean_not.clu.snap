@@ -29,7 +29,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i1 @invert(i1 %value) {
+  define i1 @CLU_proc_invert(i1 %value) {
   entry:
     %value1 = alloca i1, align 1
     store i1 %value, ptr %value1, align 1
@@ -38,7 +38,7 @@ ir: |
     ret i1 %not
   }
 
-  define i1 @composed(i1 %left, i1 %right) {
+  define i1 @CLU_proc_composed(i1 %left, i1 %right) {
   entry:
     %left1 = alloca i1, align 1
     store i1 %left, ptr %left1, align 1
@@ -61,12 +61,12 @@ ir: |
     ret i1 %not5
   }
 
-  define i1 @literals() {
+  define i1 @CLU_proc_literals() {
   entry:
     ret i1 true
   }
 
-  define i1 @nested_cand(i1 %left, i1 %right) {
+  define i1 @CLU_proc_nested_cand(i1 %left, i1 %right) {
   entry:
     %left1 = alloca i1, align 1
     store i1 %left, ptr %left1, align 1
@@ -100,7 +100,7 @@ ir: |
     br label %merge
   }
 
-  define i1 @nested_cor(i1 %left, i1 %right) {
+  define i1 @CLU_proc_nested_cor(i1 %left, i1 %right) {
   entry:
     %left1 = alloca i1, align 1
     store i1 %left, ptr %left1, align 1

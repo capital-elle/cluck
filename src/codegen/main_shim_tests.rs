@@ -82,7 +82,7 @@ fn start_up_returning_int_emits_verified_i32_main() {
         .find("call void @CLU_RT_init()")
         .expect("main should call CLU_RT_init");
     let start_up = ir
-        .find("call i64 @start_up()")
+        .find("call i64 @CLU_proc_start_up()")
         .expect("main should call start_up");
     assert!(init < start_up, "{ir}");
     assert!(ir.contains("ret i32"), "{ir}");
@@ -208,14 +208,25 @@ fn start_up_rejects_multiple_results() {
 }
 
 #[test]
-fn start_up_rejects_conflicting_main_procedure() {
+fn a_clu_proc_named_main_does_not_conflict_with_the_shim() {
     let src = "main = proc () returns (int)\n  return (1)\nend main\n\
-               start_up = proc () returns (int)\n  return (0)\nend start_up\n";
+               start_up = proc () returns (int)\n  return (main() + 1)\nend start_up\n";
+    let llvm_ctx = Context::create();
+    let codegen_ctx = CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target());
+    compile_with_shim(src, &codegen_ctx).expect("shim emission should succeed");
+    codegen_ctx
+        .module
+        .verify()
+        .expect("module with main shim should verify");
+    assert_eq!(run_main(&codegen_ctx), 2);
+}
+
+#[test]
+fn emitting_a_second_shim_is_an_error() {
+    let src = "start_up = proc () returns (int)\n  return (0)\nend start_up\n";
     let llvm_ctx = Context::create();
     let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
-    let (module, _) = analyze_str(src);
-    let module = module.expect("source should analyze");
-    module.codegen(&codegen_ctx).expect("source should compile");
+    let module = compile_with_shim(src, &codegen_ctx).expect("shim emission should succeed");
     let start_up = module
         .components
         .iter()
@@ -231,15 +242,10 @@ fn start_up_rejects_conflicting_main_procedure() {
         CodeGenError::SymbolAlreadyDefined("main".to_owned())
     );
     assert_eq!(codegen_ctx.builder.get_insert_block(), insert_block);
-    assert_eq!(
-        codegen_ctx.emit_main_shim(start_up).unwrap_err(),
-        CodeGenError::SymbolAlreadyDefined("main".to_owned())
-    );
-    assert!(codegen_ctx.module.get_function("main").is_some());
     codegen_ctx
         .module
         .verify()
-        .expect("conflicting main must remain valid");
+        .expect("rejected second shim must leave valid IR");
 }
 
 #[test]

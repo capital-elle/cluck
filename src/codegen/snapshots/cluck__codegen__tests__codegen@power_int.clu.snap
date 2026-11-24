@@ -42,7 +42,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @raise(i64 %base, i64 %exponent) {
+  define i64 @CLU_proc_raise(i64 %base, i64 %exponent) {
   entry:
     %base1 = alloca i64, align 8
     store i64 %base, ptr %base1, align 8
@@ -95,7 +95,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i64 @cube(i64 %x) {
+  define i64 @CLU_proc_cube(i64 %x) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -144,7 +144,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i64 @tower() {
+  define i64 @CLU_proc_tower() {
   entry:
     br i1 false, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
@@ -232,7 +232,7 @@ ir: |
     br label %pow.loop3
   }
 
-  define i64 @nested_exponent(i64 %n) {
+  define i64 @CLU_proc_nested_exponent(i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -324,7 +324,7 @@ ir: |
     br label %pow.loop5
   }
 
-  define i64 @sum_of_squares(i64 %n) {
+  define i64 @CLU_proc_sum_of_squares(i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -397,9 +397,9 @@ ir: |
     ret i64 %total9
   }
 
-  define i64 @start_up() {
+  define i64 @CLU_proc_start_up() {
   entry:
-    %call = call i64 @tower()
+    %call = call i64 @CLU_proc_tower()
     ret i64 %call
   }
 

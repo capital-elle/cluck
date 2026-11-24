@@ -256,13 +256,13 @@ mod tests {
         context.module.verify().unwrap();
 
         // 1.5 is passed as its IEEE 754 bits, not converted to an integer.
-        insta::assert_snapshot!(context.get_ir(), @r#"
+        insta::assert_snapshot!(context.get_ir(), @r###"
         ; ModuleID = 'clu_module'
         source_filename = "clu_module"
         target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
         target triple = "x86_64-unknown-linux-gnu"
 
-        define ptr @build() {
+        define ptr @CLU_proc_build() {
         entry:
           %call = call ptr @CLU_RT_array_create(i64 3, i64 8)
           %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 4609434218613702656)
@@ -272,7 +272,7 @@ mod tests {
         declare ptr @CLU_RT_array_create(i64, i64)
 
         declare ptr @CLU_RT_array_addh(ptr, i64)
-        "#);
+        "###);
     }
 
     #[test]

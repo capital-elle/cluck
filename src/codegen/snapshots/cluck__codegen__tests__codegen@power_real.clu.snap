@@ -26,7 +26,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define double @square(double %x) {
+  define double @CLU_proc_square(double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -35,7 +35,7 @@ ir: |
     ret double %pow
   }
 
-  define double @root(double %x) {
+  define double @CLU_proc_root(double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -44,14 +44,14 @@ ir: |
     ret double %pow
   }
 
-  define double @tower() {
+  define double @CLU_proc_tower() {
   entry:
     %pow = call double @llvm.pow.f64(double 3.000000e+00, double 2.000000e+00)
     %pow1 = call double @llvm.pow.f64(double 2.000000e+00, double %pow)
     ret double %pow1
   }
 
-  define i64 @start_up() {
+  define i64 @CLU_proc_start_up() {
   entry:
     ret i64 0
   }

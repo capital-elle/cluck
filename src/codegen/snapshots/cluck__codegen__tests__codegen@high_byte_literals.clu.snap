@@ -18,7 +18,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"\C3\A9" }, align 8
 
-  define i64 @start_up() {
+  define i64 @CLU_proc_start_up() {
   entry:
     %low = alloca i8, align 1
     store i8 -128, ptr %low, align 1

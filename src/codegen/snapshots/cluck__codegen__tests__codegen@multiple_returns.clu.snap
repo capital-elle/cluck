@@ -21,7 +21,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define { i1, i64 } @sign_and_size(i64 %n) {
+  define { i1, i64 } @CLU_proc_sign_and_size(i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -57,7 +57,7 @@ ir: |
     br label %ifcont
   }
 
-  define i64 @stop() {
+  define i64 @CLU_proc_stop() {
   entry:
     ret i64 0
   }

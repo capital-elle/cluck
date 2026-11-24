@@ -50,14 +50,20 @@ fn codegen_call<'ctx>(
     Ok(context.builder.build_call(func, &arg_vals, "call")?)
 }
 
-/// Find a function that has been declared in the module.
+/// The symbol of a CLU procedure. The lexer lowercases every identifier, so the uppercase prefix
+/// keeps a proc such as `pow` from replacing the C library function of that name.
+pub(crate) fn proc_symbol(name: &str) -> String {
+    format!("CLU_proc_{name}")
+}
+
+/// Find a CLU procedure that has been declared in the module.
 fn lookup_function<'ctx>(
     name: &str,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
     context
         .module
-        .get_function(name)
+        .get_function(&proc_symbol(name))
         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
 }
 
@@ -288,7 +294,7 @@ impl<'ctx> CodeGenContext<'ctx> {
 
         let start_up_function = self
             .module
-            .get_function(&start_up.name)
+            .get_function(&proc_symbol(&start_up.name))
             .ok_or_else(|| error::CodeGenError::SymbolNotFoundInScope(start_up.name.clone()))?;
         if self.module.get_function("main").is_some() {
             return Err(error::CodeGenError::SymbolAlreadyDefined("main".to_owned()));
@@ -356,7 +362,7 @@ mod power_tests;
 
 #[cfg(test)]
 mod tests {
-    use crate::codegen::CodeGen;
+    use crate::codegen::{proc_symbol, CodeGen};
     use crate::semantic::library::Library;
     use crate::testing::utils::{
         analyze_str, analyze_with_library, for_each_fixture, read_sibling_fixture, register_str,
@@ -413,7 +419,7 @@ mod tests {
         // SAFETY: check takes no arguments and returns a CLU int (i64).
         let result = unsafe {
             engine
-                .get_function::<unsafe extern "C" fn() -> i64>("check")
+                .get_function::<unsafe extern "C" fn() -> i64>(&proc_symbol("check"))
                 .unwrap()
                 .call()
         };
@@ -436,16 +442,16 @@ mod tests {
         // SAFETY: each proc in real_negation.clu takes zero or one CLU real (f64) and returns one.
         unsafe {
             let neg = engine
-                .get_function::<unsafe extern "C" fn(f64) -> f64>("neg")
+                .get_function::<unsafe extern "C" fn(f64) -> f64>(&proc_symbol("neg"))
                 .unwrap();
             let literal = engine
-                .get_function::<unsafe extern "C" fn() -> f64>("literal")
+                .get_function::<unsafe extern "C" fn() -> f64>(&proc_symbol("literal"))
                 .unwrap();
             let inv_square = engine
-                .get_function::<unsafe extern "C" fn(f64) -> f64>("inv_square")
+                .get_function::<unsafe extern "C" fn(f64) -> f64>(&proc_symbol("inv_square"))
                 .unwrap();
             let double_neg = engine
-                .get_function::<unsafe extern "C" fn(f64) -> f64>("double_neg")
+                .get_function::<unsafe extern "C" fn(f64) -> f64>(&proc_symbol("double_neg"))
                 .unwrap();
 
             assert_eq!(neg.call(1.5), -1.5);

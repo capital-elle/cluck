@@ -203,3 +203,17 @@ fn compiled_call_to_empty_procedure_returns_to_caller() {
     );
     assert_eq!(code, Some(37));
 }
+
+#[test]
+fn a_proc_named_after_a_c_library_function_does_not_replace_it() {
+    // `**` on reals calls the C library's pow, which a CLU proc named pow must not replace.
+    let code = build_and_run_exit_code(
+        "pow = proc (x, y: real) returns (real)\n    return (0.0)\nend pow\n\n\
+         start_up = proc () returns (int)\n\
+             if pow(2.0, 3.0) ~= 0.0 then return (1) end\n\
+             if 2.0 ** 3.0 ~= 8.0 then return (2) end\n\
+             return (0)\n\
+         end start_up\n",
+    );
+    assert_eq!(code, Some(0));
+}

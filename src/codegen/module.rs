@@ -7,7 +7,7 @@ use inkwell::values::{AnyValue, AnyValueEnum};
 
 use super::error::CodeGenError;
 use super::typespec::{return_type, LLVMTypes};
-use super::{CodeGen, CodeGenContext};
+use super::{proc_symbol, CodeGen, CodeGenContext};
 use crate::semantic::sem_tree;
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
@@ -38,7 +38,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        let fn_val = match context.module.get_function(&self.name) {
+        let fn_val = match context.module.get_function(&proc_symbol(&self.name)) {
             Some(f) => f,
             None => declare_procedure(self, context),
         };
@@ -115,5 +115,5 @@ fn declare_function<'ctx, 'typ>(
     let fn_type = return_type(returns, context).fn_type(&llvm_args, false);
     context
         .module
-        .add_function(name, fn_type, Some(Linkage::External))
+        .add_function(&proc_symbol(name), fn_type, Some(Linkage::External))
 }

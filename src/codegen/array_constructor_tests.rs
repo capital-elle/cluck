@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use inkwell::context::Context;
 use inkwell::OptimizationLevel;
 
-use super::{CodeGen, CodeGenContext};
+use super::{proc_symbol, CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::semantic::sem_tree;
 use crate::testing::utils::{analyze_str, snapshot_codegen_context, string_bytes};
@@ -96,7 +96,7 @@ pub(super) fn run_module(module: sem_tree::Module, check: impl FnOnce(usize, &[C
     // SAFETY: every `build` proc in this file takes no arguments and returns an array pointer.
     let returned = unsafe {
         let build = engine
-            .get_function::<unsafe extern "C" fn() -> usize>("build")
+            .get_function::<unsafe extern "C" fn() -> usize>(&proc_symbol("build"))
             .expect("source should define build");
         build.call()
     };
@@ -114,13 +114,13 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
         snapshot_codegen_context(&llvm_ctx, "clu_module"),
     );
 
-    insta::assert_snapshot!(codegen_ctx.get_ir(), @r#"
+    insta::assert_snapshot!(codegen_ctx.get_ir(), @r###"
     ; ModuleID = 'clu_module'
     source_filename = "clu_module"
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    define ptr @build() {
+    define ptr @CLU_proc_build() {
     entry:
       %call = call ptr @CLU_RT_array_create(i64 5, i64 8)
       %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 10)
@@ -131,7 +131,7 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
     declare ptr @CLU_RT_array_create(i64, i64)
 
     declare ptr @CLU_RT_array_addh(ptr, i64)
-    "#);
+    "###);
 }
 
 #[test]
@@ -546,7 +546,7 @@ fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
                    return (CLU_RT_array_addh(array[int]$[1], 2))
                end build";
     let ir = compile(src, snapshot_codegen_context(&llvm_ctx, "clu_module")).get_ir();
-    assert!(ir.contains("define ptr @clu_rt_array_addh(ptr %a, i64 %word)"));
+    assert!(ir.contains("define ptr @CLU_proc_clu_rt_array_addh(ptr %a, i64 %word)"));
     assert!(ir.contains("declare ptr @CLU_RT_array_addh(ptr, i64)"));
 
     // Only the constructor's element reaches the runtime. The explicit call runs the CLU proc.

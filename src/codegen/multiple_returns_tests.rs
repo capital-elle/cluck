@@ -15,7 +15,7 @@ use inkwell::types::BasicTypeEnum;
 use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum};
 use inkwell::OptimizationLevel;
 
-use super::{CodeGen, CodeGenContext};
+use super::{proc_symbol, CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::semantic::library::Library;
 use crate::testing::utils::{
@@ -67,7 +67,7 @@ fn with_result(src: &str, callee: &str, args: &[i64], index: u32, check: impl Fn
     let i64_type = llvm_ctx.i64_type();
     let function = codegen_ctx
         .module
-        .get_function(callee)
+        .get_function(&proc_symbol(callee))
         .expect("source should define the callee");
     let probe = codegen_ctx
         .module
@@ -146,13 +146,13 @@ fn ir_returns_several_results_as_a_struct() {
     let llvm_ctx = Context::create();
     let codegen_ctx = compile(DIVMOD, snapshot_codegen_context(&llvm_ctx, "clu_module"));
 
-    insta::assert_snapshot!(codegen_ctx.get_ir(), @r#"
+    insta::assert_snapshot!(codegen_ctx.get_ir(), @r###"
     ; ModuleID = 'clu_module'
     source_filename = "clu_module"
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    define { i64, i64 } @divmod(i64 %a, i64 %b) {
+    define { i64, i64 } @CLU_proc_divmod(i64 %a, i64 %b) {
     entry:
       %a1 = alloca i64, align 8
       store i64 %a, ptr %a1, align 8
@@ -168,7 +168,7 @@ fn ir_returns_several_results_as_a_struct() {
       %mrv7 = insertvalue { i64, i64 } %mrv, i64 %rem, 1
       ret { i64, i64 } %mrv7
     }
-    "#);
+    "###);
 }
 
 #[test]
@@ -201,20 +201,20 @@ fn external_multi_result_procs_are_declared_with_a_struct_return() {
         .verify()
         .expect("generated module should verify");
 
-    insta::assert_snapshot!(codegen_ctx.get_ir(), @r#"
+    insta::assert_snapshot!(codegen_ctx.get_ir(), @r###"
     ; ModuleID = 'clu_module'
     source_filename = "clu_module"
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    declare { i64, i1 } @pair()
+    declare { i64, i1 } @CLU_proc_pair()
 
-    define i64 @start_up() {
+    define i64 @CLU_proc_start_up() {
     entry:
-      %call = call { i64, i1 } @pair()
+      %call = call { i64, i1 } @CLU_proc_pair()
       ret i64 0
     }
-    "#);
+    "###);
 }
 
 #[test]

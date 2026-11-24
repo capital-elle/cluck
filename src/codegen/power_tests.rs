@@ -8,7 +8,7 @@ use inkwell::context::Context;
 use inkwell::execution_engine::ExecutionEngine;
 use inkwell::OptimizationLevel;
 
-use super::{CodeGen, CodeGenContext};
+use super::{proc_symbol, CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::testing::utils::{analyze_str, read_sibling_fixture};
 
@@ -39,7 +39,7 @@ fn int_power_matches_pow_when_the_result_fits() {
         // SAFETY: raise takes two CLU ints (i64) and returns one.
         unsafe {
             let raise = engine
-                .get_function::<unsafe extern "C" fn(i64, i64) -> i64>("raise")
+                .get_function::<unsafe extern "C" fn(i64, i64) -> i64>(&proc_symbol("raise"))
                 .unwrap();
             // Odd and even exponents, zero and one, and negative bases.
             for base in -4..=4_i64 {
@@ -77,16 +77,16 @@ fn int_power_composes_with_other_expressions() {
         // SAFETY: each proc has the signature it is looked up with. CLU ints are i64.
         unsafe {
             let tower = engine
-                .get_function::<unsafe extern "C" fn() -> i64>("tower")
+                .get_function::<unsafe extern "C" fn() -> i64>(&proc_symbol("tower"))
                 .unwrap();
             let cube = engine
-                .get_function::<unsafe extern "C" fn(i64) -> i64>("cube")
+                .get_function::<unsafe extern "C" fn(i64) -> i64>(&proc_symbol("cube"))
                 .unwrap();
             let nested_exponent = engine
-                .get_function::<unsafe extern "C" fn(i64) -> i64>("nested_exponent")
+                .get_function::<unsafe extern "C" fn(i64) -> i64>(&proc_symbol("nested_exponent"))
                 .unwrap();
             let sum_of_squares = engine
-                .get_function::<unsafe extern "C" fn(i64) -> i64>("sum_of_squares")
+                .get_function::<unsafe extern "C" fn(i64) -> i64>(&proc_symbol("sum_of_squares"))
                 .unwrap();
             // 2 ** (3 ** 2). Grouping to the left would give (2 ** 3) ** 2 = 64.
             assert_eq!(tower.call(), 512);
@@ -105,13 +105,13 @@ fn real_power_is_exact_for_exact_cases() {
         // SAFETY: each proc has the signature it is looked up with.
         unsafe {
             let square = engine
-                .get_function::<unsafe extern "C" fn(f64) -> f64>("square")
+                .get_function::<unsafe extern "C" fn(f64) -> f64>(&proc_symbol("square"))
                 .unwrap();
             let root = engine
-                .get_function::<unsafe extern "C" fn(f64) -> f64>("root")
+                .get_function::<unsafe extern "C" fn(f64) -> f64>(&proc_symbol("root"))
                 .unwrap();
             let tower = engine
-                .get_function::<unsafe extern "C" fn() -> f64>("tower")
+                .get_function::<unsafe extern "C" fn() -> f64>(&proc_symbol("tower"))
                 .unwrap();
             assert_eq!(square.call(1.5), 2.25);
             assert_eq!(square.call(-3.0), 9.0);

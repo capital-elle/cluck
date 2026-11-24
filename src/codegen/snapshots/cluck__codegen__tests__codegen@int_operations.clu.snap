@@ -112,7 +112,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @int_add(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_add(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -133,7 +133,7 @@ ir: |
     ret i64 %add.result
   }
 
-  define i64 @int_sub(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_sub(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -154,7 +154,7 @@ ir: |
     ret i64 %sub.result
   }
 
-  define i64 @int_mul(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_mul(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -175,7 +175,7 @@ ir: |
     ret i64 %mul.result
   }
 
-  define i64 @int_div(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_div(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -211,7 +211,7 @@ ir: |
     ret i64 %div
   }
 
-  define i64 @int_mod(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_mod(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -239,7 +239,7 @@ ir: |
     ret i64 %mod
   }
 
-  define i64 @int_power(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_power(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -292,7 +292,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i64 @power_operator(i64 %a, i64 %b) {
+  define i64 @CLU_proc_power_operator(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -345,7 +345,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i64 @int_minus(i64 %a) {
+  define i64 @CLU_proc_int_minus(i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -363,7 +363,7 @@ ir: |
     ret i64 %minus.result
   }
 
-  define i64 @int_copy(i64 %a) {
+  define i64 @CLU_proc_int_copy(i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -371,7 +371,7 @@ ir: |
     ret i64 %a2
   }
 
-  define i64 @int_lt(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_lt(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -393,7 +393,7 @@ ir: |
     ret i64 0
   }
 
-  define i64 @int_le(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_le(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -415,7 +415,7 @@ ir: |
     ret i64 0
   }
 
-  define i64 @int_ge(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_ge(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -437,7 +437,7 @@ ir: |
     ret i64 0
   }
 
-  define i64 @int_gt(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_gt(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -459,7 +459,7 @@ ir: |
     ret i64 0
   }
 
-  define i64 @int_equal(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_equal(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -481,7 +481,7 @@ ir: |
     ret i64 0
   }
 
-  define i64 @int_similar(i64 %a, i64 %b) {
+  define i64 @CLU_proc_int_similar(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -503,7 +503,7 @@ ir: |
     ret i64 0
   }
 
-  define i64 @add_discarded(i64 %a, i64 %b) {
+  define i64 @CLU_proc_add_discarded(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -524,7 +524,7 @@ ir: |
     ret i64 0
   }
 
-  define i64 @sum_of_abs_below(i64 %n, i64 %limit) {
+  define i64 @CLU_proc_sum_of_abs_below(i64 %n, i64 %limit) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -658,7 +658,7 @@ ir: |
     ret i64 %total37
   }
 
-  define i64 @divides(i64 %a, i64 %b) {
+  define i64 @CLU_proc_divides(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -710,7 +710,7 @@ ir: |
     ret i64 0
   }
 
-  define i64 @quotient_or_zero(i64 %a, i64 %b) {
+  define i64 @CLU_proc_quotient_or_zero(i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8

@@ -22,7 +22,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [12 x i8] } { i64 12, [12 x i8] c"Test String." }, align 8
 
-  define ptr @test_proc(ptr %str) {
+  define ptr @CLU_proc_test_proc(ptr %str) {
   entry:
     %str1 = alloca ptr, align 8
     store ptr %str, ptr %str1, align 8
@@ -30,13 +30,13 @@ ir: |
     ret ptr %str2
   }
 
-  define i64 @start_up() {
+  define i64 @CLU_proc_start_up() {
   entry:
     %foo = alloca ptr, align 8
     store ptr @str.0, ptr %foo, align 8
     %bar = alloca ptr, align 8
     %foo1 = load ptr, ptr %foo, align 8
-    %call = call ptr @test_proc(ptr %foo1)
+    %call = call ptr @CLU_proc_test_proc(ptr %foo1)
     store ptr %call, ptr %bar, align 8
     ret i64 0
   }

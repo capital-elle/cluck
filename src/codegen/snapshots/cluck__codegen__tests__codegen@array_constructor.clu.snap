@@ -21,7 +21,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define ptr @build() {
+  define ptr @CLU_proc_build() {
   entry:
     %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
     %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 10)
@@ -29,7 +29,7 @@ ir: |
     ret ptr %call2
   }
 
-  define ptr @with_low_bound(i64 %low) {
+  define ptr @CLU_proc_with_low_bound(i64 %low) {
   entry:
     %low1 = alloca i64, align 8
     store i64 %low, ptr %low1, align 8
@@ -40,7 +40,7 @@ ir: |
     ret ptr %call3
   }
 
-  define ptr @empty() {
+  define ptr @CLU_proc_empty() {
   entry:
     %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
     ret ptr %call

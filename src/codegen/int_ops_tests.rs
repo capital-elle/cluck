@@ -12,7 +12,7 @@ use inkwell::context::Context;
 use inkwell::execution_engine::ExecutionEngine;
 use inkwell::OptimizationLevel;
 
-use super::{CodeGen, CodeGenContext};
+use super::{proc_symbol, CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::testing::utils::{analyze_str, read_sibling_fixture};
 
@@ -67,13 +67,13 @@ type Comparison = fn(&i64, &i64) -> bool;
 
 fn unary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64) -> i64 + 'a {
     // SAFETY: the fixture's unary procs take one CLU int (i64) and return one.
-    let function = unsafe { engine.get_function::<Unary>(name).unwrap() };
+    let function = unsafe { engine.get_function::<Unary>(&proc_symbol(name)).unwrap() };
     move |a| unsafe { function.call(a) }
 }
 
 fn binary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64, i64) -> i64 + 'a {
     // SAFETY: the fixture's binary procs take two CLU ints (i64) and return one.
-    let function = unsafe { engine.get_function::<Binary>(name).unwrap() };
+    let function = unsafe { engine.get_function::<Binary>(&proc_symbol(name)).unwrap() };
     move |a, b| unsafe { function.call(a, b) }
 }
 
