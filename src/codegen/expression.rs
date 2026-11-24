@@ -83,7 +83,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 Ok(var_load.as_any_value_enum())
             }
             sem_tree::Primary::Invocation { target, args } => {
-                codegen_call(target, args, true, context)?
+                codegen_call(target, args, Some(1), context)?
+                    .into_iter()
+                    .next()
                     .map(|result| result.as_any_value_enum())
                     .ok_or_else(|| CodeGenError::BuildFailed("call produced no result".to_owned()))
             }

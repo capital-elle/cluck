@@ -78,3 +78,32 @@ fn arguments_to_an_output_operation_are_evaluated_once_from_left_to_right() {
     assert_eq!(stdout, "<first><second>done\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn multiple_assignment_unpacks_call_results_and_swaps_values() {
+    let (stdout, code) = build_and_run(
+        "divmod = proc (a, b: int) returns (int, int)
+             return (a / b, a // b)
+         end divmod
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             q, r: int
+             q, r := divmod(17, 5)
+             q, r := r, q
+
+             a, b, c: int
+             a, b, c := q, r, q + r
+             a, b, c := b, c, a
+
+             stream$puts(out, int$unparse(a))
+             stream$puts(out, \",\")
+             stream$puts(out, int$unparse(b))
+             stream$puts(out, \",\")
+             stream$putl(out, int$unparse(c))
+             return (a * 10 + c)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "3,5,2\n");
+    assert_eq!(code, Some(32));
+}
