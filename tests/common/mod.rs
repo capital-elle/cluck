@@ -10,6 +10,7 @@ fn runtime_dir() -> PathBuf {
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("runtime/build"));
+    let dir = std::path::absolute(dir).expect("runtime directory path should be absolute");
     assert!(
         dir.join("libcluck.a").is_file(),
         "end-to-end tests link libcluck, but {} has no libcluck.a. Build it with \
