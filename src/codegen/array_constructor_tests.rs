@@ -6,12 +6,13 @@
 use std::cell::RefCell;
 
 use inkwell::context::Context;
-use inkwell::OptimizationLevel;
 
-use super::{CodeGen, CodeGenContext};
+use super::{proc_symbol, CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::semantic::sem_tree;
-use crate::testing::utils::{analyze_str, snapshot_codegen_context, string_bytes};
+use crate::testing::utils::{
+    analyze_str, jit_engine, proc0, snapshot_codegen_context, string_bytes, TEST_SLOTS,
+};
 
 /// One call that a compiled program made into the mock runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,20 +29,31 @@ thread_local! {
 
 /// Mock `CLU_RT_array_create`. The handle it returns is 1 for the first array created, 2 for the
 /// second, and so on. These are never dereferenced because the mock stores nothing.
-extern "C" fn mock_create(low: i64, elem_size: i64) -> usize {
-    CALLS.with_borrow_mut(|calls| {
+///
+/// # Safety
+///
+/// `out` must point to an outcome buffer, as it does when compiled code calls this.
+unsafe extern "C" fn mock_create(out: *mut usize, low: i64, elem_size: i64) -> u32 {
+    let handle = CALLS.with_borrow_mut(|calls| {
         calls.push(Create { low, elem_size });
         calls
             .iter()
             .filter(|call| matches!(call, Create { .. }))
             .count()
-    })
+    });
+    out.write(handle);
+    0
 }
 
 /// Mock `CLU_RT_array_addh`.
-extern "C" fn mock_addh(array: usize, element: u64) -> usize {
+///
+/// # Safety
+///
+/// `out` must point to an outcome buffer, as it does when compiled code calls this.
+unsafe extern "C" fn mock_addh(out: *mut usize, array: usize, element: u64) -> u32 {
     CALLS.with_borrow_mut(|calls| calls.push(Addh { array, element }));
-    array
+    out.write(array);
+    0
 }
 
 /// Compile a source string, checking that both code generation and the LLVM verifier succeed.
@@ -78,10 +90,7 @@ pub(super) fn run_module(module: sem_tree::Module, check: impl FnOnce(usize, &[C
         module,
         CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target()),
     );
-    let engine = codegen_ctx
-        .module
-        .create_jit_execution_engine(OptimizationLevel::None)
-        .expect("JIT should start");
+    let engine = jit_engine(&codegen_ctx.module);
     let mocks = [
         ("CLU_RT_array_create", mock_create as *const () as usize),
         ("CLU_RT_array_addh", mock_addh as *const () as usize),
@@ -94,12 +103,7 @@ pub(super) fn run_module(module: sem_tree::Module, check: impl FnOnce(usize, &[C
 
     CALLS.with_borrow_mut(Vec::clear);
     // SAFETY: every `build` proc in this file takes no arguments and returns an array pointer.
-    let returned = unsafe {
-        let build = engine
-            .get_function::<unsafe extern "C" fn() -> usize>("build")
-            .expect("source should define build");
-        build.call()
-    };
+    let returned = unsafe { proc0(&engine, "build")() } as usize;
     let calls = CALLS.with_borrow(Vec::clone);
     check(returned, &calls);
 }
@@ -114,24 +118,76 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
         snapshot_codegen_context(&llvm_ctx, "clu_module"),
     );
 
-    insta::assert_snapshot!(codegen_ctx.get_ir(), @r#"
+    insta::assert_snapshot!(codegen_ctx.get_ir(), @r###"
     ; ModuleID = 'clu_module'
     source_filename = "clu_module"
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    define ptr @build() {
+    define i32 @CLU_proc_build(ptr %out) {
     entry:
-      %call = call ptr @CLU_RT_array_create(i64 5, i64 8)
-      %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 10)
-      %call2 = call ptr @CLU_RT_array_addh(ptr %call1, i64 20)
-      ret ptr %call2
+      %buffer = alloca [1 x i64], align 8
+      %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 5, i64 8)
+      switch i32 %status, label %call.bad_status [
+        i32 0, label %call.ok
+        i32 1, label %call.failure
+      ]
+
+    call.failure:                                     ; preds = %entry
+      %message = load ptr, ptr %buffer, align 8
+      store ptr %message, ptr %out, align 8
+      ret i32 1
+
+    call.bad_status:                                  ; preds = %entry
+      call void @CLU_RT_bad_status(i32 %status)
+      unreachable
+
+    call.ok:                                          ; preds = %entry
+      %result = load ptr, ptr %buffer, align 8
+      %status1 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 10)
+      switch i32 %status1, label %call.bad_status3 [
+        i32 0, label %call.ok4
+        i32 1, label %call.failure2
+      ]
+
+    call.failure2:                                    ; preds = %call.ok
+      %message5 = load ptr, ptr %buffer, align 8
+      store ptr %message5, ptr %out, align 8
+      ret i32 1
+
+    call.bad_status3:                                 ; preds = %call.ok
+      call void @CLU_RT_bad_status(i32 %status1)
+      unreachable
+
+    call.ok4:                                         ; preds = %call.ok
+      %result6 = load ptr, ptr %buffer, align 8
+      %status7 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result6, i64 20)
+      switch i32 %status7, label %call.bad_status9 [
+        i32 0, label %call.ok10
+        i32 1, label %call.failure8
+      ]
+
+    call.failure8:                                    ; preds = %call.ok4
+      %message11 = load ptr, ptr %buffer, align 8
+      store ptr %message11, ptr %out, align 8
+      ret i32 1
+
+    call.bad_status9:                                 ; preds = %call.ok4
+      call void @CLU_RT_bad_status(i32 %status7)
+      unreachable
+
+    call.ok10:                                        ; preds = %call.ok4
+      %result12 = load ptr, ptr %buffer, align 8
+      store ptr %result12, ptr %out, align 8
+      ret i32 0
     }
 
-    declare ptr @CLU_RT_array_create(i64, i64)
+    declare i32 @CLU_RT_array_create(ptr, i64, i64)
 
-    declare ptr @CLU_RT_array_addh(ptr, i64)
-    "#);
+    declare void @CLU_RT_bad_status(i32)
+
+    declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
+    "###);
 }
 
 #[test]
@@ -148,10 +204,10 @@ fn ir_declares_each_runtime_function_once_across_procs() {
     );
 
     let ir = codegen_ctx.get_ir();
-    assert_eq!(ir.matches("declare ptr @CLU_RT_array_create").count(), 1);
-    assert_eq!(ir.matches("declare ptr @CLU_RT_array_addh").count(), 1);
-    assert_eq!(ir.matches("call ptr @CLU_RT_array_create").count(), 2);
-    assert_eq!(ir.matches("call ptr @CLU_RT_array_addh").count(), 2);
+    assert_eq!(ir.matches("declare i32 @CLU_RT_array_create").count(), 1);
+    assert_eq!(ir.matches("declare i32 @CLU_RT_array_addh").count(), 1);
+    assert_eq!(ir.matches("call i32 @CLU_RT_array_create").count(), 2);
+    assert_eq!(ir.matches("call i32 @CLU_RT_array_addh").count(), 2);
 }
 
 #[test]
@@ -546,8 +602,8 @@ fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
                    return (CLU_RT_array_addh(array[int]$[1], 2))
                end build";
     let ir = compile(src, snapshot_codegen_context(&llvm_ctx, "clu_module")).get_ir();
-    assert!(ir.contains("define ptr @clu_rt_array_addh(ptr %a, i64 %word)"));
-    assert!(ir.contains("declare ptr @CLU_RT_array_addh(ptr, i64)"));
+    assert!(ir.contains("define i32 @CLU_proc_clu_rt_array_addh(ptr %out, ptr %a, i64 %word)"));
+    assert!(ir.contains("declare i32 @CLU_RT_array_addh(ptr, ptr, i64)"));
 
     // Only the constructor's element reaches the runtime. The explicit call runs the CLU proc.
     run_build(src, |returned, calls| {
@@ -566,4 +622,63 @@ fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
             ]
         );
     });
+}
+
+/// A message in libcluck's string layout, for the failing mock.
+#[repr(C)]
+struct Message {
+    size: i64,
+    bytes: [u8; 6],
+}
+
+static OUT_OF_ROOM: Message = Message {
+    size: 6,
+    bytes: *b"no fit",
+};
+
+/// Mock `CLU_RT_array_create` that signals failure.
+///
+/// # Safety
+///
+/// `out` must point to an outcome buffer, as it does when compiled code calls this.
+unsafe extern "C" fn failing_create(out: *mut usize, _low: i64, _elem_size: i64) -> u32 {
+    out.write(&OUT_OF_ROOM as *const Message as usize);
+    1
+}
+
+#[test]
+fn a_failure_from_the_runtime_reaches_the_caller() {
+    let llvm_ctx = Context::create();
+    let codegen_ctx = compile(
+        "build = proc() returns (array[int])
+             return (array[int]$[1, 2])
+         end build",
+        CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target()),
+    );
+    let engine = jit_engine(&codegen_ctx.module);
+    let create = codegen_ctx
+        .module
+        .get_function("CLU_RT_array_create")
+        .unwrap();
+    engine.add_global_mapping(&create, failing_create as *const () as usize);
+    // No append runs after the failure, so CLU_RT_array_addh is never called.
+    let addh = codegen_ctx
+        .module
+        .get_function("CLU_RT_array_addh")
+        .unwrap();
+    engine.add_global_mapping(&addh, mock_addh as *const () as usize);
+
+    CALLS.with_borrow_mut(Vec::clear);
+    let mut slots = [0u64; TEST_SLOTS];
+    // SAFETY: build takes no arguments and has one result.
+    let status = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&proc_symbol("build"))
+            .unwrap()
+            .call(slots.as_mut_ptr())
+    };
+    assert_eq!(status, 1);
+    // SAFETY: slot 0 holds the address of OUT_OF_ROOM.
+    assert_eq!(unsafe { string_bytes(slots[0]) }, b"no fit");
+    assert!(CALLS.with_borrow(Vec::is_empty));
 }

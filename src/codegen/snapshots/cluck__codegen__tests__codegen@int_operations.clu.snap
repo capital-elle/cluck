@@ -112,7 +112,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @int_add(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_add(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -130,10 +130,11 @@ ir: |
     unreachable
 
   add.overflow.ok:                                  ; preds = %entry
-    ret i64 %add.result
+    store i64 %add.result, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_sub(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_sub(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -151,10 +152,11 @@ ir: |
     unreachable
 
   sub.overflow.ok:                                  ; preds = %entry
-    ret i64 %sub.result
+    store i64 %sub.result, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_mul(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_mul(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -172,10 +174,11 @@ ir: |
     unreachable
 
   mul.overflow.ok:                                  ; preds = %entry
-    ret i64 %mul.result
+    store i64 %mul.result, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_div(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_div(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -208,10 +211,11 @@ ir: |
     %div.step = select i1 %div.divisor_is_negative, i64 1, i64 -1
     %div.adjusted = add i64 %div.sdiv, %div.step
     %div = select i1 %div.needs_step, i64 %div.adjusted, i64 %div.sdiv
-    ret i64 %div
+    store i64 %div, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_mod(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_mod(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -236,10 +240,11 @@ ir: |
     %mod.adjusted = select i1 %mod.divisor_is_negative, i64 %mod.minus, i64 %mod.plus
     %mod.srem_is_negative = icmp slt i64 %mod.srem, 0
     %mod = select i1 %mod.srem_is_negative, i64 %mod.adjusted, i64 %mod.srem
-    ret i64 %mod
+    store i64 %mod, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_power(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_power(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -282,7 +287,8 @@ ir: |
     br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
-    ret i64 %pow.result
+    store i64 %pow.result, ptr %out, align 8
+    ret i32 0
 
   pow.overflow:                                     ; preds = %pow.body
     call void @llvm.trap()
@@ -292,7 +298,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i64 @power_operator(i64 %a, i64 %b) {
+  define i32 @CLU_proc_power_operator(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -335,7 +341,8 @@ ir: |
     br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
-    ret i64 %pow.result
+    store i64 %pow.result, ptr %out, align 8
+    ret i32 0
 
   pow.overflow:                                     ; preds = %pow.body
     call void @llvm.trap()
@@ -345,7 +352,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i64 @int_minus(i64 %a) {
+  define i32 @CLU_proc_int_minus(ptr %out, i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -360,18 +367,20 @@ ir: |
     unreachable
 
   minus.overflow.ok:                                ; preds = %entry
-    ret i64 %minus.result
+    store i64 %minus.result, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_copy(i64 %a) {
+  define i32 @CLU_proc_int_copy(ptr %out, i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
     %a2 = load i64, ptr %a1, align 8
-    ret i64 %a2
+    store i64 %a2, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_lt(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_lt(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -384,16 +393,18 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %entry
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_le(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_le(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -406,16 +417,18 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %entry
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_ge(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_ge(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -428,16 +441,18 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %entry
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_gt(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_gt(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -450,16 +465,18 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %entry
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_equal(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_equal(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -472,16 +489,18 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %entry
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @int_similar(i64 %a, i64 %b) {
+  define i32 @CLU_proc_int_similar(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -494,16 +513,18 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %entry
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @add_discarded(i64 %a, i64 %b) {
+  define i32 @CLU_proc_add_discarded(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -521,10 +542,11 @@ ir: |
     unreachable
 
   add.overflow.ok:                                  ; preds = %entry
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @sum_of_abs_below(i64 %n, i64 %limit) {
+  define i32 @CLU_proc_sum_of_abs_below(ptr %out, i64 %n, i64 %limit) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -655,10 +677,11 @@ ir: |
 
   whileexit:                                        ; preds = %whilecond
     %total37 = load i64, ptr %total, align 8
-    ret i64 %total37
+    store i64 %total37, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @divides(i64 %a, i64 %b) {
+  define i32 @CLU_proc_divides(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -701,16 +724,18 @@ ir: |
     br label %merge
 
   then:                                             ; preds = %merge
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %merge
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @quotient_or_zero(i64 %a, i64 %b) {
+  define i32 @CLU_proc_quotient_or_zero(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -760,7 +785,8 @@ ir: |
     br label %merge
 
   then:                                             ; preds = %merge
-    ret i64 0
+    store i64 0, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %merge
     br label %ifcont
@@ -793,7 +819,8 @@ ir: |
     %div.step20 = select i1 %div.divisor_is_negative19, i64 1, i64 -1
     %div.adjusted21 = add i64 %div.sdiv16, %div.step20
     %div22 = select i1 %div.needs_step18, i64 %div.adjusted21, i64 %div.sdiv16
-    ret i64 %div22
+    store i64 %div22, ptr %out, align 8
+    ret i32 0
   }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)

@@ -184,9 +184,13 @@ int compare(const uint8_t *bytes, const Literal &literal, const ExactDecimal &bo
     }
     return next < bound.count ? -1 : 0;
 }
+
+// Created on first use. CLU programs are single threaded, so this needs no
+// thread-safe initialization.
+locale_t c_locale = locale_t{};
 } // namespace
 
-extern "C" double CLU_RT_real_parse(const void *handle)
+extern "C" uint32_t CLU_RT_real_parse(clu_slot *out, const void *handle)
 {
     static const ExactDecimal real_max = exact_decimal(std::numeric_limits<double>::max());
     static const ExactDecimal real_min = exact_decimal(std::numeric_limits<double>::min());
@@ -206,7 +210,8 @@ extern "C" double CLU_RT_real_parse(const void *handle)
         real_failure("parse: bad_format");
     }
     if (literal.zero) {
-        return negative ? -0.0 : 0.0;
+        out[0].r = negative ? -0.0 : 0.0;
+        return CLU_RT_NORMAL;
     }
     // The manual defines both signals by the literal's exact value, before it
     // is rounded to a double.
@@ -221,29 +226,35 @@ extern "C" double CLU_RT_real_parse(const void *handle)
     // already rejected those, and the value is known to be in range. It is
     // used instead of std::from_chars, which libc++ only has from version 20.
     // The "C" locale makes the period the decimal point whatever the program's
-    // locale is.
-    static const locale_t c_locale = newlocale(LC_ALL_MASK, "C", locale_t{});
-    if (c_locale == locale_t{}) {
-        real_failure("parse: no C locale");
+    // locale is. The C locale always exists, so newlocale can only fail for
+    // lack of memory. A failure isn't kept, so a later call tries again.
+    locale_t locale = c_locale;
+    if (locale == locale_t{}) {
+        locale = newlocale(LC_ALL_MASK, "C", locale_t{});
+        if (locale == locale_t{}) {
+            return cluck::fail_out_of_memory(out);
+        }
+        c_locale = locale;
     }
     // strtod_l needs a terminated copy. Its bytes hold no pointers, so it is
     // pointer-free to the collector.
     const size_t length = size - start;
     auto *text = static_cast<char *>(GC_MALLOC_ATOMIC(length + 1));
     if (text == nullptr) {
-        real_failure("parse: allocation failed");
+        return cluck::fail_out_of_memory(out);
     }
     std::memcpy(text, bytes + start, length);
     text[length] = '\0';
     char *end = nullptr;
-    const double magnitude = strtod_l(text, &end, c_locale);
+    const double magnitude = strtod_l(text, &end, locale);
     if (end != text + length) {
         real_failure("parse: conversion failed");
     }
-    return negative ? -magnitude : magnitude;
+    out[0].r = negative ? -magnitude : magnitude;
+    return CLU_RT_NORMAL;
 }
 
-extern "C" void *CLU_RT_real_unparse(double value)
+extern "C" uint32_t CLU_RT_real_unparse(clu_slot *out, double value)
 {
     if (!std::isfinite(value)) {
         real_failure("unparse: no literal for an infinity or NaN");
@@ -256,7 +267,12 @@ extern "C" void *CLU_RT_real_unparse(double value)
     }
     const double magnitude = std::fabs(value);
     auto finish = [&] {
-        return cluck::new_string(reinterpret_cast<const uint8_t *>(literal), length);
+        auto *string = cluck::new_string(reinterpret_cast<const uint8_t *>(literal), length);
+        if (string == nullptr) {
+            return cluck::fail_out_of_memory(out);
+        }
+        out[0].p = string;
+        return CLU_RT_NORMAL;
     };
 
     // An integral value in the int range is written with no fraction or exponent.

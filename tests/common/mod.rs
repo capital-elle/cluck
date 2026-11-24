@@ -1,5 +1,6 @@
+use std::ffi::OsStr;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// The directory holding the real libcluck.a, which end-to-end tests link against:
@@ -9,6 +10,7 @@ fn runtime_dir() -> PathBuf {
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("runtime/build"));
+    let dir = std::path::absolute(dir).expect("runtime directory path should be absolute");
     assert!(
         dir.join("libcluck.a").is_file(),
         "end-to-end tests link libcluck, but {} has no libcluck.a. Build it with \
@@ -19,16 +21,15 @@ fn runtime_dir() -> PathBuf {
     dir
 }
 
-/// Compile and link a program with `cluck build` against the real libcluck, then run it.
-pub fn build_and_run(src: &str) -> Output {
-    let directory = tempfile::tempdir().unwrap();
-    let dir = directory.path();
-    let main = dir.join("main.clu");
-    fs::write(&main, src).unwrap();
+/// Compile and link the CLU files in `dir` with `cluck build` against the real libcluck, passing
+/// `extra` after them, and return the executable's path.
+pub fn build_in(dir: &Path, files: &[&str], extra: &[&OsStr]) -> PathBuf {
     let executable = dir.join("program");
     let built = Command::new(env!("CARGO_BIN_EXE_cluck"))
+        .current_dir(dir)
         .arg("build")
-        .arg(&main)
+        .args(files)
+        .args(extra)
         .arg("--runtime-dir")
         .arg(runtime_dir())
         .arg("-o")
@@ -40,8 +41,15 @@ pub fn build_and_run(src: &str) -> Output {
         "{}",
         String::from_utf8_lossy(&built.stderr)
     );
+    executable
+}
 
-    Command::new(&executable)
+/// Compile and link a program with `cluck build` against the real libcluck, then run it.
+pub fn build_and_run(src: &str) -> Output {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("main.clu"), src).unwrap();
+    Command::new(build_in(dir, &["main.clu"], &[]))
         .output()
         .expect("compiled program should execute")
 }

@@ -20,7 +20,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
     %foo = alloca i1, align 1
     store i1 true, ptr %foo, align 1
@@ -63,5 +63,5 @@ ir: |
   merge8:                                           ; preds = %false7, %true6
     %or_res = phi i1 [ true, %true6 ], [ %bar9, %false7 ]
     store i1 %or_res, ptr %ss_2, align 1
-    ret i64 0
+    ret i32 0
   }

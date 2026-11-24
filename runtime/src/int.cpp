@@ -22,7 +22,7 @@ bool is_digit(uint8_t byte)
 
 // The whole argument is checked for bad_format before any digit can signal
 // overflow, so a long malformed argument is reported as bad_format.
-extern "C" int64_t CLU_RT_int_parse(const void *handle)
+extern "C" uint32_t CLU_RT_int_parse(clu_slot *out, const void *handle)
 {
     const auto *string = static_cast<const cluck::RuntimeString *>(handle);
     const uint8_t *bytes = cluck::string_bytes(string);
@@ -53,13 +53,19 @@ extern "C" int64_t CLU_RT_int_parse(const void *handle)
         }
         magnitude = magnitude * 10 + digit;
     }
-    return negative ? static_cast<int64_t>(0 - magnitude) : static_cast<int64_t>(magnitude);
+    out[0].i = negative ? static_cast<int64_t>(0 - magnitude) : static_cast<int64_t>(magnitude);
+    return CLU_RT_NORMAL;
 }
 
-extern "C" void *CLU_RT_int_unparse(int64_t value)
+extern "C" uint32_t CLU_RT_int_unparse(clu_slot *out, int64_t value)
 {
     char buffer[std::numeric_limits<int64_t>::digits10 + 2];
     const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value);
-    return cluck::new_string(reinterpret_cast<const uint8_t *>(buffer),
-                             static_cast<size_t>(result.ptr - buffer));
+    auto *string = cluck::new_string(reinterpret_cast<const uint8_t *>(buffer),
+                                     static_cast<size_t>(result.ptr - buffer));
+    if (string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    out[0].p = string;
+    return CLU_RT_NORMAL;
 }

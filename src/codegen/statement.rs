@@ -3,7 +3,8 @@
 use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
 use super::inkwell_utils::EnumToBasic;
-use super::typespec::{return_type, LLVMTypes};
+use super::outcome::{caller_buffer, return_status, store_slot, NORMAL};
+use super::typespec::LLVMTypes;
 use super::{codegen_call, CodeGen, CodeGenContext, LoopTargets};
 use crate::semantic::sem_tree;
 
@@ -40,14 +41,13 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                             .map_err(|()| CodeGenError::UnsupportedType)?,
                     );
                 }
-                let ret = match values.as_slice() {
-                    [] => context
-                        .builder
-                        .build_return(Some(&return_type(&[], context).const_zero()))?,
-                    [value] => context.builder.build_return(Some(value))?,
-                    results => context.builder.build_aggregate_return(results)?,
-                };
-                Ok(ret.as_any_value_enum())
+                // Every result is evaluated before any slot is written.
+                let out = caller_buffer(context)?;
+                for (index, (value, exp)) in (0u32..).zip(values.into_iter().zip(exprs)) {
+                    store_slot(out, index, value, &exp.typ, context)?;
+                }
+                return_status(NORMAL, context)?;
+                Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
             sem_tree::Statement::InitializeVariable { name, typ, exp } => {
                 // start by allocating the variable
@@ -205,7 +205,8 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 body_result
             }
             sem_tree::Statement::Invocation { target, args } => {
-                Ok(codegen_call(target, args, context)?.as_any_value_enum())
+                codegen_call(target, args, false, context)?;
+                Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
             sem_tree::Statement::BuiltinCall { op, args } => {
                 codegen_builtin_call(op, args, context)

@@ -22,30 +22,82 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
-    %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
     br label %whilecond
 
-  whilecond:                                        ; preds = %entry
+  whilecond:                                        ; preds = %call.ok
     br i1 true, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond
     br i1 true, label %then, label %else
 
   then:                                             ; preds = %whilebody
-    %call1 = call ptr @CLU_RT_array_create(i64 2, i64 8)
-    br label %ifcont
+    %status1 = call i32 @CLU_RT_array_create(ptr %buffer, i64 2, i64 8)
+    switch i32 %status1, label %call.bad_status3 [
+      i32 0, label %call.ok4
+      i32 1, label %call.failure2
+    ]
 
   else:                                             ; preds = %whilebody
     br label %ifcont
 
-  ifcont:                                           ; preds = %else, %then
+  ifcont:                                           ; preds = %else, %call.ok4
     br label %whileexit
 
+  call.failure2:                                    ; preds = %then
+    %message5 = load ptr, ptr %buffer, align 8
+    store ptr %message5, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status3:                                 ; preds = %then
+    call void @CLU_RT_bad_status(i32 %status1)
+    unreachable
+
+  call.ok4:                                         ; preds = %then
+    %result6 = load ptr, ptr %buffer, align 8
+    br label %ifcont
+
   whileexit:                                        ; preds = %ifcont, %whilecond
-    %call2 = call ptr @CLU_RT_array_create(i64 3, i64 8)
-    ret i64 0
+    %status7 = call i32 @CLU_RT_array_create(ptr %buffer, i64 3, i64 8)
+    switch i32 %status7, label %call.bad_status9 [
+      i32 0, label %call.ok10
+      i32 1, label %call.failure8
+    ]
+
+  call.failure8:                                    ; preds = %whileexit
+    %message11 = load ptr, ptr %buffer, align 8
+    store ptr %message11, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status9:                                 ; preds = %whileexit
+    call void @CLU_RT_bad_status(i32 %status7)
+    unreachable
+
+  call.ok10:                                        ; preds = %whileexit
+    %result12 = load ptr, ptr %buffer, align 8
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
 
-  declare ptr @CLU_RT_array_create(i64, i64)
+  declare i32 @CLU_RT_array_create(ptr, i64, i64)
+
+  declare void @CLU_RT_bad_status(i32)

@@ -14,11 +14,30 @@
 //! because the lexer lowercases every identifier. The array constructor's append has no CLU name,
 //! and uses `CLU_RT_array_addh`.
 //!
+//! ## Calling convention
+//!
+//! A runtime function uses the same convention as a compiled CLU routine, described in
+//! `cluck_internals/exceptions.md`. Its first argument is the caller's outcome buffer, an array of
+//! 8-byte slots, and it returns a status:
+//!
+//! ```c
+//! typedef union clu_slot { int64_t i; double r; uint8_t b; void *p; } clu_slot;
+//!
+//! /* 0: returned normally, and result k is in slot k.
+//!    1: signalled failure, and slot 0 holds the message string. */
+//! uint32_t CLU_RT_<type>_<operation>(clu_slot *out, <arguments>);
+//! ```
+//!
+//! A result is written at the start of its slot: `int` as an `int64_t`, `real` a `double`, `bool`,
+//! `null` and `char` a `uint8_t`, and `string`, `array[t]` and `stream` a pointer. An allocation
+//! failure signals `failure("out of memory")`. The other conditions that the manual says signal,
+//! such as `int$parse`'s `bad_format`, still abort the program until those signals exist.
+//!
 //! ## Value encoding
 //!
-//! An argument or result is passed as the LLVM type of its CLU type: `int` is an `int64_t`,
-//! `real` a `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string`, `array[t]` and
-//! `stream` a pointer. A function for an operation with no results returns `void`. One runtime function serves every instance of a parameterised type, so an argument of
+//! An argument is passed as the LLVM type of its CLU type: `int` is an `int64_t`, `real` a
+//! `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string`, `array[t]` and `stream`
+//! a pointer. One runtime function serves every instance of a parameterised type, so an argument of
 //! the parameter type `t` is a 64-bit word instead. Operations that need to know how big `t` is
 //! take `elem_size` after their own arguments. `elem_size` is the number of low-order bytes of the
 //! word that hold the value:
@@ -48,40 +67,41 @@
 //!
 //! ## Runtime functions
 //!
+//! Each one's result, if it has one, goes in slot 0.
+//!
 //! ```c
 //! #include <stdint.h>
 //!
-//! /* array$create: returns a new array with the given low bound and no elements. */
-//! void *CLU_RT_array_create(int64_t low, int64_t elem_size);
+//! /* array$create: a new array with the given low bound and no elements. */
+//! uint32_t CLU_RT_array_create(clu_slot *out, int64_t low, int64_t elem_size);
 //!
-//! /* The array constructor's append: appends element after the array's last element and
-//!    returns array. */
-//! void *CLU_RT_array_addh(void *array, uint64_t element);
+//! /* The array constructor's append: appends element after the array's last element, and
+//!    gives back array. */
+//! uint32_t CLU_RT_array_addh(clu_slot *out, void *array, uint64_t element);
 //!
 //! /* int$parse and int$unparse. */
-//! int64_t CLU_RT_int_parse(const void *string);
-//! void *CLU_RT_int_unparse(int64_t value);
+//! uint32_t CLU_RT_int_parse(clu_slot *out, const void *string);
+//! uint32_t CLU_RT_int_unparse(clu_slot *out, int64_t value);
 //!
 //! /* real$parse and real$unparse. */
-//! double CLU_RT_real_parse(const void *string);
-//! void *CLU_RT_real_unparse(double value);
+//! uint32_t CLU_RT_real_parse(clu_slot *out, const void *string);
+//! uint32_t CLU_RT_real_unparse(clu_slot *out, double value);
 //!
-//! /* string$s2ac returns a new array[char]; string$ac2s takes one. */
-//! void *CLU_RT_string_s2ac(const void *string);
-//! void *CLU_RT_string_ac2s(const void *array);
+//! /* string$s2ac gives a new array[char]; string$ac2s takes one. */
+//! uint32_t CLU_RT_string_s2ac(clu_slot *out, const void *string);
+//! uint32_t CLU_RT_string_ac2s(clu_slot *out, const void *array);
 //!
-//! /* stream$primary_output returns the same stream every time. stream$puts writes the string's
+//! /* stream$primary_output gives the same stream every time. stream$puts writes the string's
 //!    bytes, and stream$putl writes them followed by a newline. */
-//! void *CLU_RT_stream_primary_output(void);
-//! void CLU_RT_stream_puts(void *stream, const void *string);
-//! void CLU_RT_stream_putl(void *stream, const void *string);
+//! uint32_t CLU_RT_stream_primary_output(clu_slot *out);
+//! uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
+//! uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
 //! ```
 //!
-//! `CLU_RT_array_addh` must return the same pointer it was given. Arrays are mutable objects with
-//! identity, so growing an array must not change its address; a header that points to separately
-//! allocated element storage satisfies this. Signals are not implemented yet, so a runtime
-//! function can't report one to its caller. These functions must abort the program instead, for
-//! example on an allocation failure or if an array's high bound would overflow an `int64_t`.
+//! `CLU_RT_array_addh` must give back the same pointer it was given. Arrays are mutable objects
+//! with identity, so growing an array must not change its address; a header that points to
+//! separately allocated element storage satisfies this. An append that fails leaves the array
+//! unchanged.
 //!
 //! ## Memory
 //!
@@ -89,7 +109,28 @@
 //! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init(void)`
 //! before `start_up`, so the collector is running before anything is allocated. The collector
 //! finds pointers on the stack, in registers and in global data. String literals are constants
-//! outside the collected heap, which the collector ignores.
+//! outside the collected heap, which the collector ignores. The outcome buffers that calls share
+//! are on the stack, so a string or array in a slot stays alive.
+//!
+//! ## Program exit and call sites
+//!
+//! `main` passes `start_up`'s outcome to libcluck, and returns what it gets back as the exit
+//! status:
+//!
+//! ```c
+//! /* start_up returned normally. Flushes stdout, and returns status, or 1 if the flush failed. */
+//! int32_t CLU_RT_finish(int32_t status);
+//!
+//! /* start_up signalled failure. Flushes stdout, prints "failure: <message>" on stderr and
+//!    returns 1. */
+//! int32_t CLU_RT_uncaught_failure(const void *message);
+//!
+//! /* A callee returned a status it can't signal. Prints it on stderr and aborts. */
+//! void CLU_RT_bad_status(uint32_t status);
+//! ```
+//!
+//! Every call to a compiled CLU routine or a runtime function calls `CLU_RT_bad_status` for a
+//! status other than normal return or `failure`.
 
 use std::fmt;
 

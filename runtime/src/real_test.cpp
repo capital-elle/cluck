@@ -1,4 +1,5 @@
 #include "real.h"
+#include "test_ops.h"
 #include "test_strings.h"
 
 #include <gtest/gtest.h>
@@ -17,12 +18,12 @@ namespace
 {
 double parse(const std::string &text)
 {
-    return CLU_RT_real_parse(make(text));
+    return cluck::test::real_parse(make(text));
 }
 
 std::string unparse(double value)
 {
-    return text_of(CLU_RT_real_unparse(value));
+    return text_of(cluck::test::real_unparse(value));
 }
 
 // The exact decimal values of DBL_MAX and DBL_MIN.

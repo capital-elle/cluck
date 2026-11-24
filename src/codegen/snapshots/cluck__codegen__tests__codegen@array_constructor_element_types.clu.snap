@@ -31,61 +31,297 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"hi" }, align 8
 
-  define ptr @reals(double %foo) {
+  define i32 @CLU_proc_reals(ptr %out, double %foo) {
   entry:
+    %buffer = alloca [1 x i64], align 8
     %foo1 = alloca double, align 8
     store double %foo, ptr %foo1, align 8
-    %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
-    %call2 = call ptr @CLU_RT_array_addh(ptr %call, i64 4609434218613702656)
-    %foo3 = load double, ptr %foo1, align 8
-    %word = bitcast double %foo3 to i64
-    %call4 = call ptr @CLU_RT_array_addh(ptr %call2, i64 %word)
-    ret ptr %call4
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %status2 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 4609434218613702656)
+    switch i32 %status2, label %call.bad_status4 [
+      i32 0, label %call.ok5
+      i32 1, label %call.failure3
+    ]
+
+  call.failure3:                                    ; preds = %call.ok
+    %message6 = load ptr, ptr %buffer, align 8
+    store ptr %message6, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status4:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status2)
+    unreachable
+
+  call.ok5:                                         ; preds = %call.ok
+    %result7 = load ptr, ptr %buffer, align 8
+    %foo8 = load double, ptr %foo1, align 8
+    %word = bitcast double %foo8 to i64
+    %status9 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result7, i64 %word)
+    switch i32 %status9, label %call.bad_status11 [
+      i32 0, label %call.ok12
+      i32 1, label %call.failure10
+    ]
+
+  call.failure10:                                   ; preds = %call.ok5
+    %message13 = load ptr, ptr %buffer, align 8
+    store ptr %message13, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status11:                                ; preds = %call.ok5
+    call void @CLU_RT_bad_status(i32 %status9)
+    unreachable
+
+  call.ok12:                                        ; preds = %call.ok5
+    %result14 = load ptr, ptr %buffer, align 8
+    store ptr %result14, ptr %out, align 8
+    ret i32 0
   }
 
-  define ptr @bools(i1 %foo) {
+  define i32 @CLU_proc_bools(ptr %out, i1 %foo) {
   entry:
+    %buffer = alloca [1 x i64], align 8
     %foo1 = alloca i1, align 1
     store i1 %foo, ptr %foo1, align 1
-    %call = call ptr @CLU_RT_array_create(i64 1, i64 1)
-    %call2 = call ptr @CLU_RT_array_addh(ptr %call, i64 1)
-    %foo3 = load i1, ptr %foo1, align 1
-    %word = zext i1 %foo3 to i64
-    %call4 = call ptr @CLU_RT_array_addh(ptr %call2, i64 %word)
-    ret ptr %call4
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 1)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %status2 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 1)
+    switch i32 %status2, label %call.bad_status4 [
+      i32 0, label %call.ok5
+      i32 1, label %call.failure3
+    ]
+
+  call.failure3:                                    ; preds = %call.ok
+    %message6 = load ptr, ptr %buffer, align 8
+    store ptr %message6, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status4:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status2)
+    unreachable
+
+  call.ok5:                                         ; preds = %call.ok
+    %result7 = load ptr, ptr %buffer, align 8
+    %foo8 = load i1, ptr %foo1, align 1
+    %word = zext i1 %foo8 to i64
+    %status9 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result7, i64 %word)
+    switch i32 %status9, label %call.bad_status11 [
+      i32 0, label %call.ok12
+      i32 1, label %call.failure10
+    ]
+
+  call.failure10:                                   ; preds = %call.ok5
+    %message13 = load ptr, ptr %buffer, align 8
+    store ptr %message13, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status11:                                ; preds = %call.ok5
+    call void @CLU_RT_bad_status(i32 %status9)
+    unreachable
+
+  call.ok12:                                        ; preds = %call.ok5
+    %result14 = load ptr, ptr %buffer, align 8
+    store ptr %result14, ptr %out, align 8
+    ret i32 0
   }
 
-  define ptr @chars(i8 %foo) {
+  define i32 @CLU_proc_chars(ptr %out, i8 %foo) {
   entry:
+    %buffer = alloca [1 x i64], align 8
     %foo1 = alloca i8, align 1
     store i8 %foo, ptr %foo1, align 1
-    %call = call ptr @CLU_RT_array_create(i64 1, i64 1)
-    %call2 = call ptr @CLU_RT_array_addh(ptr %call, i64 97)
-    %foo3 = load i8, ptr %foo1, align 1
-    %word = zext i8 %foo3 to i64
-    %call4 = call ptr @CLU_RT_array_addh(ptr %call2, i64 %word)
-    ret ptr %call4
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 1)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %status2 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 97)
+    switch i32 %status2, label %call.bad_status4 [
+      i32 0, label %call.ok5
+      i32 1, label %call.failure3
+    ]
+
+  call.failure3:                                    ; preds = %call.ok
+    %message6 = load ptr, ptr %buffer, align 8
+    store ptr %message6, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status4:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status2)
+    unreachable
+
+  call.ok5:                                         ; preds = %call.ok
+    %result7 = load ptr, ptr %buffer, align 8
+    %foo8 = load i8, ptr %foo1, align 1
+    %word = zext i8 %foo8 to i64
+    %status9 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result7, i64 %word)
+    switch i32 %status9, label %call.bad_status11 [
+      i32 0, label %call.ok12
+      i32 1, label %call.failure10
+    ]
+
+  call.failure10:                                   ; preds = %call.ok5
+    %message13 = load ptr, ptr %buffer, align 8
+    store ptr %message13, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status11:                                ; preds = %call.ok5
+    call void @CLU_RT_bad_status(i32 %status9)
+    unreachable
+
+  call.ok12:                                        ; preds = %call.ok5
+    %result14 = load ptr, ptr %buffer, align 8
+    store ptr %result14, ptr %out, align 8
+    ret i32 0
   }
 
-  define ptr @strings(ptr %foo) {
+  define i32 @CLU_proc_strings(ptr %out, ptr %foo) {
   entry:
+    %buffer = alloca [1 x i64], align 8
     %foo1 = alloca ptr, align 8
     store ptr %foo, ptr %foo1, align 8
-    %call = call ptr @CLU_RT_array_create(i64 1, i64 8)
-    %call2 = call ptr @CLU_RT_array_addh(ptr %call, i64 ptrtoint (ptr @str.0 to i64))
-    %foo3 = load ptr, ptr %foo1, align 8
-    %word = ptrtoint ptr %foo3 to i64
-    %call4 = call ptr @CLU_RT_array_addh(ptr %call2, i64 %word)
-    ret ptr %call4
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %status2 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 ptrtoint (ptr @str.0 to i64))
+    switch i32 %status2, label %call.bad_status4 [
+      i32 0, label %call.ok5
+      i32 1, label %call.failure3
+    ]
+
+  call.failure3:                                    ; preds = %call.ok
+    %message6 = load ptr, ptr %buffer, align 8
+    store ptr %message6, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status4:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status2)
+    unreachable
+
+  call.ok5:                                         ; preds = %call.ok
+    %result7 = load ptr, ptr %buffer, align 8
+    %foo8 = load ptr, ptr %foo1, align 8
+    %word = ptrtoint ptr %foo8 to i64
+    %status9 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result7, i64 %word)
+    switch i32 %status9, label %call.bad_status11 [
+      i32 0, label %call.ok12
+      i32 1, label %call.failure10
+    ]
+
+  call.failure10:                                   ; preds = %call.ok5
+    %message13 = load ptr, ptr %buffer, align 8
+    store ptr %message13, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status11:                                ; preds = %call.ok5
+    call void @CLU_RT_bad_status(i32 %status9)
+    unreachable
+
+  call.ok12:                                        ; preds = %call.ok5
+    %result14 = load ptr, ptr %buffer, align 8
+    store ptr %result14, ptr %out, align 8
+    ret i32 0
   }
 
-  define ptr @nulls() {
+  define i32 @CLU_proc_nulls(ptr %out) {
   entry:
-    %call = call ptr @CLU_RT_array_create(i64 1, i64 1)
-    %call1 = call ptr @CLU_RT_array_addh(ptr %call, i64 0)
-    ret ptr %call1
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 1)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %status1 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 0)
+    switch i32 %status1, label %call.bad_status3 [
+      i32 0, label %call.ok4
+      i32 1, label %call.failure2
+    ]
+
+  call.failure2:                                    ; preds = %call.ok
+    %message5 = load ptr, ptr %buffer, align 8
+    store ptr %message5, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status3:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status1)
+    unreachable
+
+  call.ok4:                                         ; preds = %call.ok
+    %result6 = load ptr, ptr %buffer, align 8
+    store ptr %result6, ptr %out, align 8
+    ret i32 0
   }
 
-  declare ptr @CLU_RT_array_create(i64, i64)
+  declare i32 @CLU_RT_array_create(ptr, i64, i64)
 
-  declare ptr @CLU_RT_array_addh(ptr, i64)
+  declare void @CLU_RT_bad_status(i32)
+
+  declare i32 @CLU_RT_array_addh(ptr, ptr, i64)

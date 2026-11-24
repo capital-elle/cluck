@@ -20,21 +20,42 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i8 @test_proc(i8 %c) {
+  define i32 @CLU_proc_test_proc(ptr %out, i8 %c) {
   entry:
     %c1 = alloca i8, align 1
     store i8 %c, ptr %c1, align 1
     %c2 = load i8, ptr %c1, align 1
-    ret i8 %c2
+    store i8 %c2, ptr %out, align 1
+    ret i32 0
   }
 
-  define i64 @start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
+    %buffer = alloca [1 x i64], align 8
     %foo = alloca i8, align 1
     store i8 103, ptr %foo, align 1
     %bar = alloca i8, align 1
     %foo1 = load i8, ptr %foo, align 1
-    %call = call i8 @test_proc(i8 %foo1)
-    store i8 %call, ptr %bar, align 1
-    ret i64 0
+    %status = call i32 @CLU_proc_test_proc(ptr %buffer, i8 %foo1)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i8, ptr %buffer, align 1
+    store i8 %result, ptr %bar, align 1
+    store i64 0, ptr %out, align 8
+    ret i32 0
   }
+
+  declare void @CLU_RT_bad_status(i32)

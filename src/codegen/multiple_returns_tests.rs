@@ -1,8 +1,7 @@
 //! Validate how procs with several results are lowered and that each result reaches the caller.
 //!
-//! The execution tests don't call a multi-result proc from Rust, because how LLVM returns a struct
-//! by value need not match the C ABI. Instead, `with_result` adds a probe function to the module
-//! that calls the proc, extracts one result, and widens it to an i64.
+//! A routine stores result `k` in slot `k` of its caller's outcome buffer. The execution tests
+//! call a proc from Rust with a zeroed buffer, so a narrow result reads back zero-extended.
 //!
 //! The source can call `stamp(n)`, which creates an empty array with low bound `n` through a mock
 //! runtime. Each test sees the low bounds in call order, which shows how often and in what order
@@ -11,15 +10,13 @@
 use std::cell::RefCell;
 
 use inkwell::context::Context;
-use inkwell::types::BasicTypeEnum;
-use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum};
-use inkwell::OptimizationLevel;
 
-use super::{CodeGen, CodeGenContext};
+use super::{proc_symbol, CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::semantic::library::Library;
 use crate::testing::utils::{
-    analyze_str, analyze_with_library, register_str, snapshot_codegen_context, string_bytes,
+    analyze_str, analyze_with_library, jit_engine, register_str, slots_returned_by,
+    snapshot_codegen_context, string_bytes, TEST_SLOTS,
 };
 
 const STAMP: &str = "stamp = proc (n: int) returns (array[int])
@@ -33,11 +30,17 @@ thread_local! {
 
 /// Mock `CLU_RT_array_create`. The handle it returns is 1 for the first array created, 2 for the
 /// second, and so on. These are never dereferenced.
-extern "C" fn mock_create(low: i64, _elem_size: i64) -> usize {
-    STAMPS.with_borrow_mut(|stamps| {
+///
+/// # Safety
+///
+/// `out` must point to an outcome buffer, as it does when compiled code calls this.
+unsafe extern "C" fn mock_create(out: *mut usize, low: i64, _elem_size: i64) -> u32 {
+    let handle = STAMPS.with_borrow_mut(|stamps| {
         stamps.push(low);
         stamps.len()
-    })
+    });
+    out.write(handle);
+    0
 }
 
 /// Compile a source string, checking that both code generation and the LLVM verifier succeed.
@@ -55,83 +58,56 @@ fn compile<'ctx>(src: &str, codegen_ctx: CodeGenContext<'ctx>) -> CodeGenContext
 }
 
 /// Compile `src` with `stamp` available, call `callee` with the given int arguments, and pass
-/// result number `index` of that call to `check` as a 64-bit pattern, along with the low bounds
-/// that `stamp` was called with. Integers are zero-extended, reals keep their IEEE bits, and
-/// pointers become addresses. `check` runs while the JIT is alive, so it can read through them.
-fn with_result(src: &str, callee: &str, args: &[i64], index: u32, check: impl FnOnce(u64, &[i64])) {
+/// slot `index` of its outcome buffer to `check`, along with the low bounds that `stamp` was
+/// called with. `check` runs while the JIT is alive, so it can read through pointers.
+fn with_result(
+    src: &str,
+    callee: &str,
+    args: &[i64],
+    index: usize,
+    check: impl FnOnce(u64, &[i64]),
+) {
     let llvm_ctx = Context::create();
     let codegen_ctx = compile(
         &format!("{STAMP}\n{src}"),
         CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target()),
     );
-    let i64_type = llvm_ctx.i64_type();
-    let function = codegen_ctx
-        .module
-        .get_function(callee)
-        .expect("source should define the callee");
-    let probe = codegen_ctx
-        .module
-        .add_function("probe", i64_type.fn_type(&[], false), None);
-    let builder = llvm_ctx.create_builder();
-    builder.position_at_end(llvm_ctx.append_basic_block(probe, "entry"));
-    let args: Vec<BasicMetadataValueEnum> = args
-        .iter()
-        .map(|&arg| i64_type.const_int(arg as u64, true).into())
-        .collect();
-    let results = builder
-        .build_call(function, &args, "results")
-        .unwrap()
-        .try_as_basic_value()
-        .basic()
-        .expect("callee should return a value");
-    let result = match results {
-        BasicValueEnum::StructValue(results) => builder
-            .build_extract_value(results, index, "result")
-            .unwrap(),
-        single => {
-            assert_eq!(index, 0, "a single-result proc has only result 0");
-            single
-        }
-    };
-    let widened = match result.get_type() {
-        BasicTypeEnum::IntType(_) => builder
-            .build_int_z_extend_or_bit_cast(result.into_int_value(), i64_type, "widened")
-            .unwrap(),
-        BasicTypeEnum::FloatType(_) => builder
-            .build_bit_cast(result, i64_type, "widened")
-            .unwrap()
-            .into_int_value(),
-        BasicTypeEnum::PointerType(_) => builder
-            .build_ptr_to_int(result.into_pointer_value(), i64_type, "widened")
-            .unwrap(),
-        other => panic!("with_result does not handle {other:?}"),
-    };
-    builder.build_return(Some(&widened)).unwrap();
-    codegen_ctx
-        .module
-        .verify()
-        .expect("module with probe should verify");
-
-    let engine = codegen_ctx
-        .module
-        .create_jit_execution_engine(OptimizationLevel::None)
-        .expect("JIT should start");
+    let engine = jit_engine(&codegen_ctx.module);
     if let Some(create) = codegen_ctx.module.get_function("CLU_RT_array_create") {
         engine.add_global_mapping(&create, mock_create as *const () as usize);
     }
     STAMPS.with_borrow_mut(Vec::clear);
-    // SAFETY: probe takes no arguments and returns an i64.
-    let result = unsafe {
-        engine
-            .get_function::<unsafe extern "C" fn() -> u64>("probe")
-            .expect("probe should be defined")
-            .call()
+    let symbol = proc_symbol(callee);
+    // SAFETY: each callee in this file takes the given number of CLU ints, and has no more
+    // results than the buffer has slots.
+    let slots: [u64; TEST_SLOTS] = unsafe {
+        match *args {
+            [] => {
+                let f = engine
+                    .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&symbol)
+                    .unwrap();
+                slots_returned_by(|out| f.call(out))
+            }
+            [a] => {
+                let f = engine
+                    .get_function::<unsafe extern "C" fn(*mut u64, i64) -> u32>(&symbol)
+                    .unwrap();
+                slots_returned_by(|out| f.call(out, a))
+            }
+            [a, b] => {
+                let f = engine
+                    .get_function::<unsafe extern "C" fn(*mut u64, i64, i64) -> u32>(&symbol)
+                    .unwrap();
+                slots_returned_by(|out| f.call(out, a, b))
+            }
+            _ => panic!("with_result takes at most two arguments"),
+        }
     };
-    STAMPS.with_borrow(|stamps| check(result, stamps));
+    STAMPS.with_borrow(|stamps| check(slots[index], stamps));
 }
 
 /// Like `with_result`, for tests that only need the result's bits.
-fn result_of(src: &str, callee: &str, args: &[i64], index: u32) -> u64 {
+fn result_of(src: &str, callee: &str, args: &[i64], index: usize) -> u64 {
     let mut out = None;
     with_result(src, callee, args, index, |result, _| out = Some(result));
     out.expect("check should run")
@@ -142,17 +118,17 @@ const DIVMOD: &str = "divmod = proc (a, b: int) returns (int, int)
                       end divmod";
 
 #[test]
-fn ir_returns_several_results_as_a_struct() {
+fn ir_stores_each_result_in_its_own_slot() {
     let llvm_ctx = Context::create();
     let codegen_ctx = compile(DIVMOD, snapshot_codegen_context(&llvm_ctx, "clu_module"));
 
-    insta::assert_snapshot!(codegen_ctx.get_ir(), @r#"
+    insta::assert_snapshot!(codegen_ctx.get_ir(), @r###"
     ; ModuleID = 'clu_module'
     source_filename = "clu_module"
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    define { i64, i64 } @divmod(i64 %a, i64 %b) {
+    define i32 @CLU_proc_divmod(ptr %out, i64 %a, i64 %b) {
     entry:
       %a1 = alloca i64, align 8
       store i64 %a, ptr %a1, align 8
@@ -164,15 +140,16 @@ fn ir_returns_several_results_as_a_struct() {
       %a5 = load i64, ptr %a1, align 8
       %b6 = load i64, ptr %b2, align 8
       %rem = srem i64 %a5, %b6
-      %mrv = insertvalue { i64, i64 } poison, i64 %div, 0
-      %mrv7 = insertvalue { i64, i64 } %mrv, i64 %rem, 1
-      ret { i64, i64 } %mrv7
+      store i64 %div, ptr %out, align 8
+      %slot = getelementptr inbounds i64, ptr %out, i64 1
+      store i64 %rem, ptr %slot, align 8
+      ret i32 0
     }
-    "#);
+    "###);
 }
 
 #[test]
-fn external_multi_result_procs_are_declared_with_a_struct_return() {
+fn external_multi_result_procs_take_an_outcome_buffer() {
     let mut lib = Library::new();
     register_str(
         &mut lib,
@@ -201,20 +178,39 @@ fn external_multi_result_procs_are_declared_with_a_struct_return() {
         .verify()
         .expect("generated module should verify");
 
-    insta::assert_snapshot!(codegen_ctx.get_ir(), @r#"
+    insta::assert_snapshot!(codegen_ctx.get_ir(), @r###"
     ; ModuleID = 'clu_module'
     source_filename = "clu_module"
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    declare { i64, i1 } @pair()
+    declare i32 @CLU_proc_pair(ptr)
 
-    define i64 @start_up() {
+    define i32 @CLU_proc_start_up(ptr %out) {
     entry:
-      %call = call { i64, i1 } @pair()
-      ret i64 0
+      %buffer = alloca [2 x i64], align 8
+      %status = call i32 @CLU_proc_pair(ptr %buffer)
+      switch i32 %status, label %call.bad_status [
+        i32 0, label %call.ok
+        i32 1, label %call.failure
+      ]
+
+    call.failure:                                     ; preds = %entry
+      %message = load ptr, ptr %buffer, align 8
+      store ptr %message, ptr %out, align 8
+      ret i32 1
+
+    call.bad_status:                                  ; preds = %entry
+      call void @CLU_RT_bad_status(i32 %status)
+      unreachable
+
+    call.ok:                                          ; preds = %entry
+      store i64 0, ptr %out, align 8
+      ret i32 0
     }
-    "#);
+
+    declare void @CLU_RT_bad_status(i32)
+    "###);
 }
 
 #[test]
@@ -329,10 +325,7 @@ fn many_results_all_reach_the_caller() {
                    return (n, n + 1, n + 2, n + 3, n + 4, n + 5, n + 6, n + 7, n + 8)
                end nine";
     for index in 0..9 {
-        assert_eq!(
-            result_of(src, "nine", &[100], index),
-            100 + u64::from(index)
-        );
+        assert_eq!(result_of(src, "nine", &[100], index), 100 + index as u64);
     }
 }
 
@@ -351,4 +344,95 @@ fn pointer_null_and_edge_results_keep_their_values() {
         assert_eq!(stamps, [7]);
         assert_eq!(result, 1);
     });
+}
+
+#[test]
+fn a_failing_result_leaves_the_earlier_results_unwritten() {
+    const UNWRITTEN: u64 = 0xdead_beef_dead_beef;
+    let llvm_ctx = Context::create();
+    let codegen_ctx = compile(
+        "missing = proc () returns (int)
+         end missing
+
+         three = proc () returns (int, int, int)
+             return (1, 2, missing())
+         end three",
+        CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target()),
+    );
+    let engine = jit_engine(&codegen_ctx.module);
+    let mut slots = [UNWRITTEN; TEST_SLOTS];
+    // SAFETY: three takes no arguments and has three results.
+    let status = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&proc_symbol("three"))
+            .unwrap()
+            .call(slots.as_mut_ptr())
+    };
+    assert_eq!(status, 1, "the failure should reach three's caller");
+    // SAFETY: the JIT is alive, and slot 0 holds the address of the failure message.
+    assert_eq!(unsafe { string_bytes(slots[0]) }, b"no return values");
+    assert_eq!(slots[1..3], [UNWRITTEN, UNWRITTEN]);
+}
+
+#[test]
+fn a_conflicting_declaration_is_rejected_without_changing_the_signature() {
+    let mut lib = Library::new();
+    register_str(
+        &mut lib,
+        "pair.clu",
+        "pair = proc () returns (int, int)
+             return (1, 2)
+         end pair",
+    )
+    .expect("pair should register");
+    let llvm_ctx = Context::create();
+    let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+    let (pair, _) = analyze_str(
+        "pair = proc () returns (int, int)
+             return (1, 2)
+         end pair",
+    );
+    pair.unwrap()
+        .codegen(&codegen_ctx)
+        .expect("pair should compile");
+
+    let mut conflicting = analyze_with_library(
+        "start_up = proc () returns (int)
+             pair()
+             return (0)
+         end start_up",
+        "start_up.clu",
+        &mut lib,
+    )
+    .expect("start_up should analyze");
+    conflicting.external_prototypes[0].returns.clear();
+    assert_eq!(
+        conflicting.codegen(&codegen_ctx).unwrap_err(),
+        crate::codegen::CodeGenError::SymbolAlreadyDefined("pair".to_owned())
+    );
+    assert_eq!(
+        codegen_ctx.recorded_results("pair"),
+        Some(vec![crate::semantic::sem_tree::TypeSpec::Int; 2])
+    );
+}
+
+#[test]
+fn a_procedure_is_not_emitted_into_a_declaration_with_another_signature() {
+    let (module, _) = analyze_str(
+        "pair = proc () returns (int, int)
+             return (1, 2)
+         end pair",
+    );
+    let module = module.expect("pair should analyze");
+    let crate::semantic::sem_tree::TopLevelItem::Procedure(pair) = &module.components[0];
+    let llvm_ctx = Context::create();
+    let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+    let mut single = pair.clone();
+    single.returns.pop();
+    single.codegen(&codegen_ctx).expect("single should compile");
+
+    assert_eq!(
+        pair.codegen(&codegen_ctx).unwrap_err(),
+        crate::codegen::CodeGenError::SymbolAlreadyDefined("pair".to_owned())
+    );
 }

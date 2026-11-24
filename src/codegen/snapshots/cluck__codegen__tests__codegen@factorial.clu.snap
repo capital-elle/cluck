@@ -21,8 +21,9 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @factorial(i64 %n) {
+  define i32 @CLU_proc_factorial(ptr %out, i64 %n) {
   entry:
+    %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
@@ -31,7 +32,8 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
 
   else:                                             ; preds = %entry
     br label %ifcont
@@ -40,16 +42,53 @@ ir: |
     %n3 = load i64, ptr %n1, align 8
     %n4 = load i64, ptr %n1, align 8
     %sub = sub i64 %n4, 1
-    %call = call i64 @factorial(i64 %sub)
-    %mul = mul i64 %n3, %call
-    ret i64 %mul
+    %status = call i32 @CLU_proc_factorial(ptr %buffer, i64 %sub)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %ifcont
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %ifcont
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %ifcont
+    %result = load i64, ptr %buffer, align 8
+    %mul = mul i64 %n3, %result
+    store i64 %mul, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
+    %buffer = alloca [1 x i64], align 8
     %f = alloca i64, align 8
-    %call = call i64 @factorial(i64 5)
-    store i64 %call, ptr %f, align 8
+    %status = call i32 @CLU_proc_factorial(ptr %buffer, i64 5)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %f, align 8
     %f1 = load i64, ptr %f, align 8
-    ret i64 %f1
+    store i64 %f1, ptr %out, align 8
+    ret i32 0
   }
+
+  declare void @CLU_RT_bad_status(i32)

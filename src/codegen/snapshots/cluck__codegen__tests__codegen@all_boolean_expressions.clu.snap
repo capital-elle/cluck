@@ -10,7 +10,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
     %one = alloca i64, align 8
     store i64 1, ptr %one, align 8
@@ -58,5 +58,6 @@ ir: |
     %two12 = load i64, ptr %two, align 8
     %not_equals = icmp ne i64 %one11, %two12
     store i1 %not_equals, ptr %b9, align 1
-    ret i64 1
+    store i64 1, ptr %out, align 8
+    ret i32 0
   }

@@ -2,35 +2,38 @@
 //! Iterators and clusters are not yet supported.
 
 use inkwell::module::Linkage;
-use inkwell::types::BasicType;
-use inkwell::values::{AnyValue, AnyValueEnum};
+use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 
 use super::error::CodeGenError;
-use super::typespec::{return_type, LLVMTypes};
-use super::{CodeGen, CodeGenContext};
+use super::expression::codegen_string_literal;
+use super::outcome::{
+    buffer_slots, caller_buffer, return_status, routine_type, store_slot, FAILURE, NORMAL,
+};
+use super::typespec::LLVMTypes;
+use super::{proc_symbol, CodeGen, CodeGenContext};
 use crate::semantic::sem_tree;
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         for proto in &self.external_prototypes {
-            declare_function(&proto.name, &proto.args, &proto.returns, context);
+            declare_function(&proto.name, &proto.args, &proto.returns, context)?;
         }
         // Pre-declare every locally-defined procedure so that a call to one which appears
         // later in the file (a forward reference) can still find its declaration; each
-        // procedure's own codegen below reuses this declaration via `get_function` rather
-        // than creating a duplicate.
+        // procedure's own codegen below reuses this declaration rather than creating a duplicate.
         for c in &self.components {
             match c {
                 sem_tree::TopLevelItem::Procedure(p) => {
-                    declare_procedure(p, context);
+                    declare_procedure(p, context)?;
                 }
             };
         }
         let mut last = Err(CodeGenError::Unimplemented);
         for c in &self.components {
-            last = match c {
-                sem_tree::TopLevelItem::Procedure(p) => p.codegen(context),
+            let value = match c {
+                sem_tree::TopLevelItem::Procedure(p) => p.codegen(context)?,
             };
+            last = Ok(value);
         }
         last
     }
@@ -38,40 +41,22 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        let fn_val = match context.module.get_function(&self.name) {
-            Some(f) => f,
-            None => declare_procedure(self, context),
-        };
+        // This finds the module's forward declaration, after checking that it matches.
+        let fn_val = declare_procedure(self, context)?;
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
-        // create a new scope for the function
-        context.new_scope(); // create the scope for the arguments.
-        for ((name, typ), arg) in self
-            .arg_list
-            .iter()
-            .flat_map(|d| d.params())
-            .zip(fn_val.get_param_iter())
-        {
-            let var = context
-                .builder
-                .build_alloca(typ.to_basic_type(context), name)?;
-            context.builder.build_store(var, arg)?;
-            context.add_symbol(name, var, typ)?;
+        let slots = buffer_slots(&self.body, context)?;
+        if slots > 0 {
+            let buffer_type = context.context.i64_type().array_type(slots);
+            context
+                .outcome_buffer
+                .set(Some(context.builder.build_alloca(buffer_type, "buffer")?));
         }
         context.new_scope();
-        self.body.codegen(context)?;
+        let body_result = self.codegen_body(fn_val, context);
         context.pop_scope();
-
-        // pop the scope for the arguments;
-        context.pop_scope();
-        // Nested control flow may append blocks after the current continuation.
-        let current_block = context.builder.get_insert_block().unwrap();
-        if current_block.get_terminator().is_none() {
-            // For a routine with results, this keeps the LLVM structure valid. Tracking whether
-            // all paths return a value should be handled in semantic analysis.
-            let zero = return_type(&self.returns, context).const_zero();
-            context.builder.build_return(Some(&zero))?;
-        }
+        context.outcome_buffer.set(None);
+        body_result?;
 
         if !fn_val.verify(true) {
             return Err(CodeGenError::VerificationFailed);
@@ -80,18 +65,76 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
     }
 }
 
+impl sem_tree::Procedure {
+    /// Emit the arguments and the body into the entry block, inside the arguments' scope.
+    fn codegen_body<'ctx>(
+        &self,
+        fn_val: FunctionValue<'ctx>,
+        context: &CodeGenContext<'ctx>,
+    ) -> Result<(), CodeGenError> {
+        // The first parameter is the caller's outcome buffer.
+        for ((name, typ), arg) in self
+            .arg_list
+            .iter()
+            .flat_map(|d| d.params())
+            .zip(fn_val.get_param_iter().skip(1))
+        {
+            let var = context
+                .builder
+                .build_alloca(typ.to_basic_type(context), name)?;
+            context.builder.build_store(var, arg)?;
+            context.add_symbol(name, var, typ)?;
+        }
+        context.new_scope();
+        let body_result = self.body.codegen(context);
+        context.pop_scope();
+        body_result?;
+
+        // Nested control flow may append blocks after the current continuation.
+        let current_block = context.builder.get_insert_block().unwrap();
+        if current_block.get_terminator().is_none() {
+            if self.returns.is_empty() {
+                return_status(NORMAL, context)?;
+            } else {
+                // Reaching the end of a procedure with results signals failure (§13.1).
+                let message = codegen_string_literal(b"no return values", context);
+                store_slot(
+                    caller_buffer(context)?,
+                    0,
+                    message.into_pointer_value().into(),
+                    &sem_tree::TypeSpec::String,
+                    context,
+                )?;
+                return_status(FAILURE, context)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 fn declare_procedure<'ctx>(
     proc: &sem_tree::Procedure,
     context: &CodeGenContext<'ctx>,
-) -> inkwell::values::FunctionValue<'ctx> {
+) -> Result<FunctionValue<'ctx>, CodeGenError> {
     let arg_types = proc
         .arg_list
         .iter()
         .flat_map(|decl| decl.params())
         .map(|(_, typ)| typ);
-    let fn_val = declare_function(&proc.name, arg_types, &proc.returns, context);
+    let declared = context
+        .module
+        .get_function(&proc_symbol(&proc.name))
+        .is_some();
+    let fn_val = declare_function(&proc.name, arg_types, &proc.returns, context)?;
+    if declared {
+        return Ok(fn_val);
+    }
 
-    for (param, name) in fn_val.get_param_iter().zip(
+    let mut params = fn_val.get_param_iter();
+    if let Some(out) = params.next() {
+        out.set_name("out");
+    }
+    for (param, name) in params.zip(
         proc.arg_list
             .iter()
             .flat_map(|decl| decl.params())
@@ -99,21 +142,58 @@ fn declare_procedure<'ctx>(
     ) {
         param.set_name(name);
     }
-    fn_val
+    Ok(fn_val)
 }
 
+/// Declare a CLU procedure, or find its existing declaration. A declaration with a different
+/// signature is an error, since every call site sizes its buffer from the recorded results.
 fn declare_function<'ctx, 'typ>(
     name: &str,
     args: impl IntoIterator<Item = &'typ sem_tree::TypeSpec>,
     returns: &[sem_tree::TypeSpec],
     context: &CodeGenContext<'ctx>,
-) -> inkwell::values::FunctionValue<'ctx> {
+) -> Result<FunctionValue<'ctx>, CodeGenError> {
     let llvm_args = args
         .into_iter()
-        .map(|arg| arg.to_basic_type(context).into())
+        .map(|arg| arg.to_basic_type(context))
         .collect::<Vec<_>>();
-    let fn_type = return_type(returns, context).fn_type(&llvm_args, false);
-    context
+    let fn_type = routine_type(&llvm_args, context);
+    let symbol = proc_symbol(name);
+    if let Some(existing) = context.module.get_function(&symbol) {
+        let recorded = context.recorded_results(name);
+        if existing.get_type() == fn_type && recorded.as_deref() == Some(returns) {
+            return Ok(existing);
+        }
+        return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
+    }
+    context.register_proc(name, returns);
+    Ok(context
         .module
-        .add_function(name, fn_type, Some(Linkage::External))
+        .add_function(&symbol, fn_type, Some(Linkage::External)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+
+    #[test]
+    fn earlier_procedure_error_is_reported() {
+        let src = "\
+bad = proc(a: bool, b: bool) returns (bool)
+    return (a ** b)
+end bad
+
+good = proc() returns (int)
+    return (0)
+end good";
+        let (module, _) = analyze_str(src);
+        let module = module.expect("source should analyze");
+        let llvm_ctx = inkwell::context::Context::create();
+        let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+        assert_eq!(
+            module.codegen(&codegen_ctx).unwrap_err(),
+            CodeGenError::UnsupportedType
+        );
+    }
 }

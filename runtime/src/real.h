@@ -1,10 +1,14 @@
 #ifndef CLUCK_REAL_H
 #define CLUCK_REAL_H
 
+#include "outcome.h"
+
+#include <cstdint>
+
 extern "C"
 {
     // Private compiler/runtime entry points, not CLU Native ABI exports.
-    double CLU_RT_real_parse(const void *string);
-    void *CLU_RT_real_unparse(double value);
+    uint32_t CLU_RT_real_parse(clu_slot *out, const void *string);
+    uint32_t CLU_RT_real_unparse(clu_slot *out, double value);
 }
 #endif

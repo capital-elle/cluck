@@ -42,7 +42,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i64 @raise(i64 %base, i64 %exponent) {
+  define i32 @CLU_proc_raise(ptr %out, i64 %base, i64 %exponent) {
   entry:
     %base1 = alloca i64, align 8
     store i64 %base, ptr %base1, align 8
@@ -85,7 +85,8 @@ ir: |
     br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
-    ret i64 %pow.result
+    store i64 %pow.result, ptr %out, align 8
+    ret i32 0
 
   pow.overflow:                                     ; preds = %pow.body
     call void @llvm.trap()
@@ -95,7 +96,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i64 @cube(i64 %x) {
+  define i32 @CLU_proc_cube(ptr %out, i64 %x) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -134,7 +135,8 @@ ir: |
     br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
-    ret i64 %pow.result
+    store i64 %pow.result, ptr %out, align 8
+    ret i32 0
 
   pow.overflow:                                     ; preds = %pow.body
     call void @llvm.trap()
@@ -144,7 +146,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i64 @tower() {
+  define i32 @CLU_proc_tower(ptr %out) {
   entry:
     br i1 false, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
@@ -222,7 +224,8 @@ ir: |
     br i1 %pow.overflowed23, label %pow.overflow24, label %pow.overflow.ok25
 
   pow.done5:                                        ; preds = %pow.loop3
-    ret i64 %pow.result6
+    store i64 %pow.result6, ptr %out, align 8
+    ret i32 0
 
   pow.overflow24:                                   ; preds = %pow.body4
     call void @llvm.trap()
@@ -232,7 +235,7 @@ ir: |
     br label %pow.loop3
   }
 
-  define i64 @nested_exponent(i64 %n) {
+  define i32 @CLU_proc_nested_exponent(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -314,7 +317,8 @@ ir: |
     br i1 %pow.overflowed25, label %pow.overflow26, label %pow.overflow.ok27
 
   pow.done7:                                        ; preds = %pow.loop5
-    ret i64 %pow.result8
+    store i64 %pow.result8, ptr %out, align 8
+    ret i32 0
 
   pow.overflow26:                                   ; preds = %pow.body6
     call void @llvm.trap()
@@ -324,7 +328,7 @@ ir: |
     br label %pow.loop5
   }
 
-  define i64 @sum_of_squares(i64 %n) {
+  define i32 @CLU_proc_sum_of_squares(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -394,13 +398,32 @@ ir: |
 
   whileexit:                                        ; preds = %whilecond
     %total9 = load i64, ptr %total, align 8
-    ret i64 %total9
+    store i64 %total9, ptr %out, align 8
+    ret i32 0
   }
 
-  define i64 @start_up() {
+  define i32 @CLU_proc_start_up(ptr %out) {
   entry:
-    %call = call i64 @tower()
-    ret i64 %call
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_proc_tower(ptr %buffer)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
   }
 
   ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
@@ -408,6 +431,8 @@ ir: |
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #1
+
+  declare void @CLU_RT_bad_status(i32)
 
   attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }
   attributes #1 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

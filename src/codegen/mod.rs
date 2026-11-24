@@ -11,8 +11,7 @@ use inkwell::module::{Linkage, Module};
 use inkwell::targets::{TargetMachine, TargetTriple};
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{
-    AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, CallSiteValue, FunctionValue,
-    PointerValue,
+    AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, FunctionValue, PointerValue,
 };
 
 use crate::semantic::sem_tree;
@@ -25,39 +24,61 @@ pub use error::CodeGenError;
 mod expression;
 mod int_ops;
 mod module;
+mod outcome;
 mod routine;
 mod statement;
 mod typespec;
 
 mod inkwell_utils;
 
-/// Generate LLVM IR for a function call.
+/// Generate a call to a CLU procedure. When `want_result` is set, the call is an expression and
+/// this returns its single result.
 fn codegen_call<'ctx>(
     target: &sem_tree::Primary,
     args: &[sem_tree::TypedExpression],
+    want_result: bool,
     context: &CodeGenContext<'ctx>,
-) -> Result<CallSiteValue<'ctx>, CodeGenError> {
+) -> Result<Option<BasicValueEnum<'ctx>>, CodeGenError> {
     let func_name = match target {
         sem_tree::Primary::Identifier(name) => name,
         _ => return Err(CodeGenError::UnsupportedType),
     };
     let func = lookup_function(func_name, context)?;
+    let results = context.proc_results(target)?;
     let arg_vals = args
         .iter()
         .map(|arg| to_call_arg(arg.codegen(context)?))
         .collect::<Result<Vec<_>, _>>()?;
 
-    Ok(context.builder.build_call(func, &arg_vals, "call")?)
+    let buffer = outcome::call_routine(func, &arg_vals, context)?;
+    if !want_result {
+        return Ok(None);
+    }
+    let [result] = results.as_slice() else {
+        return Err(CodeGenError::BuildFailed(format!(
+            "{func_name} returns {} results, but a call expression needs one",
+            results.len()
+        )));
+    };
+    Ok(Some(outcome::load_slot(
+        buffer, 0, result, "result", context,
+    )?))
 }
 
-/// Find a function that has been declared in the module.
+/// The symbol of a CLU procedure. The lexer lowercases every identifier, so the uppercase prefix
+/// keeps a proc such as `pow` from replacing the C library function of that name.
+pub(crate) fn proc_symbol(name: &str) -> String {
+    format!("CLU_proc_{name}")
+}
+
+/// Find a CLU procedure that has been declared in the module.
 fn lookup_function<'ctx>(
     name: &str,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
     context
         .module
-        .get_function(name)
+        .get_function(&proc_symbol(name))
         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
 }
 
@@ -93,6 +114,10 @@ pub struct CodeGenContext<'ctx> {
     scopes: RefCell<Vec<HashMap<String, Symbol<'ctx>>>>,
     /// The loops enclosing the code being emitted, innermost last.
     loops: RefCell<Vec<LoopTargets<'ctx>>>,
+    /// The result types of every CLU procedure declared in the module, by CLU name.
+    procs: RefCell<HashMap<String, Vec<sem_tree::TypeSpec>>>,
+    /// The outcome buffer that calls in the routine being emitted share, if it makes any.
+    outcome_buffer: Cell<Option<PointerValue<'ctx>>>,
 
     ctr: Cell<usize>,
 }
@@ -124,6 +149,8 @@ impl<'ctx> CodeGenContext<'ctx> {
             module,
             scopes: RefCell::new(vec![HashMap::new()]),
             loops: RefCell::new(vec![]),
+            procs: RefCell::new(HashMap::new()),
+            outcome_buffer: Cell::new(None),
             ctr: Cell::new(0),
         }
     }
@@ -198,6 +225,63 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.loops.borrow().last().copied()
     }
 
+    /// Record the result types of a CLU procedure that the module declares.
+    fn register_proc(&self, name: &str, returns: &[sem_tree::TypeSpec]) {
+        self.procs
+            .borrow_mut()
+            .insert(name.to_owned(), returns.to_vec());
+    }
+
+    /// The result types recorded when the module declared the procedure `name`.
+    fn recorded_results(&self, name: &str) -> Option<Vec<sem_tree::TypeSpec>> {
+        self.procs.borrow().get(name).cloned()
+    }
+
+    /// The result types of the procedure that a call targets.
+    fn proc_results(
+        &self,
+        target: &sem_tree::Primary,
+    ) -> Result<Vec<sem_tree::TypeSpec>, CodeGenError> {
+        let sem_tree::Primary::Identifier(name) = target else {
+            return Err(CodeGenError::UnsupportedType);
+        };
+        self.recorded_results(name)
+            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
+    }
+
+    /// The outcome buffer of the routine being emitted.
+    fn outcome_buffer(&self) -> Result<PointerValue<'ctx>, CodeGenError> {
+        self.outcome_buffer.get().ok_or_else(|| {
+            CodeGenError::BuildFailed("a call was emitted outside a sized routine".to_owned())
+        })
+    }
+
+    /// Find a libcluck function's declaration in the module, declaring it on first use.
+    fn runtime_function(
+        &self,
+        symbol: &str,
+        fn_type: inkwell::types::FunctionType<'ctx>,
+    ) -> Result<FunctionValue<'ctx>, CodeGenError> {
+        match self.module.get_function(symbol) {
+            Some(function) if function.get_type() == fn_type => Ok(function),
+            Some(_) => Err(CodeGenError::BuildFailed(format!(
+                "{symbol} is already declared with a different type"
+            ))),
+            None => Ok(self
+                .module
+                .add_function(symbol, fn_type, Some(Linkage::External))),
+        }
+    }
+
+    /// `void CLU_RT_bad_status(uint32_t)`, which reports a status the callee can't return.
+    fn bad_status_function(&self) -> Result<FunctionValue<'ctx>, CodeGenError> {
+        let i32_type = self.context.i32_type();
+        self.runtime_function(
+            "CLU_RT_bad_status",
+            self.context.void_type().fn_type(&[i32_type.into()], false),
+        )
+    }
+
     /// Add a new symbol to the current scope.
     pub fn add_symbol(
         &self,
@@ -251,78 +335,114 @@ impl<'ctx> CodeGenContext<'ctx> {
 
     /// Emit a platform `main` function that calls the CLU `start_up` procedure.
     ///
-    /// `start_up` must take no parameters and return either nothing or a single `int`. When it
-    /// returns an `int`, the 64-bit CLU value is truncated to C `int` (`i32`) as the process exit
-    /// status, matching standard narrowing conversion for values outside the 32-bit signed range.
-    /// When it returns nothing, `main` returns `0`.
-    /// libcluck's `CLU_RT_init`, which starts the garbage collector. `main` calls it before
-    /// `start_up`, so that nothing is allocated before the collector is ready.
-    fn runtime_init_function(&self) -> Result<FunctionValue<'ctx>, error::CodeGenError> {
-        const SYMBOL: &str = "CLU_RT_init";
-        let fn_type = self.context.void_type().fn_type(&[], false);
-        match self.module.get_function(SYMBOL) {
-            Some(function) if function.get_type() == fn_type => Ok(function),
-            Some(_) => Err(error::CodeGenError::BuildFailed(format!(
-                "{SYMBOL} is already declared with a different type"
-            ))),
-            None => Ok(self
-                .module
-                .add_function(SYMBOL, fn_type, Some(Linkage::External))),
-        }
-    }
-
+    /// `start_up` must take no parameters and return either nothing or a single `int`. `main`
+    /// calls libcluck's `CLU_RT_init` first, so that the collector is running before anything is
+    /// allocated. Then it acts as `start_up`'s caller:
+    ///
+    /// - A normal return passes the exit status to `CLU_RT_finish`, which reports output lost on a
+    ///   failed stdout. The status is `start_up`'s `int` truncated to C `int` (`i32`), matching
+    ///   standard narrowing conversion, or 0 if it has no result.
+    /// - `failure` passes the message to `CLU_RT_uncaught_failure`.
+    ///
+    /// `main` returns what those return, rather than calling `exit`, so tests can run it in a JIT.
     pub fn emit_main_shim(
         &self,
         start_up: &sem_tree::Procedure,
     ) -> Result<(), error::CodeGenError> {
-        let arg_count: usize = start_up.arg_list.iter().map(|decl| decl.names.len()).sum();
+        // Check the signature that start_up was emitted with, since main's buffer is sized from it.
+        let not_found = || error::CodeGenError::SymbolNotFoundInScope(start_up.name.clone());
+        let start_up_function = self
+            .module
+            .get_function(&proc_symbol(&start_up.name))
+            .ok_or_else(not_found)?;
+        let returns = self
+            .recorded_results(&start_up.name)
+            .ok_or_else(not_found)?;
+        // The first parameter is the outcome buffer.
+        let arg_count = start_up_function.count_params().saturating_sub(1) as usize;
         if arg_count > 0 {
             return Err(error::CodeGenError::StartUpTakesArguments(arg_count));
         }
-        let returns_int = match start_up.returns.as_slice() {
+        let returns_int = match returns.as_slice() {
             [] => false,
             [sem_tree::TypeSpec::Int] => true,
             [other] => return Err(error::CodeGenError::NonIntStartUpReturn(other.clone())),
             results => return Err(error::CodeGenError::MultiResultStartUp(results.len())),
         };
-
-        let start_up_function = self
-            .module
-            .get_function(&start_up.name)
-            .ok_or_else(|| error::CodeGenError::SymbolNotFoundInScope(start_up.name.clone()))?;
         if self.module.get_function("main").is_some() {
             return Err(error::CodeGenError::SymbolAlreadyDefined("main".to_owned()));
         }
 
         let i32_type = self.context.i32_type();
-        let fn_type = i32_type.fn_type(&[], false);
+        let ptr_type = self.context.ptr_type(inkwell::AddressSpace::default());
+        let runtime_init =
+            self.runtime_function("CLU_RT_init", self.context.void_type().fn_type(&[], false))?;
+        let finish =
+            self.runtime_function("CLU_RT_finish", i32_type.fn_type(&[i32_type.into()], false))?;
+        let uncaught_failure = self.runtime_function(
+            "CLU_RT_uncaught_failure",
+            i32_type.fn_type(&[ptr_type.into()], false),
+        )?;
+        let bad_status = self.bad_status_function()?;
 
-        let runtime_init = self.runtime_init_function()?;
-        let main_function = self.module.add_function("main", fn_type, None);
+        let main_function = self
+            .module
+            .add_function("main", i32_type.fn_type(&[], false), None);
         let entry_block = self.context.append_basic_block(main_function, "entry");
-        self.builder.position_at_end(entry_block);
-        self.builder.build_call(runtime_init, &[], "")?;
-        let call_result = self
-            .builder
-            .build_call(start_up_function, &[], "call_start_up")?;
+        let normal_block = self.context.append_basic_block(main_function, "normal");
+        let failure_block = self.context.append_basic_block(main_function, "failure");
+        let bad_status_block = self.context.append_basic_block(main_function, "bad_status");
 
+        self.builder.position_at_end(entry_block);
+        // One slot holds either the int result or failure's message.
+        let buffer = self
+            .builder
+            .build_alloca(self.context.i64_type().array_type(1), "out")?;
+        self.builder.build_call(runtime_init, &[], "")?;
+        let status = self
+            .builder
+            .build_call(start_up_function, &[buffer.into()], "status")?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| {
+                error::CodeGenError::LLVMError("start_up did not return a status.".to_owned())
+            })?
+            .into_int_value();
+        self.builder.build_switch(
+            status,
+            bad_status_block,
+            &[
+                (i32_type.const_int(outcome::NORMAL, false), normal_block),
+                (i32_type.const_int(outcome::FAILURE, false), failure_block),
+            ],
+        )?;
+
+        self.builder.position_at_end(normal_block);
         let exit_status = if returns_int {
-            let val = call_result.try_as_basic_value().basic().ok_or_else(|| {
-                error::CodeGenError::LLVMError(
-                    "start_up call did not produce a return value.".to_owned(),
-                )
-            })?;
-            let BasicValueEnum::IntValue(val) = val else {
-                return Err(error::CodeGenError::LLVMError(
-                    "start_up call did not return an integer.".to_owned(),
-                ));
-            };
+            let result = outcome::load_slot(buffer, 0, &sem_tree::TypeSpec::Int, "result", self)?
+                .into_int_value();
             self.builder
-                .build_int_truncate(val, i32_type, "exit_status")?
+                .build_int_truncate(result, i32_type, "exit_status")?
         } else {
             i32_type.const_zero()
         };
-        self.builder.build_return(Some(&exit_status))?;
+        let exit = self
+            .builder
+            .build_call(finish, &[exit_status.into()], "exit")?;
+        self.builder
+            .build_return(Some(&exit.try_as_basic_value().basic().unwrap()))?;
+
+        self.builder.position_at_end(failure_block);
+        let message = outcome::load_slot(buffer, 0, &sem_tree::TypeSpec::String, "message", self)?;
+        let failed = self
+            .builder
+            .build_call(uncaught_failure, &[message.into()], "failed")?;
+        self.builder
+            .build_return(Some(&failed.try_as_basic_value().basic().unwrap()))?;
+
+        self.builder.position_at_end(bad_status_block);
+        self.builder.build_call(bad_status, &[status.into()], "")?;
+        self.builder.build_unreachable()?;
 
         if !main_function.verify(true) {
             return Err(error::CodeGenError::VerificationFailed);
@@ -359,8 +479,8 @@ mod tests {
     use crate::codegen::CodeGen;
     use crate::semantic::library::Library;
     use crate::testing::utils::{
-        analyze_str, analyze_with_library, for_each_fixture, read_sibling_fixture, register_str,
-        snapshot_codegen_context,
+        analyze_str, analyze_with_library, for_each_fixture, jit_engine, proc0, proc1,
+        read_sibling_fixture, register_str, snapshot_codegen_context,
     };
     use crate::{assert_pretty_snapshot, codegen};
 
@@ -406,17 +526,9 @@ mod tests {
         let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module", &target);
         module.unwrap().codegen(&codegen_ctx).unwrap();
         codegen_ctx.module.verify().unwrap();
-        let engine = codegen_ctx
-            .module
-            .create_jit_execution_engine(inkwell::OptimizationLevel::None)
-            .unwrap();
-        // SAFETY: check takes no arguments and returns a CLU int (i64).
-        let result = unsafe {
-            engine
-                .get_function::<unsafe extern "C" fn() -> i64>("check")
-                .unwrap()
-                .call()
-        };
+        let engine = jit_engine(&codegen_ctx.module);
+        // SAFETY: check takes no arguments.
+        let result = unsafe { proc0(&engine, "check")() };
         assert_eq!(result, 0);
     }
 
@@ -429,40 +541,33 @@ mod tests {
         let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module", &target);
         module.unwrap().codegen(&codegen_ctx).unwrap();
         codegen_ctx.module.verify().unwrap();
-        let engine = codegen_ctx
-            .module
-            .create_jit_execution_engine(inkwell::OptimizationLevel::None)
-            .unwrap();
+        let engine = jit_engine(&codegen_ctx.module);
         // SAFETY: each proc in real_negation.clu takes zero or one CLU real (f64) and returns one.
         unsafe {
-            let neg = engine
-                .get_function::<unsafe extern "C" fn(f64) -> f64>("neg")
-                .unwrap();
-            let literal = engine
-                .get_function::<unsafe extern "C" fn() -> f64>("literal")
-                .unwrap();
-            let inv_square = engine
-                .get_function::<unsafe extern "C" fn(f64) -> f64>("inv_square")
-                .unwrap();
-            let double_neg = engine
-                .get_function::<unsafe extern "C" fn(f64) -> f64>("double_neg")
-                .unwrap();
+            let real = |name| {
+                let function = proc1::<f64>(&engine, name);
+                move |x| f64::from_bits(function(x))
+            };
+            let neg = real("neg");
+            let literal = proc0(&engine, "literal");
+            let inv_square = real("inv_square");
+            let double_neg = real("double_neg");
 
-            assert_eq!(neg.call(1.5), -1.5);
-            assert_eq!(neg.call(-3.25), 3.25);
-            assert_eq!(neg.call(0.0).to_bits(), (-0.0_f64).to_bits());
-            assert_eq!(neg.call(-0.0).to_bits(), 0.0_f64.to_bits());
-            assert_eq!(neg.call(f64::MAX), f64::MIN);
-            assert_eq!(neg.call(f64::MIN), f64::MAX);
+            assert_eq!(neg(1.5), -1.5);
+            assert_eq!(neg(-3.25), 3.25);
+            assert_eq!(neg(0.0).to_bits(), (-0.0_f64).to_bits());
+            assert_eq!(neg(-0.0).to_bits(), 0.0_f64.to_bits());
+            assert_eq!(neg(f64::MAX), f64::MIN);
+            assert_eq!(neg(f64::MIN), f64::MAX);
             assert_eq!(
-                neg.call(f64::from_bits(1)).to_bits(),
+                neg(f64::from_bits(1)).to_bits(),
                 (-f64::from_bits(1)).to_bits()
             );
-            assert_eq!(neg.call(f64::INFINITY), f64::NEG_INFINITY);
-            assert_eq!(literal.call(), -2.0);
-            assert_eq!(inv_square.call(2.0), 0.25);
-            assert_eq!(inv_square.call(-4.0), 0.0625);
-            assert_eq!(double_neg.call(2.5), 2.5);
+            assert_eq!(neg(f64::INFINITY), f64::NEG_INFINITY);
+            assert_eq!(f64::from_bits(literal()), -2.0);
+            assert_eq!(inv_square(2.0), 0.25);
+            assert_eq!(inv_square(-4.0), 0.0625);
+            assert_eq!(double_neg(2.5), 2.5);
         }
     }
 

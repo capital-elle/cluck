@@ -29,16 +29,18 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i1 @invert(i1 %value) {
+  define i32 @CLU_proc_invert(ptr %out, i1 %value) {
   entry:
     %value1 = alloca i1, align 1
     store i1 %value, ptr %value1, align 1
     %value2 = load i1, ptr %value1, align 1
     %not = xor i1 %value2, true
-    ret i1 %not
+    %byte = zext i1 %not to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
   }
 
-  define i1 @composed(i1 %left, i1 %right) {
+  define i32 @CLU_proc_composed(ptr %out, i1 %left, i1 %right) {
   entry:
     %left1 = alloca i1, align 1
     store i1 %left, ptr %left1, align 1
@@ -58,15 +60,18 @@ ir: |
   merge:                                            ; preds = %false, %true
     %and_res = phi i1 [ %not, %true ], [ false, %false ]
     %not5 = xor i1 %and_res, true
-    ret i1 %not5
+    %byte = zext i1 %not5 to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
   }
 
-  define i1 @literals() {
+  define i32 @CLU_proc_literals(ptr %out) {
   entry:
-    ret i1 true
+    store i8 1, ptr %out, align 1
+    ret i32 0
   }
 
-  define i1 @nested_cand(i1 %left, i1 %right) {
+  define i32 @CLU_proc_nested_cand(ptr %out, i1 %left, i1 %right) {
   entry:
     %left1 = alloca i1, align 1
     store i1 %left, ptr %left1, align 1
@@ -84,7 +89,9 @@ ir: |
 
   merge:                                            ; preds = %false, %merge7
     %and_res = phi i1 [ %not9, %merge7 ], [ false, %false ]
-    ret i1 %and_res
+    %byte = zext i1 %and_res to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
 
   true5:                                            ; preds = %true
     br label %merge7
@@ -100,7 +107,7 @@ ir: |
     br label %merge
   }
 
-  define i1 @nested_cor(i1 %left, i1 %right) {
+  define i32 @CLU_proc_nested_cor(ptr %out, i1 %left, i1 %right) {
   entry:
     %left1 = alloca i1, align 1
     store i1 %left, ptr %left1, align 1
@@ -118,7 +125,9 @@ ir: |
 
   merge:                                            ; preds = %merge7, %true
     %or_res = phi i1 [ true, %true ], [ %not9, %merge7 ]
-    ret i1 %or_res
+    %byte = zext i1 %or_res to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
 
   true5:                                            ; preds = %false
     %left8 = load i1, ptr %left1, align 1
