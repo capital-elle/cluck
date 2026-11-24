@@ -20,8 +20,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         }
         // Pre-declare every locally-defined procedure so that a call to one which appears
         // later in the file (a forward reference) can still find its declaration; each
-        // procedure's own codegen below reuses this declaration via `get_function` rather
-        // than creating a duplicate.
+        // procedure's own codegen below reuses this declaration rather than creating a duplicate.
         for c in &self.components {
             match c {
                 sem_tree::TopLevelItem::Procedure(p) => {
@@ -31,9 +30,10 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         }
         let mut last = Err(CodeGenError::Unimplemented);
         for c in &self.components {
-            last = match c {
-                sem_tree::TopLevelItem::Procedure(p) => p.codegen(context),
+            let value = match c {
+                sem_tree::TopLevelItem::Procedure(p) => p.codegen(context)?,
             };
+            last = Ok(value);
         }
         last
     }
@@ -170,4 +170,30 @@ fn declare_function<'ctx, 'typ>(
     Ok(context
         .module
         .add_function(&symbol, fn_type, Some(Linkage::External)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+
+    #[test]
+    fn earlier_procedure_error_is_reported() {
+        let src = "\
+bad = proc(a: bool, b: bool) returns (bool)
+    return (a ** b)
+end bad
+
+good = proc() returns (int)
+    return (0)
+end good";
+        let (module, _) = analyze_str(src);
+        let module = module.expect("source should analyze");
+        let llvm_ctx = inkwell::context::Context::create();
+        let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+        assert_eq!(
+            module.codegen(&codegen_ctx).unwrap_err(),
+            CodeGenError::UnsupportedType
+        );
+    }
 }
