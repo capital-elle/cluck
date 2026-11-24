@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <stdexcept>
 
 // The runtime's operations as plain functions that return their result, for
 // tests that expect a normal return. Tests of failure call the CLU_RT_*
@@ -20,7 +21,11 @@ namespace cluck::test
 template <typename Call> clu_slot normal(Call call)
 {
     clu_slot out[1] = {};
-    EXPECT_EQ(call(out), CLU_RT_NORMAL);
+    const uint32_t status = call(out);
+    if (status != CLU_RT_NORMAL) {
+        ADD_FAILURE() << "expected CLU_RT_NORMAL (" << CLU_RT_NORMAL << "), got " << status;
+        throw std::runtime_error("cluck::test::normal: unexpected status");
+    }
     return out[0];
 }
 
