@@ -22,9 +22,27 @@ ir: |
     %bar = alloca i64, align 8
     store i64 4, ptr %bar, align 8
     %bar1 = load i64, ptr %bar, align 8
-    %mul = mul i64 5, %bar1
-    store i64 %mul, ptr %foo, align 8
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 5, i64 %bar1)
+    %mul.result = extractvalue { i64, i1 } %mul, 0
+    %mul.overflowed = extractvalue { i64, i1 } %mul, 1
+    br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %entry
+    store i64 %mul.result, ptr %foo, align 8
     %foo2 = load i64, ptr %foo, align 8
     store i64 %foo2, ptr %out, align 8
     ret i32 0
   }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

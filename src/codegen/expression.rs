@@ -2,9 +2,10 @@
 
 use super::builtin::{codegen_builtin_call, codegen_builtin_chain};
 use super::error::CodeGenError;
-use super::int_ops::{trap_if, with_overflow};
+use super::int_ops::{emit_int_op, trap_if, with_overflow};
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
+use crate::semantic::builtins::IntOp;
 use crate::semantic::sem_tree;
 
 use inkwell::module::Linkage;
@@ -149,19 +150,18 @@ fn codegen_int_unary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     op: &ast::UnaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let exp_val = exp.codegen(context)?.into_int_value();
     match op {
         ast::UnaryOp::Negate => {
             if exp.typ == sem_tree::TypeSpec::Int {
-                let zero = context.context.i64_type().const_int(0, false);
-                let res = context.builder.build_int_sub(zero, exp_val, "negate")?;
-                Ok(res.as_any_value_enum())
+                let exp_val = exp.codegen(context)?;
+                emit_int_op(IntOp::Minus, &[exp_val], context)
             } else {
                 Err(CodeGenError::UnsupportedType)
             }
         }
         ast::UnaryOp::Not => {
             if matches!(exp.typ, sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool) {
+                let exp_val = exp.codegen(context)?.into_int_value();
                 let res = context.builder.build_not(exp_val, "not")?;
                 Ok(res.as_any_value_enum())
             } else {
@@ -206,63 +206,56 @@ fn codegen_int_binary_op<'ctx>(
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let lhs_val = lhs.codegen(context)?.into_int_value();
-    let rhs_val = rhs.codegen(context)?.into_int_value();
-    match op {
-        ast::BinaryOp::Add => {
-            let res = context.builder.build_int_add(lhs_val, rhs_val, "add")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Sub => {
-            let res = context.builder.build_int_sub(lhs_val, rhs_val, "sub")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Mul => {
-            let res = context.builder.build_int_mul(lhs_val, rhs_val, "mul")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Div => {
-            let res = context
-                .builder
-                .build_int_signed_div(lhs_val, rhs_val, "div")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Remainder => {
-            let res = context
-                .builder
-                .build_int_signed_rem(lhs_val, rhs_val, "rem")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Pow => codegen_int_power(context, lhs_val, rhs_val),
+    enum Lowering {
+        Op(IntOp),
+        Compare(inkwell::IntPredicate),
+        NegatedCompare(inkwell::IntPredicate),
+    }
+    let lowering = match op {
+        ast::BinaryOp::Add => Lowering::Op(IntOp::Add),
+        ast::BinaryOp::Sub => Lowering::Op(IntOp::Sub),
+        ast::BinaryOp::Mul => Lowering::Op(IntOp::Mul),
+        ast::BinaryOp::Div => Lowering::Op(IntOp::Div),
+        ast::BinaryOp::Remainder => Lowering::Op(IntOp::Mod),
+        ast::BinaryOp::Pow => Lowering::Op(IntOp::Power),
         ast::BinaryOp::Equals
         | ast::BinaryOp::LessThan
         | ast::BinaryOp::GreaterThan
         | ast::BinaryOp::NotEquals
         | ast::BinaryOp::GreaterThanOrEqual
-        | ast::BinaryOp::LessThanOrEqual => {
-            let res = context.builder.build_int_compare(
-                int_predicate_from_binary_op(op)?,
-                lhs_val,
-                rhs_val,
-                op.to_name(),
-            )?;
-            Ok(res.as_any_value_enum())
-        }
+        | ast::BinaryOp::LessThanOrEqual => Lowering::Compare(int_predicate_from_binary_op(op)?),
         ast::BinaryOp::NotLessThan
         | ast::BinaryOp::NotGreaterThan
         | ast::BinaryOp::NotLessThanOrEqual
         | ast::BinaryOp::NotGreaterThanOrEqual => {
+            Lowering::NegatedCompare(int_predicate_for_negated_binary_op(op)?)
+        }
+        ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
+            return Err(CodeGenError::UnsupportedType);
+        }
+    };
+    let lhs_val = lhs.codegen(context)?;
+    let rhs_val = rhs.codegen(context)?;
+    match lowering {
+        Lowering::Op(int_op) => emit_int_op(int_op, &[lhs_val, rhs_val], context),
+        Lowering::Compare(predicate) => {
+            let res = context.builder.build_int_compare(
+                predicate,
+                lhs_val.into_int_value(),
+                rhs_val.into_int_value(),
+                op.to_name(),
+            )?;
+            Ok(res.as_any_value_enum())
+        }
+        Lowering::NegatedCompare(predicate) => {
             let base = context.builder.build_int_compare(
-                int_predicate_for_negated_binary_op(op)?,
-                lhs_val,
-                rhs_val,
+                predicate,
+                lhs_val.into_int_value(),
+                rhs_val.into_int_value(),
                 op.to_name(),
             )?;
             let res = context.builder.build_not(base, "not")?;
             Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
-            Err(CodeGenError::UnsupportedType)
         }
     }
 }

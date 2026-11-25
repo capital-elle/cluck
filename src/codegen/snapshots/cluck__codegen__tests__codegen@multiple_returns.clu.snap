@@ -34,11 +34,10 @@ ir: |
 
   then:                                             ; preds = %entry
     %n3 = load i64, ptr %n1, align 8
-    %negate = sub i64 0, %n3
-    store i8 1, ptr %out, align 1
-    %slot = getelementptr inbounds i64, ptr %out, i64 1
-    store i64 %negate, ptr %slot, align 8
-    ret i32 0
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %n3)
+    %minus.result = extractvalue { i64, i1 } %minus, 0
+    %minus.overflowed = extractvalue { i64, i1 } %minus, 1
+    br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
 
   else:                                             ; preds = %entry
     %n4 = load i64, ptr %n1, align 8
@@ -49,6 +48,16 @@ ir: |
   ifcont:                                           ; preds = %ifcont8
     store ptr @str.0, ptr %out, align 8
     ret i32 1
+
+  minus.overflow:                                   ; preds = %then
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok:                                ; preds = %then
+    store i8 1, ptr %out, align 1
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store i64 %minus.result, ptr %slot, align 8
+    ret i32 0
 
   then6:                                            ; preds = %else
     %n9 = load i64, ptr %n1, align 8
@@ -68,3 +77,12 @@ ir: |
   entry:
     ret i32 0
   }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

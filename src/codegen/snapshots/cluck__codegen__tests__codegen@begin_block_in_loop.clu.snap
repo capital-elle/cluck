@@ -39,22 +39,31 @@ ir: |
     store i64 0, ptr %total, align 8
     br label %whilecond
 
-  whilecond:                                        ; preds = %ifcont7, %then, %entry
+  whilecond:                                        ; preds = %add.overflow.ok14, %then, %entry
     br i1 true, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond
     %i1 = load i64, ptr %i, align 8
-    %add = add i64 %i1, 1
-    store i64 %add, ptr %i, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i1, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %whilebody
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %whilebody
+    store i64 %add.result, ptr %i, align 8
     %i2 = load i64, ptr %i, align 8
     %equals = icmp eq i64 %i2, 2
     %ifcond = icmp ne i1 %equals, false
     br i1 %ifcond, label %then, label %else
 
-  then:                                             ; preds = %whilebody
+  then:                                             ; preds = %add.overflow.ok
     br label %whilecond
 
-  else:                                             ; preds = %whilebody
+  else:                                             ; preds = %add.overflow.ok
     br label %ifcont
 
   ifcont:                                           ; preds = %else
@@ -72,12 +81,30 @@ ir: |
   ifcont7:                                          ; preds = %else6
     %total8 = load i64, ptr %total, align 8
     %i9 = load i64, ptr %i, align 8
-    %add10 = add i64 %total8, %i9
-    store i64 %add10, ptr %total, align 8
+    %add10 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %total8, i64 %i9)
+    %add.result11 = extractvalue { i64, i1 } %add10, 0
+    %add.overflowed12 = extractvalue { i64, i1 } %add10, 1
+    br i1 %add.overflowed12, label %add.overflow13, label %add.overflow.ok14
+
+  add.overflow13:                                   ; preds = %ifcont7
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok14:                                ; preds = %ifcont7
+    store i64 %add.result11, ptr %total, align 8
     br label %whilecond
 
   whileexit:                                        ; preds = %then5, %whilecond
-    %total11 = load i64, ptr %total, align 8
-    store i64 %total11, ptr %out, align 8
+    %total15 = load i64, ptr %total, align 8
+    store i64 %total15, ptr %out, align 8
     ret i32 0
   }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

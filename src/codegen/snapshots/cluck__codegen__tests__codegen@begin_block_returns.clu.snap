@@ -89,9 +89,27 @@ ir: |
 
   call.ok4:                                         ; preds = %call.ok
     %result6 = load i64, ptr %buffer, align 8
-    %add = add i64 %result, %result6
-    store i64 %add, ptr %out, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %result, i64 %result6)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %call.ok4
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %call.ok4
+    store i64 %add.result, ptr %out, align 8
     ret i32 0
   }
 
   declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

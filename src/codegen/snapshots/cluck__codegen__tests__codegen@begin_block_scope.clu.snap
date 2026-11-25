@@ -34,21 +34,57 @@ ir: |
     store i1 true, ptr %t, align 1
     %u = alloca i64, align 8
     %x1 = load i64, ptr %x, align 8
-    %add = add i64 %x1, 1
-    store i64 %add, ptr %u, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %x1, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    %t3 = alloca i64, align 8
+    %t11 = alloca i64, align 8
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %entry
+    store i64 %add.result, ptr %u, align 8
     %u2 = load i64, ptr %u, align 8
     store i64 %u2, ptr %x, align 8
-    %t3 = alloca i64, align 8
     store i64 5, ptr %t3, align 8
     %x4 = load i64, ptr %x, align 8
     %t5 = load i64, ptr %t3, align 8
-    %add6 = add i64 %x4, %t5
-    store i64 %add6, ptr %x, align 8
-    %t7 = alloca i64, align 8
-    store i64 100, ptr %t7, align 8
-    %x8 = load i64, ptr %x, align 8
-    %t9 = load i64, ptr %t7, align 8
-    %add10 = add i64 %x8, %t9
-    store i64 %add10, ptr %out, align 8
+    %add6 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %x4, i64 %t5)
+    %add.result7 = extractvalue { i64, i1 } %add6, 0
+    %add.overflowed8 = extractvalue { i64, i1 } %add6, 1
+    br i1 %add.overflowed8, label %add.overflow9, label %add.overflow.ok10
+
+  add.overflow9:                                    ; preds = %add.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok10:                                ; preds = %add.overflow.ok
+    store i64 %add.result7, ptr %x, align 8
+    store i64 100, ptr %t11, align 8
+    %x12 = load i64, ptr %x, align 8
+    %t13 = load i64, ptr %t11, align 8
+    %add14 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %x12, i64 %t13)
+    %add.result15 = extractvalue { i64, i1 } %add14, 0
+    %add.overflowed16 = extractvalue { i64, i1 } %add14, 1
+    br i1 %add.overflowed16, label %add.overflow17, label %add.overflow.ok18
+
+  add.overflow17:                                   ; preds = %add.overflow.ok10
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok18:                                ; preds = %add.overflow.ok10
+    store i64 %add.result15, ptr %out, align 8
     ret i32 0
   }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

@@ -37,17 +37,26 @@ ir: |
 
   whilebody:                                        ; preds = %whilecond
     %i3 = load i64, ptr %i, align 8
-    %add = add i64 %i3, 1
-    store i64 %add, ptr %i, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i3, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %whilebody
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %whilebody
+    store i64 %add.result, ptr %i, align 8
     %i4 = load i64, ptr %i, align 8
     %less_than5 = icmp slt i64 %i4, 5
     %ifcond = icmp ne i1 %less_than5, false
     br i1 %ifcond, label %then, label %else
 
-  then:                                             ; preds = %whilebody
+  then:                                             ; preds = %add.overflow.ok
     br label %whilecond
 
-  else:                                             ; preds = %whilebody
+  else:                                             ; preds = %add.overflow.ok
     br label %whileexit
 
   ifcont:                                           ; No predecessors!
@@ -58,3 +67,12 @@ ir: |
     store i64 %i6, ptr %out, align 8
     ret i32 0
   }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

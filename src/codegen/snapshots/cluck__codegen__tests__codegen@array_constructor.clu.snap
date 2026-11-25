@@ -85,23 +85,32 @@ ir: |
     %low1 = alloca i64, align 8
     store i64 %low, ptr %low1, align 8
     %low2 = load i64, ptr %low1, align 8
-    %add = add i64 %low2, 1
-    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 %add, i64 8)
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %low2, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %entry
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 %add.result, i64 8)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
     ]
 
-  call.failure:                                     ; preds = %entry
+  call.failure:                                     ; preds = %add.overflow.ok
     %message = load ptr, ptr %buffer, align 8
     store ptr %message, ptr %out, align 8
     ret i32 1
 
-  call.bad_status:                                  ; preds = %entry
+  call.bad_status:                                  ; preds = %add.overflow.ok
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
 
-  call.ok:                                          ; preds = %entry
+  call.ok:                                          ; preds = %add.overflow.ok
     %result = load ptr, ptr %buffer, align 8
     %status3 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 10)
     switch i32 %status3, label %call.bad_status5 [
@@ -153,3 +162,12 @@ ir: |
   declare void @CLU_RT_bad_status(i32)
 
   declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }
