@@ -274,9 +274,10 @@ ir: |
     br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
-    %add = add i64 %n2, %pow.result
-    %pow.is_negative = icmp slt i64 %add, 0
-    br i1 %pow.is_negative, label %pow.negative_exponent3, label %pow.negative_exponent.ok4
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %n2, i64 %pow.result)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   pow.overflow:                                     ; preds = %pow.body
     call void @llvm.trap()
@@ -285,17 +286,25 @@ ir: |
   pow.overflow.ok:                                  ; preds = %pow.body
     br label %pow.loop
 
-  pow.negative_exponent3:                           ; preds = %pow.done
+  add.overflow:                                     ; preds = %pow.done
     call void @llvm.trap()
     unreachable
 
-  pow.negative_exponent.ok4:                        ; preds = %pow.done
+  add.overflow.ok:                                  ; preds = %pow.done
+    %pow.is_negative = icmp slt i64 %add.result, 0
+    br i1 %pow.is_negative, label %pow.negative_exponent3, label %pow.negative_exponent.ok4
+
+  pow.negative_exponent3:                           ; preds = %add.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  pow.negative_exponent.ok4:                        ; preds = %add.overflow.ok
     br label %pow.loop5
 
   pow.loop5:                                        ; preds = %pow.overflow.ok27, %pow.negative_exponent.ok4
     %pow.result8 = phi i64 [ 1, %pow.negative_exponent.ok4 ], [ %pow.next_result17, %pow.overflow.ok27 ]
     %pow.factor9 = phi i64 [ 2, %pow.negative_exponent.ok4 ], [ %pow.next_factor.result21, %pow.overflow.ok27 ]
-    %pow.remaining10 = phi i64 [ %add, %pow.negative_exponent.ok4 ], [ %pow.next_remaining18, %pow.overflow.ok27 ]
+    %pow.remaining10 = phi i64 [ %add.result, %pow.negative_exponent.ok4 ], [ %pow.next_remaining18, %pow.overflow.ok27 ]
     %pow.finished11 = icmp eq i64 %pow.remaining10, 0
     br i1 %pow.finished11, label %pow.done7, label %pow.body6
 
@@ -338,7 +347,7 @@ ir: |
     store i64 0, ptr %i, align 8
     br label %whilecond
 
-  whilecond:                                        ; preds = %pow.done, %entry
+  whilecond:                                        ; preds = %add.overflow.ok12, %entry
     %i2 = load i64, ptr %i, align 8
     %n3 = load i64, ptr %n1, align 8
     %less_than = icmp slt i64 %i2, %n3
@@ -382,12 +391,10 @@ ir: |
     br i1 %pow.overflowed, label %pow.overflow, label %pow.overflow.ok
 
   pow.done:                                         ; preds = %pow.loop
-    %add = add i64 %total5, %pow.result
-    store i64 %add, ptr %total, align 8
-    %i7 = load i64, ptr %i, align 8
-    %add8 = add i64 %i7, 1
-    store i64 %add8, ptr %i, align 8
-    br label %whilecond
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %total5, i64 %pow.result)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   pow.overflow:                                     ; preds = %pow.body
     call void @llvm.trap()
@@ -396,9 +403,29 @@ ir: |
   pow.overflow.ok:                                  ; preds = %pow.body
     br label %pow.loop
 
+  add.overflow:                                     ; preds = %pow.done
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %pow.done
+    store i64 %add.result, ptr %total, align 8
+    %i7 = load i64, ptr %i, align 8
+    %add8 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i7, i64 1)
+    %add.result9 = extractvalue { i64, i1 } %add8, 0
+    %add.overflowed10 = extractvalue { i64, i1 } %add8, 1
+    br i1 %add.overflowed10, label %add.overflow11, label %add.overflow.ok12
+
+  add.overflow11:                                   ; preds = %add.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok12:                                ; preds = %add.overflow.ok
+    store i64 %add.result9, ptr %i, align 8
+    br label %whilecond
+
   whileexit:                                        ; preds = %whilecond
-    %total9 = load i64, ptr %total, align 8
-    store i64 %total9, ptr %out, align 8
+    %total13 = load i64, ptr %total, align 8
+    store i64 %total13, ptr %out, align 8
     ret i32 0
   }
 
@@ -431,6 +458,9 @@ ir: |
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #1
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #1
 
   declare void @CLU_RT_bad_status(i32)
 

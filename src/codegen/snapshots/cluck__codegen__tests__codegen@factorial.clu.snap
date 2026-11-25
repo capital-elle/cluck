@@ -41,26 +41,44 @@ ir: |
   ifcont:                                           ; preds = %else
     %n3 = load i64, ptr %n1, align 8
     %n4 = load i64, ptr %n1, align 8
-    %sub = sub i64 %n4, 1
-    %status = call i32 @CLU_proc_factorial(ptr %buffer, i64 %sub)
+    %sub = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %n4, i64 1)
+    %sub.result = extractvalue { i64, i1 } %sub, 0
+    %sub.overflowed = extractvalue { i64, i1 } %sub, 1
+    br i1 %sub.overflowed, label %sub.overflow, label %sub.overflow.ok
+
+  sub.overflow:                                     ; preds = %ifcont
+    call void @llvm.trap()
+    unreachable
+
+  sub.overflow.ok:                                  ; preds = %ifcont
+    %status = call i32 @CLU_proc_factorial(ptr %buffer, i64 %sub.result)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
     ]
 
-  call.failure:                                     ; preds = %ifcont
+  call.failure:                                     ; preds = %sub.overflow.ok
     %message = load ptr, ptr %buffer, align 8
     store ptr %message, ptr %out, align 8
     ret i32 1
 
-  call.bad_status:                                  ; preds = %ifcont
+  call.bad_status:                                  ; preds = %sub.overflow.ok
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
 
-  call.ok:                                          ; preds = %ifcont
+  call.ok:                                          ; preds = %sub.overflow.ok
     %result = load i64, ptr %buffer, align 8
-    %mul = mul i64 %n3, %result
-    store i64 %mul, ptr %out, align 8
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %n3, i64 %result)
+    %mul.result = extractvalue { i64, i1 } %mul, 0
+    %mul.overflowed = extractvalue { i64, i1 } %mul, 1
+    br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %call.ok
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %call.ok
+    store i64 %mul.result, ptr %out, align 8
     ret i32 0
   }
 
@@ -91,4 +109,16 @@ ir: |
     ret i32 0
   }
 
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
   declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

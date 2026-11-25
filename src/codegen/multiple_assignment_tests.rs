@@ -221,8 +221,19 @@ fn call_form_evaluates_arguments_before_overwriting_targets() {
              return (q, r)
          end divide_in_place"
     );
-    let slots = slots_of(&src, "divide_in_place", &[17, 5]);
-    assert_eq!(slots[..2], [3, 2]);
+    for ((a, b), (q, r)) in [
+        ((17, 5), (3, 2)),
+        ((-7, 2), (-4, 1)),
+        ((7, -2), (-3, 1)),
+        ((-7, -2), (4, 1)),
+    ] {
+        let slots = slots_of(&src, "divide_in_place", &[a, b]);
+        assert_eq!(
+            (slots[0] as i64, slots[1] as i64),
+            (q, r),
+            "divide_in_place({a}, {b})"
+        );
+    }
 }
 
 #[test]

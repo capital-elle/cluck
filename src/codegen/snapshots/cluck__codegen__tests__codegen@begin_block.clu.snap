@@ -35,9 +35,39 @@ ir: |
     %t3 = load i64, ptr %t, align 8
     store i64 %t3, ptr %y, align 8
     %x4 = load i64, ptr %x, align 8
-    %mul = mul i64 %x4, 10
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %x4, i64 10)
+    %mul.result = extractvalue { i64, i1 } %mul, 0
+    %mul.overflowed = extractvalue { i64, i1 } %mul, 1
+    br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %entry
     %y5 = load i64, ptr %y, align 8
-    %add = add i64 %mul, %y5
-    store i64 %add, ptr %out, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %mul.result, i64 %y5)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %mul.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %mul.overflow.ok
+    store i64 %add.result, ptr %out, align 8
     ret i32 0
   }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

@@ -13,9 +13,10 @@ use inkwell::execution_engine::ExecutionEngine;
 
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
-use crate::testing::utils::{analyze_str, jit_engine, proc1, proc2, read_sibling_fixture};
+use crate::testing::utils::{analyze_str, jit_engine, proc0, proc1, proc2, read_sibling_fixture};
 
 const FIXTURE: &str = "test_inputs/good/int_operations.clu";
+const OPERATORS_FIXTURE: &str = "test_inputs/good/int_operators.clu";
 const ABORT_CASE: &str = "CLUCK_INT_ABORT_CASE";
 
 /// The signal that `llvm.trap` raises: `ud2` on x86-64 raises SIGILL, and `brk` on AArch64
@@ -39,8 +40,8 @@ const EDGES: [i64; 11] = [
     i64::MAX,
 ];
 
-fn with_engine(run: impl FnOnce(&ExecutionEngine)) {
-    let src = read_sibling_fixture(file!(), FIXTURE);
+fn with_fixture(fixture: &str, run: impl FnOnce(&ExecutionEngine)) {
+    let src = read_sibling_fixture(file!(), fixture);
     let llvm_ctx = Context::create();
     let codegen_ctx = CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target());
     let (module, _) = analyze_str(&src);
@@ -55,8 +56,18 @@ fn with_engine(run: impl FnOnce(&ExecutionEngine)) {
     run(&jit_engine(&codegen_ctx.module));
 }
 
+fn with_engine(run: impl FnOnce(&ExecutionEngine)) {
+    with_fixture(FIXTURE, run);
+}
+
 type CheckedOp = fn(i64, i64) -> Option<i64>;
 type Comparison = fn(&i64, &i64) -> bool;
+
+fn nullary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> i64 + 'a {
+    // SAFETY: the fixture's nullary procs take no arguments and return one CLU int (i64).
+    let function = unsafe { proc0(engine, name) };
+    move || function() as i64
+}
 
 fn unary<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(i64) -> i64 + 'a {
     // SAFETY: the fixture's unary procs take one CLU int (i64) and return one.
@@ -184,45 +195,237 @@ fn operations_compose_in_loops_and_conditions() {
     });
 }
 
-/// The cases that must abort, as (case name, proc, arguments).
-const ABORTS: &[(&str, &str, &[i64])] = &[
-    ("add_overflow", "int_add", &[i64::MAX, 1]),
-    ("add_underflow", "int_add", &[i64::MIN, -1]),
-    ("sub_overflow", "int_sub", &[i64::MIN, 1]),
-    ("sub_from_zero", "int_sub", &[0, i64::MIN]),
-    ("mul_overflow", "int_mul", &[1 << 32, 1 << 31]),
-    ("mul_min_by_minus_one", "int_mul", &[i64::MIN, -1]),
-    ("minus_min", "int_minus", &[i64::MIN]),
-    ("div_by_zero", "int_div", &[1, 0]),
-    ("div_zero_by_zero", "int_div", &[0, 0]),
-    ("div_min_by_minus_one", "int_div", &[i64::MIN, -1]),
-    ("mod_by_zero", "int_mod", &[1, 0]),
-    ("power_negative_exponent", "int_power", &[2, -1]),
-    ("power_negative_exponent_of_zero", "int_power", &[0, -1]),
-    ("power_overflow", "int_power", &[2, 63]),
-    ("power_overflow_odd_bits", "int_power", &[3, 40]),
-    ("power_overflow_on_square", "int_power", &[1 << 32, 2]),
-    ("power_min_squared", "int_power", &[i64::MIN, 2]),
-    ("power_operator_overflow", "power_operator", &[2, 63]),
+#[test]
+fn operators_match_the_mathematical_result_when_it_fits() {
+    with_fixture(OPERATORS_FIXTURE, |engine| {
+        let checked: [(&str, CheckedOp); 3] = [
+            ("op_add", i64::checked_add),
+            ("op_sub", i64::checked_sub),
+            ("op_mul", i64::checked_mul),
+        ];
+        for (name, expected) in checked {
+            let op = binary(engine, name);
+            for a in EDGES {
+                for b in EDGES {
+                    if let Some(expected) = expected(a, b) {
+                        assert_eq!(op(a, b), expected, "{name}({a}, {b})");
+                    }
+                }
+            }
+        }
+        let minus = unary(engine, "op_minus");
+        for a in EDGES.into_iter().filter(|&a| a != i64::MIN) {
+            assert_eq!(minus(a), -a, "op_minus({a})");
+        }
+    });
+}
+
+#[test]
+fn operator_div_and_mod_are_euclidean() {
+    with_fixture(OPERATORS_FIXTURE, |engine| {
+        assert_eq!(nullary(engine, "neg_seven_div_two")(), -4);
+        assert_eq!(nullary(engine, "neg_seven_mod_two")(), 1);
+        assert_eq!(nullary(engine, "seven_div_neg_two")(), -3);
+        assert_eq!(nullary(engine, "seven_mod_neg_two")(), 1);
+
+        let div = binary(engine, "op_div");
+        let modulo = binary(engine, "op_mod");
+        assert_eq!((div(7, 2), modulo(7, 2)), (3, 1));
+        assert_eq!((div(-7, 2), modulo(-7, 2)), (-4, 1));
+        assert_eq!((div(7, -2), modulo(7, -2)), (-3, 1));
+        assert_eq!((div(-7, -2), modulo(-7, -2)), (4, 1));
+        assert_eq!(modulo(i64::MIN, -1), 0);
+        assert_eq!(modulo(i64::MIN + 1, i64::MIN), 1);
+        assert_eq!(modulo(-1, i64::MIN), i64::MAX);
+        for a in EDGES {
+            for b in EDGES.into_iter().filter(|&b| b != 0) {
+                if let Some(expected) = a.checked_div_euclid(b) {
+                    assert_eq!(div(a, b), expected, "op_div({a}, {b})");
+                }
+                let expected = if b == -1 { 0 } else { a.rem_euclid(b) };
+                assert_eq!(modulo(a, b), expected, "op_mod({a}, {b})");
+            }
+        }
+    });
+}
+
+#[test]
+fn skipped_operator_divisions_do_not_abort() {
+    with_fixture(OPERATORS_FIXTURE, |engine| {
+        let divides = binary(engine, "divides_op");
+        let quotient_or_zero = binary(engine, "quotient_or_zero_op");
+        assert_eq!(divides(4, 0), 0);
+        assert_eq!(divides(4, 2), 1);
+        assert_eq!(divides(5, 2), 0);
+        assert_eq!(quotient_or_zero(4, 0), 0);
+        assert_eq!(quotient_or_zero(-4, 2), 0);
+        assert_eq!(quotient_or_zero(7, 2), 3);
+    });
+}
+
+#[test]
+fn operators_compose_in_loops_and_conditions() {
+    with_fixture(OPERATORS_FIXTURE, |engine| {
+        let sum = binary(engine, "sum_of_abs_below_op");
+        assert_eq!(sum(3, 100), 12);
+        assert_eq!(sum(3, 5), 5);
+        assert_eq!(sum(0, 100), 0);
+
+        let odd_squares = unary(engine, "sum_odd_squares_below");
+        assert_eq!(odd_squares(0), 0);
+        assert_eq!(odd_squares(10), 10);
+        assert_eq!(odd_squares(26), 35);
+    });
+}
+
+/// The cases that must abort, as (case name, fixture, proc, arguments).
+const ABORTS: &[(&str, &str, &str, &[i64])] = &[
+    ("add_overflow", FIXTURE, "int_add", &[i64::MAX, 1]),
+    ("add_underflow", FIXTURE, "int_add", &[i64::MIN, -1]),
+    ("sub_overflow", FIXTURE, "int_sub", &[i64::MIN, 1]),
+    ("sub_from_zero", FIXTURE, "int_sub", &[0, i64::MIN]),
+    ("mul_overflow", FIXTURE, "int_mul", &[1 << 32, 1 << 31]),
+    ("mul_min_by_minus_one", FIXTURE, "int_mul", &[i64::MIN, -1]),
+    ("minus_min", FIXTURE, "int_minus", &[i64::MIN]),
+    ("div_by_zero", FIXTURE, "int_div", &[1, 0]),
+    ("div_zero_by_zero", FIXTURE, "int_div", &[0, 0]),
+    ("div_min_by_minus_one", FIXTURE, "int_div", &[i64::MIN, -1]),
+    ("mod_by_zero", FIXTURE, "int_mod", &[1, 0]),
+    ("power_negative_exponent", FIXTURE, "int_power", &[2, -1]),
+    (
+        "power_negative_exponent_of_zero",
+        FIXTURE,
+        "int_power",
+        &[0, -1],
+    ),
+    ("power_overflow", FIXTURE, "int_power", &[2, 63]),
+    ("power_overflow_odd_bits", FIXTURE, "int_power", &[3, 40]),
+    (
+        "power_overflow_on_square",
+        FIXTURE,
+        "int_power",
+        &[1 << 32, 2],
+    ),
+    ("power_min_squared", FIXTURE, "int_power", &[i64::MIN, 2]),
+    (
+        "power_operator_overflow",
+        FIXTURE,
+        "power_operator",
+        &[2, 63],
+    ),
     (
         "power_operator_negative_exponent",
+        FIXTURE,
         "power_operator",
         &[2, -1],
     ),
-    ("discarded_add_overflow", "add_discarded", &[i64::MAX, 1]),
+    (
+        "discarded_add_overflow",
+        FIXTURE,
+        "add_discarded",
+        &[i64::MAX, 1],
+    ),
+    (
+        "op_add_overflow",
+        OPERATORS_FIXTURE,
+        "op_add",
+        &[i64::MAX, 1],
+    ),
+    (
+        "op_add_underflow",
+        OPERATORS_FIXTURE,
+        "op_add",
+        &[i64::MIN, -1],
+    ),
+    (
+        "op_sub_overflow",
+        OPERATORS_FIXTURE,
+        "op_sub",
+        &[i64::MIN, 1],
+    ),
+    (
+        "op_sub_from_zero",
+        OPERATORS_FIXTURE,
+        "op_sub",
+        &[0, i64::MIN],
+    ),
+    (
+        "op_mul_overflow",
+        OPERATORS_FIXTURE,
+        "op_mul",
+        &[1 << 32, 1 << 31],
+    ),
+    (
+        "op_mul_min_by_minus_one",
+        OPERATORS_FIXTURE,
+        "op_mul",
+        &[i64::MIN, -1],
+    ),
+    ("op_minus_min", OPERATORS_FIXTURE, "op_minus", &[i64::MIN]),
+    ("op_div_by_zero", OPERATORS_FIXTURE, "op_div", &[1, 0]),
+    ("op_div_zero_by_zero", OPERATORS_FIXTURE, "op_div", &[0, 0]),
+    (
+        "op_div_min_by_minus_one",
+        OPERATORS_FIXTURE,
+        "op_div",
+        &[i64::MIN, -1],
+    ),
+    ("op_mod_by_zero", OPERATORS_FIXTURE, "op_mod", &[1, 0]),
+    ("op_mod_zero_by_zero", OPERATORS_FIXTURE, "op_mod", &[0, 0]),
 ];
 
 /// Cases that run near the abort boundary but must not abort, so that a child that always
 /// crashed couldn't pass `operations_abort_on_overflow`.
-const NO_ABORTS: &[(&str, &str, &[i64])] = &[
-    ("add_to_max", "int_add", &[i64::MAX - 1, 1]),
-    ("mul_to_min", "int_mul", &[1 << 32, -(1 << 31)]),
-    ("discarded_add", "add_discarded", &[i64::MAX, 0]),
-    ("div_min_by_one", "int_div", &[i64::MIN, 1]),
-    ("mod_min_by_minus_one", "int_mod", &[i64::MIN, -1]),
-    ("power_to_max_bit", "int_power", &[2, 62]),
-    ("power_to_min", "int_power", &[-2, 63]),
-    ("power_operator_to_min", "power_operator", &[-2, 63]),
+const NO_ABORTS: &[(&str, &str, &str, &[i64])] = &[
+    ("add_to_max", FIXTURE, "int_add", &[i64::MAX - 1, 1]),
+    ("mul_to_min", FIXTURE, "int_mul", &[1 << 32, -(1 << 31)]),
+    ("discarded_add", FIXTURE, "add_discarded", &[i64::MAX, 0]),
+    ("div_min_by_one", FIXTURE, "int_div", &[i64::MIN, 1]),
+    ("mod_min_by_minus_one", FIXTURE, "int_mod", &[i64::MIN, -1]),
+    ("power_to_max_bit", FIXTURE, "int_power", &[2, 62]),
+    ("power_to_min", FIXTURE, "int_power", &[-2, 63]),
+    (
+        "power_operator_to_min",
+        FIXTURE,
+        "power_operator",
+        &[-2, 63],
+    ),
+    (
+        "op_add_to_max",
+        OPERATORS_FIXTURE,
+        "op_add",
+        &[i64::MAX - 1, 1],
+    ),
+    (
+        "op_sub_to_min",
+        OPERATORS_FIXTURE,
+        "op_sub",
+        &[i64::MIN + 1, 1],
+    ),
+    (
+        "op_mul_to_min",
+        OPERATORS_FIXTURE,
+        "op_mul",
+        &[1 << 32, -(1 << 31)],
+    ),
+    (
+        "op_minus_min_plus_one",
+        OPERATORS_FIXTURE,
+        "op_minus",
+        &[i64::MIN + 1],
+    ),
+    (
+        "op_div_min_by_one",
+        OPERATORS_FIXTURE,
+        "op_div",
+        &[i64::MIN, 1],
+    ),
+    (
+        "op_mod_min_by_minus_one",
+        OPERATORS_FIXTURE,
+        "op_mod",
+        &[i64::MIN, -1],
+    ),
 ];
 
 fn run_case(case: &str) -> (std::process::ExitStatus, String) {
@@ -265,12 +468,12 @@ fn abort_case_child() {
     let Ok(case) = std::env::var(ABORT_CASE) else {
         return;
     };
-    let (_, name, args) = ABORTS
+    let (_, fixture, name, args) = ABORTS
         .iter()
         .chain(NO_ABORTS)
         .find(|(name, ..)| *name == case)
         .unwrap_or_else(|| panic!("no case named {case}"));
-    with_engine(|engine| match args {
+    with_fixture(fixture, |engine| match args {
         [a] => {
             unary(engine, name)(*a);
         }

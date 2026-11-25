@@ -52,22 +52,32 @@ ir: |
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
     store ptr %result, ptr %a, align 8
-    %status1 = call i32 @CLU_RT_array_create(ptr %buffer, i64 -1, i64 8)
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 1)
+    %minus.result = extractvalue { i64, i1 } %minus, 0
+    %minus.overflowed = extractvalue { i64, i1 } %minus, 1
+    br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
+
+  minus.overflow:                                   ; preds = %call.ok
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok:                                ; preds = %call.ok
+    %status1 = call i32 @CLU_RT_array_create(ptr %buffer, i64 %minus.result, i64 8)
     switch i32 %status1, label %call.bad_status3 [
       i32 0, label %call.ok4
       i32 1, label %call.failure2
     ]
 
-  call.failure2:                                    ; preds = %call.ok
+  call.failure2:                                    ; preds = %minus.overflow.ok
     %message5 = load ptr, ptr %buffer, align 8
     store ptr %message5, ptr %out, align 8
     ret i32 1
 
-  call.bad_status3:                                 ; preds = %call.ok
+  call.bad_status3:                                 ; preds = %minus.overflow.ok
     call void @CLU_RT_bad_status(i32 %status1)
     unreachable
 
-  call.ok4:                                         ; preds = %call.ok
+  call.ok4:                                         ; preds = %minus.overflow.ok
     %result6 = load ptr, ptr %buffer, align 8
     store ptr %result6, ptr %a, align 8
     %status7 = call i32 @CLU_RT_array_create(ptr %buffer, i64 0, i64 1)
@@ -122,22 +132,32 @@ ir: |
   call.ok22:                                        ; preds = %call.ok16
     %result24 = load ptr, ptr %buffer, align 8
     store ptr %result24, ptr %nested, align 8
-    %status25 = call i32 @CLU_RT_array_create(ptr %buffer, i64 3, i64 1)
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 1, i64 2)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %call.ok22
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %call.ok22
+    %status25 = call i32 @CLU_RT_array_create(ptr %buffer, i64 %add.result, i64 1)
     switch i32 %status25, label %call.bad_status27 [
       i32 0, label %call.ok28
       i32 1, label %call.failure26
     ]
 
-  call.failure26:                                   ; preds = %call.ok22
+  call.failure26:                                   ; preds = %add.overflow.ok
     %message29 = load ptr, ptr %buffer, align 8
     store ptr %message29, ptr %out, align 8
     ret i32 1
 
-  call.bad_status27:                                ; preds = %call.ok22
+  call.bad_status27:                                ; preds = %add.overflow.ok
     call void @CLU_RT_bad_status(i32 %status25)
     unreachable
 
-  call.ok28:                                        ; preds = %call.ok22
+  call.ok28:                                        ; preds = %add.overflow.ok
     %result30 = load ptr, ptr %buffer, align 8
     %status31 = call i32 @CLU_proc_size_of(ptr %buffer, ptr %result30)
     switch i32 %status31, label %call.bad_status33 [
@@ -163,3 +183,15 @@ ir: |
   declare i32 @CLU_RT_array_create(ptr, i64, i64)
 
   declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

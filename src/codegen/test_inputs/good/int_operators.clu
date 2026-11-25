@@ -1,0 +1,82 @@
+% Infix and prefix int arithmetic operators (section 10.7) must match the int$ operations.
+op_add = proc(a, b: int) returns (int)
+    return (a + b)
+end op_add
+
+op_sub = proc(a, b: int) returns (int)
+    return (a - b)
+end op_sub
+
+op_mul = proc(a, b: int) returns (int)
+    return (a * b)
+end op_mul
+
+op_div = proc(a, b: int) returns (int)
+    return (a / b)
+end op_div
+
+op_mod = proc(a, b: int) returns (int)
+    return (a // b)
+end op_mod
+
+op_minus = proc(a: int) returns (int)
+    return (-a)
+end op_minus
+
+neg_seven_div_two = proc() returns (int)
+    return (-7 / 2)
+end neg_seven_div_two
+
+neg_seven_mod_two = proc() returns (int)
+    return (-7 // 2)
+end neg_seven_mod_two
+
+seven_div_neg_two = proc() returns (int)
+    return (7 / -2)
+end seven_div_neg_two
+
+seven_mod_neg_two = proc() returns (int)
+    return (7 // -2)
+end seven_mod_neg_two
+
+% Operators nested in each other, in a loop condition and in a cand.
+sum_of_abs_below_op = proc(n, limit: int) returns (int)
+    total: int := 0
+    i: int := -n
+    while i <= n do
+        if i * i > 0 cand total < limit then
+            if i < 0 then
+                total := total + (-i)
+            else
+                total := total + i
+            end
+        end
+        i := i + 1
+    end
+    return (total)
+end sum_of_abs_below_op
+
+% The division in each right operand runs only when b isn't zero, so b = 0 mustn't abort.
+divides_op = proc(a, b: int) returns (int)
+    if b ~= 0 cand a // b = 0 then return (1) end
+    return (0)
+end divides_op
+
+quotient_or_zero_op = proc(a, b: int) returns (int)
+    if b = 0 cor a / b < 0 then return (0) end
+    return (a / b)
+end quotient_or_zero_op
+
+% Checked arithmetic directly in a while condition, re-entered by continue.
+sum_odd_squares_below = proc(limit: int) returns (int)
+    total: int := 0
+    i: int := 0
+    while i * i < limit do
+        i := i + 1
+        if i // 2 = 0 then
+            continue
+        end
+        total := total + i * i
+    end
+    return (total)
+end sum_odd_squares_below

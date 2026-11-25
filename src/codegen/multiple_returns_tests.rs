@@ -136,15 +136,60 @@ fn ir_stores_each_result_in_its_own_slot() {
       store i64 %b, ptr %b2, align 8
       %a3 = load i64, ptr %a1, align 8
       %b4 = load i64, ptr %b2, align 8
-      %div = sdiv i64 %a3, %b4
+      %div.is_zero = icmp eq i64 %b4, 0
+      br i1 %div.is_zero, label %div.zero_divide, label %div.zero_divide.ok
+
+    div.zero_divide:                                  ; preds = %entry
+      call void @llvm.trap()
+      unreachable
+
+    div.zero_divide.ok:                               ; preds = %entry
+      %div.is_min = icmp eq i64 %a3, -9223372036854775808
+      %div.by_minus_one = icmp eq i64 %b4, -1
+      %div.overflows = and i1 %div.is_min, %div.by_minus_one
+      br i1 %div.overflows, label %div.overflow, label %div.overflow.ok
+
+    div.overflow:                                     ; preds = %div.zero_divide.ok
+      call void @llvm.trap()
+      unreachable
+
+    div.overflow.ok:                                  ; preds = %div.zero_divide.ok
+      %div.sdiv = sdiv i64 %a3, %b4
+      %div.srem = srem i64 %a3, %b4
+      %div.needs_step = icmp slt i64 %div.srem, 0
+      %div.divisor_is_negative = icmp slt i64 %b4, 0
+      %div.step = select i1 %div.divisor_is_negative, i64 1, i64 -1
+      %div.adjusted = add i64 %div.sdiv, %div.step
+      %div = select i1 %div.needs_step, i64 %div.adjusted, i64 %div.sdiv
       %a5 = load i64, ptr %a1, align 8
       %b6 = load i64, ptr %b2, align 8
-      %rem = srem i64 %a5, %b6
+      %mod.is_zero = icmp eq i64 %b6, 0
+      br i1 %mod.is_zero, label %mod.zero_divide, label %mod.zero_divide.ok
+
+    mod.zero_divide:                                  ; preds = %div.overflow.ok
+      call void @llvm.trap()
+      unreachable
+
+    mod.zero_divide.ok:                               ; preds = %div.overflow.ok
+      %mod.by_minus_one = icmp eq i64 %b6, -1
+      %mod.divisor = select i1 %mod.by_minus_one, i64 1, i64 %b6
+      %mod.srem = srem i64 %a5, %mod.divisor
+      %mod.plus = add i64 %mod.srem, %mod.divisor
+      %mod.minus = sub i64 %mod.srem, %mod.divisor
+      %mod.divisor_is_negative = icmp slt i64 %mod.divisor, 0
+      %mod.adjusted = select i1 %mod.divisor_is_negative, i64 %mod.minus, i64 %mod.plus
+      %mod.srem_is_negative = icmp slt i64 %mod.srem, 0
+      %mod = select i1 %mod.srem_is_negative, i64 %mod.adjusted, i64 %mod.srem
       store i64 %div, ptr %out, align 8
       %slot = getelementptr inbounds i64, ptr %out, i64 1
-      store i64 %rem, ptr %slot, align 8
+      store i64 %mod, ptr %slot, align 8
       ret i32 0
     }
+
+    ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+    declare void @llvm.trap() #0
+
+    attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }
     "###);
 }
 
