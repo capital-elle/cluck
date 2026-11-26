@@ -1,0 +1,3 @@
+start_up = proc()
+  a, b: int := f(), g()
+end start_up

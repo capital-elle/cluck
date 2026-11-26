@@ -1,0 +1,170 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/multi_decl_init.clu
+---
+src: |
+  start_up = proc()
+    a, b: int := f()
+    x: int, ok: bool := lookup(k)
+    first, last: string, balance: int := acct$query(acct_110)
+    i: int, j, k: char, s: array[int] := g(1, h(2))
+    a, b: int
+    c: int := f()
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          DeclInitInvocation {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Int,
+                                  },
+                              ],
+                              target: Identifier(
+                                  "f",
+                              ),
+                              args: [],
+                          },
+                          DeclInitInvocation {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Int,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "ok",
+                                      ],
+                                      typ: Bool,
+                                  },
+                              ],
+                              target: Identifier(
+                                  "lookup",
+                              ),
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "k",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          DeclInitInvocation {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "first",
+                                          "last",
+                                      ],
+                                      typ: String,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "balance",
+                                      ],
+                                      typ: Int,
+                                  },
+                              ],
+                              target: TypeOperation {
+                                  typ: Named(
+                                      "acct",
+                                  ),
+                                  name: "query",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "acct_110",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          DeclInitInvocation {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "i",
+                                      ],
+                                      typ: Int,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "j",
+                                          "k",
+                                      ],
+                                      typ: Char,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "s",
+                                      ],
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                  },
+                              ],
+                              target: Identifier(
+                                  "g",
+                              ),
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                                  Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "h",
+                                          ),
+                                          args: [
+                                              Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          },
+                          Decl {
+                              vars: [
+                                  "a",
+                                  "b",
+                              ],
+                              typ: Int,
+                          },
+                          InitializeVariable {
+                              name: "c",
+                              typ: Int,
+                              exp: Primary(
+                                  Invocation {
+                                      target: Identifier(
+                                          "f",
+                                      ),
+                                      args: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

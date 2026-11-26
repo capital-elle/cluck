@@ -424,6 +424,9 @@ impl<'lib> Analyzer<'lib> {
                     args,
                 })
             }
+            ast::Statement::DeclInitInvocation { .. } => Err(SemanticError::Unsupported(
+                "declaring several variables from one invocation".to_owned(),
+            )),
             ast::Statement::Invocation {
                 target:
                     ast::Primary::TypeOperation {

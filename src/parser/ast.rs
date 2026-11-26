@@ -142,6 +142,13 @@ pub enum Statement {
         target: Primary,
         args: Vec<SpannedExpression>,
     },
+    /// `decl, ... := invocation`: declares variables and initializes them from the results of an
+    /// invocation.
+    DeclInitInvocation {
+        decls: Vec<Decl>,
+        target: Primary,
+        args: Vec<SpannedExpression>,
+    },
     Invocation {
         target: Primary,
         args: Vec<SpannedExpression>,

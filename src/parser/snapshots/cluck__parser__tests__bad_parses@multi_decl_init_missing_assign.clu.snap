@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/multi_decl_init_missing_assign.clu
+---
+src: |
+  start_up = proc()
+    a: int, b: bool
+  end start_up
+err: 'UnexpectedToken { got: End, want: Assign }'
