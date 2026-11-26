@@ -18,6 +18,7 @@ src: |
   end bare_then_call
 res: |-
   Module {
+      equates: [],
       components: [
           Procedure(
               Procedure {

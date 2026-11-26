@@ -196,6 +196,7 @@ mod tests {
             .unwrap();
         let before = library.stable_string();
         let module = Module {
+            equates: Vec::new(),
             components: vec![
                 procedure("new", Vec::new()),
                 procedure("existing", Vec::new()),
@@ -214,6 +215,7 @@ mod tests {
         let mut library = Library::new();
         let before = library.stable_string();
         let module = Module {
+            equates: Vec::new(),
             components: vec![
                 procedure("duplicate", Vec::new()),
                 procedure("duplicate", Vec::new()),
@@ -235,6 +237,7 @@ mod tests {
     fn multi_name_declaration_expands_to_one_argument_per_name() {
         let mut library = Library::new();
         let module = Module {
+            equates: Vec::new(),
             components: vec![procedure(
                 "proc",
                 vec![Decl {

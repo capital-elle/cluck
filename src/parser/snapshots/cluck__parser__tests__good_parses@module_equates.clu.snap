@@ -1,0 +1,120 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/module_equates.clu
+---
+src: |
+  max_size = (base + 1)
+  base = 99;
+  at_limit = max_size = 100
+
+  start_up = proc() returns (int)
+    local_limit = max_size;
+    return(local_limit)
+  end start_up
+
+  check_limit = proc() returns (bool)
+    return(at_limit)
+  end check_limit
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "max_size",
+              value: BinaryExp {
+                  op: Add,
+                  left: Primary(
+                      Identifier(
+                          "base",
+                      ),
+                  ),
+                  right: Primary(
+                      IntLiteral(
+                          1,
+                      ),
+                  ),
+              },
+          },
+          Equate {
+              name: "base",
+              value: Primary(
+                  IntLiteral(
+                      99,
+                  ),
+              ),
+          },
+          Equate {
+              name: "at_limit",
+              value: BinaryExp {
+                  op: Equals,
+                  left: Primary(
+                      Identifier(
+                          "max_size",
+                      ),
+                  ),
+                  right: Primary(
+                      IntLiteral(
+                          100,
+                      ),
+                  ),
+              },
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      equates: [
+                          Equate {
+                              name: "local_limit",
+                              value: Primary(
+                                  Identifier(
+                                      "max_size",
+                                  ),
+                              ),
+                          },
+                      ],
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "local_limit",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "check_limit",
+                  arg_list: [],
+                  returns: [
+                      Bool,
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "at_limit",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

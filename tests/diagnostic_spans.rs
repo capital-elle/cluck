@@ -391,3 +391,82 @@ fn parenthesized_equate_span_includes_closing_paren() {
     let span = proc.body.equates[0].span.expect("equate span");
     assert_eq!(span.to_string(), "line 2, columns 3-15");
 }
+
+#[test]
+fn module_equate_parse_errors_point_at_the_offending_token_or_eof() {
+    for (name, expected) in [
+        (
+            "module_equate_without_procedure",
+            "unexpected end of file at line 1, columns 15-15",
+        ),
+        (
+            "module_equate_without_procedure_after_semi",
+            "unexpected end of file at line 1, columns 16-16",
+        ),
+        (
+            "module_equate_truncated",
+            "unexpected end of file at line 1, columns 11-11",
+        ),
+        (
+            "module_equate_after_procedure",
+            "unexpected token 100, expected proc at line 2, columns 12-15",
+        ),
+        (
+            "module_equate_missing_value",
+            "unexpected token ;, expected expression at line 1, columns 12-13",
+        ),
+        (
+            "module_type_equate",
+            "unexpected token int, expected expression at line 1, columns 5-8",
+        ),
+    ] {
+        let path = fixture(&format!("src/parser/test_inputs/bad_inputs/{name}.clu"));
+        let error = front_end::process_file(&path, &default_cli())
+            .expect_err("fixture should fail parsing");
+        assert_eq!(
+            error.to_string(),
+            format!("parse error: {expected}"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn unsupported_module_equate_error_includes_closing_paren() {
+    let error = semantic_error("src/semantic/test_inputs/bad/module_equate_unsupported.clu");
+
+    insta::assert_snapshot!(error, @"unsupported: module-level equates at line 1, columns 1-13");
+}
+
+#[test]
+fn leading_iter_and_cluster_headers_still_expect_proc() {
+    for (source, expected) in [
+        (
+            "count = iter(n: int) yields (int) end count",
+            "unexpected token iter, expected proc at line 1, columns 9-13",
+        ),
+        (
+            "bag = cluster is create end bag",
+            "unexpected token cluster, expected proc at line 1, columns 7-14",
+        ),
+        (
+            "limit = 1 + 2",
+            "unexpected end of file at line 1, columns 14-14",
+        ),
+        (
+            "limit = -",
+            "unexpected end of file at line 1, columns 10-10",
+        ),
+    ] {
+        let tokens = cluck::lex::token::lex_src(source)
+            .spanned()
+            .map(|(token, range)| cluck::lex::SpannedToken {
+                token: token.expect("source should lex"),
+                span: cluck::lex::SourceSpan::from_byte_range(source, range),
+            })
+            .collect();
+        let error = parse_module(&mut cluck::lex::TokenStream::from_spanned(tokens))
+            .expect_err("source should fail parsing");
+        assert_eq!(error.to_string(), expected, "{source}");
+    }
+}

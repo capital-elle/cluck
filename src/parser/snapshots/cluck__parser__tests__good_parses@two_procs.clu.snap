@@ -19,6 +19,7 @@ src: |
   end start_up
 res: |-
   Module {
+      equates: [],
       components: [
           Procedure(
               Procedure {

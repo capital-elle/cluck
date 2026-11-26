@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/module_equate_after_procedure.clu
+---
+src: |
+  foo = proc() end foo
+  max_size = 100
+err: 'UnexpectedToken { got: IntegerLiteral(100), want: Proc }'

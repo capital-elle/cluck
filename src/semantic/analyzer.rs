@@ -176,6 +176,11 @@ impl<'lib> Analyzer<'lib> {
 
     /// Process a module's components, collecting prototypes for external procedures.
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
+        if let Some(equate) = ast.equates.first() {
+            return Err(
+                SemanticError::Unsupported("module-level equates".to_owned()).at(equate.span),
+            );
+        }
         let mut tli_list = vec![];
         for item in &ast.components {
             let processed_item = self
