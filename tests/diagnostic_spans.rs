@@ -290,3 +290,72 @@ fn multi_assign_call_in_list_points_at_the_call() {
 
     insta::assert_snapshot!(error, @"'divmod' returns 2 values, but a call used as an expression must return exactly one at line 7, columns 13-25");
 }
+
+#[test]
+fn misplaced_equate_errors_point_at_the_equate() {
+    for (relative, expected) in [
+        (
+            "src/parser/test_inputs/bad_inputs/equate_after_statement.clu",
+            "parse error: parse failed: equates must appear at the start of a body at line 3, columns 3-8",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/equate_after_statement_in_block.clu",
+            "parse error: parse failed: equates must appear at the start of a body at line 4, columns 5-10",
+        ),
+    ] {
+        let error = front_end::process_file(&fixture(relative), &default_cli())
+            .expect_err("fixture should fail parsing");
+        assert_eq!(error.to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
+fn equate_without_a_value_points_at_the_token_after_equals() {
+    for (relative, expected) in [
+        (
+            "src/parser/test_inputs/bad_inputs/equate_missing_value.clu",
+            "parse error: unexpected token ;, expected expression at line 2, columns 11-12",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/type_equate.clu",
+            "parse error: unexpected token int, expected expression at line 2, columns 7-10",
+        ),
+    ] {
+        let error = front_end::process_file(&fixture(relative), &default_cli())
+            .expect_err("fixture should fail parsing");
+        assert_eq!(error.to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
+fn unsupported_equate_errors_cover_the_whole_equate() {
+    for (relative, expected) in [
+        (
+            "src/semantic/test_inputs/bad/equate_unsupported.clu",
+            "unsupported: equates at line 2, columns 3-13",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_in_block_unsupported.clu",
+            "unsupported: equates at line 3, columns 5-15",
+        ),
+    ] {
+        assert_eq!(semantic_error(relative).to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
+fn parenthesized_equate_span_includes_closing_paren() {
+    let source = "start_up = proc()\n  limit = (10);\nend start_up\n";
+    let tokens = cluck::lex::token::lex_src(source)
+        .spanned()
+        .map(|(token, range)| cluck::lex::SpannedToken {
+            token: token.expect("source should lex"),
+            span: cluck::lex::SourceSpan::from_byte_range(source, range),
+        })
+        .collect();
+    let ast = parse_module(&mut cluck::lex::TokenStream::from_spanned(tokens))
+        .expect("source should parse");
+    let cluck::parser::ast::TopLevelItem::Procedure(proc) = &ast.components[0].node;
+    let span = proc.body.equates[0].span.expect("equate span");
+    assert_eq!(span.to_string(), "line 2, columns 3-15");
+}

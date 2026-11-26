@@ -18,6 +18,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           Return(
                               [

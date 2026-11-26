@@ -121,7 +121,13 @@ fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
             return Ok(exp);
         }
         Token::Identifier(name) => ast::Expression::Primary(ast::Primary::Identifier(name)),
-        _ => return Err(ParseError::UnhandledCase),
+        got => {
+            return Err(ParseError::UnexpectedSyntax {
+                got,
+                want: SyntaxExpectation::Expression,
+            }
+            .at(span))
+        }
     };
 
     let ast::Expression::Primary(primary) = expression else {

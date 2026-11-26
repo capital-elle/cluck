@@ -34,6 +34,7 @@ impl<T: PartialEq> PartialEq for Spanned<T> {
 
 impl<T: Eq> Eq for Spanned<T> {}
 
+pub type SpannedEquate = Spanned<Equate>;
 pub type SpannedExpression = Spanned<Expression>;
 pub type SpannedStatement = Spanned<Statement>;
 pub type SpannedTopLevelItem = Spanned<TopLevelItem>;
@@ -78,10 +79,11 @@ impl Decl {
     }
 }
 
-/// The routine body is the body of a procedure or iterator.  For now, we only implement
-/// statements, and do not yet include equates or own variables.
+/// The routine body is the body of a procedure or iterator: its equates followed by its
+/// statements.  Own variables are not yet parsed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutineBody {
+    pub equates: Vec<SpannedEquate>,
     pub statements: Vec<SpannedStatement>,
 }
 
@@ -264,8 +266,16 @@ impl BinaryOp {
     }
 }
 
+/// An equate binds a name to a constant expression, such as `limit = 10`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Equate {
+    pub name: String,
+    pub value: SpannedExpression,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {
+    pub equates: Vec<SpannedEquate>,
     pub statements: Vec<SpannedStatement>,
 }
 

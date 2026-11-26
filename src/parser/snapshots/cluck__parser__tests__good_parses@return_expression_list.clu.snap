@@ -42,6 +42,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           Return(
                               [
@@ -94,6 +95,7 @@ res: |-
                       String,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           If {
                               condition: BinaryExp {
@@ -110,6 +112,7 @@ res: |-
                                   ),
                               },
                               then: Body {
+                                  equates: [],
                                   statements: [
                                       Return(
                                           [
@@ -177,6 +180,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           Return(
                               [
@@ -230,6 +234,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           Return(
                               [],

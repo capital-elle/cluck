@@ -40,6 +40,7 @@ res: |-
                       ),
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "s",

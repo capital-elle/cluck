@@ -21,6 +21,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "x",

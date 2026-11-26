@@ -2,6 +2,7 @@
 
 pub mod ast;
 mod body;
+mod equate;
 mod expression;
 mod module;
 mod routine;

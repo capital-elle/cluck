@@ -35,6 +35,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "a",
@@ -67,6 +68,7 @@ res: |-
                                   ),
                               ),
                               then: Body {
+                                  equates: [],
                                   statements: [
                                       Invocation {
                                           target: TypeOperation {
@@ -88,6 +90,7 @@ res: |-
                               },
                               else_: Some(
                                   Body {
+                                      equates: [],
                                       statements: [
                                           If {
                                               condition: Primary(
@@ -96,6 +99,7 @@ res: |-
                                                   ),
                                               ),
                                               then: Body {
+                                                  equates: [],
                                                   statements: [
                                                       Invocation {
                                                           target: TypeOperation {
@@ -122,6 +126,7 @@ res: |-
                                               },
                                               else_: Some(
                                                   Body {
+                                                      equates: [],
                                                       statements: [
                                                           While {
                                                               condition: Primary(
@@ -130,9 +135,11 @@ res: |-
                                                                   ),
                                                               ),
                                                               body: Body {
+                                                                  equates: [],
                                                                   statements: [
                                                                       Block(
                                                                           Body {
+                                                                              equates: [],
                                                                               statements: [
                                                                                   Invocation {
                                                                                       target: TypeOperation {

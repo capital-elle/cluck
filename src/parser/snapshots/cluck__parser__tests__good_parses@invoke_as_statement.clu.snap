@@ -23,6 +23,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           Return(
                               [
@@ -45,6 +46,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           Invocation {
                               target: Identifier(

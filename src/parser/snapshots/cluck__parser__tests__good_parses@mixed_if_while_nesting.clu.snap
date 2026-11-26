@@ -34,6 +34,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "i",
@@ -59,6 +60,7 @@ res: |-
                                   ),
                               },
                               body: Body {
+                                  equates: [],
                                   statements: [
                                       If {
                                           condition: BinaryExp {
@@ -75,6 +77,7 @@ res: |-
                                               ),
                                           },
                                           then: Body {
+                                              equates: [],
                                               statements: [
                                                   Assign {
                                                       name: "i",
@@ -96,6 +99,7 @@ res: |-
                                           },
                                           else_: Some(
                                               Body {
+                                                  equates: [],
                                                   statements: [
                                                       Assign {
                                                           name: "i",
@@ -159,6 +163,7 @@ res: |-
                                   ),
                               },
                               then: Body {
+                                  equates: [],
                                   statements: [
                                       While {
                                           condition: BinaryExp {
@@ -175,6 +180,7 @@ res: |-
                                               ),
                                           },
                                           body: Body {
+                                              equates: [],
                                               statements: [
                                                   Assign {
                                                       name: "i",
@@ -215,6 +221,7 @@ res: |-
                               },
                               else_: Some(
                                   Body {
+                                      equates: [],
                                       statements: [
                                           Assign {
                                               name: "i",

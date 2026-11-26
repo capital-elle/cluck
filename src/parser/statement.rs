@@ -135,6 +135,7 @@ fn build_if_statement(
             else_: else_stmt,
         };
         else_stmt = Some(ast::Body {
+            equates: vec![],
             statements: vec![ast::Spanned::new(if_stmt, span)],
         });
     }
@@ -267,6 +268,9 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
                 args,
             })
         }
+        Token::Equals => Err(ParseError::ParseFailed(
+            "equates must appear at the start of a body".to_owned(),
+        )),
         _ => Err(ParseError::ParseFailed(
             "Failed to parse statement with identifier".to_owned(),
         )),

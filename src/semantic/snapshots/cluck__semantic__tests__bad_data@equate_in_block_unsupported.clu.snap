@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 61
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_in_block_unsupported.clu
+---
+src: |
+  start_up = proc()
+    begin
+      limit = 10
+    end
+  end start_up
+err: |-
+  Unsupported(
+      "equates",
+  )

@@ -232,6 +232,9 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         ast: &ast::RoutineBody,
     ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
+        if let Some(equate) = ast.equates.first() {
+            return Err(SemanticError::Unsupported("equates".to_owned()).at(equate.span));
+        }
         self.with_scope(|analyzer| {
             let mut statements = vec![];
             for s in &ast.statements {
@@ -445,6 +448,9 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn process_body(&mut self, ast: &ast::Body) -> Result<super::sem_tree::Body, SemanticError> {
+        if let Some(equate) = ast.equates.first() {
+            return Err(SemanticError::Unsupported("equates".to_owned()).at(equate.span));
+        }
         let mut statements = vec![];
         for s in &ast.statements {
             statements.push(
