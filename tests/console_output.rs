@@ -326,3 +326,62 @@ fn module_equates_with_the_same_name_are_private_to_each_file() {
     assert_eq!(stdout, "main: 43\nhelper\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn type_equates_name_their_types_at_every_scope() {
+    let (stdout, code) = build_and_run(
+        "out_type = stream
+         count = int
+
+         show = proc (out: out_type, n: count)
+             text = string
+             s: text := int$unparse(n)
+             out_type$putl(out, s)
+         end show
+
+         start_up = proc () returns (count)
+             total = count$parse(\"7\")
+             out: out_type := out_type$primary_output()
+             begin
+                 ai = array[count]
+                 xs: ai := ai$[total, 8]
+                 show(out, total)
+             end
+             return (total)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "7\n");
+    assert_eq!(code, Some(7));
+}
+
+#[test]
+fn signature_types_resolve_in_the_file_that_defines_them() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        "text = int
+
+         start_up = proc () returns (text)
+             n: text := 42
+             stream$putl(stream$primary_output(), greet(\"hello\"))
+             return (n)
+         end start_up\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("helper.clu"),
+        "text = string
+
+         greet = proc (name: text) returns (text)
+             return (name)
+         end greet\n",
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu", "helper.clu"], &[]))
+        .output()
+        .expect("compiled program should execute");
+    let (stdout, code) = stdout_and_exit_code(output);
+    assert_eq!(stdout, "hello\n");
+    assert_eq!(code, Some(42));
+}

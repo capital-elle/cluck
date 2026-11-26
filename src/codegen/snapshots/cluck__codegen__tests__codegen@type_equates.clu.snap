@@ -1,0 +1,128 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/type_equates.clu
+---
+src: |
+  % A type equate lowers exactly as the type it names: `ai` is array[int] and `aai` is
+  % array[array[int]], so these routines match ones written with the types spelled out.
+  aai = array[ai]
+  ai = array[int]
+
+  wrap = proc (xs: ai) returns (aai)
+      return (aai$[xs])
+  end wrap
+
+  start_up = proc () returns (int)
+      count = int
+      n: count := 3
+      xs: ai := ai$create(n)
+      nested: aai := wrap(xs)
+      return (n)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_wrap(ptr %out, ptr %xs) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %xs1 = alloca ptr, align 8
+    store ptr %xs, ptr %xs1, align 8
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %xs2 = load ptr, ptr %xs1, align 8
+    %word = ptrtoint ptr %xs2 to i64
+    %status3 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 %word)
+    switch i32 %status3, label %call.bad_status5 [
+      i32 0, label %call.ok6
+      i32 1, label %call.failure4
+    ]
+
+  call.failure4:                                    ; preds = %call.ok
+    %message7 = load ptr, ptr %buffer, align 8
+    store ptr %message7, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status5:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status3)
+    unreachable
+
+  call.ok6:                                         ; preds = %call.ok
+    %result8 = load ptr, ptr %buffer, align 8
+    store ptr %result8, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_start_up(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n = alloca i64, align 8
+    store i64 3, ptr %n, align 8
+    %xs = alloca ptr, align 8
+    %n1 = load i64, ptr %n, align 8
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 %n1, i64 8)
+    %nested = alloca ptr, align 8
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %xs, align 8
+    %xs2 = load ptr, ptr %xs, align 8
+    %status3 = call i32 @CLU_proc_wrap(ptr %buffer, ptr %xs2)
+    switch i32 %status3, label %call.bad_status5 [
+      i32 0, label %call.ok6
+      i32 1, label %call.failure4
+    ]
+
+  call.failure4:                                    ; preds = %call.ok
+    %message7 = load ptr, ptr %buffer, align 8
+    store ptr %message7, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status5:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status3)
+    unreachable
+
+  call.ok6:                                         ; preds = %call.ok
+    %result8 = load ptr, ptr %buffer, align 8
+    store ptr %result8, ptr %nested, align 8
+    %n9 = load i64, ptr %n, align 8
+    store i64 %n9, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_array_create(ptr, i64, i64)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
