@@ -1,0 +1,236 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/module_equates.clu
+---
+src: |
+  limit = base + 1
+  base = 10
+  enabled = true
+  label = "shared"
+
+  build = proc() returns (array[int])
+      high = LIMIT + 1
+      if enabled then
+          low = base - 1
+          return (array[int]$[low: limit, high])
+      end
+      return (array[int]$[])
+  end build
+
+  describe = proc() returns (string, int)
+      return (LABEL, limit + base)
+  end describe
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "build",
+                  arg_list: [],
+                  returns: [
+                      Array(
+                          Int,
+                      ),
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BoolLiteral(
+                                          true,
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      ChainedCall {
+                                                          op: ResolvedOp(
+                                                              array$constructor_addh,
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          first: TypedExpression {
+                                                              typ: Array(
+                                                                  Int,
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          array$create,
+                                                                          Array(
+                                                                              Int,
+                                                                          ),
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      9,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                          rest: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          11,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          12,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  array$create,
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "describe",
+                  arg_list: [],
+                  returns: [
+                      String,
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          StringLiteral(
+                                              "shared",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Add,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      11,
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      10,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "build",
+          Proc {
+              name: "build",
+              args: [],
+              returns: [
+                  Array(
+                      Int,
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "describe",
+          Proc {
+              name: "describe",
+              args: [],
+              returns: [
+                  String,
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "build",
+          "test_module",
+      ),
+      (
+          "describe",
+          "test_module",
+      ),
+  ]

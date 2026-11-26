@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_shadowed_by_local.clu
+---
+src: |
+  limit = 10
+  start_up = proc()
+      limit: int
+  end start_up
+err: |-
+  DuplicateSymbol(
+      "limit",
+  )

@@ -1,0 +1,17 @@
+limit = base + 1
+base = 10
+enabled = true
+label = "shared"
+
+build = proc() returns (array[int])
+    high = LIMIT + 1
+    if enabled then
+        low = base - 1
+        return (array[int]$[low: limit, high])
+    end
+    return (array[int]$[])
+end build
+
+describe = proc() returns (string, int)
+    return (LABEL, limit + base)
+end describe

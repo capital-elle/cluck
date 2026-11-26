@@ -432,10 +432,32 @@ fn module_equate_parse_errors_point_at_the_offending_token_or_eof() {
 }
 
 #[test]
-fn unsupported_module_equate_error_includes_closing_paren() {
-    let error = semantic_error("src/semantic/test_inputs/bad/module_equate_unsupported.clu");
-
-    insta::assert_snapshot!(error, @"unsupported: module-level equates at line 1, columns 1-13");
+fn module_equate_semantic_errors_point_at_the_offending_source() {
+    for (name, expected) in [
+        (
+            "module_equate_duplicate",
+            "duplicate symbol 'limit' at line 2, columns 1-13",
+        ),
+        (
+            "module_equate_shadowed_by_param",
+            "duplicate symbol 'limit' at line 2, columns 1-9",
+        ),
+        (
+            "module_equate_shadows_proc_name",
+            "duplicate symbol 'helper' at line 2, columns 1-7",
+        ),
+        (
+            "module_equate_cycle",
+            "equate 'a' depends on itself at line 2, columns 5-6",
+        ),
+        (
+            "module_equate_divide_by_zero",
+            "constant evaluation failed: int$div signals zero_divide at line 1, columns 9-14",
+        ),
+    ] {
+        let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
 }
 
 #[test]

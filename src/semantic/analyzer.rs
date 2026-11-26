@@ -22,7 +22,7 @@ pub(super) enum Binding {
     Variable(TypeSpec),
     /// A name bound by an equate, which every use is replaced with.
     Constant { typ: TypeSpec, value: ConstValue },
-    /// The enclosing module's own abstraction name (CLU §13). Bound so nested scopes cannot
+    /// The current routine's own name (CLU §13). Bound so nested scopes cannot
     /// redeclare it, while remaining distinct from typed variables until routines can be used as
     /// values.
     Procedure,
@@ -158,11 +158,15 @@ impl<'lib> Analyzer<'lib> {
         }
         for (name, value) in const_eval::evaluate_equates(self, equates)? {
             self.proc_local_names.insert(name.clone());
-            let typ = value.typ();
-            self.cur_scope()
-                .insert(name, Binding::Constant { typ, value });
+            self.bind_constant(name, value);
         }
         Ok(())
+    }
+
+    fn bind_constant(&mut self, name: String, value: ConstValue) {
+        let typ = value.typ();
+        self.cur_scope()
+            .insert(name, Binding::Constant { typ, value });
     }
 
     /// Analyze a parsed module, performing type checking and producing a semantic tree.
@@ -176,33 +180,40 @@ impl<'lib> Analyzer<'lib> {
 
     /// Process a module's components, collecting prototypes for external procedures.
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
-        if let Some(equate) = ast.equates.first() {
-            return Err(
-                SemanticError::Unsupported("module-level equates".to_owned()).at(equate.span),
-            );
-        }
-        let mut tli_list = vec![];
-        for item in &ast.components {
-            let processed_item = self
-                .process_top_level(&item.node)
-                .map_err(|error| error.at(item.span))?;
-            tli_list.push(processed_item);
-        }
-        let protos = self.process_prototypes()?;
-        let extern_protos: Vec<_> = protos
-            .iter()
-            .filter(|p| {
-                // A prototype with no recorded definition module (e.g. a native/FFI proc) is
-                // treated as external, since it isn't defined in this module either way.
-                self.lib
-                    .get_definition_module(&p.name)
-                    .is_none_or(|m| m != self.module_name)
+        self.with_scope(|analyzer| {
+            for (name, value) in const_eval::evaluate_equates(analyzer, &ast.equates)? {
+                analyzer.bind_constant(name, value);
+            }
+            for item in &ast.components {
+                let ast::TopLevelItem::Procedure(p) = &item.node;
+                if analyzer.cur_scope().contains_key(&p.name) {
+                    return Err(SemanticError::DuplicateSymbol(p.name.clone()).at(item.span));
+                }
+            }
+            let mut tli_list = vec![];
+            for item in &ast.components {
+                let processed_item = analyzer
+                    .process_top_level(&item.node)
+                    .map_err(|error| error.at(item.span))?;
+                tli_list.push(processed_item);
+            }
+            let protos = analyzer.process_prototypes()?;
+            let extern_protos: Vec<_> = protos
+                .iter()
+                .filter(|p| {
+                    // A prototype with no recorded definition module (e.g. a native/FFI proc) is
+                    // treated as external, since it isn't defined in this module either way.
+                    analyzer
+                        .lib
+                        .get_definition_module(&p.name)
+                        .is_none_or(|m| m != analyzer.module_name)
+                })
+                .cloned()
+                .collect();
+            Ok(Module {
+                components: tli_list,
+                external_prototypes: extern_protos,
             })
-            .cloned()
-            .collect();
-        Ok(Module {
-            components: tli_list,
-            external_prototypes: extern_protos,
         })
     }
 
@@ -1058,6 +1069,111 @@ mod tests {
                 .map(|proto| proto.name.as_str())
                 .collect();
             assert_eq!(names, ["helper"]);
+        }
+    }
+
+    #[test]
+    fn module_scope_is_restored_after_success_and_failure() {
+        let helper = parse_str("helper = proc() end helper");
+        let valid = parse_str(
+            "limit = 10
+             start_up = proc() local: int := limit helper() end start_up
+             collision = proc() end collision",
+        );
+        let invalid_evaluation =
+            parse_str("limit = 10 broken = 1 / 0 start_up = proc() end start_up");
+        let invalid_collision = parse_str(
+            "limit = 10 collision = 20
+             start_up = proc() local: int := limit helper() collision() end start_up
+             collision = proc() end collision",
+        );
+        let without_equates = parse_str("start_up = proc() local: int := limit end start_up");
+        let mut lib = Library::new();
+        lib.process_module("external", &helper).unwrap();
+        lib.process_module("test", &valid).unwrap();
+        let mut analyzer = Analyzer::new("test", &lib);
+        analyzer.add_to_current_scope("existing".to_owned(), TypeSpec::Bool);
+        let outer_scopes = analyzer.scope_list.clone();
+
+        for (module, expected) in [
+            (
+                &invalid_evaluation,
+                Err(SemanticError::ConstantEvaluation(
+                    "int$div signals zero_divide".to_owned(),
+                )),
+            ),
+            (
+                &invalid_collision,
+                Err(SemanticError::DuplicateSymbol("collision".to_owned())),
+            ),
+            (&valid, Ok(())),
+            (
+                &without_equates,
+                Err(SemanticError::UndefinedSymbol("limit".to_owned())),
+            ),
+            (&valid, Ok(())),
+        ] {
+            assert_eq!(analyzer.analyze(module).map(|_| ()), expected);
+            assert_eq!(analyzer.scope_list, outer_scopes);
+            assert!(analyzer.proc_local_names.is_empty());
+            assert!(analyzer.proc_external_refs.is_empty());
+            assert!(analyzer.cur_module.is_none());
+            assert!(analyzer.invocations.is_empty());
+        }
+    }
+
+    #[test]
+    fn module_equates_are_private_and_can_reuse_external_procedure_names() {
+        let first = parse_str(
+            "private_value = 7
+             helper = proc() returns (int) return (private_value) end helper",
+        );
+        let second =
+            parse_str("helper = 3 start_up = proc() returns (int) return (helper) end start_up");
+        let reads_private =
+            parse_str("start_up = proc() returns (int) return (private_value) end start_up");
+        let calls_constant =
+            parse_str("helper = 3 start_up = proc() returns (int) return (helper()) end start_up");
+        let mut lib = Library::new();
+        lib.process_module("first", &first).unwrap();
+        lib.process_module("second", &second).unwrap();
+
+        Analyzer::new("first", &lib).analyze(&first).unwrap();
+        let mut analyzer = Analyzer::new("second", &lib);
+        let analyzed = analyzer.analyze(&second).unwrap();
+        assert!(analyzed.external_prototypes.is_empty());
+        assert_eq!(
+            analyzer.analyze(&reads_private).unwrap_err(),
+            SemanticError::UndefinedSymbol("private_value".to_owned())
+        );
+        assert_eq!(
+            analyzer.analyze(&calls_constant).unwrap_err(),
+            SemanticError::NotCallable("helper".to_owned())
+        );
+    }
+
+    #[test]
+    fn module_equates_cannot_be_redeclared_or_assigned_via_other_statement_forms() {
+        let pair = parse_str("pair = proc() returns (int, int) return (1, 2) end pair");
+        let start_up = parse_str("start_up = proc() end start_up");
+        let mut lib = Library::new();
+        lib.process_module("external", &pair).unwrap();
+        lib.process_module("test", &start_up).unwrap();
+        let mut analyzer = Analyzer::new("test", &lib);
+
+        let duplicate = SemanticError::DuplicateSymbol("limit".to_owned());
+        let assign = SemanticError::AssignToConstant("limit".to_owned());
+        for (statement, expected) in [
+            ("limit: int := 11", &duplicate),
+            ("fresh, limit: int := pair()", &duplicate),
+            ("begin limit = 11 end", &duplicate),
+            ("other, limit := 1, 2", &assign),
+            ("other, limit := pair()", &assign),
+        ] {
+            let module = parse_str(&format!(
+                "limit = 10 start_up = proc() other: int {statement} end start_up"
+            ));
+            assert_eq!(&analyzer.analyze(&module).unwrap_err(), expected);
         }
     }
 

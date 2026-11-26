@@ -1,0 +1,2 @@
+helper = 10
+HELPER = proc() end HELPER
