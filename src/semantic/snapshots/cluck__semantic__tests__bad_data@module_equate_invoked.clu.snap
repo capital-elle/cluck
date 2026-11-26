@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_invoked.clu
+---
+src: |
+  helper = 10
+  start_up = proc()
+      helper()
+  end start_up
+err: |-
+  NotCallable(
+      "helper",
+  )

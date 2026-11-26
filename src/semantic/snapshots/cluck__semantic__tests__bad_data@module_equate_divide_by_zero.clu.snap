@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_divide_by_zero.clu
+---
+src: |
+  limit = 1 / 0
+  start_up = proc() end start_up
+err: |-
+  ConstantEvaluation(
+      "int$div signals zero_divide",
+  )

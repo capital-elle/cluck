@@ -43,6 +43,7 @@ pub type SpannedTopLevelItem = Spanned<TopLevelItem>;
 /// definitions that can be found in a CLU program, along with equates.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Module {
+    pub equates: Vec<SpannedEquate>,
     pub components: Vec<SpannedTopLevelItem>,
 }
 

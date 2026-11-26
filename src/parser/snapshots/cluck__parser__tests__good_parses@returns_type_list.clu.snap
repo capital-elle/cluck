@@ -17,6 +17,7 @@ src: |
   end one
 res: |-
   Module {
+      equates: [],
       components: [
           Procedure(
               Procedure {

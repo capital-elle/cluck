@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_shadows_proc_name.clu
+---
+src: |
+  helper = 10
+  HELPER = proc() end HELPER
+err: |-
+  DuplicateSymbol(
+      "helper",
+  )

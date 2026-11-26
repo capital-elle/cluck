@@ -1,0 +1,2 @@
+foo = proc() end foo
+max_size = 100

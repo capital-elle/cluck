@@ -6,13 +6,16 @@ use crate::parser::ast::Module;
 use crate::parser::typespec::parse_typespec;
 use crate::parser::{ast, parse_parenthesized_list, ParseError, SyntaxExpectation};
 
-use super::routine::parse_routine_body;
+use super::{equate::parse_module_equate_list, routine::parse_routine_body};
 
 /// This is the normal way and the normal entry point for compiling a CLU program
 /// It takes in a token stream and returns either the AST entry for the module that is
 /// being compiled or a parser error that blocks the compiler from continuing.
 pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
-    // TODO -- Handle equates at the start of the module.  Not yet supported.
+    let equates = parse_module_equate_list(ts)?;
+    if !equates.is_empty() && ts.is_empty() {
+        return Err(ParseError::UnexpectedEOF.at(ts.current_span()));
+    }
 
     let mut components = vec![];
     while !ts.is_empty() {
@@ -37,8 +40,10 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
         }?;
         components.push(ast::Spanned::new(module, component_span));
     }
-    //TODO: Check to make sure that the stream is empty.
-    Ok(Module { components })
+    Ok(Module {
+        equates,
+        components,
+    })
 }
 
 /// Parse a procedure definition with its signature and body.

@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_cycle.clu
+---
+src: |
+  a = b + 1
+  b = a + 1
+  start_up = proc() end start_up
+err: |-
+  CyclicEquate(
+      "a",
+  )

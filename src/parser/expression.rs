@@ -27,20 +27,15 @@ fn parse_expression_inner(
     min_precedence: Precedence,
 ) -> Result<ast::SpannedExpression, ParseError> {
     let mut lhs = parse_primary(ts)?;
-    loop {
-        let should_continue = {
-            let next = ts.peek().ok_or(ParseError::UnexpectedEOF)?;
-            next.precedence()
-                .is_some_and(|precedence| precedence >= min_precedence)
-        };
-        if !should_continue {
-            break;
-        }
+    while let Some(precedence) = ts
+        .peek()
+        .and_then(Token::precedence)
+        .filter(|precedence| *precedence >= min_precedence)
+    {
         let operator_span = ts.current_span();
         let token = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
         let op = BinaryOp::from_token(&token).ok_or(ParseError::UnhandledCase)?;
 
-        let precedence = token.precedence().ok_or(ParseError::UnhandledCase)?;
         // Operators of equal precedence group left to right, except `**`, which groups right to
         // left (CLU manual §10.9). Parsing its right operand at the same level lets that operand
         // absorb a following `**`, so `a ** b ** c` is `a ** (b ** c)`.
@@ -78,7 +73,10 @@ fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
         return Ok(ast::Spanned::new(ast::Expression::Primary(primary), span));
     }
 
-    let next = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
+    let next = ts
+        .advance()
+        .ok_or_else(|| ParseError::UnexpectedEOF.at(span))?
+        .clone();
     let expression = match next {
         Token::Minus => {
             let arg = parse_primary(ts)?;

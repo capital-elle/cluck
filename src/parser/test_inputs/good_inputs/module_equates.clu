@@ -1,0 +1,12 @@
+max_size = (base + 1)
+base = 99;
+at_limit = max_size = 100
+
+start_up = proc() returns (int)
+  local_limit = max_size;
+  return(local_limit)
+end start_up
+
+check_limit = proc() returns (bool)
+  return(at_limit)
+end check_limit

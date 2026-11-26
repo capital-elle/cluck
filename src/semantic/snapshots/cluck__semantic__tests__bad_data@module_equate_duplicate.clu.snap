@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_duplicate.clu
+---
+src: |
+  limit = 10
+  LIMIT = (11)
+  start_up = proc() end start_up
+err: |-
+  DuplicateSymbol(
+      "limit",
+  )

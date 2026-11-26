@@ -1,8 +1,14 @@
 mod common;
 
-/// Build and run a program, check it wrote nothing to stderr, and return its stdout and exit code.
+use std::fs;
+use std::process::{Command, Output};
+
 fn build_and_run(src: &str) -> (String, Option<i32>) {
-    let output = common::build_and_run(src);
+    stdout_and_exit_code(common::build_and_run(src))
+}
+
+/// Check the program wrote nothing to stderr, and return its stdout and exit code.
+fn stdout_and_exit_code(output: Output) -> (String, Option<i32>) {
     assert!(
         output.stderr.is_empty(),
         "{}",
@@ -255,4 +261,68 @@ fn equates_are_scoped_to_the_block_that_binds_them() {
     );
     assert_eq!(stdout, "101\none\n-5\n45\n");
     assert_eq!(code, Some(45));
+}
+
+#[test]
+fn module_equates_are_shared_by_routines_in_the_same_file() {
+    let (stdout, code) = build_and_run(
+        "limit = base + 1
+         base = 40
+         label = \"limit: \"
+
+         show_limit = proc (out: stream)
+             stream$puts(out, label)
+             stream$putl(out, int$unparse(limit))
+         end show_limit
+
+         start_up = proc () returns (int)
+             next_limit = limit + 1
+             out: stream := stream$primary_output()
+             show_limit(out)
+             stream$putl(out, int$unparse(next_limit))
+             return (limit)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "limit: 41\n42\n");
+    assert_eq!(code, Some(41));
+}
+
+#[test]
+fn module_equates_with_the_same_name_are_private_to_each_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        "value = 42
+         prefix = \"main: \"
+         main_only = 1
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             stream$puts(out, prefix)
+             stream$putl(out, int$unparse(value + main_only))
+             stream$putl(out, describe())
+             return (0)
+         end start_up\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("helper.clu"),
+        "value = \"helper\"
+
+         describe = proc () returns (string)
+             main_only: int := 2
+             if main_only = 2 then
+                 return (value)
+             end
+             return (\"\")
+         end describe\n",
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu", "helper.clu"], &[]))
+        .output()
+        .expect("compiled program should execute");
+    let (stdout, code) = stdout_and_exit_code(output);
+    assert_eq!(stdout, "main: 43\nhelper\n");
+    assert_eq!(code, Some(0));
 }
