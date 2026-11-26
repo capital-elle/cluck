@@ -3,7 +3,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use crate::parser::ast::TypeSpec;
+use super::error::SemanticError;
+use super::sem_tree::TypeSpec;
 
 /// The calling convention used by an abstraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,13 +25,15 @@ pub enum Abstraction {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum LibraryError {
     /// The name is bound, but not to the kind of abstraction the caller expected.
     WrongAbstraction(String),
     /// No abstraction is bound to this name.
     NotFound(String),
     DuplicateName(String),
+    /// A procedure's signature failed semantic analysis, such as naming an unknown type.
+    Semantic(SemanticError),
 }
 
 impl fmt::Display for LibraryError {
@@ -43,6 +46,7 @@ impl fmt::Display for LibraryError {
             LibraryError::DuplicateName(name) => {
                 write!(f, "duplicate abstraction name '{name}'")
             }
+            LibraryError::Semantic(error) => write!(f, "{error}"),
         }
     }
 }
@@ -135,23 +139,11 @@ impl Library {
             }
         }
 
-        for item in &module.components {
-            match &item.node {
-                crate::parser::ast::TopLevelItem::Procedure(procedure) => {
-                    self.add_native_proc(
-                        &procedure.name,
-                        mod_name,
-                        procedure
-                            .arg_list
-                            .iter()
-                            .flat_map(|decl| decl.params())
-                            .map(|(_, typ)| typ)
-                            .cloned()
-                            .collect(),
-                        procedure.returns.clone(),
-                    )?;
-                }
-            }
+        let signatures = super::analyzer::Analyzer::resolve_signatures(module)
+            .map_err(LibraryError::Semantic)?;
+        for (item, signature) in module.components.iter().zip(signatures) {
+            let crate::parser::ast::TopLevelItem::Procedure(procedure) = &item.node;
+            self.add_native_proc(&procedure.name, mod_name, signature.args, signature.returns)?;
         }
         Ok(())
     }
@@ -171,7 +163,7 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parser::ast::{Decl, Module, Procedure, RoutineBody, Spanned, TopLevelItem};
+    use crate::parser::ast::{self, Decl, Module, Procedure, RoutineBody, Spanned, TopLevelItem};
 
     fn procedure(name: &str, arg_list: Vec<Decl>) -> Spanned<TopLevelItem> {
         Spanned::new(
@@ -234,6 +226,27 @@ mod tests {
     }
 
     #[test]
+    fn unresolved_signature_type_inserts_no_procedure() {
+        let mut library = Library::new();
+        let before = library.stable_string();
+        let mut broken = procedure("broken", Vec::new());
+        let TopLevelItem::Procedure(proc) = &mut broken.node;
+        proc.returns = vec![ast::TypeSpec::Named("nosuch".to_owned())];
+        let module = Module {
+            equates: Vec::new(),
+            components: vec![procedure("fine", Vec::new()), broken],
+        };
+
+        assert_eq!(
+            library.process_module("module", &module),
+            Err(LibraryError::Semantic(SemanticError::UndefinedSymbol(
+                "nosuch".to_owned()
+            )))
+        );
+        assert_eq!(library.stable_string(), before);
+    }
+
+    #[test]
     fn multi_name_declaration_expands_to_one_argument_per_name() {
         let mut library = Library::new();
         let module = Module {
@@ -242,7 +255,7 @@ mod tests {
                 "proc",
                 vec![Decl {
                     names: vec!["i".to_owned(), "j".to_owned()],
-                    typ: TypeSpec::Int,
+                    typ: ast::TypeSpec::Int,
                 }],
             )],
         };

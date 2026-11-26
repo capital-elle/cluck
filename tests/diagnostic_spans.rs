@@ -3,7 +3,11 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use cluck::lex::token::lex_src_or_die;
 use cluck::parser::parse_module;
-use cluck::semantic::{analyzer::Analyzer, error::SemanticError, library::Library};
+use cluck::semantic::{
+    analyzer::Analyzer,
+    error::SemanticError,
+    library::{Library, LibraryError},
+};
 use cluck::{front_end, Cli};
 
 fn fixture(relative: &str) -> PathBuf {
@@ -126,9 +130,12 @@ fn semantic_error(relative: &str) -> SemanticError {
         .expect("fixture should lex and parse")
         .expect("normal compilation should produce an AST");
     let mut library = Library::new();
-    library
-        .process_module(&path.to_string_lossy(), &ast)
-        .expect("fixture should build a library entry");
+    match library.process_module(&path.to_string_lossy(), &ast) {
+        Ok(()) => {}
+        // Building the library runs some semantic checks, so their errors are reported there.
+        Err(LibraryError::Semantic(error)) => return error,
+        Err(error) => panic!("fixture should build a library entry: {error}"),
+    }
 
     Analyzer::new(&path.to_string_lossy(), &library)
         .analyze(&ast)
@@ -465,6 +472,13 @@ fn module_equate_semantic_errors_point_at_the_offending_source() {
         let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
         assert_eq!(error.to_string(), expected, "{name}");
     }
+}
+
+#[test]
+fn signature_type_errors_point_at_the_procedure() {
+    let error = semantic_error("src/semantic/test_inputs/bad/signature_unknown_type.clu");
+
+    insta::assert_snapshot!(error, @"undefined symbol 'nosuch' at line 4, columns 1-7");
 }
 
 #[test]

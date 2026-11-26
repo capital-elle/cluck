@@ -57,6 +57,16 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
         }
     }
 
+    // Building the library resolves signatures, which is semantic analysis, so a parse-only run
+    // stops before it.
+    if cli.lex || cli.parse {
+        return if had_error {
+            Err(CompilationFailed)
+        } else {
+            Ok(vec![])
+        };
+    }
+
     let mut lib = semantic::library::Library::new();
     for m in &modules {
         let module_name = m.path.to_string_lossy();
@@ -76,10 +86,6 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
 
     if had_error {
         return Err(CompilationFailed);
-    }
-
-    if cli.lex || cli.parse {
-        return Ok(vec![]);
     }
 
     let mut emitted = vec![];

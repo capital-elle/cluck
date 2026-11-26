@@ -169,6 +169,35 @@ impl<'lib> Analyzer<'lib> {
             .insert(name, Binding::Constant { typ, value });
     }
 
+    /// Resolve the types in each procedure's signature, in source order. Signatures are resolved
+    /// once, here, so that a caller in another module never resolves them in its own scope.
+    pub(super) fn resolve_signatures(ast: &ast::Module) -> Result<Vec<Signature>, SemanticError> {
+        let library = Library::new();
+        let analyzer = Analyzer::new("", &library);
+        ast.components
+            .iter()
+            .map(|item| {
+                let ast::TopLevelItem::Procedure(procedure) = &item.node;
+                let resolve = |types: &mut dyn Iterator<Item = &ast::TypeSpec>| {
+                    types
+                        .map(|typ| analyzer.process_typespec(typ))
+                        .collect::<Result<Vec<_>, _>>()
+                        .map_err(|error| error.at(item.span))
+                };
+                Ok(Signature {
+                    args: resolve(
+                        &mut procedure
+                            .arg_list
+                            .iter()
+                            .flat_map(|decl| decl.params())
+                            .map(|(_, typ)| typ),
+                    )?,
+                    returns: resolve(&mut procedure.returns.iter())?,
+                })
+            })
+            .collect()
+    }
+
     /// Analyze a parsed module, performing type checking and producing a semantic tree.
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         let module = self.process_module(ast);
@@ -248,22 +277,11 @@ impl<'lib> Analyzer<'lib> {
                 .get_proc(name)
                 .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
             let Abstraction::Proc { args, returns, .. } = proc;
-            {
-                let my_args = args
-                    .iter()
-                    .map(|a| self.process_typespec(a))
-                    .collect::<Result<_, _>>()?;
-                let my_returns = returns
-                    .iter()
-                    .map(|a| self.process_typespec(a))
-                    .collect::<Result<_, _>>()?;
-                let my_proto = super::sem_tree::Prototype {
-                    name: name.clone(),
-                    args: my_args,
-                    returns: my_returns,
-                };
-                protos.push(my_proto);
-            }
+            protos.push(super::sem_tree::Prototype {
+                name: name.clone(),
+                args: args.clone(),
+                returns: returns.clone(),
+            });
         }
         Ok(protos)
     }
@@ -341,8 +359,7 @@ impl<'lib> Analyzer<'lib> {
                 }
                 let mut expressions = vec![];
                 for (exp, want) in exprs.iter().zip(returns) {
-                    let want = self.process_typespec(want)?;
-                    expressions.push(self.process_expression_of_type(exp, &want)?);
+                    expressions.push(self.process_expression_of_type(exp, want)?);
                 }
                 Ok(Statement::Return(expressions))
             }
@@ -669,8 +686,7 @@ impl<'lib> Analyzer<'lib> {
     }
 
     /// Check an invocation whose results are assigned to `names`, returning the assignment and
-    /// the invocation's result types. The result count is checked before the result types are
-    /// resolved.
+    /// the invocation's result types.
     fn process_multi_assign_call(
         &mut self,
         names: &[String],
@@ -693,12 +709,9 @@ impl<'lib> Analyzer<'lib> {
             };
             return Ok((assign, returns));
         }
-        let (target, args, raw_returns) = self.process_proc_call(target, args)?;
-        check_assignment_count(names.len(), raw_returns.len())?;
-        let returns = raw_returns
-            .iter()
-            .map(|ret| self.process_typespec(ret))
-            .collect::<Result<Vec<_>, _>>()?;
+        let (target, args, returns) = self.process_proc_call(target, args)?;
+        check_assignment_count(names.len(), returns.len())?;
+        let returns = returns.to_vec();
         let assign = Statement::MultiAssignInvocation {
             names: names.to_vec(),
             target,
@@ -715,7 +728,7 @@ impl<'lib> Analyzer<'lib> {
         (
             super::sem_tree::Primary,
             Vec<TypedExpression>,
-            &'lib [ast::TypeSpec],
+            &'lib [TypeSpec],
         ),
         SemanticError,
     > {
@@ -744,11 +757,7 @@ impl<'lib> Analyzer<'lib> {
             }
             self.proc_external_refs.insert(name.clone());
         }
-        let formals = formals
-            .iter()
-            .map(|formal| self.process_typespec(formal))
-            .collect::<Result<Vec<_>, _>>()?;
-        let args = self.process_call_arguments(name, args, &formals)?;
+        let args = self.process_call_arguments(name, args, formals)?;
         self.invocations.insert(name.clone());
         Ok((
             super::sem_tree::Primary::Identifier(name.clone()),
@@ -855,7 +864,7 @@ impl<'lib> Analyzer<'lib> {
                                 results: returns.len(),
                             });
                         };
-                        self.process_typespec(result)?
+                        result.clone()
                     }
                     _ => {
                         return Err(SemanticError::Unsupported(
@@ -909,6 +918,13 @@ impl<'lib> Analyzer<'lib> {
             typ: self.process_typespec(&ast.typ)?,
         })
     }
+}
+
+/// The resolved argument and result types of a procedure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signature {
+    pub args: Vec<TypeSpec>,
+    pub returns: Vec<TypeSpec>,
 }
 
 fn check_assignment_count(targets: usize, values: usize) -> Result<(), SemanticError> {
