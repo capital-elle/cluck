@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/decl_init_too_many_results.clu
+---
+src: |
+  triple = proc() returns (int, int, int)
+      return (1, 2, 3)
+  end triple
+
+  start_up = proc()
+      a, b: int := triple()
+  end start_up
+err: |-
+  AssignmentCountMismatch {
+      expected: 2,
+      got: 3,
+  }

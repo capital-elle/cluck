@@ -1,0 +1,7 @@
+triple = proc() returns (int, int, int)
+    return (1, 2, 3)
+end triple
+
+start_up = proc()
+    a, b: int := triple()
+end start_up

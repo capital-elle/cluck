@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/decl_init_too_few_results.clu
+---
+src: |
+  divmod = proc(a, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  start_up = proc()
+      a, b, c: int := divmod(7, 2)
+  end start_up
+err: |-
+  AssignmentCountMismatch {
+      expected: 3,
+      got: 2,
+  }

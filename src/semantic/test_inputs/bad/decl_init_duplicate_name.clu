@@ -1,0 +1,7 @@
+lookup = proc(k: int) returns (int, bool)
+    return (k, true)
+end lookup
+
+start_up = proc()
+    a: int, a: bool := lookup(1)
+end start_up

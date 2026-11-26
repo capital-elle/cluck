@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/decl_init_duplicate_name_case_insensitive.clu
+---
+src: |
+  divmod = proc(a, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  start_up = proc()
+      a, A: int := divmod(7, 2)
+  end start_up
+err: |-
+  DuplicateSymbol(
+      "a",
+  )

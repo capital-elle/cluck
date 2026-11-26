@@ -267,7 +267,8 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 store_vars(&vars, values, context)?;
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
-            sem_tree::Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
+            sem_tree::Statement::MultiAssignBuiltinCall { .. }
+            | sem_tree::Statement::DeclInit { .. } => Err(CodeGenError::Unimplemented),
         }
     }
 }

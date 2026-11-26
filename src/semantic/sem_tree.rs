@@ -140,6 +140,12 @@ pub enum Statement {
         op: ResolvedOp,
         args: Vec<TypedExpression>,
     },
+    /// `decl, ... := invocation`: declares `vars` in order, then runs `assign`, the
+    /// `MultiAssignInvocation` or `MultiAssignBuiltinCall` that stores the results in them.
+    DeclInit {
+        vars: Vec<(String, TypeSpec)>,
+        assign: Box<Statement>,
+    },
     If {
         condition: TypedExpression,
         then: Body,

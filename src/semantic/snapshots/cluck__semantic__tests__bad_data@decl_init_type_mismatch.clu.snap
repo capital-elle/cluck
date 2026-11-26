@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/decl_init_type_mismatch.clu
+---
+src: |
+  lookup = proc(k: int) returns (int, bool)
+      return (k, true)
+  end lookup
+
+  start_up = proc()
+      x: int, ok: int := lookup(1)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Bool",
+      "Int",
+  )
