@@ -1,0 +1,24 @@
+max_size = base + 1
+base = 99
+factor = 0.5
+enabled = max_size > base
+label = "module limit"
+
+scale_factor = proc () returns (real)
+    return (factor)
+end scale_factor
+
+bounds = proc () returns (array[int])
+    next_size = max_size + 1
+    begin
+        last_size = next_size + 1
+        return (array[int]$[max_size: next_size, last_size])
+    end
+end bounds
+
+start_up = proc () returns (int)
+    if enabled then
+        stream$putl(stream$primary_output(), label)
+    end
+    return (max_size)
+end start_up
