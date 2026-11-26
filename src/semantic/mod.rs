@@ -2,6 +2,7 @@
 
 pub mod analyzer;
 pub mod builtins;
+pub mod const_eval;
 pub mod desugar;
 pub mod error;
 pub mod library;

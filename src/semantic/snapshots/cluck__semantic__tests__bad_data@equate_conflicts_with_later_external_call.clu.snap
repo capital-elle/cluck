@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_conflicts_with_later_external_call.clu
+---
+src: |
+  helper = proc()
+  end helper
+
+  start_up = proc()
+      begin
+          helper = 1
+      end
+      helper()
+  end start_up
+err: |-
+  DuplicateSymbol(
+      "helper",
+  )

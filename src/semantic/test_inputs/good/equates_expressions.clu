@@ -1,0 +1,108 @@
+scale = proc(n: int) returns (int, int)
+    return (n, n * 2)
+end scale
+
+start_up = proc()
+    total = first + second * 2
+    first = second + 1
+    second = 10
+    negated = -total
+    not_yes = ~true
+    real_sum = 1.5 + 2.25 * 2.0
+    real_quotient = 1.0 / 4.0
+    real_square = 3.0 ** 2.0
+    real_unit = 0.0 ** 0.0
+    euclid_div = -7 / 2
+    euclid_mod = -7 // 2
+    euclid_div_neg = -7 / -2
+    euclid_mod_neg = -7 // -2
+    int_min = (-2) ** 63
+    big = 2 ** 62
+    zero_power = 0 ** 0
+    zero_large = 0 ** 1000000000000
+    one_large = 1 ** 1000000000000
+    minus_one_large = (-1) ** 1000000000001
+    added = int$add(first, 2)
+    divided = int$div(-7, 2)
+    modded = int$mod(-7, 2)
+    parsed = int$parse("-9223372036854775808")
+    unparsed = int$unparse(-42)
+    compared = int$lt(1, 2) & int$equal(3, 3)
+    skipped_and = false cand (1 / 0 = 0)
+    skipped_or = true cor (int$parse("x") = 0)
+    taken_and = true cand false
+    taken_or = false cor true
+    either = true | false
+    bools_equal = true = false
+    bools_differ = true ~= false
+    char_less = 'a' < 'b'
+    char_high = '\377' > 'a'
+    char_not_le = 'b' ~<= 'a'
+    string_less = "abc" < "abd"
+    string_prefix = "ab" < "abc"
+    string_high = "\377" > "a"
+    string_equal = "abc" = "abc"
+    nulls_equal = nil = nil
+    nulls_differ = nil ~= nil
+    reals_ge = 2.5 >= 2.5
+    ints_not_gt = 3 ~> 4
+    nested_skip = true cor (true cand (1 / 0 = 0))
+    skipped_real_parse = false cand (real$parse("1.0") = 1.0)
+    zero_squared = 0.0 ** 2.0
+    zero_times_tiny = 0.0 * 1.0e-300
+    negative_cubed = (-2.0) ** 3.0
+    right_assoc_power = 2 ** 3 ** 2
+    similar = int$similar(4, 4)
+    copied = int$copy(7)
+    i: int := total
+    i := negated
+    i := euclid_div
+    i := euclid_mod
+    i := euclid_div_neg
+    i := euclid_mod_neg
+    i := int_min
+    i := big
+    i := zero_power
+    i := zero_large
+    i := one_large
+    i := minus_one_large
+    i := added
+    i := divided
+    i := modded
+    i := parsed
+    r: real := real_sum
+    r := real_quotient
+    r := real_square
+    r := real_unit
+    s: string := unparsed
+    b: bool := not_yes
+    b := compared
+    b := skipped_and
+    b := skipped_or
+    b := taken_and
+    b := taken_or
+    b := either
+    b := bools_equal
+    b := bools_differ
+    b := char_less
+    b := char_high
+    b := char_not_le
+    b := string_less
+    b := string_prefix
+    b := string_high
+    b := string_equal
+    b := nulls_equal
+    b := nulls_differ
+    b := reals_ge
+    b := ints_not_gt
+    b := nested_skip
+    b := skipped_real_parse
+    b := similar
+    r := zero_squared
+    r := zero_times_tiny
+    r := negative_cubed
+    i := right_assoc_power
+    i := copied
+    lo, hi: int := scale(copied)
+    a: array[int] := array[int]$[big: second]
+end start_up

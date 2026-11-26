@@ -22,6 +22,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "foo",
@@ -47,6 +48,7 @@ res: |-
                                   ),
                               },
                               then: Body {
+                                  equates: [],
                                   statements: [
                                       Return(
                                           [

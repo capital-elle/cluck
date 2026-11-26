@@ -1,0 +1,4 @@
+start_up = proc()
+    a = false cand b
+    b = (1 / 0 = 0) & a
+end start_up

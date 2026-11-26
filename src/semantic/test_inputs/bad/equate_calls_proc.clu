@@ -1,0 +1,7 @@
+one = proc() returns (int)
+    return (1)
+end one
+
+start_up = proc()
+    limit = one()
+end start_up

@@ -143,3 +143,116 @@ fn declarations_initialized_from_a_call_receive_its_results_in_order() {
     assert_eq!(stdout, "1=1 2=4 3=9! 3,2\n");
     assert_eq!(code, Some(32));
 }
+
+#[test]
+fn equated_real_constant_is_used_in_a_computation() {
+    let (stdout, code) = build_and_run(
+        "area = proc (r: real) returns (real)
+             pi = 3.14159
+             return (pi * r * r)
+         end area
+
+         start_up = proc () returns (int)
+             stream$putl(stream$primary_output(), real$unparse(area(2.0)))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "12.56636\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn equates_are_evaluated_at_compile_time_with_run_time_semantics() {
+    let (stdout, code) = build_and_run(
+        "show = proc (out: stream, label: string, b: bool)
+             stream$puts(out, label)
+             if b then
+                 stream$putl(out, \"=true\")
+             else
+                 stream$putl(out, \"=false\")
+             end
+         end show
+
+         start_up = proc () returns (int)
+             total = first + second * 2
+             first = second + 1
+             second = 10
+             quotient = -7 / 2
+             remainder = -7 // 2
+             int_min = (-2) ** 63
+             power = 2 ** 3 ** 2
+             parsed = int$parse(\"-42\")
+             text = int$unparse(int_min)
+             greeting = \"hello\"
+             initial = 'h'
+             nothing = nil
+             skipped_and = false cand (1 / 0 = 0)
+             skipped_or = true cor (1 / 0 = 0)
+             high_char = '\\377' > 'a'
+             high_string = \"\\377\" > \"a\"
+             no_nils_differ = nil ~= nothing
+             out: stream := stream$primary_output()
+             stream$putl(out, int$unparse(total))
+             stream$putl(out, int$unparse(quotient))
+             stream$putl(out, int$unparse(remainder))
+             stream$putl(out, text)
+             stream$putl(out, int$unparse(int_min))
+             stream$putl(out, int$unparse(power))
+             stream$putl(out, int$unparse(parsed))
+             stream$putl(out, greeting)
+             stream$putl(out, string$ac2s(array[char]$[initial]))
+             n: null := nothing
+             show(out, \"and\", skipped_and)
+             show(out, \"or\", skipped_or)
+             show(out, \"char\", high_char)
+             show(out, \"string\", high_string)
+             show(out, \"nil\", no_nils_differ)
+             return (total - parsed)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "31\n-4\n1\n-9223372036854775808\n-9223372036854775808\n512\n-42\nhello\nh\n\
+         and=false\nor=true\nchar=true\nstring=true\nnil=false\n"
+    );
+    assert_eq!(code, Some(73));
+}
+
+#[test]
+fn equates_are_scoped_to_the_block_that_binds_them() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             outer = 1
+             out: stream := stream$primary_output()
+             i: int := 0
+             while i < 3 do
+                 step = outer
+                 if i = 0 then
+                     label = 100
+                     stream$putl(out, int$unparse(label + outer))
+                 elseif i = 1 then
+                     label = \"one\"
+                     stream$putl(out, label)
+                 else
+                     label = -5
+                     stream$putl(out, int$unparse(label))
+                 end
+                 i := i + step
+             end
+             begin
+                 base = 40
+                 begin
+                     extra = base + outer + 1
+                     i := i + extra
+                 end
+             end
+             begin
+                 c = 1
+             end
+             stream$putl(out, int$unparse(i))
+             return (i)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "101\none\n-5\n45\n");
+    assert_eq!(code, Some(45));
+}

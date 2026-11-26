@@ -30,6 +30,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "i",
@@ -55,6 +56,7 @@ res: |-
                                   ),
                               },
                               body: Body {
+                                  equates: [],
                                   statements: [
                                       InitializeVariable {
                                           name: "j",
@@ -72,6 +74,7 @@ res: |-
                                               ),
                                           ),
                                           body: Body {
+                                              equates: [],
                                               statements: [
                                                   Assign {
                                                       name: "j",
@@ -104,6 +107,7 @@ res: |-
                                                           ),
                                                       },
                                                       then: Body {
+                                                          equates: [],
                                                           statements: [
                                                               Break,
                                                           ],
@@ -145,6 +149,7 @@ res: |-
                                               ),
                                           },
                                           then: Body {
+                                              equates: [],
                                               statements: [
                                                   Break,
                                               ],

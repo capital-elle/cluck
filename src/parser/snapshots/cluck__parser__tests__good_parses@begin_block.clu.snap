@@ -24,6 +24,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "x",
@@ -45,6 +46,7 @@ res: |-
                           },
                           Block(
                               Body {
+                                  equates: [],
                                   statements: [
                                       InitializeVariable {
                                           name: "t",
@@ -76,6 +78,7 @@ res: |-
                           ),
                           Block(
                               Body {
+                                  equates: [],
                                   statements: [],
                               },
                           ),

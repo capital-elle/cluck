@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_real_mod.clu
+---
+src: |
+  start_up = proc()
+      limit = 7.0 // 2.0
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Real",
+      name: "mod",
+  }

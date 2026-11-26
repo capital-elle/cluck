@@ -7,4 +7,4 @@ src: |
   p = proc() returns (int)
     return ()
   end p
-err: UnhandledCase
+err: 'UnexpectedSyntax { got: RParen, want: Expression }'

@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_cycle_in_skipped_cand.clu
+---
+src: |
+  start_up = proc()
+      a = false cand a
+  end start_up
+err: |-
+  CyclicEquate(
+      "a",
+  )

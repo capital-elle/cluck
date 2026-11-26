@@ -290,3 +290,104 @@ fn multi_assign_call_in_list_points_at_the_call() {
 
     insta::assert_snapshot!(error, @"'divmod' returns 2 values, but a call used as an expression must return exactly one at line 7, columns 13-25");
 }
+
+#[test]
+fn misplaced_equate_errors_point_at_the_equate() {
+    for (relative, expected) in [
+        (
+            "src/parser/test_inputs/bad_inputs/equate_after_statement.clu",
+            "parse error: parse failed: equates must appear at the start of a body at line 3, columns 3-8",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/equate_after_statement_in_block.clu",
+            "parse error: parse failed: equates must appear at the start of a body at line 4, columns 5-10",
+        ),
+    ] {
+        let error = front_end::process_file(&fixture(relative), &default_cli())
+            .expect_err("fixture should fail parsing");
+        assert_eq!(error.to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
+fn equate_without_a_value_points_at_the_token_after_equals() {
+    for (relative, expected) in [
+        (
+            "src/parser/test_inputs/bad_inputs/equate_missing_value.clu",
+            "parse error: unexpected token ;, expected expression at line 2, columns 11-12",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/type_equate.clu",
+            "parse error: unexpected token int, expected expression at line 2, columns 7-10",
+        ),
+    ] {
+        let error = front_end::process_file(&fixture(relative), &default_cli())
+            .expect_err("fixture should fail parsing");
+        assert_eq!(error.to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
+fn equate_errors_point_at_the_offending_source() {
+    for (relative, expected) in [
+        (
+            "src/semantic/test_inputs/bad/equate_assign.clu",
+            "cannot assign to constant 'limit' at line 3, columns 5-10",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_duplicate.clu",
+            "duplicate symbol 'limit' at line 3, columns 5-15",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_cycle_mutual.clu",
+            "equate 'a' depends on itself at line 3, columns 9-10",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_uses_param.clu",
+            "'x' cannot be used in a constant expression at line 2, columns 13-14",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_int_divide_by_zero.clu",
+            "constant evaluation failed: int$div signals zero_divide at line 2, columns 13-18",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_error_in_forward_reference.clu",
+            "constant evaluation failed: int$div signals zero_divide at line 3, columns 13-18",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_type_mismatch_in_skipped_cand.clu",
+            "type mismatch: expected Bool, got Int at line 2, columns 24-32",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_cand_non_bool_lhs.clu",
+            "type mismatch: expected Bool, got Int at line 2, columns 9-10",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_cand_non_bool_rhs.clu",
+            "type mismatch: expected Bool, got Int at line 2, columns 21-26",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_conflicts_with_external_call.clu",
+            "duplicate symbol 'helper' at line 7, columns 9-19",
+        ),
+    ] {
+        assert_eq!(semantic_error(relative).to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
+fn parenthesized_equate_span_includes_closing_paren() {
+    let source = "start_up = proc()\n  limit = (10);\nend start_up\n";
+    let tokens = cluck::lex::token::lex_src(source)
+        .spanned()
+        .map(|(token, range)| cluck::lex::SpannedToken {
+            token: token.expect("source should lex"),
+            span: cluck::lex::SourceSpan::from_byte_range(source, range),
+        })
+        .collect();
+    let ast = parse_module(&mut cluck::lex::TokenStream::from_spanned(tokens))
+        .expect("source should parse");
+    let cluck::parser::ast::TopLevelItem::Procedure(proc) = &ast.components[0].node;
+    let span = proc.body.equates[0].span.expect("equate span");
+    assert_eq!(span.to_string(), "line 2, columns 3-15");
+}

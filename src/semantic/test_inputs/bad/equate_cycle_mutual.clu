@@ -1,0 +1,4 @@
+start_up = proc()
+    a = b + 1
+    b = a + 1
+end start_up

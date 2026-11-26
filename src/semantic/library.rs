@@ -180,6 +180,7 @@ mod tests {
                 arg_list,
                 returns: Vec::new(),
                 body: RoutineBody {
+                    equates: Vec::new(),
                     statements: Vec::new(),
                 },
             }),

@@ -1,0 +1,14 @@
+start_up = proc()
+  limit = 10
+  ratio = 2.5;
+  greeting = "hello"
+  letter = 'c'
+  yes = true
+  doubled = limit * 2
+  sum = int$add(limit, 1)
+  flag = 1 = 2
+  grouped = (10)
+  x := 3
+  a, b := 1, 2
+  foo$bar()
+end start_up

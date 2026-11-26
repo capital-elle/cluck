@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_int_parse_bad_format.clu
+---
+src: |
+  start_up = proc()
+      limit = int$parse("abc")
+  end start_up
+err: |-
+  ConstantEvaluation(
+      "int$parse signals bad_format",
+  )

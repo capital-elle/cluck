@@ -1,0 +1,8 @@
+pair = proc() returns (int, int)
+    return (1, 2)
+end pair
+
+start_up = proc()
+    limit = 10
+    limit, x: int := pair()
+end start_up

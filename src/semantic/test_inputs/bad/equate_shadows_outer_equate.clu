@@ -1,0 +1,6 @@
+start_up = proc()
+    limit = 0
+    if true then
+        limit = 10
+    end
+end start_up

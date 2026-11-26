@@ -33,6 +33,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "x",
@@ -58,9 +59,11 @@ res: |-
                                   ),
                               },
                               then: Body {
+                                  equates: [],
                                   statements: [
                                       Block(
                                           Body {
+                                              equates: [],
                                               statements: [
                                                   Assign {
                                                       name: "x",
@@ -93,6 +96,7 @@ res: |-
                               },
                               else_: Some(
                                   Body {
+                                      equates: [],
                                       statements: [
                                           If {
                                               condition: BinaryExp {
@@ -109,9 +113,11 @@ res: |-
                                                   ),
                                               },
                                               then: Body {
+                                                  equates: [],
                                                   statements: [
                                                       Block(
                                                           Body {
+                                                              equates: [],
                                                               statements: [
                                                                   Assign {
                                                                       name: "x",
@@ -144,9 +150,11 @@ res: |-
                                               },
                                               else_: Some(
                                                   Body {
+                                                      equates: [],
                                                       statements: [
                                                           Block(
                                                               Body {
+                                                                  equates: [],
                                                                   statements: [
                                                                       Assign {
                                                                           name: "x",

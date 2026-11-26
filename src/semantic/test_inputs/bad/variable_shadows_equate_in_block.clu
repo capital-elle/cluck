@@ -1,0 +1,6 @@
+start_up = proc()
+    limit = 10
+    while false do
+        limit: int
+    end
+end start_up

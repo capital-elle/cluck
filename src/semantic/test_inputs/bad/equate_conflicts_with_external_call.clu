@@ -1,0 +1,9 @@
+helper = proc()
+end helper
+
+start_up = proc()
+    helper()
+    begin
+        helper = 1
+    end
+end start_up

@@ -1,6 +1,6 @@
 //! The Abstract Syntax tree for the CLU language.  The CLU specification provides the eBNF for
 // the language. These items are used to represent that structure in memory.
-use crate::lex::{CluChar, CluString, SourceSpan, Token};
+use crate::lex::{CluChar, CluReal, CluString, SourceSpan, Token};
 use std::fmt;
 
 /// An AST node paired structurally with its optional source location.
@@ -34,6 +34,7 @@ impl<T: PartialEq> PartialEq for Spanned<T> {
 
 impl<T: Eq> Eq for Spanned<T> {}
 
+pub type SpannedEquate = Spanned<Equate>;
 pub type SpannedExpression = Spanned<Expression>;
 pub type SpannedStatement = Spanned<Statement>;
 pub type SpannedTopLevelItem = Spanned<TopLevelItem>;
@@ -78,10 +79,11 @@ impl Decl {
     }
 }
 
-/// The routine body is the body of a procedure or iterator.  For now, we only implement
-/// statements, and do not yet include equates or own variables.
+/// The routine body is the body of a procedure or iterator: its equates followed by its
+/// statements.  Own variables are not yet parsed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutineBody {
+    pub equates: Vec<SpannedEquate>,
     pub statements: Vec<SpannedStatement>,
 }
 
@@ -264,8 +266,16 @@ impl BinaryOp {
     }
 }
 
+/// An equate binds a name to a constant expression, such as `limit = 10`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Equate {
+    pub name: String,
+    pub value: SpannedExpression,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {
+    pub equates: Vec<SpannedEquate>,
     pub statements: Vec<SpannedStatement>,
 }
 
@@ -293,7 +303,7 @@ pub enum Primary {
     Nil,
     BoolLiteral(bool),
     IntLiteral(i64),
-    RealLiteral(f64),
+    RealLiteral(CluReal),
     CharLiteral(CluChar),
     StringLiteral(CluString),
     Identifier(String),

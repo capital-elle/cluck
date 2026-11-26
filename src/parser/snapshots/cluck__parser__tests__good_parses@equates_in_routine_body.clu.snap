@@ -1,0 +1,178 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/equates_in_routine_body.clu
+---
+src: |
+  start_up = proc()
+    limit = 10
+    ratio = 2.5;
+    greeting = "hello"
+    letter = 'c'
+    yes = true
+    doubled = limit * 2
+    sum = int$add(limit, 1)
+    flag = 1 = 2
+    grouped = (10)
+    x := 3
+    a, b := 1, 2
+    foo$bar()
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      equates: [
+                          Equate {
+                              name: "limit",
+                              value: Primary(
+                                  IntLiteral(
+                                      10,
+                                  ),
+                              ),
+                          },
+                          Equate {
+                              name: "ratio",
+                              value: Primary(
+                                  RealLiteral(
+                                      2.5,
+                                  ),
+                              ),
+                          },
+                          Equate {
+                              name: "greeting",
+                              value: Primary(
+                                  StringLiteral(
+                                      "hello",
+                                  ),
+                              ),
+                          },
+                          Equate {
+                              name: "letter",
+                              value: Primary(
+                                  CharLiteral(
+                                      'c',
+                                  ),
+                              ),
+                          },
+                          Equate {
+                              name: "yes",
+                              value: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                          },
+                          Equate {
+                              name: "doubled",
+                              value: BinaryExp {
+                                  op: Mul,
+                                  left: Primary(
+                                      Identifier(
+                                          "limit",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Equate {
+                              name: "sum",
+                              value: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Int,
+                                          name: "add",
+                                          parameters: [],
+                                      },
+                                      args: [
+                                          Primary(
+                                              Identifier(
+                                                  "limit",
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          Equate {
+                              name: "flag",
+                              value: BinaryExp {
+                                  op: Equals,
+                                  left: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Equate {
+                              name: "grouped",
+                              value: Primary(
+                                  IntLiteral(
+                                      10,
+                                  ),
+                              ),
+                          },
+                      ],
+                      statements: [
+                          Assign {
+                              name: "x",
+                              exp: Primary(
+                                  IntLiteral(
+                                      3,
+                                  ),
+                              ),
+                          },
+                          MultiAssign {
+                              names: [
+                                  "a",
+                                  "b",
+                              ],
+                              exps: [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                                  Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: Named(
+                                      "foo",
+                                  ),
+                                  name: "bar",
+                                  parameters: [],
+                              },
+                              args: [],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

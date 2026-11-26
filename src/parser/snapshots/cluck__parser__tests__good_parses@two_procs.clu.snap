@@ -28,6 +28,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           If {
                               condition: Primary(
@@ -36,6 +37,7 @@ res: |-
                                   ),
                               ),
                               then: Body {
+                                  equates: [],
                                   statements: [
                                       Return(
                                           [
@@ -50,6 +52,7 @@ res: |-
                               },
                               else_: Some(
                                   Body {
+                                      equates: [],
                                       statements: [
                                           Return(
                                               [
@@ -76,6 +79,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "foo",

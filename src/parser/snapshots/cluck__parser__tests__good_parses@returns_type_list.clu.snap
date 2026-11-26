@@ -27,6 +27,7 @@ res: |-
                       Bool,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [],
                   },
               },
@@ -52,6 +53,7 @@ res: |-
                       ),
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [],
                   },
               },
@@ -65,6 +67,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [],
                   },
               },
@@ -77,6 +80,7 @@ res: |-
                       Null,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [],
                   },
               },

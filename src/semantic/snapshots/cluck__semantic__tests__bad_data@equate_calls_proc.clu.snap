@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_calls_proc.clu
+---
+src: |
+  one = proc() returns (int)
+      return (1)
+  end one
+
+  start_up = proc()
+      limit = one()
+  end start_up
+err: |-
+  NonConstantEquate(
+      "'one'",
+  )

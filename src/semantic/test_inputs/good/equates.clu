@@ -1,0 +1,20 @@
+area = proc(radius: real) returns (real)
+    pi = 3.14159
+    return (pi * radius * radius)
+end area
+
+start_up = proc()
+    nothing = nil
+    yes = true
+    limit = 10
+    half = 0.5
+    initial = 'c'
+    greeting = "hello"
+    n: null := nothing
+    b: bool := yes
+    i: int := limit
+    r: real := half
+    c: char := initial
+    s: string := greeting
+    a: real := area(half)
+end start_up

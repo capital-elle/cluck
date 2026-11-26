@@ -31,6 +31,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "i",
@@ -56,9 +57,11 @@ res: |-
                                   ),
                               },
                               body: Body {
+                                  equates: [],
                                   statements: [
                                       Block(
                                           Body {
+                                              equates: [],
                                               statements: [
                                                   Assign {
                                                       name: "i",
@@ -78,6 +81,7 @@ res: |-
                                                   },
                                                   Block(
                                                       Body {
+                                                          equates: [],
                                                           statements: [
                                                               If {
                                                                   condition: BinaryExp {
@@ -94,9 +98,11 @@ res: |-
                                                                       ),
                                                                   },
                                                                   then: Body {
+                                                                      equates: [],
                                                                       statements: [
                                                                           Block(
                                                                               Body {
+                                                                                  equates: [],
                                                                                   statements: [
                                                                                       Break,
                                                                                   ],
@@ -117,6 +123,7 @@ res: |-
                           },
                           Block(
                               Body {
+                                  equates: [],
                                   statements: [
                                       Return(
                                           [

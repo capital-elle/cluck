@@ -1,0 +1,4 @@
+start_up = proc()
+  x: int := 0
+  limit = 10
+end start_up

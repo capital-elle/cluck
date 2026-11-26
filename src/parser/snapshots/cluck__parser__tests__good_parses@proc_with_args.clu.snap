@@ -23,6 +23,7 @@ res: |-
                       Bool,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           If {
                               condition: BinaryExp {
@@ -39,6 +40,7 @@ res: |-
                                   ),
                               },
                               then: Body {
+                                  equates: [],
                                   statements: [
                                       Return(
                                           [
@@ -53,6 +55,7 @@ res: |-
                               },
                               else_: Some(
                                   Body {
+                                      equates: [],
                                       statements: [
                                           Return(
                                               [
@@ -79,6 +82,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      equates: [],
                       statements: [
                           InitializeVariable {
                               name: "v",
@@ -110,6 +114,7 @@ res: |-
                                   ),
                               ),
                               then: Body {
+                                  equates: [],
                                   statements: [
                                       Return(
                                           [
@@ -124,6 +129,7 @@ res: |-
                               },
                               else_: Some(
                                   Body {
+                                      equates: [],
                                       statements: [
                                           Return(
                                               [

@@ -8,7 +8,7 @@ pub mod token_stream;
 use std::fmt;
 
 // Re-export the lexer's public types.
-pub use literal::{CluChar, CluString};
+pub use literal::{CluChar, CluReal, CluString};
 pub use span::{SourcePosition, SourceSpan};
 pub use token::Token;
 pub use token_stream::{SpannedToken, TokenStream};
@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn string_literals_display_as_clu_source() {
-        let token = Token::StringLiteral(CluString(b"\xc3\xa9 \"'\\\t~".to_vec()));
+        let token = Token::StringLiteral(CluString::from(&b"\xc3\xa9 \"'\\\t~"[..]));
         assert_eq!(token.to_string(), r#""\303\251 \"'\\\t~""#);
     }
 
@@ -135,7 +135,7 @@ mod tests {
                     lex_src_or_die(&src),
                     [
                         Token::CharLiteral(CluChar(byte)),
-                        Token::StringLiteral(CluString(vec![byte])),
+                        Token::StringLiteral(CluString::from(vec![byte])),
                     ],
                     "escape \\{escape}"
                 );
@@ -148,7 +148,7 @@ mod tests {
         for c in 0..=u8::MAX {
             for token in [
                 Token::CharLiteral(CluChar(c)),
-                Token::StringLiteral(CluString(vec![c, b'x', c])),
+                Token::StringLiteral(CluString::from(vec![c, b'x', c])),
             ] {
                 assert_eq!(lex_src_or_die(&token.to_string()), [token]);
             }
