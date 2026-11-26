@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_multi_assign_invocation.clu
+---
+src: |
+  pair = proc() returns (int, int)
+      return (1, 2)
+  end pair
+
+  start_up = proc()
+      limit = 10
+      x: int := 0
+      x, limit := pair()
+  end start_up
+err: |-
+  AssignToConstant(
+      "limit",
+  )

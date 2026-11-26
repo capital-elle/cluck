@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_string_s2ac.clu
+---
+src: |
+  start_up = proc()
+      chars = string$s2ac("ab")
+  end start_up
+err: |-
+  NonConstantEquate(
+      "'string$s2ac'",
+  )

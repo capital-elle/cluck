@@ -1,0 +1,383 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equates_scoping.clu
+---
+src: |
+  start_up = proc()
+      outer = 1
+      i: int := outer
+      if i = outer then
+          inner = outer + 1
+          i := inner
+      elseif i = 2 then
+          inner = outer + 2
+          i := inner
+      else
+          inner = outer + 3
+          i := inner
+      end
+      while i < outer + 10 do
+          step = outer * 2
+          i := i + step
+          if i > 5 then
+              break
+          end
+      end
+      begin
+          local = 100
+          begin
+              nested = local + outer
+              i := nested
+          end
+          i := local
+      end
+      begin
+          local = 200
+          i := local
+      end
+      begin
+          only = 1
+      end
+      nested: int := 3
+  end start_up
+
+  empty = proc()
+      unused = 42
+  end empty
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          },
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: Equals,
+                                      left: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "i",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                              then: Body {
+                                  statements: [
+                                      Assign {
+                                          name: "i",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          If {
+                                              condition: TypedExpression {
+                                                  typ: Bool,
+                                                  exp: BinaryExp {
+                                                      op: Equals,
+                                                      left: TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "i",
+                                                              ),
+                                                          ),
+                                                      },
+                                                      right: TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  2,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  },
+                                              },
+                                              then: Body {
+                                                  statements: [
+                                                      Assign {
+                                                          name: "i",
+                                                          exp: TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      3,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      },
+                                                  ],
+                                              },
+                                              else_: Some(
+                                                  Body {
+                                                      statements: [
+                                                          Assign {
+                                                              name: "i",
+                                                              exp: TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          4,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          While {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: LessThan,
+                                      left: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "i",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Int,
+                                          exp: BinaryExp {
+                                              op: Add,
+                                              left: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                              right: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          10,
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                      },
+                                  },
+                              },
+                              body: Body {
+                                  statements: [
+                                      Assign {
+                                          name: "i",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: BinaryExp {
+                                                  op: Add,
+                                                  left: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              2,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                      },
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: BinaryExp {
+                                                  op: GreaterThan,
+                                                  left: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              5,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Break,
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                  ],
+                              },
+                          },
+                          Block(
+                              Body {
+                                  statements: [
+                                      Block(
+                                          Body {
+                                              statements: [
+                                                  Assign {
+                                                      name: "i",
+                                                      exp: TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  101,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                      Assign {
+                                          name: "i",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      100,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                          ),
+                          Block(
+                              Body {
+                                  statements: [
+                                      Assign {
+                                          name: "i",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      200,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                          ),
+                          Block(
+                              Body {
+                                  statements: [],
+                              },
+                          ),
+                          InitializeVariable {
+                              name: "nested",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          3,
+                                      ),
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "empty",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "empty",
+          Proc {
+              name: "empty",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "empty",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

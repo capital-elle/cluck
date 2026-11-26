@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_stream_primary_output.clu
+---
+src: |
+  start_up = proc()
+      out = stream$primary_output()
+  end start_up
+err: |-
+  NonConstantEquate(
+      "'stream$primary_output'",
+  )

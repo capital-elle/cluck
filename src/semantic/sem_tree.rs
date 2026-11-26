@@ -56,8 +56,8 @@ impl Decl {
     }
 }
 
-/// The routine body is the body of a procedure or iterator. For now, we only implement
-/// statements, and do not yet include equates or own variables.
+/// The routine body is the body of a procedure or iterator. Equates are substituted during
+/// semantic analysis, so only statements remain; own variables are not yet included.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutineBody {
     pub statements: Vec<Statement>,

@@ -1,0 +1,3 @@
+start_up = proc()
+    limit = 1.0e400
+end start_up

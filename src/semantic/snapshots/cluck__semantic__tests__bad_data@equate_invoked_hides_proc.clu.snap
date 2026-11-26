@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_invoked_hides_proc.clu
+---
+src: |
+  f = proc()
+  end f
+
+  start_up = proc()
+      f = 1
+      f()
+  end start_up
+err: |-
+  NotCallable(
+      "f",
+  )

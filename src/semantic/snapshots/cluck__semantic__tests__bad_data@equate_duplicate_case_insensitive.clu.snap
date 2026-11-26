@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_duplicate_case_insensitive.clu
+---
+src: |
+  start_up = proc()
+      limit = 10
+      LIMIT = 11
+  end start_up
+err: |-
+  DuplicateSymbol(
+      "limit",
+  )

@@ -1,0 +1,4 @@
+start_up = proc()
+    total = later + 1
+    later = 1 / 0
+end start_up

@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_undefined_name.clu
+---
+src: |
+  start_up = proc()
+      limit = missing + 1
+  end start_up
+err: |-
+  UndefinedSymbol(
+      "missing",
+  )

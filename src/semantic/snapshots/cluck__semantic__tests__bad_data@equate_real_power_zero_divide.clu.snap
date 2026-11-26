@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_real_power_zero_divide.clu
+---
+src: |
+  start_up = proc()
+      a = 0.0 ** -1.0
+  end start_up
+err: |-
+  ConstantEvaluation(
+      "real$power signals zero_divide",
+  )

@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_shadowed_by_decl_init.clu
+---
+src: |
+  pair = proc() returns (int, int)
+      return (1, 2)
+  end pair
+
+  start_up = proc()
+      limit = 10
+      limit, x: int := pair()
+  end start_up
+err: |-
+  DuplicateSymbol(
+      "limit",
+  )

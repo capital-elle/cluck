@@ -50,6 +50,16 @@ pub enum SemanticError {
     Unsupported(String),
     /// A `break` or `continue` that is not inside a loop.
     OutsideLoop(String),
+    /// An assignment to a name that an equate binds.
+    AssignToConstant(String),
+    /// An equate's value uses something that isn't a constant, such as a variable or a call.
+    NonConstantEquate(String),
+    /// An equate's value depends on itself.
+    CyclicEquate(String),
+    /// Evaluating an equate's value would signal, or gives a value that isn't representable.
+    ConstantEvaluation(String),
+    /// An invocation names something that isn't a procedure, such as a variable or an equate.
+    NotCallable(String),
     InvalidState,
 }
 
@@ -94,6 +104,17 @@ impl fmt::Display for SemanticError {
             } => write!(f, "'{name}' takes {expected} arguments, but was given {got}"),
             SemanticError::Unsupported(what) => write!(f, "unsupported: {what}"),
             SemanticError::OutsideLoop(stmt) => write!(f, "'{stmt}' outside of a loop"),
+            SemanticError::AssignToConstant(name) => {
+                write!(f, "cannot assign to constant '{name}'")
+            }
+            SemanticError::NonConstantEquate(what) => {
+                write!(f, "{what} cannot be used in a constant expression")
+            }
+            SemanticError::CyclicEquate(name) => write!(f, "equate '{name}' depends on itself"),
+            SemanticError::ConstantEvaluation(what) => {
+                write!(f, "constant evaluation failed: {what}")
+            }
+            SemanticError::NotCallable(name) => write!(f, "'{name}' is not a procedure"),
             SemanticError::InvalidState => write!(f, "invalid compiler state"),
         }
     }

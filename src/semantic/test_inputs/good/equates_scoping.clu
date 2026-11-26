@@ -1,0 +1,41 @@
+start_up = proc()
+    outer = 1
+    i: int := outer
+    if i = outer then
+        inner = outer + 1
+        i := inner
+    elseif i = 2 then
+        inner = outer + 2
+        i := inner
+    else
+        inner = outer + 3
+        i := inner
+    end
+    while i < outer + 10 do
+        step = outer * 2
+        i := i + step
+        if i > 5 then
+            break
+        end
+    end
+    begin
+        local = 100
+        begin
+            nested = local + outer
+            i := nested
+        end
+        i := local
+    end
+    begin
+        local = 200
+        i := local
+    end
+    begin
+        only = 1
+    end
+    nested: int := 3
+end start_up
+
+empty = proc()
+    unused = 42
+end empty

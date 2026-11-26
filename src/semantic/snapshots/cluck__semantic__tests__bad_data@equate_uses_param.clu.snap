@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_uses_param.clu
+---
+src: |
+  p = proc(x: int)
+      limit = x + 1
+  end p
+err: |-
+  NonConstantEquate(
+      "'x'",
+  )

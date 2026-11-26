@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_shadows_param.clu
+---
+src: |
+  p = proc(limit: int)
+      limit = 10
+  end p
+err: |-
+  DuplicateSymbol(
+      "limit",
+  )

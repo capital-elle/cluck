@@ -1,0 +1,842 @@
+//! Evaluate the constant expressions that equates bind (CLU §8.3).
+//!
+//! Every use of an equated name is replaced by its value, so equates never reach code
+//! generation. The operations follow the manual's Appendix II and match what code generation
+//! emits for the same operations at run time: a condition that would signal at run time is a
+//! compile-time error here.
+
+use std::collections::HashMap;
+
+use crate::lex::{CluChar, CluString, SourceSpan};
+use crate::parser::ast;
+
+use super::analyzer::{Analyzer, Binding};
+use super::builtins::{BuiltinType, Implementation, InlineOp, IntOp, ResolvedOp};
+use super::error::SemanticError;
+use super::sem_tree::{Primary, TypeSpec};
+
+/// The value of a constant expression.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ConstValue {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Real(f64),
+    Char(CluChar),
+    String(CluString),
+}
+
+impl ConstValue {
+    pub fn typ(&self) -> TypeSpec {
+        match self {
+            ConstValue::Null => TypeSpec::Null,
+            ConstValue::Bool(_) => TypeSpec::Bool,
+            ConstValue::Int(_) => TypeSpec::Int,
+            ConstValue::Real(_) => TypeSpec::Real,
+            ConstValue::Char(_) => TypeSpec::Char,
+            ConstValue::String(_) => TypeSpec::String,
+        }
+    }
+
+    pub fn to_primary(&self) -> Primary {
+        match self {
+            ConstValue::Null => Primary::Nil,
+            ConstValue::Bool(b) => Primary::BoolLiteral(*b),
+            ConstValue::Int(i) => Primary::IntLiteral(*i),
+            ConstValue::Real(r) => Primary::RealLiteral(*r),
+            ConstValue::Char(c) => Primary::CharLiteral(*c),
+            ConstValue::String(s) => Primary::StringLiteral(s.clone()),
+        }
+    }
+}
+
+/// Returns `true` for the built-in types whose values can be constants.
+pub fn is_constant_type(typ: &TypeSpec) -> bool {
+    matches!(
+        typ,
+        TypeSpec::Null
+            | TypeSpec::Bool
+            | TypeSpec::Int
+            | TypeSpec::Real
+            | TypeSpec::Char
+            | TypeSpec::String
+    )
+}
+
+/// Check the names in an equate group and evaluate every equate, returning them in source order.
+///
+/// Equates in a group may refer to each other in any order. Every cycle is reported before any
+/// equate is evaluated, so an error in a skipped operand can't hide one. The ordering and the
+/// evaluation are both iterative across equates, so a long chain of forward references can't
+/// overflow the stack.
+pub(super) fn evaluate_equates(
+    analyzer: &Analyzer,
+    equates: &[ast::SpannedEquate],
+) -> Result<Vec<(String, ConstValue)>, SemanticError> {
+    let mut index = HashMap::with_capacity(equates.len());
+    for (i, equate) in equates.iter().enumerate() {
+        let name = equate.node.name.as_str();
+        if analyzer.in_scope(name) || index.insert(name, i).is_some() {
+            return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(equate.span));
+        }
+    }
+    let order = dependency_order(equates, &index)?;
+    let mut evaluator = Evaluator {
+        analyzer,
+        index,
+        values: vec![None; equates.len()],
+    };
+    for i in order {
+        let value = evaluator
+            .evaluate(&equates[i].node.value)
+            .map_err(|error| error.at(equates[i].span))?;
+        evaluator.values[i] = Some(value);
+    }
+    equates
+        .iter()
+        .zip(evaluator.values)
+        .map(|(equate, value)| {
+            let value = value.ok_or(SemanticError::InvalidState)?;
+            Ok((equate.node.name.clone(), value))
+        })
+        .collect()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Visit {
+    Unvisited,
+    Visiting,
+    Visited,
+}
+
+/// Order the equates so that each comes after every equate in the group that it refers to,
+/// reporting the first reference that closes a cycle.
+fn dependency_order(
+    equates: &[ast::SpannedEquate],
+    index: &HashMap<&str, usize>,
+) -> Result<Vec<usize>, SemanticError> {
+    let references: Vec<_> = equates
+        .iter()
+        .map(|equate| {
+            let mut found = vec![];
+            collect_references(&equate.node.value, index, &mut found);
+            found
+        })
+        .collect();
+    let mut visits = vec![Visit::Unvisited; equates.len()];
+    let mut order = Vec::with_capacity(equates.len());
+    let mut stack: Vec<(usize, usize)> = vec![];
+    for root in 0..equates.len() {
+        if visits[root] != Visit::Unvisited {
+            continue;
+        }
+        visits[root] = Visit::Visiting;
+        stack.push((root, 0));
+        while let Some((node, next)) = stack.last_mut() {
+            let node = *node;
+            let Some(&(target, span)) = references[node].get(*next) else {
+                visits[node] = Visit::Visited;
+                order.push(node);
+                stack.pop();
+                continue;
+            };
+            *next += 1;
+            match visits[target] {
+                Visit::Visiting => {
+                    return Err(
+                        SemanticError::CyclicEquate(equates[target].node.name.clone()).at(span),
+                    )
+                }
+                Visit::Unvisited => {
+                    visits[target] = Visit::Visiting;
+                    stack.push((target, 0));
+                }
+                Visit::Visited => {}
+            }
+        }
+    }
+    Ok(order)
+}
+
+/// Collect the references to equates of the group, in source order. This includes skipped
+/// `cand` and `cor` operands, which must still be constant. Invoked names and array
+/// constructors are left out, since evaluation rejects them without looking up any equate.
+fn collect_references(
+    exp: &ast::SpannedExpression,
+    index: &HashMap<&str, usize>,
+    found: &mut Vec<(usize, Option<SourceSpan>)>,
+) {
+    match &exp.node {
+        ast::Expression::Primary(ast::Primary::Identifier(name)) => {
+            if let Some(&i) = index.get(name.as_str()) {
+                found.push((i, exp.span));
+            }
+        }
+        ast::Expression::Primary(ast::Primary::Invocation { target, args }) => {
+            if let ast::Primary::TypeOperation { .. } = **target {
+                for arg in args {
+                    collect_references(arg, index, found);
+                }
+            }
+        }
+        ast::Expression::Primary(_) => {}
+        ast::Expression::UnaryExp { exp, .. } => collect_references(exp, index, found),
+        ast::Expression::BinaryExp { left, right, .. } => {
+            collect_references(left, index, found);
+            collect_references(right, index, found);
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Evaluate,
+    /// Check the expression's type and constness without performing its operations, for the
+    /// right operand of a `cand` or `cor` that short-circuits.
+    Check,
+}
+
+/// What evaluating an expression gives: its value, or only its type in check mode.
+enum Outcome {
+    Value(ConstValue),
+    Checked(TypeSpec),
+}
+
+impl Outcome {
+    fn typ(&self) -> TypeSpec {
+        match self {
+            Outcome::Value(value) => value.typ(),
+            Outcome::Checked(typ) => typ.clone(),
+        }
+    }
+}
+
+struct Evaluator<'a, 'lib> {
+    analyzer: &'a Analyzer<'lib>,
+    index: HashMap<&'a str, usize>,
+    /// The values of the group's equates evaluated so far.
+    values: Vec<Option<ConstValue>>,
+}
+
+impl Evaluator<'_, '_> {
+    fn evaluate(&mut self, exp: &ast::SpannedExpression) -> Result<ConstValue, SemanticError> {
+        match self.expression(exp, Mode::Evaluate)? {
+            Outcome::Value(value) => Ok(value),
+            Outcome::Checked(_) => Err(SemanticError::InvalidState),
+        }
+    }
+
+    fn expression(
+        &mut self,
+        exp: &ast::SpannedExpression,
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        let outcome = self
+            .expression_node(&exp.node, mode)
+            .map_err(|error| error.at(exp.span))?;
+        // Even a literal only gives its type in check mode, so no operation above it runs.
+        Ok(match (mode, outcome) {
+            (Mode::Check, outcome) => Outcome::Checked(outcome.typ()),
+            (Mode::Evaluate, outcome) => outcome,
+        })
+    }
+
+    fn expression_node(
+        &mut self,
+        exp: &ast::Expression,
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        match exp {
+            ast::Expression::Primary(primary) => self.primary(primary, mode),
+            ast::Expression::UnaryExp { op, exp } => {
+                let operand = self.expression(exp, mode)?;
+                let typ = unary_type(*op, &operand.typ())?;
+                match operand {
+                    Outcome::Value(value) => Ok(Outcome::Value(apply_unary(*op, value)?)),
+                    Outcome::Checked(_) => Ok(Outcome::Checked(typ)),
+                }
+            }
+            ast::Expression::BinaryExp {
+                op: op @ (ast::BinaryOp::Cand | ast::BinaryOp::Cor),
+                left,
+                right,
+            } => self.short_circuit(*op, left, right, mode),
+            ast::Expression::BinaryExp { op, left, right } => {
+                let left = self.expression(left, mode)?;
+                let right = self.expression(right, mode)?;
+                let typ = binary_type(*op, &left.typ(), &right.typ())?;
+                match (left, right) {
+                    (Outcome::Value(a), Outcome::Value(b)) => {
+                        Ok(Outcome::Value(apply_binary(*op, a, b)?))
+                    }
+                    _ => Ok(Outcome::Checked(typ)),
+                }
+            }
+        }
+    }
+
+    /// `cand` and `cor` skip their right operand when the left one decides the result. The
+    /// skipped operand is still checked, so it must be a constant `bool` expression.
+    fn short_circuit(
+        &mut self,
+        op: ast::BinaryOp,
+        left: &ast::SpannedExpression,
+        right: &ast::SpannedExpression,
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        let left_outcome = self.expression(left, mode)?;
+        expect_bool(&left_outcome.typ()).map_err(|error| error.at(left.span))?;
+        let decided = match &left_outcome {
+            Outcome::Value(ConstValue::Bool(b)) => *b == (op == ast::BinaryOp::Cor),
+            _ => false,
+        };
+        let right_mode = if decided { Mode::Check } else { mode };
+        let right_outcome = self.expression(right, right_mode)?;
+        expect_bool(&right_outcome.typ()).map_err(|error| error.at(right.span))?;
+        match (mode, decided) {
+            (Mode::Check, _) => Ok(Outcome::Checked(TypeSpec::Bool)),
+            (Mode::Evaluate, true) => Ok(left_outcome),
+            (Mode::Evaluate, false) => Ok(right_outcome),
+        }
+    }
+
+    fn primary(&mut self, primary: &ast::Primary, mode: Mode) -> Result<Outcome, SemanticError> {
+        let value = match primary {
+            ast::Primary::Nil => ConstValue::Null,
+            ast::Primary::BoolLiteral(b) => ConstValue::Bool(*b),
+            ast::Primary::IntLiteral(i) => ConstValue::Int(*i),
+            ast::Primary::RealLiteral(r) => ConstValue::Real(real_literal(*r)?),
+            ast::Primary::CharLiteral(c) => ConstValue::Char(*c),
+            ast::Primary::StringLiteral(s) => ConstValue::String(s.clone()),
+            ast::Primary::Identifier(name) => self.identifier(name)?,
+            ast::Primary::Invocation { target, args } => match &**target {
+                ast::Primary::TypeOperation {
+                    typ,
+                    name,
+                    parameters,
+                } => return self.builtin_call(typ, name, parameters, args, mode),
+                ast::Primary::Identifier(name) => {
+                    return Err(SemanticError::NonConstantEquate(format!("'{name}'")))
+                }
+                _ => {
+                    return Err(SemanticError::Unsupported(
+                        "invocation of a non-identifier target".to_owned(),
+                    ))
+                }
+            },
+            ast::Primary::ArrayConstructor { .. } => {
+                return Err(SemanticError::NonConstantEquate(
+                    "array constructor".to_owned(),
+                ))
+            }
+            ast::Primary::TypeOperation {
+                typ,
+                name,
+                parameters,
+            } => {
+                self.analyzer
+                    .resolve_type_operation(typ, name, parameters)?;
+                return Err(SemanticError::Unsupported(
+                    "a type operation used as a value".to_owned(),
+                ));
+            }
+        };
+        Ok(Outcome::Value(value))
+    }
+
+    fn identifier(&mut self, name: &str) -> Result<ConstValue, SemanticError> {
+        if let Some(&i) = self.index.get(name) {
+            return self.values[i].clone().ok_or(SemanticError::InvalidState);
+        }
+        match self.analyzer.lookup(name) {
+            Some(Binding::Constant { value, .. }) => Ok(value.clone()),
+            Some(Binding::Variable(_) | Binding::Procedure) => {
+                Err(SemanticError::NonConstantEquate(format!("'{name}'")))
+            }
+            None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
+        }
+    }
+
+    fn builtin_call(
+        &mut self,
+        typ: &ast::TypeSpec,
+        name: &str,
+        parameters: &[ast::Constant],
+        args: &[ast::SpannedExpression],
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        let op = self
+            .analyzer
+            .resolve_type_operation(typ, name, parameters)?;
+        let op_name = format!("{:?}", op.op());
+        if args.len() != op.args().len() {
+            return Err(SemanticError::ArgumentCountMismatch {
+                name: op_name,
+                expected: op.args().len(),
+                got: args.len(),
+            });
+        }
+        let constant_signature = is_constant_type(op.owner())
+            && op.args().iter().all(is_constant_type)
+            && op.returns().iter().all(is_constant_type);
+        if !constant_signature {
+            return Err(SemanticError::NonConstantEquate(format!("'{op_name}'")));
+        }
+        let [result_type] = op.returns() else {
+            return Err(SemanticError::CallNotSingleValued {
+                name: op_name,
+                results: op.returns().len(),
+            });
+        };
+
+        let mut values = Vec::with_capacity(args.len());
+        for (arg, want) in args.iter().zip(op.args()) {
+            let outcome = self.expression(arg, mode)?;
+            let got = outcome.typ();
+            if got != *want {
+                return Err(
+                    SemanticError::TypeMismatch(format!("{got:?}"), format!("{want:?}"))
+                        .at(arg.span),
+                );
+            }
+            if let Outcome::Value(value) = outcome {
+                values.push(value);
+            }
+        }
+        if mode == Mode::Check {
+            return Ok(Outcome::Checked(result_type.clone()));
+        }
+        Ok(Outcome::Value(apply_builtin(&op, &op_name, &values)?))
+    }
+}
+
+fn apply_builtin(
+    op: &ResolvedOp,
+    op_name: &str,
+    values: &[ConstValue],
+) -> Result<ConstValue, SemanticError> {
+    match op.op().implementation {
+        Implementation::Inline(InlineOp::Int(int_op)) => {
+            let ints = values
+                .iter()
+                .map(|value| match value {
+                    ConstValue::Int(i) => Ok(*i),
+                    _ => Err(SemanticError::InvalidState),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            apply_int(int_op, &ints)
+        }
+        Implementation::Runtime(_) => match (op.op().owner, op.op().name, values) {
+            (BuiltinType::Int, "parse", [ConstValue::String(s)]) => {
+                int_parse(&s.0).map(ConstValue::Int)
+            }
+            (BuiltinType::Int, "unparse", [ConstValue::Int(i)]) => {
+                Ok(ConstValue::String(CluString(i.to_string().into_bytes())))
+            }
+            _ => Err(SemanticError::Unsupported(format!(
+                "constant evaluation of '{op_name}'"
+            ))),
+        },
+    }
+}
+
+fn signal(op: &str, condition: &str) -> SemanticError {
+    SemanticError::ConstantEvaluation(format!("{op} signals {condition}"))
+}
+
+fn int_op_name(op: IntOp) -> &'static str {
+    match op {
+        IntOp::Add => "int$add",
+        IntOp::Sub => "int$sub",
+        IntOp::Mul => "int$mul",
+        IntOp::Minus => "int$minus",
+        IntOp::Div => "int$div",
+        IntOp::Mod => "int$mod",
+        IntOp::Power => "int$power",
+        IntOp::Lt => "int$lt",
+        IntOp::Le => "int$le",
+        IntOp::Ge => "int$ge",
+        IntOp::Gt => "int$gt",
+        IntOp::Equal => "int$equal",
+        IntOp::Copy => "int$copy",
+    }
+}
+
+/// Apply an int operation as code generation does, reporting each signal as an error.
+fn apply_int(op: IntOp, args: &[i64]) -> Result<ConstValue, SemanticError> {
+    let name = int_op_name(op);
+    let overflow = || signal(name, "overflow");
+    let zero_divide = || signal(name, "zero_divide");
+    let int = |result: Option<i64>| result.map(ConstValue::Int).ok_or_else(overflow);
+    match (op, args) {
+        (IntOp::Add, &[a, b]) => int(a.checked_add(b)),
+        (IntOp::Sub, &[a, b]) => int(a.checked_sub(b)),
+        (IntOp::Mul, &[a, b]) => int(a.checked_mul(b)),
+        (IntOp::Minus, &[a]) => int(a.checked_neg()),
+        (IntOp::Div, &[_, 0]) | (IntOp::Mod, &[_, 0]) => Err(zero_divide()),
+        (IntOp::Div, &[a, b]) => int(a.checked_div_euclid(b)),
+        // Every int is a multiple of -1, and `rem_euclid` would overflow for `int_min`.
+        (IntOp::Mod, &[_, -1]) => Ok(ConstValue::Int(0)),
+        (IntOp::Mod, &[a, b]) => Ok(ConstValue::Int(a.rem_euclid(b))),
+        (IntOp::Power, &[_, b]) if b < 0 => Err(signal(name, "negative_exponent")),
+        (IntOp::Power, &[a, b]) => int(int_power(a, b)),
+        (IntOp::Lt, &[a, b]) => Ok(ConstValue::Bool(a < b)),
+        (IntOp::Le, &[a, b]) => Ok(ConstValue::Bool(a <= b)),
+        (IntOp::Ge, &[a, b]) => Ok(ConstValue::Bool(a >= b)),
+        (IntOp::Gt, &[a, b]) => Ok(ConstValue::Bool(a > b)),
+        (IntOp::Equal, &[a, b]) => Ok(ConstValue::Bool(a == b)),
+        (IntOp::Copy, &[a]) => Ok(ConstValue::Int(a)),
+        _ => Err(SemanticError::InvalidState),
+    }
+}
+
+/// Exponentiation by squaring, as `codegen_int_power` emits it: only products that are used are
+/// checked, so `2 ** 62` and `(-2) ** 63` fit although the next square of the factor wouldn't.
+fn int_power(base: i64, exponent: i64) -> Option<i64> {
+    let mut result: i64 = 1;
+    let mut factor = base;
+    let mut remaining = exponent;
+    while remaining != 0 {
+        if remaining & 1 != 0 {
+            result = result.checked_mul(factor)?;
+        }
+        remaining >>= 1;
+        if remaining != 0 {
+            factor = factor.checked_mul(factor)?;
+        }
+    }
+    Some(result)
+}
+
+/// `int$parse`, as libcluck implements it: the whole string is checked for `bad_format` before
+/// any digit can signal `overflow`.
+fn int_parse(bytes: &[u8]) -> Result<i64, SemanticError> {
+    let (negative, digits) = match bytes {
+        [b'-', rest @ ..] => (true, rest),
+        [b'+', rest @ ..] => (false, rest),
+        _ => (false, bytes),
+    };
+    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
+        return Err(signal("int$parse", "bad_format"));
+    }
+    let limit = i64::MAX.unsigned_abs() + u64::from(negative);
+    let mut magnitude: u64 = 0;
+    for &digit in digits {
+        let digit = u64::from(digit - b'0');
+        if magnitude > (limit - digit) / 10 {
+            return Err(signal("int$parse", "overflow"));
+        }
+        magnitude = magnitude * 10 + digit;
+    }
+    Ok(if negative {
+        0u64.wrapping_sub(magnitude) as i64
+    } else {
+        magnitude as i64
+    })
+}
+
+/// A real constant must be a normalized, finite value (Appendix II, section 4).
+///
+/// The lexer has already rounded the literal to an `f64`, so a literal just outside the range,
+/// such as `1e-400`, can't be told apart exactly from one at its edge. Exact checks against
+/// `Real_Min` and `Real_Max` wait for the real literal and operation work in ELI-75.
+fn real_literal(r: f64) -> Result<f64, SemanticError> {
+    if !r.is_finite() {
+        return Err(SemanticError::ConstantEvaluation(
+            "real literal overflows".to_owned(),
+        ));
+    }
+    if r.is_subnormal() {
+        return Err(SemanticError::ConstantEvaluation(
+            "real literal underflows".to_owned(),
+        ));
+    }
+    Ok(r)
+}
+
+/// Check a real operation's result. `nonzero` says whether the exact result is nonzero, so a
+/// zero result means it underflowed. IEEE 754 arithmetic rounds before this check, so results at
+/// the edge of the range are only approximately checked until ELI-75.
+fn real_result(name: &str, result: f64, nonzero: bool) -> Result<ConstValue, SemanticError> {
+    if result.is_nan() {
+        Err(SemanticError::ConstantEvaluation(format!(
+            "{name} has no defined result"
+        )))
+    } else if result.is_infinite() {
+        Err(signal(name, "overflow"))
+    } else if result.is_subnormal() || (nonzero && result == 0.0) {
+        Err(signal(name, "underflow"))
+    } else {
+        Ok(ConstValue::Real(result))
+    }
+}
+
+fn apply_real(op: ast::BinaryOp, a: f64, b: f64) -> Result<ConstValue, SemanticError> {
+    match op {
+        ast::BinaryOp::Add => real_result("real$add", a + b, false),
+        ast::BinaryOp::Sub => real_result("real$sub", a - b, false),
+        ast::BinaryOp::Mul => real_result("real$mul", a * b, a != 0.0 && b != 0.0),
+        ast::BinaryOp::Div if b == 0.0 => Err(signal("real$div", "zero_divide")),
+        ast::BinaryOp::Div => real_result("real$div", a / b, a != 0.0),
+        ast::BinaryOp::Pow if a == 0.0 && b < 0.0 => Err(signal("real$power", "zero_divide")),
+        ast::BinaryOp::Pow if a < 0.0 && b.fract() != 0.0 => {
+            Err(signal("real$power", "complex_result"))
+        }
+        ast::BinaryOp::Pow => real_result("real$power", a.powf(b), a != 0.0),
+        _ => Err(SemanticError::InvalidState),
+    }
+}
+
+fn expect_bool(typ: &TypeSpec) -> Result<(), SemanticError> {
+    if *typ != TypeSpec::Bool {
+        return Err(SemanticError::TypeMismatch(
+            format!("{typ:?}"),
+            "Bool".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn unary_type(op: ast::UnaryOp, typ: &TypeSpec) -> Result<TypeSpec, SemanticError> {
+    let want = match op {
+        ast::UnaryOp::Negate if matches!(typ, TypeSpec::Int | TypeSpec::Real) => {
+            return Ok(typ.clone())
+        }
+        ast::UnaryOp::Not if *typ == TypeSpec::Bool => return Ok(TypeSpec::Bool),
+        ast::UnaryOp::Negate => "Int or Real",
+        ast::UnaryOp::Not => "Bool",
+    };
+    Err(SemanticError::TypeMismatch(
+        format!("{typ:?}"),
+        want.to_owned(),
+    ))
+}
+
+fn apply_unary(op: ast::UnaryOp, value: ConstValue) -> Result<ConstValue, SemanticError> {
+    match (op, value) {
+        (ast::UnaryOp::Negate, ConstValue::Int(i)) => apply_int(IntOp::Minus, &[i]),
+        (ast::UnaryOp::Negate, ConstValue::Real(r)) => Ok(ConstValue::Real(-r)),
+        (ast::UnaryOp::Not, ConstValue::Bool(b)) => Ok(ConstValue::Bool(!b)),
+        _ => Err(SemanticError::InvalidState),
+    }
+}
+
+/// The name of the operation that an infix operator stands for (Appendix II). A negated
+/// comparison such as `~<` is the negation of the operation it names.
+fn operation_name(op: ast::BinaryOp) -> &'static str {
+    match op {
+        ast::BinaryOp::Add => "add",
+        ast::BinaryOp::Sub => "sub",
+        ast::BinaryOp::Mul => "mul",
+        ast::BinaryOp::Div => "div",
+        ast::BinaryOp::Remainder => "mod",
+        ast::BinaryOp::Pow => "power",
+        ast::BinaryOp::Equals | ast::BinaryOp::NotEquals => "equal",
+        ast::BinaryOp::LessThan | ast::BinaryOp::NotLessThan => "lt",
+        ast::BinaryOp::LessThanOrEqual | ast::BinaryOp::NotLessThanOrEqual => "le",
+        ast::BinaryOp::GreaterThan | ast::BinaryOp::NotGreaterThan => "gt",
+        ast::BinaryOp::GreaterThanOrEqual | ast::BinaryOp::NotGreaterThanOrEqual => "ge",
+        ast::BinaryOp::And => "and",
+        ast::BinaryOp::Or => "or",
+        ast::BinaryOp::Cand => "cand",
+        ast::BinaryOp::Cor => "cor",
+    }
+}
+
+fn is_comparison(op: ast::BinaryOp) -> bool {
+    op.is_boolean() && !is_logical(op)
+}
+
+fn is_logical(op: ast::BinaryOp) -> bool {
+    matches!(
+        op,
+        ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor
+    )
+}
+
+/// The type of `left op right`, or the error for an operation that the operands' type doesn't
+/// have. Evaluation and check mode share these rules, so a skipped operand is held to the same
+/// ones.
+fn binary_type(
+    op: ast::BinaryOp,
+    left: &TypeSpec,
+    right: &TypeSpec,
+) -> Result<TypeSpec, SemanticError> {
+    if left != right {
+        return Err(SemanticError::TypeMismatch(
+            format!("{left:?}"),
+            format!("{right:?}"),
+        ));
+    }
+    let unknown = || {
+        Err(SemanticError::UnknownOperation {
+            typ: format!("{left:?}"),
+            name: operation_name(op).to_owned(),
+        })
+    };
+    match left {
+        TypeSpec::Int | TypeSpec::Real if is_logical(op) => Err(SemanticError::TypeMismatch(
+            format!("{left:?}"),
+            "Bool".to_owned(),
+        )),
+        TypeSpec::Real if op == ast::BinaryOp::Remainder => unknown(),
+        TypeSpec::Int | TypeSpec::Real if is_comparison(op) => Ok(TypeSpec::Bool),
+        TypeSpec::Int | TypeSpec::Real => Ok(left.clone()),
+        TypeSpec::Bool
+            if is_logical(op) || matches!(op, ast::BinaryOp::Equals | ast::BinaryOp::NotEquals) =>
+        {
+            Ok(TypeSpec::Bool)
+        }
+        TypeSpec::Char | TypeSpec::String if is_comparison(op) => Ok(TypeSpec::Bool),
+        TypeSpec::Null if matches!(op, ast::BinaryOp::Equals | ast::BinaryOp::NotEquals) => {
+            Ok(TypeSpec::Bool)
+        }
+        TypeSpec::Bool | TypeSpec::Char | TypeSpec::String | TypeSpec::Null => unknown(),
+        TypeSpec::Array(_) | TypeSpec::Stream => Err(SemanticError::InvalidState),
+    }
+}
+
+/// Compare two values, or return `None` if `op` isn't a comparison. `~<` and the other negated
+/// comparisons are the negation of the comparison they name.
+fn compare<T: PartialOrd + ?Sized>(op: ast::BinaryOp, a: &T, b: &T) -> Option<bool> {
+    let (comparison, negated) = match op {
+        ast::BinaryOp::NotLessThan => (ast::BinaryOp::LessThan, true),
+        ast::BinaryOp::NotLessThanOrEqual => (ast::BinaryOp::LessThanOrEqual, true),
+        ast::BinaryOp::NotGreaterThan => (ast::BinaryOp::GreaterThan, true),
+        ast::BinaryOp::NotGreaterThanOrEqual => (ast::BinaryOp::GreaterThanOrEqual, true),
+        op => (op, false),
+    };
+    let result = match comparison {
+        ast::BinaryOp::Equals => a == b,
+        ast::BinaryOp::NotEquals => a != b,
+        ast::BinaryOp::LessThan => a < b,
+        ast::BinaryOp::LessThanOrEqual => a <= b,
+        ast::BinaryOp::GreaterThan => a > b,
+        ast::BinaryOp::GreaterThanOrEqual => a >= b,
+        _ => return None,
+    };
+    Some(result != negated)
+}
+
+/// Apply an operator to two values that `binary_type` has accepted.
+fn apply_binary(
+    op: ast::BinaryOp,
+    left: ConstValue,
+    right: ConstValue,
+) -> Result<ConstValue, SemanticError> {
+    let int_op = |op| match op {
+        ast::BinaryOp::Add => Some(IntOp::Add),
+        ast::BinaryOp::Sub => Some(IntOp::Sub),
+        ast::BinaryOp::Mul => Some(IntOp::Mul),
+        ast::BinaryOp::Div => Some(IntOp::Div),
+        ast::BinaryOp::Remainder => Some(IntOp::Mod),
+        ast::BinaryOp::Pow => Some(IntOp::Power),
+        _ => None,
+    };
+    if is_comparison(op) {
+        let result = match (&left, &right) {
+            (ConstValue::Int(a), ConstValue::Int(b)) => compare(op, a, b),
+            (ConstValue::Real(a), ConstValue::Real(b)) => compare(op, a, b),
+            (ConstValue::Bool(a), ConstValue::Bool(b)) => compare(op, a, b),
+            (ConstValue::Char(a), ConstValue::Char(b)) => compare(op, &a.0, &b.0),
+            (ConstValue::String(a), ConstValue::String(b)) => compare(op, &a.0[..], &b.0[..]),
+            (ConstValue::Null, ConstValue::Null) => compare(op, &(), &()),
+            _ => None,
+        };
+        return result
+            .map(ConstValue::Bool)
+            .ok_or(SemanticError::InvalidState);
+    }
+    match (left, right) {
+        (ConstValue::Int(a), ConstValue::Int(b)) => match int_op(op) {
+            Some(int_op) => apply_int(int_op, &[a, b]),
+            None => Err(SemanticError::InvalidState),
+        },
+        (ConstValue::Real(a), ConstValue::Real(b)) => apply_real(op, a, b),
+        (ConstValue::Bool(a), ConstValue::Bool(b)) => match op {
+            ast::BinaryOp::And => Ok(ConstValue::Bool(a & b)),
+            ast::BinaryOp::Or => Ok(ConstValue::Bool(a | b)),
+            _ => Err(SemanticError::InvalidState),
+        },
+        _ => Err(SemanticError::InvalidState),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{apply_int, evaluate_equates, int_parse, ConstValue, IntOp};
+    use crate::parser::ast::{Equate, Expression, Primary, Spanned};
+    use crate::semantic::{analyzer::Analyzer, library::Library};
+
+    fn int(op: IntOp, args: &[i64]) -> Option<i64> {
+        match apply_int(op, args) {
+            Ok(ConstValue::Int(i)) => Some(i),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn int_boundaries_match_code_generation() {
+        assert_eq!(int(IntOp::Div, &[-7, 2]), Some(-4));
+        assert_eq!(int(IntOp::Div, &[-7, -2]), Some(4));
+        assert_eq!(int(IntOp::Div, &[i64::MIN, -1]), None);
+        assert_eq!(int(IntOp::Mod, &[-7, 2]), Some(1));
+        assert_eq!(int(IntOp::Mod, &[-7, -2]), Some(1));
+        assert_eq!(int(IntOp::Mod, &[i64::MIN, -1]), Some(0));
+        assert_eq!(int(IntOp::Div, &[7, -2]), Some(-3));
+        assert_eq!(int(IntOp::Mod, &[7, -2]), Some(1));
+        assert_eq!(int(IntOp::Div, &[-1, i64::MIN]), Some(1));
+        assert_eq!(int(IntOp::Mod, &[-1, i64::MIN]), Some(i64::MAX));
+        assert_eq!(int(IntOp::Minus, &[i64::MIN]), None);
+        assert_eq!(int(IntOp::Power, &[-2, 63]), Some(i64::MIN));
+        assert_eq!(int(IntOp::Power, &[2, 62]), Some(1 << 62));
+        assert_eq!(int(IntOp::Power, &[2, 63]), None);
+        assert_eq!(int(IntOp::Power, &[0, 0]), Some(1));
+        assert_eq!(int(IntOp::Power, &[0, i64::MAX]), Some(0));
+        assert_eq!(int(IntOp::Power, &[1, i64::MAX]), Some(1));
+        assert_eq!(int(IntOp::Power, &[-1, i64::MAX]), Some(-1));
+        assert_eq!(int(IntOp::Power, &[-1, i64::MAX - 1]), Some(1));
+    }
+
+    #[test]
+    fn int_parse_matches_the_runtime() {
+        assert_eq!(int_parse(b"-9223372036854775808").ok(), Some(i64::MIN));
+        assert_eq!(int_parse(b"+9223372036854775807").ok(), Some(i64::MAX));
+        assert!(int_parse(b"9223372036854775808").is_err());
+        assert!(int_parse(b"-9223372036854775809").is_err());
+        assert_eq!(int_parse(b"-0").ok(), Some(0));
+        assert_eq!(int_parse(b"+0").ok(), Some(0));
+        assert!(int_parse(b"").is_err());
+        assert!(int_parse(b"-").is_err());
+        let bad_format = int_parse(b"99999999999999999999x").unwrap_err();
+        assert_eq!(
+            bad_format.to_string(),
+            "constant evaluation failed: int$parse signals bad_format"
+        );
+    }
+
+    #[test]
+    fn long_forward_reference_chain_does_not_overflow_the_stack() {
+        const LENGTH: usize = 5000;
+        let equate = |i: usize, value: Primary| {
+            Spanned::new(
+                Equate {
+                    name: format!("a{i}"),
+                    value: Spanned::new(Expression::Primary(value), None),
+                },
+                None,
+            )
+        };
+        let mut equates: Vec<_> = (0..LENGTH)
+            .map(|i| equate(i, Primary::Identifier(format!("a{}", i + 1))))
+            .collect();
+        equates.push(equate(LENGTH, Primary::IntLiteral(1)));
+
+        let lib = Library::new();
+        let analyzer = Analyzer::new("test", &lib);
+        let values = evaluate_equates(&analyzer, &equates).unwrap();
+        assert_eq!(values.len(), LENGTH + 1);
+        assert!(values.iter().all(|(_, value)| *value == ConstValue::Int(1)));
+        assert_eq!(values[0].0, "a0");
+    }
+}

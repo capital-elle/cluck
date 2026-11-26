@@ -1,0 +1,232 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equates.clu
+---
+src: |
+  area = proc(radius: real) returns (real)
+      pi = 3.14159
+      return (pi * radius * radius)
+  end area
+
+  start_up = proc()
+      nothing = nil
+      yes = true
+      limit = 10
+      half = 0.5
+      initial = 'c'
+      greeting = "hello"
+      n: null := nothing
+      b: bool := yes
+      i: int := limit
+      r: real := half
+      c: char := initial
+      s: string := greeting
+      a: real := area(half)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "area",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "radius",
+                          ],
+                          typ: Real,
+                      },
+                  ],
+                  returns: [
+                      Real,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Real,
+                                      exp: BinaryExp {
+                                          op: Mul,
+                                          left: TypedExpression {
+                                              typ: Real,
+                                              exp: BinaryExp {
+                                                  op: Mul,
+                                                  left: TypedExpression {
+                                                      typ: Real,
+                                                      exp: Primary(
+                                                          RealLiteral(
+                                                              3.14159,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Real,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "radius",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                          right: TypedExpression {
+                                              typ: Real,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "radius",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "n",
+                              typ: Null,
+                              exp: TypedExpression {
+                                  typ: Null,
+                                  exp: Primary(
+                                      Nil,
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BoolLiteral(
+                                          true,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          10,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "r",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      RealLiteral(
+                                          0.5,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "c",
+                              typ: Char,
+                              exp: TypedExpression {
+                                  typ: Char,
+                                  exp: Primary(
+                                      CharLiteral(
+                                          'c',
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "s",
+                              typ: String,
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      StringLiteral(
+                                          "hello",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "a",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "area",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          0.5,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "area",
+          Proc {
+              name: "area",
+              args: [
+                  Real,
+              ],
+              returns: [
+                  Real,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "area",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

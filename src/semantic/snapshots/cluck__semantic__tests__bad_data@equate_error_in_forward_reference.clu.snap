@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_error_in_forward_reference.clu
+---
+src: |
+  start_up = proc()
+      total = later + 1
+      later = 1 / 0
+  end start_up
+err: |-
+  ConstantEvaluation(
+      "int$div signals zero_divide",
+  )

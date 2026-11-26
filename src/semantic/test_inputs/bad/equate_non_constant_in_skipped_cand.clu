@@ -1,0 +1,3 @@
+p = proc(x: bool)
+    flag = false cand x
+end p

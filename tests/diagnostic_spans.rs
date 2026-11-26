@@ -328,15 +328,47 @@ fn equate_without_a_value_points_at_the_token_after_equals() {
 }
 
 #[test]
-fn unsupported_equate_errors_cover_the_whole_equate() {
+fn equate_errors_point_at_the_offending_source() {
     for (relative, expected) in [
         (
-            "src/semantic/test_inputs/bad/equate_unsupported.clu",
-            "unsupported: equates at line 2, columns 3-13",
+            "src/semantic/test_inputs/bad/equate_assign.clu",
+            "cannot assign to constant 'limit' at line 3, columns 5-10",
         ),
         (
-            "src/semantic/test_inputs/bad/equate_in_block_unsupported.clu",
-            "unsupported: equates at line 3, columns 5-15",
+            "src/semantic/test_inputs/bad/equate_duplicate.clu",
+            "duplicate symbol 'limit' at line 3, columns 5-15",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_cycle_mutual.clu",
+            "equate 'a' depends on itself at line 3, columns 9-10",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_uses_param.clu",
+            "'x' cannot be used in a constant expression at line 2, columns 13-14",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_int_divide_by_zero.clu",
+            "constant evaluation failed: int$div signals zero_divide at line 2, columns 13-18",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_error_in_forward_reference.clu",
+            "constant evaluation failed: int$div signals zero_divide at line 3, columns 13-18",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_type_mismatch_in_skipped_cand.clu",
+            "type mismatch: expected Bool, got Int at line 2, columns 24-32",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_cand_non_bool_lhs.clu",
+            "type mismatch: expected Bool, got Int at line 2, columns 9-10",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_cand_non_bool_rhs.clu",
+            "type mismatch: expected Bool, got Int at line 2, columns 21-26",
+        ),
+        (
+            "src/semantic/test_inputs/bad/equate_conflicts_with_external_call.clu",
+            "duplicate symbol 'helper' at line 7, columns 9-19",
         ),
     ] {
         assert_eq!(semantic_error(relative).to_string(), expected, "{relative}");

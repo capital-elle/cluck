@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_real_divide_by_zero.clu
+---
+src: |
+  start_up = proc()
+      limit = 1.0 / 0.0
+  end start_up
+err: |-
+  ConstantEvaluation(
+      "real$div signals zero_divide",
+  )
