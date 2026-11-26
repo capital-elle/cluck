@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/bad/module_equate_uses_file_equate.clu
+---
+equ: |
+  limit = 100
+src: |
+  % The module equates belong to the procedure's module, so its use of `limit` counts too.
+  doubled = limit * 2
+
+  start_up = proc() returns (int)
+      limit: int := 5
+      return (doubled + limit)
+  end start_up
+res: |-
+  DuplicateSymbol(
+      "limit",
+  )

@@ -36,6 +36,12 @@ pub fn parse_str(src: &str) -> ast::Module {
     try_parse_str(src).expect("test source should parse")
 }
 
+/// Parse an equate file and add its equates to the library.
+pub fn register_equate_file_str(library: &mut Library, src: &str) -> Result<(), LibraryError> {
+    let equates = try_parse_equate_file_str(src).expect("test equate file should parse");
+    library.process_equate_file(&equates)
+}
+
 /// Parse and register a module's procedures in the library.
 pub fn register_str(
     library: &mut Library,

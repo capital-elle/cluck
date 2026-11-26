@@ -1,0 +1,7 @@
+% CLU §8.1 forbids the local name whichever comes first, the local or the external use.
+start_up = proc() returns (int)
+    begin
+        max_size: int := 3
+    end
+    return (max_size)
+end start_up

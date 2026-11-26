@@ -1,0 +1,4 @@
+% The compilation environment for constants_and_types.clu.
+max_size = 100
+ai = array[int]
+limit = max_size * 2
