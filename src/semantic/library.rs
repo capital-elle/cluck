@@ -32,7 +32,8 @@ pub enum LibraryError {
     /// No abstraction is bound to this name.
     NotFound(String),
     DuplicateName(String),
-    /// A procedure's signature failed semantic analysis, such as naming an unknown type.
+    /// The module's equates or a procedure's signature failed semantic analysis, such as a
+    /// signature naming an unknown type.
     Semantic(SemanticError),
 }
 
@@ -244,6 +245,20 @@ mod tests {
             )))
         );
         assert_eq!(library.stable_string(), before);
+    }
+
+    #[test]
+    fn registering_checks_the_module_scope_without_analysis() {
+        // A spec file is only registered, never analyzed, so registering must reject this itself.
+        let module = crate::testing::utils::parse_str(
+            "helper = int\nhelper = proc(x: helper)\nend helper\n",
+        );
+        let mut library = Library::new();
+
+        let Err(LibraryError::Semantic(error)) = library.process_module("module", &module) else {
+            panic!("registering should fail");
+        };
+        assert_eq!(error.to_string(), "duplicate symbol 'helper'");
     }
 
     #[test]

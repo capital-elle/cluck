@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/constant_equate_used_as_type.clu
+---
+src: |
+  limit = 10
+
+  start_up = proc()
+      x: limit := 3
+  end start_up
+err: |-
+  NotAType(
+      "limit",
+  )

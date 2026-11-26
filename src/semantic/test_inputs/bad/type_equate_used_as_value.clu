@@ -1,0 +1,5 @@
+ai = array[int]
+
+start_up = proc()
+    x: int := ai
+end start_up

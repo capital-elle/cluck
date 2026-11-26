@@ -85,12 +85,13 @@ impl fmt::Display for TypeSpec {
     }
 }
 
-/// The semantic tree keeps its own copy of the parser's types, so it isn't coupled to the parser's
-/// tree. A named type is resolved here, and fails if the name isn't a type.
-impl TryFrom<&ast::TypeSpec> for TypeSpec {
-    type Error = SemanticError;
-
-    fn try_from(typ: &ast::TypeSpec) -> Result<Self, SemanticError> {
+impl TypeSpec {
+    /// Convert a parser type, which may name types, into the semantic tree's own copy.
+    /// `named` resolves each name in the scope the type spec appears in.
+    pub(super) fn resolve(
+        typ: &ast::TypeSpec,
+        named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
+    ) -> Result<Self, SemanticError> {
         Ok(match typ {
             ast::TypeSpec::Null => TypeSpec::Null,
             ast::TypeSpec::Bool => TypeSpec::Bool,
@@ -98,9 +99,8 @@ impl TryFrom<&ast::TypeSpec> for TypeSpec {
             ast::TypeSpec::Real => TypeSpec::Real,
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
-            ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(inner.as_ref().try_into()?)),
-            ast::TypeSpec::Named(name) if name == "stream" => TypeSpec::Stream,
-            ast::TypeSpec::Named(name) => return Err(SemanticError::UndefinedSymbol(name.clone())),
+            ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(Self::resolve(inner, named)?)),
+            ast::TypeSpec::Named(name) => named(name)?,
         })
     }
 }

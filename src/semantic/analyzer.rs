@@ -7,7 +7,7 @@ use std::fmt;
 use crate::parser::ast;
 
 use super::builtins::{self, ResolvedOp};
-use super::const_eval::{self, ConstValue};
+use super::const_eval::{self, ConstValue, EquateValue};
 use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
@@ -22,6 +22,8 @@ pub(super) enum Binding {
     Variable(TypeSpec),
     /// A name bound by an equate, which every use is replaced with.
     Constant { typ: TypeSpec, value: ConstValue },
+    /// A name an equate binds to a type (CLU §8.3.1), usable wherever a type spec is.
+    Type(TypeSpec),
     /// The current routine's own name (CLU §13). Bound so nested scopes cannot
     /// redeclare it, while remaining distinct from typed variables until routines can be used as
     /// values.
@@ -109,7 +111,7 @@ impl<'lib> Analyzer<'lib> {
     pub fn get_type(&self, name: &str) -> Option<&super::sem_tree::TypeSpec> {
         match self.lookup(name)? {
             Binding::Variable(typ) | Binding::Constant { typ, .. } => Some(typ),
-            Binding::Procedure => None,
+            Binding::Type(_) | Binding::Procedure => None,
         }
     }
 
@@ -125,7 +127,9 @@ impl<'lib> Analyzer<'lib> {
     fn resolve_assignable_var(&self, name: &str) -> Result<TypeSpec, SemanticError> {
         match self.lookup(name) {
             Some(Binding::Variable(typ)) => Ok(typ.clone()),
-            Some(Binding::Constant { .. }) => Err(SemanticError::AssignToConstant(name.to_owned())),
+            Some(Binding::Constant { .. } | Binding::Type(_)) => {
+                Err(SemanticError::AssignToConstant(name.to_owned()))
+            }
             Some(Binding::Procedure) | None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
         }
     }
@@ -158,44 +162,58 @@ impl<'lib> Analyzer<'lib> {
         }
         for (name, value) in const_eval::evaluate_equates(self, equates)? {
             self.proc_local_names.insert(name.clone());
-            self.bind_constant(name, value);
+            self.bind_equate(name, value);
         }
         Ok(())
     }
 
-    fn bind_constant(&mut self, name: String, value: ConstValue) {
-        let typ = value.typ();
-        self.cur_scope()
-            .insert(name, Binding::Constant { typ, value });
+    /// Evaluate a module's equates and bind them in the current scope.
+    fn process_module_equates(
+        &mut self,
+        equates: &[ast::SpannedEquate],
+    ) -> Result<(), SemanticError> {
+        for (name, value) in const_eval::evaluate_equates(self, equates)? {
+            self.bind_equate(name, value);
+        }
+        Ok(())
     }
 
-    /// Resolve the types in each procedure's signature, in source order. Signatures are resolved
-    /// once, here, so that a caller in another module never resolves them in its own scope.
+    fn bind_equate(&mut self, name: String, value: EquateValue) {
+        let binding = match value {
+            EquateValue::Constant(value) => Binding::Constant {
+                typ: value.typ(),
+                value,
+            },
+            EquateValue::Type(typ) => Binding::Type(typ),
+        };
+        self.cur_scope().insert(name, binding);
+    }
+
+    /// Resolve the types in each procedure's signature, in source order, in the procedure's own
+    /// scope. Signatures are resolved once, here, so that a caller in another module never
+    /// resolves them against its own equates.
     pub(super) fn resolve_signatures(ast: &ast::Module) -> Result<Vec<Signature>, SemanticError> {
         let library = Library::new();
-        let analyzer = Analyzer::new("", &library);
-        ast.components
-            .iter()
-            .map(|item| {
-                let ast::TopLevelItem::Procedure(procedure) = &item.node;
-                let resolve = |types: &mut dyn Iterator<Item = &ast::TypeSpec>| {
-                    types
-                        .map(|typ| analyzer.process_typespec(typ))
-                        .collect::<Result<Vec<_>, _>>()
-                        .map_err(|error| error.at(item.span))
-                };
-                Ok(Signature {
-                    args: resolve(
-                        &mut procedure
-                            .arg_list
+        let mut analyzer = Analyzer::new("", &library);
+        analyzer.process_module_scope(ast)?;
+        let mut signatures = Vec::with_capacity(ast.components.len());
+        for item in &ast.components {
+            let ast::TopLevelItem::Procedure(procedure) = &item.node;
+            let signature = analyzer
+                .in_procedure(procedure, |_, heading| {
+                    Ok(Signature {
+                        args: heading
+                            .args
                             .iter()
-                            .flat_map(|decl| decl.params())
-                            .map(|(_, typ)| typ),
-                    )?,
-                    returns: resolve(&mut procedure.returns.iter())?,
+                            .flat_map(|decl| decl.names.iter().map(|_| decl.typ.clone()))
+                            .collect(),
+                        returns: heading.returns,
+                    })
                 })
-            })
-            .collect()
+                .map_err(|error| error.at(item.span))?;
+            signatures.push(signature);
+        }
+        Ok(signatures)
     }
 
     /// Analyze a parsed module, performing type checking and producing a semantic tree.
@@ -207,18 +225,22 @@ impl<'lib> Analyzer<'lib> {
         Ok(desugar.desugar_module(module))
     }
 
+    /// Bind a module's equates, and check that no procedure has the name of one.
+    fn process_module_scope(&mut self, ast: &ast::Module) -> Result<(), SemanticError> {
+        self.process_module_equates(&ast.equates)?;
+        for item in &ast.components {
+            let ast::TopLevelItem::Procedure(p) = &item.node;
+            if self.cur_scope().contains_key(&p.name) {
+                return Err(SemanticError::DuplicateSymbol(p.name.clone()).at(item.span));
+            }
+        }
+        Ok(())
+    }
+
     /// Process a module's components, collecting prototypes for external procedures.
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         self.with_scope(|analyzer| {
-            for (name, value) in const_eval::evaluate_equates(analyzer, &ast.equates)? {
-                analyzer.bind_constant(name, value);
-            }
-            for item in &ast.components {
-                let ast::TopLevelItem::Procedure(p) = &item.node;
-                if analyzer.cur_scope().contains_key(&p.name) {
-                    return Err(SemanticError::DuplicateSymbol(p.name.clone()).at(item.span));
-                }
-            }
+            analyzer.process_module_scope(ast)?;
             let mut tli_list = vec![];
             for item in &ast.components {
                 let processed_item = analyzer
@@ -257,11 +279,13 @@ impl<'lib> Analyzer<'lib> {
                     .get_proc(&p.name)
                     .map_err(|_| SemanticError::UndefinedSymbol(p.name.clone()))?;
                 let prev_module = self.cur_module.replace(my_mod);
-                let result = self.with_scope(|analyzer| {
-                    analyzer
-                        .cur_scope()
-                        .insert(p.name.clone(), Binding::Procedure);
-                    analyzer.process_procedure(p)
+                let result = self.in_procedure(p, |analyzer, heading| {
+                    Ok(Procedure {
+                        name: p.name.clone(),
+                        arg_list: heading.args,
+                        returns: heading.returns,
+                        body: analyzer.process_routine_body(&p.body)?,
+                    })
                 });
                 self.cur_module = prev_module;
                 Ok(TopLevelItem::Procedure(result?))
@@ -285,51 +309,66 @@ impl<'lib> Analyzer<'lib> {
         }
         Ok(protos)
     }
-    fn process_procedure(&mut self, ast: &ast::Procedure) -> Result<Procedure, SemanticError> {
+    /// Run `analyze` in the scope of procedure `ast`, with its heading resolved. The procedure's
+    /// name is bound in a scope of its own, and the heading and routine body form one scoping
+    /// unit (CLU §8.1), so the body's equates can name the heading's types.
+    fn in_procedure<T>(
+        &mut self,
+        ast: &ast::Procedure,
+        analyze: impl FnOnce(&mut Self, Heading) -> Result<T, SemanticError>,
+    ) -> Result<T, SemanticError> {
         let outer_external_refs = std::mem::take(&mut self.proc_external_refs);
         let outer_local_names = std::mem::take(&mut self.proc_local_names);
-        let result = self.with_scope(|analyzer| analyzer.process_procedure_inner(ast));
+        let result = self.with_scope(|analyzer| {
+            analyzer
+                .cur_scope()
+                .insert(ast.name.clone(), Binding::Procedure);
+            analyzer.with_scope(|analyzer| {
+                let heading = analyzer.process_heading(ast)?;
+                analyze(analyzer, heading)
+            })
+        });
         self.proc_external_refs = outer_external_refs;
         self.proc_local_names = outer_local_names;
         result
     }
 
-    fn process_procedure_inner(
-        &mut self,
-        ast: &ast::Procedure,
-    ) -> Result<Procedure, SemanticError> {
-        let mut args = Vec::with_capacity(ast.arg_list.len());
-        for a in &ast.arg_list {
-            let decl = self.process_declaration(a)?;
-            for v in &decl.names {
-                if self.in_scope(v) {
-                    return Err(SemanticError::DuplicateSymbol(v.clone()));
+    /// Bind a procedure's formals and routine-body equates, and resolve its heading's types.
+    fn process_heading(&mut self, ast: &ast::Procedure) -> Result<Heading, SemanticError> {
+        // The equates may name the formals' types, so they're bound first. They can't use the
+        // formals, but must see them to report that, so each formal is bound with a placeholder
+        // type until its own type is resolved.
+        for decl in &ast.arg_list {
+            for name in &decl.names {
+                if self.in_scope(name) {
+                    return Err(SemanticError::DuplicateSymbol(name.clone()));
                 }
-                self.bind_variable(v, decl.typ.clone())?;
+                self.bind_variable(name, TypeSpec::Null)?;
+            }
+        }
+        self.process_equates(&ast.body.equates)?;
+        let mut args = Vec::with_capacity(ast.arg_list.len());
+        for decl in &ast.arg_list {
+            let decl = self.process_declaration(decl)?;
+            for name in &decl.names {
+                self.add_to_current_scope(name.clone(), decl.typ.clone());
             }
             args.push(decl);
         }
-
-        let mut rets = vec![];
-        for r in &ast.returns {
-            rets.push(self.process_typespec(r)?);
-        }
-
-        let proc = Procedure {
-            name: ast.name.clone(),
-            arg_list: args,
-            returns: rets,
-            body: self.process_routine_body(&ast.body)?,
-        };
-        Ok(proc)
+        let returns = ast
+            .returns
+            .iter()
+            .map(|typ| self.process_typespec(typ))
+            .collect::<Result<_, _>>()?;
+        Ok(Heading { args, returns })
     }
 
+    /// Analyze a routine body's statements. Its equates are bound with the heading.
     fn process_routine_body(
         &mut self,
         ast: &ast::RoutineBody,
     ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
         self.with_scope(|analyzer| {
-            analyzer.process_equates(&ast.equates)?;
             let mut statements = vec![];
             for s in &ast.statements {
                 statements.push(
@@ -595,6 +634,8 @@ impl<'lib> Analyzer<'lib> {
                     Some(Binding::Constant { value, .. }) => {
                         Expression::Primary(value.to_primary())
                     }
+                    Some(Binding::Type(_)) => return Err(SemanticError::NotAValue(name.clone())),
+                    None if name == "stream" => return Err(SemanticError::NotAValue(name.clone())),
                     Some(Binding::Procedure) | None => {
                         return Err(SemanticError::UndefinedSymbol(name.clone()))
                     }
@@ -739,7 +780,7 @@ impl<'lib> Analyzer<'lib> {
         };
         // A local name hides any procedure of the same name, so the call can't reach it.
         let binding = self.lookup(name);
-        if let Some(Binding::Constant { .. } | Binding::Variable(_)) = binding {
+        if let Some(Binding::Constant { .. } | Binding::Type(_) | Binding::Variable(_)) = binding {
             return Err(SemanticError::NotCallable(name.clone()));
         }
         let is_external = binding.is_none();
@@ -801,24 +842,29 @@ impl<'lib> Analyzer<'lib> {
     }
 
     /// Find the built-in operation that `typ$name` names.
-    pub(super) fn resolve_type_operation(
+    fn resolve_type_operation(
         &self,
         typ: &ast::TypeSpec,
         name: &str,
         parameters: &[ast::Constant],
     ) -> Result<ResolvedOp, SemanticError> {
-        let owner = self.process_typespec(typ)?;
-        let op = builtins::lookup(&owner, name).ok_or_else(|| SemanticError::UnknownOperation {
-            typ: format!("{owner:?}"),
-            name: name.to_owned(),
-        })?;
-        if !parameters.is_empty() {
-            return Err(SemanticError::OperationTakesNoParameters {
-                typ: format!("{owner:?}"),
-                name: name.to_owned(),
-            });
+        resolve_operation(self.process_typespec(typ)?, name, parameters)
+    }
+
+    /// Resolve a type spec in the current scope.
+    fn process_typespec(&self, ast: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
+        TypeSpec::resolve(ast, &|name| self.named_type(name))
+    }
+
+    /// Resolve a name used as a type spec. `stream` is the library's stream type unless a local
+    /// name hides it.
+    pub(super) fn named_type(&self, name: &str) -> Result<TypeSpec, SemanticError> {
+        match self.lookup(name) {
+            Some(Binding::Type(typ)) => Ok(typ.clone()),
+            Some(_) => Err(SemanticError::NotAType(name.to_owned())),
+            None if name == "stream" => Ok(TypeSpec::Stream),
+            None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
         }
-        Ok(op)
     }
 
     /// Process an expression that must have the given type.
@@ -906,12 +952,6 @@ impl<'lib> Analyzer<'lib> {
         Ok(TypedExpression { typ, exp })
     }
 
-    fn process_typespec(
-        &self,
-        ast: &ast::TypeSpec,
-    ) -> Result<super::sem_tree::TypeSpec, SemanticError> {
-        ast.try_into()
-    }
     fn process_declaration(&self, ast: &ast::Decl) -> Result<Decl, SemanticError> {
         Ok(Decl {
             names: ast.names.clone(),
@@ -920,11 +960,36 @@ impl<'lib> Analyzer<'lib> {
     }
 }
 
+/// A procedure's formal declarations and result types, resolved in its scope.
+struct Heading {
+    args: Vec<Decl>,
+    returns: Vec<TypeSpec>,
+}
+
 /// The resolved argument and result types of a procedure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signature {
     pub args: Vec<TypeSpec>,
     pub returns: Vec<TypeSpec>,
+}
+
+/// Find the built-in operation `name` of the resolved type `owner`.
+pub(super) fn resolve_operation(
+    owner: TypeSpec,
+    name: &str,
+    parameters: &[ast::Constant],
+) -> Result<ResolvedOp, SemanticError> {
+    let op = builtins::lookup(&owner, name).ok_or_else(|| SemanticError::UnknownOperation {
+        typ: format!("{owner:?}"),
+        name: name.to_owned(),
+    })?;
+    if !parameters.is_empty() {
+        return Err(SemanticError::OperationTakesNoParameters {
+            typ: format!("{owner:?}"),
+            name: name.to_owned(),
+        });
+    }
+    Ok(op)
 }
 
 fn check_assignment_count(targets: usize, values: usize) -> Result<(), SemanticError> {

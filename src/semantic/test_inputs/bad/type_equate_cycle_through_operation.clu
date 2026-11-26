@@ -1,0 +1,5 @@
+n = t$parse("7")
+t = n
+
+start_up = proc()
+end start_up

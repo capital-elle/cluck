@@ -1,0 +1,4 @@
+start_up = proc()
+    t = array[nosuch]
+    x: t := t$[]
+end start_up

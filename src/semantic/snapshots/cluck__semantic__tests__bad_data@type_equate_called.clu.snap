@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_equate_called.clu
+---
+src: |
+  start_up = proc()
+      ai = array[int]
+      ai()
+  end start_up
+err: |-
+  NotCallable(
+      "ai",
+  )

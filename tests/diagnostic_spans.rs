@@ -482,6 +482,27 @@ fn signature_type_errors_point_at_the_procedure() {
 }
 
 #[test]
+fn type_equate_errors_point_at_the_offending_source() {
+    for (name, expected) in [
+        (
+            "type_equate_cycle",
+            "equate 'a' depends on itself at line 2, columns 1-13",
+        ),
+        (
+            "type_equate_used_as_value",
+            "'ai' is a type, not a value at line 4, columns 15-17",
+        ),
+        (
+            "constant_equate_used_as_type",
+            "'limit' is not a type at line 4, columns 5-6",
+        ),
+    ] {
+        let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
+}
+
+#[test]
 fn leading_iter_and_cluster_headers_still_expect_proc() {
     for (source, expected) in [
         (

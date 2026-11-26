@@ -1,0 +1,452 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/type_equates.clu
+---
+src: |
+  % Type equates (CLU §8.3.1) at module, routine and block level. `list` and `aai` refer forward
+  % to `ai`, and `three` reaches int$parse through the type equate `number`, which comes after it.
+  % `echo`'s heading names `item`, which its own body equates.
+  list = ai
+  aai = array[ai]
+  ai = array[int]
+  three = number$parse("3")
+  number = int
+  out = stream
+
+  echo = proc(x: item) returns (item)
+      item = array[list]
+      return (x)
+  end echo
+
+  pair = proc(xs: ai) returns (aai)
+      ys: ai := ai$create(three)
+      return (aai$[xs, ys, ai$[4, 5]])
+  end pair
+
+  start_up = proc() returns (int)
+      text = string
+      n: number := three
+      s: text := int$unparse(n)
+      begin
+          os = out
+          o: os := out$primary_output()
+          os$putl(o, s)
+      end
+      return (n)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "echo",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Array(
+                              Array(
+                                  Int,
+                              ),
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Array(
+                          Array(
+                              Int,
+                          ),
+                      ),
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Array(
+                                              Int,
+                                          ),
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "x",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "pair",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "xs",
+                          ],
+                          typ: Array(
+                              Int,
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Array(
+                          Array(
+                              Int,
+                          ),
+                      ),
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "ys",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$create,
+                                              Array(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          3,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Array(
+                                              Int,
+                                          ),
+                                      ),
+                                      exp: Primary(
+                                          ChainedCall {
+                                              op: ResolvedOp(
+                                                  array$constructor_addh,
+                                                  Array(
+                                                      Array(
+                                                          Int,
+                                                      ),
+                                                  ),
+                                              ),
+                                              first: TypedExpression {
+                                                  typ: Array(
+                                                      Array(
+                                                          Int,
+                                                      ),
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              array$create,
+                                                              Array(
+                                                                  Array(
+                                                                      Int,
+                                                                  ),
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              rest: [
+                                                  TypedExpression {
+                                                      typ: Array(
+                                                          Int,
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "xs",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Array(
+                                                          Int,
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "ys",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Array(
+                                                          Int,
+                                                      ),
+                                                      exp: Primary(
+                                                          ChainedCall {
+                                                              op: ResolvedOp(
+                                                                  array$constructor_addh,
+                                                                  Array(
+                                                                      Int,
+                                                                  ),
+                                                              ),
+                                                              first: TypedExpression {
+                                                                  typ: Array(
+                                                                      Int,
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              array$create,
+                                                                              Array(
+                                                                                  Int,
+                                                                              ),
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      IntLiteral(
+                                                                                          1,
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                              rest: [
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              4,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              5,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "n",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          3,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "s",
+                              typ: String,
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$unparse,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "n",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Block(
+                              Body {
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "o",
+                                          typ: Stream,
+                                          exp: TypedExpression {
+                                              typ: Stream,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          stream$primary_output,
+                                                          Stream,
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                      },
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              stream$putl,
+                                              Stream,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Stream,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "o",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                          ),
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "n",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "echo",
+          Proc {
+              name: "echo",
+              args: [
+                  Array(
+                      Array(
+                          Int,
+                      ),
+                  ),
+              ],
+              returns: [
+                  Array(
+                      Array(
+                          Int,
+                      ),
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "pair",
+          Proc {
+              name: "pair",
+              args: [
+                  Array(
+                      Int,
+                  ),
+              ],
+              returns: [
+                  Array(
+                      Array(
+                          Int,
+                      ),
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "echo",
+          "test_module",
+      ),
+      (
+          "pair",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

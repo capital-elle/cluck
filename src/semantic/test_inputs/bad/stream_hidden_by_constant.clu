@@ -1,0 +1,5 @@
+stream = 5
+
+start_up = proc()
+    o: stream := stream$primary_output()
+end start_up

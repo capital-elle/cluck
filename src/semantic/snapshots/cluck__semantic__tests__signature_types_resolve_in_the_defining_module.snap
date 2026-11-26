@@ -1,0 +1,149 @@
+---
+source: src/semantic/mod.rs
+expression: s
+---
+src: |
+  start_up = proc()
+      ai = bool
+      xs: array[int] := same(array[int]$[7])
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "xs",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "same",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      ChainedCall {
+                                                          op: ResolvedOp(
+                                                              array$constructor_addh,
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          first: TypedExpression {
+                                                              typ: Array(
+                                                                  Int,
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          array$create,
+                                                                          Array(
+                                                                              Int,
+                                                                          ),
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      1,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                          rest: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          7,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [
+          Prototype {
+              name: "same",
+              args: [
+                  Array(
+                      Int,
+                  ),
+              ],
+              returns: [
+                  Array(
+                      Int,
+                  ),
+              ],
+          },
+      ],
+  }
+lib: |-
+  lib: [
+      (
+          "same",
+          Proc {
+              name: "same",
+              args: [
+                  Array(
+                      Int,
+                  ),
+              ],
+              returns: [
+                  Array(
+                      Int,
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "same",
+          "type_equate_signature.clu",
+      ),
+      (
+          "start_up",
+          "type_equate_caller.clu",
+      ),
+  ]

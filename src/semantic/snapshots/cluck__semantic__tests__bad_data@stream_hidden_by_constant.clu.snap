@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/stream_hidden_by_constant.clu
+---
+src: |
+  stream = 5
+
+  start_up = proc()
+      o: stream := stream$primary_output()
+  end start_up
+err: |-
+  NotAType(
+      "stream",
+  )
