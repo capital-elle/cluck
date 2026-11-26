@@ -1,0 +1,39 @@
+use = proc (n: int) returns (int)
+    return (n)
+end use
+
+describe = proc (s: string) returns (string)
+    return (s)
+end describe
+
+start_up = proc () returns (int)
+    outer = 1
+    i: int := outer
+    if i = outer then
+        label = 10
+        i := use(label)
+    elseif i = 2 then
+        label = "two"
+        s: string := describe(label)
+    else
+        label = 'e'
+        c: char := label
+    end
+    while i < outer + 20 do
+        step = outer * 2
+        i := i + step
+    end
+    begin
+        low = -3
+        elem = outer + 4
+        a: array[int] := array[int]$[low: elem, outer, low]
+        begin
+            nested = low + elem
+            i := use(nested)
+        end
+    end
+    begin
+        c = 1
+    end
+    return (i)
+end start_up

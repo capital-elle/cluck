@@ -1,0 +1,46 @@
+area = proc (r: real) returns (real)
+    pi = 3.14159
+    return (pi * r * r)
+end area
+
+flags = proc () returns (bool, bool, bool)
+    skipped_and = false cand (1 / 0 = 0)
+    skipped_or = true cor (1 / 0 = 0)
+    high = "\377" > "a"
+    return (skipped_and, skipped_or, high)
+end flags
+
+empty = proc ()
+    c = 1
+end empty
+
+start_up = proc () returns (int)
+    total = first + second * 2
+    first = second + 1
+    second = 10
+    nothing = nil
+    yes = true
+    half = 0.5
+    negative_zero = -0.0
+    initial = 'c'
+    high_char = '\377'
+    greeting = "hi\000\377"
+    int_min = (-2) ** 63
+    power = 2 ** 3 ** 2
+    parsed = int$parse("-42")
+    unparsed = int$unparse(int_min)
+    n: null := nothing
+    b: bool := yes & (total > first)
+    r: real := area(half) + negative_zero
+    c: char := initial
+    h: char := high_char
+    s: string := greeting
+    u: string := unparsed
+    i: int := int_min
+    a, o, g: bool := flags()
+    x, y: int
+    x, y := total, parsed
+    x, y := power, second
+    empty()
+    return (total + parsed)
+end start_up
