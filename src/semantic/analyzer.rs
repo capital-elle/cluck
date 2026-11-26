@@ -546,7 +546,7 @@ impl<'lib> Analyzer<'lib> {
                     Expression::Primary(super::sem_tree::Primary::IntLiteral(*i))
                 }
                 ast::Primary::RealLiteral(r) => {
-                    Expression::Primary(super::sem_tree::Primary::RealLiteral(*r))
+                    Expression::Primary(super::sem_tree::Primary::RealLiteral(r.value))
                 }
                 ast::Primary::CharLiteral(c) => {
                     Expression::Primary(super::sem_tree::Primary::CharLiteral(*c))

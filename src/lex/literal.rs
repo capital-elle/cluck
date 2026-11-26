@@ -1,4 +1,4 @@
-//! The values of char and string literals.
+//! The values of real, char, and string literals.
 //!
 //! A CLU char is one byte and a CLU string is a sequence of chars, so these
 //! types hold bytes rather than Rust `char`s or UTF-8 text. Both `Display` and
@@ -6,14 +6,48 @@
 //! printing ASCII, so diagnostics and snapshots stay readable.
 
 use std::fmt;
+use std::sync::Arc;
+
+/// The value of a real literal, along with whether its significand had any nonzero digit before
+/// rounding to `f64` (so a literal such as `1e-400` that rounds all the way to `0.0` stays
+/// distinct from an actual zero literal).
+#[derive(Clone, Copy, PartialEq)]
+pub struct CluReal {
+    pub value: f64,
+    pub nonzero_significand: bool,
+}
+
+impl fmt::Display for CluReal {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}", self.value)
+    }
+}
+
+impl fmt::Debug for CluReal {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        fmt::Debug::fmt(&self.value, f)
+    }
+}
 
 /// The value of a char literal: one byte.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct CluChar(pub u8);
 
-/// The value of a string literal: a sequence of bytes.
+/// The value of a string literal: a shared, immutable sequence of bytes.
 #[derive(Clone, PartialEq, Eq)]
-pub struct CluString(pub Vec<u8>);
+pub struct CluString(pub Arc<[u8]>);
+
+impl From<Vec<u8>> for CluString {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self(Arc::from(bytes))
+    }
+}
+
+impl From<&[u8]> for CluString {
+    fn from(bytes: &[u8]) -> Self {
+        Self(Arc::from(bytes))
+    }
+}
 
 impl fmt::Display for CluChar {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -32,7 +66,7 @@ impl fmt::Debug for CluChar {
 impl fmt::Display for CluString {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str("\"")?;
-        for &byte in &self.0 {
+        for &byte in self.0.iter() {
             write_escaped(f, byte, b'"')?;
         }
         f.write_str("\"")

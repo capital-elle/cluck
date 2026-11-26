@@ -1,6 +1,6 @@
 //! Define CLU tokens, token categories, operator precedence, and source lexing.
 
-use super::literal::{CluChar, CluString};
+use super::literal::{CluChar, CluReal, CluString};
 use super::LexicalError;
 use logos::Logos;
 
@@ -327,10 +327,10 @@ pub enum Token {
     // literal, not a malformed identifier.
     #[regex(
         r"[0-9]+\.[0-9]*(?:[eE][-+]?[0-9]+)?|\.[0-9]+(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+",
-        |lex| lex.slice().parse::<f64>().map_err(|_| LexicalError::InvalidToken),
+        extract_real,
         priority = 5
     )]
-    RealLiteral(f64),
+    RealLiteral(CluReal),
 
     // Boolean literals
     #[regex("(?i)true")]
@@ -497,6 +497,20 @@ pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     all_tokens.into_iter().map(|t| t.unwrap()).collect()
 }
 
+/// Parse a real literal while preserving whether its significand had any nonzero digit.
+fn extract_real(lex: &mut logos::Lexer<Token>) -> Result<CluReal, LexicalError> {
+    let slice = lex.slice();
+    let value = slice
+        .parse::<f64>()
+        .map_err(|_| LexicalError::InvalidToken)?;
+    let significand = slice.split(['e', 'E']).next().unwrap_or("");
+    let nonzero_significand = significand.bytes().any(|b| matches!(b, b'1'..=b'9'));
+    Ok(CluReal {
+        value,
+        nonzero_significand,
+    })
+}
+
 /// Extract a character literal from the lexer, handling escape sequences.
 fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<CluChar, LexicalError> {
     // The token's regex allows exactly one plain char or escape between the quotes.
@@ -508,7 +522,7 @@ fn extract_char(lex: &mut logos::Lexer<Token>) -> Result<CluChar, LexicalError> 
 
 /// Extract a string literal from the lexer, handling escape sequences.
 fn extract_string(lex: &mut logos::Lexer<Token>) -> Result<CluString, LexicalError> {
-    decode_literal(lex.slice()).map(CluString)
+    decode_literal(lex.slice()).map(CluString::from)
 }
 
 /// Decode the bytes between the delimiters of a char or string literal, replacing each escape

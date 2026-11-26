@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_real_literal_underflow_to_zero.clu
+---
+src: |
+  start_up = proc ()
+      tiny = 1.0e-400
+      r: real := tiny
+  end start_up
+err: |-
+  ConstantEvaluation(
+      "real literal underflows",
+  )

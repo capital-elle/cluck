@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use crate::lex::{CluChar, CluString, SourceSpan};
+use crate::lex::{CluChar, CluReal, CluString, SourceSpan};
 use crate::parser::ast;
 
 use super::analyzer::{Analyzer, Binding};
@@ -166,24 +166,25 @@ fn collect_references(
     index: &HashMap<&str, usize>,
     found: &mut Vec<(usize, Option<SourceSpan>)>,
 ) {
-    match &exp.node {
-        ast::Expression::Primary(ast::Primary::Identifier(name)) => {
-            if let Some(&i) = index.get(name.as_str()) {
-                found.push((i, exp.span));
-            }
-        }
-        ast::Expression::Primary(ast::Primary::Invocation { target, args }) => {
-            if let ast::Primary::TypeOperation { .. } = **target {
-                for arg in args {
-                    collect_references(arg, index, found);
+    let mut work = vec![exp];
+    while let Some(exp) = work.pop() {
+        match &exp.node {
+            ast::Expression::Primary(ast::Primary::Identifier(name)) => {
+                if let Some(&i) = index.get(name.as_str()) {
+                    found.push((i, exp.span));
                 }
             }
-        }
-        ast::Expression::Primary(_) => {}
-        ast::Expression::UnaryExp { exp, .. } => collect_references(exp, index, found),
-        ast::Expression::BinaryExp { left, right, .. } => {
-            collect_references(left, index, found);
-            collect_references(right, index, found);
+            ast::Expression::Primary(ast::Primary::Invocation { target, args }) => {
+                if let ast::Primary::TypeOperation { .. } = **target {
+                    work.extend(args.iter().rev());
+                }
+            }
+            ast::Expression::Primary(_) => {}
+            ast::Expression::UnaryExp { exp, .. } => work.push(exp),
+            ast::Expression::BinaryExp { left, right, .. } => {
+                work.push(right);
+                work.push(left);
+            }
         }
     }
 }
@@ -430,9 +431,9 @@ fn apply_builtin(
             (BuiltinType::Int, "parse", [ConstValue::String(s)]) => {
                 int_parse(&s.0).map(ConstValue::Int)
             }
-            (BuiltinType::Int, "unparse", [ConstValue::Int(i)]) => {
-                Ok(ConstValue::String(CluString(i.to_string().into_bytes())))
-            }
+            (BuiltinType::Int, "unparse", [ConstValue::Int(i)]) => Ok(ConstValue::String(
+                CluString::from(i.to_string().into_bytes()),
+            )),
             _ => Err(SemanticError::Unsupported(format!(
                 "constant evaluation of '{op_name}'"
             ))),
@@ -537,21 +538,22 @@ fn int_parse(bytes: &[u8]) -> Result<i64, SemanticError> {
 
 /// A real constant must be a normalized, finite value (Appendix II, section 4).
 ///
-/// The lexer has already rounded the literal to an `f64`, so a literal just outside the range,
-/// such as `1e-400`, can't be told apart exactly from one at its edge. Exact checks against
-/// `Real_Min` and `Real_Max` wait for the real literal and operation work in ELI-75.
-fn real_literal(r: f64) -> Result<f64, SemanticError> {
-    if !r.is_finite() {
+/// The lexer records whether the significand was nonzero before rounding to `f64`, so a literal
+/// such as `1e-400` that rounds all the way to `0.0` still reports underflow while actual zero
+/// literals such as `0.0e-400` succeed. Exact 0.5-ULP boundary checks right at `Real_Min` and
+/// `Real_Max` wait for the real literal and operation work in ELI-75.
+fn real_literal(r: CluReal) -> Result<f64, SemanticError> {
+    if !r.value.is_finite() {
         return Err(SemanticError::ConstantEvaluation(
             "real literal overflows".to_owned(),
         ));
     }
-    if r.is_subnormal() {
+    if r.value.is_subnormal() || (r.nonzero_significand && r.value == 0.0) {
         return Err(SemanticError::ConstantEvaluation(
             "real literal underflows".to_owned(),
         ));
     }
-    Ok(r)
+    Ok(r.value)
 }
 
 /// Check a real operation's result. `nonzero` says whether the exact result is nonzero, so a
@@ -764,9 +766,14 @@ fn apply_binary(
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_int, evaluate_equates, int_parse, ConstValue, IntOp};
-    use crate::parser::ast::{Equate, Expression, Primary, Spanned};
-    use crate::semantic::{analyzer::Analyzer, library::Library};
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    use super::{apply_int, collect_references, evaluate_equates, int_parse, ConstValue, IntOp};
+    use crate::lex::CluString;
+    use crate::parser::ast::{BinaryOp, Equate, Expression, Primary, Spanned, TypeSpec};
+    use crate::semantic::{analyzer::Analyzer, library::Library, sem_tree};
+    use crate::testing::utils::{analyze_str, parse_str};
 
     fn int(op: IntOp, args: &[i64]) -> Option<i64> {
         match apply_int(op, args) {
@@ -838,5 +845,107 @@ mod tests {
         assert_eq!(values.len(), LENGTH + 1);
         assert!(values.iter().all(|(_, value)| *value == ConstValue::Int(1)));
         assert_eq!(values[0].0, "a0");
+    }
+
+    #[test]
+    fn real_literals_reject_nonzero_underflow_to_zero_and_allow_actual_zeros() {
+        for ok_literal in ["0.0", ".0", "0.0e-400", "0.0e400", "00.00e-999"] {
+            let src =
+                format!("start_up = proc ()\n  z = {ok_literal}\n  r: real := z\nend start_up\n");
+            let (module, _) = analyze_str(&src);
+            assert!(
+                module.is_ok(),
+                "expected {ok_literal} to succeed: {module:?}"
+            );
+        }
+        for bad_literal in ["1.0e-400", "0.0001e-350", "1e-310"] {
+            let src =
+                format!("start_up = proc ()\n  z = {bad_literal}\n  r: real := z\nend start_up\n");
+            let (module, _) = analyze_str(&src);
+            let err = module.expect_err(&format!("expected {bad_literal} to underflow"));
+            assert_eq!(
+                err.to_string(),
+                "constant evaluation failed: real literal underflows"
+            );
+        }
+    }
+
+    #[test]
+    fn collect_references_handles_deep_expressions_in_source_order() {
+        const DEPTH: usize = 20_000;
+        let ident = |name: &str| {
+            Spanned::new(
+                Expression::Primary(Primary::Identifier(name.to_owned())),
+                None,
+            )
+        };
+        let mut expr = ident("a");
+        for _ in 0..DEPTH {
+            expr = Spanned::new(
+                Expression::BinaryExp {
+                    op: BinaryOp::Add,
+                    left: Box::new(expr),
+                    right: Box::new(Spanned::new(
+                        Expression::Primary(Primary::IntLiteral(1)),
+                        None,
+                    )),
+                },
+                None,
+            );
+        }
+        expr = Spanned::new(
+            Expression::Primary(Primary::Invocation {
+                target: Box::new(Primary::TypeOperation {
+                    typ: TypeSpec::Int,
+                    name: "add".to_owned(),
+                    parameters: vec![],
+                }),
+                args: vec![expr, ident("b")],
+            }),
+            None,
+        );
+
+        let index = HashMap::from([("a", 0), ("b", 1)]);
+        let mut found = vec![];
+        collect_references(&expr, &index, &mut found);
+        assert_eq!(found, vec![(0, None), (1, None)]);
+
+        // Unwind the synthetic deep tree iteratively so dropping it doesn't overflow the stack.
+        let mut to_drop = vec![expr];
+        while let Some(node) = to_drop.pop() {
+            match node.node {
+                Expression::BinaryExp { left, right, .. } => {
+                    to_drop.push(*left);
+                    to_drop.push(*right);
+                }
+                Expression::UnaryExp { exp, .. } => to_drop.push(*exp),
+                Expression::Primary(Primary::Invocation { args, .. }) => to_drop.extend(args),
+                Expression::Primary(_) => {}
+            }
+        }
+    }
+
+    #[test]
+    fn string_equate_aliases_share_immutable_storage() {
+        let ast = parse_str(
+            "start_up = proc ()\n  a = \"hi\\000\\377\"\n  b = a\n  c = b\n  s: string := c\nend start_up\n",
+        );
+        let crate::parser::ast::TopLevelItem::Procedure(proc) = &ast.components[0].node;
+        let lib = Library::new();
+        let analyzer = Analyzer::new("test", &lib);
+        let values = evaluate_equates(&analyzer, &proc.body.equates).unwrap();
+        let [(_, ConstValue::String(a)), (_, ConstValue::String(b)), (_, ConstValue::String(c))] =
+            values.as_slice()
+        else {
+            panic!("expected three string equates");
+        };
+        assert_eq!(a, &CluString::from(&b"hi\x00\xff"[..]));
+        assert!(Arc::ptr_eq(&a.0, &b.0));
+        assert!(Arc::ptr_eq(&a.0, &c.0));
+        let sem_tree::Primary::StringLiteral(literal) = values[2].1.to_primary() else {
+            panic!("expected string literal primary");
+        };
+        assert!(Arc::ptr_eq(&a.0, &literal.0));
+        assert_eq!(&*literal.0, b"hi\x00\xff");
     }
 }
