@@ -3,7 +3,7 @@
 
 use std::vec;
 
-use crate::lex::{Token, TokenStream};
+use crate::lex::{token::TokenKind, Token, TokenStream};
 
 use super::{
     ast,
@@ -152,8 +152,16 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
         Token::Colon => {
             ts.advance(); // consume the colon
 
-            // This is either `identifier: type_spec := expression` or a declaration.
+            // This is a declaration, `identifier: type_spec := expression`, or the start of a
+            // declaration list.
             let type_spec = parse_typespec(ts)?;
+            if ts.is_next(&Token::Comma) {
+                let first = ast::Decl {
+                    names: vec![name],
+                    typ: type_spec,
+                };
+                return parse_decl_list_init(ts, first);
+            }
             if !ts.is_next(&Token::Assign) {
                 return Ok(ast::Statement::Decl {
                     vars: vec![name],
@@ -191,6 +199,13 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
                 Token::Colon => {
                     ts.advance(); // consume the colon
                     let type_spec = parse_typespec(ts)?;
+                    if ts.is_next(&Token::Comma) || ts.is_next(&Token::Assign) {
+                        let first = ast::Decl {
+                            names: vars,
+                            typ: type_spec,
+                        };
+                        return parse_decl_list_init(ts, first);
+                    }
                     Ok(ast::Statement::Decl {
                         vars,
                         typ: type_spec,
@@ -255,6 +270,75 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
         _ => Err(ParseError::ParseFailed(
             "Failed to parse statement with identifier".to_owned(),
         )),
+    }
+}
+
+/// Parse the rest of `decl, ... := invocation` once its first declaration has been read.
+fn parse_decl_list_init(
+    ts: &mut TokenStream,
+    first: ast::Decl,
+) -> Result<ast::Statement, ParseError> {
+    let mut decls = vec![first];
+    while ts.eat_if(&Token::Comma) {
+        decls.push(parse_decl(ts)?);
+    }
+    ts.expect_next(&Token::Assign)?;
+    let rhs_start = ts.current_span();
+    // A parenthesized call is an expression, not the invocation the grammar requires.
+    let starts_with_paren = ts.is_next(&Token::LParen);
+    let first = parse_expression(ts)?;
+    let is_list = ts.is_next(&Token::Comma);
+    while ts.eat_if(&Token::Comma) {
+        parse_expression(ts)?;
+    }
+    match first.node {
+        ast::Expression::Primary(ast::Primary::Invocation { target, args })
+            if !starts_with_paren && !is_list =>
+        {
+            Ok(ast::Statement::DeclInitInvocation {
+                decls,
+                target: *target,
+                args,
+            })
+        }
+        _ => {
+            let rhs_span = rhs_start
+                .zip(ts.previous_span())
+                .map(|(start, end)| start.cover(end));
+            Err(ParseError::ParseFailed(
+                "a declaration list can only be initialized by an invocation".to_owned(),
+            )
+            .at(rhs_span))
+        }
+    }
+}
+
+/// Parse a single `idn, ... : type_spec` declaration.
+fn parse_decl(ts: &mut TokenStream) -> Result<ast::Decl, ParseError> {
+    let mut names = vec![parse_identifier(ts)?];
+    while ts.eat_if(&Token::Comma) {
+        names.push(parse_identifier(ts)?);
+    }
+    let span = ts.current_span();
+    match ts.advance().cloned() {
+        Some(Token::Colon) => {}
+        Some(got) => {
+            return Err(ParseError::UnexpectedSyntax {
+                got,
+                want: SyntaxExpectation::CommaOrColon,
+            }
+            .at(span))
+        }
+        None => return Err(ParseError::UnexpectedEOF.at(span)),
+    }
+    let typ = parse_typespec(ts)?;
+    Ok(ast::Decl { names, typ })
+}
+
+fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {
+    match ts.expect_next_type(TokenKind::Identifier)? {
+        Token::Identifier(name) => Ok(name),
+        _ => Err(ParseError::UnhandledCase),
     }
 }
 

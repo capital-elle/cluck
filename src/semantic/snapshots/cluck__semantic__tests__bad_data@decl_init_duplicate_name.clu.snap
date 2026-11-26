@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/decl_init_duplicate_name.clu
+---
+src: |
+  lookup = proc(k: int) returns (int, bool)
+      return (k, true)
+  end lookup
+
+  start_up = proc()
+      a: int, a: bool := lookup(1)
+  end start_up
+err: |-
+  DuplicateSymbol(
+      "a",
+  )

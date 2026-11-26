@@ -109,6 +109,10 @@ impl Desugar {
                         .collect(),
                 }
             }
+            Statement::DeclInit { vars, assign } => Statement::DeclInit {
+                vars,
+                assign: Box::new(self.desugar_statement(*assign)),
+            },
             Statement::If {
                 condition,
                 then,
@@ -339,6 +343,7 @@ mod tests {
                  v := array[int]$[size(array[int]$[7]) + size(array[int]$[8]): 1]
                  v, w := array[int]$[10], array[int]$[11]
                  v, w := pair_arr(array[int]$[12])
+                 x, y: array[int] := pair_arr(array[int]$[13])
                  if size(array[int]$[2]) = -size(array[int]$[3]) then
                      use(array[int]$[4])
                  else

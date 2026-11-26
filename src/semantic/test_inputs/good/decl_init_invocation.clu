@@ -1,0 +1,16 @@
+divmod = proc(a, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+lookup = proc(k: int) returns (int, bool)
+    return (k, true)
+end lookup
+
+start_up = proc()
+    q, r: int := divmod(7, 2)
+    x: int, ok: bool := lookup(q)
+    q := q + r
+    if ok then
+        y, z: int := divmod(x, r)
+    end
+end start_up

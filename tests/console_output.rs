@@ -107,3 +107,39 @@ fn multiple_assignment_unpacks_call_results_and_swaps_values() {
     assert_eq!(stdout, "3,5,2\n");
     assert_eq!(code, Some(32));
 }
+
+#[test]
+fn declarations_initialized_from_a_call_receive_its_results_in_order() {
+    let (stdout, code) = build_and_run(
+        "divmod = proc (a, b: int) returns (int, int)
+             return (a / b, a // b)
+         end divmod
+
+         describe = proc (n: int) returns (string, int, bool)
+             return (int$unparse(n), n * n, n > 2)
+         end describe
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             q, r: int := divmod(17, 5)
+             i: int := 1
+             while i <= 3 do
+                 s: string, square: int, big: bool := describe(i)
+                 stream$puts(out, s)
+                 stream$puts(out, \"=\")
+                 stream$puts(out, int$unparse(square))
+                 if big then
+                     stream$puts(out, \"!\")
+                 end
+                 stream$puts(out, \" \")
+                 i := i + 1
+             end
+             stream$puts(out, int$unparse(q))
+             stream$puts(out, \",\")
+             stream$putl(out, int$unparse(r))
+             return (q * 10 + r)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "1=1 2=4 3=9! 3,2\n");
+    assert_eq!(code, Some(32));
+}

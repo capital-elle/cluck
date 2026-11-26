@@ -1,3 +1,3 @@
 start_up = proc()
-  a, b: int := f()
+    q, r: int := int$add(7, 2)
 end start_up

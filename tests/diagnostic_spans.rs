@@ -92,6 +92,24 @@ fn multiple_target_separator_errors_point_at_the_separator() {
 }
 
 #[test]
+fn declaration_list_initializer_errors_cover_the_whole_right_side() {
+    for (relative, expected) in [
+        (
+            "src/parser/test_inputs/bad_inputs/multi_decl_init_parenthesized_call.clu",
+            "parse error: parse failed: a declaration list can only be initialized by an invocation at line 2, columns 16-21",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/multi_decl_init_call_list.clu",
+            "parse error: parse failed: a declaration list can only be initialized by an invocation at line 2, columns 16-24",
+        ),
+    ] {
+        let error = front_end::process_file(&fixture(relative), &default_cli())
+            .expect_err("fixture should fail parsing");
+        assert_eq!(error.to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
 fn parse_errors_show_literals_as_clu_escapes() {
     let error = front_end::process_file(
         &fixture("src/parser/test_inputs/bad_inputs/string_literal_as_type.clu"),

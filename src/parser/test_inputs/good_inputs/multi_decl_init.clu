@@ -1,0 +1,8 @@
+start_up = proc()
+  a, b: int := f()
+  x: int, ok: bool := lookup(k)
+  first, last: string, balance: int := acct$query(acct_110)
+  i: int, j, k: char, s: array[int] := g(1, h(2))
+  a, b: int
+  c: int := f()
+end start_up

@@ -387,41 +387,42 @@ impl<'lib> Analyzer<'lib> {
             }
             ast::Statement::MultiAssignInvocation {
                 names,
-                target:
-                    ast::Primary::TypeOperation {
-                        typ,
-                        name,
-                        parameters,
-                    },
-                args,
-            } => {
-                // Check the invocation and its arguments first, matching expression/statement
-                // calls, then verify result count, targets, and result types left to right.
-                let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
-                check_assignment_count(names.len(), op.returns().len())?;
-                self.check_multi_assign_results(names, op.returns())?;
-                Ok(Statement::MultiAssignBuiltinCall {
-                    names: names.clone(),
-                    op,
-                    args,
-                })
-            }
-            ast::Statement::MultiAssignInvocation {
-                names,
                 target,
                 args,
             } => {
-                let (target, args, raw_returns) = self.process_proc_call(target, args)?;
-                check_assignment_count(names.len(), raw_returns.len())?;
-                let returns = raw_returns
-                    .iter()
-                    .map(|ret| self.process_typespec(ret))
-                    .collect::<Result<Vec<_>, _>>()?;
-                self.check_multi_assign_results(names, &returns)?;
-                Ok(Statement::MultiAssignInvocation {
-                    names: names.clone(),
-                    target,
-                    args,
+                let (assign, returns) = self.process_multi_assign_call(names, target, args)?;
+                let target_types = self.resolve_assignment_targets(names)?;
+                check_result_types(&target_types, &returns)?;
+                Ok(assign)
+            }
+            ast::Statement::DeclInitInvocation {
+                decls,
+                target,
+                args,
+            } => {
+                let mut seen = HashSet::new();
+                let mut vars = vec![];
+                for decl in decls {
+                    for name in &decl.names {
+                        if self.in_scope(name) || !seen.insert(name.as_str()) {
+                            return Err(SemanticError::DuplicateSymbol(name.clone()));
+                        }
+                    }
+                    let typ = self.process_typespec(&decl.typ)?;
+                    vars.extend(decl.names.iter().map(|name| (name.clone(), typ.clone())));
+                }
+                // Like a single-variable initialization, the invocation can't refer to the
+                // variables it initializes.
+                let names: Vec<String> = vars.iter().map(|(name, _)| name.clone()).collect();
+                let (assign, returns) = self.process_multi_assign_call(&names, target, args)?;
+                let var_types: Vec<TypeSpec> = vars.iter().map(|(_, typ)| typ.clone()).collect();
+                check_result_types(&var_types, &returns)?;
+                for (name, typ) in &vars {
+                    self.add_to_current_scope(name.clone(), typ.clone());
+                }
+                Ok(Statement::DeclInit {
+                    vars,
+                    assign: Box::new(assign),
                 })
             }
             ast::Statement::Invocation {
@@ -588,22 +589,43 @@ impl<'lib> Analyzer<'lib> {
         Ok(types)
     }
 
-    /// Check that `names` are valid targets whose types match an invocation's `returns`.
-    fn check_multi_assign_results(
-        &self,
+    /// Check an invocation whose results are assigned to `names`, returning the assignment and
+    /// the invocation's result types. The result count is checked before the result types are
+    /// resolved.
+    fn process_multi_assign_call(
+        &mut self,
         names: &[String],
-        returns: &[TypeSpec],
-    ) -> Result<(), SemanticError> {
-        let target_types = self.resolve_assignment_targets(names)?;
-        for (want, got) in target_types.iter().zip(returns) {
-            if got != want {
-                return Err(SemanticError::TypeMismatch(
-                    format!("{got:?}"),
-                    format!("{want:?}"),
-                ));
-            }
+        target: &ast::Primary,
+        args: &[ast::SpannedExpression],
+    ) -> Result<(Statement, Vec<TypeSpec>), SemanticError> {
+        if let ast::Primary::TypeOperation {
+            typ,
+            name,
+            parameters,
+        } = target
+        {
+            let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
+            check_assignment_count(names.len(), op.returns().len())?;
+            let returns = op.returns().to_vec();
+            let assign = Statement::MultiAssignBuiltinCall {
+                names: names.to_vec(),
+                op,
+                args,
+            };
+            return Ok((assign, returns));
         }
-        Ok(())
+        let (target, args, raw_returns) = self.process_proc_call(target, args)?;
+        check_assignment_count(names.len(), raw_returns.len())?;
+        let returns = raw_returns
+            .iter()
+            .map(|ret| self.process_typespec(ret))
+            .collect::<Result<Vec<_>, _>>()?;
+        let assign = Statement::MultiAssignInvocation {
+            names: names.to_vec(),
+            target,
+            args,
+        };
+        Ok((assign, returns))
     }
 
     fn process_proc_call(
@@ -804,6 +826,19 @@ fn check_assignment_count(targets: usize, values: usize) -> Result<(), SemanticE
             expected: targets,
             got: values,
         });
+    }
+    Ok(())
+}
+
+/// Check each invocation result type against the type of the variable that receives it.
+fn check_result_types(want: &[TypeSpec], got: &[TypeSpec]) -> Result<(), SemanticError> {
+    for (want, got) in want.iter().zip(got) {
+        if got != want {
+            return Err(SemanticError::TypeMismatch(
+                format!("{got:?}"),
+                format!("{want:?}"),
+            ));
+        }
     }
     Ok(())
 }
