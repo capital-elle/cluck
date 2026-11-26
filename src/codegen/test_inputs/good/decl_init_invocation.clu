@@ -1,0 +1,16 @@
+lookup = proc (k: int) returns (int, bool)
+    return (k * 2, k > 0)
+end lookup
+
+start_up = proc () returns (int)
+    total: int := 0
+    i: int := 0
+    while i < 3 do
+        x: int, ok: bool := lookup(i)
+        if ok then
+            total := total + x
+        end
+        i := i + 1
+    end
+    return (total)
+end start_up

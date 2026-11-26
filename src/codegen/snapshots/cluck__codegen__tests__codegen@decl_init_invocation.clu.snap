@@ -1,0 +1,150 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/decl_init_invocation.clu
+---
+src: |
+  lookup = proc (k: int) returns (int, bool)
+      return (k * 2, k > 0)
+  end lookup
+
+  start_up = proc () returns (int)
+      total: int := 0
+      i: int := 0
+      while i < 3 do
+          x: int, ok: bool := lookup(i)
+          if ok then
+              total := total + x
+          end
+          i := i + 1
+      end
+      return (total)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_lookup(ptr %out, i64 %k) {
+  entry:
+    %k1 = alloca i64, align 8
+    store i64 %k, ptr %k1, align 8
+    %k2 = load i64, ptr %k1, align 8
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %k2, i64 2)
+    %mul.result = extractvalue { i64, i1 } %mul, 0
+    %mul.overflowed = extractvalue { i64, i1 } %mul, 1
+    br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %entry
+    %k3 = load i64, ptr %k1, align 8
+    %greater_than = icmp sgt i64 %k3, 0
+    store i64 %mul.result, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    %byte = zext i1 %greater_than to i8
+    store i8 %byte, ptr %slot, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_start_up(ptr %out) {
+  entry:
+    %buffer = alloca [2 x i64], align 8
+    %total = alloca i64, align 8
+    store i64 0, ptr %total, align 8
+    %i = alloca i64, align 8
+    store i64 0, ptr %i, align 8
+    %x = alloca i64, align 8
+    %ok = alloca i1, align 1
+    br label %whilecond
+
+  whilecond:                                        ; preds = %add.overflow.ok12, %entry
+    %i1 = load i64, ptr %i, align 8
+    %less_than = icmp slt i64 %i1, 3
+    %whilecond2 = icmp ne i1 %less_than, false
+    br i1 %whilecond2, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    %i3 = load i64, ptr %i, align 8
+    %status = call i32 @CLU_proc_lookup(ptr %buffer, i64 %i3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %whilebody
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %whilebody
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %whilebody
+    %result = load i64, ptr %buffer, align 8
+    %slot = getelementptr inbounds i64, ptr %buffer, i64 1
+    %byte = load i8, ptr %slot, align 1
+    %flag = icmp ne i8 %byte, 0
+    store i64 %result, ptr %x, align 8
+    store i1 %flag, ptr %ok, align 1
+    %ok4 = load i1, ptr %ok, align 1
+    %ifcond = icmp ne i1 %ok4, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %call.ok
+    %total5 = load i64, ptr %total, align 8
+    %x6 = load i64, ptr %x, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %total5, i64 %x6)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  else:                                             ; preds = %call.ok
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else, %add.overflow.ok
+    %i7 = load i64, ptr %i, align 8
+    %add8 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i7, i64 1)
+    %add.result9 = extractvalue { i64, i1 } %add8, 0
+    %add.overflowed10 = extractvalue { i64, i1 } %add8, 1
+    br i1 %add.overflowed10, label %add.overflow11, label %add.overflow.ok12
+
+  add.overflow:                                     ; preds = %then
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %then
+    store i64 %add.result, ptr %total, align 8
+    br label %ifcont
+
+  add.overflow11:                                   ; preds = %ifcont
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok12:                                ; preds = %ifcont
+    store i64 %add.result9, ptr %i, align 8
+    br label %whilecond
+
+  whileexit:                                        ; preds = %whilecond
+    %total13 = load i64, ptr %total, align 8
+    store i64 %total13, ptr %out, align 8
+    ret i32 0
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

@@ -267,8 +267,14 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 store_vars(&vars, values, context)?;
                 Ok(context.context.i32_type().const_zero().as_any_value_enum())
             }
-            sem_tree::Statement::MultiAssignBuiltinCall { .. }
-            | sem_tree::Statement::DeclInit { .. } => Err(CodeGenError::Unimplemented),
+            sem_tree::Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
+            sem_tree::Statement::DeclInit { vars, assign } => {
+                for (name, typ) in vars {
+                    let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
+                    context.add_symbol(name, var, typ)?;
+                }
+                assign.codegen(context)
+            }
         }
     }
 }
