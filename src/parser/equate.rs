@@ -3,7 +3,7 @@
 
 use crate::lex::{SourceSpan, Token, TokenStream};
 
-use super::{ast, expression::parse_constant, ParseError};
+use super::{ast, expression::parse_constant, ParseError, SyntaxExpectation};
 
 /// Parse the `{ equate }` list at the start of a body or routine body.
 /// equate = idn "=" constant
@@ -35,6 +35,23 @@ pub(super) fn parse_module_equate_list(
         equates.push(parse_equate(ts, name.clone())?);
     }
     Ok(equates)
+}
+
+/// Parse an equate file, which is an `<equate-list>` running to the end of the file.
+pub fn parse_equate_file(ts: &mut TokenStream) -> Result<Vec<ast::SpannedEquate>, ParseError> {
+    let equates = parse_module_equate_list(ts)?;
+    let span = ts.current_span();
+    // The module equate list stops only at a module header or a token that can't start an
+    // equate.
+    let error = match ts.peek_n(2) {
+        [] => return Ok(equates),
+        [Token::Identifier(name), Token::Equals] => ParseError::ModuleInEquateFile(name.clone()),
+        [got, ..] => ParseError::UnexpectedSyntax {
+            got: got.clone(),
+            want: SyntaxExpectation::Equate,
+        },
+    };
+    Err(error.at(span))
 }
 
 fn parse_equate(ts: &mut TokenStream, name: String) -> Result<ast::SpannedEquate, ParseError> {

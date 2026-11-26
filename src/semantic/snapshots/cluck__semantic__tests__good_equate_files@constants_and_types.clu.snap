@@ -1,0 +1,252 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/good/constants_and_types.clu
+---
+equ: |
+  % The compilation environment for constants_and_types.clu.
+  max_size = 100
+  ai = array[int]
+  limit = max_size * 2
+src: |
+  % File equates name types in signatures and values in module, routine and block equates.
+  doubled = limit * 2
+
+  wrap = proc(n: int) returns (ai)
+      return (ai$[n, max_size])
+  end wrap
+
+  start_up = proc() returns (int)
+      small = max_size - 1
+      xs: ai := wrap(small)
+      n: int := doubled
+      begin
+          big = limit
+          n := n + big
+      end
+      return (n)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "wrap",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "n",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Array(
+                          Int,
+                      ),
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          ChainedCall {
+                                              op: ResolvedOp(
+                                                  array$constructor_addh,
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                              first: TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              array$create,
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              rest: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "n",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              100,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      statements: [
+                          InitializeVariable {
+                              name: "xs",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "wrap",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          99,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "n",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          400,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Block(
+                              Body {
+                                  statements: [
+                                      Assign {
+                                          name: "n",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: BinaryExp {
+                                                  op: Add,
+                                                  left: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "n",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              200,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                      },
+                                  ],
+                              },
+                          ),
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "n",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "wrap",
+          Proc {
+              name: "wrap",
+              args: [
+                  Int,
+              ],
+              returns: [
+                  Array(
+                      Int,
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+      (
+          "wrap",
+          "test_module",
+      ),
+  ]

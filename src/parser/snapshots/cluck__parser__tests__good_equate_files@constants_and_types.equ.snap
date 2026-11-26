@@ -1,0 +1,69 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/equate_files/good/constants_and_types.equ
+---
+src: |
+  max_size = 100
+  ai = array[int]
+  greeting = "hello"; flag = true
+  limit = max_size * 2
+res: |-
+  [
+      Equate {
+          name: "max_size",
+          value: Expression(
+              Primary(
+                  IntLiteral(
+                      100,
+                  ),
+              ),
+          ),
+      },
+      Equate {
+          name: "ai",
+          value: Type(
+              Array(
+                  Int,
+              ),
+          ),
+      },
+      Equate {
+          name: "greeting",
+          value: Expression(
+              Primary(
+                  StringLiteral(
+                      "hello",
+                  ),
+              ),
+          ),
+      },
+      Equate {
+          name: "flag",
+          value: Expression(
+              Primary(
+                  BoolLiteral(
+                      true,
+                  ),
+              ),
+          ),
+      },
+      Equate {
+          name: "limit",
+          value: Expression(
+              BinaryExp {
+                  op: Mul,
+                  left: Primary(
+                      Identifier(
+                          "max_size",
+                      ),
+                  ),
+                  right: Primary(
+                      IntLiteral(
+                          2,
+                      ),
+                  ),
+              },
+          ),
+      },
+  ]

@@ -1,0 +1,4 @@
+max_size = 100
+ai = array[int]
+greeting = "hello"; flag = true
+limit = max_size * 2

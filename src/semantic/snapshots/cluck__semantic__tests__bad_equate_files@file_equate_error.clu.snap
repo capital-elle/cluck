@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/bad/file_equate_error.clu
+---
+equ: |
+  limit = missing + 1
+src: |
+  start_up = proc()
+  end start_up
+res: |-
+  Semantic(
+      UndefinedSymbol(
+          "missing",
+      ),
+  )

@@ -13,9 +13,11 @@ mod typing;
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;
+    use crate::semantic::analyzer::Analyzer;
     use crate::semantic::library::Library;
     use crate::testing::utils::{
-        analyze_str, analyze_with_library, for_each_fixture, read_sibling_fixture, register_str,
+        analyze_str, analyze_with_library, for_each_fixture, read_sibling_fixture,
+        register_equate_file_str, register_str,
     };
 
     use serde::Serialize;
@@ -60,6 +62,53 @@ mod tests {
                 err: format!("{:#?}", module.unwrap_err()),
             };
             assert_pretty_snapshot!(r);
+        })
+    }
+
+    #[derive(Debug, Serialize)]
+    struct EquateFileData {
+        pub equ: String,
+        pub src: String,
+        pub res: String,
+    }
+
+    /// Analyze a fixture after adding the equates of its sibling `.equ` file to the library,
+    /// returning the snapshot data and whether both steps succeeded.
+    fn analyze_with_equate_file(path: &std::path::Path) -> (EquateFileData, bool) {
+        let equ = std::fs::read_to_string(path.with_extension("equ")).unwrap();
+        let src = std::fs::read_to_string(path).unwrap();
+        let mut lib = Library::new();
+        let res = register_equate_file_str(&mut lib, &equ)
+            .map_err(|error| format!("{error:#?}"))
+            .and_then(|()| {
+                register_str(&mut lib, "test_module", &src).map_err(|error| format!("{error:#?}"))
+            })
+            .and_then(|ast| {
+                Analyzer::new("test_module", &lib)
+                    .analyze(&ast)
+                    .map(|module| format!("{module:#?}\n{}", lib.stable_string()))
+                    .map_err(|error| format!("{error:#?}"))
+            });
+        let ok = res.is_ok();
+        let res = res.unwrap_or_else(|error| error);
+        (EquateFileData { equ, src, res }, ok)
+    }
+
+    #[test]
+    fn test_good_equate_files() {
+        for_each_fixture(file!(), "test_inputs/equate_files/good", |path| {
+            let (data, ok) = analyze_with_equate_file(path);
+            assert!(ok, "fixture should analyze: {}", data.res);
+            assert_pretty_snapshot!(data);
+        })
+    }
+
+    #[test]
+    fn test_bad_equate_files() {
+        for_each_fixture(file!(), "test_inputs/equate_files/bad", |path| {
+            let (data, ok) = analyze_with_equate_file(path);
+            assert!(!ok, "fixture should fail: {}", data.res);
+            assert_pretty_snapshot!(data);
         })
     }
 

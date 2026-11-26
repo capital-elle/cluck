@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use super::analyzer::{Analyzer, Binding};
 use super::error::SemanticError;
 use super::sem_tree::TypeSpec;
 
@@ -32,6 +33,9 @@ pub enum LibraryError {
     /// No abstraction is bound to this name.
     NotFound(String),
     DuplicateName(String),
+    /// An equate file was added after a procedure, whose signature might have resolved a name
+    /// differently without it.
+    EquatesAfterProcedures,
     /// The module's equates or a procedure's signature failed semantic analysis, such as a
     /// signature naming an unknown type.
     Semantic(SemanticError),
@@ -47,6 +51,9 @@ impl fmt::Display for LibraryError {
             LibraryError::DuplicateName(name) => {
                 write!(f, "duplicate abstraction name '{name}'")
             }
+            LibraryError::EquatesAfterProcedures => {
+                write!(f, "equate files must be added before any procedure")
+            }
             LibraryError::Semantic(error) => write!(f, "{error}"),
         }
     }
@@ -54,10 +61,13 @@ impl fmt::Display for LibraryError {
 
 impl std::error::Error for LibraryError {}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The compilation environment (CLU §4): the procedures of every module, and the equates of
+/// every equate file, that a module can refer to by name.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Library {
     lib: HashMap<String, Abstraction>,
     definitions: HashMap<String, String>,
+    equates: HashMap<String, Binding>,
 }
 
 impl Default for Library {
@@ -72,6 +82,7 @@ impl Library {
         Library {
             lib: HashMap::new(),
             definitions: HashMap::new(),
+            equates: HashMap::new(),
         }
     }
 
@@ -85,7 +96,7 @@ impl Library {
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
     ) -> Result<(), LibraryError> {
-        if self.lib.contains_key(name) {
+        if self.lib.contains_key(name) || self.equates.contains_key(name) {
             return Err(LibraryError::DuplicateName(name.to_owned()));
         }
         self.lib.insert(
@@ -119,6 +130,34 @@ impl Library {
         self.definitions.get(abs_name).cloned()
     }
 
+    /// Look up a constant or type bound by an equate file.
+    pub(super) fn equate(&self, name: &str) -> Option<&Binding> {
+        self.equates.get(name)
+    }
+
+    /// Add the equates of an equate file. They may refer to each other and to the equates of
+    /// files added before them. All of the equates are added, or none are. Equate files must be
+    /// added before any procedure.
+    pub fn process_equate_file(
+        &mut self,
+        equates: &[crate::parser::ast::SpannedEquate],
+    ) -> Result<(), LibraryError> {
+        if !self.lib.is_empty() {
+            return Err(LibraryError::EquatesAfterProcedures);
+        }
+        for equate in equates {
+            let name = &equate.node.name;
+            if self.equates.contains_key(name) {
+                return Err(LibraryError::Semantic(
+                    SemanticError::DuplicateSymbol(name.clone()).at(equate.span),
+                ));
+            }
+        }
+        let bindings = Analyzer::resolve_equates(equates, self).map_err(LibraryError::Semantic)?;
+        self.equates.extend(bindings);
+        Ok(())
+    }
+
     /// Register all procedures from a parsed module into the library.
     pub fn process_module(
         &mut self,
@@ -132,6 +171,7 @@ impl Library {
             match &item.node {
                 crate::parser::ast::TopLevelItem::Procedure(procedure) => {
                     if self.lib.contains_key(&procedure.name)
+                        || self.equates.contains_key(&procedure.name)
                         || !names.insert(procedure.name.as_str())
                     {
                         return Err(LibraryError::DuplicateName(procedure.name.clone()));
@@ -140,8 +180,8 @@ impl Library {
             }
         }
 
-        let signatures = super::analyzer::Analyzer::resolve_signatures(module)
-            .map_err(LibraryError::Semantic)?;
+        let signatures =
+            Analyzer::resolve_signatures(module, self).map_err(LibraryError::Semantic)?;
         for (item, signature) in module.components.iter().zip(signatures) {
             let crate::parser::ast::TopLevelItem::Procedure(procedure) = &item.node;
             self.add_native_proc(&procedure.name, mod_name, signature.args, signature.returns)?;
@@ -285,6 +325,46 @@ mod tests {
                 returns: Vec::new(),
                 convention: Convention::Native,
             })
+        );
+    }
+
+    #[test]
+    fn equate_files_share_one_environment() {
+        use crate::testing::utils::register_equate_file_str;
+        let mut library = Library::new();
+        register_equate_file_str(&mut library, "n = 10").unwrap();
+        register_equate_file_str(&mut library, "m = n * 2").unwrap();
+        let before = library.stable_string();
+
+        for (src, expected) in [
+            ("fresh = 1\nn = 3", "duplicate symbol 'n'"),
+            ("fresh = 1\nbad = missing", "undefined symbol 'missing'"),
+        ] {
+            let Err(LibraryError::Semantic(error)) = register_equate_file_str(&mut library, src)
+            else {
+                panic!("{src:?} should fail");
+            };
+            assert_eq!(error.to_string(), expected);
+            assert_eq!(library.stable_string(), before, "{src:?}");
+        }
+    }
+
+    #[test]
+    fn equate_files_and_procedures_cannot_share_a_name() {
+        use crate::testing::utils::register_equate_file_str;
+        let mut library = Library::new();
+        register_equate_file_str(&mut library, "helper = 1").unwrap();
+
+        assert_eq!(
+            library.add_native_proc("helper", "module", Vec::new(), Vec::new()),
+            Err(LibraryError::DuplicateName("helper".to_owned()))
+        );
+        library
+            .add_native_proc("other", "module", Vec::new(), Vec::new())
+            .unwrap();
+        assert_eq!(
+            register_equate_file_str(&mut library, "late = 3"),
+            Err(LibraryError::EquatesAfterProcedures)
         );
     }
 }

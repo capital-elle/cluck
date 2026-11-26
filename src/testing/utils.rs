@@ -25,9 +25,21 @@ pub fn try_parse_str(src: &str) -> Result<ast::Module, ParseError> {
     parser::parse_module(&mut crate::lex::TokenStream::new(tokens))
 }
 
+/// Parse the source of an equate file, returning its equates or the parse error.
+pub fn try_parse_equate_file_str(src: &str) -> Result<Vec<ast::SpannedEquate>, ParseError> {
+    let tokens = crate::lex::token::lex_src_or_die(src);
+    parser::parse_equate_file(&mut crate::lex::TokenStream::new(tokens))
+}
+
 /// Parse a source string into a module AST, panicking on parse error.
 pub fn parse_str(src: &str) -> ast::Module {
     try_parse_str(src).expect("test source should parse")
+}
+
+/// Parse an equate file and add its equates to the library.
+pub fn register_equate_file_str(library: &mut Library, src: &str) -> Result<(), LibraryError> {
+    let equates = try_parse_equate_file_str(src).expect("test equate file should parse");
+    library.process_equate_file(&equates)
 }
 
 /// Parse and register a module's procedures in the library.
@@ -82,6 +94,16 @@ pub fn read_sibling_fixture(current_file: &str, relative: impl AsRef<Path>) -> S
 /// test runs, a failing snapshot in any other test thread is counted against the glob, and the
 /// test that really failed passes.
 pub fn for_each_fixture(current_file: &str, dir: &str, check: impl Fn(&Path)) {
+    for_each_fixture_with_extension(current_file, dir, "clu", check)
+}
+
+/// Like [`for_each_fixture`], for fixtures with the given extension, such as `equ`.
+pub fn for_each_fixture_with_extension(
+    current_file: &str,
+    dir: &str,
+    extension: &str,
+    check: impl Fn(&Path),
+) {
     assert!(
         std::env::var_os("INSTA_GLOB_FILTER").is_none(),
         "INSTA_GLOB_FILTER is not supported, because fixture tests don't use insta::glob!. \
@@ -97,7 +119,7 @@ pub fn for_each_fixture(current_file: &str, dir: &str, check: impl Fn(&Path)) {
         .map(|entry| entry.expect("fixture entry should be readable").path())
         .filter(|path| {
             path.extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("clu"))
+                .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
         })
         .collect();
     paths.sort();

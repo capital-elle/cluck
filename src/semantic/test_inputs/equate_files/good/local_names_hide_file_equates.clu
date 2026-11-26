@@ -1,0 +1,8 @@
+% A module equate and a local variable may reuse file equate names, as a module may reuse the
+% name of an external procedure (CLU §8.1), so long as no routine also uses the file equate.
+max_size = 5
+
+start_up = proc() returns (int)
+    flag: int := max_size
+    return (flag)
+end start_up

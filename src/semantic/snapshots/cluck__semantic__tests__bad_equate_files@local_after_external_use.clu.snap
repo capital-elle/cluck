@@ -1,0 +1,20 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/bad/local_after_external_use.clu
+---
+equ: |
+  max_size = 100
+src: |
+  % CLU §8.1: a name used as an external reference may not be used for any other purpose.
+  start_up = proc() returns (int)
+      n: int := max_size
+      begin
+          max_size: int := 3
+      end
+      return (n)
+  end start_up
+res: |-
+  DuplicateSymbol(
+      "max_size",
+  )

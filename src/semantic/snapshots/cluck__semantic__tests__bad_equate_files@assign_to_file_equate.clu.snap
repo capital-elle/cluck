@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/bad/assign_to_file_equate.clu
+---
+equ: |
+  max_size = 100
+src: |
+  start_up = proc()
+      max_size := 3
+  end start_up
+res: |-
+  AssignToConstant(
+      "max_size",
+  )

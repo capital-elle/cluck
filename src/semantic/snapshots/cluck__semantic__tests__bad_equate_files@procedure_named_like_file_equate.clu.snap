@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/bad/procedure_named_like_file_equate.clu
+---
+equ: |
+  helper = 3
+src: |
+  helper = proc()
+  end helper
+res: |-
+  DuplicateName(
+      "helper",
+  )

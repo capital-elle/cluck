@@ -1,6 +1,7 @@
 //! Validate symbols and types while transforming parser AST modules into semantic trees.
 //! The analyzer also collects external procedure prototypes and applies desugaring.
 
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
@@ -30,6 +31,18 @@ pub(super) enum Binding {
     Procedure,
 }
 
+impl From<EquateValue> for Binding {
+    fn from(value: EquateValue) -> Self {
+        match value {
+            EquateValue::Constant(value) => Binding::Constant {
+                typ: value.typ(),
+                value,
+            },
+            EquateValue::Type(typ) => Binding::Type(typ),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Analyzer<'lib> {
     module_name: String,
@@ -40,9 +53,11 @@ pub struct Analyzer<'lib> {
     /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
     /// one.
     loop_depth: usize,
-    /// Names the current routine calls as external procedures. CLU §8.1 forbids a routine from
-    /// also using any of them as a local name.
-    proc_external_refs: HashSet<String>,
+    /// Names the current routine refers to in the library: the procedures it calls and the
+    /// file equates it uses. CLU §8.1 forbids a routine from also using any of them as a local
+    /// name. Lookups record file equates, and they only borrow the analyzer, so this is a
+    /// `RefCell`.
+    proc_external_refs: RefCell<HashSet<String>>,
     /// Names the current routine binds locally, in any of its scopes.
     proc_local_names: HashSet<String>,
 }
@@ -57,7 +72,7 @@ impl<'lib> Analyzer<'lib> {
             scope_list: vec![HashMap::new()],
             invocations: BTreeSet::new(),
             loop_depth: 0,
-            proc_external_refs: HashSet::new(),
+            proc_external_refs: RefCell::new(HashSet::new()),
             proc_local_names: HashSet::new(),
         }
     }
@@ -115,12 +130,17 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
-    /// Find the binding for a name, closest scope first.
+    /// Find the binding for a name, closest scope first, then among the file equates.
     pub(super) fn lookup(&self, name: &str) -> Option<&Binding> {
         self.scope_list
             .iter()
             .rev()
             .find_map(|scope| scope.get(name))
+            .or_else(|| {
+                let binding = self.lib.equate(name)?;
+                self.proc_external_refs.borrow_mut().insert(name.to_owned());
+                Some(binding)
+            })
     }
 
     /// Get the type of a variable that an assignment stores to.
@@ -137,7 +157,7 @@ impl<'lib> Analyzer<'lib> {
     /// Record a name that the current routine binds, rejecting one that it also calls as an
     /// external procedure.
     fn declare_local(&mut self, name: &str) -> Result<(), SemanticError> {
-        if self.proc_external_refs.contains(name) {
+        if self.proc_external_refs.borrow().contains(name) {
             return Err(SemanticError::DuplicateSymbol(name.to_owned()));
         }
         self.proc_local_names.insert(name.to_owned());
@@ -154,7 +174,7 @@ impl<'lib> Analyzer<'lib> {
     /// Evaluate an equate group and bind its names in the current scope.
     fn process_equates(&mut self, equates: &[ast::SpannedEquate]) -> Result<(), SemanticError> {
         for equate in equates {
-            if self.proc_external_refs.contains(&equate.node.name) {
+            if self.proc_external_refs.borrow().contains(&equate.node.name) {
                 return Err(
                     SemanticError::DuplicateSymbol(equate.node.name.clone()).at(equate.span)
                 );
@@ -179,22 +199,30 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn bind_equate(&mut self, name: String, value: EquateValue) {
-        let binding = match value {
-            EquateValue::Constant(value) => Binding::Constant {
-                typ: value.typ(),
-                value,
-            },
-            EquateValue::Type(typ) => Binding::Type(typ),
-        };
-        self.cur_scope().insert(name, binding);
+        self.cur_scope().insert(name, value.into());
+    }
+
+    /// Evaluate an equate file's equates against the equates already in `lib`.
+    pub(super) fn resolve_equates(
+        equates: &[ast::SpannedEquate],
+        lib: &Library,
+    ) -> Result<Vec<(String, Binding)>, SemanticError> {
+        let analyzer = Analyzer::new("", lib);
+        let values = const_eval::evaluate_equates(&analyzer, equates)?;
+        Ok(values
+            .into_iter()
+            .map(|(name, value)| (name, value.into()))
+            .collect())
     }
 
     /// Resolve the types in each procedure's signature, in source order, in the procedure's own
     /// scope. Signatures are resolved once, here, so that a caller in another module never
     /// resolves them against its own equates.
-    pub(super) fn resolve_signatures(ast: &ast::Module) -> Result<Vec<Signature>, SemanticError> {
-        let library = Library::new();
-        let mut analyzer = Analyzer::new("", &library);
+    pub(super) fn resolve_signatures(
+        ast: &ast::Module,
+        lib: &Library,
+    ) -> Result<Vec<Signature>, SemanticError> {
+        let mut analyzer = Analyzer::new("", lib);
         analyzer.process_module_scope(ast)?;
         let mut signatures = Vec::with_capacity(ast.components.len());
         for item in &ast.components {
@@ -220,6 +248,8 @@ impl<'lib> Analyzer<'lib> {
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         let module = self.process_module(ast);
         self.invocations.clear();
+        // Module equates can record file equates outside any routine.
+        self.proc_external_refs.get_mut().clear();
         let module = module?;
         let mut desugar = desugar::Desugar::new();
         Ok(desugar.desugar_module(module))
@@ -317,7 +347,9 @@ impl<'lib> Analyzer<'lib> {
         ast: &ast::Procedure,
         analyze: impl FnOnce(&mut Self, Heading) -> Result<T, SemanticError>,
     ) -> Result<T, SemanticError> {
-        let outer_external_refs = std::mem::take(&mut self.proc_external_refs);
+        // The module's equates belong to the procedure's module (CLU §12), so their external
+        // references start the procedure's.
+        let outer_external_refs = self.proc_external_refs.borrow().clone();
         let outer_local_names = std::mem::take(&mut self.proc_local_names);
         let result = self.with_scope(|analyzer| {
             analyzer
@@ -328,9 +360,26 @@ impl<'lib> Analyzer<'lib> {
                 analyze(analyzer, heading)
             })
         });
-        self.proc_external_refs = outer_external_refs;
+        let result = result.and_then(|value| self.check_external_refs().map(|()| value));
+        *self.proc_external_refs.get_mut() = outer_external_refs;
         self.proc_local_names = outer_local_names;
         result
+    }
+
+    /// Reject a name the routine both binds locally and refers to externally. Most conflicts are
+    /// reported where the second use happens, but a local that goes out of scope before a file
+    /// equate of the same name is used is only caught here.
+    fn check_external_refs(&self) -> Result<(), SemanticError> {
+        let external_refs = self.proc_external_refs.borrow();
+        match self
+            .proc_local_names
+            .iter()
+            .filter(|name| external_refs.contains(*name))
+            .min()
+        {
+            Some(name) => Err(SemanticError::DuplicateSymbol(name.clone())),
+            None => Ok(()),
+        }
     }
 
     /// Bind a procedure's formals and routine-body equates, and resolve its heading's types.
@@ -796,7 +845,7 @@ impl<'lib> Analyzer<'lib> {
             if self.proc_local_names.contains(name) {
                 return Err(SemanticError::DuplicateSymbol(name.clone()));
             }
-            self.proc_external_refs.insert(name.clone());
+            self.proc_external_refs.get_mut().insert(name.clone());
         }
         let args = self.process_call_arguments(name, args, formals)?;
         self.invocations.insert(name.clone());
@@ -1138,7 +1187,7 @@ mod tests {
             ),
         ] {
             assert_eq!(analyzer.analyze(failed).unwrap_err(), expected);
-            assert!(analyzer.proc_external_refs.is_empty());
+            assert!(analyzer.proc_external_refs.borrow().is_empty());
             assert!(analyzer.proc_local_names.is_empty());
             assert!(analyzer.invocations.is_empty());
 
@@ -1197,7 +1246,7 @@ mod tests {
             assert_eq!(analyzer.analyze(module).map(|_| ()), expected);
             assert_eq!(analyzer.scope_list, outer_scopes);
             assert!(analyzer.proc_local_names.is_empty());
-            assert!(analyzer.proc_external_refs.is_empty());
+            assert!(analyzer.proc_external_refs.borrow().is_empty());
             assert!(analyzer.cur_module.is_none());
             assert!(analyzer.invocations.is_empty());
         }

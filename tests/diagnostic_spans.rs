@@ -534,3 +534,41 @@ fn leading_iter_and_cluster_headers_still_expect_proc() {
         assert_eq!(error.to_string(), expected, "{source}");
     }
 }
+
+#[test]
+fn equate_file_errors_point_at_the_offending_token() {
+    for (name, expected) in [
+        (
+            "procedure_definition",
+            "module 'helper' cannot be defined in an equate file at line 2, columns 1-7",
+        ),
+        (
+            "stray_token",
+            "unexpected token 200, expected equate at line 1, columns 16-19",
+        ),
+        (
+            "statement",
+            "unexpected token max_size, expected equate at line 1, columns 1-9",
+        ),
+        (
+            "missing_value",
+            "unexpected end of file at line 1, columns 11-11",
+        ),
+    ] {
+        let source = std::fs::read_to_string(fixture(&format!(
+            "src/parser/test_inputs/equate_files/bad/{name}.equ"
+        )))
+        .unwrap();
+        let tokens = cluck::lex::token::lex_src(&source)
+            .spanned()
+            .map(|(token, range)| cluck::lex::SpannedToken {
+                token: token.expect("source should lex"),
+                span: cluck::lex::SourceSpan::from_byte_range(&source, range),
+            })
+            .collect();
+        let error =
+            cluck::parser::parse_equate_file(&mut cluck::lex::TokenStream::from_spanned(tokens))
+                .expect_err("fixture should fail parsing");
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
+}

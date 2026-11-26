@@ -1,0 +1,17 @@
+% File equates name types in signatures and values in module, routine and block equates.
+doubled = limit * 2
+
+wrap = proc(n: int) returns (ai)
+    return (ai$[n, max_size])
+end wrap
+
+start_up = proc() returns (int)
+    small = max_size - 1
+    xs: ai := wrap(small)
+    n: int := doubled
+    begin
+        big = limit
+        n := n + big
+    end
+    return (n)
+end start_up
