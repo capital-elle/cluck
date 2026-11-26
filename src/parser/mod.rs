@@ -13,6 +13,7 @@ use std::fmt;
 
 use crate::lex::token_stream::TokenError;
 use crate::lex::{token::TokenKind, SourceSpan, Token, TokenStream};
+pub use equate::parse_equate_file;
 pub use module::parse_module;
 
 /// Parse `( item, item, ... )` with at least one item, such as a `returns` type list or the
@@ -48,6 +49,7 @@ pub enum SyntaxExpectation {
     CommaOrRightBracket,
     CommaOrRightParen,
     Constant,
+    Equate,
     Expression,
     OperationNameOrLeftBracket,
 }
@@ -60,6 +62,7 @@ impl fmt::Display for SyntaxExpectation {
             SyntaxExpectation::CommaOrRightBracket => "comma or right bracket",
             SyntaxExpectation::CommaOrRightParen => "comma or right paren",
             SyntaxExpectation::Constant => "constant",
+            SyntaxExpectation::Equate => "equate",
             SyntaxExpectation::Expression => "expression",
             SyntaxExpectation::OperationNameOrLeftBracket => "operation name or left bracket",
         })
@@ -93,6 +96,8 @@ pub enum ParseError {
         expected: String,
         got: String,
     },
+    /// An equate file holds only equates, but this is a module header, such as a procedure's.
+    ModuleInEquateFile(String),
     UnhandledCase,
 }
 
@@ -115,6 +120,9 @@ impl fmt::Display for ParseError {
                 f,
                 "mismatched name at 'end': expected '{expected}', got '{got}'"
             ),
+            ParseError::ModuleInEquateFile(name) => {
+                write!(f, "module '{name}' cannot be defined in an equate file")
+            }
             ParseError::UnhandledCase => write!(f, "unhandled parse case"),
         }
     }
@@ -155,7 +163,10 @@ impl From<TokenError> for ParseError {
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;
-    use crate::testing::utils::{for_each_fixture, parse_str, try_parse_str};
+    use crate::testing::utils::{
+        for_each_fixture, for_each_fixture_with_extension, parse_str, try_parse_equate_file_str,
+        try_parse_str,
+    };
 
     use serde::Serialize;
 
@@ -198,6 +209,31 @@ mod tests {
             let r = TestGoodData {
                 src: src_txt.to_owned(),
                 res: format!("{module:#?}"),
+            };
+            assert_pretty_snapshot!(r);
+        })
+    }
+
+    #[test]
+    fn test_good_equate_files() {
+        for_each_fixture_with_extension(file!(), "test_inputs/equate_files/good", "equ", |path| {
+            let src_txt = std::fs::read_to_string(path).unwrap();
+            let equates = try_parse_equate_file_str(&src_txt).expect("equate file should parse");
+            let r = TestGoodData {
+                src: src_txt.to_owned(),
+                res: format!("{equates:#?}"),
+            };
+            assert_pretty_snapshot!(r);
+        })
+    }
+
+    #[test]
+    fn test_bad_equate_files() {
+        for_each_fixture_with_extension(file!(), "test_inputs/equate_files/bad", "equ", |path| {
+            let src_txt = std::fs::read_to_string(path).unwrap();
+            let r = TestData {
+                src: src_txt.to_owned(),
+                err: format!("{:?}", try_parse_equate_file_str(&src_txt).unwrap_err()),
             };
             assert_pretty_snapshot!(r);
         })

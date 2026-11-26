@@ -1,0 +1,8 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/equate_files/bad/stray_token.equ
+---
+src: |
+  max_size = 100 200
+err: 'UnexpectedSyntax { got: IntegerLiteral(200), want: Equate }'

@@ -1,0 +1,8 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/equate_files/bad/statement.equ
+---
+src: |
+  max_size := 100
+err: 'UnexpectedSyntax { got: Identifier("max_size"), want: Equate }'

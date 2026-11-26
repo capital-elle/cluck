@@ -1,0 +1,7 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/equate_files/good/empty.equ
+---
+src: ''
+res: '[]'
