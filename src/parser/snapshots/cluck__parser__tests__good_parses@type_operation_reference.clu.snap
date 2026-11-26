@@ -70,12 +70,8 @@ res: |-
                                                       Bool,
                                                   ),
                                               ),
-                                              Expression(
-                                                  Primary(
-                                                      Identifier(
-                                                          "x",
-                                                      ),
-                                                  ),
+                                              Name(
+                                                  "x",
                                               ),
                                           ],
                                       },

@@ -31,105 +31,123 @@ res: |-
                       equates: [
                           Equate {
                               name: "limit",
-                              value: Primary(
-                                  IntLiteral(
-                                      10,
+                              value: Expression(
+                                  Primary(
+                                      IntLiteral(
+                                          10,
+                                      ),
                                   ),
                               ),
                           },
                           Equate {
                               name: "ratio",
-                              value: Primary(
-                                  RealLiteral(
-                                      2.5,
+                              value: Expression(
+                                  Primary(
+                                      RealLiteral(
+                                          2.5,
+                                      ),
                                   ),
                               ),
                           },
                           Equate {
                               name: "greeting",
-                              value: Primary(
-                                  StringLiteral(
-                                      "hello",
+                              value: Expression(
+                                  Primary(
+                                      StringLiteral(
+                                          "hello",
+                                      ),
                                   ),
                               ),
                           },
                           Equate {
                               name: "letter",
-                              value: Primary(
-                                  CharLiteral(
-                                      'c',
+                              value: Expression(
+                                  Primary(
+                                      CharLiteral(
+                                          'c',
+                                      ),
                                   ),
                               ),
                           },
                           Equate {
                               name: "yes",
-                              value: Primary(
-                                  BoolLiteral(
-                                      true,
+                              value: Expression(
+                                  Primary(
+                                      BoolLiteral(
+                                          true,
+                                      ),
                                   ),
                               ),
                           },
                           Equate {
                               name: "doubled",
-                              value: BinaryExp {
-                                  op: Mul,
-                                  left: Primary(
-                                      Identifier(
-                                          "limit",
-                                      ),
-                                  ),
-                                  right: Primary(
-                                      IntLiteral(
-                                          2,
-                                      ),
-                                  ),
-                              },
-                          },
-                          Equate {
-                              name: "sum",
-                              value: Primary(
-                                  Invocation {
-                                      target: TypeOperation {
-                                          typ: Int,
-                                          name: "add",
-                                          parameters: [],
-                                      },
-                                      args: [
-                                          Primary(
-                                              Identifier(
-                                                  "limit",
-                                              ),
+                              value: Expression(
+                                  BinaryExp {
+                                      op: Mul,
+                                      left: Primary(
+                                          Identifier(
+                                              "limit",
                                           ),
-                                          Primary(
-                                              IntLiteral(
-                                                  1,
-                                              ),
+                                      ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              2,
                                           ),
-                                      ],
+                                      ),
                                   },
                               ),
                           },
                           Equate {
+                              name: "sum",
+                              value: Expression(
+                                  Primary(
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Int,
+                                              name: "add",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "limit",
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ),
+                          },
+                          Equate {
                               name: "flag",
-                              value: BinaryExp {
-                                  op: Equals,
-                                  left: Primary(
-                                      IntLiteral(
-                                          1,
+                              value: Expression(
+                                  BinaryExp {
+                                      op: Equals,
+                                      left: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
                                       ),
-                                  ),
-                                  right: Primary(
-                                      IntLiteral(
-                                          2,
+                                      right: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
                                       ),
-                                  ),
-                              },
+                                  },
+                              ),
                           },
                           Equate {
                               name: "grouped",
-                              value: Primary(
-                                  IntLiteral(
-                                      10,
+                              value: Expression(
+                                  Primary(
+                                      IntLiteral(
+                                          10,
+                                      ),
                                   ),
                               ),
                           },

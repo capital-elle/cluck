@@ -1,0 +1,4 @@
+ai = array int
+
+start_up = proc()
+end start_up

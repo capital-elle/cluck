@@ -312,17 +312,44 @@ fn parse_constant_parameters(ts: &mut TokenStream) -> Result<Vec<ast::Constant>,
 
 /// Parse a constant, which is a type spec or an expression. The only expressions that start with a
 /// type spec are `TypeSpec$` forms such as `array[int]$create(1)`. A lone identifier could name
-/// either a type or a variable, so it's left as an expression for semantic analysis to resolve.
-fn parse_constant(ts: &mut TokenStream) -> Result<ast::Constant, ParseError> {
+/// either a type or a constant, so it's left for semantic analysis to resolve. A parenthesized
+/// name can only be an expression.
+pub(super) fn parse_constant(ts: &mut TokenStream) -> Result<ast::Constant, ParseError> {
+    let starts_with_type_keyword = matches!(
+        ts.peek(),
+        Some(
+            Token::Null
+                | Token::Bool
+                | Token::Int
+                | Token::Real
+                | Token::Char
+                | Token::String
+                | Token::Array
+        )
+    );
     ts.checkpoint();
-    if let Ok(typ) = parse_typespec(ts) {
-        if !ts.is_next(&Token::Dollar) && !matches!(typ, ast::TypeSpec::Named(_)) {
+    match parse_typespec(ts) {
+        Ok(typ) if !ts.is_next(&Token::Dollar) && !matches!(typ, ast::TypeSpec::Named(_)) => {
             ts.commit();
             return Ok(ast::Constant::Type(typ));
         }
+        // An expression can only start with a type keyword once its type spec is complete, so
+        // the type spec's error is the precise one.
+        Err(error) if starts_with_type_keyword => {
+            ts.rollback();
+            return Err(error);
+        }
+        _ => {}
     }
     ts.rollback();
-    parse_expression(ts).map(ast::Constant::Expression)
+    let starts_with_identifier = matches!(ts.peek(), Some(Token::Identifier(_)));
+    let exp = parse_expression(ts)?;
+    Ok(match exp.node {
+        ast::Expression::Primary(ast::Primary::Identifier(name)) if starts_with_identifier => {
+            ast::Constant::Name(ast::Spanned::new(name, exp.span))
+        }
+        _ => ast::Constant::Expression(exp),
+    })
 }
 
 #[cfg(test)]
@@ -356,6 +383,7 @@ mod tests {
     fn type_operation_errors_point_at_the_offending_token() {
         assert_eq!(error_range("int$(1, 2);"), (4, 5));
         assert_eq!(error_range("int$op[int bool](1);"), (11, 15));
+        assert_eq!(error_range("int$op[array int](1);"), (13, 16));
     }
 
     #[test]

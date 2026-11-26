@@ -267,11 +267,12 @@ impl BinaryOp {
     }
 }
 
-/// An equate binds a name to a constant expression, such as `limit = 10`.
+/// An equate binds a name to a constant: a type, such as `ai = array[int]`, or a constant
+/// expression, such as `limit = 10`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Equate {
     pub name: String,
-    pub value: SpannedExpression,
+    pub value: Constant,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -325,9 +326,12 @@ pub enum Primary {
     },
 }
 
-/// An actual parameter of a parameterised routine or type, such as `int` in `sort[int]`.
+/// A type spec or a constant expression (CLU §8.3), such as an equate's value or an actual
+/// parameter like `int` in `sort[int]`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constant {
     Expression(SpannedExpression),
     Type(TypeSpec),
+    /// A lone, unparenthesized name, which may name either a type or a constant.
+    Name(Spanned<String>),
 }

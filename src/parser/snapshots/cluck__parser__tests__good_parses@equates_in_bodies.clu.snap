@@ -63,9 +63,11 @@ res: |-
                                   equates: [
                                       Equate {
                                           name: "a",
-                                          value: Primary(
-                                              IntLiteral(
-                                                  1,
+                                          value: Expression(
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
                                               ),
                                           ),
                                       },
@@ -103,9 +105,11 @@ res: |-
                                                   equates: [
                                                       Equate {
                                                           name: "b",
-                                                          value: Primary(
-                                                              IntLiteral(
-                                                                  2,
+                                                          value: Expression(
+                                                              Primary(
+                                                                  IntLiteral(
+                                                                      2,
+                                                                  ),
                                                               ),
                                                           ),
                                                       },
@@ -126,9 +130,11 @@ res: |-
                                                       equates: [
                                                           Equate {
                                                               name: "c",
-                                                              value: Primary(
-                                                                  IntLiteral(
-                                                                      3,
+                                                              value: Expression(
+                                                                  Primary(
+                                                                      IntLiteral(
+                                                                          3,
+                                                                      ),
                                                                   ),
                                                               ),
                                                           },
@@ -168,9 +174,11 @@ res: |-
                                   equates: [
                                       Equate {
                                           name: "step",
-                                          value: Primary(
-                                              IntLiteral(
-                                                  1,
+                                          value: Expression(
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
                                               ),
                                           ),
                                       },
@@ -200,9 +208,11 @@ res: |-
                                   equates: [
                                       Equate {
                                           name: "only",
-                                          value: Primary(
-                                              IntLiteral(
-                                                  4,
+                                          value: Expression(
+                                              Primary(
+                                                  IntLiteral(
+                                                      4,
+                                                  ),
                                               ),
                                           ),
                                       },

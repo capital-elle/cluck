@@ -1,0 +1,231 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/type_equates_in_use.clu
+---
+src: |
+  ai = array[int]
+  aai = array[ai]
+  nums = ai
+  paren = (ai)
+  first = ai$create(1)
+  empty = array[int]$create(1)
+  limit = int$parse("3")
+
+  start_up = proc(xs: ai) returns (aai)
+    t = string
+    ys: ai := ai$[1, 2]
+    ai$addh(ys, limit)
+    return(aai$[xs, ys])
+  end start_up
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "ai",
+              value: Type(
+                  Array(
+                      Int,
+                  ),
+              ),
+          },
+          Equate {
+              name: "aai",
+              value: Type(
+                  Array(
+                      Named(
+                          "ai",
+                      ),
+                  ),
+              ),
+          },
+          Equate {
+              name: "nums",
+              value: Name(
+                  "ai",
+              ),
+          },
+          Equate {
+              name: "paren",
+              value: Expression(
+                  Primary(
+                      Identifier(
+                          "ai",
+                      ),
+                  ),
+              ),
+          },
+          Equate {
+              name: "first",
+              value: Expression(
+                  Primary(
+                      Invocation {
+                          target: TypeOperation {
+                              typ: Named(
+                                  "ai",
+                              ),
+                              name: "create",
+                              parameters: [],
+                          },
+                          args: [
+                              Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          ],
+                      },
+                  ),
+              ),
+          },
+          Equate {
+              name: "empty",
+              value: Expression(
+                  Primary(
+                      Invocation {
+                          target: TypeOperation {
+                              typ: Array(
+                                  Int,
+                              ),
+                              name: "create",
+                              parameters: [],
+                          },
+                          args: [
+                              Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          ],
+                      },
+                  ),
+              ),
+          },
+          Equate {
+              name: "limit",
+              value: Expression(
+                  Primary(
+                      Invocation {
+                          target: TypeOperation {
+                              typ: Int,
+                              name: "parse",
+                              parameters: [],
+                          },
+                          args: [
+                              Primary(
+                                  StringLiteral(
+                                      "3",
+                                  ),
+                              ),
+                          ],
+                      },
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "xs",
+                          ],
+                          typ: Named(
+                              "ai",
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Named(
+                          "aai",
+                      ),
+                  ],
+                  body: RoutineBody {
+                      equates: [
+                          Equate {
+                              name: "t",
+                              value: Type(
+                                  String,
+                              ),
+                          },
+                      ],
+                      statements: [
+                          InitializeVariable {
+                              name: "ys",
+                              typ: Named(
+                                  "ai",
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Named(
+                                          "ai",
+                                      ),
+                                      low_bound: None,
+                                      vals: [
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: Named(
+                                      "ai",
+                                  ),
+                                  name: "addh",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "ys",
+                                      ),
+                                  ),
+                                  Primary(
+                                      Identifier(
+                                          "limit",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      ArrayConstructor {
+                                          typ: Named(
+                                              "aai",
+                                          ),
+                                          low_bound: None,
+                                          vals: [
+                                              Primary(
+                                                  Identifier(
+                                                      "xs",
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  Identifier(
+                                                      "ys",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

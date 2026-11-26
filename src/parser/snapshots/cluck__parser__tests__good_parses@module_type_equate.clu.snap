@@ -1,0 +1,32 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/module_type_equate.clu
+---
+src: |
+  t = int
+  f = proc() end f
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "t",
+              value: Type(
+                  Int,
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "f",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      equates: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+  }

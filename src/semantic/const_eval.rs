@@ -87,9 +87,14 @@ pub(super) fn evaluate_equates(
         values: vec![None; equates.len()],
     };
     for i in order {
-        let value = evaluator
-            .evaluate(&equates[i].node.value)
-            .map_err(|error| error.at(equates[i].span))?;
+        let value = match &equates[i].node.value {
+            ast::Constant::Expression(value) => evaluator.evaluate(value),
+            ast::Constant::Name(name) => evaluator
+                .identifier(&name.node)
+                .map_err(|error| error.at(name.span)),
+            ast::Constant::Type(_) => Err(SemanticError::Unsupported("a type equate".to_owned())),
+        }
+        .map_err(|error| error.at(equates[i].span))?;
         evaluator.values[i] = Some(value);
     }
     equates
@@ -119,7 +124,15 @@ fn dependency_order(
         .iter()
         .map(|equate| {
             let mut found = vec![];
-            collect_references(&equate.node.value, index, &mut found);
+            match &equate.node.value {
+                ast::Constant::Expression(value) => collect_references(value, index, &mut found),
+                ast::Constant::Name(name) => {
+                    if let Some(&i) = index.get(name.node.as_str()) {
+                        found.push((i, name.span));
+                    }
+                }
+                ast::Constant::Type(_) => {}
+            }
             found
         })
         .collect();
@@ -771,7 +784,7 @@ mod tests {
 
     use super::{apply_int, collect_references, evaluate_equates, int_parse, ConstValue, IntOp};
     use crate::lex::CluString;
-    use crate::parser::ast::{BinaryOp, Equate, Expression, Primary, Spanned, TypeSpec};
+    use crate::parser::ast::{BinaryOp, Constant, Equate, Expression, Primary, Spanned, TypeSpec};
     use crate::semantic::{analyzer::Analyzer, library::Library, sem_tree};
     use crate::testing::utils::{analyze_str, parse_str};
 
@@ -829,7 +842,7 @@ mod tests {
             Spanned::new(
                 Equate {
                     name: format!("a{i}"),
-                    value: Spanned::new(Expression::Primary(value), None),
+                    value: Constant::Expression(Spanned::new(Expression::Primary(value), None)),
                 },
                 None,
             )

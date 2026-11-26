@@ -136,6 +136,13 @@ fn semantic_error(relative: &str) -> SemanticError {
 }
 
 #[test]
+fn an_equate_of_a_lone_name_points_at_the_name() {
+    let error = semantic_error("src/semantic/test_inputs/bad/equate_name_undefined.clu");
+
+    insta::assert_snapshot!(error, @"undefined symbol 'missing' at line 2, columns 14-21");
+}
+
+#[test]
 fn semantic_errors_use_the_offending_expression_span() {
     let error = semantic_error("src/semantic/test_inputs/bad/undefined_variable.clu");
 
@@ -310,15 +317,15 @@ fn misplaced_equate_errors_point_at_the_equate() {
 }
 
 #[test]
-fn equate_without_a_value_points_at_the_token_after_equals() {
+fn equate_value_errors_point_at_the_offending_token() {
     for (relative, expected) in [
         (
             "src/parser/test_inputs/bad_inputs/equate_missing_value.clu",
             "parse error: unexpected token ;, expected expression at line 2, columns 11-12",
         ),
         (
-            "src/parser/test_inputs/bad_inputs/type_equate.clu",
-            "parse error: unexpected token int, expected expression at line 2, columns 7-10",
+            "src/parser/test_inputs/bad_inputs/type_equate_unclosed_bracket.clu",
+            "parse error: unexpected token x, expected ] at line 3, columns 3-4",
         ),
     ] {
         let error = front_end::process_file(&fixture(relative), &default_cli())
@@ -416,8 +423,8 @@ fn module_equate_parse_errors_point_at_the_offending_token_or_eof() {
             "unexpected token ;, expected expression at line 1, columns 12-13",
         ),
         (
-            "module_type_equate",
-            "unexpected token int, expected expression at line 1, columns 5-8",
+            "module_type_equate_missing_bracket",
+            "unexpected token int, expected [ at line 1, columns 12-15",
         ),
     ] {
         let path = fixture(&format!("src/parser/test_inputs/bad_inputs/{name}.clu"));

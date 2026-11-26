@@ -1,0 +1,4 @@
+start_up = proc()
+  t = array[int
+  x: int := 1
+end start_up

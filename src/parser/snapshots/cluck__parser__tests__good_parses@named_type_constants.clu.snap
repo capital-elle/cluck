@@ -41,12 +41,8 @@ res: |-
                                       typ: Int,
                                       name: "op",
                                       parameters: [
-                                          Expression(
-                                              Primary(
-                                                  Identifier(
-                                                      "stream",
-                                                  ),
-                                              ),
+                                          Name(
+                                              "stream",
                                           ),
                                           Expression(
                                               BinaryExp {
