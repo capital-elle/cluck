@@ -1,13 +1,13 @@
-//! Parse equates, which bind a name to a constant expression at the start of a module or body.
+//! Parse equates, which bind a name to a type or constant expression at the start of a module or
+//! body.
 
 use crate::lex::{SourceSpan, Token, TokenStream};
 
-use super::{ast, expression::parse_expression, ParseError};
+use super::{ast, expression::parse_constant, ParseError};
 
 /// Parse the `{ equate }` list at the start of a body or routine body.
-/// equate = idn "=" expression
-/// Only constant-expression equates are parsed here; type and type-set equates are not yet
-/// supported.
+/// equate = idn "=" constant
+/// Type-set equates are not yet supported.
 pub(super) fn parse_equate_list(
     ts: &mut TokenStream,
 ) -> Result<Vec<ast::SpannedEquate>, ParseError> {
@@ -41,9 +41,9 @@ fn parse_equate(ts: &mut TokenStream, name: String) -> Result<ast::SpannedEquate
     let start_span = ts.current_span();
     ts.advance();
     ts.advance();
-    let value = parse_expression(ts).map_err(|error| error.at(start_span))?;
+    let value = parse_constant(ts).map_err(|error| error.at(start_span))?;
     let end_span = ts.previous_span();
-    let span = [start_span, value.span, end_span]
+    let span = [start_span, end_span]
         .into_iter()
         .flatten()
         .reduce(SourceSpan::cover);

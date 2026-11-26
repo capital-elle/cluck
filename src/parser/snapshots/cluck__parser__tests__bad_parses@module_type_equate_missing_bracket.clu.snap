@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/module_type_equate_missing_bracket.clu
+---
+src: |
+  ai = array int
+
+  start_up = proc()
+  end start_up
+err: 'UnexpectedToken { got: Int, want: LBracket }'

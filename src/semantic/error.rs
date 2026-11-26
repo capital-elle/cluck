@@ -60,6 +60,10 @@ pub enum SemanticError {
     ConstantEvaluation(String),
     /// An invocation names something that isn't a procedure, such as a variable or an equate.
     NotCallable(String),
+    /// A type spec names something that isn't a type, such as a variable or a constant equate.
+    NotAType(String),
+    /// An expression names a type equate, which has no value.
+    NotAValue(String),
     InvalidState,
 }
 
@@ -115,6 +119,8 @@ impl fmt::Display for SemanticError {
                 write!(f, "constant evaluation failed: {what}")
             }
             SemanticError::NotCallable(name) => write!(f, "'{name}' is not a procedure"),
+            SemanticError::NotAType(name) => write!(f, "'{name}' is not a type"),
+            SemanticError::NotAValue(name) => write!(f, "'{name}' is a type, not a value"),
             SemanticError::InvalidState => write!(f, "invalid compiler state"),
         }
     }

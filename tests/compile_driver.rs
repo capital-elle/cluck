@@ -74,6 +74,23 @@ fn compile_accepts_no_write() {
 }
 
 #[test]
+fn parse_only_runs_stop_before_semantic_checks() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        "broken = proc(x: nosuch)\nend broken\n",
+    )
+    .unwrap();
+    let result = compile(dir, true, &["--parse", "main.clu"]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}
+
+#[test]
 fn compile_and_shorthand_report_the_same_errors() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();

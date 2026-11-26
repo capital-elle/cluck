@@ -1,0 +1,4 @@
+start_up = proc()
+    ai = bool
+    xs: array[int] := same(array[int]$[7])
+end start_up

@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_equate_cycle.clu
+---
+src: |
+  a = array[b]
+  b = array[a]
+
+  start_up = proc()
+  end start_up
+err: |-
+  CyclicEquate(
+      "a",
+  )

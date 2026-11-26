@@ -3,7 +3,11 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use cluck::lex::token::lex_src_or_die;
 use cluck::parser::parse_module;
-use cluck::semantic::{analyzer::Analyzer, error::SemanticError, library::Library};
+use cluck::semantic::{
+    analyzer::Analyzer,
+    error::SemanticError,
+    library::{Library, LibraryError},
+};
 use cluck::{front_end, Cli};
 
 fn fixture(relative: &str) -> PathBuf {
@@ -126,13 +130,23 @@ fn semantic_error(relative: &str) -> SemanticError {
         .expect("fixture should lex and parse")
         .expect("normal compilation should produce an AST");
     let mut library = Library::new();
-    library
-        .process_module(&path.to_string_lossy(), &ast)
-        .expect("fixture should build a library entry");
+    match library.process_module(&path.to_string_lossy(), &ast) {
+        Ok(()) => {}
+        // Building the library runs some semantic checks, so their errors are reported there.
+        Err(LibraryError::Semantic(error)) => return error,
+        Err(error) => panic!("fixture should build a library entry: {error}"),
+    }
 
     Analyzer::new(&path.to_string_lossy(), &library)
         .analyze(&ast)
         .expect_err("fixture should fail semantic analysis")
+}
+
+#[test]
+fn an_equate_of_a_lone_name_points_at_the_name() {
+    let error = semantic_error("src/semantic/test_inputs/bad/equate_name_undefined.clu");
+
+    insta::assert_snapshot!(error, @"undefined symbol 'missing' at line 2, columns 14-21");
 }
 
 #[test]
@@ -310,15 +324,15 @@ fn misplaced_equate_errors_point_at_the_equate() {
 }
 
 #[test]
-fn equate_without_a_value_points_at_the_token_after_equals() {
+fn equate_value_errors_point_at_the_offending_token() {
     for (relative, expected) in [
         (
             "src/parser/test_inputs/bad_inputs/equate_missing_value.clu",
             "parse error: unexpected token ;, expected expression at line 2, columns 11-12",
         ),
         (
-            "src/parser/test_inputs/bad_inputs/type_equate.clu",
-            "parse error: unexpected token int, expected expression at line 2, columns 7-10",
+            "src/parser/test_inputs/bad_inputs/type_equate_unclosed_bracket.clu",
+            "parse error: unexpected token x, expected ] at line 3, columns 3-4",
         ),
     ] {
         let error = front_end::process_file(&fixture(relative), &default_cli())
@@ -416,8 +430,8 @@ fn module_equate_parse_errors_point_at_the_offending_token_or_eof() {
             "unexpected token ;, expected expression at line 1, columns 12-13",
         ),
         (
-            "module_type_equate",
-            "unexpected token int, expected expression at line 1, columns 5-8",
+            "module_type_equate_missing_bracket",
+            "unexpected token int, expected [ at line 1, columns 12-15",
         ),
     ] {
         let path = fixture(&format!("src/parser/test_inputs/bad_inputs/{name}.clu"));
@@ -453,6 +467,34 @@ fn module_equate_semantic_errors_point_at_the_offending_source() {
         (
             "module_equate_divide_by_zero",
             "constant evaluation failed: int$div signals zero_divide at line 1, columns 9-14",
+        ),
+    ] {
+        let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
+}
+
+#[test]
+fn signature_type_errors_point_at_the_procedure() {
+    let error = semantic_error("src/semantic/test_inputs/bad/signature_unknown_type.clu");
+
+    insta::assert_snapshot!(error, @"undefined symbol 'nosuch' at line 4, columns 1-7");
+}
+
+#[test]
+fn type_equate_errors_point_at_the_offending_source() {
+    for (name, expected) in [
+        (
+            "type_equate_cycle",
+            "equate 'a' depends on itself at line 2, columns 1-13",
+        ),
+        (
+            "type_equate_used_as_value",
+            "'ai' is a type, not a value at line 4, columns 15-17",
+        ),
+        (
+            "constant_equate_used_as_type",
+            "'limit' is not a type at line 4, columns 5-6",
         ),
     ] {
         let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));

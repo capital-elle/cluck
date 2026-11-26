@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_equate_used_in_constant.clu
+---
+src: |
+  start_up = proc()
+      ai = array[int]
+      n = ai + 1
+  end start_up
+err: |-
+  NotAValue(
+      "ai",
+  )

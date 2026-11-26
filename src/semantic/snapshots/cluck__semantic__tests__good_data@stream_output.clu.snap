@@ -230,15 +230,11 @@ lib: |-
           Proc {
               name: "greet",
               args: [
-                  Named(
-                      "stream",
-                  ),
+                  Stream,
                   String,
               ],
               returns: [
-                  Named(
-                      "stream",
-                  ),
+                  Stream,
               ],
               convention: Native,
           },

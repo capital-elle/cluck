@@ -1,0 +1,5 @@
+a = array[b]
+b = array[a]
+
+start_up = proc()
+end start_up

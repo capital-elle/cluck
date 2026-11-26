@@ -1,0 +1,14 @@
+ai = array[int]
+aai = array[ai]
+nums = ai
+paren = (ai)
+first = ai$create(1)
+empty = array[int]$create(1)
+limit = int$parse("3")
+
+start_up = proc(xs: ai) returns (aai)
+  t = string
+  ys: ai := ai$[1, 2]
+  ai$addh(ys, limit)
+  return(aai$[xs, ys])
+end start_up

@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_equate_used_as_value.clu
+---
+src: |
+  ai = array[int]
+
+  start_up = proc()
+      x: int := ai
+  end start_up
+err: |-
+  NotAValue(
+      "ai",
+  )

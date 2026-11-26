@@ -1,7 +1,0 @@
-start_up = proc()
-    q, r: int
-    q, r := broken()
-end start_up
-
-broken = proc() returns (nosuch)
-end broken

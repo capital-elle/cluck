@@ -79,4 +79,23 @@ mod tests {
         };
         assert_pretty_snapshot!(r);
     }
+
+    #[test]
+    fn signature_types_resolve_in_the_defining_module() {
+        let callee_src =
+            read_sibling_fixture(file!(), "test_inputs/multiple/type_equate_signature.clu");
+        let mut lib = Library::new();
+        register_str(&mut lib, "type_equate_signature.clu", &callee_src)
+            .expect("callee module should register");
+
+        let src_txt = read_sibling_fixture(file!(), "test_inputs/multiple/type_equate_caller.clu");
+        let module = analyze_with_library(&src_txt, "type_equate_caller.clu", &mut lib);
+
+        let r = TestGoodData {
+            src: src_txt.to_owned(),
+            res: format!("{:#?}", module.unwrap()),
+            lib: lib.stable_string(),
+        };
+        assert_pretty_snapshot!(r);
+    }
 }

@@ -1,0 +1,5 @@
+limit = 10
+
+start_up = proc()
+    x: limit := 3
+end start_up

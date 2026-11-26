@@ -41,14 +41,19 @@ pub fn register_str(
     Ok(ast)
 }
 
-/// Parse, register, and analyze a module using the given library.
+/// Parse, register, and analyze a module using the given library. Registering a module runs
+/// some semantic checks, such as resolving its signatures, so their errors are returned like
+/// analysis errors.
 pub fn analyze_with_library(
     src: &str,
     module_name: &str,
     library: &mut Library,
 ) -> Result<sem_tree::Module, SemanticError> {
-    let ast = register_str(library, module_name, src)
-        .expect("test source should register in the library");
+    let ast = match register_str(library, module_name, src) {
+        Ok(ast) => ast,
+        Err(LibraryError::Semantic(error)) => return Err(error),
+        Err(error) => panic!("test source should register in the library: {error:?}"),
+    };
     Analyzer::new(module_name, library).analyze(&ast)
 }
 

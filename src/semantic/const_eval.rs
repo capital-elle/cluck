@@ -1,6 +1,6 @@
-//! Evaluate the constant expressions that equates bind (CLU §8.3).
+//! Evaluate the constants that equates bind (CLU §8.3): types and constant expressions.
 //!
-//! Every use of an equated name is replaced by its value, so equates never reach code
+//! Every use of an equated name is replaced by its value or type, so equates never reach code
 //! generation. The operations follow the manual's Appendix II and match what code generation
 //! emits for the same operations at run time: a condition that would signal at run time is a
 //! compile-time error here.
@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use crate::lex::{CluChar, CluReal, CluString, SourceSpan};
 use crate::parser::ast;
 
-use super::analyzer::{Analyzer, Binding};
+use super::analyzer::{self, Analyzer, Binding};
 use super::builtins::{BuiltinType, Implementation, InlineOp, IntOp, ResolvedOp};
 use super::error::SemanticError;
 use super::sem_tree::{Primary, TypeSpec};
@@ -50,6 +50,13 @@ impl ConstValue {
     }
 }
 
+/// What an equate binds its name to.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EquateValue {
+    Constant(ConstValue),
+    Type(TypeSpec),
+}
+
 /// Returns `true` for the built-in types whose values can be constants.
 pub fn is_constant_type(typ: &TypeSpec) -> bool {
     matches!(
@@ -72,7 +79,7 @@ pub fn is_constant_type(typ: &TypeSpec) -> bool {
 pub(super) fn evaluate_equates(
     analyzer: &Analyzer,
     equates: &[ast::SpannedEquate],
-) -> Result<Vec<(String, ConstValue)>, SemanticError> {
+) -> Result<Vec<(String, EquateValue)>, SemanticError> {
     let mut index = HashMap::with_capacity(equates.len());
     for (i, equate) in equates.iter().enumerate() {
         let name = equate.node.name.as_str();
@@ -88,7 +95,7 @@ pub(super) fn evaluate_equates(
     };
     for i in order {
         let value = evaluator
-            .evaluate(&equates[i].node.value)
+            .equate(&equates[i].node.value)
             .map_err(|error| error.at(equates[i].span))?;
         evaluator.values[i] = Some(value);
     }
@@ -119,7 +126,17 @@ fn dependency_order(
         .iter()
         .map(|equate| {
             let mut found = vec![];
-            collect_references(&equate.node.value, index, &mut found);
+            match &equate.node.value {
+                ast::Constant::Type(typ) => {
+                    collect_type_references(typ, equate.span, index, &mut found)
+                }
+                ast::Constant::Expression(value) => collect_references(value, index, &mut found),
+                ast::Constant::Name(name) => {
+                    if let Some(&i) = index.get(name.node.as_str()) {
+                        found.push((i, name.span));
+                    }
+                }
+            }
             found
         })
         .collect();
@@ -159,8 +176,9 @@ fn dependency_order(
 }
 
 /// Collect the references to equates of the group, in source order. This includes skipped
-/// `cand` and `cor` operands, which must still be constant. Invoked names and array
-/// constructors are left out, since evaluation rejects them without looking up any equate.
+/// `cand` and `cor` operands, which must still be constant, and the type of a `T$op`. Invoked
+/// names and array constructors are left out, since evaluation rejects them without looking up
+/// any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &HashMap<&str, usize>,
@@ -175,9 +193,13 @@ fn collect_references(
                 }
             }
             ast::Expression::Primary(ast::Primary::Invocation { target, args }) => {
-                if let ast::Primary::TypeOperation { .. } = **target {
+                if let ast::Primary::TypeOperation { typ, .. } = &**target {
+                    collect_type_references(typ, exp.span, index, found);
                     work.extend(args.iter().rev());
                 }
+            }
+            ast::Expression::Primary(ast::Primary::TypeOperation { typ, .. }) => {
+                collect_type_references(typ, exp.span, index, found);
             }
             ast::Expression::Primary(_) => {}
             ast::Expression::UnaryExp { exp, .. } => work.push(exp),
@@ -186,6 +208,30 @@ fn collect_references(
                 work.push(left);
             }
         }
+    }
+}
+
+/// Collect the references to equates of the group in a type spec, reporting them at `span`
+/// since type specs carry no spans of their own.
+fn collect_type_references(
+    typ: &ast::TypeSpec,
+    span: Option<SourceSpan>,
+    index: &HashMap<&str, usize>,
+    found: &mut Vec<(usize, Option<SourceSpan>)>,
+) {
+    match typ {
+        ast::TypeSpec::Named(name) => {
+            if let Some(&i) = index.get(name.as_str()) {
+                found.push((i, span));
+            }
+        }
+        ast::TypeSpec::Array(inner) => collect_type_references(inner, span, index, found),
+        ast::TypeSpec::Null
+        | ast::TypeSpec::Bool
+        | ast::TypeSpec::Int
+        | ast::TypeSpec::Real
+        | ast::TypeSpec::Char
+        | ast::TypeSpec::String => {}
     }
 }
 
@@ -216,10 +262,42 @@ struct Evaluator<'a, 'lib> {
     analyzer: &'a Analyzer<'lib>,
     index: HashMap<&'a str, usize>,
     /// The values of the group's equates evaluated so far.
-    values: Vec<Option<ConstValue>>,
+    values: Vec<Option<EquateValue>>,
 }
 
 impl Evaluator<'_, '_> {
+    /// Evaluate an equate's value. A lone name is a type when it names one, and otherwise a
+    /// constant.
+    fn equate(&mut self, value: &ast::Constant) -> Result<EquateValue, SemanticError> {
+        match value {
+            ast::Constant::Type(typ) => self.typespec(typ).map(EquateValue::Type),
+            ast::Constant::Expression(exp) => self.evaluate(exp).map(EquateValue::Constant),
+            ast::Constant::Name(name) => match self.named_type(&name.node) {
+                Ok(typ) => Ok(EquateValue::Type(typ)),
+                Err(_) => self
+                    .identifier(&name.node)
+                    .map(EquateValue::Constant)
+                    .map_err(|error| error.at(name.span)),
+            },
+        }
+    }
+
+    fn typespec(&self, typ: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
+        TypeSpec::resolve(typ, &|name| self.named_type(name))
+    }
+
+    /// Resolve a type name, looking in the group before the enclosing scopes.
+    fn named_type(&self, name: &str) -> Result<TypeSpec, SemanticError> {
+        match self.index.get(name) {
+            Some(&i) => match &self.values[i] {
+                Some(EquateValue::Type(typ)) => Ok(typ.clone()),
+                Some(EquateValue::Constant(_)) => Err(SemanticError::NotAType(name.to_owned())),
+                None => Err(SemanticError::InvalidState),
+            },
+            None => self.analyzer.named_type(name),
+        }
+    }
+
     fn evaluate(&mut self, exp: &ast::SpannedExpression) -> Result<ConstValue, SemanticError> {
         match self.expression(exp, Mode::Evaluate)? {
             Outcome::Value(value) => Ok(value),
@@ -335,8 +413,7 @@ impl Evaluator<'_, '_> {
                 name,
                 parameters,
             } => {
-                self.analyzer
-                    .resolve_type_operation(typ, name, parameters)?;
+                analyzer::resolve_operation(self.typespec(typ)?, name, parameters)?;
                 return Err(SemanticError::Unsupported(
                     "a type operation used as a value".to_owned(),
                 ));
@@ -347,13 +424,19 @@ impl Evaluator<'_, '_> {
 
     fn identifier(&mut self, name: &str) -> Result<ConstValue, SemanticError> {
         if let Some(&i) = self.index.get(name) {
-            return self.values[i].clone().ok_or(SemanticError::InvalidState);
+            return match &self.values[i] {
+                Some(EquateValue::Constant(value)) => Ok(value.clone()),
+                Some(EquateValue::Type(_)) => Err(SemanticError::NotAValue(name.to_owned())),
+                None => Err(SemanticError::InvalidState),
+            };
         }
         match self.analyzer.lookup(name) {
             Some(Binding::Constant { value, .. }) => Ok(value.clone()),
+            Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.to_owned())),
             Some(Binding::Variable(_) | Binding::Procedure) => {
                 Err(SemanticError::NonConstantEquate(format!("'{name}'")))
             }
+            None if name == "stream" => Err(SemanticError::NotAValue(name.to_owned())),
             None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
         }
     }
@@ -366,9 +449,7 @@ impl Evaluator<'_, '_> {
         args: &[ast::SpannedExpression],
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        let op = self
-            .analyzer
-            .resolve_type_operation(typ, name, parameters)?;
+        let op = analyzer::resolve_operation(self.typespec(typ)?, name, parameters)?;
         let op_name = format!("{:?}", op.op());
         if args.len() != op.args().len() {
             return Err(SemanticError::ArgumentCountMismatch {
@@ -769,9 +850,11 @@ mod tests {
     use std::collections::HashMap;
     use std::sync::Arc;
 
-    use super::{apply_int, collect_references, evaluate_equates, int_parse, ConstValue, IntOp};
+    use super::{
+        apply_int, collect_references, evaluate_equates, int_parse, ConstValue, EquateValue, IntOp,
+    };
     use crate::lex::CluString;
-    use crate::parser::ast::{BinaryOp, Equate, Expression, Primary, Spanned, TypeSpec};
+    use crate::parser::ast::{BinaryOp, Constant, Equate, Expression, Primary, Spanned, TypeSpec};
     use crate::semantic::{analyzer::Analyzer, library::Library, sem_tree};
     use crate::testing::utils::{analyze_str, parse_str};
 
@@ -829,7 +912,7 @@ mod tests {
             Spanned::new(
                 Equate {
                     name: format!("a{i}"),
-                    value: Spanned::new(Expression::Primary(value), None),
+                    value: Constant::Expression(Spanned::new(Expression::Primary(value), None)),
                 },
                 None,
             )
@@ -843,7 +926,9 @@ mod tests {
         let analyzer = Analyzer::new("test", &lib);
         let values = evaluate_equates(&analyzer, &equates).unwrap();
         assert_eq!(values.len(), LENGTH + 1);
-        assert!(values.iter().all(|(_, value)| *value == ConstValue::Int(1)));
+        assert!(values
+            .iter()
+            .all(|(_, value)| *value == EquateValue::Constant(ConstValue::Int(1))));
         assert_eq!(values[0].0, "a0");
     }
 
@@ -934,7 +1019,7 @@ mod tests {
         let lib = Library::new();
         let analyzer = Analyzer::new("test", &lib);
         let values = evaluate_equates(&analyzer, &proc.body.equates).unwrap();
-        let [(_, ConstValue::String(a)), (_, ConstValue::String(b)), (_, ConstValue::String(c))] =
+        let [(_, EquateValue::Constant(ConstValue::String(a))), (_, EquateValue::Constant(ConstValue::String(b))), (_, EquateValue::Constant(ConstValue::String(c)))] =
             values.as_slice()
         else {
             panic!("expected three string equates");
@@ -942,7 +1027,8 @@ mod tests {
         assert_eq!(a, &CluString::from(&b"hi\x00\xff"[..]));
         assert!(Arc::ptr_eq(&a.0, &b.0));
         assert!(Arc::ptr_eq(&a.0, &c.0));
-        let sem_tree::Primary::StringLiteral(literal) = values[2].1.to_primary() else {
+        let sem_tree::Primary::StringLiteral(literal) = ConstValue::String(c.clone()).to_primary()
+        else {
             panic!("expected string literal primary");
         };
         assert!(Arc::ptr_eq(&a.0, &literal.0));

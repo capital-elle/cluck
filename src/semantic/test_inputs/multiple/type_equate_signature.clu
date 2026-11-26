@@ -1,0 +1,6 @@
+% The signature's `ai` is this module's array[int], whatever a caller calls `ai`.
+ai = array[int]
+
+same = proc(xs: ai) returns (ai)
+    return (xs)
+end same

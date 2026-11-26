@@ -21,43 +21,49 @@ res: |-
       equates: [
           Equate {
               name: "max_size",
-              value: BinaryExp {
-                  op: Add,
-                  left: Primary(
-                      Identifier(
-                          "base",
+              value: Expression(
+                  BinaryExp {
+                      op: Add,
+                      left: Primary(
+                          Identifier(
+                              "base",
+                          ),
                       ),
-                  ),
-                  right: Primary(
-                      IntLiteral(
-                          1,
+                      right: Primary(
+                          IntLiteral(
+                              1,
+                          ),
                       ),
-                  ),
-              },
+                  },
+              ),
           },
           Equate {
               name: "base",
-              value: Primary(
-                  IntLiteral(
-                      99,
+              value: Expression(
+                  Primary(
+                      IntLiteral(
+                          99,
+                      ),
                   ),
               ),
           },
           Equate {
               name: "at_limit",
-              value: BinaryExp {
-                  op: Equals,
-                  left: Primary(
-                      Identifier(
-                          "max_size",
+              value: Expression(
+                  BinaryExp {
+                      op: Equals,
+                      left: Primary(
+                          Identifier(
+                              "max_size",
+                          ),
                       ),
-                  ),
-                  right: Primary(
-                      IntLiteral(
-                          100,
+                      right: Primary(
+                          IntLiteral(
+                              100,
+                          ),
                       ),
-                  ),
-              },
+                  },
+              ),
           },
       ],
       components: [
@@ -72,10 +78,8 @@ res: |-
                       equates: [
                           Equate {
                               name: "local_limit",
-                              value: Primary(
-                                  Identifier(
-                                      "max_size",
-                                  ),
+                              value: Name(
+                                  "max_size",
                               ),
                           },
                       ],

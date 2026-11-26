@@ -1,0 +1,16 @@
+% A type equate lowers exactly as the type it names: `ai` is array[int] and `aai` is
+% array[array[int]], so these routines match ones written with the types spelled out.
+aai = array[ai]
+ai = array[int]
+
+wrap = proc (xs: ai) returns (aai)
+    return (aai$[xs])
+end wrap
+
+start_up = proc () returns (int)
+    count = int
+    n: count := 3
+    xs: ai := ai$create(n)
+    nested: aai := wrap(xs)
+    return (n)
+end start_up

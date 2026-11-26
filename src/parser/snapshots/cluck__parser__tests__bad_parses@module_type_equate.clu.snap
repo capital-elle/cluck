@@ -1,9 +1,0 @@
----
-source: src/parser/mod.rs
-expression: s
-input_file: src/parser/test_inputs/bad_inputs/module_type_equate.clu
----
-src: |
-  t = int
-  f = proc() end f
-err: 'UnexpectedSyntax { got: Int, want: Expression }'
