@@ -316,3 +316,93 @@ fn a_status_the_callee_cannot_return_aborts() {
     );
     assert_eq!(output.status.signal(), Some(6));
 }
+
+#[test]
+fn equate_files_are_shared_by_modules_and_emit_no_output() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("sizes.equ"), "base = 40\n").unwrap();
+    fs::write(
+        dir.join("types.equ"),
+        "ai = array[int]\nanswer = base + 2\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("helper.clu"),
+        "wrap = proc() returns (ai)\nreturn (ai$[answer])\nend wrap\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("main.clu"),
+        "start_up = proc() returns (int)\nxs: ai := wrap()\nreturn (answer)\nend start_up\n",
+    )
+    .unwrap();
+    let result = compile(
+        dir,
+        true,
+        &[
+            "sizes.equ",
+            "main.clu",
+            "types.equ",
+            "helper.clu",
+            "--emit-assembly",
+        ],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    for file in ["main.clu.o", "main.clu.s", "helper.clu.o", "helper.clu.s"] {
+        assert!(dir.join(file).is_file(), "{file}");
+    }
+    for file in ["sizes.equ.o", "sizes.equ.s", "types.equ.o", "types.equ.s"] {
+        assert!(!dir.join(file).exists(), "{file}");
+    }
+
+    let executable = common::build_in(
+        dir,
+        &["sizes.equ", "types.equ", "main.clu", "helper.clu"],
+        &[],
+    );
+    let output = Command::new(executable).output().unwrap();
+    assert_eq!(output.status.code(), Some(42));
+}
+
+#[test]
+fn equate_file_errors_name_the_file_and_stop_the_build() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("bad.equ"), "limit = missing + 1\n").unwrap();
+    fs::write(
+        dir.join("main.clu"),
+        "start_up = proc() returns (int)\nreturn (limit)\nend start_up\n",
+    )
+    .unwrap();
+    let result = compile(dir, true, &["bad.equ", "main.clu"]);
+    assert!(!result.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&result.stderr),
+        "Error building library entry for bad.equ: \
+         undefined symbol 'missing' at line 1, columns 9-16\n"
+    );
+    assert!(!dir.join("main.clu.o").exists());
+}
+
+#[test]
+fn an_equate_file_that_fails_to_parse_stops_before_its_uses_are_checked() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("broken.equ"), "ai =\n").unwrap();
+    fs::write(
+        dir.join("main.clu"),
+        "start_up = proc() returns (ai)\nreturn (ai$[])\nend start_up\n",
+    )
+    .unwrap();
+    let result = compile(dir, true, &["broken.equ", "main.clu"]);
+    assert!(!result.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&result.stderr),
+        "Error processing broken.equ: parse error: unexpected end of file at line 1, columns 5-5\n"
+    );
+}

@@ -10,20 +10,40 @@ struct ParsedFile {
     ast: crate::parser::ast::Module,
 }
 
+/// An equate file that's made it through lexing and parsing.
+struct ParsedEquateFile {
+    path: PathBuf,
+    equates: Vec<crate::parser::ast::SpannedEquate>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SourceKind {
     Spec,
     Impl,
+    Equates,
 }
 
 impl SourceKind {
     fn from_path(path: &Path) -> Self {
-        if path.extension().is_some_and(|extension| extension == "spc") {
-            Self::Spec
-        } else {
-            Self::Impl
+        match path.extension().and_then(|extension| extension.to_str()) {
+            Some("spc") => Self::Spec,
+            Some("equ") => Self::Equates,
+            _ => Self::Impl,
         }
     }
+}
+
+/// Unwrap a front-end result, printing its error.
+fn parsed_or_report<T>(
+    file: &Path,
+    result: Result<Option<T>, crate::CluckError>,
+    had_error: &mut bool,
+) -> Option<T> {
+    result.unwrap_or_else(|e| {
+        eprintln!("Error processing {}: {}", file.display(), e);
+        *had_error = true;
+        None
+    })
 }
 
 /// Compilation failed; diagnostics have already been printed.
@@ -37,22 +57,28 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
         return Ok(vec![]);
     }
     let mut modules = vec![];
+    let mut equate_files = vec![];
     let mut had_error = false;
+    let mut equate_file_failed = false;
 
     for file in &cli.files {
         if cli.files.len() > 1 {
             println!("Processing file: {}", file.display());
         }
-        match front_end::process_file(file, cli) {
-            Ok(Some(ast)) => modules.push(ParsedFile {
-                path: file.clone(),
-                kind: SourceKind::from_path(file),
-                ast,
-            }),
-            Ok(None) => continue,
-            Err(e) => {
-                eprintln!("Error processing {}: {}", file.display(), e);
-                had_error = true;
+        let path = file.clone();
+        match SourceKind::from_path(file) {
+            SourceKind::Equates => {
+                let result = front_end::process_equate_file(file, cli);
+                equate_file_failed |= result.is_err();
+                if let Some(equates) = parsed_or_report(file, result, &mut had_error) {
+                    equate_files.push(ParsedEquateFile { path, equates });
+                }
+            }
+            kind => {
+                let result = front_end::process_file(file, cli);
+                if let Some(ast) = parsed_or_report(file, result, &mut had_error) {
+                    modules.push(ParsedFile { path, kind, ast });
+                }
             }
         }
     }
@@ -67,7 +93,22 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
         };
     }
 
+    // Every module can refer to the equates, so they're added first. Nothing else is registered
+    // after a failed equate file, since each use of its equates would report another error.
+    if equate_file_failed {
+        return Err(CompilationFailed);
+    }
     let mut lib = semantic::library::Library::new();
+    for file in &equate_files {
+        if let Err(e) = lib.process_equate_file(&file.equates) {
+            eprintln!(
+                "Error building library entry for {}: {}",
+                file.path.display(),
+                e
+            );
+            return Err(CompilationFailed);
+        }
+    }
     for m in &modules {
         let module_name = m.path.to_string_lossy();
         if let Err(e) = lib.process_module(&module_name, &m.ast) {
