@@ -15,6 +15,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           InitializeVariable {
                               name: "foo",

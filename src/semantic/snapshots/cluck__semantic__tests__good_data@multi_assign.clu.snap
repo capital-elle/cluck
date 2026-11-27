@@ -39,6 +39,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Return(
                               [
@@ -76,6 +77,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Decl {
                               vars: [

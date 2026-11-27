@@ -42,6 +42,7 @@ res: |-
                       Real,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Return(
                               [
@@ -93,6 +94,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           InitializeVariable {
                               name: "n",

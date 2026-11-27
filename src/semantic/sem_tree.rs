@@ -57,10 +57,21 @@ impl Decl {
 }
 
 /// The routine body is the body of a procedure or iterator. Equates are substituted during
-/// semantic analysis, so only statements remain; own variables are not yet included.
+/// semantic analysis, so only own variables and statements remain.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutineBody {
+    pub own_vars: Vec<OwnVar>,
     pub statements: Vec<Statement>,
+}
+
+/// One `own` declaration (CLU §13.5). Its variables keep their values from one call of the
+/// routine to the next.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnVar {
+    pub vars: Vec<(String, TypeSpec)>,
+    /// The `Assign`, `MultiAssignInvocation` or `MultiAssignBuiltinCall` that stores the initial
+    /// values in `vars`, if the declaration has any.
+    pub init: Option<Statement>,
 }
 
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of

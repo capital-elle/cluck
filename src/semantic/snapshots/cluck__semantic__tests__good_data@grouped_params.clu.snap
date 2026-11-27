@@ -43,6 +43,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           If {
                               condition: TypedExpression {
@@ -150,6 +151,7 @@ res: |-
                       Bool,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Return(
                               [

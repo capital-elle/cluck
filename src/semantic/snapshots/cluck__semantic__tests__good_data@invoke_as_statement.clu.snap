@@ -23,6 +23,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Return(
                               [
@@ -48,6 +49,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Invocation {
                               target: Identifier(

@@ -1,0 +1,383 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/own_variables.clu
+---
+src: |
+  divmod = proc (a: int, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  counter = proc (step: int) returns (int)
+      start = 10
+      own n: int := start + step
+      own seen: array[int] := array[int]$[n]
+      own calls, total: int
+      own q, r: int := divmod(n, 3)
+      n := n + step
+      return (n + q + r)
+  end counter
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "divmod",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                          ],
+                          typ: Int,
+                      },
+                      Decl {
+                          names: [
+                              "b",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Div,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Remainder,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "counter",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "step",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [
+                          OwnVar {
+                              vars: [
+                                  (
+                                      "n",
+                                      Int,
+                                  ),
+                              ],
+                              init: Some(
+                                  Assign {
+                                      name: "n",
+                                      exp: TypedExpression {
+                                          typ: Int,
+                                          exp: BinaryExp {
+                                              op: Add,
+                                              left: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          10,
+                                                      ),
+                                                  ),
+                                              },
+                                              right: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "step",
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                      },
+                                  },
+                              ),
+                          },
+                          OwnVar {
+                              vars: [
+                                  (
+                                      "seen",
+                                      Array(
+                                          Int,
+                                      ),
+                                  ),
+                              ],
+                              init: Some(
+                                  Assign {
+                                      name: "seen",
+                                      exp: TypedExpression {
+                                          typ: Array(
+                                              Int,
+                                          ),
+                                          exp: Primary(
+                                              ChainedCall {
+                                                  op: ResolvedOp(
+                                                      array$constructor_addh,
+                                                      Array(
+                                                          Int,
+                                                      ),
+                                                  ),
+                                                  first: TypedExpression {
+                                                      typ: Array(
+                                                          Int,
+                                                      ),
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  array$create,
+                                                                  Array(
+                                                                      Int,
+                                                                  ),
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              1,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                                  rest: [
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "n",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  },
+                              ),
+                          },
+                          OwnVar {
+                              vars: [
+                                  (
+                                      "calls",
+                                      Int,
+                                  ),
+                                  (
+                                      "total",
+                                      Int,
+                                  ),
+                              ],
+                              init: None,
+                          },
+                          OwnVar {
+                              vars: [
+                                  (
+                                      "q",
+                                      Int,
+                                  ),
+                                  (
+                                      "r",
+                                      Int,
+                                  ),
+                              ],
+                              init: Some(
+                                  MultiAssignInvocation {
+                                      names: [
+                                          "q",
+                                          "r",
+                                      ],
+                                      target: Identifier(
+                                          "divmod",
+                                      ),
+                                      args: [
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "n",
+                                                  ),
+                                              ),
+                                          },
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      3,
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                      statements: [
+                          Assign {
+                              name: "n",
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: BinaryExp {
+                                      op: Add,
+                                      left: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "n",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "step",
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: BinaryExp {
+                                          op: Add,
+                                          left: TypedExpression {
+                                              typ: Int,
+                                              exp: BinaryExp {
+                                                  op: Add,
+                                                  left: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "n",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "q",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                          right: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "r",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "counter",
+          Proc {
+              name: "counter",
+              args: [
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "divmod",
+          Proc {
+              name: "divmod",
+              args: [
+                  Int,
+                  Int,
+              ],
+              returns: [
+                  Int,
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "counter",
+          "test_module",
+      ),
+      (
+          "divmod",
+          "test_module",
+      ),
+  ]

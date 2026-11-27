@@ -49,12 +49,20 @@ impl Desugar {
         }
     }
 
-    /// Desugar a routine body's statements.
+    /// Desugar a routine body's own variable initializers and statements.
     fn desugar_routine_body(
         &mut self,
         body: super::sem_tree::RoutineBody,
     ) -> super::sem_tree::RoutineBody {
         super::sem_tree::RoutineBody {
+            own_vars: body
+                .own_vars
+                .into_iter()
+                .map(|own_var| super::sem_tree::OwnVar {
+                    init: own_var.init.map(|init| self.desugar_statement(init)),
+                    ..own_var
+                })
+                .collect(),
             statements: body
                 .statements
                 .into_iter()

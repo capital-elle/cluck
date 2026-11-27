@@ -54,6 +54,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           InitializeVariable {
                               name: "i",
@@ -343,6 +344,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [],
                   },
               },

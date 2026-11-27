@@ -22,6 +22,7 @@ res: |-
                   arg_list: [],
                   returns: [],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           BuiltinCall {
                               op: ResolvedOp(
@@ -53,6 +54,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Invocation {
                               target: Identifier(

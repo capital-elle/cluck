@@ -368,7 +368,10 @@ fn emit_main_shim_errors_when_startup_function_not_in_module() {
         name: "start_up".to_owned(),
         arg_list: vec![],
         returns: vec![TypeSpec::Int],
-        body: sem_tree::RoutineBody { statements: vec![] },
+        body: sem_tree::RoutineBody {
+            own_vars: vec![],
+            statements: vec![],
+        },
     };
     let err = codegen_ctx.emit_main_shim(&proc).unwrap_err();
     assert_eq!(

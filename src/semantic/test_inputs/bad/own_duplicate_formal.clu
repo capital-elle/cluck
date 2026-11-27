@@ -1,0 +1,3 @@
+counter = proc (n: int)
+    own n: int := 0
+end counter

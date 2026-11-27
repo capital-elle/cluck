@@ -30,6 +30,13 @@ pub(super) fn buffer_slots(
     context: &CodeGenContext<'_>,
 ) -> Result<u32, CodeGenError> {
     let mut sizer = BufferSizer { slots: 0, context };
+    for init in body
+        .own_vars
+        .iter()
+        .filter_map(|own_var| own_var.init.as_ref())
+    {
+        sizer.statement(init)?;
+    }
     sizer.statements(&body.statements)?;
     Ok(sizer.slots)
 }

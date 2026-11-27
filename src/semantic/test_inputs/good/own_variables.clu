@@ -1,0 +1,13 @@
+divmod = proc (a: int, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+counter = proc (step: int) returns (int)
+    start = 10
+    own n: int := start + step
+    own seen: array[int] := array[int]$[n]
+    own calls, total: int
+    own q, r: int := divmod(n, 3)
+    n := n + step
+    return (n + q + r)
+end counter

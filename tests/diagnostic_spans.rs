@@ -292,6 +292,22 @@ fn local_variable_redeclaring_procedure_name_points_at_the_declaration() {
 }
 
 #[test]
+fn own_variable_errors_point_at_the_own_declaration() {
+    for (relative, expected) in [
+        (
+            "src/semantic/test_inputs/bad/own_type_mismatch.clu",
+            "type mismatch: expected Int, got String at line 2, columns 5-8",
+        ),
+        (
+            "src/semantic/test_inputs/bad/own_duplicate_own.clu",
+            "duplicate symbol 'n' at line 3, columns 5-8",
+        ),
+    ] {
+        assert_eq!(semantic_error(relative).to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
 fn multi_assign_list_item_type_mismatch_points_at_offending_expression() {
     let error = semantic_error("src/semantic/test_inputs/bad/multi_assign_type_mismatch.clu");
 
