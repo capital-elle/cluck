@@ -10,8 +10,24 @@
 
 namespace
 {
-// The collector scans static storage, so this pointer keeps the message alive.
+// The collector scans static storage, so these pointers keep the messages
+// alive.
 cluck::RuntimeString *out_of_memory = nullptr;
+cluck::RuntimeString *high_bound_overflow = nullptr;
+cluck::RuntimeString *size_overflow = nullptr;
+
+// No CLU code is running yet that could handle a failure, so failing to build
+// a message aborts.
+template <size_t N> cluck::RuntimeString *start_up_message(const char (&text)[N])
+{
+    cluck::RuntimeString *message =
+        cluck::new_string(reinterpret_cast<const uint8_t *>(text), N - 1);
+    if (message == nullptr) {
+        std::fputs("cluck: out of memory at start-up\n", stderr);
+        std::abort();
+    }
+    return message;
+}
 
 bool write_bytes(const void *bytes, size_t size, std::FILE *file)
 {
@@ -24,19 +40,24 @@ uint32_t cluck::fail_out_of_memory(clu_slot *out)
     return fail(out, out_of_memory);
 }
 
+uint32_t cluck::fail_high_bound_overflow(clu_slot *out)
+{
+    return fail(out, high_bound_overflow);
+}
+
+uint32_t cluck::fail_size_overflow(clu_slot *out)
+{
+    return fail(out, size_overflow);
+}
+
 // Some platforms, macOS among them, need the collector initialized from the
-// main program before anything is allocated. No CLU code is running yet that
-// could handle a failure, so failing to build the message aborts.
+// main program before anything is allocated.
 extern "C" void CLU_RT_init(void)
 {
     GC_INIT();
-    static const char message[] = "out of memory";
-    out_of_memory =
-        cluck::new_string(reinterpret_cast<const uint8_t *>(message), sizeof(message) - 1);
-    if (out_of_memory == nullptr) {
-        std::fputs("cluck: out of memory at start-up\n", stderr);
-        std::abort();
-    }
+    out_of_memory = start_up_message("out of memory");
+    high_bound_overflow = start_up_message("high bound overflow");
+    size_overflow = start_up_message("size overflow");
 }
 
 // Output still buffered when the program ends is lost if the flush fails, so
