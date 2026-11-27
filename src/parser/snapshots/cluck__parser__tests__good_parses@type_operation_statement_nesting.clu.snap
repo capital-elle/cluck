@@ -37,6 +37,7 @@ res: |-
                   ],
                   body: RoutineBody {
                       equates: [],
+                      own_vars: [],
                       statements: [
                           InitializeVariable {
                               name: "a",

@@ -86,7 +86,7 @@ impl sem_tree::Procedure {
             context.add_symbol(name, var, typ)?;
         }
         context.new_scope();
-        let body_result = self.body.codegen(context);
+        let body_result = self.body.codegen(&self.name, context);
         context.pop_scope();
         body_result?;
 

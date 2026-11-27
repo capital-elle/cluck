@@ -1,0 +1,13 @@
+pair = proc () returns (int, bool)
+    return (1, true)
+end pair
+
+counter = proc (step: int) returns (int)
+    limit = 100
+    own n: int := 0
+    OWN total, calls: int;
+    own first: int, ok: bool := pair()
+    own a, b: int := divmod(7, 2)
+    n := n + step
+    return (n)
+end counter

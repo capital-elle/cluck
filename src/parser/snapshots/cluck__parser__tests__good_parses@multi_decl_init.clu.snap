@@ -23,6 +23,7 @@ res: |-
                   returns: [],
                   body: RoutineBody {
                       equates: [],
+                      own_vars: [],
                       statements: [
                           DeclInitInvocation {
                               decls: [

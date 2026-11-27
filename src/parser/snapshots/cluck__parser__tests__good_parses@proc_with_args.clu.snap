@@ -25,6 +25,7 @@ res: |-
                   ],
                   body: RoutineBody {
                       equates: [],
+                      own_vars: [],
                       statements: [
                           If {
                               condition: BinaryExp {
@@ -84,6 +85,7 @@ res: |-
                   ],
                   body: RoutineBody {
                       equates: [],
+                      own_vars: [],
                       statements: [
                           InitializeVariable {
                               name: "v",

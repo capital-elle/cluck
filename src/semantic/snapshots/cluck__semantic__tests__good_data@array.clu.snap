@@ -21,6 +21,7 @@ res: |-
                       ),
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Decl {
                               vars: [

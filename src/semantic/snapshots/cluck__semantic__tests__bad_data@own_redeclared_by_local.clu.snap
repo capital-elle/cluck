@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/own_redeclared_by_local.clu
+---
+src: |
+  start_up = proc ()
+      own n: int := 0
+      begin
+          n: int := 1
+      end
+  end start_up
+err: |-
+  DuplicateSymbol(
+      "n",
+  )

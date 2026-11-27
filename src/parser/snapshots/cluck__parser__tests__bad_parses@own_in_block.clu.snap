@@ -1,0 +1,12 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/own_in_block.clu
+---
+src: |
+  start_up = proc ()
+      begin
+          own n: int := 0
+      end
+  end start_up
+err: ParseFailed("own variables must appear after the equates at the start of a routine body")

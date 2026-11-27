@@ -40,6 +40,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Block(
                               Body {
@@ -104,6 +105,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Block(
                               Body {

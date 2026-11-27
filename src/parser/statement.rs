@@ -97,6 +97,9 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.skip_semi();
             Ok(Some(ast::Statement::Block(body)))
         }
+        Token::Own => Err(ParseError::ParseFailed(
+            "own variables must appear after the equates at the start of a routine body".to_owned(),
+        )),
         _ => parse_type_statement(ts),
     }
 }

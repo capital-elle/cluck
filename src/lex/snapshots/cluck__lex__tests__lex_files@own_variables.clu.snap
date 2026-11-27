@@ -1,0 +1,67 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/own_variables.clu
+---
+src: |
+  counter = proc () returns (int)
+      own n: int := 0
+      OWN owner, owned: int
+      n := n + 1
+      return (n)
+  end counter
+tokens: |-
+  [
+      Identifier(
+          "counter",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Own,
+      Identifier(
+          "n",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      Own,
+      Identifier(
+          "owner",
+      ),
+      Comma,
+      Identifier(
+          "owned",
+      ),
+      Colon,
+      Int,
+      Identifier(
+          "n",
+      ),
+      Assign,
+      Identifier(
+          "n",
+      ),
+      Plus,
+      IntegerLiteral(
+          1,
+      ),
+      Return,
+      LParen,
+      Identifier(
+          "n",
+      ),
+      RParen,
+      End,
+      Identifier(
+          "counter",
+      ),
+  ]

@@ -1,0 +1,16 @@
+divmod = proc (a: int, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+counter = proc (step: int) returns (int)
+    own n: int := step
+    own name: string
+    own q, r: int := divmod(n, 3)
+    n := n + step
+    return (n + q + r)
+end counter
+
+uninitialized_only = proc () returns (int)
+    own hits: int
+    return (0)
+end uninitialized_only

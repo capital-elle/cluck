@@ -292,6 +292,22 @@ fn local_variable_redeclaring_procedure_name_points_at_the_declaration() {
 }
 
 #[test]
+fn own_variable_errors_point_at_the_own_declaration() {
+    for (relative, expected) in [
+        (
+            "src/semantic/test_inputs/bad/own_type_mismatch.clu",
+            "type mismatch: expected Int, got String at line 2, columns 5-8",
+        ),
+        (
+            "src/semantic/test_inputs/bad/own_duplicate_own.clu",
+            "duplicate symbol 'n' at line 3, columns 5-8",
+        ),
+    ] {
+        assert_eq!(semantic_error(relative).to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
 fn multi_assign_list_item_type_mismatch_points_at_offending_expression() {
     let error = semantic_error("src/semantic/test_inputs/bad/multi_assign_type_mismatch.clu");
 
@@ -315,6 +331,28 @@ fn misplaced_equate_errors_point_at_the_equate() {
         (
             "src/parser/test_inputs/bad_inputs/equate_after_statement_in_block.clu",
             "parse error: parse failed: equates must appear at the start of a body at line 4, columns 5-10",
+        ),
+    ] {
+        let error = front_end::process_file(&fixture(relative), &default_cli())
+            .expect_err("fixture should fail parsing");
+        assert_eq!(error.to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
+fn misplaced_own_errors_point_at_the_own() {
+    for (relative, expected) in [
+        (
+            "src/parser/test_inputs/bad_inputs/own_after_statement.clu",
+            "parse error: parse failed: own variables must appear after the equates at the start of a routine body at line 3, columns 5-8",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/own_in_block.clu",
+            "parse error: parse failed: own variables must appear after the equates at the start of a routine body at line 3, columns 9-12",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/own_assignment.clu",
+            "parse error: parse failed: an own variable must be a declaration at line 2, columns 5-8",
         ),
     ] {
         let error = front_end::process_file(&fixture(relative), &default_cli())

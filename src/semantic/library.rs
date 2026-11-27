@@ -214,6 +214,7 @@ mod tests {
                 returns: Vec::new(),
                 body: RoutineBody {
                     equates: Vec::new(),
+                    own_vars: Vec::new(),
                     statements: Vec::new(),
                 },
             }),

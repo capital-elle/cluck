@@ -151,6 +151,7 @@ res: |-
                               ),
                           },
                       ],
+                      own_vars: [],
                       statements: [
                           InitializeVariable {
                               name: "ys",

@@ -1,0 +1,5 @@
+start_up = proc ()
+    begin
+        own n: int := 0
+    end
+end start_up

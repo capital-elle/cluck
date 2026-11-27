@@ -27,6 +27,7 @@ res: |-
                               ),
                           },
                       ],
+                      own_vars: [],
                       statements: [],
                   },
               },

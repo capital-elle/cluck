@@ -13,7 +13,7 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Decl, Expression, Module, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
+    Decl, Expression, Module, OwnVar, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
 
 /// A symbol bound in a lexical scope.
@@ -412,12 +412,21 @@ impl<'lib> Analyzer<'lib> {
         Ok(Heading { args, returns })
     }
 
-    /// Analyze a routine body's statements. Its equates are bound with the heading.
+    /// Analyze a routine body's own variables and statements. Its equates are bound with the
+    /// heading.
     fn process_routine_body(
         &mut self,
         ast: &ast::RoutineBody,
     ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
         self.with_scope(|analyzer| {
+            let mut own_vars = vec![];
+            for own_var in &ast.own_vars {
+                own_vars.push(
+                    analyzer
+                        .process_own_var(&own_var.node)
+                        .map_err(|error| error.at(own_var.span))?,
+                );
+            }
             let mut statements = vec![];
             for s in &ast.statements {
                 statements.push(
@@ -426,7 +435,30 @@ impl<'lib> Analyzer<'lib> {
                         .map_err(|error| error.at(s.span))?,
                 );
             }
-            Ok(super::sem_tree::RoutineBody { statements })
+            Ok(super::sem_tree::RoutineBody {
+                own_vars,
+                statements,
+            })
+        })
+    }
+
+    /// Check an own variable's declaration as the statement it would be without `own`, then
+    /// split it into the variables and the assignment that initializes them.
+    fn process_own_var(&mut self, ast: &ast::Statement) -> Result<OwnVar, SemanticError> {
+        Ok(match self.process_statement(ast)? {
+            Statement::Decl { vars, typ } => OwnVar {
+                vars: vars.into_iter().map(|name| (name, typ.clone())).collect(),
+                init: None,
+            },
+            Statement::InitializeVariable { name, typ, exp } => OwnVar {
+                vars: vec![(name.clone(), typ)],
+                init: Some(Statement::Assign { name, exp }),
+            },
+            Statement::DeclInit { vars, assign } => OwnVar {
+                vars,
+                init: Some(*assign),
+            },
+            _ => return Err(SemanticError::InvalidState),
         })
     }
 

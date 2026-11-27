@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/own_duplicate_formal.clu
+---
+src: |
+  counter = proc (n: int)
+      own n: int := 0
+  end counter
+err: |-
+  DuplicateSymbol(
+      "n",
+  )

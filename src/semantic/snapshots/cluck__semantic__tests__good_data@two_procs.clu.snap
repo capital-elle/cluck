@@ -28,6 +28,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           If {
                               condition: TypedExpression {
@@ -85,6 +86,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           InitializeVariable {
                               name: "foo",

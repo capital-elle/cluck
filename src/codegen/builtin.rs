@@ -222,6 +222,7 @@ mod tests {
                 arg_list: vec![],
                 returns: vec![exp.typ.clone()],
                 body: RoutineBody {
+                    own_vars: vec![],
                     statements: vec![Statement::Return(vec![exp])],
                 },
             })],

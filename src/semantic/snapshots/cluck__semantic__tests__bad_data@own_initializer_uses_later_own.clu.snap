@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/own_initializer_uses_later_own.clu
+---
+src: |
+  start_up = proc ()
+      own first: int := second
+      own second: int := 2
+  end start_up
+err: |-
+  UndefinedSymbol(
+      "second",
+  )

@@ -1,0 +1,6 @@
+counter = proc () returns (int)
+    own n: int := 0
+    OWN owner, owned: int
+    n := n + 1
+    return (n)
+end counter

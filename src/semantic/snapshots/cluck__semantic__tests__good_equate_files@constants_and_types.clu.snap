@@ -46,6 +46,7 @@ res: |-
                       ),
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           Return(
                               [
@@ -121,6 +122,7 @@ res: |-
                       Int,
                   ],
                   body: RoutineBody {
+                      own_vars: [],
                       statements: [
                           InitializeVariable {
                               name: "xs",
