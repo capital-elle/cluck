@@ -1,0 +1,19 @@
+empty_ints = proc() returns (array[int])
+    return (array[int]$new())
+end empty_ints
+
+predicted_reals = proc(low, size: int) returns (array[real])
+    return (array[real]$predict(low, size))
+end predicted_reals
+
+filled_reals = proc(size: int) returns (array[real])
+    return (array[real]$fill(0, size, 1.5))
+end filled_reals
+
+filled_bools = proc(b: bool) returns (array[bool])
+    return (array[bool]$fill(1, 2, b))
+end filled_bools
+
+filled_strings = proc(s: string) returns (array[string])
+    return (array[string]$fill(-3, 4, s))
+end filled_strings

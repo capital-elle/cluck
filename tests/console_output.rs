@@ -443,3 +443,40 @@ fn the_collector_keeps_objects_that_only_own_variables_refer_to() {
     assert_eq!(stdout, "123456789\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn created_arrays_hold_their_filled_elements() {
+    let (stdout, code) = build_and_run(
+        "show = proc (out: stream, a: array[char])
+             stream$puts(out, \"[\")
+             stream$puts(out, string$ac2s(a))
+             stream$putl(out, \"]\")
+         end show
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             show(out, array[char]$fill(-1, 3, 'x'))
+             show(out, array[char]$fill(1, 0, 'x'))
+             show(out, array[char]$new())
+             show(out, array[char]$create(5))
+             show(out, array[char]$predict(1, 100))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "[xxx]\n[]\n[]\n[]\n[]\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn fill_with_a_negative_size_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             n: int := 2 - 3
+             a: array[int] := array[int]$fill(1, n, 0)
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("fill: negative_size"), "{stderr}");
+    assert!(!output.status.success());
+}
