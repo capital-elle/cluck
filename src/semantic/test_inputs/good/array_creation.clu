@@ -1,0 +1,8 @@
+start_up = proc() returns (int)
+    a: array[int] := array[int]$new()
+    b: array[real] := array[real]$predict(0, 10)
+    c: array[char] := array[char]$fill(1, 3, 'x')
+    d: array[array[int]] := array[array[int]]$fill(-1, 2, a)
+    e: array[bool] := array[bool]$fill(1, 0, true)
+    return (0)
+end start_up

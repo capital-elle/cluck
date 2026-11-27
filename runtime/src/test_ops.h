@@ -34,6 +34,23 @@ inline void *array_create(int64_t low, int64_t elem_size)
     return normal([&](clu_slot *out) { return CLU_RT_array_create(out, low, elem_size); }).p;
 }
 
+inline void *array_new(int64_t elem_size)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_array_new(out, elem_size); }).p;
+}
+
+inline void *array_predict(int64_t low, int64_t size, int64_t elem_size)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_array_predict(out, low, size, elem_size); }).p;
+}
+
+inline void *array_fill(int64_t low, int64_t size, uint64_t element, int64_t elem_size)
+{
+    return normal(
+               [&](clu_slot *out) { return CLU_RT_array_fill(out, low, size, element, elem_size); })
+        .p;
+}
+
 inline void *array_addh(void *array, uint64_t element)
 {
     return normal([&](clu_slot *out) { return CLU_RT_array_addh(out, array, element); }).p;

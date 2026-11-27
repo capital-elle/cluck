@@ -1,0 +1,282 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/array_creation.clu
+---
+src: |
+  start_up = proc() returns (int)
+      a: array[int] := array[int]$new()
+      b: array[real] := array[real]$predict(0, 10)
+      c: array[char] := array[char]$fill(1, 3, 'x')
+      d: array[array[int]] := array[array[int]]$fill(-1, 2, a)
+      e: array[bool] := array[bool]$fill(1, 0, true)
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "a",
+                              typ: Array(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$new,
+                                              Array(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b",
+                              typ: Array(
+                                  Real,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Real,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$predict,
+                                              Array(
+                                                  Real,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          0,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          10,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "c",
+                              typ: Array(
+                                  Char,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Char,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$fill,
+                                              Array(
+                                                  Char,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          3,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      CharLiteral(
+                                                          'x',
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "d",
+                              typ: Array(
+                                  Array(
+                                      Int,
+                                  ),
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Array(
+                                          Int,
+                                      ),
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$fill,
+                                              Array(
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: UnaryExp {
+                                                      op: Negate,
+                                                      exp: TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  1,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  },
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "a",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "e",
+                              typ: Array(
+                                  Bool,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Bool,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$fill,
+                                              Array(
+                                                  Bool,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          0,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

@@ -9,6 +9,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <string>
 
 using cluck::test::make;
@@ -102,6 +103,9 @@ template <typename Call> void expect_out_of_memory(Call call)
 TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
 {
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_array_create(out, 1, 8); });
+    expect_out_of_memory([](clu_slot *out) { return CLU_RT_array_new(out, 8); });
+    expect_out_of_memory([](clu_slot *out) { return CLU_RT_array_predict(out, 1, 4, 8); });
+    expect_out_of_memory([](clu_slot *out) { return CLU_RT_array_fill(out, 1, 4, 0, 8); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_int_unparse(out, 42); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_real_unparse(out, 1.5); });
     const void *literal = make("2.5");
@@ -111,6 +115,30 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     void *chars = cluck::test::string_s2ac(text);
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_ac2s(out, chars); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_stream_primary_output(out); });
+}
+
+TEST(OutOfMemoryDeathTest, FillSignalsFailureWhenItsElementsDontFit)
+{
+    // A capped heap still has room for the header, so only the storage fails.
+    EXPECT_EXIT(
+        {
+            GC_disable();
+            GC_set_max_heap_size(GC_get_heap_size());
+            clu_slot out[1] = {};
+            const bool failed = CLU_RT_array_fill(out, 1, int64_t{1} << 24, 0, 8) ==
+                                    CLU_RT_FAILURE &&
+                                text_of(out[0].p) == "out of memory";
+            std::exit(failed ? 0 : 1);
+        },
+        testing::ExitedWithCode(0), "");
+}
+
+TEST(OutOfMemoryTest, FillThatNoAddressSpaceCanHoldSignalsFailure)
+{
+    clu_slot out[1] = {};
+    const auto size = static_cast<int64_t>(std::numeric_limits<size_t>::max() / 8 + 1);
+    EXPECT_EQ(CLU_RT_array_fill(out, 1, size, 0, 8), CLU_RT_FAILURE);
+    EXPECT_EQ(text_of(out[0].p), "out of memory");
 }
 
 TEST(OutOfMemoryDeathTest, AFailedAppendLeavesTheArrayUnchanged)

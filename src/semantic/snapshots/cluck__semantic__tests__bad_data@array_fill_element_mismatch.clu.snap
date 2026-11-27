@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/array_fill_element_mismatch.clu
+---
+src: |
+  start_up = proc() returns (int)
+      a: array[int] := array[int]$fill(1, 3, "x")
+      return (0)
+  end start_up
+err: |-
+  TypeMismatch(
+      "String",
+      "Int",
+  )
