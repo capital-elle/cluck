@@ -72,8 +72,18 @@
 //! ```c
 //! #include <stdint.h>
 //!
-//! /* array$create: a new array with the given low bound and no elements. */
+//! /* array$create: a new array with the given low bound and no elements. array$new is
+//!    array$create(1). */
 //! uint32_t CLU_RT_array_create(clu_slot *out, int64_t low, int64_t elem_size);
+//! uint32_t CLU_RT_array_new(clu_slot *out, int64_t elem_size);
+//!
+//! /* array$predict: array$create(low). A positive size hints at how many appends will follow,
+//!    and may reserve room for some of them. */
+//! uint32_t CLU_RT_array_predict(clu_slot *out, int64_t low, int64_t size, int64_t elem_size);
+//!
+//! /* array$fill: a new array with the given low bound, holding size copies of element. */
+//! uint32_t CLU_RT_array_fill(clu_slot *out, int64_t low, int64_t size, uint64_t element,
+//!                            int64_t elem_size);
 //!
 //! /* The array constructor's append: appends element after the array's last element, and
 //!    gives back array. */
@@ -249,17 +259,37 @@ pub struct RuntimeFn {
     pub elem_size: bool,
 }
 
-pub static ARRAY_CREATE: Operation = Operation {
-    owner: BuiltinType::Array,
-    name: "create",
-    args: &[OpType::Int],
-    returns: &[OpType::Owner],
-    signals: &[],
-    implementation: Implementation::Runtime(RuntimeFn {
-        symbol: "CLU_RT_array_create",
-        elem_size: true,
-    }),
-};
+pub static ARRAY_CREATE: Operation = array_op("create", INT, &[], "CLU_RT_array_create");
+
+const fn array_op(
+    name: &'static str,
+    args: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    Operation {
+        owner: BuiltinType::Array,
+        name,
+        args,
+        returns: &[OpType::Owner],
+        signals,
+        implementation: Implementation::Runtime(RuntimeFn {
+            symbol,
+            elem_size: true,
+        }),
+    }
+}
+
+static ARRAY_CREATION_OPS: &[Operation] = &[
+    array_op("new", &[], &[], "CLU_RT_array_new"),
+    array_op("predict", INTS, &[], "CLU_RT_array_predict"),
+    array_op(
+        "fill",
+        &[OpType::Int, OpType::Int, OpType::Elem],
+        &["negative_size"],
+        "CLU_RT_array_fill",
+    ),
+];
 
 /// Appends an element to an array and returns the array, so that an array constructor stays one
 /// expression. This isn't `array$addh`, which returns nothing, so `lookup` can't find it.
@@ -422,6 +452,7 @@ static INT_OPS: &[Operation] = &[
 /// The operations that a CLU program can name as `T$op`.
 fn table() -> impl Iterator<Item = &'static Operation> {
     std::iter::once(&ARRAY_CREATE)
+        .chain(ARRAY_CREATION_OPS)
         .chain(INT_OPS)
         .chain(CONVERSION_OPS)
         .chain(STREAM_OPS)

@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    a: array[int] := array[char]$predict(1, 4)
+    return (0)
+end start_up
