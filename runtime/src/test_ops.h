@@ -56,6 +56,26 @@ inline void *array_addh(void *array, uint64_t element)
     return normal([&](clu_slot *out) { return CLU_RT_array_addh(out, array, element); }).p;
 }
 
+inline clu_slot array_fetch(void *array, int64_t index)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_array_fetch(out, array, index); });
+}
+
+inline void array_store(void *array, int64_t index, uint64_t element)
+{
+    normal([&](clu_slot *out) { return CLU_RT_array_store(out, array, index, element); });
+}
+
+inline clu_slot array_bottom(void *array)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_array_bottom(out, array); });
+}
+
+inline clu_slot array_top(void *array)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_array_top(out, array); });
+}
+
 inline int64_t int_parse(const void *string)
 {
     return normal([&](clu_slot *out) { return CLU_RT_int_parse(out, string); }).i;

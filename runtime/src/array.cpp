@@ -44,6 +44,44 @@ size_t max_capacity(int64_t elem_size)
     return static_cast<size_t>(byte_limit < max_size ? byte_limit : max_size);
 }
 
+// Where the element with array_index `index` is in storage. Aborts with
+// "<operation>: bounds" unless Low <= index <= High.
+size_t position_of(const cluck::RuntimeArray *array, int64_t index, const char *bounds)
+{
+    if (index < array->low) {
+        array_failure(bounds);
+    }
+    // index >= Low, so the unsigned difference is exact even when the signed
+    // one would overflow.
+    const uint64_t offset = static_cast<uint64_t>(index) - static_cast<uint64_t>(array->low);
+    if (offset >= static_cast<uint64_t>(array->size)) {
+        array_failure(bounds);
+    }
+    return static_cast<size_t>(offset);
+}
+
+// A result goes at the start of its slot in its own width, so a one-byte
+// element is one byte, as the outcome convention requires.
+void read_element(clu_slot *out, const cluck::RuntimeArray *array, size_t position)
+{
+    const auto *storage = static_cast<const uint8_t *>(array->elements);
+    if (array->elem_size == 1) {
+        out[0].b = storage[position];
+    } else {
+        std::memcpy(&out[0], storage + position * sizeof(uint64_t), sizeof(uint64_t));
+    }
+}
+
+void write_element(cluck::RuntimeArray *array, size_t position, uint64_t element)
+{
+    auto *storage = static_cast<uint8_t *>(array->elements);
+    if (array->elem_size == 1) {
+        storage[position] = static_cast<uint8_t>(element);
+    } else {
+        std::memcpy(storage + position * sizeof(element), &element, sizeof(element));
+    }
+}
+
 // The caller has checked the element size and bounds.
 uint32_t new_empty_array(clu_slot *out, int64_t low, int64_t elem_size)
 {
@@ -180,14 +218,45 @@ extern "C" uint32_t CLU_RT_array_addh(clu_slot *out, void *handle, uint64_t elem
         array->elements = elements;
         array->capacity = capacity;
     }
-    auto *destination = static_cast<uint8_t *>(array->elements) + array->size * width;
-    if (width == 1) {
-        *destination = static_cast<uint8_t>(element);
-    } else {
-        std::memcpy(destination, &element, sizeof(element));
-    }
+    write_element(array, static_cast<size_t>(array->size), element);
     ++array->size;
     out[0].p = handle;
+    return CLU_RT_NORMAL;
+}
+
+// An index outside the bounds aborts until declared signals exist, like
+// fill's negative_size, so it never changes the array.
+extern "C" uint32_t CLU_RT_array_fetch(clu_slot *out, void *handle, int64_t index)
+{
+    const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
+    read_element(out, array, position_of(array, index, "fetch: bounds"));
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_array_store(clu_slot *, void *handle, int64_t index, uint64_t element)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(handle);
+    write_element(array, position_of(array, index, "store: bounds"), element);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_array_bottom(clu_slot *out, void *handle)
+{
+    const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
+    if (array->size == 0) {
+        array_failure("bottom: bounds");
+    }
+    read_element(out, array, 0);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_array_top(clu_slot *out, void *handle)
+{
+    const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
+    if (array->size == 0) {
+        array_failure("top: bounds");
+    }
+    read_element(out, array, static_cast<size_t>(array->size - 1));
     return CLU_RT_NORMAL;
 }
 
