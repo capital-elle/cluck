@@ -190,6 +190,104 @@ TEST(ArrayRuntimeTest, LargestHighBoundIsAllowed)
     EXPECT_EQ(word_at(array, 0), 42u);
 }
 
+TEST(ArrayRuntimeTest, NewIsCreateWithLowBoundOne)
+{
+    for (int64_t width : {1, 8}) {
+        const auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_new(width));
+        EXPECT_EQ(array->low, 1);
+        EXPECT_EQ(array->size, 0);
+        EXPECT_EQ(array->elem_size, width);
+    }
+}
+
+TEST(ArrayRuntimeTest, PredictReservesRoomForTheAppends)
+{
+    using cluck::test::gc_kind;
+    using cluck::test::GcKind;
+    for (auto [width, storage] : {std::pair{int64_t{1}, GcKind::PointerFree},
+                                  std::pair{int64_t{8}, GcKind::Scanned}}) {
+        auto *array =
+            static_cast<cluck::RuntimeArray *>(cluck::test::array_predict(-5, 1000, width));
+        EXPECT_EQ(array->low, -5);
+        EXPECT_EQ(array->size, 0);
+        EXPECT_EQ(array->elem_size, width);
+        EXPECT_EQ(gc_kind(array->elements), storage) << "width " << width;
+        const void *elements = array->elements;
+        for (uint64_t i = 0; i < 1000; ++i) {
+            cluck::test::array_addh(array, i);
+        }
+        EXPECT_EQ(array->elements, elements);
+    }
+}
+
+TEST(ArrayRuntimeTest, PredictWithoutAddhsReservesNothing)
+{
+    // A negative size predicts addl's, which don't exist yet.
+    for (int64_t size : {int64_t{0}, int64_t{-10}}) {
+        const auto *array =
+            static_cast<cluck::RuntimeArray *>(cluck::test::array_predict(1, size, 8));
+        EXPECT_EQ(array->size, 0);
+        EXPECT_EQ(array->capacity, 0u);
+        EXPECT_EQ(array->elements, nullptr);
+    }
+}
+
+TEST(ArrayRuntimeTest, PredictIsOnlyAHint)
+{
+    // Storage this big can't be allocated, but predict must still give back
+    // an empty array rather than fail.
+    const auto *array = static_cast<cluck::RuntimeArray *>(
+        cluck::test::array_predict(1, std::numeric_limits<int64_t>::max(), 8));
+    EXPECT_EQ(array->low, 1);
+    EXPECT_EQ(array->size, 0);
+}
+
+TEST(ArrayRuntimeTest, FillRepeatsTheElement)
+{
+    using cluck::test::gc_kind;
+    using cluck::test::GcKind;
+    auto *words = static_cast<cluck::RuntimeArray *>(
+        cluck::test::array_fill(-2, 5, 0x8000000000000001ULL, 8));
+    EXPECT_EQ(words->low, -2);
+    EXPECT_EQ(words->size, 5);
+    EXPECT_EQ(gc_kind(words->elements), GcKind::Scanned);
+    for (size_t i = 0; i < 5; ++i) {
+        EXPECT_EQ(word_at(words, i), 0x8000000000000001ULL);
+    }
+
+    // High bits must be discarded by value, not copied by address.
+    auto *bytes = static_cast<cluck::RuntimeArray *>(
+        cluck::test::array_fill(1, 3, 0x123456789abcdee9ULL, 1));
+    EXPECT_EQ(bytes->size, 3);
+    EXPECT_EQ(gc_kind(bytes->elements), GcKind::PointerFree);
+    for (size_t i = 0; i < 3; ++i) {
+        EXPECT_EQ(static_cast<const uint8_t *>(bytes->elements)[i], 0xe9);
+    }
+
+    cluck::test::array_addh(bytes, 'x');
+    EXPECT_EQ(bytes->size, 4);
+    EXPECT_EQ(static_cast<const uint8_t *>(bytes->elements)[3], 'x');
+}
+
+TEST(ArrayRuntimeTest, FillWithSizeZeroIsEmpty)
+{
+    const auto *array =
+        static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(7, 0, 42, 8));
+    EXPECT_EQ(array->low, 7);
+    EXPECT_EQ(array->size, 0);
+}
+
+TEST(ArrayRuntimeTest, FillAllowsEveryLegalHighBound)
+{
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    const int64_t min = std::numeric_limits<int64_t>::min();
+    const auto *top = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(max - 1, 2, 0, 1));
+    EXPECT_EQ(top->low + (top->size - 1), max);
+    const auto *bottom = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(min, 1, 0, 1));
+    EXPECT_EQ(bottom->low, min);
+    EXPECT_EQ(bottom->size, 1);
+}
+
 #if GTEST_HAS_DEATH_TEST
 TEST(ArrayRuntimeDeathTest, InvalidElementSizesAbort)
 {
@@ -224,5 +322,36 @@ TEST(ArrayRuntimeDeathTest, StorageByteCountOverflowAborts)
     cluck::RuntimeArray array{0, static_cast<int64_t>(std::numeric_limits<size_t>::max() / 8), 0, 8,
                               nullptr};
     EXPECT_DEATH(cluck::test::array_addh(&array, 0), "element storage size overflow");
+}
+
+TEST(ArrayRuntimeDeathTest, CreationRejectsInvalidElementSizes)
+{
+    clu_slot out[1];
+    for (int64_t width : {-1, 0, 2, 4, 9}) {
+        EXPECT_DEATH(CLU_RT_array_new(out, width), "invalid elem_size");
+        EXPECT_DEATH(CLU_RT_array_predict(out, 1, 4, width), "invalid elem_size");
+        EXPECT_DEATH(CLU_RT_array_fill(out, 1, 4, 0, width), "invalid elem_size");
+    }
+}
+
+TEST(ArrayRuntimeDeathTest, FillWithANegativeSizeAborts)
+{
+    clu_slot out[1];
+    for (int64_t size : {int64_t{-1}, std::numeric_limits<int64_t>::min()}) {
+        EXPECT_DEATH(CLU_RT_array_fill(out, 1, size, 0, 8), "fill: negative_size");
+    }
+    // No array has low bound INT64_MIN and size -1, but the size is reported.
+    EXPECT_DEATH(CLU_RT_array_fill(out, std::numeric_limits<int64_t>::min(), -1, 0, 8),
+                 "fill: negative_size");
+}
+
+TEST(ArrayRuntimeDeathTest, CreationHighBoundOverflowAborts)
+{
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    const int64_t min = std::numeric_limits<int64_t>::min();
+    clu_slot out[1];
+    EXPECT_DEATH(CLU_RT_array_predict(out, min, 4, 8), "high bound overflow");
+    EXPECT_DEATH(CLU_RT_array_fill(out, min, 0, 0, 8), "high bound overflow");
+    EXPECT_DEATH(CLU_RT_array_fill(out, max, 2, 0, 1), "high bound overflow");
 }
 #endif

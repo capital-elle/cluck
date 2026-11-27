@@ -10,6 +10,10 @@ extern "C"
 {
     // Private compiler/runtime entry points, not CLU Native ABI exports.
     uint32_t CLU_RT_array_create(clu_slot *out, int64_t low, int64_t elem_size);
+    uint32_t CLU_RT_array_new(clu_slot *out, int64_t elem_size);
+    uint32_t CLU_RT_array_predict(clu_slot *out, int64_t low, int64_t size, int64_t elem_size);
+    uint32_t CLU_RT_array_fill(clu_slot *out, int64_t low, int64_t size, uint64_t element,
+                               int64_t elem_size);
     uint32_t CLU_RT_array_addh(clu_slot *out, void *array, uint64_t element);
 
     struct Array
