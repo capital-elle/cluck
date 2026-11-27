@@ -324,6 +324,28 @@ fn misplaced_equate_errors_point_at_the_equate() {
 }
 
 #[test]
+fn misplaced_own_errors_point_at_the_own() {
+    for (relative, expected) in [
+        (
+            "src/parser/test_inputs/bad_inputs/own_after_statement.clu",
+            "parse error: parse failed: own variables must appear after the equates at the start of a routine body at line 3, columns 5-8",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/own_in_block.clu",
+            "parse error: parse failed: own variables must appear after the equates at the start of a routine body at line 3, columns 9-12",
+        ),
+        (
+            "src/parser/test_inputs/bad_inputs/own_assignment.clu",
+            "parse error: parse failed: an own variable must be a declaration at line 2, columns 5-8",
+        ),
+    ] {
+        let error = front_end::process_file(&fixture(relative), &default_cli())
+            .expect_err("fixture should fail parsing");
+        assert_eq!(error.to_string(), expected, "{relative}");
+    }
+}
+
+#[test]
 fn equate_value_errors_point_at_the_offending_token() {
     for (relative, expected) in [
         (

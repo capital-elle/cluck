@@ -417,6 +417,9 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         ast: &ast::RoutineBody,
     ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
+        if let Some(own_var) = ast.own_vars.first() {
+            return Err(SemanticError::Unsupported("own variables".to_owned()).at(own_var.span));
+        }
         self.with_scope(|analyzer| {
             let mut statements = vec![];
             for s in &ast.statements {

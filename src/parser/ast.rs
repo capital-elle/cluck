@@ -80,11 +80,14 @@ impl Decl {
     }
 }
 
-/// The routine body is the body of a procedure or iterator: its equates followed by its
-/// statements.  Own variables are not yet parsed.
+/// The routine body is the body of a procedure or iterator: its equates, its own variables, and
+/// its statements.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoutineBody {
     pub equates: Vec<SpannedEquate>,
+    /// Each own variable is held as the declaration that follows `own`: a `Decl`,
+    /// `InitializeVariable` or `DeclInitInvocation` statement.
+    pub own_vars: Vec<SpannedStatement>,
     pub statements: Vec<SpannedStatement>,
 }
 

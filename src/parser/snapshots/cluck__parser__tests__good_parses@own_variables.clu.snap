@@ -1,0 +1,176 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/own_variables.clu
+---
+src: |
+  pair = proc () returns (int, bool)
+      return (1, true)
+  end pair
+
+  counter = proc (step: int) returns (int)
+      limit = 100
+      own n: int := 0
+      OWN total, calls: int;
+      own first: int, ok: bool := pair()
+      own a, b: int := divmod(7, 2)
+      n := n + step
+      return (n)
+  end counter
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pair",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                      Bool,
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                                  Primary(
+                                      BoolLiteral(
+                                          true,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "counter",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "step",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      equates: [
+                          Equate {
+                              name: "limit",
+                              value: Expression(
+                                  Primary(
+                                      IntLiteral(
+                                          100,
+                                      ),
+                                  ),
+                              ),
+                          },
+                      ],
+                      own_vars: [
+                          InitializeVariable {
+                              name: "n",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      0,
+                                  ),
+                              ),
+                          },
+                          Decl {
+                              vars: [
+                                  "total",
+                                  "calls",
+                              ],
+                              typ: Int,
+                          },
+                          DeclInitInvocation {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "first",
+                                      ],
+                                      typ: Int,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "ok",
+                                      ],
+                                      typ: Bool,
+                                  },
+                              ],
+                              target: Identifier(
+                                  "pair",
+                              ),
+                              args: [],
+                          },
+                          DeclInitInvocation {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Int,
+                                  },
+                              ],
+                              target: Identifier(
+                                  "divmod",
+                              ),
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          7,
+                                      ),
+                                  ),
+                                  Primary(
+                                      IntLiteral(
+                                          2,
+                                      ),
+                                  ),
+                              ],
+                          },
+                      ],
+                      statements: [
+                          Assign {
+                              name: "n",
+                              exp: BinaryExp {
+                                  op: Add,
+                                  left: Primary(
+                                      Identifier(
+                                          "n",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      Identifier(
+                                          "step",
+                                      ),
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "n",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

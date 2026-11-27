@@ -1,0 +1,4 @@
+start_up = proc ()
+    x: int := 0
+    own n: int := 0
+end start_up

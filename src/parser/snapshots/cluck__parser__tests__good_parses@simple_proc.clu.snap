@@ -20,6 +20,7 @@ res: |-
                   ],
                   body: RoutineBody {
                       equates: [],
+                      own_vars: [],
                       statements: [
                           Return(
                               [
