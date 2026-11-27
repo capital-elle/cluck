@@ -478,6 +478,9 @@ mod multiple_assignment_tests;
 #[cfg(test)]
 mod multiple_returns_tests;
 
+#[cfg(test)]
+mod own_variables_tests;
+
 #[cfg(all(test, unix))]
 mod int_ops_tests;
 

@@ -72,9 +72,6 @@ impl sem_tree::Procedure {
         fn_val: FunctionValue<'ctx>,
         context: &CodeGenContext<'ctx>,
     ) -> Result<(), CodeGenError> {
-        if !self.body.own_vars.is_empty() {
-            return Err(CodeGenError::Unimplemented);
-        }
         // The first parameter is the caller's outcome buffer.
         for ((name, typ), arg) in self
             .arg_list
@@ -89,7 +86,7 @@ impl sem_tree::Procedure {
             context.add_symbol(name, var, typ)?;
         }
         context.new_scope();
-        let body_result = self.body.codegen(context);
+        let body_result = self.body.codegen(&self.name, context);
         context.pop_scope();
         body_result?;
 

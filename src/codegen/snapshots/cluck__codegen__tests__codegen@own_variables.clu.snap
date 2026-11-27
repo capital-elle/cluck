@@ -1,0 +1,186 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/own_variables.clu
+---
+src: |
+  divmod = proc (a: int, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  counter = proc (step: int) returns (int)
+      own n: int := step
+      own name: string
+      own q, r: int := divmod(n, 3)
+      n := n + step
+      return (n + q + r)
+  end counter
+
+  uninitialized_only = proc () returns (int)
+      own hits: int
+      return (0)
+  end uninitialized_only
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @CLU_own_counter.n = internal global i64 0
+  @CLU_own_counter.name = internal global ptr null
+  @CLU_own_counter.q = internal global i64 0
+  @CLU_own_counter.r = internal global i64 0
+  @CLU_own_init_counter = internal global i1 false
+  @CLU_own_uninitialized_only.hits = internal global i64 0
+
+  define i32 @CLU_proc_divmod(ptr %out, i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %div.is_zero = icmp eq i64 %b4, 0
+    br i1 %div.is_zero, label %div.zero_divide, label %div.zero_divide.ok
+
+  div.zero_divide:                                  ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  div.zero_divide.ok:                               ; preds = %entry
+    %div.is_min = icmp eq i64 %a3, -9223372036854775808
+    %div.by_minus_one = icmp eq i64 %b4, -1
+    %div.overflows = and i1 %div.is_min, %div.by_minus_one
+    br i1 %div.overflows, label %div.overflow, label %div.overflow.ok
+
+  div.overflow:                                     ; preds = %div.zero_divide.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.overflow.ok:                                  ; preds = %div.zero_divide.ok
+    %div.sdiv = sdiv i64 %a3, %b4
+    %div.srem = srem i64 %a3, %b4
+    %div.needs_step = icmp slt i64 %div.srem, 0
+    %div.divisor_is_negative = icmp slt i64 %b4, 0
+    %div.step = select i1 %div.divisor_is_negative, i64 1, i64 -1
+    %div.adjusted = add i64 %div.sdiv, %div.step
+    %div = select i1 %div.needs_step, i64 %div.adjusted, i64 %div.sdiv
+    %a5 = load i64, ptr %a1, align 8
+    %b6 = load i64, ptr %b2, align 8
+    %mod.is_zero = icmp eq i64 %b6, 0
+    br i1 %mod.is_zero, label %mod.zero_divide, label %mod.zero_divide.ok
+
+  mod.zero_divide:                                  ; preds = %div.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  mod.zero_divide.ok:                               ; preds = %div.overflow.ok
+    %mod.by_minus_one = icmp eq i64 %b6, -1
+    %mod.divisor = select i1 %mod.by_minus_one, i64 1, i64 %b6
+    %mod.srem = srem i64 %a5, %mod.divisor
+    %mod.plus = add i64 %mod.srem, %mod.divisor
+    %mod.minus = sub i64 %mod.srem, %mod.divisor
+    %mod.divisor_is_negative = icmp slt i64 %mod.divisor, 0
+    %mod.adjusted = select i1 %mod.divisor_is_negative, i64 %mod.minus, i64 %mod.plus
+    %mod.srem_is_negative = icmp slt i64 %mod.srem, 0
+    %mod = select i1 %mod.srem_is_negative, i64 %mod.adjusted, i64 %mod.srem
+    store i64 %div, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store i64 %mod, ptr %slot, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_counter(ptr %out, i64 %step) {
+  entry:
+    %buffer = alloca [2 x i64], align 8
+    %step1 = alloca i64, align 8
+    store i64 %step, ptr %step1, align 8
+    %own.started = load i1, ptr @CLU_own_init_counter, align 1
+    br i1 %own.started, label %own.done, label %own.init
+
+  own.init:                                         ; preds = %entry
+    store i1 true, ptr @CLU_own_init_counter, align 1
+    %step2 = load i64, ptr %step1, align 8
+    store i64 %step2, ptr @CLU_own_counter.n, align 8
+    %n = load i64, ptr @CLU_own_counter.n, align 8
+    %status = call i32 @CLU_proc_divmod(ptr %buffer, i64 %n, i64 3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %own.init
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %own.init
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %own.init
+    %result = load i64, ptr %buffer, align 8
+    %slot = getelementptr inbounds i64, ptr %buffer, i64 1
+    %result3 = load i64, ptr %slot, align 8
+    store i64 %result, ptr @CLU_own_counter.q, align 8
+    store i64 %result3, ptr @CLU_own_counter.r, align 8
+    br label %own.done
+
+  own.done:                                         ; preds = %entry, %call.ok
+    %n4 = load i64, ptr @CLU_own_counter.n, align 8
+    %step5 = load i64, ptr %step1, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %n4, i64 %step5)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %own.done
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %own.done
+    store i64 %add.result, ptr @CLU_own_counter.n, align 8
+    %n6 = load i64, ptr @CLU_own_counter.n, align 8
+    %q = load i64, ptr @CLU_own_counter.q, align 8
+    %add7 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %n6, i64 %q)
+    %add.result8 = extractvalue { i64, i1 } %add7, 0
+    %add.overflowed9 = extractvalue { i64, i1 } %add7, 1
+    br i1 %add.overflowed9, label %add.overflow10, label %add.overflow.ok11
+
+  add.overflow10:                                   ; preds = %add.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok11:                                ; preds = %add.overflow.ok
+    %r = load i64, ptr @CLU_own_counter.r, align 8
+    %add12 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %add.result8, i64 %r)
+    %add.result13 = extractvalue { i64, i1 } %add12, 0
+    %add.overflowed14 = extractvalue { i64, i1 } %add12, 1
+    br i1 %add.overflowed14, label %add.overflow15, label %add.overflow.ok16
+
+  add.overflow15:                                   ; preds = %add.overflow.ok11
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok16:                                ; preds = %add.overflow.ok11
+    store i64 %add.result13, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_uninitialized_only(ptr %out) {
+  entry:
+    store i64 0, ptr %out, align 8
+    ret i32 0
+  }
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #0
+
+  declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #1
+
+  attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }
+  attributes #1 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

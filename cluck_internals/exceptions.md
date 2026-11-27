@@ -381,13 +381,16 @@ in the semantic tree.
 
 An exception raised during an own variable's initialization goes directly to the routine's
 implicit handler (§13.5). The manual doesn't say whether the next call retries that
-initialization or finds the variable uninitialized. The own variables work needs to make three
-separate decisions:
+initialization or finds the variable uninitialized. cluck treats initialization as part of the
+routine's first call only, as §13.5 describes it. Each routine with initialized own variables has
+one flag, which its first call sets before running any initializer. So:
 
-- what a call sees when only some own variables were initialized;
-- what happens when a call reaches the routine again while its initialization is still running,
-  which the `own_init` example in §13.5 needs to work;
-- whether a later call retries an initialization that failed.
+- When an initializer fails, the own variables initialized before it keep their values, and the
+  rest stay uninitialized.
+- A call that reaches the routine again while its initialization is still running skips the
+  initializers and sees the variables as they are. The `own_init` example in §13.5 needs this,
+  since restarting the initialization would recurse forever.
+- A later call doesn't retry an initialization that failed.
 
 ### `terminates()`
 
