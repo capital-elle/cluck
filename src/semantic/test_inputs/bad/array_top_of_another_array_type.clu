@@ -1,0 +1,5 @@
+start_up = proc() returns (int)
+    a: array[char] := array[char]$new()
+    i: int := array[int]$top(a)
+    return (i)
+end start_up

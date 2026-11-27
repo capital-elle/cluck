@@ -468,6 +468,67 @@ fn created_arrays_hold_their_filled_elements() {
 }
 
 #[test]
+fn stored_elements_of_each_type_are_fetched_back() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+
+             ints: array[int] := array[int]$fill(-1, 3, 0)
+             array[int]$store(ints, 0, -42)
+             stream$puts(out, int$unparse(array[int]$bottom(ints)))
+             stream$puts(out, \" \")
+             stream$puts(out, int$unparse(array[int]$fetch(ints, 0)))
+             stream$puts(out, \" \")
+             stream$putl(out, int$unparse(array[int]$top(ints)))
+
+             reals: array[real] := array[real]$fill(1, 2, 0.5)
+             array[real]$store(reals, 2, 2.25)
+             stream$puts(out, real$unparse(array[real]$bottom(reals)))
+             stream$puts(out, \" \")
+             stream$putl(out, real$unparse(array[real]$top(reals)))
+
+             bools: array[bool] := array[bool]$fill(1, 2, false)
+             array[bool]$store(bools, 2, true)
+             if array[bool]$bottom(bools) then
+                 stream$putl(out, \"bottom is true\")
+             end
+             if array[bool]$fetch(bools, 2) then
+                 stream$putl(out, \"stored true\")
+             end
+
+             chars: array[char] := string$s2ac(\"cat\")
+             array[char]$store(chars, 1, array[char]$top(chars))
+             stream$putl(out, string$ac2s(chars))
+
+             strings: array[string] := array[string]$fill(1, 2, \"x\")
+             array[string]$store(strings, 1, \"first\")
+             stream$putl(out, array[string]$fetch(strings, 1))
+
+             nested: array[array[char]] := array[array[char]]$fill(1, 1, chars)
+             array[char]$store(array[array[char]]$top(nested), 2, 'o')
+             stream$putl(out, string$ac2s(chars))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "0 -42 0\n.5 2.25\nstored true\ntat\nfirst\ntot\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn fetching_outside_the_bounds_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             a: array[int] := array[int]$fill(1, 2, 0)
+             i: int := array[int]$fetch(a, 3)
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("fetch: bounds"), "{stderr}");
+    assert!(!output.status.success());
+}
+
+#[test]
 fn fill_with_a_negative_size_stops_the_program() {
     let output = common::build_and_run(
         "start_up = proc () returns (int)

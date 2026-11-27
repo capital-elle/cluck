@@ -1,0 +1,31 @@
+fetch_int = proc(a: array[int], i: int) returns (int)
+    return (array[int]$fetch(a, i))
+end fetch_int
+
+fetch_bool = proc(a: array[bool], i: int) returns (bool)
+    return (array[bool]$fetch(a, i))
+end fetch_bool
+
+fetch_null = proc(a: array[null]) returns (null)
+    return (array[null]$fetch(a, 1))
+end fetch_null
+
+bottom_char = proc(a: array[char]) returns (char)
+    return (array[char]$bottom(a))
+end bottom_char
+
+top_real = proc(a: array[real]) returns (real)
+    return (array[real]$top(a))
+end top_real
+
+top_string = proc(a: array[string]) returns (string)
+    return (array[string]$top(a))
+end top_string
+
+store_real = proc(a: array[real], i: int, r: real)
+    array[real]$store(a, i, r)
+end store_real
+
+store_bool = proc(a: array[bool], b: bool)
+    array[bool]$store(a, 1, b)
+end store_bool

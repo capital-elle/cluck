@@ -55,7 +55,8 @@
 //! | `array[T]`      | 8           | the pointer, as an integer          |
 //! | `stream`        | 8           | the pointer, as an integer          |
 //!
-//! No operation returns a `t` yet, so code generation rejects one.
+//! A result of type `t` is written at the start of its slot as `t` itself, like any other result,
+//! not as a word: a one-byte element is a `uint8_t`, and an eight-byte element is all eight bytes.
 //!
 //! ## String layout
 //!
@@ -90,6 +91,13 @@
 //! /* The array constructor's append: appends element after the array's last element, and
 //!    gives back array. */
 //! uint32_t CLU_RT_array_addh(clu_slot *out, void *array, uint64_t element);
+//!
+//! /* array$fetch gives the element at index, and array$store replaces it with element.
+//!    array$bottom and array$top give the elements at the low and high bounds. */
+//! uint32_t CLU_RT_array_fetch(clu_slot *out, void *array, int64_t index);
+//! uint32_t CLU_RT_array_store(clu_slot *out, void *array, int64_t index, uint64_t element);
+//! uint32_t CLU_RT_array_bottom(clu_slot *out, void *array);
+//! uint32_t CLU_RT_array_top(clu_slot *out, void *array);
 //!
 //! /* int$parse and int$unparse. */
 //! uint32_t CLU_RT_int_parse(clu_slot *out, const void *string);
@@ -293,6 +301,44 @@ static ARRAY_CREATION_OPS: &[Operation] = &[
     ),
 ];
 
+static ARRAY_ACCESS_OPS: &[Operation] = &[
+    runtime_op(
+        BuiltinType::Array,
+        "fetch",
+        &[OpType::Owner, OpType::Int],
+        ELEM,
+        BOUNDS,
+        "CLU_RT_array_fetch",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "store",
+        &[OpType::Owner, OpType::Int, OpType::Elem],
+        &[],
+        BOUNDS,
+        "CLU_RT_array_store",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "bottom",
+        &[OpType::Owner],
+        ELEM,
+        BOUNDS,
+        "CLU_RT_array_bottom",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "top",
+        &[OpType::Owner],
+        ELEM,
+        BOUNDS,
+        "CLU_RT_array_top",
+    ),
+];
+
+const ELEM: &[OpType] = &[OpType::Elem];
+const BOUNDS: &[&str] = &["bounds"];
+
 /// Appends an element to an array and returns the array, so that an array constructor stays one
 /// expression. This isn't `array$addh`, which returns nothing, so `lookup` can't find it.
 pub static CONSTRUCTOR_ADDH: Operation = Operation {
@@ -455,6 +501,7 @@ static INT_OPS: &[Operation] = &[
 fn table() -> impl Iterator<Item = &'static Operation> {
     std::iter::once(&ARRAY_CREATE)
         .chain(ARRAY_CREATION_OPS)
+        .chain(ARRAY_ACCESS_OPS)
         .chain(INT_OPS)
         .chain(CONVERSION_OPS)
         .chain(STREAM_OPS)
