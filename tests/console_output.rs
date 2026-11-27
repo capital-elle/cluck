@@ -480,3 +480,17 @@ fn fill_with_a_negative_size_stops_the_program() {
     assert!(stderr.contains("fill: negative_size"), "{stderr}");
     assert!(!output.status.success());
 }
+
+#[test]
+fn an_array_bound_overflow_is_a_failure_after_the_programs_output() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             stream$putl(stream$primary_output(), \"before\")
+             a: array[char] := array[char]$fill(9223372036854775807, 2, 'x')
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(output.stdout, b"before\n");
+    assert_eq!(output.stderr, b"failure: high bound overflow\n");
+    assert_eq!(output.status.code(), Some(1));
+}

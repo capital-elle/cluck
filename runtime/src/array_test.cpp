@@ -2,6 +2,7 @@
 #include "array_internal.h"
 #include "test_gc.h"
 #include "test_ops.h"
+#include "test_strings.h"
 
 #include <gtest/gtest.h>
 
@@ -288,40 +289,77 @@ TEST(ArrayRuntimeTest, FillAllowsEveryLegalHighBound)
     EXPECT_EQ(bottom->size, 1);
 }
 
+namespace
+{
+// Run `call`, check that it signals failure, and return the message.
+template <typename Call> const void *failure_of(Call call)
+{
+    clu_slot out[1] = {};
+    EXPECT_EQ(call(out), CLU_RT_FAILURE);
+    return out[0].p;
+}
+} // namespace
+
+TEST(ArrayRuntimeTest, CreatingAnArrayWithAnIllegalHighBoundSignalsFailure)
+{
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    const int64_t min = std::numeric_limits<int64_t>::min();
+    const void *create_message =
+        failure_of([&](clu_slot *out) { return CLU_RT_array_create(out, min, 8); });
+    EXPECT_EQ(cluck::test::text_of(create_message), "high bound overflow");
+    // The message is built once at start-up, so signalling allocates nothing.
+    EXPECT_EQ(failure_of([&](clu_slot *out) { return CLU_RT_array_create(out, min, 1); }),
+              create_message);
+    EXPECT_EQ(failure_of([&](clu_slot *out) { return CLU_RT_array_predict(out, min, 4, 8); }),
+              create_message);
+    EXPECT_EQ(failure_of([&](clu_slot *out) { return CLU_RT_array_fill(out, min, 0, 0, 8); }),
+              create_message);
+    EXPECT_EQ(failure_of([&](clu_slot *out) { return CLU_RT_array_fill(out, max, 2, 0, 1); }),
+              create_message);
+}
+
+TEST(ArrayRuntimeTest, AppendingPastTheLargestHighBoundSignalsFailure)
+{
+    auto *array = create(std::numeric_limits<int64_t>::max(), 8);
+    cluck::test::array_addh(array, 1);
+    const void *message =
+        failure_of([&](clu_slot *out) { return CLU_RT_array_addh(out, array, 2); });
+    EXPECT_EQ(cluck::test::text_of(message), "high bound overflow");
+    EXPECT_EQ(array->size, 1);
+    EXPECT_EQ(word_at(array, 0), 1u);
+}
+
+TEST(ArrayRuntimeTest, AppendingPastTheLargestSizeSignalsFailure)
+{
+    // Synthetic private headers exercise otherwise unreachable allocation
+    // sizes.
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    cluck::RuntimeArray array{-1, max, 0, 8, nullptr};
+    const void *message =
+        failure_of([&](clu_slot *out) { return CLU_RT_array_addh(out, &array, 0); });
+    EXPECT_EQ(cluck::test::text_of(message), "size overflow");
+    EXPECT_EQ(failure_of([&](clu_slot *out) { return CLU_RT_array_addh(out, &array, 0); }),
+              message);
+    EXPECT_EQ(array.size, max);
+}
+
+// The size is a legal int, but its storage can't exist, as in fill.
+TEST(ArrayRuntimeTest, AppendingPastTheLargestStorageIsOutOfMemory)
+{
+    const auto size = static_cast<int64_t>(std::numeric_limits<size_t>::max() / 8);
+    cluck::RuntimeArray array{0, size, 0, 8, nullptr};
+    const void *message =
+        failure_of([&](clu_slot *out) { return CLU_RT_array_addh(out, &array, 0); });
+    EXPECT_EQ(cluck::test::text_of(message), "out of memory");
+    EXPECT_EQ(array.size, size);
+}
+
 #if GTEST_HAS_DEATH_TEST
 TEST(ArrayRuntimeDeathTest, InvalidElementSizesAbort)
 {
     for (int64_t width : {-1, 0, 2, 4, 9}) {
         EXPECT_DEATH(cluck::test::array_create(1, width), "invalid elem_size");
     }
-}
-
-TEST(ArrayRuntimeDeathTest, EmptyHighBoundUnderflowAborts)
-{
-    EXPECT_DEATH(cluck::test::array_create(std::numeric_limits<int64_t>::min(), 8),
-                 "high bound overflow");
-}
-
-TEST(ArrayRuntimeDeathTest, AppendedHighBoundOverflowAborts)
-{
-    auto *array = create(std::numeric_limits<int64_t>::max(), 8);
-    cluck::test::array_addh(array, 1);
-    EXPECT_DEATH(cluck::test::array_addh(array, 2), "high bound overflow");
-}
-
-TEST(ArrayRuntimeDeathTest, SizeOverflowAborts)
-{
-    // Synthetic private headers exercise otherwise unreachable allocation
-    // sizes.
-    cluck::RuntimeArray array{-1, std::numeric_limits<int64_t>::max(), 0, 8, nullptr};
-    EXPECT_DEATH(cluck::test::array_addh(&array, 0), "size overflow");
-}
-
-TEST(ArrayRuntimeDeathTest, StorageByteCountOverflowAborts)
-{
-    cluck::RuntimeArray array{0, static_cast<int64_t>(std::numeric_limits<size_t>::max() / 8), 0, 8,
-                              nullptr};
-    EXPECT_DEATH(cluck::test::array_addh(&array, 0), "element storage size overflow");
 }
 
 TEST(ArrayRuntimeDeathTest, CreationRejectsInvalidElementSizes)
@@ -345,13 +383,4 @@ TEST(ArrayRuntimeDeathTest, FillWithANegativeSizeAborts)
                  "fill: negative_size");
 }
 
-TEST(ArrayRuntimeDeathTest, CreationHighBoundOverflowAborts)
-{
-    const int64_t max = std::numeric_limits<int64_t>::max();
-    const int64_t min = std::numeric_limits<int64_t>::min();
-    clu_slot out[1];
-    EXPECT_DEATH(CLU_RT_array_predict(out, min, 4, 8), "high bound overflow");
-    EXPECT_DEATH(CLU_RT_array_fill(out, min, 0, 0, 8), "high bound overflow");
-    EXPECT_DEATH(CLU_RT_array_fill(out, max, 2, 0, 1), "high bound overflow");
-}
 #endif

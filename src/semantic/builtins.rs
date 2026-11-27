@@ -30,8 +30,10 @@
 //!
 //! A result is written at the start of its slot: `int` as an `int64_t`, `real` a `double`, `bool`,
 //! `null` and `char` a `uint8_t`, and `string`, `array[t]` and `stream` a pointer. An allocation
-//! failure signals `failure("out of memory")`. The other conditions that the manual says signal,
-//! such as `int$parse`'s `bad_format`, still abort the program until those signals exist.
+//! failure signals `failure("out of memory")`, and an array operation that would make `High` or
+//! `Size` an illegal int signals `failure("high bound overflow")` or `failure("size overflow")`.
+//! The other conditions that the manual says signal, such as `int$parse`'s `bad_format`, still
+//! abort the program until those signals exist.
 //!
 //! ## Value encoding
 //!

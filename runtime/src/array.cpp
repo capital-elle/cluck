@@ -29,14 +29,10 @@ void check_elem_size(int64_t elem_size)
 }
 
 // High = low + size - 1 must be a legal int, even for an empty array.
-void check_high_bound(int64_t low, int64_t size)
+bool high_bound_overflows(int64_t low, int64_t size)
 {
     const int64_t max = std::numeric_limits<int64_t>::max();
-    const bool overflows = size == 0 ? low == std::numeric_limits<int64_t>::min()
-                                     : low > max - (size - 1);
-    if (overflows) {
-        array_failure("high bound overflow");
-    }
+    return size == 0 ? low == std::numeric_limits<int64_t>::min() : low > max - (size - 1);
 }
 
 // The most elements an array can hold: its size must be a legal int, and its
@@ -71,13 +67,15 @@ uint32_t new_empty_array(clu_slot *out, int64_t low, int64_t elem_size)
 // header and eight-byte element storage are scanned for pointers, because an
 // element word may be a string or array; one-byte elements never are, so their
 // storage is pointer-free. Even an empty array must have a representable high
-// bound, low - 1. An allocation failure signals failure("out of memory"). Size,
-// bound and byte-count failures abort with a diagnostic until the operations
-// signal them; no exception may cross this C boundary.
+// bound, low - 1. A High or Size that isn't a legal int signals failure, as the
+// manual requires, and so does a failed allocation. An invalid elem_size is a
+// compiler bug, so it aborts; no exception may cross this C boundary.
 extern "C" uint32_t CLU_RT_array_create(clu_slot *out, int64_t low, int64_t elem_size)
 {
     check_elem_size(elem_size);
-    check_high_bound(low, 0);
+    if (high_bound_overflows(low, 0)) {
+        return cluck::fail_high_bound_overflow(out);
+    }
     return new_empty_array(out, low, elem_size);
 }
 
@@ -118,7 +116,9 @@ extern "C" uint32_t CLU_RT_array_fill(clu_slot *out, int64_t low, int64_t size, 
     if (size < 0) {
         array_failure("fill: negative_size");
     }
-    check_high_bound(low, size);
+    if (high_bound_overflows(low, size)) {
+        return cluck::fail_high_bound_overflow(out);
+    }
     if (static_cast<uint64_t>(size) > max_capacity(elem_size)) {
         return cluck::fail_out_of_memory(out);
     }
@@ -146,24 +146,25 @@ extern "C" uint32_t CLU_RT_array_fill(clu_slot *out, int64_t low, int64_t size, 
     return CLU_RT_NORMAL;
 }
 
-// A failed growth leaves the array unchanged.
+// A failed growth leaves the array unchanged. A legal size whose storage's byte
+// count doesn't fit in a size_t is out of memory, as it is for fill.
 extern "C" uint32_t CLU_RT_array_addh(clu_slot *out, void *handle, uint64_t element)
 {
     auto *array = static_cast<cluck::RuntimeArray *>(handle);
     const int64_t max_size = std::numeric_limits<int64_t>::max();
     if (array->size == max_size) {
-        array_failure("size overflow");
+        return cluck::fail_size_overflow(out);
     }
     // The appended element's index is low + the old size. Subtracting the
     // nonnegative size from INT64_MAX avoids overflowing the check itself.
     if (array->low > max_size - array->size) {
-        array_failure("high bound overflow");
+        return cluck::fail_high_bound_overflow(out);
     }
     const uint64_t next_size = static_cast<uint64_t>(array->size) + 1;
     const size_t width = static_cast<size_t>(array->elem_size);
     const size_t max_elements = max_capacity(array->elem_size);
     if (next_size > max_elements) {
-        array_failure("element storage size overflow");
+        return cluck::fail_out_of_memory(out);
     }
     if (next_size > array->capacity) {
         size_t capacity = array->capacity == 0 ? 1 : array->capacity;
