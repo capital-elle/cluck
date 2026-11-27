@@ -107,9 +107,6 @@ fn runtime_function<'ctx>(
     runtime: RuntimeFn,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    if op.op().returns.contains(&OpType::Elem) {
-        return Err(CodeGenError::Unimplemented);
-    }
     let word_type = context.context.i64_type();
     let mut params: Vec<BasicTypeEnum> = op
         .op()
