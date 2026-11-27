@@ -1,0 +1,10 @@
+start_up = proc() returns (int)
+    a: array[int] := array[int]$fill(1, 3, 0)
+    array[int]$store(a, 2, 7)
+    i: int := array[int]$fetch(a, 2)
+    s: array[string] := array[string]$fill(0, 1, "x")
+    t: string := array[string]$bottom(s)
+    n: array[array[bool]] := array[array[bool]]$new()
+    b: array[bool] := array[array[bool]]$top(n)
+    return (i)
+end start_up
