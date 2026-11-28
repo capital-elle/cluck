@@ -188,6 +188,18 @@ int compare(const uint8_t *bytes, const Literal &literal, const ExactDecimal &bo
 // Created on first use. CLU programs are single threaded, so this needs no
 // thread-safe initialization.
 locale_t c_locale = locale_t{};
+
+// strtod_l is used instead of std::from_chars, which libc++ only has from
+// version 20. The "C" locale makes the period the decimal point whatever the
+// program's locale is. The C locale always exists, so newlocale can only fail
+// for lack of memory. A failure isn't kept, so a later call tries again.
+locale_t get_c_locale()
+{
+    if (c_locale == locale_t{}) {
+        c_locale = newlocale(LC_ALL_MASK, "C", locale_t{});
+    }
+    return c_locale;
+}
 } // namespace
 
 extern "C" uint32_t CLU_RT_real_parse(clu_slot *out, const void *handle)
@@ -223,18 +235,10 @@ extern "C" uint32_t CLU_RT_real_parse(clu_slot *out, const void *handle)
     }
 
     // strtod_l accepts more forms than a CLU literal, but split_literal has
-    // already rejected those, and the value is known to be in range. It is
-    // used instead of std::from_chars, which libc++ only has from version 20.
-    // The "C" locale makes the period the decimal point whatever the program's
-    // locale is. The C locale always exists, so newlocale can only fail for
-    // lack of memory. A failure isn't kept, so a later call tries again.
-    locale_t locale = c_locale;
+    // already rejected those, and the value is known to be in range.
+    const locale_t locale = get_c_locale();
     if (locale == locale_t{}) {
-        locale = newlocale(LC_ALL_MASK, "C", locale_t{});
-        if (locale == locale_t{}) {
-            return cluck::fail_out_of_memory(out);
-        }
-        c_locale = locale;
+        return cluck::fail_out_of_memory(out);
     }
     // strtod_l needs a terminated copy. Its bytes hold no pointers, so it is
     // pointer-free to the collector.
@@ -326,4 +330,49 @@ extern "C" uint32_t CLU_RT_real_unparse(clu_slot *out, double value)
         }
     }
     return finish();
+}
+
+extern "C" uint32_t CLU_RT_real_exponent(clu_slot *out, double value)
+{
+    if (value == 0.0) {
+        real_failure("exponent: undefined");
+    }
+    if (!std::isfinite(value)) {
+        real_failure("exponent: no exponent for an infinity or NaN");
+    }
+    out[0].i = exact_decimal(std::fabs(value)).order;
+    return CLU_RT_NORMAL;
+}
+
+// The manual defines the mantissa as Approx(value / 10^exponent(value)). The
+// exact decimal digits are that quotient, so reading them back rounds once.
+extern "C" uint32_t CLU_RT_real_mantissa(clu_slot *out, double value)
+{
+    if (value == 0.0) {
+        out[0].r = 0.0;
+        return CLU_RT_NORMAL;
+    }
+    if (!std::isfinite(value)) {
+        real_failure("mantissa: no mantissa for an infinity or NaN");
+    }
+    const locale_t locale = get_c_locale();
+    if (locale == locale_t{}) {
+        return cluck::fail_out_of_memory(out);
+    }
+    const ExactDecimal exact = exact_decimal(std::fabs(value));
+    // The first digit, a period, the other digits and a terminator.
+    char text[sizeof(exact.digits) + 2];
+    size_t length = 0;
+    text[length++] = exact.digits[0];
+    text[length++] = '.';
+    std::memcpy(text + length, exact.digits + 1, exact.count - 1);
+    length += exact.count - 1;
+    text[length] = '\0';
+    char *end = nullptr;
+    const double magnitude = strtod_l(text, &end, locale);
+    if (end != text + length) {
+        real_failure("mantissa: conversion failed");
+    }
+    out[0].r = std::signbit(value) ? -magnitude : magnitude;
+    return CLU_RT_NORMAL;
 }
