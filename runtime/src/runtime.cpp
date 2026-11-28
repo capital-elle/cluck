@@ -13,6 +13,7 @@ namespace
 // The collector scans static storage, so these pointers keep the messages
 // alive.
 cluck::RuntimeString *out_of_memory = nullptr;
+cluck::RuntimeString *low_bound_overflow = nullptr;
 cluck::RuntimeString *high_bound_overflow = nullptr;
 cluck::RuntimeString *size_overflow = nullptr;
 
@@ -40,6 +41,11 @@ uint32_t cluck::fail_out_of_memory(clu_slot *out)
     return fail(out, out_of_memory);
 }
 
+uint32_t cluck::fail_low_bound_overflow(clu_slot *out)
+{
+    return fail(out, low_bound_overflow);
+}
+
 uint32_t cluck::fail_high_bound_overflow(clu_slot *out)
 {
     return fail(out, high_bound_overflow);
@@ -56,6 +62,7 @@ extern "C" void CLU_RT_init(void)
 {
     GC_INIT();
     out_of_memory = start_up_message("out of memory");
+    low_bound_overflow = start_up_message("low bound overflow");
     high_bound_overflow = start_up_message("high bound overflow");
     size_overflow = start_up_message("size overflow");
 }

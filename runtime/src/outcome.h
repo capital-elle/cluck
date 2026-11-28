@@ -40,8 +40,9 @@ inline uint32_t fail(clu_slot *out, RuntimeString *message)
 // this allocates nothing and works even when the heap is full.
 uint32_t fail_out_of_memory(clu_slot *out);
 
-// Signal failure because an array's High or Size would not be a legal int.
-// Like fail_out_of_memory, these allocate nothing.
+// Signal failure because an array's Low, High or Size would not be a legal
+// int. Like fail_out_of_memory, these allocate nothing.
+uint32_t fail_low_bound_overflow(clu_slot *out);
 uint32_t fail_high_bound_overflow(clu_slot *out);
 uint32_t fail_size_overflow(clu_slot *out);
 } // namespace cluck

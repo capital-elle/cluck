@@ -82,6 +82,59 @@ void write_element(cluck::RuntimeArray *array, size_t position, uint64_t element
     }
 }
 
+void move_elements(cluck::RuntimeArray *array, size_t to, size_t from, size_t count)
+{
+    if (count == 0) {
+        return;
+    }
+    auto *storage = static_cast<uint8_t *>(array->elements);
+    const auto width = static_cast<size_t>(array->elem_size);
+    std::memmove(storage + to * width, storage + from * width, count * width);
+}
+
+// Eight-byte storage is scanned, so a removed string or array left behind in
+// it would stay alive for as long as the array does.
+void clear_elements(cluck::RuntimeArray *array, size_t from, size_t count)
+{
+    if (count == 0) {
+        return;
+    }
+    auto *storage = static_cast<uint8_t *>(array->elements);
+    const auto width = static_cast<size_t>(array->elem_size);
+    std::memset(storage + from * width, 0, count * width);
+}
+
+// Makes sure storage has room for one more element, growing it geometrically.
+// A failed growth leaves the array unchanged. A legal size whose storage's
+// byte count doesn't fit in a size_t is out of memory, as it is for fill.
+uint32_t reserve_one_more(clu_slot *out, cluck::RuntimeArray *array)
+{
+    if (array->size == std::numeric_limits<int64_t>::max()) {
+        return cluck::fail_size_overflow(out);
+    }
+    const uint64_t next_size = static_cast<uint64_t>(array->size) + 1;
+    const size_t max_elements = max_capacity(array->elem_size);
+    if (next_size > max_elements) {
+        return cluck::fail_out_of_memory(out);
+    }
+    if (next_size <= array->capacity) {
+        return CLU_RT_NORMAL;
+    }
+    size_t capacity = array->capacity == 0 ? 1 : array->capacity;
+    if (capacity < next_size) {
+        capacity = capacity > max_elements / 2 ? max_elements : capacity * 2;
+    }
+    const auto width = static_cast<size_t>(array->elem_size);
+    void *elements = array->elements == nullptr ? cluck::new_elements(array->elem_size, capacity)
+                                                : GC_REALLOC(array->elements, capacity * width);
+    if (elements == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    array->elements = elements;
+    array->capacity = capacity;
+    return CLU_RT_NORMAL;
+}
+
 // The caller has checked the element size and bounds.
 uint32_t new_empty_array(clu_slot *out, int64_t low, int64_t elem_size)
 {
@@ -125,17 +178,19 @@ extern "C" uint32_t CLU_RT_array_new(clu_slot *out, int64_t elem_size)
 // The prediction is only a hint, so storage that can't be allocated reserves
 // nothing instead of failing. The reservation is capped because the collector
 // clears and scans what it hands out, and a wild guess shouldn't cost the
-// program gigabytes of memory. A negative size predicts addl's, which don't
-// exist yet, so it reserves nothing.
+// program gigabytes of memory. A negative size predicts addl's, which need the
+// same room as addh's.
 extern "C" uint32_t CLU_RT_array_predict(clu_slot *out, int64_t low, int64_t size,
                                          int64_t elem_size)
 {
     const uint32_t created = CLU_RT_array_create(out, low, elem_size);
-    if (created != CLU_RT_NORMAL || size <= 0) {
+    if (created != CLU_RT_NORMAL || size == 0) {
         return created;
     }
     constexpr size_t max_reservation = size_t{1} << 20;
-    const auto predicted = static_cast<uint64_t>(size);
+    // Negating in unsigned arithmetic gives the magnitude even of INT64_MIN.
+    const uint64_t predicted =
+        size > 0 ? static_cast<uint64_t>(size) : 0 - static_cast<uint64_t>(size);
     const auto capacity =
         static_cast<size_t>(predicted < max_reservation ? predicted : max_reservation);
     auto *array = static_cast<cluck::RuntimeArray *>(out[0].p);
@@ -184,43 +239,123 @@ extern "C" uint32_t CLU_RT_array_fill(clu_slot *out, int64_t low, int64_t size, 
     return CLU_RT_NORMAL;
 }
 
-// A failed growth leaves the array unchanged. A legal size whose storage's byte
-// count doesn't fit in a size_t is out of memory, as it is for fill.
+// The array constructor's append. It gives back the array so that the
+// constructor stays one expression.
+extern "C" uint32_t CLU_RT_array_constructor_addh(clu_slot *out, void *handle, uint64_t element)
+{
+    const uint32_t status = CLU_RT_array_addh(out, handle, element);
+    if (status == CLU_RT_NORMAL) {
+        out[0].p = handle;
+    }
+    return status;
+}
+
 extern "C" uint32_t CLU_RT_array_addh(clu_slot *out, void *handle, uint64_t element)
 {
     auto *array = static_cast<cluck::RuntimeArray *>(handle);
-    const int64_t max_size = std::numeric_limits<int64_t>::max();
-    if (array->size == max_size) {
-        return cluck::fail_size_overflow(out);
-    }
     // The appended element's index is low + the old size. Subtracting the
     // nonnegative size from INT64_MAX avoids overflowing the check itself.
-    if (array->low > max_size - array->size) {
+    if (array->low > std::numeric_limits<int64_t>::max() - array->size) {
         return cluck::fail_high_bound_overflow(out);
     }
-    const uint64_t next_size = static_cast<uint64_t>(array->size) + 1;
-    const size_t width = static_cast<size_t>(array->elem_size);
-    const size_t max_elements = max_capacity(array->elem_size);
-    if (next_size > max_elements) {
-        return cluck::fail_out_of_memory(out);
-    }
-    if (next_size > array->capacity) {
-        size_t capacity = array->capacity == 0 ? 1 : array->capacity;
-        if (capacity < next_size) {
-            capacity = capacity > max_elements / 2 ? max_elements : capacity * 2;
-        }
-        void *elements = array->elements == nullptr
-                             ? cluck::new_elements(array->elem_size, capacity)
-                             : GC_REALLOC(array->elements, capacity * width);
-        if (elements == nullptr) {
-            return cluck::fail_out_of_memory(out);
-        }
-        array->elements = elements;
-        array->capacity = capacity;
+    const uint32_t reserved = reserve_one_more(out, array);
+    if (reserved != CLU_RT_NORMAL) {
+        return reserved;
     }
     write_element(array, static_cast<size_t>(array->size), element);
     ++array->size;
-    out[0].p = handle;
+    return CLU_RT_NORMAL;
+}
+
+// Shifting every element up one position keeps the storage simple, at the
+// cost of time proportional to the size.
+extern "C" uint32_t CLU_RT_array_addl(clu_slot *out, void *handle, uint64_t element)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(handle);
+    if (array->low == std::numeric_limits<int64_t>::min()) {
+        return cluck::fail_low_bound_overflow(out);
+    }
+    const uint32_t reserved = reserve_one_more(out, array);
+    if (reserved != CLU_RT_NORMAL) {
+        return reserved;
+    }
+    move_elements(array, 1, 0, static_cast<size_t>(array->size));
+    write_element(array, 0, element);
+    ++array->size;
+    --array->low;
+    return CLU_RT_NORMAL;
+}
+
+// High drops by one, which is illegal only when Low is INT64_MIN and the
+// array becomes empty.
+extern "C" uint32_t CLU_RT_array_remh(clu_slot *out, void *handle)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(handle);
+    if (array->size == 0) {
+        array_failure("remh: bounds");
+    }
+    if (high_bound_overflows(array->low, array->size - 1)) {
+        return cluck::fail_high_bound_overflow(out);
+    }
+    const auto last = static_cast<size_t>(array->size - 1);
+    read_element(out, array, last);
+    clear_elements(array, last, 1);
+    --array->size;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_array_reml(clu_slot *out, void *handle)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(handle);
+    if (array->size == 0) {
+        array_failure("reml: bounds");
+    }
+    if (array->low == std::numeric_limits<int64_t>::max()) {
+        return cluck::fail_low_bound_overflow(out);
+    }
+    read_element(out, array, 0);
+    const auto rest = static_cast<size_t>(array->size - 1);
+    move_elements(array, 0, 1, rest);
+    clear_elements(array, rest, 1);
+    --array->size;
+    ++array->low;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_array_set_low(clu_slot *out, void *handle, int64_t low)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(handle);
+    if (high_bound_overflows(low, array->size)) {
+        return cluck::fail_high_bound_overflow(out);
+    }
+    array->low = low;
+    return CLU_RT_NORMAL;
+}
+
+// The kept elements start at array_index low, so making Low equal to low
+// keeps their indexes. Low may be High + 1, which keeps nothing.
+extern "C" uint32_t CLU_RT_array_trim(clu_slot *out, void *handle, int64_t low, int64_t size)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(handle);
+    // Once low >= Low is checked, the unsigned difference is exact, and
+    // comparing it with Size avoids forming High + 1.
+    const uint64_t offset = static_cast<uint64_t>(low) - static_cast<uint64_t>(array->low);
+    if (low < array->low || offset > static_cast<uint64_t>(array->size)) {
+        array_failure("trim: bounds");
+    }
+    if (size < 0) {
+        array_failure("trim: negative_size");
+    }
+    const uint64_t available = static_cast<uint64_t>(array->size) - offset;
+    const uint64_t wanted = static_cast<uint64_t>(size);
+    const auto kept = static_cast<size_t>(wanted < available ? wanted : available);
+    if (high_bound_overflows(low, static_cast<int64_t>(kept))) {
+        return cluck::fail_high_bound_overflow(out);
+    }
+    move_elements(array, 0, static_cast<size_t>(offset), kept);
+    clear_elements(array, kept, static_cast<size_t>(array->size) - kept);
+    array->low = low;
+    array->size = static_cast<int64_t>(kept);
     return CLU_RT_NORMAL;
 }
 

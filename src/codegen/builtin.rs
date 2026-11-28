@@ -272,7 +272,7 @@ mod tests {
 
         call.ok:                                          ; preds = %entry
           %result = load ptr, ptr %buffer, align 8
-          %status1 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 4609434218613702656)
+          %status1 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result, i64 4609434218613702656)
           switch i32 %status1, label %call.bad_status3 [
             i32 0, label %call.ok4
             i32 1, label %call.failure2
@@ -297,7 +297,7 @@ mod tests {
 
         declare void @CLU_RT_bad_status(i32)
 
-        declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
+        declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
         "###);
     }
 

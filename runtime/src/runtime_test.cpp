@@ -146,18 +146,20 @@ TEST(OutOfMemoryDeathTest, AFailedAppendLeavesTheArrayUnchanged)
     // The first append allocates the element storage. The 65th doubles 512 bytes of storage to
     // 1024, which no collector block for the old storage can hold, so it must allocate.
     for (uint64_t elements : {0, 64}) {
-        auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_create(1, 8));
-        for (uint64_t i = 0; i < elements; ++i) {
-            cluck::test::array_addh(array, i);
+        for (auto *append : {CLU_RT_array_constructor_addh, CLU_RT_array_addl}) {
+            auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_create(1, 8));
+            for (uint64_t i = 0; i < elements; ++i) {
+                cluck::test::array_addh(array, i);
+            }
+            const auto before = *array;
+            expect_out_of_memory([=](clu_slot *out) {
+                const uint32_t status = append(out, array, 99);
+                const bool unchanged = array->low == before.low && array->size == before.size &&
+                                       array->capacity == before.capacity &&
+                                       array->elements == before.elements;
+                return unchanged ? status : CLU_RT_NORMAL;
+            });
         }
-        const auto before = *array;
-        expect_out_of_memory([=](clu_slot *out) {
-            const uint32_t status = CLU_RT_array_addh(out, array, 99);
-            const bool unchanged = array->size == before.size &&
-                                   array->capacity == before.capacity &&
-                                   array->elements == before.elements;
-            return unchanged ? status : CLU_RT_NORMAL;
-        });
     }
 }
 #endif

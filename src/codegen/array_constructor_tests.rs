@@ -45,7 +45,7 @@ unsafe extern "C" fn mock_create(out: *mut usize, low: i64, elem_size: i64) -> u
     0
 }
 
-/// Mock `CLU_RT_array_addh`.
+/// Mock `CLU_RT_array_constructor_addh`.
 ///
 /// # Safety
 ///
@@ -93,7 +93,10 @@ pub(super) fn run_module(module: sem_tree::Module, check: impl FnOnce(usize, &[C
     let engine = jit_engine(&codegen_ctx.module);
     let mocks = [
         ("CLU_RT_array_create", mock_create as *const () as usize),
-        ("CLU_RT_array_addh", mock_addh as *const () as usize),
+        (
+            "CLU_RT_array_constructor_addh",
+            mock_addh as *const () as usize,
+        ),
     ];
     for (name, address) in mocks {
         if let Some(function) = codegen_ctx.module.get_function(name) {
@@ -144,7 +147,7 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
 
     call.ok:                                          ; preds = %entry
       %result = load ptr, ptr %buffer, align 8
-      %status1 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 10)
+      %status1 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result, i64 10)
       switch i32 %status1, label %call.bad_status3 [
         i32 0, label %call.ok4
         i32 1, label %call.failure2
@@ -161,7 +164,7 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
 
     call.ok4:                                         ; preds = %call.ok
       %result6 = load ptr, ptr %buffer, align 8
-      %status7 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result6, i64 20)
+      %status7 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result6, i64 20)
       switch i32 %status7, label %call.bad_status9 [
         i32 0, label %call.ok10
         i32 1, label %call.failure8
@@ -186,7 +189,7 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
 
     declare void @CLU_RT_bad_status(i32)
 
-    declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
+    declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
     "###);
 }
 
@@ -205,9 +208,17 @@ fn ir_declares_each_runtime_function_once_across_procs() {
 
     let ir = codegen_ctx.get_ir();
     assert_eq!(ir.matches("declare i32 @CLU_RT_array_create").count(), 1);
-    assert_eq!(ir.matches("declare i32 @CLU_RT_array_addh").count(), 1);
+    assert_eq!(
+        ir.matches("declare i32 @CLU_RT_array_constructor_addh")
+            .count(),
+        1
+    );
     assert_eq!(ir.matches("call i32 @CLU_RT_array_create").count(), 2);
-    assert_eq!(ir.matches("call i32 @CLU_RT_array_addh").count(), 2);
+    assert_eq!(
+        ir.matches("call i32 @CLU_RT_array_constructor_addh")
+            .count(),
+        2
+    );
 }
 
 #[test]
@@ -220,7 +231,9 @@ fn ir_for_an_empty_constructor_does_not_reference_addh() {
         snapshot_codegen_context(&llvm_ctx, "clu_module"),
     );
 
-    assert!(!codegen_ctx.get_ir().contains("CLU_RT_array_addh"));
+    assert!(!codegen_ctx
+        .get_ir()
+        .contains("CLU_RT_array_constructor_addh"));
 }
 
 #[test]
@@ -595,15 +608,17 @@ fn large_flat_constructor_compiles_and_appends_every_element() {
 #[test]
 fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
     let llvm_ctx = Context::create();
-    let src = "CLU_RT_array_addh = proc(a: array[int], word: int) returns (array[int])
+    let src = "CLU_RT_array_constructor_addh = proc(a: array[int], word: int) returns (array[int])
                    return (a)
-               end CLU_RT_array_addh
+               end CLU_RT_array_constructor_addh
                build = proc() returns (array[int])
-                   return (CLU_RT_array_addh(array[int]$[1], 2))
+                   return (CLU_RT_array_constructor_addh(array[int]$[1], 2))
                end build";
     let ir = compile(src, snapshot_codegen_context(&llvm_ctx, "clu_module")).get_ir();
-    assert!(ir.contains("define i32 @CLU_proc_clu_rt_array_addh(ptr %out, ptr %a, i64 %word)"));
-    assert!(ir.contains("declare i32 @CLU_RT_array_addh(ptr, ptr, i64)"));
+    assert!(ir.contains(
+        "define i32 @CLU_proc_clu_rt_array_constructor_addh(ptr %out, ptr %a, i64 %word)"
+    ));
+    assert!(ir.contains("declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)"));
 
     // Only the constructor's element reaches the runtime. The explicit call runs the CLU proc.
     run_build(src, |returned, calls| {
@@ -661,10 +676,10 @@ fn a_failure_from_the_runtime_reaches_the_caller() {
         .get_function("CLU_RT_array_create")
         .unwrap();
     engine.add_global_mapping(&create, failing_create as *const () as usize);
-    // No append runs after the failure, so CLU_RT_array_addh is never called.
+    // No append runs after the failure, so CLU_RT_array_constructor_addh is never called.
     let addh = codegen_ctx
         .module
-        .get_function("CLU_RT_array_addh")
+        .get_function("CLU_RT_array_constructor_addh")
         .unwrap();
     engine.add_global_mapping(&addh, mock_addh as *const () as usize);
 

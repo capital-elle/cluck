@@ -12,7 +12,7 @@
 //! A runtime function is named `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
 //! `array$create`. The uppercase letters guarantee that no CLU proc can define the same symbol,
 //! because the lexer lowercases every identifier. The array constructor's append has no CLU name,
-//! and uses `CLU_RT_array_addh`.
+//! and uses `CLU_RT_array_constructor_addh`.
 //!
 //! ## Calling convention
 //!
@@ -30,8 +30,9 @@
 //!
 //! A result is written at the start of its slot: `int` as an `int64_t`, `real` a `double`, `bool`,
 //! `null` and `char` a `uint8_t`, and `string`, `array[t]` and `stream` a pointer. An allocation
-//! failure signals `failure("out of memory")`, and an array operation that would make `High` or
-//! `Size` an illegal int signals `failure("high bound overflow")` or `failure("size overflow")`.
+//! failure signals `failure("out of memory")`, and an array operation that would make `Low`,
+//! `High` or `Size` an illegal int signals `failure("low bound overflow")`,
+//! `failure("high bound overflow")` or `failure("size overflow")`, and leaves the array unchanged.
 //! The other conditions that the manual says signal, such as `int$parse`'s `bad_format`, still
 //! abort the program until those signals exist.
 //!
@@ -80,8 +81,8 @@
 //! uint32_t CLU_RT_array_create(clu_slot *out, int64_t low, int64_t elem_size);
 //! uint32_t CLU_RT_array_new(clu_slot *out, int64_t elem_size);
 //!
-//! /* array$predict: array$create(low). A positive size hints at how many appends will follow,
-//!    and may reserve room for some of them. */
+//! /* array$predict: array$create(low). A nonzero size hints at how many addh's (positive) or
+//!    addl's (negative) will follow, and may reserve room for some of them. */
 //! uint32_t CLU_RT_array_predict(clu_slot *out, int64_t low, int64_t size, int64_t elem_size);
 //!
 //! /* array$fill: a new array with the given low bound, holding size copies of element. */
@@ -90,7 +91,7 @@
 //!
 //! /* The array constructor's append: appends element after the array's last element, and
 //!    gives back array. */
-//! uint32_t CLU_RT_array_addh(clu_slot *out, void *array, uint64_t element);
+//! uint32_t CLU_RT_array_constructor_addh(clu_slot *out, void *array, uint64_t element);
 //!
 //! /* array$fetch gives the element at index, and array$store replaces it with element.
 //!    array$bottom and array$top give the elements at the low and high bounds. */
@@ -98,6 +99,18 @@
 //! uint32_t CLU_RT_array_store(clu_slot *out, void *array, int64_t index, uint64_t element);
 //! uint32_t CLU_RT_array_bottom(clu_slot *out, void *array);
 //! uint32_t CLU_RT_array_top(clu_slot *out, void *array);
+//!
+//! /* array$addh and array$addl add element after the last element or before the first, and
+//!    addl lowers the low bound by one. array$remh and array$reml remove and give back the last
+//!    or first element, and reml raises the low bound by one. array$set_low changes the low
+//!    bound, and array$trim keeps at most size elements, starting at index low, which becomes
+//!    the low bound. */
+//! uint32_t CLU_RT_array_addh(clu_slot *out, void *array, uint64_t element);
+//! uint32_t CLU_RT_array_addl(clu_slot *out, void *array, uint64_t element);
+//! uint32_t CLU_RT_array_remh(clu_slot *out, void *array);
+//! uint32_t CLU_RT_array_reml(clu_slot *out, void *array);
+//! uint32_t CLU_RT_array_set_low(clu_slot *out, void *array, int64_t low);
+//! uint32_t CLU_RT_array_trim(clu_slot *out, void *array, int64_t low, int64_t size);
 //!
 //! /* int$parse and int$unparse. */
 //! uint32_t CLU_RT_int_parse(clu_slot *out, const void *string);
@@ -118,10 +131,9 @@
 //! uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
 //! ```
 //!
-//! `CLU_RT_array_addh` must give back the same pointer it was given. Arrays are mutable objects
-//! with identity, so growing an array must not change its address; a header that points to
-//! separately allocated element storage satisfies this. An append that fails leaves the array
-//! unchanged.
+//! `CLU_RT_array_constructor_addh` must give back the same pointer it was given. Arrays are
+//! mutable objects with identity, so growing or shrinking an array must not change its address; a
+//! header that points to separately allocated element storage satisfies this.
 //!
 //! ## Memory
 //!
@@ -336,11 +348,64 @@ static ARRAY_ACCESS_OPS: &[Operation] = &[
     ),
 ];
 
+static ARRAY_RESIZE_OPS: &[Operation] = &[
+    runtime_op(
+        BuiltinType::Array,
+        "addh",
+        OWNER_AND_ELEM,
+        &[],
+        &[],
+        "CLU_RT_array_addh",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "addl",
+        OWNER_AND_ELEM,
+        &[],
+        &[],
+        "CLU_RT_array_addl",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "remh",
+        &[OpType::Owner],
+        ELEM,
+        BOUNDS,
+        "CLU_RT_array_remh",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "reml",
+        &[OpType::Owner],
+        ELEM,
+        BOUNDS,
+        "CLU_RT_array_reml",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "set_low",
+        &[OpType::Owner, OpType::Int],
+        &[],
+        &[],
+        "CLU_RT_array_set_low",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "trim",
+        &[OpType::Owner, OpType::Int, OpType::Int],
+        &[],
+        &["bounds", "negative_size"],
+        "CLU_RT_array_trim",
+    ),
+];
+
 const ELEM: &[OpType] = &[OpType::Elem];
+const OWNER_AND_ELEM: &[OpType] = &[OpType::Owner, OpType::Elem];
 const BOUNDS: &[&str] = &["bounds"];
 
 /// Appends an element to an array and returns the array, so that an array constructor stays one
-/// expression. This isn't `array$addh`, which returns nothing, so `lookup` can't find it.
+/// expression. This isn't `array$addh`, which returns nothing, so `lookup` can't find it, and it
+/// has its own runtime symbol, so a module can declare both.
 pub static CONSTRUCTOR_ADDH: Operation = Operation {
     owner: BuiltinType::Array,
     name: "constructor_addh",
@@ -348,7 +413,7 @@ pub static CONSTRUCTOR_ADDH: Operation = Operation {
     returns: &[OpType::Owner],
     signals: &[],
     implementation: Implementation::Runtime(RuntimeFn {
-        symbol: "CLU_RT_array_addh",
+        symbol: "CLU_RT_array_constructor_addh",
         elem_size: false,
     }),
 };
@@ -502,6 +567,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
     std::iter::once(&ARRAY_CREATE)
         .chain(ARRAY_CREATION_OPS)
         .chain(ARRAY_ACCESS_OPS)
+        .chain(ARRAY_RESIZE_OPS)
         .chain(INT_OPS)
         .chain(CONVERSION_OPS)
         .chain(STREAM_OPS)

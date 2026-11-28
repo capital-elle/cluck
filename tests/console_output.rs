@@ -632,6 +632,71 @@ fn fill_with_a_negative_size_stops_the_program() {
 }
 
 #[test]
+fn arrays_grow_and_shrink_at_both_ends() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+
+             word: array[char] := array[char]$['b', 'c']
+             alias: array[char] := word
+             array[char]$addh(alias, 'd')
+             array[char]$addl(alias, 'a')
+             stream$putl(out, string$ac2s(word))
+             array[char]$trim(alias, 1, 2)
+             stream$putl(out, string$ac2s(word))
+
+             nums: array[int] := array[int]$[10, 20, 30]
+             array[int]$addl(nums, 0)
+             stream$puts(out, int$unparse(nums[0]))
+             stream$puts(out, \" \")
+             stream$putl(out, int$unparse(nums[1]))
+             stream$putl(out, int$unparse(array[int]$reml(nums)))
+             stream$putl(out, int$unparse(array[int]$remh(nums)))
+             stream$putl(out, int$unparse(nums[2]))
+             array[int]$set_low(nums, -5)
+             stream$putl(out, int$unparse(nums[-5]))
+             array[int]$trim(nums, -4, 5)
+             stream$putl(out, int$unparse(array[int]$bottom(nums)))
+
+             names: array[string] := array[string]$new()
+             array[string]$addh(names, \"first\")
+             array[string]$addl(names, \"zeroth\")
+             stream$putl(out, array[string]$remh(names))
+             stream$putl(out, array[string]$reml(names))
+
+             big: array[int] := array[int]$new()
+             i: int := 1
+             while i <= 1000 do
+                 array[int]$addh(big, i)
+                 i := i + 1
+             end
+             stream$putl(out, int$unparse(array[int]$top(big)))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "abcd\nbc\n0 10\n0\n30\n20\n10\n20\nfirst\nzeroth\n1000\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn removing_from_an_empty_array_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             a: array[int] := array[int]$[7]
+             i: int := array[int]$remh(a)
+             i := array[int]$remh(a)
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("remh: bounds"), "{stderr}");
+    assert!(!output.status.success());
+}
+
+#[test]
 fn an_array_bound_overflow_is_a_failure_after_the_programs_output() {
     let output = common::build_and_run(
         "start_up = proc () returns (int)

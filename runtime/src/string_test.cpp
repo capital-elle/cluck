@@ -46,7 +46,7 @@ TEST(StringRuntimeTest, Ac2sIgnoresTheLowBound)
 {
     void *array = cluck::test::array_create(-3, 1);
     for (char c : std::string("x\0y", 3)) {
-        cluck::test::array_addh(array, static_cast<uint8_t>(c));
+        cluck::test::array_constructor_addh(array, static_cast<uint8_t>(c));
     }
     EXPECT_EQ(text_of(cluck::test::string_ac2s(array)), std::string("x\0y", 3));
     EXPECT_EQ(text_of(cluck::test::string_ac2s(cluck::test::array_create(5, 1))), "");
@@ -56,12 +56,12 @@ TEST(StringRuntimeTest, StringsDoNotShareStorageWithArrays)
 {
     const auto *string = make("ab");
     void *array = cluck::test::string_s2ac(string);
-    cluck::test::array_addh(array, 'c');
+    cluck::test::array_constructor_addh(array, 'c');
     static_cast<uint8_t *>(static_cast<cluck::RuntimeArray *>(array)->elements)[0] = 'z';
     EXPECT_EQ(text_of(string), "ab");
 
     const void *copy = cluck::test::string_ac2s(array);
-    cluck::test::array_addh(array, 'd');
+    cluck::test::array_constructor_addh(array, 'd');
     EXPECT_EQ(text_of(copy), "zbc");
 }
 

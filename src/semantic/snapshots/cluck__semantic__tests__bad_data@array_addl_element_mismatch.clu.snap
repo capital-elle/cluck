@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/array_addl_element_mismatch.clu
+---
+src: |
+  start_up = proc() returns (int)
+      a: array[char] := array[char]$new()
+      array[char]$addl(a, 1)
+      return (0)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Char",
+  )

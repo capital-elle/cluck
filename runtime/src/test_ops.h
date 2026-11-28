@@ -51,9 +51,42 @@ inline void *array_fill(int64_t low, int64_t size, uint64_t element, int64_t ele
         .p;
 }
 
-inline void *array_addh(void *array, uint64_t element)
+inline void *array_constructor_addh(void *array, uint64_t element)
 {
-    return normal([&](clu_slot *out) { return CLU_RT_array_addh(out, array, element); }).p;
+    return normal([&](clu_slot *out) {
+               return CLU_RT_array_constructor_addh(out, array, element);
+           })
+        .p;
+}
+
+inline void array_addh(void *array, uint64_t element)
+{
+    normal([&](clu_slot *out) { return CLU_RT_array_addh(out, array, element); });
+}
+
+inline void array_addl(void *array, uint64_t element)
+{
+    normal([&](clu_slot *out) { return CLU_RT_array_addl(out, array, element); });
+}
+
+inline clu_slot array_remh(void *array)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_array_remh(out, array); });
+}
+
+inline clu_slot array_reml(void *array)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_array_reml(out, array); });
+}
+
+inline void array_set_low(void *array, int64_t low)
+{
+    normal([&](clu_slot *out) { return CLU_RT_array_set_low(out, array, low); });
+}
+
+inline void array_trim(void *array, int64_t low, int64_t size)
+{
+    normal([&](clu_slot *out) { return CLU_RT_array_trim(out, array, low, size); });
 }
 
 inline clu_slot array_fetch(void *array, int64_t index)
