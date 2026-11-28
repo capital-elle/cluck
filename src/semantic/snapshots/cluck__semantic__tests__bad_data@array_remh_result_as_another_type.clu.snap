@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/array_remh_result_as_another_type.clu
+---
+src: |
+  start_up = proc() returns (int)
+      a: array[int] := array[int]$fill(1, 1, 0)
+      s: string := array[int]$remh(a)
+      return (0)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "String",
+  )

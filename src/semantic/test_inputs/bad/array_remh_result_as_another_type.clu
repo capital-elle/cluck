@@ -1,0 +1,5 @@
+start_up = proc() returns (int)
+    a: array[int] := array[int]$fill(1, 1, 0)
+    s: string := array[int]$remh(a)
+    return (0)
+end start_up
