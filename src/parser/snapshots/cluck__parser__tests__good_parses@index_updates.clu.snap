@@ -1,0 +1,215 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/index_updates.clu
+---
+src: |
+  start_up = proc()
+    xs[1] := 42
+    m[i][j] := e;
+    f(x)[i] := e
+    array[int]$[1, 2][1] := 3
+    "abc"[1] := 'd'
+    if true then
+      a[i + 1] := -f(x)[j] + 2
+    else
+      return
+    end
+  end start_up
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          ElementUpdate {
+                              target: Identifier(
+                                  "xs",
+                              ),
+                              index: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              value: Primary(
+                                  IntLiteral(
+                                      42,
+                                  ),
+                              ),
+                          },
+                          ElementUpdate {
+                              target: Index {
+                                  target: Identifier(
+                                      "m",
+                                  ),
+                                  index: Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                              },
+                              index: Primary(
+                                  Identifier(
+                                      "j",
+                                  ),
+                              ),
+                              value: Primary(
+                                  Identifier(
+                                      "e",
+                                  ),
+                              ),
+                          },
+                          ElementUpdate {
+                              target: Invocation {
+                                  target: Identifier(
+                                      "f",
+                                  ),
+                                  args: [
+                                      Primary(
+                                          Identifier(
+                                              "x",
+                                          ),
+                                      ),
+                                  ],
+                              },
+                              index: Primary(
+                                  Identifier(
+                                      "i",
+                                  ),
+                              ),
+                              value: Primary(
+                                  Identifier(
+                                      "e",
+                                  ),
+                              ),
+                          },
+                          ElementUpdate {
+                              target: ArrayConstructor {
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  low_bound: None,
+                                  vals: [
+                                      Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                      Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  ],
+                              },
+                              index: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              value: Primary(
+                                  IntLiteral(
+                                      3,
+                                  ),
+                              ),
+                          },
+                          ElementUpdate {
+                              target: StringLiteral(
+                                  "abc",
+                              ),
+                              index: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              value: Primary(
+                                  CharLiteral(
+                                      'd',
+                                  ),
+                              ),
+                          },
+                          If {
+                              condition: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                              then: Body {
+                                  equates: [],
+                                  statements: [
+                                      ElementUpdate {
+                                          target: Identifier(
+                                              "a",
+                                          ),
+                                          index: BinaryExp {
+                                              op: Add,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "i",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                          value: BinaryExp {
+                                              op: Add,
+                                              left: UnaryExp {
+                                                  op: Negate,
+                                                  exp: Primary(
+                                                      Index {
+                                                          target: Invocation {
+                                                              target: Identifier(
+                                                                  "f",
+                                                              ),
+                                                              args: [
+                                                                  Primary(
+                                                                      Identifier(
+                                                                          "x",
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                          },
+                                                          index: Primary(
+                                                              Identifier(
+                                                                  "j",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                              right: Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      equates: [],
+                                      statements: [
+                                          Return(
+                                              [],
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

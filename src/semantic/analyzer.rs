@@ -584,6 +584,22 @@ impl<'lib> Analyzer<'lib> {
                     exp: initializer,
                 })
             }
+            ast::Statement::ElementUpdate {
+                target,
+                index,
+                value,
+            } => {
+                let target = self.process_primary(target)?;
+                let op = resolve_operation(&target.typ, "store", &[])?;
+                check_argument_count(format_args!("{:?}", op.op()), 3, op.args().len())?;
+                check_expression_type(&target.typ, &op.args()[0])?;
+                let index = self.process_expression_of_type(index, &op.args()[1])?;
+                let value = self.process_expression_of_type(value, &op.args()[2])?;
+                Ok(Statement::BuiltinCall {
+                    op,
+                    args: vec![target, index, value],
+                })
+            }
             ast::Statement::MultiAssign { names, exps } => {
                 // Check arity before resolving targets or evaluating expressions, matching `Return`
                 // and `process_call_arguments`.

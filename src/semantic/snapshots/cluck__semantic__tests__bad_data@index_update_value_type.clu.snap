@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/index_update_value_type.clu
+---
+src: |
+  update = proc(xs: array[int])
+      xs[1] := true
+  end update
+err: |-
+  TypeMismatch(
+      "Bool",
+      "Int",
+  )

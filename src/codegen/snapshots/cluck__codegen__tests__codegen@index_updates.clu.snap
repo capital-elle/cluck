@@ -1,0 +1,175 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/index_updates.clu
+---
+src: |
+  identity = proc(xs: array[int]) returns (array[int])
+      return (xs)
+  end identity
+
+  update = proc(xs: array[int], m: array[array[int]], i, j, value: int)
+      xs[i] := value
+      m[i][j] := value
+      identity(xs)[i + 1] := -value
+  end update
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_identity(ptr %out, ptr %xs) {
+  entry:
+    %xs1 = alloca ptr, align 8
+    store ptr %xs, ptr %xs1, align 8
+    %xs2 = load ptr, ptr %xs1, align 8
+    store ptr %xs2, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_update(ptr %out, ptr %xs, ptr %m, i64 %i, i64 %j, i64 %value) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %xs1 = alloca ptr, align 8
+    store ptr %xs, ptr %xs1, align 8
+    %m2 = alloca ptr, align 8
+    store ptr %m, ptr %m2, align 8
+    %i3 = alloca i64, align 8
+    store i64 %i, ptr %i3, align 8
+    %j4 = alloca i64, align 8
+    store i64 %j, ptr %j4, align 8
+    %value5 = alloca i64, align 8
+    store i64 %value, ptr %value5, align 8
+    %xs6 = load ptr, ptr %xs1, align 8
+    %i7 = load i64, ptr %i3, align 8
+    %value8 = load i64, ptr %value5, align 8
+    %status = call i32 @CLU_RT_array_store(ptr %buffer, ptr %xs6, i64 %i7, i64 %value8)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %m9 = load ptr, ptr %m2, align 8
+    %i10 = load i64, ptr %i3, align 8
+    %status11 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %m9, i64 %i10)
+    switch i32 %status11, label %call.bad_status13 [
+      i32 0, label %call.ok14
+      i32 1, label %call.failure12
+    ]
+
+  call.failure12:                                   ; preds = %call.ok
+    %message15 = load ptr, ptr %buffer, align 8
+    store ptr %message15, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status13:                                ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status11)
+    unreachable
+
+  call.ok14:                                        ; preds = %call.ok
+    %result = load ptr, ptr %buffer, align 8
+    %j16 = load i64, ptr %j4, align 8
+    %value17 = load i64, ptr %value5, align 8
+    %status18 = call i32 @CLU_RT_array_store(ptr %buffer, ptr %result, i64 %j16, i64 %value17)
+    switch i32 %status18, label %call.bad_status20 [
+      i32 0, label %call.ok21
+      i32 1, label %call.failure19
+    ]
+
+  call.failure19:                                   ; preds = %call.ok14
+    %message22 = load ptr, ptr %buffer, align 8
+    store ptr %message22, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status20:                                ; preds = %call.ok14
+    call void @CLU_RT_bad_status(i32 %status18)
+    unreachable
+
+  call.ok21:                                        ; preds = %call.ok14
+    %xs23 = load ptr, ptr %xs1, align 8
+    %status24 = call i32 @CLU_proc_identity(ptr %buffer, ptr %xs23)
+    switch i32 %status24, label %call.bad_status26 [
+      i32 0, label %call.ok27
+      i32 1, label %call.failure25
+    ]
+
+  call.failure25:                                   ; preds = %call.ok21
+    %message28 = load ptr, ptr %buffer, align 8
+    store ptr %message28, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status26:                                ; preds = %call.ok21
+    call void @CLU_RT_bad_status(i32 %status24)
+    unreachable
+
+  call.ok27:                                        ; preds = %call.ok21
+    %result29 = load ptr, ptr %buffer, align 8
+    %i30 = load i64, ptr %i3, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i30, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %call.ok27
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %call.ok27
+    %value31 = load i64, ptr %value5, align 8
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %value31)
+    %minus.result = extractvalue { i64, i1 } %minus, 0
+    %minus.overflowed = extractvalue { i64, i1 } %minus, 1
+    br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
+
+  minus.overflow:                                   ; preds = %add.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok:                                ; preds = %add.overflow.ok
+    %status32 = call i32 @CLU_RT_array_store(ptr %buffer, ptr %result29, i64 %add.result, i64 %minus.result)
+    switch i32 %status32, label %call.bad_status34 [
+      i32 0, label %call.ok35
+      i32 1, label %call.failure33
+    ]
+
+  call.failure33:                                   ; preds = %minus.overflow.ok
+    %message36 = load ptr, ptr %buffer, align 8
+    store ptr %message36, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status34:                                ; preds = %minus.overflow.ok
+    call void @CLU_RT_bad_status(i32 %status32)
+    unreachable
+
+  call.ok35:                                        ; preds = %minus.overflow.ok
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_array_store(ptr, ptr, i64, i64)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  declare i32 @CLU_RT_array_fetch(ptr, ptr, i64)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

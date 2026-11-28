@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/index_update_string.clu
+---
+src: |
+  update = proc(s: string)
+      s[1] := 'a'
+  end update
+err: |-
+  UnknownOperation {
+      typ: "String",
+      name: "store",
+  }

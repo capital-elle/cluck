@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/multi_assign_index_target.clu
+---
+src: |
+  start_up = proc()
+    b, xs[1] := 1, 2
+  end start_up
+err: 'UnexpectedSyntax { got: LBracket, want: ColonOrAssign }'

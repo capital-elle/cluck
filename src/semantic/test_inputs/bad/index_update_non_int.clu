@@ -1,0 +1,3 @@
+update = proc(xs: array[int])
+    xs[true] := 42
+end update

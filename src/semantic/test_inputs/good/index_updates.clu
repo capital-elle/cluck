@@ -1,0 +1,17 @@
+identity = proc(xs: array[int]) returns (array[int])
+    return (xs)
+end identity
+
+update = proc(xs: array[int], m: array[array[int]], i, j: int)
+    xs[i] := 42
+    m[i] := xs
+    if i < j then
+        while i < j do
+            begin
+                m[i][j] := i
+                identity(xs)[i + 1] := -m[i][j] + 2
+            end
+            break
+        end
+    end
+end update

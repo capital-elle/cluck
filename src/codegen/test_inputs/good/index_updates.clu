@@ -1,0 +1,9 @@
+identity = proc(xs: array[int]) returns (array[int])
+    return (xs)
+end identity
+
+update = proc(xs: array[int], m: array[array[int]], i, j, value: int)
+    xs[i] := value
+    m[i][j] := value
+    identity(xs)[i + 1] := -value
+end update

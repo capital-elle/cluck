@@ -7,7 +7,7 @@ use crate::lex::{token::TokenKind, Token, TokenStream};
 
 use super::{
     ast,
-    expression::{parse_expression, parse_suffixes, parse_type_primary},
+    expression::{parse_expression, try_parse_primary},
     parse_parenthesized_list,
     typespec::parse_typespec,
     ParseError, SyntaxExpectation,
@@ -23,9 +23,7 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatem
 
 /// Parse a statement's contents without span tracking.
 fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
-    // Cloned because the `Token::Identifier` arm below needs to extract the owned name, and the
-    // arms consume further tokens from `ts` while `next`'s data is still in use.
-    let Some(next) = ts.peek().cloned() else {
+    let Some(next) = ts.peek() else {
         return Ok(None);
     };
     match next {
@@ -38,15 +36,6 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             };
             ts.skip_semi();
             Ok(Some(ast::Statement::Return(exprs)))
-        }
-        Token::Identifier(_) if matches!(ts.peek_n(2), [_, Token::Dollar]) => {
-            parse_type_statement(ts)
-        }
-        Token::Identifier(name) => {
-            ts.advance(); // consume the identifier
-            let statement = process_identifier(ts, name)?;
-            ts.skip_semi();
-            Ok(Some(statement))
         }
         Token::If => {
             ts.advance();
@@ -100,25 +89,44 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
         Token::Own => Err(ParseError::ParseFailed(
             "own variables must appear after the equates at the start of a routine body".to_owned(),
         )),
-        _ => parse_type_statement(ts),
+        _ => parse_primary_statement(ts),
     }
 }
 
-/// Parse a statement that starts with `TypeSpec$`, or return `None` at the end of a block.
-fn parse_type_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
-    match parse_type_primary(ts)? {
-        Some((ast::Primary::Invocation { target, args }, _)) => {
-            ts.skip_semi();
-            Ok(Some(ast::Statement::Invocation {
+/// Dispatch a simple statement by the outermost form of its leading primary.
+fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement>, ParseError> {
+    let Some(primary) = try_parse_primary(ts)? else {
+        return Ok(None);
+    };
+    let statement = match primary.node {
+        ast::Primary::Identifier(name) => process_identifier(ts, name)?,
+        ast::Primary::Invocation { target, args } => ast::Statement::Invocation {
+            target: *target,
+            args,
+        },
+        ast::Primary::Index { target, index } => {
+            ts.expect_next(&Token::Assign)?;
+            ast::Statement::ElementUpdate {
                 target: *target,
-                args,
-            }))
+                index: *index,
+                value: parse_expression(ts)?,
+            }
         }
-        Some(_) => Err(ParseError::ParseFailed(
-            "a statement that starts with a type must be an invocation".to_owned(),
-        )),
-        None => Ok(None),
-    }
+        ast::Primary::Nil
+        | ast::Primary::BoolLiteral(_)
+        | ast::Primary::IntLiteral(_)
+        | ast::Primary::RealLiteral(_)
+        | ast::Primary::CharLiteral(_)
+        | ast::Primary::StringLiteral(_)
+        | ast::Primary::TypeOperation { .. }
+        | ast::Primary::ArrayConstructor { .. } => {
+            return Err(ParseError::ParseFailed(
+                "expected an invocation or an element update".to_owned(),
+            ));
+        }
+    };
+    ts.skip_semi();
+    Ok(Some(statement))
 }
 
 /// Build a nested if statement from a condition, then-body, elseif branches, and optional else-body.
@@ -149,7 +157,7 @@ fn build_if_statement(
     })
 }
 
-/// Parse a statement beginning with an identifier: declaration, assignment, or invocation.
+/// Parse a declaration or assignment after its first identifier.
 fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Statement, ParseError> {
     let next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
     match next {
@@ -259,18 +267,6 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
             Ok(ast::Statement::Assign {
                 name,
                 exp: expression,
-            })
-        }
-        Token::LParen | Token::LBracket => {
-            let (primary, _) = parse_suffixes(ts, ast::Primary::Identifier(name))?;
-            let ast::Primary::Invocation { target, args } = primary else {
-                return Err(ParseError::ParseFailed(
-                    "an index expression cannot be used as a statement".to_owned(),
-                ));
-            };
-            Ok(ast::Statement::Invocation {
-                target: *target,
-                args,
             })
         }
         Token::Equals => Err(ParseError::ParseFailed(
