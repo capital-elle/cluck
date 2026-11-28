@@ -1,0 +1,24 @@
+% Infix and prefix real arithmetic operators (section 10.7) must match the real$ operations.
+op_add = proc(a, b: real) returns (real)
+    return (a + b)
+end op_add
+
+op_sub = proc(a, b: real) returns (real)
+    return (a - b)
+end op_sub
+
+op_mul = proc(a, b: real) returns (real)
+    return (a * b)
+end op_mul
+
+op_div = proc(a, b: real) returns (real)
+    return (a / b)
+end op_div
+
+op_power = proc(a, b: real) returns (real)
+    return (a ** b)
+end op_power
+
+op_minus = proc(a: real) returns (real)
+    return (-a)
+end op_minus

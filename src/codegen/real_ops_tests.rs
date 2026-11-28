@@ -15,6 +15,7 @@ use crate::back_end::setup_target;
 use crate::testing::utils::{analyze_str, jit_engine, proc1, proc2, read_sibling_fixture};
 
 const FIXTURE: &str = "test_inputs/good/real_operations.clu";
+const OPERATORS_FIXTURE: &str = "test_inputs/good/real_operators.clu";
 const ABORT_CASE: &str = "CLUCK_REAL_ABORT_CASE";
 
 /// The signal that `llvm.trap` raises: `ud2` on x86-64 raises SIGILL, and `brk` on AArch64
@@ -169,6 +170,18 @@ fn operations_compose_in_loops_and_conditions() {
     });
 }
 
+#[test]
+fn operators_match_the_real_operations() {
+    with_fixture(OPERATORS_FIXTURE, |engine| {
+        assert_eq!(binary(engine, "op_add")(1.5, 2.25), 3.75);
+        assert_eq!(binary(engine, "op_sub")(1.5, 2.25), -0.75);
+        assert_eq!(binary(engine, "op_mul")(1.5, -4.0), -6.0);
+        assert_eq!(binary(engine, "op_div")(1.0, 3.0), 1.0 / 3.0);
+        assert_eq!(binary(engine, "op_power")(-2.0, 3.0), -8.0);
+        assert_eq!(unary(engine, "op_minus")(2.5), -2.5);
+    });
+}
+
 /// Each case's name, its fixture, the proc it calls, and the arguments.
 type Case = (&'static str, &'static str, &'static str, &'static [f64]);
 
@@ -205,6 +218,31 @@ const ABORTS: &[Case] = &[
         &[-9223372036854777856.0],
     ),
     ("trunc_overflow", FIXTURE, "real_trunc", &[1e19]),
+    (
+        "op_add_overflow",
+        OPERATORS_FIXTURE,
+        "op_add",
+        &[f64::MAX, f64::MAX],
+    ),
+    (
+        "op_sub_underflow",
+        OPERATORS_FIXTURE,
+        "op_sub",
+        &[3.0e-308, 2.5e-308],
+    ),
+    (
+        "op_mul_underflow",
+        OPERATORS_FIXTURE,
+        "op_mul",
+        &[1e-200, 1e-200],
+    ),
+    ("op_div_by_zero", OPERATORS_FIXTURE, "op_div", &[1.0, 0.0]),
+    (
+        "op_power_complex_result",
+        OPERATORS_FIXTURE,
+        "op_power",
+        &[-8.0, 0.5],
+    ),
 ];
 
 const NO_ABORTS: &[Case] = &[

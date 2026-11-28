@@ -22,12 +22,61 @@ ir: |
     store double 1.250000e+00, ptr %foo, align 8
     %bar = alloca double, align 8
     %foo1 = load double, ptr %foo, align 8
+    %mul.lhs_nonzero = fcmp one double %foo1, 0.000000e+00
+    %mul.nonzero = and i1 %mul.lhs_nonzero, true
     %mul = fmul double %foo1, 2.500000e+00
-    store double %mul, ptr %bar, align 8
+    %mul.magnitude = call double @llvm.fabs.f64(double %mul)
+    %mul.is_infinite = fcmp oeq double %mul.magnitude, 0x7FF0000000000000
     %baz = alloca double, align 8
+    br i1 %mul.is_infinite, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %entry
+    %mul.is_tiny = fcmp olt double %mul.magnitude, 0x10000000000000
+    %mul.underflowed = and i1 %mul.is_tiny, %mul.nonzero
+    br i1 %mul.underflowed, label %mul.underflow, label %mul.underflow.ok
+
+  mul.underflow:                                    ; preds = %mul.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  mul.underflow.ok:                                 ; preds = %mul.overflow.ok
+    store double %mul, ptr %bar, align 8
     %foo2 = load double, ptr %foo, align 8
-    %mul3 = fmul double 2.500000e+00, %foo2
-    store double %mul3, ptr %baz, align 8
+    %mul.rhs_nonzero = fcmp one double %foo2, 0.000000e+00
+    %mul.nonzero3 = and i1 true, %mul.rhs_nonzero
+    %mul4 = fmul double 2.500000e+00, %foo2
+    %mul.magnitude5 = call double @llvm.fabs.f64(double %mul4)
+    %mul.is_infinite6 = fcmp oeq double %mul.magnitude5, 0x7FF0000000000000
+    br i1 %mul.is_infinite6, label %mul.overflow7, label %mul.overflow.ok8
+
+  mul.overflow7:                                    ; preds = %mul.underflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok8:                                 ; preds = %mul.underflow.ok
+    %mul.is_tiny9 = fcmp olt double %mul.magnitude5, 0x10000000000000
+    %mul.underflowed10 = and i1 %mul.is_tiny9, %mul.nonzero3
+    br i1 %mul.underflowed10, label %mul.underflow11, label %mul.underflow.ok12
+
+  mul.underflow11:                                  ; preds = %mul.overflow.ok8
+    call void @llvm.trap()
+    unreachable
+
+  mul.underflow.ok12:                               ; preds = %mul.overflow.ok8
+    store double %mul4, ptr %baz, align 8
     store i64 0, ptr %out, align 8
     ret i32 0
   }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.fabs.f64(double) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

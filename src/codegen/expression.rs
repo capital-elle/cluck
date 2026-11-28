@@ -3,9 +3,10 @@
 use super::builtin::{codegen_builtin_call, codegen_builtin_chain};
 use super::error::CodeGenError;
 use super::int_ops::{emit_int_op, trap_if, with_overflow};
+use super::real_ops::emit_real_op;
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
-use crate::semantic::builtins::IntOp;
+use crate::semantic::builtins::{IntOp, RealOp};
 use crate::semantic::sem_tree;
 
 use inkwell::module::Linkage;
@@ -163,9 +164,8 @@ fn codegen_real_unary_op<'ctx>(
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     match op {
         ast::UnaryOp::Negate if exp.typ == sem_tree::TypeSpec::Real => {
-            let exp_val = exp.codegen(context)?.into_float_value();
-            let res = context.builder.build_float_neg(exp_val, "negate_fl")?;
-            Ok(res.as_any_value_enum())
+            let exp_val = exp.codegen(context)?;
+            emit_real_op(RealOp::Minus, &[exp_val], context)
         }
         _ => Err(CodeGenError::UnsupportedType),
     }
@@ -379,24 +379,6 @@ pub(super) fn codegen_int_power<'ctx>(
     Ok(result_val.as_any_value_enum())
 }
 
-/// Generate `base ** exponent` for reals, which the manual defines as `real$power` (Appendix II,
-/// section 4), with LLVM's `pow` intrinsic. It lowers to a call to the C library's `pow`.
-///
-/// `real$power` signals `zero_divide`, `complex_result`, `overflow` and `underflow` in cases where
-/// `pow` returns an infinity, a NaN, or a zero or subnormal result. Signals aren't implemented
-/// yet, so the IEEE results stand in for them until they are.
-fn codegen_real_power<'ctx>(
-    context: &CodeGenContext<'ctx>,
-    base: inkwell::values::FloatValue<'ctx>,
-    exponent: inkwell::values::FloatValue<'ctx>,
-) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let pow = intrinsic_function(context, "llvm.pow", &[context.context.f64_type().into()])?;
-    let call = context
-        .builder
-        .build_call(pow, &[base.into(), exponent.into()], "pow")?;
-    Ok(call.as_any_value_enum())
-}
-
 /// The `llvm.trap` intrinsic, which aborts the program.
 pub(super) fn trap_function<'ctx>(
     context: &CodeGenContext<'ctx>,
@@ -451,59 +433,63 @@ fn codegen_real_binary_op<'ctx>(
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let lhs_val = lhs.codegen(context)?.into_float_value();
-    let rhs_val = rhs.codegen(context)?.into_float_value();
-    match op {
-        ast::BinaryOp::Add => {
-            let res = context.builder.build_float_add(lhs_val, rhs_val, "add")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Sub => {
-            let res = context.builder.build_float_sub(lhs_val, rhs_val, "sub")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Mul => {
-            let res = context.builder.build_float_mul(lhs_val, rhs_val, "mul")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Div => {
-            let res = context.builder.build_float_div(lhs_val, rhs_val, "div")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Remainder => {
-            let res = context.builder.build_float_rem(lhs_val, rhs_val, "rem")?;
-            Ok(res.as_any_value_enum())
-        }
-        ast::BinaryOp::Pow => codegen_real_power(context, lhs_val, rhs_val),
+    enum Lowering {
+        Op(RealOp),
+        Remainder,
+        Compare(inkwell::FloatPredicate),
+        NegatedCompare(inkwell::FloatPredicate),
+    }
+    let lowering = match op {
+        ast::BinaryOp::Add => Lowering::Op(RealOp::Add),
+        ast::BinaryOp::Sub => Lowering::Op(RealOp::Sub),
+        ast::BinaryOp::Mul => Lowering::Op(RealOp::Mul),
+        ast::BinaryOp::Div => Lowering::Op(RealOp::Div),
+        ast::BinaryOp::Pow => Lowering::Op(RealOp::Power),
+        // Section 7.4 lists mod among the real operations, but Appendix II, section 4 defines no
+        // real$mod. Until operators become type operations, `//` on reals stays unchecked.
+        ast::BinaryOp::Remainder => Lowering::Remainder,
         ast::BinaryOp::Equals
         | ast::BinaryOp::LessThan
         | ast::BinaryOp::GreaterThan
         | ast::BinaryOp::NotEquals
         | ast::BinaryOp::LessThanOrEqual
         | ast::BinaryOp::GreaterThanOrEqual => {
-            let res = context.builder.build_float_compare(
-                float_predicate_from_binary_op(op)?,
-                lhs_val,
-                rhs_val,
-                op.to_name(),
-            )?;
-            Ok(res.as_any_value_enum())
+            Lowering::Compare(float_predicate_from_binary_op(op)?)
         }
         ast::BinaryOp::NotLessThan
         | ast::BinaryOp::NotGreaterThan
         | ast::BinaryOp::NotLessThanOrEqual
         | ast::BinaryOp::NotGreaterThanOrEqual => {
-            let base = context.builder.build_float_compare(
-                float_predicate_for_negated_binary_op(op)?,
-                lhs_val,
-                rhs_val,
-                op.to_name(),
-            )?;
-            let res = context.builder.build_not(base, "not")?;
-            Ok(res.as_any_value_enum())
+            Lowering::NegatedCompare(float_predicate_for_negated_binary_op(op)?)
         }
         ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
-            Err(CodeGenError::UnsupportedType)
+            return Err(CodeGenError::UnsupportedType);
+        }
+    };
+    let lhs_val = lhs.codegen(context)?;
+    let rhs_val = rhs.codegen(context)?;
+    let compare = |predicate| {
+        context.builder.build_float_compare(
+            predicate,
+            lhs_val.into_float_value(),
+            rhs_val.into_float_value(),
+            op.to_name(),
+        )
+    };
+    match lowering {
+        Lowering::Op(real_op) => emit_real_op(real_op, &[lhs_val, rhs_val], context),
+        Lowering::Remainder => {
+            let res = context.builder.build_float_rem(
+                lhs_val.into_float_value(),
+                rhs_val.into_float_value(),
+                "rem",
+            )?;
+            Ok(res.as_any_value_enum())
+        }
+        Lowering::Compare(predicate) => Ok(compare(predicate)?.as_any_value_enum()),
+        Lowering::NegatedCompare(predicate) => {
+            let res = context.builder.build_not(compare(predicate)?, "not")?;
+            Ok(res.as_any_value_enum())
         }
     }
 }
