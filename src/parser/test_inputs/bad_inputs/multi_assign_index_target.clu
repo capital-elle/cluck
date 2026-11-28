@@ -1,0 +1,3 @@
+start_up = proc()
+  b, xs[1] := 1, 2
+end start_up

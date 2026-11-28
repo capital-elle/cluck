@@ -8,4 +8,4 @@ src: |
       int$add
       return (0)
   end start_up
-err: ParseFailed("a statement that starts with a type must be an invocation")
+err: ParseFailed("expected an invocation or an element update")

@@ -9,4 +9,4 @@ src: |
       break 5
     end
   end start_up
-err: 'UnexpectedToken { got: IntegerLiteral(5), want: End }'
+err: ParseFailed("expected an invocation or an element update")

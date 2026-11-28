@@ -7,4 +7,4 @@ src: |
   start_up = proc()
     xs[1]
   end start_up
-err: ParseFailed("an index expression cannot be used as a statement")
+err: 'UnexpectedToken { got: End, want: Assign }'

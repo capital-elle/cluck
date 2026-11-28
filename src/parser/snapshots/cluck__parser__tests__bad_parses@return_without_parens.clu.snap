@@ -7,4 +7,4 @@ src: |
   p = proc() returns (int)
     return 1
   end p
-err: 'UnexpectedToken { got: IntegerLiteral(1), want: End }'
+err: ParseFailed("expected an invocation or an element update")

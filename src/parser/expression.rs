@@ -26,7 +26,7 @@ fn parse_expression_inner(
     ts: &mut TokenStream,
     min_precedence: Precedence,
 ) -> Result<ast::SpannedExpression, ParseError> {
-    let mut lhs = parse_primary(ts)?;
+    let mut lhs = parse_operand(ts)?;
     while let Some(precedence) = ts
         .peek()
         .and_then(Token::precedence)
@@ -61,103 +61,98 @@ fn parse_expression_inner(
     Ok(lhs)
 }
 
-/// Parse a primary expression: literals, identifiers, parenthesized expressions, and unary operators.
-fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
+/// Parse an operand, including unary operators and parenthesized expressions.
+fn parse_operand(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
     let span = ts.current_span();
 
-    if let Some((primary, suffix_span)) = parse_type_primary(ts)? {
-        let span = [span, suffix_span]
-            .into_iter()
-            .flatten()
-            .reduce(crate::lex::SourceSpan::cover);
-        return Ok(ast::Spanned::new(ast::Expression::Primary(primary), span));
+    if let Some(primary) = try_parse_primary(ts)? {
+        return Ok(ast::Spanned::new(
+            ast::Expression::Primary(primary.node),
+            primary.span,
+        ));
     }
 
     let next = ts
         .advance()
         .ok_or_else(|| ParseError::UnexpectedEOF.at(span))?
         .clone();
-    let expression = match next {
+    match next {
         Token::Minus => {
-            let arg = parse_primary(ts)?;
+            let arg = parse_operand(ts)?;
             let span = [span, arg.span]
                 .into_iter()
                 .flatten()
                 .reduce(crate::lex::SourceSpan::cover);
-            return Ok(ast::Spanned::new(
+            Ok(ast::Spanned::new(
                 ast::Expression::UnaryExp {
                     op: ast::UnaryOp::Negate,
                     exp: Box::new(arg),
                 },
                 span,
-            ));
+            ))
         }
         Token::Not => {
-            let arg = parse_primary(ts)?;
+            let arg = parse_operand(ts)?;
             let span = [span, arg.span]
                 .into_iter()
                 .flatten()
                 .reduce(crate::lex::SourceSpan::cover);
-            return Ok(ast::Spanned::new(
+            Ok(ast::Spanned::new(
                 ast::Expression::UnaryExp {
                     op: ast::UnaryOp::Not,
                     exp: Box::new(arg),
                 },
                 span,
-            ));
+            ))
         }
-        Token::IntegerLiteral(i) => ast::Expression::Primary(ast::Primary::IntLiteral(i)),
-        Token::RealLiteral(r) => ast::Expression::Primary(ast::Primary::RealLiteral(r)),
-        Token::CharLiteral(c) => ast::Expression::Primary(ast::Primary::CharLiteral(c)),
-        Token::StringLiteral(s) => ast::Expression::Primary(ast::Primary::StringLiteral(s)),
-        Token::Nil => ast::Expression::Primary(ast::Primary::Nil),
-        Token::True => ast::Expression::Primary(ast::Primary::BoolLiteral(true)),
-        Token::False => ast::Expression::Primary(ast::Primary::BoolLiteral(false)),
         Token::LParen => {
             let exp = parse_expression(ts)?;
             ts.expect_next(&Token::RParen)?;
-            return Ok(exp);
+            Ok(exp)
         }
-        Token::Identifier(name) => ast::Expression::Primary(ast::Primary::Identifier(name)),
-        got => {
-            return Err(ParseError::UnexpectedSyntax {
-                got,
-                want: SyntaxExpectation::Expression,
-            }
-            .at(span))
+        got => Err(ParseError::UnexpectedSyntax {
+            got,
+            want: SyntaxExpectation::Expression,
         }
-    };
+        .at(span)),
+    }
+}
 
-    let ast::Expression::Primary(primary) = expression else {
-        return Err(ParseError::UnhandledCase);
+/// Parse a primary and all of its suffixes. Leave the stream untouched if no primary starts here.
+pub(super) fn try_parse_primary(
+    ts: &mut TokenStream,
+) -> Result<Option<ast::Spanned<ast::Primary>>, ParseError> {
+    let span = ts.current_span();
+    let primary = if let Some(primary) = try_cluster_call(ts)? {
+        primary
+    } else {
+        let primary = match ts.peek() {
+            Some(Token::IntegerLiteral(i)) => ast::Primary::IntLiteral(*i),
+            Some(Token::RealLiteral(r)) => ast::Primary::RealLiteral(*r),
+            Some(Token::CharLiteral(c)) => ast::Primary::CharLiteral(*c),
+            Some(Token::StringLiteral(s)) => ast::Primary::StringLiteral(s.clone()),
+            Some(Token::Nil) => ast::Primary::Nil,
+            Some(Token::True) => ast::Primary::BoolLiteral(true),
+            Some(Token::False) => ast::Primary::BoolLiteral(false),
+            Some(Token::Identifier(name)) => ast::Primary::Identifier(name.clone()),
+            _ => return Ok(None),
+        };
+        ts.advance();
+        primary
     };
-    let (primary, suffix_span) = parse_suffixes(ts, primary)?;
-    let span = [span, suffix_span]
+    let primary = parse_suffixes(ts, primary)?;
+    let span = [span, ts.previous_span()]
         .into_iter()
         .flatten()
         .reduce(crate::lex::SourceSpan::cover);
-    Ok(ast::Spanned::new(ast::Expression::Primary(primary), span))
-}
-
-/// Parse a primary that starts with `TypeSpec$`, and any suffixes after it. Returns `None`,
-/// consuming nothing, if the tokens don't start that way.
-pub(super) fn parse_type_primary(
-    ts: &mut TokenStream,
-) -> Result<Option<(ast::Primary, Option<crate::lex::SourceSpan>)>, ParseError> {
-    let Some(primary) = try_cluster_call(ts)? else {
-        return Ok(None);
-    };
-    let end = ts.previous_span();
-    let (primary, suffix_span) = parse_suffixes(ts, primary)?;
-    Ok(Some((primary, suffix_span.or(end))))
+    Ok(Some(ast::Spanned::new(primary, span)))
 }
 
 /// Parse call and element selection suffixes on a primary.
-pub(super) fn parse_suffixes(
+fn parse_suffixes(
     ts: &mut TokenStream,
     mut primary: ast::Primary,
-) -> Result<(ast::Primary, Option<crate::lex::SourceSpan>), ParseError> {
-    let mut suffix_span = None;
+) -> Result<ast::Primary, ParseError> {
     loop {
         primary = if ts.eat_if(&Token::LParen) {
             let mut args = vec![];
@@ -184,9 +179,8 @@ pub(super) fn parse_suffixes(
         } else {
             break;
         };
-        suffix_span = ts.previous_span();
     }
-    Ok((primary, suffix_span))
+    Ok(primary)
 }
 
 /// Attempt to parse a form that starts with `TypeSpec$`, rolling back on failure.

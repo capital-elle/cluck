@@ -584,6 +584,9 @@ impl<'lib> Analyzer<'lib> {
                     exp: initializer,
                 })
             }
+            ast::Statement::ElementUpdate { .. } => {
+                Err(SemanticError::Unsupported("element update".to_owned()))
+            }
             ast::Statement::MultiAssign { names, exps } => {
                 // Check arity before resolving targets or evaluating expressions, matching `Return`
                 // and `process_call_arguments`.
