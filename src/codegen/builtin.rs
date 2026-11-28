@@ -6,6 +6,7 @@ use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 use super::error::CodeGenError;
 use super::int_ops::emit_int_op;
 use super::outcome::{call_routine, load_slot, routine_type};
+use super::real_ops::emit_real_op;
 use super::typespec::LLVMTypes;
 use super::{to_call_arg, CodeGen, CodeGenContext};
 use crate::semantic::builtins::{Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn};
@@ -56,7 +57,7 @@ pub fn emit_builtin<'ctx>(
     }
     match op.op().implementation {
         Implementation::Inline(InlineOp::Int(int_op)) => emit_int_op(int_op, args, context),
-        Implementation::Inline(InlineOp::Real(_)) => Err(CodeGenError::Unimplemented),
+        Implementation::Inline(InlineOp::Real(real_op)) => emit_real_op(real_op, args, context),
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }

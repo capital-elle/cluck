@@ -25,6 +25,7 @@ mod expression;
 mod int_ops;
 mod module;
 mod outcome;
+mod real_ops;
 mod routine;
 mod statement;
 mod typespec;
@@ -486,6 +487,9 @@ mod int_ops_tests;
 
 #[cfg(test)]
 mod power_tests;
+
+#[cfg(all(test, unix))]
+mod real_ops_tests;
 
 #[cfg(test)]
 mod tests {
