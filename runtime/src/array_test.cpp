@@ -221,16 +221,30 @@ TEST(ArrayRuntimeTest, PredictReservesRoomForTheAppends)
     }
 }
 
-TEST(ArrayRuntimeTest, PredictWithoutAddhsReservesNothing)
+TEST(ArrayRuntimeTest, PredictWithASizeOfZeroReservesNothing)
 {
-    // A negative size predicts addl's, which don't exist yet.
-    for (int64_t size : {int64_t{0}, int64_t{-10}}) {
-        const auto *array =
-            static_cast<cluck::RuntimeArray *>(cluck::test::array_predict(1, size, 8));
-        EXPECT_EQ(array->size, 0);
-        EXPECT_EQ(array->capacity, 0u);
-        EXPECT_EQ(array->elements, nullptr);
+    const auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_predict(1, 0, 8));
+    EXPECT_EQ(array->size, 0);
+    EXPECT_EQ(array->capacity, 0u);
+    EXPECT_EQ(array->elements, nullptr);
+}
+
+TEST(ArrayRuntimeTest, ANegativePredictionReservesRoomForTheAddls)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_predict(1, -1000, 8));
+    EXPECT_EQ(array->low, 1);
+    EXPECT_EQ(array->size, 0);
+    const void *elements = array->elements;
+    EXPECT_NE(elements, nullptr);
+    for (uint64_t i = 0; i < 1000; ++i) {
+        cluck::test::array_addl(array, i);
     }
+    EXPECT_EQ(array->elements, elements);
+
+    // The magnitude of INT64_MIN isn't an int64_t.
+    const auto *most = static_cast<cluck::RuntimeArray *>(
+        cluck::test::array_predict(1, std::numeric_limits<int64_t>::min(), 1));
+    EXPECT_GT(most->capacity, 0u);
 }
 
 TEST(ArrayRuntimeTest, PredictIsOnlyAHint)
@@ -356,6 +370,82 @@ TEST(ArrayRuntimeTest, AppendingPastTheLargestStorageIsOutOfMemory)
     EXPECT_EQ(array.size, size);
 }
 
+TEST(ArrayRuntimeTest, AddlPastTheSmallestLowBoundSignalsFailure)
+{
+    const int64_t min = std::numeric_limits<int64_t>::min();
+    auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(min, 1, 4, 8));
+    const void *message =
+        failure_of([&](clu_slot *out) { return CLU_RT_array_addl(out, array, 2); });
+    EXPECT_EQ(cluck::test::text_of(message), "low bound overflow");
+    EXPECT_EQ(array->low, min);
+    EXPECT_EQ(array->size, 1);
+    EXPECT_EQ(word_at(array, 0), 4u);
+}
+
+TEST(ArrayRuntimeTest, AddlPastTheLargestSizeSignalsFailure)
+{
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    cluck::RuntimeArray array{0, max, 0, 8, nullptr};
+    const void *message =
+        failure_of([&](clu_slot *out) { return CLU_RT_array_addl(out, &array, 0); });
+    EXPECT_EQ(cluck::test::text_of(message), "size overflow");
+    EXPECT_EQ(array.low, 0);
+    EXPECT_EQ(array.size, max);
+}
+
+// Removing the last element of an array whose Low is INT64_MIN would make
+// High INT64_MIN - 1. Removing the only element of one whose Low is
+// INT64_MAX would make Low INT64_MAX + 1.
+TEST(ArrayRuntimeTest, RemovingPastTheEndsOfTheIntRangeSignalsFailure)
+{
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    const int64_t min = std::numeric_limits<int64_t>::min();
+
+    auto *bottom = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(min, 1, 4, 8));
+    EXPECT_EQ(cluck::test::text_of(
+                  failure_of([&](clu_slot *out) { return CLU_RT_array_remh(out, bottom); })),
+              "high bound overflow");
+    EXPECT_EQ(cluck::test::text_of(failure_of(
+                  [&](clu_slot *out) { return CLU_RT_array_trim(out, bottom, min, 0); })),
+              "high bound overflow");
+    EXPECT_EQ(bottom->low, min);
+    EXPECT_EQ(bottom->size, 1);
+    EXPECT_EQ(word_at(bottom, 0), 4u);
+    EXPECT_EQ(cluck::test::array_reml(bottom).i, 4);
+    EXPECT_EQ(bottom->low, min + 1);
+
+    auto *top = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(max, 1, 4, 8));
+    EXPECT_EQ(cluck::test::text_of(
+                  failure_of([&](clu_slot *out) { return CLU_RT_array_reml(out, top); })),
+              "low bound overflow");
+    EXPECT_EQ(top->low, max);
+    EXPECT_EQ(top->size, 1);
+    EXPECT_EQ(word_at(top, 0), 4u);
+    // High + 1 isn't an int, but trimming at High still works.
+    cluck::test::array_trim(top, max, 1);
+    EXPECT_EQ(top->low, max);
+    EXPECT_EQ(top->size, 1);
+    EXPECT_EQ(cluck::test::array_remh(top).i, 4);
+    EXPECT_EQ(top->size, 0);
+}
+
+TEST(ArrayRuntimeTest, SetLowWithAnIllegalHighBoundSignalsFailure)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(1, 2, 0, 8));
+    const void *message = failure_of([&](clu_slot *out) {
+        return CLU_RT_array_set_low(out, array, std::numeric_limits<int64_t>::max());
+    });
+    EXPECT_EQ(cluck::test::text_of(message), "high bound overflow");
+    EXPECT_EQ(array->low, 1);
+
+    auto *empty = create(1, 1);
+    EXPECT_EQ(failure_of([&](clu_slot *out) {
+                  return CLU_RT_array_set_low(out, empty, std::numeric_limits<int64_t>::min());
+              }),
+              message);
+    EXPECT_EQ(empty->low, 1);
+}
+
 TEST(ArrayRuntimeTest, FetchReadsTheElementAtEachIndex)
 {
     auto *words = create(-2, 8);
@@ -426,6 +516,166 @@ TEST(ArrayRuntimeTest, IndexesReachBothEndsOfTheIntRange)
     EXPECT_EQ(cluck::test::array_bottom(bottom).i, 4);
 }
 
+TEST(ArrayRuntimeTest, AddhAppendsAndGivesNothingBack)
+{
+    auto *array = create(3, 8);
+    clu_slot out[1];
+    out[0].i = 99;
+    EXPECT_EQ(CLU_RT_array_addh(out, array, 7), CLU_RT_NORMAL);
+    EXPECT_EQ(out[0].i, 99);
+    cluck::test::array_addh(array, 8);
+    EXPECT_EQ(array->low, 3);
+    EXPECT_EQ(array->size, 2);
+    EXPECT_EQ(cluck::test::array_fetch(array, 3).i, 7);
+    EXPECT_EQ(cluck::test::array_fetch(array, 4).i, 8);
+}
+
+TEST(ArrayRuntimeTest, AddlPrependsAndKeepsTheOtherIndexes)
+{
+    for (int64_t width : {1, 8}) {
+        auto *array = create(1, width);
+        cluck::test::array_addh(array, 10);
+        cluck::test::array_addh(array, 20);
+        for (uint64_t i = 0; i < 1000; ++i) {
+            cluck::test::array_addl(array, i);
+        }
+        EXPECT_EQ(array->low, -999);
+        EXPECT_EQ(array->size, 1002);
+        // Index k holds -k for the addl's, then 10 and 20 for the addh's.
+        for (int64_t index = -999; index <= 2; ++index) {
+            const uint64_t expected = index <= 0 ? static_cast<uint64_t>(-index)
+                                                  : static_cast<uint64_t>(index * 10);
+            const clu_slot element = cluck::test::array_fetch(array, index);
+            if (width == 1) {
+                ASSERT_EQ(element.b, static_cast<uint8_t>(expected));
+            } else {
+                ASSERT_EQ(static_cast<uint64_t>(element.i), expected);
+            }
+        }
+    }
+}
+
+TEST(ArrayRuntimeTest, RemhAndRemlGiveBackTheEndElements)
+{
+    auto *words = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(-1, 4, 0, 8));
+    for (int64_t index = -1; index <= 2; ++index) {
+        cluck::test::array_store(words, index, static_cast<uint64_t>(index * 10));
+    }
+    EXPECT_EQ(cluck::test::array_remh(words).i, 20);
+    EXPECT_EQ(words->low, -1);
+    EXPECT_EQ(words->size, 3);
+    EXPECT_EQ(cluck::test::array_reml(words).i, -10);
+    EXPECT_EQ(words->low, 0);
+    EXPECT_EQ(words->size, 2);
+    EXPECT_EQ(cluck::test::array_fetch(words, 0).i, 0);
+    EXPECT_EQ(cluck::test::array_fetch(words, 1).i, 10);
+
+    // A one-byte element is written as one byte, like fetch's result.
+    auto *bytes = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(1, 2, 'a', 1));
+    cluck::test::array_store(bytes, 2, 'z');
+    // Only the first byte of the slot may change.
+    clu_slot out[1];
+    const uint8_t marker[8] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    std::memcpy(out, marker, sizeof(marker));
+    EXPECT_EQ(CLU_RT_array_reml(out, bytes), CLU_RT_NORMAL);
+    const uint8_t after_reml[8] = {'a', 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    EXPECT_EQ(std::memcmp(out, after_reml, sizeof(out)), 0);
+    std::memcpy(out, marker, sizeof(marker));
+    EXPECT_EQ(CLU_RT_array_remh(out, bytes), CLU_RT_NORMAL);
+    const uint8_t after_remh[8] = {'z', 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    EXPECT_EQ(std::memcmp(out, after_remh, sizeof(out)), 0);
+    EXPECT_EQ(bytes->low, 2);
+    EXPECT_EQ(bytes->size, 0);
+}
+
+// The storage stays scanned after elements leave it, so a removed string or
+// array must not stay reachable through it.
+TEST(ArrayRuntimeTest, RemovedElementsDontStayInTheStorage)
+{
+    auto *words = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(1, 6, 0, 8));
+    for (int64_t index = 1; index <= 6; ++index) {
+        cluck::test::array_store(words, index, static_cast<uint64_t>(index));
+    }
+    cluck::test::array_remh(words);
+    EXPECT_EQ(word_at(words, 5), 0u);
+    cluck::test::array_reml(words);
+    EXPECT_EQ(word_at(words, 4), 0u);
+    cluck::test::array_trim(words, 3, 1);
+    for (size_t position = 1; position < 6; ++position) {
+        EXPECT_EQ(word_at(words, position), 0u) << "position " << position;
+    }
+    EXPECT_EQ(word_at(words, 0), 3u);
+    cluck::test::array_trim(words, 3, 0);
+    EXPECT_EQ(word_at(words, 0), 0u);
+}
+
+TEST(ArrayRuntimeTest, SetLowRenumbersTheElements)
+{
+    auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(1, 3, 0, 8));
+    cluck::test::array_store(array, 1, 5);
+    cluck::test::array_store(array, 3, 7);
+    cluck::test::array_set_low(array, -10);
+    EXPECT_EQ(array->low, -10);
+    EXPECT_EQ(array->size, 3);
+    EXPECT_EQ(cluck::test::array_fetch(array, -10).i, 5);
+    EXPECT_EQ(cluck::test::array_fetch(array, -8).i, 7);
+
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    cluck::test::array_set_low(array, max - 2);
+    EXPECT_EQ(cluck::test::array_top(array).i, 7);
+    auto *empty = create(1, 1);
+    cluck::test::array_set_low(empty, std::numeric_limits<int64_t>::min() + 1);
+    EXPECT_EQ(empty->low, std::numeric_limits<int64_t>::min() + 1);
+}
+
+TEST(ArrayRuntimeTest, TrimKeepsTheElementsFromLowForSize)
+{
+    auto make = [] {
+        auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(1, 5, 0, 8));
+        for (int64_t index = 1; index <= 5; ++index) {
+            cluck::test::array_store(array, index, static_cast<uint64_t>(index));
+        }
+        return array;
+    };
+
+    auto *middle = make();
+    cluck::test::array_trim(middle, 2, 2);
+    EXPECT_EQ(middle->low, 2);
+    EXPECT_EQ(middle->size, 2);
+    EXPECT_EQ(cluck::test::array_fetch(middle, 2).i, 2);
+    EXPECT_EQ(cluck::test::array_fetch(middle, 3).i, 3);
+
+    // A size past High keeps everything up to High.
+    auto *tail = make();
+    cluck::test::array_trim(tail, 4, std::numeric_limits<int64_t>::max());
+    EXPECT_EQ(tail->low, 4);
+    EXPECT_EQ(tail->size, 2);
+    EXPECT_EQ(cluck::test::array_top(tail).i, 5);
+
+    auto *emptied = make();
+    cluck::test::array_trim(emptied, 1, 0);
+    EXPECT_EQ(emptied->low, 1);
+    EXPECT_EQ(emptied->size, 0);
+
+    // Low may be one past High, which leaves the array empty.
+    auto *past = make();
+    cluck::test::array_trim(past, 6, 3);
+    EXPECT_EQ(past->low, 6);
+    EXPECT_EQ(past->size, 0);
+
+    // An empty array has no storage, and Low is its only legal trim point.
+    auto *empty = create(5, 8);
+    cluck::test::array_trim(empty, 5, 10);
+    EXPECT_EQ(empty->low, 5);
+    EXPECT_EQ(empty->size, 0);
+
+    auto *bytes = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(0, 3, 'a', 1));
+    cluck::test::array_store(bytes, 1, 'b');
+    cluck::test::array_trim(bytes, 1, 1);
+    EXPECT_EQ(bytes->size, 1);
+    EXPECT_EQ(cluck::test::array_bottom(bytes).b, 'b');
+}
+
 #if GTEST_HAS_DEATH_TEST
 TEST(ArrayRuntimeDeathTest, InvalidElementSizesAbort)
 {
@@ -481,6 +731,34 @@ TEST(ArrayRuntimeDeathTest, FillWithANegativeSizeAborts)
     // No array has low bound INT64_MIN and size -1, but the size is reported.
     EXPECT_DEATH(CLU_RT_array_fill(out, std::numeric_limits<int64_t>::min(), -1, 0, 8),
                  "fill: negative_size");
+}
+
+TEST(ArrayRuntimeDeathTest, RemovingFromAnEmptyArrayAborts)
+{
+    clu_slot out[1];
+    auto *empty = create(1, 8);
+    EXPECT_DEATH(CLU_RT_array_remh(out, empty), "remh: bounds");
+    EXPECT_DEATH(CLU_RT_array_reml(out, empty), "reml: bounds");
+}
+
+TEST(ArrayRuntimeDeathTest, TrimOutsideTheBoundsOrWithANegativeSizeAborts)
+{
+    clu_slot out[1];
+    auto *array = cluck::test::array_fill(1, 3, 0, 8);
+    EXPECT_DEATH(CLU_RT_array_trim(out, array, 0, 1), "trim: bounds");
+    EXPECT_DEATH(CLU_RT_array_trim(out, array, 5, 0), "trim: bounds");
+    EXPECT_DEATH(CLU_RT_array_trim(out, array, 1, -1), "trim: negative_size");
+    // Appendix II checks conditions in the order the signals are listed.
+    EXPECT_DEATH(CLU_RT_array_trim(out, array, 5, -1), "trim: bounds");
+    auto *empty = cluck::test::array_create(5, 8);
+    EXPECT_DEATH(CLU_RT_array_trim(out, empty, 6, 0), "trim: bounds");
+
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    const int64_t min = std::numeric_limits<int64_t>::min();
+    auto *bottom = cluck::test::array_fill(min, 1, 0, 8);
+    EXPECT_DEATH(CLU_RT_array_trim(out, bottom, max, 0), "trim: bounds");
+    auto *top = cluck::test::array_fill(max, 1, 0, 8);
+    EXPECT_DEATH(CLU_RT_array_trim(out, top, min, 0), "trim: bounds");
 }
 
 #endif
