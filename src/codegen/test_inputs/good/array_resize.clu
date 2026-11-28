@@ -1,0 +1,19 @@
+grow = proc(a: array[real], r: real) returns (array[real])
+    array[real]$addh(a, r)
+    array[real]$addl(a, r)
+    return (array[real]$[r])
+end grow
+
+shrink_bools = proc(a: array[bool]) returns (bool)
+    first: bool := array[bool]$reml(a)
+    return (array[bool]$remh(a))
+end shrink_bools
+
+top_string = proc(a: array[string]) returns (string)
+    return (array[string]$remh(a))
+end top_string
+
+renumber = proc(a: array[char], low: int, size: int)
+    array[char]$set_low(a, low)
+    array[char]$trim(a, low, size)
+end renumber
