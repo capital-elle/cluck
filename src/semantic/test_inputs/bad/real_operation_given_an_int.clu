@@ -1,0 +1,4 @@
+% CLU has no implicit conversion, so the int needs real$i2r.
+start_up = proc() returns (real)
+    return (real$add(1, 2.0))
+end start_up

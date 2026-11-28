@@ -129,6 +129,16 @@ inline void *real_unparse(double value)
     return normal([&](clu_slot *out) { return CLU_RT_real_unparse(out, value); }).p;
 }
 
+inline int64_t real_exponent(double value)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_real_exponent(out, value); }).i;
+}
+
+inline double real_mantissa(double value)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_real_mantissa(out, value); }).r;
+}
+
 inline void *string_s2ac(const void *string)
 {
     return normal([&](clu_slot *out) { return CLU_RT_string_s2ac(out, string); }).p;

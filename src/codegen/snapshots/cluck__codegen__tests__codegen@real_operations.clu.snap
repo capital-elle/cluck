@@ -1,0 +1,779 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/real_operations.clu
+---
+src: |
+  % Each real operation (Appendix II, section 4) in a proc of its own, so tests can call it.
+  % The comparisons return 1 or 0, since a CLU bool can't be returned to the test directly.
+  real_add = proc(a, b: real) returns (real)
+      return (real$add(a, b))
+  end real_add
+
+  real_sub = proc(a, b: real) returns (real)
+      return (real$sub(a, b))
+  end real_sub
+
+  real_mul = proc(a, b: real) returns (real)
+      return (real$mul(a, b))
+  end real_mul
+
+  real_div = proc(a, b: real) returns (real)
+      return (real$div(a, b))
+  end real_div
+
+  real_power = proc(a, b: real) returns (real)
+      return (real$power(a, b))
+  end real_power
+
+  real_minus = proc(a: real) returns (real)
+      return (real$minus(a))
+  end real_minus
+
+  real_copy = proc(a: real) returns (real)
+      return (real$copy(a))
+  end real_copy
+
+  real_i2r = proc(i: int) returns (real)
+      return (real$i2r(i))
+  end real_i2r
+
+  real_r2i = proc(r: real) returns (int)
+      return (real$r2i(r))
+  end real_r2i
+
+  real_trunc = proc(r: real) returns (int)
+      return (real$trunc(r))
+  end real_trunc
+
+  real_lt = proc(a, b: real) returns (int)
+      if real$lt(a, b) then return (1) end
+      return (0)
+  end real_lt
+
+  real_le = proc(a, b: real) returns (int)
+      if real$le(a, b) then return (1) end
+      return (0)
+  end real_le
+
+  real_ge = proc(a, b: real) returns (int)
+      if real$ge(a, b) then return (1) end
+      return (0)
+  end real_ge
+
+  real_gt = proc(a, b: real) returns (int)
+      if real$gt(a, b) then return (1) end
+      return (0)
+  end real_gt
+
+  real_equal = proc(a, b: real) returns (int)
+      if real$equal(a, b) then return (1) end
+      return (0)
+  end real_equal
+
+  real_similar = proc(a, b: real) returns (int)
+      if real$similar(a, b) then return (1) end
+      return (0)
+  end real_similar
+
+  % The result is discarded, but an overflow must still abort.
+  mul_discarded = proc(a, b: real) returns (real)
+      real$mul(a, b)
+      return (0.0)
+  end mul_discarded
+
+  % The division runs only when b isn't zero, so b = 0.0 mustn't abort.
+  quotient_or_zero = proc(a, b: real) returns (real)
+      if real$equal(b, 0.0) cor real$lt(real$div(a, b), 0.0) then return (0.0) end
+      return (real$div(a, b))
+  end quotient_or_zero
+
+  % Conversions both ways, in a loop: the mean of 1 to n, rounded.
+  mean_up_to = proc(n: int) returns (int)
+      total: real := 0.0
+      i: int := 1
+      while int$le(i, n) do
+          total := real$add(total, real$i2r(i))
+          i := int$add(i, 1)
+      end
+      return (real$r2i(real$div(total, real$i2r(n))))
+  end mean_up_to
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_real_add(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %add = fadd double %a3, %b4
+    %add.nonzero = fcmp one double %add, 0.000000e+00
+    %add.magnitude = call double @llvm.fabs.f64(double %add)
+    %add.is_infinite = fcmp oeq double %add.magnitude, 0x7FF0000000000000
+    br i1 %add.is_infinite, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %entry
+    %add.is_tiny = fcmp olt double %add.magnitude, 0x10000000000000
+    %add.underflowed = and i1 %add.is_tiny, %add.nonzero
+    br i1 %add.underflowed, label %add.underflow, label %add.underflow.ok
+
+  add.underflow:                                    ; preds = %add.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  add.underflow.ok:                                 ; preds = %add.overflow.ok
+    store double %add, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_sub(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %sub = fsub double %a3, %b4
+    %sub.nonzero = fcmp one double %sub, 0.000000e+00
+    %sub.magnitude = call double @llvm.fabs.f64(double %sub)
+    %sub.is_infinite = fcmp oeq double %sub.magnitude, 0x7FF0000000000000
+    br i1 %sub.is_infinite, label %sub.overflow, label %sub.overflow.ok
+
+  sub.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  sub.overflow.ok:                                  ; preds = %entry
+    %sub.is_tiny = fcmp olt double %sub.magnitude, 0x10000000000000
+    %sub.underflowed = and i1 %sub.is_tiny, %sub.nonzero
+    br i1 %sub.underflowed, label %sub.underflow, label %sub.underflow.ok
+
+  sub.underflow:                                    ; preds = %sub.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  sub.underflow.ok:                                 ; preds = %sub.overflow.ok
+    store double %sub, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_mul(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %mul.lhs_nonzero = fcmp one double %a3, 0.000000e+00
+    %mul.rhs_nonzero = fcmp one double %b4, 0.000000e+00
+    %mul.nonzero = and i1 %mul.lhs_nonzero, %mul.rhs_nonzero
+    %mul = fmul double %a3, %b4
+    %mul.magnitude = call double @llvm.fabs.f64(double %mul)
+    %mul.is_infinite = fcmp oeq double %mul.magnitude, 0x7FF0000000000000
+    br i1 %mul.is_infinite, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %entry
+    %mul.is_tiny = fcmp olt double %mul.magnitude, 0x10000000000000
+    %mul.underflowed = and i1 %mul.is_tiny, %mul.nonzero
+    br i1 %mul.underflowed, label %mul.underflow, label %mul.underflow.ok
+
+  mul.underflow:                                    ; preds = %mul.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  mul.underflow.ok:                                 ; preds = %mul.overflow.ok
+    store double %mul, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_div(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %div.by_zero = fcmp oeq double %b4, 0.000000e+00
+    br i1 %div.by_zero, label %div.zero_divide, label %div.zero_divide.ok
+
+  div.zero_divide:                                  ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  div.zero_divide.ok:                               ; preds = %entry
+    %div.nonzero = fcmp one double %a3, 0.000000e+00
+    %div = fdiv double %a3, %b4
+    %div.magnitude = call double @llvm.fabs.f64(double %div)
+    %div.is_infinite = fcmp oeq double %div.magnitude, 0x7FF0000000000000
+    br i1 %div.is_infinite, label %div.overflow, label %div.overflow.ok
+
+  div.overflow:                                     ; preds = %div.zero_divide.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.overflow.ok:                                  ; preds = %div.zero_divide.ok
+    %div.is_tiny = fcmp olt double %div.magnitude, 0x10000000000000
+    %div.underflowed = and i1 %div.is_tiny, %div.nonzero
+    br i1 %div.underflowed, label %div.underflow, label %div.underflow.ok
+
+  div.underflow:                                    ; preds = %div.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.underflow.ok:                                 ; preds = %div.overflow.ok
+    store double %div, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_power(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %pow.base_zero = fcmp oeq double %a3, 0.000000e+00
+    %pow.exponent_negative = fcmp olt double %b4, 0.000000e+00
+    %pow.divides_by_zero = and i1 %pow.base_zero, %pow.exponent_negative
+    br i1 %pow.divides_by_zero, label %pow.zero_divide, label %pow.zero_divide.ok
+
+  pow.zero_divide:                                  ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  pow.zero_divide.ok:                               ; preds = %entry
+    %pow.base_negative = fcmp olt double %a3, 0.000000e+00
+    %pow.exponent_integral = call double @llvm.trunc.f64(double %b4)
+    %pow.exponent_fractional = fcmp one double %b4, %pow.exponent_integral
+    %pow.complex = and i1 %pow.base_negative, %pow.exponent_fractional
+    br i1 %pow.complex, label %pow.complex_result, label %pow.complex_result.ok
+
+  pow.complex_result:                               ; preds = %pow.zero_divide.ok
+    call void @llvm.trap()
+    unreachable
+
+  pow.complex_result.ok:                            ; preds = %pow.zero_divide.ok
+    %pow.nonzero = fcmp one double %a3, 0.000000e+00
+    %pow = call double @llvm.pow.f64(double %a3, double %b4)
+    %pow.magnitude = call double @llvm.fabs.f64(double %pow)
+    %pow.is_infinite = fcmp oeq double %pow.magnitude, 0x7FF0000000000000
+    br i1 %pow.is_infinite, label %pow.overflow, label %pow.overflow.ok
+
+  pow.overflow:                                     ; preds = %pow.complex_result.ok
+    call void @llvm.trap()
+    unreachable
+
+  pow.overflow.ok:                                  ; preds = %pow.complex_result.ok
+    %pow.is_tiny = fcmp olt double %pow.magnitude, 0x10000000000000
+    %pow.underflowed = and i1 %pow.is_tiny, %pow.nonzero
+    br i1 %pow.underflowed, label %pow.underflow, label %pow.underflow.ok
+
+  pow.underflow:                                    ; preds = %pow.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  pow.underflow.ok:                                 ; preds = %pow.overflow.ok
+    store double %pow, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_minus(ptr %out, double %a) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %a2 = load double, ptr %a1, align 8
+    %minus = fneg double %a2
+    store double %minus, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_copy(ptr %out, double %a) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %a2 = load double, ptr %a1, align 8
+    store double %a2, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_i2r(ptr %out, i64 %i) {
+  entry:
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    %i2r = sitofp i64 %i2 to double
+    store double %i2r, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_r2i(ptr %out, double %r) {
+  entry:
+    %r1 = alloca double, align 8
+    store double %r, ptr %r1, align 8
+    %r2 = load double, ptr %r1, align 8
+    %r2i.truncated = call double @llvm.trunc.f64(double %r2)
+    %r2i.fraction = fsub double %r2, %r2i.truncated
+    %r2i.distance = call double @llvm.fabs.f64(double %r2i.fraction)
+    %r2i.rounds_away = fcmp ogt double %r2i.distance, 5.000000e-01
+    %r2i.step = call double @llvm.copysign.f64(double 1.000000e+00, double %r2)
+    %r2i.away = fadd double %r2i.truncated, %r2i.step
+    %r2i.rounded = select i1 %r2i.rounds_away, double %r2i.away, double %r2i.truncated
+    %r2i.above_least = fcmp oge double %r2i.rounded, 0xC3E0000000000000
+    %r2i.below_limit = fcmp olt double %r2i.rounded, 0x43E0000000000000
+    %r2i.in_range = and i1 %r2i.above_least, %r2i.below_limit
+    %r2i.out_of_range = xor i1 %r2i.in_range, true
+    br i1 %r2i.out_of_range, label %r2i.overflow, label %r2i.overflow.ok
+
+  r2i.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  r2i.overflow.ok:                                  ; preds = %entry
+    %r2i = fptosi double %r2i.rounded to i64
+    store i64 %r2i, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_trunc(ptr %out, double %r) {
+  entry:
+    %r1 = alloca double, align 8
+    store double %r, ptr %r1, align 8
+    %r2 = load double, ptr %r1, align 8
+    %trunc.integral = call double @llvm.trunc.f64(double %r2)
+    %trunc.above_least = fcmp oge double %trunc.integral, 0xC3E0000000000000
+    %trunc.below_limit = fcmp olt double %trunc.integral, 0x43E0000000000000
+    %trunc.in_range = and i1 %trunc.above_least, %trunc.below_limit
+    %trunc.out_of_range = xor i1 %trunc.in_range, true
+    br i1 %trunc.out_of_range, label %trunc.overflow, label %trunc.overflow.ok
+
+  trunc.overflow:                                   ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  trunc.overflow.ok:                                ; preds = %entry
+    %trunc = fptosi double %trunc.integral to i64
+    store i64 %trunc, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_lt(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %lt = fcmp olt double %a3, %b4
+    %ifcond = icmp ne i1 %lt, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    store i64 1, ptr %out, align 8
+    ret i32 0
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    store i64 0, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_le(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %le = fcmp ole double %a3, %b4
+    %ifcond = icmp ne i1 %le, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    store i64 1, ptr %out, align 8
+    ret i32 0
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    store i64 0, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_ge(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %ge = fcmp oge double %a3, %b4
+    %ifcond = icmp ne i1 %ge, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    store i64 1, ptr %out, align 8
+    ret i32 0
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    store i64 0, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_gt(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %gt = fcmp ogt double %a3, %b4
+    %ifcond = icmp ne i1 %gt, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    store i64 1, ptr %out, align 8
+    ret i32 0
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    store i64 0, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_equal(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %equal = fcmp oeq double %a3, %b4
+    %ifcond = icmp ne i1 %equal, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    store i64 1, ptr %out, align 8
+    ret i32 0
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    store i64 0, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_real_similar(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %equal = fcmp oeq double %a3, %b4
+    %ifcond = icmp ne i1 %equal, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    store i64 1, ptr %out, align 8
+    ret i32 0
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    store i64 0, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_mul_discarded(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %a3 = load double, ptr %a1, align 8
+    %b4 = load double, ptr %b2, align 8
+    %mul.lhs_nonzero = fcmp one double %a3, 0.000000e+00
+    %mul.rhs_nonzero = fcmp one double %b4, 0.000000e+00
+    %mul.nonzero = and i1 %mul.lhs_nonzero, %mul.rhs_nonzero
+    %mul = fmul double %a3, %b4
+    %mul.magnitude = call double @llvm.fabs.f64(double %mul)
+    %mul.is_infinite = fcmp oeq double %mul.magnitude, 0x7FF0000000000000
+    br i1 %mul.is_infinite, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  mul.overflow.ok:                                  ; preds = %entry
+    %mul.is_tiny = fcmp olt double %mul.magnitude, 0x10000000000000
+    %mul.underflowed = and i1 %mul.is_tiny, %mul.nonzero
+    br i1 %mul.underflowed, label %mul.underflow, label %mul.underflow.ok
+
+  mul.underflow:                                    ; preds = %mul.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  mul.underflow.ok:                                 ; preds = %mul.overflow.ok
+    store double 0.000000e+00, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_quotient_or_zero(ptr %out, double %a, double %b) {
+  entry:
+    %a1 = alloca double, align 8
+    store double %a, ptr %a1, align 8
+    %b2 = alloca double, align 8
+    store double %b, ptr %b2, align 8
+    %b3 = load double, ptr %b2, align 8
+    %equal = fcmp oeq double %b3, 0.000000e+00
+    br i1 %equal, label %true, label %false
+
+  true:                                             ; preds = %entry
+    br label %merge
+
+  false:                                            ; preds = %entry
+    %a4 = load double, ptr %a1, align 8
+    %b5 = load double, ptr %b2, align 8
+    %div.by_zero = fcmp oeq double %b5, 0.000000e+00
+    br i1 %div.by_zero, label %div.zero_divide, label %div.zero_divide.ok
+
+  merge:                                            ; preds = %div.underflow.ok, %true
+    %or_res = phi i1 [ true, %true ], [ %lt, %div.underflow.ok ]
+    %ifcond = icmp ne i1 %or_res, false
+    br i1 %ifcond, label %then, label %else
+
+  div.zero_divide:                                  ; preds = %false
+    call void @llvm.trap()
+    unreachable
+
+  div.zero_divide.ok:                               ; preds = %false
+    %div.nonzero = fcmp one double %a4, 0.000000e+00
+    %div = fdiv double %a4, %b5
+    %div.magnitude = call double @llvm.fabs.f64(double %div)
+    %div.is_infinite = fcmp oeq double %div.magnitude, 0x7FF0000000000000
+    br i1 %div.is_infinite, label %div.overflow, label %div.overflow.ok
+
+  div.overflow:                                     ; preds = %div.zero_divide.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.overflow.ok:                                  ; preds = %div.zero_divide.ok
+    %div.is_tiny = fcmp olt double %div.magnitude, 0x10000000000000
+    %div.underflowed = and i1 %div.is_tiny, %div.nonzero
+    br i1 %div.underflowed, label %div.underflow, label %div.underflow.ok
+
+  div.underflow:                                    ; preds = %div.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.underflow.ok:                                 ; preds = %div.overflow.ok
+    %lt = fcmp olt double %div, 0.000000e+00
+    br label %merge
+
+  then:                                             ; preds = %merge
+    store double 0.000000e+00, ptr %out, align 8
+    ret i32 0
+
+  else:                                             ; preds = %merge
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %a6 = load double, ptr %a1, align 8
+    %b7 = load double, ptr %b2, align 8
+    %div.by_zero8 = fcmp oeq double %b7, 0.000000e+00
+    br i1 %div.by_zero8, label %div.zero_divide9, label %div.zero_divide.ok10
+
+  div.zero_divide9:                                 ; preds = %ifcont
+    call void @llvm.trap()
+    unreachable
+
+  div.zero_divide.ok10:                             ; preds = %ifcont
+    %div.nonzero11 = fcmp one double %a6, 0.000000e+00
+    %div12 = fdiv double %a6, %b7
+    %div.magnitude13 = call double @llvm.fabs.f64(double %div12)
+    %div.is_infinite14 = fcmp oeq double %div.magnitude13, 0x7FF0000000000000
+    br i1 %div.is_infinite14, label %div.overflow15, label %div.overflow.ok16
+
+  div.overflow15:                                   ; preds = %div.zero_divide.ok10
+    call void @llvm.trap()
+    unreachable
+
+  div.overflow.ok16:                                ; preds = %div.zero_divide.ok10
+    %div.is_tiny17 = fcmp olt double %div.magnitude13, 0x10000000000000
+    %div.underflowed18 = and i1 %div.is_tiny17, %div.nonzero11
+    br i1 %div.underflowed18, label %div.underflow19, label %div.underflow.ok20
+
+  div.underflow19:                                  ; preds = %div.overflow.ok16
+    call void @llvm.trap()
+    unreachable
+
+  div.underflow.ok20:                               ; preds = %div.overflow.ok16
+    store double %div12, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_mean_up_to(ptr %out, i64 %n) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %total = alloca double, align 8
+    store double 0.000000e+00, ptr %total, align 8
+    %i = alloca i64, align 8
+    store i64 1, ptr %i, align 8
+    br label %whilecond
+
+  whilecond:                                        ; preds = %add.overflow.ok10, %entry
+    %i2 = load i64, ptr %i, align 8
+    %n3 = load i64, ptr %n1, align 8
+    %le = icmp sle i64 %i2, %n3
+    %whilecond4 = icmp ne i1 %le, false
+    br i1 %whilecond4, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    %total5 = load double, ptr %total, align 8
+    %i6 = load i64, ptr %i, align 8
+    %i2r = sitofp i64 %i6 to double
+    %add = fadd double %total5, %i2r
+    %add.nonzero = fcmp one double %add, 0.000000e+00
+    %add.magnitude = call double @llvm.fabs.f64(double %add)
+    %add.is_infinite = fcmp oeq double %add.magnitude, 0x7FF0000000000000
+    br i1 %add.is_infinite, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %whilebody
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %whilebody
+    %add.is_tiny = fcmp olt double %add.magnitude, 0x10000000000000
+    %add.underflowed = and i1 %add.is_tiny, %add.nonzero
+    br i1 %add.underflowed, label %add.underflow, label %add.underflow.ok
+
+  add.underflow:                                    ; preds = %add.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  add.underflow.ok:                                 ; preds = %add.overflow.ok
+    store double %add, ptr %total, align 8
+    %i7 = load i64, ptr %i, align 8
+    %add8 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i7, i64 1)
+    %add.result = extractvalue { i64, i1 } %add8, 0
+    %add.overflowed = extractvalue { i64, i1 } %add8, 1
+    br i1 %add.overflowed, label %add.overflow9, label %add.overflow.ok10
+
+  add.overflow9:                                    ; preds = %add.underflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok10:                                ; preds = %add.underflow.ok
+    store i64 %add.result, ptr %i, align 8
+    br label %whilecond
+
+  whileexit:                                        ; preds = %whilecond
+    %total11 = load double, ptr %total, align 8
+    %n12 = load i64, ptr %n1, align 8
+    %i2r13 = sitofp i64 %n12 to double
+    %div.by_zero = fcmp oeq double %i2r13, 0.000000e+00
+    br i1 %div.by_zero, label %div.zero_divide, label %div.zero_divide.ok
+
+  div.zero_divide:                                  ; preds = %whileexit
+    call void @llvm.trap()
+    unreachable
+
+  div.zero_divide.ok:                               ; preds = %whileexit
+    %div.nonzero = fcmp one double %total11, 0.000000e+00
+    %div = fdiv double %total11, %i2r13
+    %div.magnitude = call double @llvm.fabs.f64(double %div)
+    %div.is_infinite = fcmp oeq double %div.magnitude, 0x7FF0000000000000
+    br i1 %div.is_infinite, label %div.overflow, label %div.overflow.ok
+
+  div.overflow:                                     ; preds = %div.zero_divide.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.overflow.ok:                                  ; preds = %div.zero_divide.ok
+    %div.is_tiny = fcmp olt double %div.magnitude, 0x10000000000000
+    %div.underflowed = and i1 %div.is_tiny, %div.nonzero
+    br i1 %div.underflowed, label %div.underflow, label %div.underflow.ok
+
+  div.underflow:                                    ; preds = %div.overflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  div.underflow.ok:                                 ; preds = %div.overflow.ok
+    %r2i.truncated = call double @llvm.trunc.f64(double %div)
+    %r2i.fraction = fsub double %div, %r2i.truncated
+    %r2i.distance = call double @llvm.fabs.f64(double %r2i.fraction)
+    %r2i.rounds_away = fcmp ogt double %r2i.distance, 5.000000e-01
+    %r2i.step = call double @llvm.copysign.f64(double 1.000000e+00, double %div)
+    %r2i.away = fadd double %r2i.truncated, %r2i.step
+    %r2i.rounded = select i1 %r2i.rounds_away, double %r2i.away, double %r2i.truncated
+    %r2i.above_least = fcmp oge double %r2i.rounded, 0xC3E0000000000000
+    %r2i.below_limit = fcmp olt double %r2i.rounded, 0x43E0000000000000
+    %r2i.in_range = and i1 %r2i.above_least, %r2i.below_limit
+    %r2i.out_of_range = xor i1 %r2i.in_range, true
+    br i1 %r2i.out_of_range, label %r2i.overflow, label %r2i.overflow.ok
+
+  r2i.overflow:                                     ; preds = %div.underflow.ok
+    call void @llvm.trap()
+    unreachable
+
+  r2i.overflow.ok:                                  ; preds = %div.underflow.ok
+    %r2i = fptosi double %r2i.rounded to i64
+    store i64 %r2i, ptr %out, align 8
+    ret i32 0
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.fabs.f64(double) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.pow.f64(double, double) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.trunc.f64(double) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.copysign.f64(double, double) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

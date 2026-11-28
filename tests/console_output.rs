@@ -709,3 +709,34 @@ fn an_array_bound_overflow_is_a_failure_after_the_programs_output() {
     assert_eq!(output.stderr, b"failure: high bound overflow\n");
     assert_eq!(output.status.code(), Some(1));
 }
+
+#[test]
+fn real_operations_convert_and_split_reals() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             stream$putl(out, int$unparse(real$exponent(1.0e23)))
+             stream$putl(out, real$unparse(real$mantissa(real$minus(250.0))))
+             stream$putl(out, int$unparse(real$r2i(real$power(2.0, 0.5))))
+             stream$putl(out, int$unparse(real$trunc(real$div(-7.0, 2.0))))
+             stream$putl(out, real$unparse(real$i2r(-3)))
+             return (0)
+         end start_up\n",
+    );
+    // The real nearest 1e23 is a little below it, so its exponent is 22.
+    assert_eq!(stdout, "22\n-2.5\n1\n-3\n-3.\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn the_exponent_of_zero_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             e: int := real$exponent(0.0)
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("exponent: undefined"), "{stderr}");
+    assert!(!output.status.success());
+}

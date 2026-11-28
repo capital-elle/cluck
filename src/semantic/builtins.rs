@@ -120,6 +120,11 @@
 //! uint32_t CLU_RT_real_parse(clu_slot *out, const void *string);
 //! uint32_t CLU_RT_real_unparse(clu_slot *out, double value);
 //!
+//! /* real$exponent gives the power of ten of value's first significant digit. real$mantissa
+//!    gives value divided by that power of ten, rounded once, or 0.0 for zero. */
+//! uint32_t CLU_RT_real_exponent(clu_slot *out, double value);
+//! uint32_t CLU_RT_real_mantissa(clu_slot *out, double value);
+//!
 //! /* string$s2ac gives a new array[char]; string$ac2s takes one. */
 //! uint32_t CLU_RT_string_s2ac(clu_slot *out, const void *string);
 //! uint32_t CLU_RT_string_ac2s(clu_slot *out, const void *array);
@@ -255,6 +260,7 @@ pub enum Implementation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InlineOp {
     Int(IntOp),
+    Real(RealOp),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -266,6 +272,25 @@ pub enum IntOp {
     Div,
     Mod,
     Power,
+    Lt,
+    Le,
+    Ge,
+    Gt,
+    Equal,
+    Copy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RealOp {
+    Add,
+    Sub,
+    Mul,
+    Minus,
+    Div,
+    Power,
+    I2r,
+    R2i,
+    Trunc,
     Lt,
     Le,
     Ge,
@@ -562,6 +587,75 @@ static INT_OPS: &[Operation] = &[
     int_op("copy", INT, INT, &[], IntOp::Copy),
 ];
 
+const fn real_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    op: RealOp,
+) -> Operation {
+    Operation {
+        owner: BuiltinType::Real,
+        name,
+        args,
+        returns,
+        signals,
+        implementation: Implementation::Inline(InlineOp::Real(op)),
+    }
+}
+
+const REAL: &[OpType] = &[OpType::Real];
+const REALS: &[OpType] = &[OpType::Real, OpType::Real];
+const RANGE: &[&str] = &["overflow", "underflow"];
+
+static REAL_OPS: &[Operation] = &[
+    real_op("add", REALS, REAL, RANGE, RealOp::Add),
+    real_op("sub", REALS, REAL, RANGE, RealOp::Sub),
+    real_op("mul", REALS, REAL, RANGE, RealOp::Mul),
+    real_op("minus", REAL, REAL, &[], RealOp::Minus),
+    real_op(
+        "div",
+        REALS,
+        REAL,
+        &["zero_divide", "overflow", "underflow"],
+        RealOp::Div,
+    ),
+    real_op(
+        "power",
+        REALS,
+        REAL,
+        &["zero_divide", "complex_result", "overflow", "underflow"],
+        RealOp::Power,
+    ),
+    real_op("i2r", INT, REAL, &["overflow"], RealOp::I2r),
+    real_op("r2i", REAL, INT, &["overflow"], RealOp::R2i),
+    real_op("trunc", REAL, INT, &["overflow"], RealOp::Trunc),
+    runtime_op(
+        BuiltinType::Real,
+        "exponent",
+        REAL,
+        INT,
+        &["undefined"],
+        "CLU_RT_real_exponent",
+    ),
+    runtime_op(
+        BuiltinType::Real,
+        "mantissa",
+        REAL,
+        REAL,
+        &[],
+        "CLU_RT_real_mantissa",
+    ),
+    real_op("lt", REALS, BOOL, &[], RealOp::Lt),
+    real_op("le", REALS, BOOL, &[], RealOp::Le),
+    real_op("ge", REALS, BOOL, &[], RealOp::Ge),
+    real_op("gt", REALS, BOOL, &[], RealOp::Gt),
+    real_op("equal", REALS, BOOL, &[], RealOp::Equal),
+    // Reals are immutable, so two reals are the same object exactly when they're equal.
+    real_op("similar", REALS, BOOL, &[], RealOp::Equal),
+    real_op("copy", REAL, REAL, &[], RealOp::Copy),
+];
+
 /// The operations that a CLU program can name as `T$op`.
 fn table() -> impl Iterator<Item = &'static Operation> {
     std::iter::once(&ARRAY_CREATE)
@@ -569,6 +663,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(ARRAY_ACCESS_OPS)
         .chain(ARRAY_RESIZE_OPS)
         .chain(INT_OPS)
+        .chain(REAL_OPS)
         .chain(CONVERSION_OPS)
         .chain(STREAM_OPS)
 }

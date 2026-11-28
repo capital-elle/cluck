@@ -11,7 +11,7 @@ foreach(symbol
     CLU_RT_array_top CLU_RT_array_addh CLU_RT_array_addl CLU_RT_array_remh CLU_RT_array_reml
     CLU_RT_array_set_low CLU_RT_array_trim
     CLU_RT_int_parse CLU_RT_int_unparse
-    CLU_RT_real_parse CLU_RT_real_unparse
+    CLU_RT_real_parse CLU_RT_real_unparse CLU_RT_real_exponent CLU_RT_real_mantissa
     CLU_RT_stream_primary_output CLU_RT_stream_puts CLU_RT_stream_putl
     CLU_RT_string_s2ac CLU_RT_string_ac2s)
   # Mach-O prefixes C symbols with one underscore; ELF does not.

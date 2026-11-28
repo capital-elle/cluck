@@ -124,7 +124,45 @@ TEST(RealRuntimeTest, ParseUndoesUnparse)
     }
 }
 
+TEST(RealRuntimeTest, ExponentIsThePowerOfTenOfTheFirstDigit)
+{
+    using cluck::test::real_exponent;
+    EXPECT_EQ(real_exponent(1.0), 0);
+    EXPECT_EQ(real_exponent(9.5), 0);
+    EXPECT_EQ(real_exponent(10.0), 1);
+    EXPECT_EQ(real_exponent(0.5), -1);
+    EXPECT_EQ(real_exponent(-250.0), 2);
+    EXPECT_EQ(real_exponent(std::numeric_limits<double>::max()), 308);
+    EXPECT_EQ(real_exponent(std::numeric_limits<double>::min()), -308);
+    // The doubles nearest 1e23 and 1e-6 are just below those powers of ten,
+    // although log10 rounds to them.
+    EXPECT_EQ(real_exponent(1e23), 22);
+    EXPECT_EQ(real_exponent(1e-6), -7);
+}
+
+TEST(RealRuntimeTest, MantissaIsTheExactQuotientRounded)
+{
+    using cluck::test::real_mantissa;
+    EXPECT_EQ(bits_of(real_mantissa(0.0)), bits_of(0.0));
+    EXPECT_EQ(bits_of(real_mantissa(-0.0)), bits_of(0.0));
+    EXPECT_EQ(real_mantissa(250.0), 2.5);
+    EXPECT_EQ(real_mantissa(-0.05), -5.0);
+    // Dividing by the nearest double to the power of ten would round twice,
+    // and 1e-308 isn't even a normal double.
+    EXPECT_EQ(real_mantissa(7.26249580091599e-28), 7.26249580091599);
+    EXPECT_EQ(real_mantissa(std::numeric_limits<double>::min()), 2.2250738585072014);
+    // The exact quotient, 9.99999999999999954..., is nearer to 10 than to
+    // any smaller double.
+    EXPECT_EQ(real_mantissa(1e-6), 10.0);
+}
+
 #if GTEST_HAS_DEATH_TEST
+TEST(RealRuntimeDeathTest, ExponentOfZeroIsUndefined)
+{
+    EXPECT_DEATH(cluck::test::real_exponent(0.0), "exponent: undefined");
+    EXPECT_DEATH(cluck::test::real_exponent(-0.0), "exponent: undefined");
+}
+
 TEST(RealRuntimeDeathTest, ParseOfAnythingButALiteralIsBadFormat)
 {
     for (const std::string &text :

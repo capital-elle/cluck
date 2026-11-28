@@ -1,0 +1,94 @@
+% Each real operation (Appendix II, section 4) in a proc of its own, so tests can call it.
+% The comparisons return 1 or 0, since a CLU bool can't be returned to the test directly.
+real_add = proc(a, b: real) returns (real)
+    return (real$add(a, b))
+end real_add
+
+real_sub = proc(a, b: real) returns (real)
+    return (real$sub(a, b))
+end real_sub
+
+real_mul = proc(a, b: real) returns (real)
+    return (real$mul(a, b))
+end real_mul
+
+real_div = proc(a, b: real) returns (real)
+    return (real$div(a, b))
+end real_div
+
+real_power = proc(a, b: real) returns (real)
+    return (real$power(a, b))
+end real_power
+
+real_minus = proc(a: real) returns (real)
+    return (real$minus(a))
+end real_minus
+
+real_copy = proc(a: real) returns (real)
+    return (real$copy(a))
+end real_copy
+
+real_i2r = proc(i: int) returns (real)
+    return (real$i2r(i))
+end real_i2r
+
+real_r2i = proc(r: real) returns (int)
+    return (real$r2i(r))
+end real_r2i
+
+real_trunc = proc(r: real) returns (int)
+    return (real$trunc(r))
+end real_trunc
+
+real_lt = proc(a, b: real) returns (int)
+    if real$lt(a, b) then return (1) end
+    return (0)
+end real_lt
+
+real_le = proc(a, b: real) returns (int)
+    if real$le(a, b) then return (1) end
+    return (0)
+end real_le
+
+real_ge = proc(a, b: real) returns (int)
+    if real$ge(a, b) then return (1) end
+    return (0)
+end real_ge
+
+real_gt = proc(a, b: real) returns (int)
+    if real$gt(a, b) then return (1) end
+    return (0)
+end real_gt
+
+real_equal = proc(a, b: real) returns (int)
+    if real$equal(a, b) then return (1) end
+    return (0)
+end real_equal
+
+real_similar = proc(a, b: real) returns (int)
+    if real$similar(a, b) then return (1) end
+    return (0)
+end real_similar
+
+% The result is discarded, but an overflow must still abort.
+mul_discarded = proc(a, b: real) returns (real)
+    real$mul(a, b)
+    return (0.0)
+end mul_discarded
+
+% The division runs only when b isn't zero, so b = 0.0 mustn't abort.
+quotient_or_zero = proc(a, b: real) returns (real)
+    if real$equal(b, 0.0) cor real$lt(real$div(a, b), 0.0) then return (0.0) end
+    return (real$div(a, b))
+end quotient_or_zero
+
+% Conversions both ways, in a loop: the mean of 1 to n, rounded.
+mean_up_to = proc(n: int) returns (int)
+    total: real := 0.0
+    i: int := 1
+    while int$le(i, n) do
+        total := real$add(total, real$i2r(i))
+        i := int$add(i, 1)
+    end
+    return (real$r2i(real$div(total, real$i2r(n))))
+end mean_up_to

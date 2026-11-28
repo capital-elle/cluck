@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/real_operation_not_in_manual.clu
+---
+src: |
+  % Later CLU implementations have real$abs, max and min, but the reference manual doesn't.
+  start_up = proc() returns (real)
+      return (real$abs(-1.0))
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Real",
+      name: "abs",
+  }

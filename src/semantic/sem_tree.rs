@@ -210,10 +210,6 @@ pub enum Expression {
         left: Box<TypedExpression>,
         right: Box<TypedExpression>,
     },
-    Cast {
-        typ: TypeSpec,
-        exp: Box<TypedExpression>,
-    },
 }
 
 /// Primaries, as defined in the spec, are the building-block expressions that have value on their
