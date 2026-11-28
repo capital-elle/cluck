@@ -515,6 +515,33 @@ fn stored_elements_of_each_type_are_fetched_back() {
 }
 
 #[test]
+fn index_reads_evaluate_the_target_before_the_index() {
+    let (stdout, code) = build_and_run(
+        "make_array = proc(out: stream) returns (array[int])
+             stream$putl(out, \"target\")
+             return (array[int]$[-2: 5, 42, 6])
+         end make_array
+
+         pick_index = proc(out: stream) returns (int)
+             stream$putl(out, \"index\")
+             return (-1)
+         end pick_index
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             xs: array[int] := array[int]$[2: 7, 9]
+             m: array[array[int]] := array[array[int]]$[4: xs]
+             stream$putl(out, int$unparse(xs[2]))
+             stream$putl(out, int$unparse(m[4][3]))
+             stream$putl(out, int$unparse(make_array(out)[pick_index(out)]))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "7\n9\ntarget\nindex\n42\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
 fn fetching_outside_the_bounds_stops_the_program() {
     let output = common::build_and_run(
         "start_up = proc () returns (int)

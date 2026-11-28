@@ -1,0 +1,7 @@
+identity = proc(xs: array[int]) returns (array[int])
+    return (xs)
+end identity
+
+read = proc(xs: array[int], m: array[array[int]], i, j: int) returns (int, int, int)
+    return (xs[i], m[i][j], identity(xs)[2])
+end read
