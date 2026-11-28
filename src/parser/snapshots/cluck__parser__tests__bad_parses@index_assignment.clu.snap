@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/index_assignment.clu
+---
+src: |
+  start_up = proc()
+    xs[1] := 3
+  end start_up
+err: ParseFailed("an index expression cannot be used as a statement")

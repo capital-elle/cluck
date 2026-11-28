@@ -403,6 +403,11 @@ impl Evaluator<'_, '_> {
                     ))
                 }
             },
+            ast::Primary::Index { .. } => {
+                return Err(SemanticError::NonConstantEquate(
+                    "element selection".to_owned(),
+                ))
+            }
             ast::Primary::ArrayConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
                     "array constructor".to_owned(),

@@ -131,7 +131,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
     let ast::Expression::Primary(primary) = expression else {
         return Err(ParseError::UnhandledCase);
     };
-    let (primary, suffix_span) = parse_call_suffixes(ts, primary)?;
+    let (primary, suffix_span) = parse_suffixes(ts, primary)?;
     let span = [span, suffix_span]
         .into_iter()
         .flatten()
@@ -139,7 +139,7 @@ fn parse_primary(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
     Ok(ast::Spanned::new(ast::Expression::Primary(primary), span))
 }
 
-/// Parse a primary that starts with `TypeSpec$`, and any call suffixes after it. Returns `None`,
+/// Parse a primary that starts with `TypeSpec$`, and any suffixes after it. Returns `None`,
 /// consuming nothing, if the tokens don't start that way.
 pub(super) fn parse_type_primary(
     ts: &mut TokenStream,
@@ -148,32 +148,43 @@ pub(super) fn parse_type_primary(
         return Ok(None);
     };
     let end = ts.previous_span();
-    let (primary, suffix_span) = parse_call_suffixes(ts, primary)?;
+    let (primary, suffix_span) = parse_suffixes(ts, primary)?;
     Ok(Some((primary, suffix_span.or(end))))
 }
 
-/// Parse zero or more function call suffixes `(args)` following a primary expression.
-pub(super) fn parse_call_suffixes(
+/// Parse call and element selection suffixes on a primary.
+pub(super) fn parse_suffixes(
     ts: &mut TokenStream,
     mut primary: ast::Primary,
 ) -> Result<(ast::Primary, Option<crate::lex::SourceSpan>), ParseError> {
     let mut suffix_span = None;
-    while ts.eat_if(&Token::LParen) {
-        let mut args = vec![];
-        if !ts.is_next(&Token::RParen) {
-            args.push(parse_expression(ts)?);
-        }
-        finish_expression_list(
-            ts,
-            &mut args,
-            &Token::RParen,
-            SyntaxExpectation::CommaOrRightParen,
-        )?;
-        suffix_span = ts.previous_span();
-        primary = ast::Primary::Invocation {
-            target: Box::new(primary),
-            args,
+    loop {
+        primary = if ts.eat_if(&Token::LParen) {
+            let mut args = vec![];
+            if !ts.is_next(&Token::RParen) {
+                args.push(parse_expression(ts)?);
+            }
+            finish_expression_list(
+                ts,
+                &mut args,
+                &Token::RParen,
+                SyntaxExpectation::CommaOrRightParen,
+            )?;
+            ast::Primary::Invocation {
+                target: Box::new(primary),
+                args,
+            }
+        } else if ts.eat_if(&Token::LBracket) {
+            let index = parse_expression(ts)?;
+            ts.expect_next(&Token::RBracket)?;
+            ast::Primary::Index {
+                target: Box::new(primary),
+                index: Box::new(index),
+            }
+        } else {
+            break;
         };
+        suffix_span = ts.previous_span();
     }
     Ok((primary, suffix_span))
 }
@@ -399,6 +410,22 @@ mod tests {
     fn missing_operation_constants_point_at_the_closing_bracket() {
         assert_eq!(error_range("int$op[];"), (7, 8));
         assert_eq!(error_range("int$op[int,];"), (11, 12));
+    }
+
+    #[test]
+    fn index_errors_point_at_the_offending_token_or_eof() {
+        assert_eq!(error_range("xs[]"), (3, 4));
+        assert_eq!(error_range("xs[1, 2]"), (4, 5));
+        assert_eq!(error_range("xs[1"), (4, 4));
+    }
+
+    #[test]
+    fn index_span_ends_at_its_closing_bracket() {
+        let source = "f(x)[2];";
+        let expression =
+            parse_expression(&mut spanned_stream(source)).expect("source should parse");
+        let span = expression.span.expect("index span");
+        assert_eq!((span.start.offset, span.end.offset), (0, source.len() - 1));
     }
 
     #[test]

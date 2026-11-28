@@ -739,6 +739,9 @@ impl<'lib> Analyzer<'lib> {
                         args,
                     })
                 }
+                ast::Primary::Index { .. } => {
+                    return Err(SemanticError::Unsupported("element selection".to_owned()));
+                }
                 ast::Primary::ArrayConstructor {
                     typ,
                     low_bound,

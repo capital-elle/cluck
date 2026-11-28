@@ -1,0 +1,329 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/index_reads.clu
+---
+src: |
+  start_up = proc()
+    x: int := -xs[1] + xs[i + 1]
+    y: int := m[i][j]
+    z: int := f(x)[2]
+    a: int := array[int]$[1, 2][1]
+    b: int := int$op(x)[1]
+    c: int := int$op[int, xs[1]](y)[2]
+    xs[i](y)
+    array[int]$[f][1](x)
+    x, y := xs[i](y)
+    p, q: int := xs[i](y)
+  end start_up
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "x",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Add,
+                                  left: UnaryExp {
+                                      op: Negate,
+                                      exp: Primary(
+                                          Index {
+                                              target: Identifier(
+                                                  "xs",
+                                              ),
+                                              index: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                                  right: Primary(
+                                      Index {
+                                          target: Identifier(
+                                              "xs",
+                                          ),
+                                          index: BinaryExp {
+                                              op: Add,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "i",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "y",
+                              typ: Int,
+                              exp: Primary(
+                                  Index {
+                                      target: Index {
+                                          target: Identifier(
+                                              "m",
+                                          ),
+                                          index: Primary(
+                                              Identifier(
+                                                  "i",
+                                              ),
+                                          ),
+                                      },
+                                      index: Primary(
+                                          Identifier(
+                                              "j",
+                                          ),
+                                      ),
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "z",
+                              typ: Int,
+                              exp: Primary(
+                                  Index {
+                                      target: Invocation {
+                                          target: Identifier(
+                                              "f",
+                                          ),
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "x",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                      index: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "a",
+                              typ: Int,
+                              exp: Primary(
+                                  Index {
+                                      target: ArrayConstructor {
+                                          typ: Array(
+                                              Int,
+                                          ),
+                                          low_bound: None,
+                                          vals: [
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                      index: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "b",
+                              typ: Int,
+                              exp: Primary(
+                                  Index {
+                                      target: Invocation {
+                                          target: TypeOperation {
+                                              typ: Int,
+                                              name: "op",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "x",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                      index: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "c",
+                              typ: Int,
+                              exp: Primary(
+                                  Index {
+                                      target: Invocation {
+                                          target: TypeOperation {
+                                              typ: Int,
+                                              name: "op",
+                                              parameters: [
+                                                  Type(
+                                                      Int,
+                                                  ),
+                                                  Expression(
+                                                      Primary(
+                                                          Index {
+                                                              target: Identifier(
+                                                                  "xs",
+                                                              ),
+                                                              index: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ),
+                                                  ),
+                                              ],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "y",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                      index: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                              ),
+                          },
+                          Invocation {
+                              target: Index {
+                                  target: Identifier(
+                                      "xs",
+                                  ),
+                                  index: Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "y",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Invocation {
+                              target: Index {
+                                  target: ArrayConstructor {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      low_bound: None,
+                                      vals: [
+                                          Primary(
+                                              Identifier(
+                                                  "f",
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                                  index: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "x",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          MultiAssignInvocation {
+                              names: [
+                                  "x",
+                                  "y",
+                              ],
+                              target: Index {
+                                  target: Identifier(
+                                      "xs",
+                                  ),
+                                  index: Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "y",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          DeclInitInvocation {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "p",
+                                          "q",
+                                      ],
+                                      typ: Int,
+                                  },
+                              ],
+                              target: Index {
+                                  target: Identifier(
+                                      "xs",
+                                  ),
+                                  index: Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "y",
+                                      ),
+                                  ),
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

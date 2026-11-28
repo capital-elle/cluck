@@ -1,0 +1,12 @@
+start_up = proc()
+  x: int := -xs[1] + xs[i + 1]
+  y: int := m[i][j]
+  z: int := f(x)[2]
+  a: int := array[int]$[1, 2][1]
+  b: int := int$op(x)[1]
+  c: int := int$op[int, xs[1]](y)[2]
+  xs[i](y)
+  array[int]$[f][1](x)
+  x, y := xs[i](y)
+  p, q: int := xs[i](y)
+end start_up
