@@ -542,6 +542,54 @@ fn index_reads_evaluate_the_target_before_the_index() {
 }
 
 #[test]
+fn index_updates_evaluate_target_index_and_value_once_in_order() {
+    let (stdout, code) = build_and_run(
+        "pick_target = proc(out: stream, m: array[array[int]]) returns (array[int])
+             stream$putl(out, \"target\")
+             return (m[4])
+         end pick_target
+
+         pick_index = proc(out: stream) returns (int)
+             stream$putl(out, \"index\")
+             return (1)
+         end pick_index
+
+         pick_value = proc(out: stream) returns (int)
+             stream$putl(out, \"value\")
+             return (73)
+         end pick_value
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             xs: array[int] := array[int]$[7, 9]
+             m: array[array[int]] := array[array[int]]$[4: xs]
+             flags: array[bool] := array[bool]$fill(1, 8, true)
+
+             xs[1] := 42
+             stream$putl(out, int$unparse(xs[1]))
+
+             m[4][2] := 55
+             stream$putl(out, int$unparse(m[4][2]))
+             stream$putl(out, int$unparse(xs[2]))
+
+             pick_target(out, m)[pick_index(out)] := pick_value(out)
+             stream$putl(out, int$unparse(xs[1]))
+
+             flags[1] := false
+             if ~flags[1] & flags[2] then
+                 stream$putl(out, \"bool stored\")
+             end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "42\n55\n55\ntarget\nindex\nvalue\n73\nbool stored\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
 fn fetching_outside_the_bounds_stops_the_program() {
     let output = common::build_and_run(
         "start_up = proc () returns (int)
@@ -552,6 +600,20 @@ fn fetching_outside_the_bounds_stops_the_program() {
     );
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("fetch: bounds"), "{stderr}");
+    assert!(!output.status.success());
+}
+
+#[test]
+fn storing_outside_the_bounds_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             a: array[int] := array[int]$fill(1, 2, 0)
+             a[3] := 42
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("store: bounds"), "{stderr}");
     assert!(!output.status.success());
 }
 
