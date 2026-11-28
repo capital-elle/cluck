@@ -1,0 +1,4 @@
+start_up = proc()
+    n = false cand (text[n] = 'a')
+    text = "abc"
+end start_up

@@ -1,0 +1,10 @@
+identity = proc(xs: array[int]) returns (array[int])
+    return (xs)
+end identity
+
+read = proc(xs: array[int], m: array[array[int]], i, j: int) returns (int)
+    if xs[i] > m[i][j] then
+        return (identity(xs)[2])
+    end
+    return (0)
+end read

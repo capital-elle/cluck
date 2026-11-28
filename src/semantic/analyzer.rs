@@ -691,77 +691,91 @@ impl<'lib> Analyzer<'lib> {
                 left: Box::new(self.process_expression(left)?),
                 right: Box::new(self.process_expression(right)?),
             },
-            ast::Expression::Primary(p) => match p {
-                &ast::Primary::BoolLiteral(b) => {
-                    Expression::Primary(super::sem_tree::Primary::BoolLiteral(b))
+            ast::Expression::Primary(primary) => return self.process_primary(primary),
+        };
+        self.add_type_to_expression(exp)
+    }
+
+    fn process_primary(
+        &mut self,
+        primary: &ast::Primary,
+    ) -> Result<TypedExpression, SemanticError> {
+        let exp = match primary {
+            &ast::Primary::BoolLiteral(b) => {
+                Expression::Primary(super::sem_tree::Primary::BoolLiteral(b))
+            }
+            ast::Primary::IntLiteral(i) => {
+                Expression::Primary(super::sem_tree::Primary::IntLiteral(*i))
+            }
+            ast::Primary::RealLiteral(r) => {
+                Expression::Primary(super::sem_tree::Primary::RealLiteral(r.value))
+            }
+            ast::Primary::CharLiteral(c) => {
+                Expression::Primary(super::sem_tree::Primary::CharLiteral(*c))
+            }
+            ast::Primary::StringLiteral(ref s) => {
+                Expression::Primary(super::sem_tree::Primary::StringLiteral(s.clone()))
+            }
+            ast::Primary::Nil => Expression::Primary(super::sem_tree::Primary::Nil),
+            ast::Primary::Identifier(name) => match self.lookup(name) {
+                Some(Binding::Variable(_)) => {
+                    Expression::Primary(super::sem_tree::Primary::Identifier(name.clone()))
                 }
-                ast::Primary::IntLiteral(i) => {
-                    Expression::Primary(super::sem_tree::Primary::IntLiteral(*i))
+                Some(Binding::Constant { value, .. }) => Expression::Primary(value.to_primary()),
+                Some(Binding::Type(_)) => return Err(SemanticError::NotAValue(name.clone())),
+                None if name == "stream" => return Err(SemanticError::NotAValue(name.clone())),
+                Some(Binding::Procedure) | None => {
+                    return Err(SemanticError::UndefinedSymbol(name.clone()))
                 }
-                ast::Primary::RealLiteral(r) => {
-                    Expression::Primary(super::sem_tree::Primary::RealLiteral(r.value))
-                }
-                ast::Primary::CharLiteral(c) => {
-                    Expression::Primary(super::sem_tree::Primary::CharLiteral(*c))
-                }
-                ast::Primary::StringLiteral(ref s) => {
-                    Expression::Primary(super::sem_tree::Primary::StringLiteral(s.clone()))
-                }
-                ast::Primary::Nil => Expression::Primary(super::sem_tree::Primary::Nil),
-                ast::Primary::Identifier(name) => match self.lookup(name) {
-                    Some(Binding::Variable(_)) => {
-                        Expression::Primary(super::sem_tree::Primary::Identifier(name.clone()))
-                    }
-                    Some(Binding::Constant { value, .. }) => {
-                        Expression::Primary(value.to_primary())
-                    }
-                    Some(Binding::Type(_)) => return Err(SemanticError::NotAValue(name.clone())),
-                    None if name == "stream" => return Err(SemanticError::NotAValue(name.clone())),
-                    Some(Binding::Procedure) | None => {
-                        return Err(SemanticError::UndefinedSymbol(name.clone()))
-                    }
-                },
-                ast::Primary::Invocation { target, args } => {
-                    if let ast::Primary::TypeOperation {
-                        typ,
-                        name,
-                        parameters,
-                    } = &**target
-                    {
-                        let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
-                        return self.add_type_to_expression(Expression::Primary(
-                            super::sem_tree::Primary::BuiltinCall { op, args },
-                        ));
-                    }
-                    let (target, args, _) = self.process_proc_call(target, args)?;
-                    Expression::Primary(super::sem_tree::Primary::Invocation {
-                        target: Box::new(target),
-                        args,
-                    })
-                }
-                ast::Primary::Index { .. } => {
-                    return Err(SemanticError::Unsupported("element selection".to_owned()));
-                }
-                ast::Primary::ArrayConstructor {
-                    typ,
-                    low_bound,
-                    vals,
-                } => Expression::Primary(self.process_array_constructor(
-                    typ,
-                    low_bound.as_deref(),
-                    vals,
-                )?),
-                ast::Primary::TypeOperation {
+            },
+            ast::Primary::Invocation { target, args } => {
+                if let ast::Primary::TypeOperation {
                     typ,
                     name,
                     parameters,
-                } => {
-                    self.resolve_type_operation(typ, name, parameters)?;
-                    return Err(SemanticError::Unsupported(
-                        "a type operation used as a value".to_owned(),
+                } = &**target
+                {
+                    let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
+                    return self.add_type_to_expression(Expression::Primary(
+                        super::sem_tree::Primary::BuiltinCall { op, args },
                     ));
                 }
-            },
+                let (target, args, _) = self.process_proc_call(target, args)?;
+                Expression::Primary(super::sem_tree::Primary::Invocation {
+                    target: Box::new(target),
+                    args,
+                })
+            }
+            ast::Primary::Index { target, index } => {
+                let target = self.process_primary(target)?;
+                let op = resolve_operation(&target.typ, "fetch", &[])?;
+                check_argument_count(format_args!("{:?}", op.op()), 2, op.args().len())?;
+                check_expression_type(&target.typ, &op.args()[0])?;
+                let index = self.process_expression_of_type(index, &op.args()[1])?;
+                Expression::Primary(super::sem_tree::Primary::BuiltinCall {
+                    op,
+                    args: vec![target, index],
+                })
+            }
+            ast::Primary::ArrayConstructor {
+                typ,
+                low_bound,
+                vals,
+            } => Expression::Primary(self.process_array_constructor(
+                typ,
+                low_bound.as_deref(),
+                vals,
+            )?),
+            ast::Primary::TypeOperation {
+                typ,
+                name,
+                parameters,
+            } => {
+                self.resolve_type_operation(typ, name, parameters)?;
+                return Err(SemanticError::Unsupported(
+                    "a type operation used as a value".to_owned(),
+                ));
+            }
         };
         self.add_type_to_expression(exp)
     }
@@ -912,13 +926,7 @@ impl<'lib> Analyzer<'lib> {
         args: &[ast::SpannedExpression],
         formals: &[TypeSpec],
     ) -> Result<Vec<TypedExpression>, SemanticError> {
-        if args.len() != formals.len() {
-            return Err(SemanticError::ArgumentCountMismatch {
-                name: name.to_string(),
-                expected: formals.len(),
-                got: args.len(),
-            });
-        }
+        check_argument_count(name, args.len(), formals.len())?;
         args.iter()
             .zip(formals)
             .map(|(arg, want)| self.process_expression_of_type(arg, want))
@@ -932,7 +940,7 @@ impl<'lib> Analyzer<'lib> {
         name: &str,
         parameters: &[ast::Constant],
     ) -> Result<ResolvedOp, SemanticError> {
-        resolve_operation(self.process_typespec(typ)?, name, parameters)
+        resolve_operation(&self.process_typespec(typ)?, name, parameters)
     }
 
     /// Resolve a type spec in the current scope.
@@ -958,13 +966,7 @@ impl<'lib> Analyzer<'lib> {
         want: &TypeSpec,
     ) -> Result<TypedExpression, SemanticError> {
         let exp = self.process_expression(ast)?;
-        if exp.typ != *want {
-            return Err(SemanticError::TypeMismatch(
-                format!("{:?}", exp.typ),
-                format!("{:?}", want),
-            )
-            .at(ast.span));
-        }
+        check_expression_type(&exp.typ, want).map_err(|error| error.at(ast.span))?;
         Ok(exp)
     }
 
@@ -1059,11 +1061,11 @@ pub struct Signature {
 
 /// Find the built-in operation `name` of the resolved type `owner`.
 pub(super) fn resolve_operation(
-    owner: TypeSpec,
+    owner: &TypeSpec,
     name: &str,
     parameters: &[ast::Constant],
 ) -> Result<ResolvedOp, SemanticError> {
-    let op = builtins::lookup(&owner, name).ok_or_else(|| SemanticError::UnknownOperation {
+    let op = builtins::lookup(owner, name).ok_or_else(|| SemanticError::UnknownOperation {
         typ: format!("{owner:?}"),
         name: name.to_owned(),
     })?;
@@ -1074,6 +1076,31 @@ pub(super) fn resolve_operation(
         });
     }
     Ok(op)
+}
+
+pub(super) fn check_argument_count(
+    name: impl fmt::Display,
+    got: usize,
+    expected: usize,
+) -> Result<(), SemanticError> {
+    if got != expected {
+        return Err(SemanticError::ArgumentCountMismatch {
+            name: name.to_string(),
+            expected,
+            got,
+        });
+    }
+    Ok(())
+}
+
+pub(super) fn check_expression_type(got: &TypeSpec, want: &TypeSpec) -> Result<(), SemanticError> {
+    if got != want {
+        return Err(SemanticError::TypeMismatch(
+            format!("{got:?}"),
+            format!("{want:?}"),
+        ));
+    }
+    Ok(())
 }
 
 fn check_assignment_count(targets: usize, values: usize) -> Result<(), SemanticError> {

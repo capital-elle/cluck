@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/index_non_int.clu
+---
+src: |
+  read = proc(xs: array[int]) returns (int)
+      return (xs[true])
+  end read
+err: |-
+  TypeMismatch(
+      "Bool",
+      "Int",
+  )

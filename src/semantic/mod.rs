@@ -65,6 +65,19 @@ mod tests {
         })
     }
 
+    #[test]
+    fn index_and_explicit_fetch_produce_the_same_semantic_tree() {
+        let read = |expr| {
+            let src = format!(
+                "read = proc(xs: array[int], i: int) returns (int)\n\
+                 return ({expr})\n\
+                 end read"
+            );
+            analyze_str(&src).0.unwrap()
+        };
+        assert_eq!(read("xs[i]"), read("array[int]$fetch(xs, i)"));
+    }
+
     #[derive(Debug, Serialize)]
     struct EquateFileData {
         pub equ: String,
