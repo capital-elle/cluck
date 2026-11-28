@@ -1,0 +1,3 @@
+update = proc(xs: array[int])
+    xs[1] := true
+end update

@@ -222,6 +222,18 @@ fn unknown_operation_statements_point_at_the_statement() {
 }
 
 #[test]
+fn element_update_errors_point_at_the_offending_operand() {
+    let no_store = semantic_error("src/semantic/test_inputs/bad/index_update_string.clu");
+    insta::assert_snapshot!(no_store, @"type String has no operation 'store' at line 2, columns 5-6");
+
+    let index = semantic_error("src/semantic/test_inputs/bad/index_update_non_int.clu");
+    insta::assert_snapshot!(index, @"type mismatch: expected Int, got Bool at line 2, columns 8-12");
+
+    let value = semantic_error("src/semantic/test_inputs/bad/index_update_value_type.clu");
+    insta::assert_snapshot!(value, @"type mismatch: expected Int, got Bool at line 2, columns 14-18");
+}
+
+#[test]
 fn type_operation_argument_count_errors_point_at_the_call() {
     let error =
         semantic_error("src/semantic/test_inputs/bad/type_operation_too_many_arguments.clu");

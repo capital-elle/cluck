@@ -78,6 +78,22 @@ mod tests {
         assert_eq!(read("xs[i]"), read("array[int]$fetch(xs, i)"));
     }
 
+    #[test]
+    fn element_update_and_explicit_store_produce_the_same_semantic_tree() {
+        let update = |statement| {
+            let src = format!(
+                "update = proc(m: array[array[int]], i, j: int)\n\
+                 {statement}\n\
+                 end update"
+            );
+            analyze_str(&src).0.unwrap()
+        };
+        assert_eq!(
+            update("m[i + 1] := m[j]"),
+            update("array[array[int]]$store(m, i + 1, m[j])")
+        );
+    }
+
     #[derive(Debug, Serialize)]
     struct EquateFileData {
         pub equ: String,

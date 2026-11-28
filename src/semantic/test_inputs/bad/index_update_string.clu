@@ -1,0 +1,3 @@
+update = proc(s: string)
+    s[1] := 'a'
+end update
