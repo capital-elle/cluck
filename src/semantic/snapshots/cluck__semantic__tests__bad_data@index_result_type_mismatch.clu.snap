@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/index_result_type_mismatch.clu
+---
+src: |
+  read = proc(xs: array[int])
+      c: char := xs[1]
+  end read
+err: |-
+  TypeMismatch(
+      "Int",
+      "Char",
+  )

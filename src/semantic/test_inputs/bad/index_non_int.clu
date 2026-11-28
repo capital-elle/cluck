@@ -1,0 +1,3 @@
+read = proc(xs: array[int]) returns (int)
+    return (xs[true])
+end read

@@ -1,0 +1,4 @@
+start_up = proc()
+    n = text[1]
+    text = "abc"
+end start_up

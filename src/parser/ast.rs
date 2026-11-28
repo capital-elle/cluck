@@ -316,6 +316,11 @@ pub enum Primary {
         target: Box<Primary>,
         args: Vec<SpannedExpression>,
     },
+    /// `target[index]`: selects an element of a primary.
+    Index {
+        target: Box<Primary>,
+        index: Box<SpannedExpression>,
+    },
     ArrayConstructor {
         typ: TypeSpec,
         low_bound: Option<Box<SpannedExpression>>,

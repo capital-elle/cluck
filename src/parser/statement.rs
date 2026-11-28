@@ -7,7 +7,7 @@ use crate::lex::{token::TokenKind, Token, TokenStream};
 
 use super::{
     ast,
-    expression::{parse_call_suffixes, parse_expression, parse_type_primary},
+    expression::{parse_expression, parse_suffixes, parse_type_primary},
     parse_parenthesized_list,
     typespec::parse_typespec,
     ParseError, SyntaxExpectation,
@@ -261,10 +261,12 @@ fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Stateme
                 exp: expression,
             })
         }
-        Token::LParen => {
-            let (primary, _) = parse_call_suffixes(ts, ast::Primary::Identifier(name))?;
+        Token::LParen | Token::LBracket => {
+            let (primary, _) = parse_suffixes(ts, ast::Primary::Identifier(name))?;
             let ast::Primary::Invocation { target, args } = primary else {
-                return Err(ParseError::UnhandledCase);
+                return Err(ParseError::ParseFailed(
+                    "an index expression cannot be used as a statement".to_owned(),
+                ));
             };
             Ok(ast::Statement::Invocation {
                 target: *target,

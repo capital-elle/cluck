@@ -176,9 +176,9 @@ fn dependency_order(
 }
 
 /// Collect the references to equates of the group, in source order. This includes skipped
-/// `cand` and `cor` operands, which must still be constant, and the type of a `T$op`. Invoked
-/// names and array constructors are left out, since evaluation rejects them without looking up
-/// any equate.
+/// `cand` and `cor` operands, the target and index of an element selection, and the type of a
+/// `T$op`. Invoked names and array constructors are left out, since evaluation rejects them
+/// without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &HashMap<&str, usize>,
@@ -187,21 +187,30 @@ fn collect_references(
     let mut work = vec![exp];
     while let Some(exp) = work.pop() {
         match &exp.node {
-            ast::Expression::Primary(ast::Primary::Identifier(name)) => {
-                if let Some(&i) = index.get(name.as_str()) {
-                    found.push((i, exp.span));
+            ast::Expression::Primary(primary) => {
+                let mut primary = primary;
+                while let ast::Primary::Index { target, index } = primary {
+                    work.push(index);
+                    primary = target;
+                }
+                match primary {
+                    ast::Primary::Identifier(name) => {
+                        if let Some(&i) = index.get(name.as_str()) {
+                            found.push((i, exp.span));
+                        }
+                    }
+                    ast::Primary::Invocation { target, args } => {
+                        if let ast::Primary::TypeOperation { typ, .. } = &**target {
+                            collect_type_references(typ, exp.span, index, found);
+                            work.extend(args.iter().rev());
+                        }
+                    }
+                    ast::Primary::TypeOperation { typ, .. } => {
+                        collect_type_references(typ, exp.span, index, found);
+                    }
+                    _ => {}
                 }
             }
-            ast::Expression::Primary(ast::Primary::Invocation { target, args }) => {
-                if let ast::Primary::TypeOperation { typ, .. } = &**target {
-                    collect_type_references(typ, exp.span, index, found);
-                    work.extend(args.iter().rev());
-                }
-            }
-            ast::Expression::Primary(ast::Primary::TypeOperation { typ, .. }) => {
-                collect_type_references(typ, exp.span, index, found);
-            }
-            ast::Expression::Primary(_) => {}
             ast::Expression::UnaryExp { exp, .. } => work.push(exp),
             ast::Expression::BinaryExp { left, right, .. } => {
                 work.push(right);
@@ -403,6 +412,16 @@ impl Evaluator<'_, '_> {
                     ))
                 }
             },
+            ast::Primary::Index { target, index } => {
+                let target = self.primary(target, mode)?;
+                let op = analyzer::resolve_operation(&target.typ(), "fetch", &[])?;
+                return self.evaluate_builtin_call(
+                    op,
+                    Some(target),
+                    std::slice::from_ref(index.as_ref()),
+                    mode,
+                );
+            }
             ast::Primary::ArrayConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
                     "array constructor".to_owned(),
@@ -413,7 +432,7 @@ impl Evaluator<'_, '_> {
                 name,
                 parameters,
             } => {
-                analyzer::resolve_operation(self.typespec(typ)?, name, parameters)?;
+                analyzer::resolve_operation(&self.typespec(typ)?, name, parameters)?;
                 return Err(SemanticError::Unsupported(
                     "a type operation used as a value".to_owned(),
                 ));
@@ -449,15 +468,20 @@ impl Evaluator<'_, '_> {
         args: &[ast::SpannedExpression],
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        let op = analyzer::resolve_operation(self.typespec(typ)?, name, parameters)?;
+        let op = analyzer::resolve_operation(&self.typespec(typ)?, name, parameters)?;
+        self.evaluate_builtin_call(op, None, args, mode)
+    }
+
+    fn evaluate_builtin_call(
+        &mut self,
+        op: ResolvedOp,
+        first: Option<Outcome>,
+        args: &[ast::SpannedExpression],
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
         let op_name = format!("{:?}", op.op());
-        if args.len() != op.args().len() {
-            return Err(SemanticError::ArgumentCountMismatch {
-                name: op_name,
-                expected: op.args().len(),
-                got: args.len(),
-            });
-        }
+        let arg_count = args.len() + usize::from(first.is_some());
+        analyzer::check_argument_count(&op_name, arg_count, op.args().len())?;
         let constant_signature = is_constant_type(op.owner())
             && op.args().iter().all(is_constant_type)
             && op.returns().iter().all(is_constant_type);
@@ -471,16 +495,15 @@ impl Evaluator<'_, '_> {
             });
         };
 
-        let mut values = Vec::with_capacity(args.len());
-        for (arg, want) in args.iter().zip(op.args()) {
-            let outcome = self.expression(arg, mode)?;
-            let got = outcome.typ();
-            if got != *want {
-                return Err(
-                    SemanticError::TypeMismatch(format!("{got:?}"), format!("{want:?}"))
-                        .at(arg.span),
-                );
-            }
+        let outcomes = first.into_iter().map(|outcome| (Ok(outcome), None)).chain(
+            args.iter()
+                .map(|arg| (self.expression(arg, mode), arg.span)),
+        );
+        let mut values = Vec::with_capacity(arg_count);
+        for ((outcome, span), want) in outcomes.zip(op.args()) {
+            let outcome = outcome?;
+            analyzer::check_expression_type(&outcome.typ(), want)
+                .map_err(|error| error.at(span))?;
             if let Outcome::Value(value) = outcome {
                 values.push(value);
             }

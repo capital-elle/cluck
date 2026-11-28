@@ -1,0 +1,141 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/index_reads.clu
+---
+src: |
+  identity = proc(xs: array[int]) returns (array[int])
+      return (xs)
+  end identity
+
+  read = proc(xs: array[int], m: array[array[int]], i, j: int) returns (int, int, int)
+      return (xs[i], m[i][j], identity(xs)[2])
+  end read
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_identity(ptr %out, ptr %xs) {
+  entry:
+    %xs1 = alloca ptr, align 8
+    store ptr %xs, ptr %xs1, align 8
+    %xs2 = load ptr, ptr %xs1, align 8
+    store ptr %xs2, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_read(ptr %out, ptr %xs, ptr %m, i64 %i, i64 %j) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %xs1 = alloca ptr, align 8
+    store ptr %xs, ptr %xs1, align 8
+    %m2 = alloca ptr, align 8
+    store ptr %m, ptr %m2, align 8
+    %i3 = alloca i64, align 8
+    store i64 %i, ptr %i3, align 8
+    %j4 = alloca i64, align 8
+    store i64 %j, ptr %j4, align 8
+    %xs5 = load ptr, ptr %xs1, align 8
+    %i6 = load i64, ptr %i3, align 8
+    %status = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %xs5, i64 %i6)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    %m7 = load ptr, ptr %m2, align 8
+    %i8 = load i64, ptr %i3, align 8
+    %status9 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %m7, i64 %i8)
+    switch i32 %status9, label %call.bad_status11 [
+      i32 0, label %call.ok12
+      i32 1, label %call.failure10
+    ]
+
+  call.failure10:                                   ; preds = %call.ok
+    %message13 = load ptr, ptr %buffer, align 8
+    store ptr %message13, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status11:                                ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status9)
+    unreachable
+
+  call.ok12:                                        ; preds = %call.ok
+    %result14 = load ptr, ptr %buffer, align 8
+    %j15 = load i64, ptr %j4, align 8
+    %status16 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %result14, i64 %j15)
+    switch i32 %status16, label %call.bad_status18 [
+      i32 0, label %call.ok19
+      i32 1, label %call.failure17
+    ]
+
+  call.failure17:                                   ; preds = %call.ok12
+    %message20 = load ptr, ptr %buffer, align 8
+    store ptr %message20, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status18:                                ; preds = %call.ok12
+    call void @CLU_RT_bad_status(i32 %status16)
+    unreachable
+
+  call.ok19:                                        ; preds = %call.ok12
+    %result21 = load i64, ptr %buffer, align 8
+    %xs22 = load ptr, ptr %xs1, align 8
+    %status23 = call i32 @CLU_proc_identity(ptr %buffer, ptr %xs22)
+    switch i32 %status23, label %call.bad_status25 [
+      i32 0, label %call.ok26
+      i32 1, label %call.failure24
+    ]
+
+  call.failure24:                                   ; preds = %call.ok19
+    %message27 = load ptr, ptr %buffer, align 8
+    store ptr %message27, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status25:                                ; preds = %call.ok19
+    call void @CLU_RT_bad_status(i32 %status23)
+    unreachable
+
+  call.ok26:                                        ; preds = %call.ok19
+    %result28 = load ptr, ptr %buffer, align 8
+    %status29 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %result28, i64 2)
+    switch i32 %status29, label %call.bad_status31 [
+      i32 0, label %call.ok32
+      i32 1, label %call.failure30
+    ]
+
+  call.failure30:                                   ; preds = %call.ok26
+    %message33 = load ptr, ptr %buffer, align 8
+    store ptr %message33, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status31:                                ; preds = %call.ok26
+    call void @CLU_RT_bad_status(i32 %status29)
+    unreachable
+
+  call.ok32:                                        ; preds = %call.ok26
+    %result34 = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store i64 %result21, ptr %slot, align 8
+    %slot35 = getelementptr inbounds i64, ptr %out, i64 2
+    store i64 %result34, ptr %slot35, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_array_fetch(ptr, ptr, i64)
+
+  declare void @CLU_RT_bad_status(i32)

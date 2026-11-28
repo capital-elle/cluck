@@ -1,0 +1,3 @@
+read = proc(xs: array[int])
+    c: char := xs[1]
+end read
