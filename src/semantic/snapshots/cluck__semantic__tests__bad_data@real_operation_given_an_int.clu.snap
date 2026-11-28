@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/real_operation_given_an_int.clu
+---
+src: |
+  % CLU has no implicit conversion, so the int needs real$i2r.
+  start_up = proc() returns (real)
+      return (real$add(1, 2.0))
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Real",
+  )

@@ -11,7 +11,7 @@ use crate::lex::{CluChar, CluReal, CluString, SourceSpan};
 use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
-use super::builtins::{BuiltinType, Implementation, InlineOp, IntOp, ResolvedOp};
+use super::builtins::{BuiltinType, Implementation, InlineOp, IntOp, RealOp, ResolvedOp};
 use super::error::SemanticError;
 use super::sem_tree::{Primary, TypeSpec};
 
@@ -531,6 +531,7 @@ fn apply_builtin(
                 .collect::<Result<Vec<_>, _>>()?;
             apply_int(int_op, &ints)
         }
+        Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
         Implementation::Runtime(_) => match (op.op().owner, op.op().name, values) {
             (BuiltinType::Int, "parse", [ConstValue::String(s)]) => {
                 int_parse(&s.0).map(ConstValue::Int)
@@ -644,8 +645,8 @@ fn int_parse(bytes: &[u8]) -> Result<i64, SemanticError> {
 ///
 /// The lexer records whether the significand was nonzero before rounding to `f64`, so a literal
 /// such as `1e-400` that rounds all the way to `0.0` still reports underflow while actual zero
-/// literals such as `0.0e-400` succeed. Exact 0.5-ULP boundary checks right at `Real_Min` and
-/// `Real_Max` wait for the real literal and operation work in ELI-75.
+/// literals such as `0.0e-400` succeed. A literal whose exact value is just outside the range but
+/// rounds to `Real_Max` or `Real_Min` is accepted.
 fn real_literal(r: CluReal) -> Result<f64, SemanticError> {
     if !r.value.is_finite() {
         return Err(SemanticError::ConstantEvaluation(
@@ -660,9 +661,10 @@ fn real_literal(r: CluReal) -> Result<f64, SemanticError> {
     Ok(r.value)
 }
 
-/// Check a real operation's result. `nonzero` says whether the exact result is nonzero, so a
-/// zero result means it underflowed. IEEE 754 arithmetic rounds before this check, so results at
-/// the edge of the range are only approximately checked until ELI-75.
+/// Check a real operation's result as code generation does. `nonzero` says whether the exact
+/// result is nonzero, so a zero result means it underflowed. IEEE 754 arithmetic rounds before
+/// this check, so an exact result just outside the range that rounds to `Real_Max` or `Real_Min`
+/// doesn't signal.
 fn real_result(name: &str, result: f64, nonzero: bool) -> Result<ConstValue, SemanticError> {
     if result.is_nan() {
         Err(SemanticError::ConstantEvaluation(format!(
@@ -677,19 +679,77 @@ fn real_result(name: &str, result: f64, nonzero: bool) -> Result<ConstValue, Sem
     }
 }
 
-fn apply_real(op: ast::BinaryOp, a: f64, b: f64) -> Result<ConstValue, SemanticError> {
+fn real_op_name(op: RealOp) -> &'static str {
     match op {
-        ast::BinaryOp::Add => real_result("real$add", a + b, false),
-        ast::BinaryOp::Sub => real_result("real$sub", a - b, false),
-        ast::BinaryOp::Mul => real_result("real$mul", a * b, a != 0.0 && b != 0.0),
-        ast::BinaryOp::Div if b == 0.0 => Err(signal("real$div", "zero_divide")),
-        ast::BinaryOp::Div => real_result("real$div", a / b, a != 0.0),
-        ast::BinaryOp::Pow if a == 0.0 && b < 0.0 => Err(signal("real$power", "zero_divide")),
-        ast::BinaryOp::Pow if a < 0.0 && b.fract() != 0.0 => {
-            Err(signal("real$power", "complex_result"))
+        RealOp::Add => "real$add",
+        RealOp::Sub => "real$sub",
+        RealOp::Mul => "real$mul",
+        RealOp::Minus => "real$minus",
+        RealOp::Div => "real$div",
+        RealOp::Power => "real$power",
+        RealOp::I2r => "real$i2r",
+        RealOp::R2i => "real$r2i",
+        RealOp::Trunc => "real$trunc",
+        RealOp::Lt => "real$lt",
+        RealOp::Le => "real$le",
+        RealOp::Ge => "real$ge",
+        RealOp::Gt => "real$gt",
+        RealOp::Equal => "real$equal",
+        RealOp::Copy => "real$copy",
+    }
+}
+
+/// Apply a real operation as code generation does, reporting each signal as an error.
+fn apply_real(op: RealOp, args: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ConstValue::{Bool, Int, Real};
+    let name = real_op_name(op);
+    match (op, args) {
+        (RealOp::Add, &[Real(a), Real(b)]) => real_result(name, a + b, false),
+        (RealOp::Sub, &[Real(a), Real(b)]) => real_result(name, a - b, false),
+        (RealOp::Mul, &[Real(a), Real(b)]) => real_result(name, a * b, a != 0.0 && b != 0.0),
+        (RealOp::Minus, &[Real(a)]) => Ok(Real(-a)),
+        (RealOp::Div, &[Real(_), Real(0.0)]) => Err(signal(name, "zero_divide")),
+        (RealOp::Div, &[Real(a), Real(b)]) => real_result(name, a / b, a != 0.0),
+        (RealOp::Power, &[Real(a), Real(b)]) if a == 0.0 && b < 0.0 => {
+            Err(signal(name, "zero_divide"))
         }
-        ast::BinaryOp::Pow => real_result("real$power", a.powf(b), a != 0.0),
+        (RealOp::Power, &[Real(a), Real(b)]) if a < 0.0 && b.fract() != 0.0 => {
+            Err(signal(name, "complex_result"))
+        }
+        (RealOp::Power, &[Real(a), Real(b)]) => real_result(name, a.powf(b), a != 0.0),
+        // Every int is within Real_Max, so i2r never signals overflow.
+        (RealOp::I2r, &[Int(i)]) => Ok(Real(i as f64)),
+        (RealOp::R2i, &[Real(r)]) => real_to_int(name, round_half_toward_zero(r)),
+        (RealOp::Trunc, &[Real(r)]) => real_to_int(name, r.trunc()),
+        (RealOp::Lt, &[Real(a), Real(b)]) => Ok(Bool(a < b)),
+        (RealOp::Le, &[Real(a), Real(b)]) => Ok(Bool(a <= b)),
+        (RealOp::Ge, &[Real(a), Real(b)]) => Ok(Bool(a >= b)),
+        (RealOp::Gt, &[Real(a), Real(b)]) => Ok(Bool(a > b)),
+        (RealOp::Equal, &[Real(a), Real(b)]) => Ok(Bool(a == b)),
+        (RealOp::Copy, &[Real(a)]) => Ok(Real(a)),
         _ => Err(SemanticError::InvalidState),
+    }
+}
+
+/// `r2i` rounds to the nearest int, and toward zero when `r` is halfway between two.
+fn round_half_toward_zero(r: f64) -> f64 {
+    let truncated = r.trunc();
+    // Subtracting the integer part is exact, so this compares the true fraction.
+    if (r - truncated).abs() > 0.5 {
+        truncated + r.signum()
+    } else {
+        truncated
+    }
+}
+
+/// Convert an integral real to an int, or signal `overflow` if it's outside the int range.
+fn real_to_int(name: &str, integral: f64) -> Result<ConstValue, SemanticError> {
+    // -2^63 is the least int, and 2^63 is one more than the greatest. Both are exact reals.
+    let least = i64::MIN as f64;
+    if (least..-least).contains(&integral) {
+        Ok(ConstValue::Int(integral as i64))
+    } else {
+        Err(signal(name, "overflow"))
     }
 }
 
@@ -721,7 +781,7 @@ fn unary_type(op: ast::UnaryOp, typ: &TypeSpec) -> Result<TypeSpec, SemanticErro
 fn apply_unary(op: ast::UnaryOp, value: ConstValue) -> Result<ConstValue, SemanticError> {
     match (op, value) {
         (ast::UnaryOp::Negate, ConstValue::Int(i)) => apply_int(IntOp::Minus, &[i]),
-        (ast::UnaryOp::Negate, ConstValue::Real(r)) => Ok(ConstValue::Real(-r)),
+        (ast::UnaryOp::Negate, value @ ConstValue::Real(_)) => apply_real(RealOp::Minus, &[value]),
         (ast::UnaryOp::Not, ConstValue::Bool(b)) => Ok(ConstValue::Bool(!b)),
         _ => Err(SemanticError::InvalidState),
     }
@@ -839,6 +899,14 @@ fn apply_binary(
         ast::BinaryOp::Pow => Some(IntOp::Power),
         _ => None,
     };
+    let real_op = |op| match op {
+        ast::BinaryOp::Add => Some(RealOp::Add),
+        ast::BinaryOp::Sub => Some(RealOp::Sub),
+        ast::BinaryOp::Mul => Some(RealOp::Mul),
+        ast::BinaryOp::Div => Some(RealOp::Div),
+        ast::BinaryOp::Pow => Some(RealOp::Power),
+        _ => None,
+    };
     if is_comparison(op) {
         let result = match (&left, &right) {
             (ConstValue::Int(a), ConstValue::Int(b)) => compare(op, a, b),
@@ -858,7 +926,10 @@ fn apply_binary(
             Some(int_op) => apply_int(int_op, &[a, b]),
             None => Err(SemanticError::InvalidState),
         },
-        (ConstValue::Real(a), ConstValue::Real(b)) => apply_real(op, a, b),
+        (left @ ConstValue::Real(_), right @ ConstValue::Real(_)) => match real_op(op) {
+            Some(real_op) => apply_real(real_op, &[left, right]),
+            None => Err(SemanticError::InvalidState),
+        },
         (ConstValue::Bool(a), ConstValue::Bool(b)) => match op {
             ast::BinaryOp::And => Ok(ConstValue::Bool(a & b)),
             ast::BinaryOp::Or => Ok(ConstValue::Bool(a | b)),

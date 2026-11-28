@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    r: real := real$r2i(2.5)
+    return (0)
+end start_up

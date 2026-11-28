@@ -1,0 +1,16 @@
+% Real operations in equates are folded, with r2i rounding ties toward zero.
+start_up = proc() returns (int)
+    half = real$div(1.0, 2.0)
+    three = real$i2r(3)
+    up = real$r2i(2.6)
+    tie = real$r2i(-2.5)
+    tie_odd = real$r2i(1.5)
+    down = real$trunc(-2.6)
+    lt = real$lt(three, three)
+    le = real$le(three, three)
+    gt = real$gt(three, three)
+    ge = real$ge(three, three)
+    r: real := real$add(half, three)
+    b: array[bool] := array[bool]$[lt, le, gt, ge]
+    return (up + tie + tie_odd + down)
+end start_up

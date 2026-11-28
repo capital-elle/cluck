@@ -1,0 +1,4 @@
+% Later CLU implementations have real$abs, max and min, but the reference manual doesn't.
+start_up = proc() returns (real)
+    return (real$abs(-1.0))
+end start_up

@@ -56,6 +56,7 @@ pub fn emit_builtin<'ctx>(
     }
     match op.op().implementation {
         Implementation::Inline(InlineOp::Int(int_op)) => emit_int_op(int_op, args, context),
+        Implementation::Inline(InlineOp::Real(_)) => Err(CodeGenError::Unimplemented),
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
