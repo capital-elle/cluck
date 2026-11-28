@@ -175,10 +175,6 @@ impl Desugar {
                 left: Box::new(self.desugar_expression(*left)),
                 right: Box::new(self.desugar_expression(*right)),
             },
-            Expression::Cast { typ, exp } => Expression::Cast {
-                typ,
-                exp: Box::new(self.desugar_expression(*exp)),
-            },
         };
         TypedExpression { exp, ..expr }
     }

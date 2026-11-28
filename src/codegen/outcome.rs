@@ -108,7 +108,7 @@ impl BufferSizer<'_, '_> {
     fn expression(&mut self, exp: &TypedExpression) -> Result<(), CodeGenError> {
         match &exp.exp {
             Expression::Primary(primary) => self.primary(primary),
-            Expression::UnaryExp { exp, .. } | Expression::Cast { exp, .. } => self.expression(exp),
+            Expression::UnaryExp { exp, .. } => self.expression(exp),
             Expression::BinaryExp { left, right, .. } => {
                 self.expression(left)?;
                 self.expression(right)

@@ -21,21 +21,6 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
             sem_tree::Expression::BinaryExp { op, left, right } => {
                 codegen_binary_op(op, left, right, context)
             }
-            sem_tree::Expression::Cast { typ, exp } => {
-                let exp_val = exp.codegen(context)?;
-                let casted_val = match typ {
-                    sem_tree::TypeSpec::Real => {
-                        let casted_val = context.builder.build_signed_int_to_float(
-                            exp_val.into_int_value(),
-                            context.context.f64_type(),
-                            "cast_to_float",
-                        )?;
-                        casted_val.as_any_value_enum()
-                    }
-                    _ => return Err(CodeGenError::UnsupportedType),
-                };
-                Ok(casted_val)
-            }
         }
     }
 }

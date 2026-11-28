@@ -8,8 +8,6 @@ pub mod error;
 pub mod library;
 pub mod sem_tree;
 
-mod typing;
-
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;

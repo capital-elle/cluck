@@ -1036,7 +1036,6 @@ impl<'lib> Analyzer<'lib> {
             },
             Expression::UnaryExp { exp, .. } => exp.typ.clone(),
             Expression::BinaryExp { op, left, right } => {
-                // This is messy, but handle the implicit casting here
                 if left.typ != right.typ {
                     return Err(SemanticError::TypeMismatch(
                         format!("{:?}", left.typ),
@@ -1049,7 +1048,6 @@ impl<'lib> Analyzer<'lib> {
                     left.typ.clone()
                 }
             }
-            Expression::Cast { typ, .. } => typ.clone(),
         };
         Ok(TypedExpression { typ, exp })
     }
