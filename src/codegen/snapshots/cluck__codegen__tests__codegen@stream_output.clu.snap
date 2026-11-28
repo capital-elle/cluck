@@ -183,7 +183,7 @@ ir: |
     %result30 = load ptr, ptr %buffer, align 8
     %out31 = load ptr, ptr %out1, align 8
     %word = ptrtoint ptr %out31 to i64
-    %status32 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result30, i64 %word)
+    %status32 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result30, i64 %word)
     switch i32 %status32, label %call.bad_status34 [
       i32 0, label %call.ok35
       i32 1, label %call.failure33
@@ -217,4 +217,4 @@ ir: |
 
   declare i32 @CLU_RT_array_create(ptr, i64, i64)
 
-  declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
+  declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)

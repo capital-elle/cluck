@@ -189,7 +189,7 @@ ir: |
 
   call.ok25:                                        ; preds = %whileexit
     %result27 = load ptr, ptr %buffer, align 8
-    %status28 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result27, i64 5)
+    %status28 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result27, i64 5)
     switch i32 %status28, label %call.bad_status30 [
       i32 0, label %call.ok31
       i32 1, label %call.failure29
@@ -206,7 +206,7 @@ ir: |
 
   call.ok31:                                        ; preds = %call.ok25
     %result33 = load ptr, ptr %buffer, align 8
-    %status34 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result33, i64 1)
+    %status34 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result33, i64 1)
     switch i32 %status34, label %call.bad_status36 [
       i32 0, label %call.ok37
       i32 1, label %call.failure35
@@ -223,7 +223,7 @@ ir: |
 
   call.ok37:                                        ; preds = %call.ok31
     %result39 = load ptr, ptr %buffer, align 8
-    %status40 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result39, i64 -3)
+    %status40 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result39, i64 -3)
     switch i32 %status40, label %call.bad_status42 [
       i32 0, label %call.ok43
       i32 1, label %call.failure41
@@ -274,7 +274,7 @@ ir: |
 
   declare i32 @CLU_RT_array_create(ptr, i64, i64)
 
-  declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
+  declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
   attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

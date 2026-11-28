@@ -50,7 +50,7 @@ ir: |
 
   call.ok4:                                         ; preds = %call.ok
     %result6 = load ptr, ptr %buffer, align 8
-    %status7 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result6, i64 1)
+    %status7 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result6, i64 1)
     switch i32 %status7, label %call.bad_status9 [
       i32 0, label %call.ok10
       i32 1, label %call.failure8
@@ -68,7 +68,7 @@ ir: |
   call.ok10:                                        ; preds = %call.ok4
     %result12 = load ptr, ptr %buffer, align 8
     %word = ptrtoint ptr %result12 to i64
-    %status13 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result, i64 %word)
+    %status13 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result, i64 %word)
     switch i32 %status13, label %call.bad_status15 [
       i32 0, label %call.ok16
       i32 1, label %call.failure14
@@ -103,7 +103,7 @@ ir: |
   call.ok22:                                        ; preds = %call.ok16
     %result24 = load ptr, ptr %buffer, align 8
     %word25 = ptrtoint ptr %result24 to i64
-    %status26 = call i32 @CLU_RT_array_addh(ptr %buffer, ptr %result18, i64 %word25)
+    %status26 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result18, i64 %word25)
     switch i32 %status26, label %call.bad_status28 [
       i32 0, label %call.ok29
       i32 1, label %call.failure27
@@ -128,4 +128,4 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  declare i32 @CLU_RT_array_addh(ptr, ptr, i64)
+  declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)

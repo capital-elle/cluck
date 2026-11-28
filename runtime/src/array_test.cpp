@@ -79,7 +79,7 @@ TEST(ArrayRuntimeTest, GrowthPreservesIdentityAndAppendOrder)
         size_t growths = 0;
         for (uint64_t i = 0; i < 100000; ++i) {
             const size_t old_capacity = array->capacity;
-            ASSERT_EQ(cluck::test::array_addh(array, i), array);
+            ASSERT_EQ(cluck::test::array_constructor_addh(array, i), array);
             if (old_capacity != array->capacity) {
                 ++growths;
             }
@@ -111,7 +111,7 @@ TEST(ArrayRuntimeTest, ArraysComeFromTheCollector)
         auto *array = create(1, width);
         EXPECT_EQ(gc_kind(array), GcKind::Scanned);
         for (uint64_t i = 0; i < 100; ++i) {
-            cluck::test::array_addh(array, i);
+            cluck::test::array_constructor_addh(array, i);
         }
         EXPECT_EQ(gc_kind(array->elements), storage) << "width " << width;
     }
@@ -123,7 +123,7 @@ TEST(ArrayRuntimeTest, IntWordsPreserveNegativeValues)
     const int64_t values[] = {-1, std::numeric_limits<int64_t>::min(), 42,
                               std::numeric_limits<int64_t>::max()};
     for (int64_t value : values) {
-        cluck::test::array_addh(array, static_cast<uint64_t>(value));
+        cluck::test::array_constructor_addh(array, static_cast<uint64_t>(value));
     }
     for (size_t i = 0; i < 4; ++i) {
         EXPECT_EQ(word_at(array, i), static_cast<uint64_t>(values[i]));
@@ -137,7 +137,7 @@ TEST(ArrayRuntimeTest, RealWordsPreserveExactBits)
     const uint64_t values[] = {0x8000000000000000ULL, 0x7ff80000000000e9ULL, 0x7ff0000000000001ULL,
                                0x3ff8000000000000ULL};
     for (uint64_t value : values) {
-        cluck::test::array_addh(array, value);
+        cluck::test::array_constructor_addh(array, value);
     }
     for (size_t i = 0; i < 4; ++i) {
         EXPECT_EQ(word_at(array, i), values[i]);
@@ -148,20 +148,20 @@ TEST(ArrayRuntimeTest, BoolCharAndNullUseLowOrderByte)
 {
     // Separate arrays model bool, char and null instantiations.
     auto *bools = create(1, 1);
-    cluck::test::array_addh(bools, 0);
-    cluck::test::array_addh(bools, 1);
+    cluck::test::array_constructor_addh(bools, 0);
+    cluck::test::array_constructor_addh(bools, 1);
     EXPECT_EQ(static_cast<const uint8_t *>(bools->elements)[0], 0);
     EXPECT_EQ(static_cast<const uint8_t *>(bools->elements)[1], 1);
 
     auto *chars = create(-3, 1);
-    cluck::test::array_addh(chars, 0xe9);
+    cluck::test::array_constructor_addh(chars, 0xe9);
     // High bits must be discarded by value, not copied by address.
-    cluck::test::array_addh(chars, 0x123456789abcdee9ULL);
+    cluck::test::array_constructor_addh(chars, 0x123456789abcdee9ULL);
     EXPECT_EQ(static_cast<const uint8_t *>(chars->elements)[0], 0xe9);
     EXPECT_EQ(static_cast<const uint8_t *>(chars->elements)[1], 0xe9);
 
     auto *nulls = create(1, 1);
-    cluck::test::array_addh(nulls, 0);
+    cluck::test::array_constructor_addh(nulls, 0);
     EXPECT_EQ(static_cast<const uint8_t *>(nulls->elements)[0], 0);
 }
 
@@ -170,15 +170,15 @@ TEST(ArrayRuntimeTest, StringAndArrayWordsPreserveBorrowedPointers)
     const char *constant = "constant string";
     auto *strings = create(1, 8);
     const auto string_word = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(constant));
-    cluck::test::array_addh(strings, string_word);
+    cluck::test::array_constructor_addh(strings, string_word);
     EXPECT_EQ(word_at(strings, 0), string_word);
     EXPECT_STREQ(constant, "constant string");
 
     auto *arrays = create(1, 8);
     const auto array_word = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(strings));
-    cluck::test::array_addh(arrays, array_word);
+    cluck::test::array_constructor_addh(arrays, array_word);
     EXPECT_EQ(word_at(arrays, 0), array_word);
-    cluck::test::array_addh(strings, string_word);
+    cluck::test::array_constructor_addh(strings, string_word);
     EXPECT_EQ(word_at(arrays, 0), array_word);
     EXPECT_EQ(strings->size, 2);
 }
@@ -186,7 +186,7 @@ TEST(ArrayRuntimeTest, StringAndArrayWordsPreserveBorrowedPointers)
 TEST(ArrayRuntimeTest, LargestHighBoundIsAllowed)
 {
     auto *array = create(std::numeric_limits<int64_t>::max(), 8);
-    EXPECT_EQ(cluck::test::array_addh(array, 42), array);
+    EXPECT_EQ(cluck::test::array_constructor_addh(array, 42), array);
     EXPECT_EQ(array->size, 1);
     EXPECT_EQ(word_at(array, 0), 42u);
 }
@@ -215,7 +215,7 @@ TEST(ArrayRuntimeTest, PredictReservesRoomForTheAppends)
         EXPECT_EQ(gc_kind(array->elements), storage) << "width " << width;
         const void *elements = array->elements;
         for (uint64_t i = 0; i < 1000; ++i) {
-            cluck::test::array_addh(array, i);
+            cluck::test::array_constructor_addh(array, i);
         }
         EXPECT_EQ(array->elements, elements);
     }
@@ -265,7 +265,7 @@ TEST(ArrayRuntimeTest, FillRepeatsTheElement)
         EXPECT_EQ(static_cast<const uint8_t *>(bytes->elements)[i], 0xe9);
     }
 
-    cluck::test::array_addh(bytes, 'x');
+    cluck::test::array_constructor_addh(bytes, 'x');
     EXPECT_EQ(bytes->size, 4);
     EXPECT_EQ(static_cast<const uint8_t *>(bytes->elements)[3], 'x');
 }
@@ -321,9 +321,9 @@ TEST(ArrayRuntimeTest, CreatingAnArrayWithAnIllegalHighBoundSignalsFailure)
 TEST(ArrayRuntimeTest, AppendingPastTheLargestHighBoundSignalsFailure)
 {
     auto *array = create(std::numeric_limits<int64_t>::max(), 8);
-    cluck::test::array_addh(array, 1);
+    cluck::test::array_constructor_addh(array, 1);
     const void *message =
-        failure_of([&](clu_slot *out) { return CLU_RT_array_addh(out, array, 2); });
+        failure_of([&](clu_slot *out) { return CLU_RT_array_constructor_addh(out, array, 2); });
     EXPECT_EQ(cluck::test::text_of(message), "high bound overflow");
     EXPECT_EQ(array->size, 1);
     EXPECT_EQ(word_at(array, 0), 1u);
@@ -336,9 +336,11 @@ TEST(ArrayRuntimeTest, AppendingPastTheLargestSizeSignalsFailure)
     const int64_t max = std::numeric_limits<int64_t>::max();
     cluck::RuntimeArray array{-1, max, 0, 8, nullptr};
     const void *message =
-        failure_of([&](clu_slot *out) { return CLU_RT_array_addh(out, &array, 0); });
+        failure_of([&](clu_slot *out) { return CLU_RT_array_constructor_addh(out, &array, 0); });
     EXPECT_EQ(cluck::test::text_of(message), "size overflow");
-    EXPECT_EQ(failure_of([&](clu_slot *out) { return CLU_RT_array_addh(out, &array, 0); }),
+    EXPECT_EQ(failure_of([&](clu_slot *out) {
+                  return CLU_RT_array_constructor_addh(out, &array, 0);
+              }),
               message);
     EXPECT_EQ(array.size, max);
 }
@@ -349,7 +351,7 @@ TEST(ArrayRuntimeTest, AppendingPastTheLargestStorageIsOutOfMemory)
     const auto size = static_cast<int64_t>(std::numeric_limits<size_t>::max() / 8);
     cluck::RuntimeArray array{0, size, 0, 8, nullptr};
     const void *message =
-        failure_of([&](clu_slot *out) { return CLU_RT_array_addh(out, &array, 0); });
+        failure_of([&](clu_slot *out) { return CLU_RT_array_constructor_addh(out, &array, 0); });
     EXPECT_EQ(cluck::test::text_of(message), "out of memory");
     EXPECT_EQ(array.size, size);
 }
@@ -359,7 +361,7 @@ TEST(ArrayRuntimeTest, FetchReadsTheElementAtEachIndex)
     auto *words = create(-2, 8);
     const uint64_t values[] = {0x8000000000000001ULL, 0, 42};
     for (uint64_t value : values) {
-        cluck::test::array_addh(words, value);
+        cluck::test::array_constructor_addh(words, value);
     }
     for (int64_t index = -2; index <= 0; ++index) {
         EXPECT_EQ(static_cast<uint64_t>(cluck::test::array_fetch(words, index).i),
@@ -367,8 +369,8 @@ TEST(ArrayRuntimeTest, FetchReadsTheElementAtEachIndex)
     }
 
     auto *bytes = create(1, 1);
-    cluck::test::array_addh(bytes, 'a');
-    cluck::test::array_addh(bytes, 0xe9);
+    cluck::test::array_constructor_addh(bytes, 'a');
+    cluck::test::array_constructor_addh(bytes, 0xe9);
     EXPECT_EQ(cluck::test::array_fetch(bytes, 1).b, 'a');
     EXPECT_EQ(cluck::test::array_fetch(bytes, 2).b, 0xe9);
 }
@@ -376,11 +378,11 @@ TEST(ArrayRuntimeTest, FetchReadsTheElementAtEachIndex)
 TEST(ArrayRuntimeTest, BottomAndTopAreTheElementsAtLowAndHigh)
 {
     auto *words = create(5, 8);
-    cluck::test::array_addh(words, 10);
+    cluck::test::array_constructor_addh(words, 10);
     EXPECT_EQ(cluck::test::array_bottom(words).i, 10);
     EXPECT_EQ(cluck::test::array_top(words).i, 10);
-    cluck::test::array_addh(words, 20);
-    cluck::test::array_addh(words, 30);
+    cluck::test::array_constructor_addh(words, 20);
+    cluck::test::array_constructor_addh(words, 30);
     EXPECT_EQ(cluck::test::array_bottom(words).i, 10);
     EXPECT_EQ(cluck::test::array_top(words).i, 30);
 
@@ -446,8 +448,8 @@ TEST(ArrayRuntimeDeathTest, AccessOutsideTheBoundsAborts)
 {
     clu_slot out[1];
     auto *array = create(-1, 8);
-    cluck::test::array_addh(array, 1);
-    cluck::test::array_addh(array, 2);
+    cluck::test::array_constructor_addh(array, 1);
+    cluck::test::array_constructor_addh(array, 2);
     for (int64_t index : {int64_t{-2}, int64_t{1}}) {
         EXPECT_DEATH(CLU_RT_array_fetch(out, array, index), "fetch: bounds");
         EXPECT_DEATH(CLU_RT_array_store(out, array, index, 0), "store: bounds");

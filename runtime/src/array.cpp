@@ -186,7 +186,7 @@ extern "C" uint32_t CLU_RT_array_fill(clu_slot *out, int64_t low, int64_t size, 
 
 // A failed growth leaves the array unchanged. A legal size whose storage's byte
 // count doesn't fit in a size_t is out of memory, as it is for fill.
-extern "C" uint32_t CLU_RT_array_addh(clu_slot *out, void *handle, uint64_t element)
+extern "C" uint32_t CLU_RT_array_constructor_addh(clu_slot *out, void *handle, uint64_t element)
 {
     auto *array = static_cast<cluck::RuntimeArray *>(handle);
     const int64_t max_size = std::numeric_limits<int64_t>::max();

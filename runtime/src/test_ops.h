@@ -51,9 +51,12 @@ inline void *array_fill(int64_t low, int64_t size, uint64_t element, int64_t ele
         .p;
 }
 
-inline void *array_addh(void *array, uint64_t element)
+inline void *array_constructor_addh(void *array, uint64_t element)
 {
-    return normal([&](clu_slot *out) { return CLU_RT_array_addh(out, array, element); }).p;
+    return normal([&](clu_slot *out) {
+               return CLU_RT_array_constructor_addh(out, array, element);
+           })
+        .p;
 }
 
 inline clu_slot array_fetch(void *array, int64_t index)

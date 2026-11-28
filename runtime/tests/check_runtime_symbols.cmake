@@ -7,7 +7,7 @@ endif()
 foreach(symbol
     CLU_RT_init CLU_RT_finish CLU_RT_uncaught_failure CLU_RT_bad_status
     CLU_RT_array_create CLU_RT_array_new CLU_RT_array_predict CLU_RT_array_fill
-    CLU_RT_array_addh CLU_RT_array_fetch CLU_RT_array_store CLU_RT_array_bottom
+    CLU_RT_array_constructor_addh CLU_RT_array_fetch CLU_RT_array_store CLU_RT_array_bottom
     CLU_RT_array_top
     CLU_RT_int_parse CLU_RT_int_unparse
     CLU_RT_real_parse CLU_RT_real_unparse

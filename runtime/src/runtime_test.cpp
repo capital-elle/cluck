@@ -148,11 +148,11 @@ TEST(OutOfMemoryDeathTest, AFailedAppendLeavesTheArrayUnchanged)
     for (uint64_t elements : {0, 64}) {
         auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_create(1, 8));
         for (uint64_t i = 0; i < elements; ++i) {
-            cluck::test::array_addh(array, i);
+            cluck::test::array_constructor_addh(array, i);
         }
         const auto before = *array;
         expect_out_of_memory([=](clu_slot *out) {
-            const uint32_t status = CLU_RT_array_addh(out, array, 99);
+            const uint32_t status = CLU_RT_array_constructor_addh(out, array, 99);
             const bool unchanged = array->size == before.size &&
                                    array->capacity == before.capacity &&
                                    array->elements == before.elements;

@@ -12,7 +12,7 @@
 //! A runtime function is named `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
 //! `array$create`. The uppercase letters guarantee that no CLU proc can define the same symbol,
 //! because the lexer lowercases every identifier. The array constructor's append has no CLU name,
-//! and uses `CLU_RT_array_addh`.
+//! and uses `CLU_RT_array_constructor_addh`.
 //!
 //! ## Calling convention
 //!
@@ -90,7 +90,7 @@
 //!
 //! /* The array constructor's append: appends element after the array's last element, and
 //!    gives back array. */
-//! uint32_t CLU_RT_array_addh(clu_slot *out, void *array, uint64_t element);
+//! uint32_t CLU_RT_array_constructor_addh(clu_slot *out, void *array, uint64_t element);
 //!
 //! /* array$fetch gives the element at index, and array$store replaces it with element.
 //!    array$bottom and array$top give the elements at the low and high bounds. */
@@ -118,10 +118,10 @@
 //! uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
 //! ```
 //!
-//! `CLU_RT_array_addh` must give back the same pointer it was given. Arrays are mutable objects
-//! with identity, so growing an array must not change its address; a header that points to
-//! separately allocated element storage satisfies this. An append that fails leaves the array
-//! unchanged.
+//! `CLU_RT_array_constructor_addh` must give back the same pointer it was given. Arrays are
+//! mutable objects with identity, so growing an array must not change its address; a header that
+//! points to separately allocated element storage satisfies this. An append that fails leaves the
+//! array unchanged.
 //!
 //! ## Memory
 //!
@@ -348,7 +348,7 @@ pub static CONSTRUCTOR_ADDH: Operation = Operation {
     returns: &[OpType::Owner],
     signals: &[],
     implementation: Implementation::Runtime(RuntimeFn {
-        symbol: "CLU_RT_array_addh",
+        symbol: "CLU_RT_array_constructor_addh",
         elem_size: false,
     }),
 };
