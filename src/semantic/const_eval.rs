@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use crate::lex::{CluChar, CluReal, CluString, SourceSpan};
+use crate::lex::{CluChar, CluString, SourceSpan};
 use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
@@ -395,7 +395,7 @@ impl Evaluator<'_, '_> {
             ast::Primary::Nil => ConstValue::Null,
             ast::Primary::BoolLiteral(b) => ConstValue::Bool(*b),
             ast::Primary::IntLiteral(i) => ConstValue::Int(*i),
-            ast::Primary::RealLiteral(r) => ConstValue::Real(real_literal(*r)?),
+            ast::Primary::RealLiteral(r) => ConstValue::Real(analyzer::check_real_literal(*r)?),
             ast::Primary::CharLiteral(c) => ConstValue::Char(*c),
             ast::Primary::StringLiteral(s) => ConstValue::String(s.clone()),
             ast::Primary::Identifier(name) => self.identifier(name)?,
@@ -636,26 +636,6 @@ fn int_parse(bytes: &[u8]) -> Result<i64, SemanticError> {
     } else {
         magnitude as i64
     })
-}
-
-/// A real constant must be a normalized, finite value (Appendix II, section 4).
-///
-/// The lexer records whether the significand was nonzero before rounding to `f64`, so a literal
-/// such as `1e-400` that rounds all the way to `0.0` still reports underflow while actual zero
-/// literals such as `0.0e-400` succeed. A literal whose exact value is just outside the range but
-/// rounds to `Real_Max` or `Real_Min` is accepted.
-fn real_literal(r: CluReal) -> Result<f64, SemanticError> {
-    if !r.value.is_finite() {
-        return Err(SemanticError::ConstantEvaluation(
-            "real literal overflows".to_owned(),
-        ));
-    }
-    if r.value.is_subnormal() || (r.nonzero_significand && r.value == 0.0) {
-        return Err(SemanticError::ConstantEvaluation(
-            "real literal underflows".to_owned(),
-        ));
-    }
-    Ok(r.value)
 }
 
 /// Check a real operation's result as code generation does. `nonzero` says whether the exact
@@ -1029,10 +1009,7 @@ mod tests {
                 format!("start_up = proc ()\n  z = {bad_literal}\n  r: real := z\nend start_up\n");
             let (module, _) = analyze_str(&src);
             let err = module.expect_err(&format!("expected {bad_literal} to underflow"));
-            assert_eq!(
-                err.to_string(),
-                "constant evaluation failed: real literal underflows"
-            );
+            assert_eq!(err.to_string(), "real literal underflows");
         }
     }
 

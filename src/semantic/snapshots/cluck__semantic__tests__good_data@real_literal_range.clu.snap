@@ -1,0 +1,123 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/real_literal_range.clu
+---
+src: |
+  % Zero literals with extreme exponents and normal boundary literals are valid.
+  start_up = proc()
+      z1: real := 0.0e-400
+      z2: real := 0.0e400
+      z3: real := 00.00e-999
+      z4: real := .0e-400
+      min_normal: real := 2.2250738585072014e-308
+      max_normal: real := 1.7976931348623157e308
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "z1",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      RealLiteral(
+                                          0.0,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "z2",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      RealLiteral(
+                                          0.0,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "z3",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      RealLiteral(
+                                          0.0,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "z4",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      RealLiteral(
+                                          0.0,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "min_normal",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      RealLiteral(
+                                          2.2250738585072014e-308,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "max_normal",
+                              typ: Real,
+                              exp: TypedExpression {
+                                  typ: Real,
+                                  exp: Primary(
+                                      RealLiteral(
+                                          1.7976931348623157e308,
+                                      ),
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

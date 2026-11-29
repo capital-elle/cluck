@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
+use crate::lex::CluReal;
 use crate::parser::ast;
 
 use super::builtins::{self, ResolvedOp};
@@ -719,9 +720,10 @@ impl<'lib> Analyzer<'lib> {
         match primary {
             &ast::Primary::BoolLiteral(b) => Ok(typed(TypeSpec::Bool, Primary::BoolLiteral(b))),
             &ast::Primary::IntLiteral(i) => Ok(typed(TypeSpec::Int, Primary::IntLiteral(i))),
-            &ast::Primary::RealLiteral(r) => {
-                Ok(typed(TypeSpec::Real, Primary::RealLiteral(r.value)))
-            }
+            &ast::Primary::RealLiteral(r) => Ok(typed(
+                TypeSpec::Real,
+                Primary::RealLiteral(check_real_literal(r)?),
+            )),
             &ast::Primary::CharLiteral(c) => Ok(typed(TypeSpec::Char, Primary::CharLiteral(c))),
             ast::Primary::StringLiteral(s) => {
                 Ok(typed(TypeSpec::String, Primary::StringLiteral(s.clone())))
@@ -1046,6 +1048,25 @@ pub(super) fn check_argument_count(
         });
     }
     Ok(())
+}
+
+/// A real literal must be zero or a normalized, finite value (Appendix II, section 4).
+///
+/// The lexer records whether the significand had any nonzero digit before rounding to `f64`, so a
+/// literal such as `1e-400` that rounds all the way to `0.0` still reports underflow while actual
+/// zero literals such as `0.0e-400` succeed. A literal whose exact value is just outside the range
+/// but rounds to `Real_Max` or `Real_Min` is accepted.
+pub(super) fn check_real_literal(r: CluReal) -> Result<f64, SemanticError> {
+    if r.value.is_nan() {
+        return Err(SemanticError::InvalidState);
+    }
+    if r.value.is_infinite() {
+        return Err(SemanticError::RealLiteralOverflow);
+    }
+    if r.value.is_subnormal() || (r.nonzero_significand && r.value == 0.0) {
+        return Err(SemanticError::RealLiteralUnderflow);
+    }
+    Ok(r.value)
 }
 
 pub(super) fn check_expression_type(got: &TypeSpec, want: &TypeSpec) -> Result<(), SemanticError> {

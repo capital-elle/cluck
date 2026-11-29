@@ -622,3 +622,44 @@ fn equate_file_errors_point_at_the_offending_token() {
         assert_eq!(error.to_string(), expected, "{name}");
     }
 }
+
+#[test]
+fn real_literal_range_errors_point_at_the_literal() {
+    for (name, expected) in [
+        (
+            "real_literal_overflow",
+            "real literal overflows at line 2, columns 16-23",
+        ),
+        (
+            "real_literal_underflow",
+            "real literal underflows at line 2, columns 27-35",
+        ),
+        (
+            "real_literal_underflow_to_zero",
+            "real literal underflows at line 2, columns 16-24",
+        ),
+        (
+            "real_literal_underflow_in_skipped_cand",
+            "real literal underflows at line 2, columns 28-36",
+        ),
+        (
+            "equate_real_literal_overflow",
+            "real literal overflows at line 2, columns 13-20",
+        ),
+        (
+            "equate_real_literal_underflow",
+            "real literal underflows at line 2, columns 13-21",
+        ),
+        (
+            "equate_real_literal_underflow_to_zero",
+            "real literal underflows at line 2, columns 12-20",
+        ),
+        (
+            "equate_real_literal_overflow_in_skipped_cor",
+            "real literal overflows at line 2, columns 22-29",
+        ),
+    ] {
+        let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
+}
