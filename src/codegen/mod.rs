@@ -61,16 +61,14 @@ fn codegen_call<'ctx>(
         .collect::<Result<Vec<_>, _>>()?;
 
     let buffer = outcome::call_routine(func, &arg_vals, context)?;
-    let Some(expected) = expected_results else {
+    if expected_results.is_none() {
         return Ok(Vec::new());
-    };
-    (0..expected)
-        .zip(&results)
-        .map(|(index, typ)| {
-            let slot = u32::try_from(index)
-                .map_err(|_| CodeGenError::BuildFailed("too many results".to_owned()))?;
-            outcome::load_slot(buffer, slot, typ, "result", context)
-        })
+    }
+    // The routine's buffer was sized from these results, so every slot index fits a u32.
+    results
+        .iter()
+        .zip(0u32..)
+        .map(|(typ, slot)| outcome::load_slot(buffer, slot, typ, "result", context))
         .collect()
 }
 
