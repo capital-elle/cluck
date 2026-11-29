@@ -104,12 +104,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
             }
             sem_tree::Statement::While { condition, body } => {
-                let my_function = context
-                    .builder
-                    .get_insert_block()
-                    .unwrap()
-                    .get_parent()
-                    .unwrap();
+                let my_function = context.current_function()?;
                 let cond_bb = context.context.append_basic_block(my_function, "whilecond");
                 let body_bb = context.context.append_basic_block(my_function, "whilebody");
                 let exit_bb = context.context.append_basic_block(my_function, "whileexit");
@@ -183,12 +178,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     "ifcond",
                 )?;
 
-                let my_function = context
-                    .builder
-                    .get_insert_block()
-                    .unwrap()
-                    .get_parent()
-                    .unwrap();
+                let my_function = context.current_function()?;
                 let then_bb = context.context.append_basic_block(my_function, "then");
                 let else_bb = context.context.append_basic_block(my_function, "else");
                 let merge_bb = context.context.append_basic_block(my_function, "ifcont");

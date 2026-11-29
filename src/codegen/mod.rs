@@ -176,6 +176,20 @@ impl<'ctx> CodeGenContext<'ctx> {
         name
     }
 
+    /// The block the builder is emitting into.
+    pub fn current_block(&self) -> Result<BasicBlock<'ctx>, CodeGenError> {
+        self.builder
+            .get_insert_block()
+            .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))
+    }
+
+    /// The function the builder is emitting into.
+    pub fn current_function(&self) -> Result<FunctionValue<'ctx>, CodeGenError> {
+        self.current_block()?
+            .get_parent()
+            .ok_or_else(|| CodeGenError::BuildFailed("builder has no function".to_owned()))
+    }
+
     /// Allocate stack storage for a local variable in the current function's entry block.
     ///
     /// Keeping every `alloca` in the entry block means a declaration inside a loop body reuses
@@ -187,10 +201,7 @@ impl<'ctx> CodeGenContext<'ctx> {
         typ: BasicTypeEnum<'ctx>,
         name: &str,
     ) -> Result<PointerValue<'ctx>, CodeGenError> {
-        let current = self
-            .builder
-            .get_insert_block()
-            .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
+        let current = self.current_block()?;
         let entry = current
             .get_parent()
             .and_then(|function| function.get_first_basic_block())

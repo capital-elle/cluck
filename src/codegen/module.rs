@@ -91,8 +91,7 @@ impl sem_tree::Procedure {
         body_result?;
 
         // Nested control flow may append blocks after the current continuation.
-        let current_block = context.builder.get_insert_block().unwrap();
-        if current_block.get_terminator().is_none() {
+        if context.current_block()?.get_terminator().is_none() {
             if self.returns.is_empty() {
                 return_status(NORMAL, context)?;
             } else {

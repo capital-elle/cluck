@@ -278,10 +278,7 @@ pub(super) fn codegen_int_power<'ctx>(
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let int_type = context.context.i64_type();
     let builder = &context.builder;
-    let function = builder
-        .get_insert_block()
-        .and_then(|block| block.get_parent())
-        .ok_or_else(|| CodeGenError::BuildFailed("builder has no function".to_owned()))?;
+    let function = context.current_function()?;
     // Look these up before adding any blocks, so a failure leaves the function unchanged.
     trap_function(context)?;
     intrinsic_function(context, "llvm.smul.with.overflow", &[int_type.into()])?;
@@ -295,9 +292,7 @@ pub(super) fn codegen_int_power<'ctx>(
     trap_if(context, is_negative, "pow.negative_exponent")?;
     // The operands may have emitted blocks of their own, so the loop is entered from wherever
     // the builder is now, not from the block the expression started in.
-    let entry_bb = builder
-        .get_insert_block()
-        .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
+    let entry_bb = context.current_block()?;
 
     let loop_bb = context.context.append_basic_block(function, "pow.loop");
     let body_bb = context.context.append_basic_block(function, "pow.body");
@@ -363,9 +358,7 @@ pub(super) fn codegen_int_power<'ctx>(
         "pow.overflowed",
     )?;
     trap_if(context, used_product_overflowed, "pow.overflow")?;
-    let latch_bb = builder
-        .get_insert_block()
-        .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
+    let latch_bb = context.current_block()?;
     builder.build_unconditional_branch(loop_bb)?;
 
     result.add_incoming(&[
@@ -553,12 +546,7 @@ fn codegen_bool_short_op<'ctx>(
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let lhs_val = lhs.codegen(context)?.into_int_value();
 
-    let my_function = context
-        .builder
-        .get_insert_block()
-        .unwrap()
-        .get_parent()
-        .unwrap();
+    let my_function = context.current_function()?;
 
     let true_bb = context.context.append_basic_block(my_function, "true");
     let false_bb = context.context.append_basic_block(my_function, "false");

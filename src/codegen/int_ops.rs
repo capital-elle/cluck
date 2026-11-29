@@ -223,10 +223,7 @@ pub(super) fn trap_if<'ctx>(
     name: &str,
 ) -> Result<(), CodeGenError> {
     let builder = &context.builder;
-    let function = builder
-        .get_insert_block()
-        .and_then(|block| block.get_parent())
-        .ok_or_else(|| CodeGenError::BuildFailed("builder has no function".to_owned()))?;
+    let function = context.current_function()?;
     let trap = trap_function(context)?;
     let trap_bb = context.context.append_basic_block(function, name);
     let continue_bb = context

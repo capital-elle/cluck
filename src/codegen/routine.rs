@@ -48,13 +48,8 @@ fn codegen_own_vars<'ctx>(
     }
     let bool_type = context.context.bool_type();
     let started = internal_global(bool_type, &format!("CLU_own_init_{routine}"), context);
-    let check_block = context
-        .builder
-        .get_insert_block()
-        .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
-    let function = check_block
-        .get_parent()
-        .ok_or_else(|| CodeGenError::BuildFailed("builder has no function".to_owned()))?;
+    let check_block = context.current_block()?;
+    let function = context.current_function()?;
     let was_started = context
         .builder
         .build_load(bool_type, started.as_pointer_value(), "own.started")?
