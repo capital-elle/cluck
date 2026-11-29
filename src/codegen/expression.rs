@@ -10,8 +10,9 @@ use crate::semantic::builtins::{IntOp, RealOp};
 use crate::semantic::sem_tree;
 
 use inkwell::module::Linkage;
-use inkwell::values::{AnyValue, AnyValueEnum};
+use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 use inkwell::AddressSpace;
+use inkwell::{FloatPredicate, IntPredicate};
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
@@ -122,50 +123,19 @@ fn codegen_unary_op<'ctx>(
     exp: &sem_tree::TypedExpression,
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    match exp.typ {
-        sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool => {
-            codegen_int_unary_op(exp, context, op)
+    match (op, &exp.typ) {
+        (ast::UnaryOp::Negate, sem_tree::TypeSpec::Int) => {
+            emit_int_op(IntOp::Minus, &[exp.codegen(context)?], context)
         }
-        sem_tree::TypeSpec::Real => codegen_real_unary_op(exp, context, op),
-        _ => Err(CodeGenError::UnsupportedType),
-    }
-}
-
-fn codegen_int_unary_op<'ctx>(
-    exp: &sem_tree::TypedExpression,
-    context: &CodeGenContext<'ctx>,
-    op: &ast::UnaryOp,
-) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    match op {
-        ast::UnaryOp::Negate => {
-            if exp.typ == sem_tree::TypeSpec::Int {
-                let exp_val = exp.codegen(context)?;
-                emit_int_op(IntOp::Minus, &[exp_val], context)
-            } else {
-                Err(CodeGenError::UnsupportedType)
-            }
+        (ast::UnaryOp::Negate, sem_tree::TypeSpec::Real) => {
+            emit_real_op(RealOp::Minus, &[exp.codegen(context)?], context)
         }
-        ast::UnaryOp::Not => {
-            if matches!(exp.typ, sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool) {
-                let exp_val = exp.codegen(context)?.into_int_value();
-                let res = context.builder.build_not(exp_val, "not")?;
-                Ok(res.as_any_value_enum())
-            } else {
-                Err(CodeGenError::UnsupportedType)
-            }
-        }
-    }
-}
-
-fn codegen_real_unary_op<'ctx>(
-    exp: &sem_tree::TypedExpression,
-    context: &CodeGenContext<'ctx>,
-    op: &ast::UnaryOp,
-) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    match op {
-        ast::UnaryOp::Negate if exp.typ == sem_tree::TypeSpec::Real => {
-            let exp_val = exp.codegen(context)?;
-            emit_real_op(RealOp::Minus, &[exp_val], context)
+        (ast::UnaryOp::Not, sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool) => {
+            let exp_val = exp.codegen(context)?.into_int_value();
+            Ok(context
+                .builder
+                .build_not(exp_val, "not")?
+                .as_any_value_enum())
         }
         _ => Err(CodeGenError::UnsupportedType),
     }
@@ -185,94 +155,106 @@ fn codegen_binary_op<'ctx>(
     }
 }
 
+/// The relation that a comparison operator tests.
+#[derive(Clone, Copy)]
+enum Relation {
+    Equal,
+    NotEqual,
+    Less,
+    Greater,
+    LessOrEqual,
+    GreaterOrEqual,
+}
+
+impl Relation {
+    fn int_predicate(self) -> IntPredicate {
+        match self {
+            Relation::Equal => IntPredicate::EQ,
+            Relation::NotEqual => IntPredicate::NE,
+            Relation::Less => IntPredicate::SLT,
+            Relation::Greater => IntPredicate::SGT,
+            Relation::LessOrEqual => IntPredicate::SLE,
+            Relation::GreaterOrEqual => IntPredicate::SGE,
+        }
+    }
+
+    fn float_predicate(self) -> FloatPredicate {
+        match self {
+            Relation::Equal => FloatPredicate::OEQ,
+            Relation::NotEqual => FloatPredicate::ONE,
+            Relation::Less => FloatPredicate::OLT,
+            Relation::Greater => FloatPredicate::OGT,
+            Relation::LessOrEqual => FloatPredicate::OLE,
+            Relation::GreaterOrEqual => FloatPredicate::OGE,
+        }
+    }
+}
+
+/// A comparison operator: the relation it tests, and whether it negates the result.
+struct Comparison {
+    relation: Relation,
+    negated: bool,
+}
+
+/// `a ~< b` is `~(a < b)`. It isn't `a >= b`, which is false for reals when an operand is a NaN.
+fn comparison(op: &ast::BinaryOp) -> Option<Comparison> {
+    let (relation, negated) = match op {
+        ast::BinaryOp::Equals => (Relation::Equal, false),
+        ast::BinaryOp::NotEquals => (Relation::NotEqual, false),
+        ast::BinaryOp::LessThan => (Relation::Less, false),
+        ast::BinaryOp::GreaterThan => (Relation::Greater, false),
+        ast::BinaryOp::LessThanOrEqual => (Relation::LessOrEqual, false),
+        ast::BinaryOp::GreaterThanOrEqual => (Relation::GreaterOrEqual, false),
+        ast::BinaryOp::NotLessThan => (Relation::Less, true),
+        ast::BinaryOp::NotGreaterThan => (Relation::Greater, true),
+        ast::BinaryOp::NotLessThanOrEqual => (Relation::LessOrEqual, true),
+        ast::BinaryOp::NotGreaterThanOrEqual => (Relation::GreaterOrEqual, true),
+        _ => return None,
+    };
+    Some(Comparison { relation, negated })
+}
+
+fn negate_if<'ctx>(
+    negated: bool,
+    compared: IntValue<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let result = if negated {
+        context.builder.build_not(compared, "not")?
+    } else {
+        compared
+    };
+    Ok(result.as_any_value_enum())
+}
+
 fn codegen_int_binary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    enum Lowering {
-        Op(IntOp),
-        Compare(inkwell::IntPredicate),
-        NegatedCompare(inkwell::IntPredicate),
+    if let Some(comparison) = comparison(op) {
+        let lhs_val = lhs.codegen(context)?;
+        let rhs_val = rhs.codegen(context)?;
+        let compared = context.builder.build_int_compare(
+            comparison.relation.int_predicate(),
+            lhs_val.into_int_value(),
+            rhs_val.into_int_value(),
+            op.to_name(),
+        )?;
+        return negate_if(comparison.negated, compared, context);
     }
-    let lowering = match op {
-        ast::BinaryOp::Add => Lowering::Op(IntOp::Add),
-        ast::BinaryOp::Sub => Lowering::Op(IntOp::Sub),
-        ast::BinaryOp::Mul => Lowering::Op(IntOp::Mul),
-        ast::BinaryOp::Div => Lowering::Op(IntOp::Div),
-        ast::BinaryOp::Remainder => Lowering::Op(IntOp::Mod),
-        ast::BinaryOp::Pow => Lowering::Op(IntOp::Power),
-        ast::BinaryOp::Equals
-        | ast::BinaryOp::LessThan
-        | ast::BinaryOp::GreaterThan
-        | ast::BinaryOp::NotEquals
-        | ast::BinaryOp::GreaterThanOrEqual
-        | ast::BinaryOp::LessThanOrEqual => Lowering::Compare(int_predicate_from_binary_op(op)?),
-        ast::BinaryOp::NotLessThan
-        | ast::BinaryOp::NotGreaterThan
-        | ast::BinaryOp::NotLessThanOrEqual
-        | ast::BinaryOp::NotGreaterThanOrEqual => {
-            Lowering::NegatedCompare(int_predicate_for_negated_binary_op(op)?)
-        }
-        ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
-            return Err(CodeGenError::UnsupportedType);
-        }
+    let int_op = match op {
+        ast::BinaryOp::Add => IntOp::Add,
+        ast::BinaryOp::Sub => IntOp::Sub,
+        ast::BinaryOp::Mul => IntOp::Mul,
+        ast::BinaryOp::Div => IntOp::Div,
+        ast::BinaryOp::Remainder => IntOp::Mod,
+        ast::BinaryOp::Pow => IntOp::Power,
+        _ => return Err(CodeGenError::UnsupportedType),
     };
-    let lhs_val = lhs.codegen(context)?;
-    let rhs_val = rhs.codegen(context)?;
-    match lowering {
-        Lowering::Op(int_op) => emit_int_op(int_op, &[lhs_val, rhs_val], context),
-        Lowering::Compare(predicate) => {
-            let res = context.builder.build_int_compare(
-                predicate,
-                lhs_val.into_int_value(),
-                rhs_val.into_int_value(),
-                op.to_name(),
-            )?;
-            Ok(res.as_any_value_enum())
-        }
-        Lowering::NegatedCompare(predicate) => {
-            let base = context.builder.build_int_compare(
-                predicate,
-                lhs_val.into_int_value(),
-                rhs_val.into_int_value(),
-                op.to_name(),
-            )?;
-            let res = context.builder.build_not(base, "not")?;
-            Ok(res.as_any_value_enum())
-        }
-    }
-}
-
-fn int_predicate_from_binary_op(op: &ast::BinaryOp) -> Result<inkwell::IntPredicate, CodeGenError> {
-    match op {
-        ast::BinaryOp::Equals => Ok(inkwell::IntPredicate::EQ),
-        ast::BinaryOp::NotEquals => Ok(inkwell::IntPredicate::NE),
-        ast::BinaryOp::LessThan => Ok(inkwell::IntPredicate::SLT),
-        ast::BinaryOp::GreaterThan => Ok(inkwell::IntPredicate::SGT),
-        ast::BinaryOp::LessThanOrEqual => Ok(inkwell::IntPredicate::SLE),
-        ast::BinaryOp::GreaterThanOrEqual => Ok(inkwell::IntPredicate::SGE),
-        _ => Err(CodeGenError::InvalidOperator(format!(
-            "{:?} is not a valid int comparison operator",
-            op
-        ))),
-    }
-}
-
-fn int_predicate_for_negated_binary_op(
-    op: &ast::BinaryOp,
-) -> Result<inkwell::IntPredicate, CodeGenError> {
-    match op {
-        ast::BinaryOp::NotLessThan => Ok(inkwell::IntPredicate::SLT),
-        ast::BinaryOp::NotGreaterThan => Ok(inkwell::IntPredicate::SGT),
-        ast::BinaryOp::NotLessThanOrEqual => Ok(inkwell::IntPredicate::SLE),
-        ast::BinaryOp::NotGreaterThanOrEqual => Ok(inkwell::IntPredicate::SGE),
-        _ => Err(CodeGenError::InvalidOperator(format!(
-            "{:?} is not a valid negated int comparison operator",
-            op
-        ))),
-    }
+    let args = [lhs.codegen(context)?, rhs.codegen(context)?];
+    emit_int_op(int_op, &args, context)
 }
 
 fn codegen_real_binary_op<'ctx>(
@@ -281,97 +263,39 @@ fn codegen_real_binary_op<'ctx>(
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    enum Lowering {
-        Op(RealOp),
-        Remainder,
-        Compare(inkwell::FloatPredicate),
-        NegatedCompare(inkwell::FloatPredicate),
-    }
-    let lowering = match op {
-        ast::BinaryOp::Add => Lowering::Op(RealOp::Add),
-        ast::BinaryOp::Sub => Lowering::Op(RealOp::Sub),
-        ast::BinaryOp::Mul => Lowering::Op(RealOp::Mul),
-        ast::BinaryOp::Div => Lowering::Op(RealOp::Div),
-        ast::BinaryOp::Pow => Lowering::Op(RealOp::Power),
-        // Section 7.4 lists mod among the real operations, but Appendix II, section 4 defines no
-        // real$mod. Until operators become type operations, `//` on reals stays unchecked.
-        ast::BinaryOp::Remainder => Lowering::Remainder,
-        ast::BinaryOp::Equals
-        | ast::BinaryOp::LessThan
-        | ast::BinaryOp::GreaterThan
-        | ast::BinaryOp::NotEquals
-        | ast::BinaryOp::LessThanOrEqual
-        | ast::BinaryOp::GreaterThanOrEqual => {
-            Lowering::Compare(float_predicate_from_binary_op(op)?)
-        }
-        ast::BinaryOp::NotLessThan
-        | ast::BinaryOp::NotGreaterThan
-        | ast::BinaryOp::NotLessThanOrEqual
-        | ast::BinaryOp::NotGreaterThanOrEqual => {
-            Lowering::NegatedCompare(float_predicate_for_negated_binary_op(op)?)
-        }
-        ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor => {
-            return Err(CodeGenError::UnsupportedType);
-        }
-    };
-    let lhs_val = lhs.codegen(context)?;
-    let rhs_val = rhs.codegen(context)?;
-    let compare = |predicate| {
-        context.builder.build_float_compare(
-            predicate,
+    if let Some(comparison) = comparison(op) {
+        let lhs_val = lhs.codegen(context)?;
+        let rhs_val = rhs.codegen(context)?;
+        let compared = context.builder.build_float_compare(
+            comparison.relation.float_predicate(),
             lhs_val.into_float_value(),
             rhs_val.into_float_value(),
             op.to_name(),
-        )
-    };
-    match lowering {
-        Lowering::Op(real_op) => emit_real_op(real_op, &[lhs_val, rhs_val], context),
-        Lowering::Remainder => {
-            let res = context.builder.build_float_rem(
+        )?;
+        return negate_if(comparison.negated, compared, context);
+    }
+    let real_op = match op {
+        ast::BinaryOp::Add => RealOp::Add,
+        ast::BinaryOp::Sub => RealOp::Sub,
+        ast::BinaryOp::Mul => RealOp::Mul,
+        ast::BinaryOp::Div => RealOp::Div,
+        ast::BinaryOp::Pow => RealOp::Power,
+        // Section 7.4 lists mod among the real operations, but Appendix II, section 4 defines no
+        // real$mod. Until operators become type operations, `//` on reals stays unchecked.
+        ast::BinaryOp::Remainder => {
+            let lhs_val = lhs.codegen(context)?;
+            let rhs_val = rhs.codegen(context)?;
+            let rem = context.builder.build_float_rem(
                 lhs_val.into_float_value(),
                 rhs_val.into_float_value(),
                 "rem",
             )?;
-            Ok(res.as_any_value_enum())
+            return Ok(rem.as_any_value_enum());
         }
-        Lowering::Compare(predicate) => Ok(compare(predicate)?.as_any_value_enum()),
-        Lowering::NegatedCompare(predicate) => {
-            let res = context.builder.build_not(compare(predicate)?, "not")?;
-            Ok(res.as_any_value_enum())
-        }
-    }
-}
-
-fn float_predicate_from_binary_op(
-    op: &ast::BinaryOp,
-) -> Result<inkwell::FloatPredicate, CodeGenError> {
-    match op {
-        ast::BinaryOp::Equals => Ok(inkwell::FloatPredicate::OEQ),
-        ast::BinaryOp::NotEquals => Ok(inkwell::FloatPredicate::ONE),
-        ast::BinaryOp::LessThan => Ok(inkwell::FloatPredicate::OLT),
-        ast::BinaryOp::GreaterThan => Ok(inkwell::FloatPredicate::OGT),
-        ast::BinaryOp::LessThanOrEqual => Ok(inkwell::FloatPredicate::OLE),
-        ast::BinaryOp::GreaterThanOrEqual => Ok(inkwell::FloatPredicate::OGE),
-        _ => Err(CodeGenError::InvalidOperator(format!(
-            "{:?} is not a valid float comparison operator",
-            op
-        ))),
-    }
-}
-
-fn float_predicate_for_negated_binary_op(
-    op: &ast::BinaryOp,
-) -> Result<inkwell::FloatPredicate, CodeGenError> {
-    match op {
-        ast::BinaryOp::NotLessThan => Ok(inkwell::FloatPredicate::OLT),
-        ast::BinaryOp::NotGreaterThan => Ok(inkwell::FloatPredicate::OGT),
-        ast::BinaryOp::NotLessThanOrEqual => Ok(inkwell::FloatPredicate::OLE),
-        ast::BinaryOp::NotGreaterThanOrEqual => Ok(inkwell::FloatPredicate::OGE),
-        _ => Err(CodeGenError::InvalidOperator(format!(
-            "{:?} is not a valid negated float comparison operator",
-            op
-        ))),
-    }
+        _ => return Err(CodeGenError::UnsupportedType),
+    };
+    let args = [lhs.codegen(context)?, rhs.codegen(context)?];
+    emit_real_op(real_op, &args, context)
 }
 
 fn codegen_bool_binary_op<'ctx>(
