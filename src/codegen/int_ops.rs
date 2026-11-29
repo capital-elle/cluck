@@ -3,11 +3,11 @@
 //! Signals aren't implemented yet, so an operation that would signal aborts the program with
 //! `llvm.trap` instead.
 
-use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue, IntValue};
+use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 use inkwell::IntPredicate;
 
 use super::error::CodeGenError;
-use super::inkwell_utils::intrinsic_function;
+use super::inkwell_utils::{intrinsic_function, trap_function, trap_if};
 use super::CodeGenContext;
 use crate::semantic::builtins::IntOp;
 
@@ -341,32 +341,4 @@ pub(super) fn with_overflow<'ctx>(
         .build_extract_value(pair, 1, &format!("{name}.overflowed"))?
         .into_int_value();
     Ok((result, overflowed))
-}
-
-/// Abort the program if `condition` is true, and continue in a new block otherwise.
-pub(super) fn trap_if<'ctx>(
-    context: &CodeGenContext<'ctx>,
-    condition: IntValue<'ctx>,
-    name: &str,
-) -> Result<(), CodeGenError> {
-    let builder = &context.builder;
-    let function = context.current_function()?;
-    let trap = trap_function(context)?;
-    let trap_bb = context.context.append_basic_block(function, name);
-    let continue_bb = context
-        .context
-        .append_basic_block(function, &format!("{name}.ok"));
-    builder.build_conditional_branch(condition, trap_bb, continue_bb)?;
-    builder.position_at_end(trap_bb);
-    builder.build_call(trap, &[], "")?;
-    builder.build_unreachable()?;
-    builder.position_at_end(continue_bb);
-    Ok(())
-}
-
-/// The `llvm.trap` intrinsic, which aborts the program.
-fn trap_function<'ctx>(
-    context: &CodeGenContext<'ctx>,
-) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    intrinsic_function(context, "llvm.trap", &[])
 }
