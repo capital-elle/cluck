@@ -8,7 +8,4 @@ src: |
       tiny = 1.0e-400
       r: real := tiny
   end start_up
-err: |-
-  ConstantEvaluation(
-      "real literal underflows",
-  )
+err: RealLiteralUnderflow

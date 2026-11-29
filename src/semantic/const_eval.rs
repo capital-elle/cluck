@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use crate::lex::{CluChar, CluReal, CluString, SourceSpan};
+use crate::lex::{CluChar, CluString, SourceSpan};
 use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
@@ -373,14 +373,16 @@ impl Evaluator<'_, '_> {
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
         let left_outcome = self.expression(left, mode)?;
-        expect_bool(&left_outcome.typ()).map_err(|error| error.at(left.span))?;
+        analyzer::check_expression_type(&left_outcome.typ(), &TypeSpec::Bool)
+            .map_err(|error| error.at(left.span))?;
         let decided = match &left_outcome {
             Outcome::Value(ConstValue::Bool(b)) => *b == (op == ast::BinaryOp::Cor),
             _ => false,
         };
         let right_mode = if decided { Mode::Check } else { mode };
         let right_outcome = self.expression(right, right_mode)?;
-        expect_bool(&right_outcome.typ()).map_err(|error| error.at(right.span))?;
+        analyzer::check_expression_type(&right_outcome.typ(), &TypeSpec::Bool)
+            .map_err(|error| error.at(right.span))?;
         match (mode, decided) {
             (Mode::Check, _) => Ok(Outcome::Checked(TypeSpec::Bool)),
             (Mode::Evaluate, true) => Ok(left_outcome),
@@ -393,7 +395,7 @@ impl Evaluator<'_, '_> {
             ast::Primary::Nil => ConstValue::Null,
             ast::Primary::BoolLiteral(b) => ConstValue::Bool(*b),
             ast::Primary::IntLiteral(i) => ConstValue::Int(*i),
-            ast::Primary::RealLiteral(r) => ConstValue::Real(real_literal(*r)?),
+            ast::Primary::RealLiteral(r) => ConstValue::Real(analyzer::check_real_literal(*r)?),
             ast::Primary::CharLiteral(c) => ConstValue::Char(*c),
             ast::Primary::StringLiteral(s) => ConstValue::String(s.clone()),
             ast::Primary::Identifier(name) => self.identifier(name)?,
@@ -488,12 +490,7 @@ impl Evaluator<'_, '_> {
         if !constant_signature {
             return Err(SemanticError::NonConstantEquate(format!("'{op_name}'")));
         }
-        let [result_type] = op.returns() else {
-            return Err(SemanticError::CallNotSingleValued {
-                name: op_name,
-                results: op.returns().len(),
-            });
-        };
+        let result_type = analyzer::single_result(&op_name, op.returns())?;
 
         let outcomes = first.into_iter().map(|outcome| (Ok(outcome), None)).chain(
             args.iter()
@@ -641,26 +638,6 @@ fn int_parse(bytes: &[u8]) -> Result<i64, SemanticError> {
     })
 }
 
-/// A real constant must be a normalized, finite value (Appendix II, section 4).
-///
-/// The lexer records whether the significand was nonzero before rounding to `f64`, so a literal
-/// such as `1e-400` that rounds all the way to `0.0` still reports underflow while actual zero
-/// literals such as `0.0e-400` succeed. A literal whose exact value is just outside the range but
-/// rounds to `Real_Max` or `Real_Min` is accepted.
-fn real_literal(r: CluReal) -> Result<f64, SemanticError> {
-    if !r.value.is_finite() {
-        return Err(SemanticError::ConstantEvaluation(
-            "real literal overflows".to_owned(),
-        ));
-    }
-    if r.value.is_subnormal() || (r.nonzero_significand && r.value == 0.0) {
-        return Err(SemanticError::ConstantEvaluation(
-            "real literal underflows".to_owned(),
-        ));
-    }
-    Ok(r.value)
-}
-
 /// Check a real operation's result as code generation does. `nonzero` says whether the exact
 /// result is nonzero, so a zero result means it underflowed. IEEE 754 arithmetic rounds before
 /// this check, so an exact result just outside the range that rounds to `Real_Max` or `Real_Min`
@@ -751,16 +728,6 @@ fn real_to_int(name: &str, integral: f64) -> Result<ConstValue, SemanticError> {
     } else {
         Err(signal(name, "overflow"))
     }
-}
-
-fn expect_bool(typ: &TypeSpec) -> Result<(), SemanticError> {
-    if *typ != TypeSpec::Bool {
-        return Err(SemanticError::TypeMismatch(
-            format!("{typ:?}"),
-            "Bool".to_owned(),
-        ));
-    }
-    Ok(())
 }
 
 fn unary_type(op: ast::UnaryOp, typ: &TypeSpec) -> Result<TypeSpec, SemanticError> {
@@ -1042,10 +1009,7 @@ mod tests {
                 format!("start_up = proc ()\n  z = {bad_literal}\n  r: real := z\nend start_up\n");
             let (module, _) = analyze_str(&src);
             let err = module.expect_err(&format!("expected {bad_literal} to underflow"));
-            assert_eq!(
-                err.to_string(),
-                "constant evaluation failed: real literal underflows"
-            );
+            assert_eq!(err.to_string(), "real literal underflows");
         }
     }
 

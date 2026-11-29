@@ -58,6 +58,10 @@ pub enum SemanticError {
     CyclicEquate(String),
     /// Evaluating an equate's value would signal, or gives a value that isn't representable.
     ConstantEvaluation(String),
+    /// A real literal exceeds `Real_Max`.
+    RealLiteralOverflow,
+    /// A nonzero real literal is smaller in magnitude than `Real_Min`.
+    RealLiteralUnderflow,
     /// An invocation names something that isn't a procedure, such as a variable or an equate.
     NotCallable(String),
     /// A type spec names something that isn't a type, such as a variable or a constant equate.
@@ -118,6 +122,8 @@ impl fmt::Display for SemanticError {
             SemanticError::ConstantEvaluation(what) => {
                 write!(f, "constant evaluation failed: {what}")
             }
+            SemanticError::RealLiteralOverflow => write!(f, "real literal overflows"),
+            SemanticError::RealLiteralUnderflow => write!(f, "real literal underflows"),
             SemanticError::NotCallable(name) => write!(f, "'{name}' is not a procedure"),
             SemanticError::NotAType(name) => write!(f, "'{name}' is not a type"),
             SemanticError::NotAValue(name) => write!(f, "'{name}' is a type, not a value"),

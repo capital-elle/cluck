@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/real_literal_overflow.clu
+---
+src: |
+  start_up = proc()
+      r: real := 1.0e400
+  end start_up
+err: RealLiteralOverflow
