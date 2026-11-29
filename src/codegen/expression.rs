@@ -9,6 +9,7 @@ use crate::parser::ast;
 use crate::semantic::builtins::{IntOp, RealOp};
 use crate::semantic::sem_tree;
 
+use inkwell::basic_block::BasicBlock;
 use inkwell::module::Linkage;
 use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 use inkwell::AddressSpace;
@@ -305,7 +306,7 @@ fn codegen_bool_binary_op<'ctx>(
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     if op == &ast::BinaryOp::Cand || op == &ast::BinaryOp::Cor {
-        return codegen_bool_short_op(context, lhs, rhs, op);
+        return codegen_short_circuit(context, lhs, rhs, op);
     }
     let lhs_val = lhs.codegen(context)?.into_int_value();
     let rhs_val = rhs.codegen(context)?.into_int_value();
@@ -317,64 +318,60 @@ fn codegen_bool_binary_op<'ctx>(
     Ok(res.as_any_value_enum())
 }
 
-fn codegen_bool_short_op<'ctx>(
+/// `cand` and `cor`, which evaluate `rhs` only when `lhs` doesn't decide the result already:
+/// `false cand x` is false, and `true cor x` is true.
+fn codegen_short_circuit<'ctx>(
     context: &CodeGenContext<'ctx>,
     lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let is_cand = match op {
+        ast::BinaryOp::Cand => true,
+        ast::BinaryOp::Cor => false,
+        _ => return Err(CodeGenError::UnsupportedType),
+    };
     let lhs_val = lhs.codegen(context)?.into_int_value();
 
-    let my_function = context.current_function()?;
-
-    let true_bb = context.context.append_basic_block(my_function, "true");
-    let false_bb = context.context.append_basic_block(my_function, "false");
-    let merge_bb = context.context.append_basic_block(my_function, "merge");
-
+    let function = context.current_function()?;
+    let true_bb = context.context.append_basic_block(function, "true");
+    let false_bb = context.context.append_basic_block(function, "false");
+    let merge_bb = context.context.append_basic_block(function, "merge");
     context
         .builder
         .build_conditional_branch(lhs_val, true_bb, false_bb)?;
 
-    context.builder.position_at_end(true_bb);
-    let mut rhs_val = None;
-    let mut rhs_bb = None;
-    if op == &ast::BinaryOp::Cor {
+    let jump_to_merge = |block| -> Result<(), CodeGenError> {
+        context.builder.position_at_end(block);
         context.builder.build_unconditional_branch(merge_bb)?;
-    } else {
-        rhs_val = Some(rhs.codegen(context)?.into_int_value());
-        rhs_bb = context.builder.get_insert_block();
+        Ok(())
+    };
+    // `rhs` may emit blocks of its own, so this returns the block it ends in along with its value.
+    let emit_rhs_and_jump = |block| -> Result<(IntValue<'ctx>, BasicBlock<'ctx>), CodeGenError> {
+        context.builder.position_at_end(block);
+        let rhs_val = rhs.codegen(context)?.into_int_value();
+        let end_bb = context.current_block()?;
         context.builder.build_unconditional_branch(merge_bb)?;
-    }
-
-    context.builder.position_at_end(false_bb);
-    if op == &ast::BinaryOp::Cand {
-        context.builder.build_unconditional_branch(merge_bb)?;
-    } else {
-        rhs_val = Some(rhs.codegen(context)?.into_int_value());
-        rhs_bb = context.builder.get_insert_block();
-        context.builder.build_unconditional_branch(merge_bb)?;
-    }
-
-    context.builder.position_at_end(merge_bb);
-    let res = if op == &ast::BinaryOp::Cand {
-        let phi = context
-            .builder
-            .build_phi(context.context.bool_type(), "and_res")?;
-        phi.add_incoming(&[
-            (&rhs_val.unwrap(), rhs_bb.unwrap()),
-            (&context.context.bool_type().const_zero(), false_bb),
-        ]);
-        phi.as_any_value_enum()
-    } else {
-        let phi = context
-            .builder
-            .build_phi(context.context.bool_type(), "or_res")?;
-        phi.add_incoming(&[
-            (&context.context.bool_type().const_int(1, false), true_bb),
-            (&rhs_val.unwrap(), rhs_bb.unwrap()),
-        ]);
-        phi.as_any_value_enum()
+        Ok((rhs_val, end_bb))
     };
 
-    Ok(res)
+    // Each recipe fills the true block before the false one, which keeps the order of the merge
+    // block's predecessors in the IR stable.
+    let bool_type = context.context.bool_type();
+    let phi = if is_cand {
+        let (rhs_val, rhs_bb) = emit_rhs_and_jump(true_bb)?;
+        jump_to_merge(false_bb)?;
+        context.builder.position_at_end(merge_bb);
+        let phi = context.builder.build_phi(bool_type, "and_res")?;
+        phi.add_incoming(&[(&rhs_val, rhs_bb), (&bool_type.const_zero(), false_bb)]);
+        phi
+    } else {
+        jump_to_merge(true_bb)?;
+        let (rhs_val, rhs_bb) = emit_rhs_and_jump(false_bb)?;
+        context.builder.position_at_end(merge_bb);
+        let phi = context.builder.build_phi(bool_type, "or_res")?;
+        phi.add_incoming(&[(&bool_type.const_all_ones(), true_bb), (&rhs_val, rhs_bb)]);
+        phi
+    };
+    Ok(phi.as_any_value_enum())
 }
