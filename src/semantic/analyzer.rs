@@ -13,7 +13,8 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Decl, Expression, Module, OwnVar, Procedure, Statement, TopLevelItem, TypeSpec, TypedExpression,
+    Decl, Expression, Module, OwnVar, Primary, Procedure, Prototype, Statement, TopLevelItem,
+    TypeSpec, TypedExpression,
 };
 
 /// A symbol bound in a lexical scope.
@@ -278,19 +279,7 @@ impl<'lib> Analyzer<'lib> {
                     .map_err(|error| error.at(item.span))?;
                 tli_list.push(processed_item);
             }
-            let protos = analyzer.process_prototypes()?;
-            let extern_protos: Vec<_> = protos
-                .iter()
-                .filter(|p| {
-                    // A prototype with no recorded definition module (e.g. a native/FFI proc) is
-                    // treated as external, since it isn't defined in this module either way.
-                    analyzer
-                        .lib
-                        .get_definition_module(&p.name)
-                        .is_none_or(|m| m != analyzer.module_name)
-                })
-                .cloned()
-                .collect();
+            let extern_protos = analyzer.process_external_prototypes()?;
             Ok(Module {
                 components: tli_list,
                 external_prototypes: extern_protos,
@@ -323,15 +312,23 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
-    fn process_prototypes(&mut self) -> Result<Vec<super::sem_tree::Prototype>, SemanticError> {
+    fn process_external_prototypes(&self) -> Result<Vec<Prototype>, SemanticError> {
         let mut protos = vec![];
         for name in &self.invocations {
-            let proc = self
+            // A procedure with no recorded definition module (e.g. a native/FFI proc) is treated
+            // as external, since it isn't defined in this module either way.
+            if self
+                .lib
+                .get_definition_module(name)
+                .is_some_and(|m| m == self.module_name)
+            {
+                continue;
+            }
+            let Abstraction::Proc { args, returns, .. } = self
                 .lib
                 .get_proc(name)
                 .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
-            let Abstraction::Proc { args, returns, .. } = proc;
-            protos.push(super::sem_tree::Prototype {
+            protos.push(Prototype {
                 name: name.clone(),
                 args: args.clone(),
                 returns: returns.clone(),
@@ -427,14 +424,7 @@ impl<'lib> Analyzer<'lib> {
                         .map_err(|error| error.at(own_var.span))?,
                 );
             }
-            let mut statements = vec![];
-            for s in &ast.statements {
-                statements.push(
-                    analyzer
-                        .process_statement(&s.node)
-                        .map_err(|error| error.at(s.span))?,
-                );
-            }
+            let statements = analyzer.process_statements(&ast.statements)?;
             Ok(super::sem_tree::RoutineBody {
                 own_vars,
                 statements,
@@ -488,14 +478,8 @@ impl<'lib> Analyzer<'lib> {
                     return Err(SemanticError::DuplicateSymbol(name.clone()));
                 }
                 let my_type = self.process_typespec(typ)?;
-                let initializer: TypedExpression = self.process_expression(exp)?;
-
-                if initializer.typ != my_type {
-                    return Err(SemanticError::TypeMismatch(
-                        format!("{:?}", initializer.typ),
-                        format!("{:?}", my_type),
-                    ));
-                }
+                let initializer = self.process_expression(exp)?;
+                check_expression_type(&initializer.typ, &my_type)?;
 
                 self.bind_variable(name, my_type.clone())?;
 
@@ -511,13 +495,7 @@ impl<'lib> Analyzer<'lib> {
                 else_,
             } => {
                 let cond = self.process_expression(condition)?;
-
-                if cond.typ != TypeSpec::Bool {
-                    return Err(SemanticError::TypeMismatch(
-                        format!("{:?}", cond.typ),
-                        "Bool".to_string(),
-                    ));
-                }
+                check_expression_type(&cond.typ, &TypeSpec::Bool)?;
 
                 let then_body = self.with_scope(|analyzer| analyzer.process_body(then))?;
                 let else_body = self.with_scope(|analyzer| {
@@ -532,13 +510,7 @@ impl<'lib> Analyzer<'lib> {
             }
             ast::Statement::While { condition, body } => {
                 let cond = self.process_expression(condition)?;
-
-                if cond.typ != TypeSpec::Bool {
-                    return Err(SemanticError::TypeMismatch(
-                        format!("{:?}", cond.typ),
-                        "Bool".to_string(),
-                    ));
-                }
+                check_expression_type(&cond.typ, &TypeSpec::Bool)?;
 
                 self.loop_depth += 1;
                 let body = self.with_scope(|analyzer| analyzer.process_body(body));
@@ -573,12 +545,7 @@ impl<'lib> Analyzer<'lib> {
             ast::Statement::Assign { name, exp } => {
                 let my_type = self.resolve_assignable_var(name)?;
                 let initializer = self.process_expression(exp)?;
-                if initializer.typ != my_type {
-                    return Err(SemanticError::TypeMismatch(
-                        format!("{:?}", initializer.typ),
-                        format!("{:?}", my_type),
-                    ));
-                }
+                check_expression_type(&initializer.typ, &my_type)?;
                 Ok(Statement::Assign {
                     name: name.clone(),
                     exp: initializer,
@@ -667,28 +634,39 @@ impl<'lib> Analyzer<'lib> {
                 Ok(Statement::BuiltinCall { op, args })
             }
             ast::Statement::Invocation { target, args } => {
-                let (target, args, _) = self.process_proc_call(target, args)?;
-                Ok(Statement::Invocation { target, args })
+                let (name, args, _) = self.process_proc_call(target, args)?;
+                Ok(Statement::Invocation {
+                    target: Primary::Identifier(name),
+                    args,
+                })
             }
         }
     }
 
-    fn process_body(&mut self, ast: &ast::Body) -> Result<super::sem_tree::Body, SemanticError> {
-        self.process_equates(&ast.equates)?;
-        let mut statements = vec![];
-        for s in &ast.statements {
-            statements.push(
+    fn process_statements(
+        &mut self,
+        statements: &[ast::SpannedStatement],
+    ) -> Result<Vec<Statement>, SemanticError> {
+        let mut out = Vec::with_capacity(statements.len());
+        for s in statements {
+            out.push(
                 self.process_statement(&s.node)
                     .map_err(|error| error.at(s.span))?,
             );
         }
+        Ok(out)
+    }
+
+    fn process_body(&mut self, ast: &ast::Body) -> Result<super::sem_tree::Body, SemanticError> {
+        self.process_equates(&ast.equates)?;
+        let statements = self.process_statements(&ast.statements)?;
         Ok(super::sem_tree::Body { statements })
     }
 
     fn process_expression(
         &mut self,
         ast: &ast::SpannedExpression,
-    ) -> Result<super::sem_tree::TypedExpression, SemanticError> {
+    ) -> Result<TypedExpression, SemanticError> {
         self.process_expression_node(&ast.node)
             .map_err(|error| error.at(ast.span))
     }
@@ -696,52 +674,70 @@ impl<'lib> Analyzer<'lib> {
     fn process_expression_node(
         &mut self,
         ast: &ast::Expression,
-    ) -> Result<super::sem_tree::TypedExpression, SemanticError> {
-        let exp = match ast {
-            ast::Expression::UnaryExp { op, exp } => Expression::UnaryExp {
-                op: *op,
-                exp: Box::new(self.process_expression(exp)?),
-            },
-            ast::Expression::BinaryExp { op, left, right } => Expression::BinaryExp {
-                op: *op,
-                left: Box::new(self.process_expression(left)?),
-                right: Box::new(self.process_expression(right)?),
-            },
-            ast::Expression::Primary(primary) => return self.process_primary(primary),
-        };
-        self.add_type_to_expression(exp)
+    ) -> Result<TypedExpression, SemanticError> {
+        match ast {
+            ast::Expression::UnaryExp { op, exp } => {
+                let exp = self.process_expression(exp)?;
+                Ok(TypedExpression {
+                    typ: exp.typ.clone(),
+                    exp: Expression::UnaryExp {
+                        op: *op,
+                        exp: Box::new(exp),
+                    },
+                })
+            }
+            ast::Expression::BinaryExp { op, left, right } => {
+                let left = self.process_expression(left)?;
+                let right = self.process_expression(right)?;
+                check_expression_type(&left.typ, &right.typ)?;
+                let typ = if op.is_boolean() {
+                    TypeSpec::Bool
+                } else {
+                    left.typ.clone()
+                };
+                Ok(TypedExpression {
+                    typ,
+                    exp: Expression::BinaryExp {
+                        op: *op,
+                        left: Box::new(left),
+                        right: Box::new(right),
+                    },
+                })
+            }
+            ast::Expression::Primary(primary) => self.process_primary(primary),
+        }
     }
 
     fn process_primary(
         &mut self,
         primary: &ast::Primary,
     ) -> Result<TypedExpression, SemanticError> {
-        let exp = match primary {
-            &ast::Primary::BoolLiteral(b) => {
-                Expression::Primary(super::sem_tree::Primary::BoolLiteral(b))
+        let typed = |typ, primary| TypedExpression {
+            typ,
+            exp: Expression::Primary(primary),
+        };
+        match primary {
+            &ast::Primary::BoolLiteral(b) => Ok(typed(TypeSpec::Bool, Primary::BoolLiteral(b))),
+            &ast::Primary::IntLiteral(i) => Ok(typed(TypeSpec::Int, Primary::IntLiteral(i))),
+            &ast::Primary::RealLiteral(r) => {
+                Ok(typed(TypeSpec::Real, Primary::RealLiteral(r.value)))
             }
-            ast::Primary::IntLiteral(i) => {
-                Expression::Primary(super::sem_tree::Primary::IntLiteral(*i))
+            &ast::Primary::CharLiteral(c) => Ok(typed(TypeSpec::Char, Primary::CharLiteral(c))),
+            ast::Primary::StringLiteral(s) => {
+                Ok(typed(TypeSpec::String, Primary::StringLiteral(s.clone())))
             }
-            ast::Primary::RealLiteral(r) => {
-                Expression::Primary(super::sem_tree::Primary::RealLiteral(r.value))
-            }
-            ast::Primary::CharLiteral(c) => {
-                Expression::Primary(super::sem_tree::Primary::CharLiteral(*c))
-            }
-            ast::Primary::StringLiteral(ref s) => {
-                Expression::Primary(super::sem_tree::Primary::StringLiteral(s.clone()))
-            }
-            ast::Primary::Nil => Expression::Primary(super::sem_tree::Primary::Nil),
+            ast::Primary::Nil => Ok(typed(TypeSpec::Null, Primary::Nil)),
             ast::Primary::Identifier(name) => match self.lookup(name) {
-                Some(Binding::Variable(_)) => {
-                    Expression::Primary(super::sem_tree::Primary::Identifier(name.clone()))
+                Some(Binding::Variable(typ)) => {
+                    Ok(typed(typ.clone(), Primary::Identifier(name.clone())))
                 }
-                Some(Binding::Constant { value, .. }) => Expression::Primary(value.to_primary()),
-                Some(Binding::Type(_)) => return Err(SemanticError::NotAValue(name.clone())),
-                None if name == "stream" => return Err(SemanticError::NotAValue(name.clone())),
+                Some(Binding::Constant { typ, value }) => {
+                    Ok(typed(typ.clone(), value.to_primary()))
+                }
+                Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.clone())),
+                None if name == "stream" => Err(SemanticError::NotAValue(name.clone())),
                 Some(Binding::Procedure) | None => {
-                    return Err(SemanticError::UndefinedSymbol(name.clone()))
+                    Err(SemanticError::UndefinedSymbol(name.clone()))
                 }
             },
             ast::Primary::Invocation { target, args } => {
@@ -752,15 +748,17 @@ impl<'lib> Analyzer<'lib> {
                 } = &**target
                 {
                     let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
-                    return self.add_type_to_expression(Expression::Primary(
-                        super::sem_tree::Primary::BuiltinCall { op, args },
-                    ));
+                    return typed_builtin_call(op, args);
                 }
-                let (target, args, _) = self.process_proc_call(target, args)?;
-                Expression::Primary(super::sem_tree::Primary::Invocation {
-                    target: Box::new(target),
-                    args,
-                })
+                let (name, args, returns) = self.process_proc_call(target, args)?;
+                let result = single_result(&name, returns)?.clone();
+                Ok(typed(
+                    result,
+                    Primary::Invocation {
+                        target: Box::new(Primary::Identifier(name)),
+                        args,
+                    },
+                ))
             }
             ast::Primary::Index { target, index } => {
                 let target = self.process_primary(target)?;
@@ -768,32 +766,24 @@ impl<'lib> Analyzer<'lib> {
                 check_argument_count(format_args!("{:?}", op.op()), 2, op.args().len())?;
                 check_expression_type(&target.typ, &op.args()[0])?;
                 let index = self.process_expression_of_type(index, &op.args()[1])?;
-                Expression::Primary(super::sem_tree::Primary::BuiltinCall {
-                    op,
-                    args: vec![target, index],
-                })
+                typed_builtin_call(op, vec![target, index])
             }
             ast::Primary::ArrayConstructor {
                 typ,
                 low_bound,
                 vals,
-            } => Expression::Primary(self.process_array_constructor(
-                typ,
-                low_bound.as_deref(),
-                vals,
-            )?),
+            } => self.process_array_constructor(typ, low_bound.as_deref(), vals),
             ast::Primary::TypeOperation {
                 typ,
                 name,
                 parameters,
             } => {
                 self.resolve_type_operation(typ, name, parameters)?;
-                return Err(SemanticError::Unsupported(
+                Err(SemanticError::Unsupported(
                     "a type operation used as a value".to_owned(),
-                ));
+                ))
             }
-        };
-        self.add_type_to_expression(exp)
+        }
     }
 
     /// Check an array constructor. The type must name an array type, the low bound must be an
@@ -803,7 +793,7 @@ impl<'lib> Analyzer<'lib> {
         typ: &ast::TypeSpec,
         low_bound: Option<&ast::SpannedExpression>,
         vals: &[ast::SpannedExpression],
-    ) -> Result<super::sem_tree::Primary, SemanticError> {
+    ) -> Result<TypedExpression, SemanticError> {
         let resolved = self.process_typespec(typ)?;
         let TypeSpec::Array(elem_type) = resolved else {
             return Err(SemanticError::TypeMismatch(
@@ -819,10 +809,14 @@ impl<'lib> Analyzer<'lib> {
             .iter()
             .map(|val| self.process_expression_of_type(val, &elem_type))
             .collect::<Result<_, _>>()?;
-        Ok(super::sem_tree::Primary::ArrayConstructor {
-            elem_type: *elem_type,
-            low_bound,
-            vals,
+        let elem_type = *elem_type;
+        Ok(TypedExpression {
+            typ: TypeSpec::Array(Box::new(elem_type.clone())),
+            exp: Expression::Primary(Primary::ArrayConstructor {
+                elem_type,
+                low_bound,
+                vals,
+            }),
         })
     }
 
@@ -864,12 +858,12 @@ impl<'lib> Analyzer<'lib> {
             };
             return Ok((assign, returns));
         }
-        let (target, args, returns) = self.process_proc_call(target, args)?;
+        let (name, args, returns) = self.process_proc_call(target, args)?;
         check_assignment_count(names.len(), returns.len())?;
         let returns = returns.to_vec();
         let assign = Statement::MultiAssignInvocation {
             names: names.to_vec(),
-            target,
+            target: Primary::Identifier(name),
             args,
         };
         Ok((assign, returns))
@@ -879,14 +873,7 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
-    ) -> Result<
-        (
-            super::sem_tree::Primary,
-            Vec<TypedExpression>,
-            &'lib [TypeSpec],
-        ),
-        SemanticError,
-    > {
+    ) -> Result<(String, Vec<TypedExpression>, &'lib [TypeSpec]), SemanticError> {
         let ast::Primary::Identifier(name) = target else {
             return Err(SemanticError::Unsupported(
                 "invocation of a non-identifier target".to_owned(),
@@ -914,11 +901,7 @@ impl<'lib> Analyzer<'lib> {
         }
         let args = self.process_call_arguments(name, args, formals)?;
         self.invocations.insert(name.clone());
-        Ok((
-            super::sem_tree::Primary::Identifier(name.clone()),
-            args,
-            returns,
-        ))
+        Ok((name.clone(), args, returns))
     }
 
     /// Resolve `typ$name` and check the arguments of a call to it.
@@ -986,72 +969,6 @@ impl<'lib> Analyzer<'lib> {
         Ok(exp)
     }
 
-    fn add_type_to_expression(&self, exp: Expression) -> Result<TypedExpression, SemanticError> {
-        let typ = match &exp {
-            Expression::Primary(p) => match p {
-                super::sem_tree::Primary::IntLiteral(_) => super::sem_tree::TypeSpec::Int,
-                super::sem_tree::Primary::RealLiteral(_) => super::sem_tree::TypeSpec::Real,
-                super::sem_tree::Primary::BoolLiteral(_) => super::sem_tree::TypeSpec::Bool,
-                super::sem_tree::Primary::CharLiteral(_) => super::sem_tree::TypeSpec::Char,
-                super::sem_tree::Primary::StringLiteral(_) => super::sem_tree::TypeSpec::String,
-                super::sem_tree::Primary::Nil => super::sem_tree::TypeSpec::Null,
-                super::sem_tree::Primary::Identifier(name) => self
-                    .get_type(name)
-                    .ok_or(SemanticError::UndefinedSymbol(name.clone()))?
-                    .clone(),
-                super::sem_tree::Primary::Invocation { target, .. } => match &**target {
-                    super::sem_tree::Primary::Identifier(name) => {
-                        let proc = self
-                            .lib
-                            .get_proc(name)
-                            .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
-                        let Abstraction::Proc { returns, .. } = proc;
-                        let [result] = returns.as_slice() else {
-                            return Err(SemanticError::CallNotSingleValued {
-                                name: name.clone(),
-                                results: returns.len(),
-                            });
-                        };
-                        result.clone()
-                    }
-                    _ => {
-                        return Err(SemanticError::Unsupported(
-                            "invocation of a non-identifier target".to_owned(),
-                        ))
-                    }
-                },
-                super::sem_tree::Primary::BuiltinCall { op, .. } => {
-                    let [result] = op.returns() else {
-                        return Err(SemanticError::CallNotSingleValued {
-                            name: format!("{:?}", op.op()),
-                            results: op.returns().len(),
-                        });
-                    };
-                    result.clone()
-                }
-                super::sem_tree::Primary::ChainedCall { first, .. } => first.typ.clone(),
-                super::sem_tree::Primary::ArrayConstructor { elem_type, .. } => {
-                    TypeSpec::Array(Box::new(elem_type.clone()))
-                }
-            },
-            Expression::UnaryExp { exp, .. } => exp.typ.clone(),
-            Expression::BinaryExp { op, left, right } => {
-                if left.typ != right.typ {
-                    return Err(SemanticError::TypeMismatch(
-                        format!("{:?}", left.typ),
-                        format!("{:?}", right.typ),
-                    ));
-                }
-                if op.is_boolean() {
-                    TypeSpec::Bool
-                } else {
-                    left.typ.clone()
-                }
-            }
-        };
-        Ok(TypedExpression { typ, exp })
-    }
-
     fn process_declaration(&self, ast: &ast::Decl) -> Result<Decl, SemanticError> {
         Ok(Decl {
             names: ast.names.clone(),
@@ -1092,6 +1009,30 @@ pub(super) fn resolve_operation(
     Ok(op)
 }
 
+pub(super) fn single_result(
+    name: impl fmt::Display,
+    returns: &[TypeSpec],
+) -> Result<&TypeSpec, SemanticError> {
+    let [result] = returns else {
+        return Err(SemanticError::CallNotSingleValued {
+            name: name.to_string(),
+            results: returns.len(),
+        });
+    };
+    Ok(result)
+}
+
+fn typed_builtin_call(
+    op: ResolvedOp,
+    args: Vec<TypedExpression>,
+) -> Result<TypedExpression, SemanticError> {
+    let typ = single_result(format_args!("{:?}", op.op()), op.returns())?.clone();
+    Ok(TypedExpression {
+        typ,
+        exp: Expression::Primary(Primary::BuiltinCall { op, args }),
+    })
+}
+
 pub(super) fn check_argument_count(
     name: impl fmt::Display,
     got: usize,
@@ -1130,12 +1071,7 @@ fn check_assignment_count(targets: usize, values: usize) -> Result<(), SemanticE
 /// Check each invocation result type against the type of the variable that receives it.
 fn check_result_types(want: &[TypeSpec], got: &[TypeSpec]) -> Result<(), SemanticError> {
     for (want, got) in want.iter().zip(got) {
-        if got != want {
-            return Err(SemanticError::TypeMismatch(
-                format!("{got:?}"),
-                format!("{want:?}"),
-            ));
-        }
+        check_expression_type(got, want)?;
     }
     Ok(())
 }

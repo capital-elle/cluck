@@ -373,14 +373,16 @@ impl Evaluator<'_, '_> {
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
         let left_outcome = self.expression(left, mode)?;
-        expect_bool(&left_outcome.typ()).map_err(|error| error.at(left.span))?;
+        analyzer::check_expression_type(&left_outcome.typ(), &TypeSpec::Bool)
+            .map_err(|error| error.at(left.span))?;
         let decided = match &left_outcome {
             Outcome::Value(ConstValue::Bool(b)) => *b == (op == ast::BinaryOp::Cor),
             _ => false,
         };
         let right_mode = if decided { Mode::Check } else { mode };
         let right_outcome = self.expression(right, right_mode)?;
-        expect_bool(&right_outcome.typ()).map_err(|error| error.at(right.span))?;
+        analyzer::check_expression_type(&right_outcome.typ(), &TypeSpec::Bool)
+            .map_err(|error| error.at(right.span))?;
         match (mode, decided) {
             (Mode::Check, _) => Ok(Outcome::Checked(TypeSpec::Bool)),
             (Mode::Evaluate, true) => Ok(left_outcome),
@@ -488,12 +490,7 @@ impl Evaluator<'_, '_> {
         if !constant_signature {
             return Err(SemanticError::NonConstantEquate(format!("'{op_name}'")));
         }
-        let [result_type] = op.returns() else {
-            return Err(SemanticError::CallNotSingleValued {
-                name: op_name,
-                results: op.returns().len(),
-            });
-        };
+        let result_type = analyzer::single_result(&op_name, op.returns())?;
 
         let outcomes = first.into_iter().map(|outcome| (Ok(outcome), None)).chain(
             args.iter()
@@ -751,16 +748,6 @@ fn real_to_int(name: &str, integral: f64) -> Result<ConstValue, SemanticError> {
     } else {
         Err(signal(name, "overflow"))
     }
-}
-
-fn expect_bool(typ: &TypeSpec) -> Result<(), SemanticError> {
-    if *typ != TypeSpec::Bool {
-        return Err(SemanticError::TypeMismatch(
-            format!("{typ:?}"),
-            "Bool".to_owned(),
-        ));
-    }
-    Ok(())
 }
 
 fn unary_type(op: ast::UnaryOp, typ: &TypeSpec) -> Result<TypeSpec, SemanticError> {
