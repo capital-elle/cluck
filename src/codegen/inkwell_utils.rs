@@ -1,8 +1,11 @@
-//! Convert Inkwell's general value enum into basic values used by code generation.
+//! Small helpers over Inkwell's API that code generation shares.
 
-use inkwell::values::{AnyValueEnum, BasicValue, BasicValueEnum};
+use inkwell::intrinsics::Intrinsic;
+use inkwell::types::BasicTypeEnum;
+use inkwell::values::{AnyValueEnum, BasicValue, BasicValueEnum, FunctionValue};
 
 use super::error::CodeGenError;
+use super::CodeGenContext;
 
 pub trait EnumToBasic {
     fn to_basic_value(&self) -> Result<BasicValueEnum<'_>, CodeGenError>;
@@ -18,4 +21,15 @@ impl<'ctx> EnumToBasic for AnyValueEnum<'ctx> {
             _ => Err(CodeGenError::UnsupportedType),
         }
     }
+}
+
+/// Declare (or find) an LLVM intrinsic in the module.
+pub(super) fn intrinsic_function<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    name: &str,
+    overload_types: &[BasicTypeEnum<'ctx>],
+) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    Intrinsic::find(name)
+        .and_then(|intrinsic| intrinsic.get_declaration(&context.module, overload_types))
+        .ok_or_else(|| CodeGenError::LLVMError(format!("LLVM intrinsic {name} is unavailable")))
 }

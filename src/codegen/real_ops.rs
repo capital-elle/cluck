@@ -9,7 +9,7 @@ use inkwell::values::{AnyValue, AnyValueEnum, FloatValue, IntValue};
 use inkwell::FloatPredicate;
 
 use super::error::CodeGenError;
-use super::expression::intrinsic_function;
+use super::inkwell_utils::intrinsic_function;
 use super::int_ops::trap_if;
 use super::CodeGenContext;
 use crate::semantic::builtins::RealOp;

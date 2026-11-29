@@ -593,7 +593,7 @@ fn apply_int(op: IntOp, args: &[i64]) -> Result<ConstValue, SemanticError> {
     }
 }
 
-/// Exponentiation by squaring, as `codegen_int_power` emits it: only products that are used are
+/// Exponentiation by squaring, as `int_ops::power` emits it: only products that are used are
 /// checked, so `2 ** 62` and `(-2) ** 63` fit although the next square of the factor wouldn't.
 fn int_power(base: i64, exponent: i64) -> Option<i64> {
     let mut result: i64 = 1;
