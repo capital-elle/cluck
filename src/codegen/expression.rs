@@ -17,8 +17,7 @@ use inkwell::{FloatPredicate, IntPredicate};
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        let inner = &self.exp;
-        match inner {
+        match &self.exp {
             sem_tree::Expression::Primary(p) => p.codegen(context),
             sem_tree::Expression::UnaryExp { op, exp } => codegen_unary_op(op, exp, context),
             sem_tree::Expression::BinaryExp { op, left, right } => {
@@ -31,45 +30,32 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
 impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         match self {
-            sem_tree::Primary::IntLiteral(i) => {
-                let v = context
-                    .context
-                    .i64_type()
-                    .const_int(*i as u64, false)
-                    .as_any_value_enum();
-                Ok(v.as_any_value_enum())
-            }
-            sem_tree::Primary::RealLiteral(r) => {
-                let v = context
-                    .context
-                    .f64_type()
-                    .const_float(*r)
-                    .as_any_value_enum();
-                Ok(v.as_any_value_enum())
-            }
+            sem_tree::Primary::IntLiteral(i) => Ok(context
+                .context
+                .i64_type()
+                .const_int(*i as u64, false)
+                .as_any_value_enum()),
+            sem_tree::Primary::RealLiteral(r) => Ok(context
+                .context
+                .f64_type()
+                .const_float(*r)
+                .as_any_value_enum()),
             sem_tree::Primary::Nil => {
                 Ok(context.context.bool_type().const_zero().as_any_value_enum())
             }
-            sem_tree::Primary::BoolLiteral(b) => {
-                let v = u64::from(*b);
-                Ok(context
-                    .context
-                    .bool_type()
-                    .const_int(v, false)
-                    .as_any_value_enum())
-            }
-            sem_tree::Primary::CharLiteral(ch) => {
-                let v = context
-                    .context
-                    .i8_type()
-                    .const_int(ch.0.into(), false)
-                    .as_any_value_enum();
-                Ok(v)
-            }
+            sem_tree::Primary::BoolLiteral(b) => Ok(context
+                .context
+                .bool_type()
+                .const_int(u64::from(*b), false)
+                .as_any_value_enum()),
+            sem_tree::Primary::CharLiteral(ch) => Ok(context
+                .context
+                .i8_type()
+                .const_int(ch.0.into(), false)
+                .as_any_value_enum()),
             sem_tree::Primary::StringLiteral(str) => Ok(codegen_string_literal(&str.0, context)),
             sem_tree::Primary::Identifier(var_name) => {
-                let var_load = context.load_for_symbol(var_name)?;
-                Ok(var_load.as_any_value_enum())
+                Ok(context.load_for_symbol(var_name)?.as_any_value_enum())
             }
             sem_tree::Primary::Invocation { target, args } => {
                 codegen_call(target, args, Some(1), context)?
