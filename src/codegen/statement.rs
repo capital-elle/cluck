@@ -126,15 +126,11 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     .build_conditional_branch(cond_val, body_bb, exit_bb)?;
 
                 context.builder.position_at_end(body_bb);
-                context.new_scope();
-                context.push_loop(LoopTargets {
+                let targets = LoopTargets {
                     continue_block: cond_bb,
                     break_block: exit_bb,
-                });
-                let body_result = body.codegen(context);
-                context.pop_loop();
-                context.pop_scope();
-                body_result?;
+                };
+                context.with_loop(targets, || context.with_scope(|| body.codegen(context)))?;
                 if !body.terminates() {
                     context.builder.build_unconditional_branch(cond_bb)?;
                 }
@@ -188,19 +184,13 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     .build_conditional_branch(cond_val, then_bb, else_bb)?;
 
                 context.builder.position_at_end(then_bb);
-                context.new_scope();
-                let then_result = then.codegen(context);
-                context.pop_scope();
-                then_result?;
+                context.with_scope(|| then.codegen(context))?;
                 if !then.terminates() {
                     context.builder.build_unconditional_branch(merge_bb)?;
                 }
                 context.builder.position_at_end(else_bb);
                 if let Some(e) = else_ {
-                    context.new_scope();
-                    let else_result = e.codegen(context);
-                    context.pop_scope();
-                    else_result?;
+                    context.with_scope(|| e.codegen(context))?;
                 }
                 if else_.is_none() || !else_.as_ref().unwrap().terminates() {
                     context.builder.build_unconditional_branch(merge_bb)?;
@@ -214,10 +204,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             sem_tree::Statement::Block(body) => {
                 // A block has no control flow of its own, so its body is emitted inline into the
                 // current basic block. It only needs a scope for the names it declares.
-                context.new_scope();
-                let body_result = body.codegen(context);
-                context.pop_scope();
-                body_result
+                context.with_scope(|| body.codegen(context))
             }
             sem_tree::Statement::Invocation { target, args } => {
                 codegen_call(target, args, None, context)?;
@@ -332,6 +319,44 @@ mod tests {
         block(vec![declare("local")]).codegen(&context).unwrap();
         declare("local").codegen(&context).unwrap();
         assert_eq!(context.scopes.borrow().len(), 1);
+    }
+
+    #[test]
+    fn failed_while_body_leaves_the_loop_and_its_scope() {
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "test");
+        let function = context
+            .module
+            .add_function("f", llvm.i64_type().fn_type(&[], false), None);
+        context
+            .builder
+            .position_at_end(llvm.append_basic_block(function, "entry"));
+
+        let failing = Statement::While {
+            condition: TypedExpression {
+                typ: TypeSpec::Bool,
+                exp: Expression::Primary(Primary::BoolLiteral(true)),
+            },
+            body: Body {
+                statements: vec![
+                    declare("loop_local"),
+                    Statement::Assign {
+                        name: "missing".to_owned(),
+                        exp: TypedExpression {
+                            typ: TypeSpec::Int,
+                            exp: Expression::Primary(Primary::IntLiteral(1)),
+                        },
+                    },
+                ],
+            },
+        };
+        assert_eq!(
+            failing.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolNotFoundInScope("missing".to_owned())
+        );
+        assert_eq!(context.scopes.borrow().len(), 1);
+        assert!(context.innermost_loop().is_none());
+        assert!(context.get_symbol("loop_local").is_none());
     }
 
     #[test]

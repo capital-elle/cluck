@@ -219,24 +219,28 @@ impl<'ctx> CodeGenContext<'ctx> {
         Ok(entry_builder.build_alloca(typ, name)?)
     }
 
-    /// Push a new variable scope onto the scope stack.
-    pub fn new_scope(&self) {
+    /// Emit `body` inside a new variable scope, which is popped whether or not `body` succeeds.
+    pub fn with_scope<T>(
+        &self,
+        body: impl FnOnce() -> Result<T, CodeGenError>,
+    ) -> Result<T, CodeGenError> {
         self.scopes.borrow_mut().push(HashMap::new());
-    }
-
-    /// Pop the most recent variable scope from the scope stack.
-    pub fn pop_scope(&self) {
+        let result = body();
         self.scopes.borrow_mut().pop();
+        result
     }
 
-    /// Enter a loop whose body may `break` or `continue` to the given blocks.
-    pub fn push_loop(&self, targets: LoopTargets<'ctx>) {
+    /// Emit `body` as the innermost loop, where `break` and `continue` branch to `targets`. The
+    /// loop is left whether or not `body` succeeds.
+    pub fn with_loop<T>(
+        &self,
+        targets: LoopTargets<'ctx>,
+        body: impl FnOnce() -> Result<T, CodeGenError>,
+    ) -> Result<T, CodeGenError> {
         self.loops.borrow_mut().push(targets);
-    }
-
-    /// Leave the innermost loop.
-    pub fn pop_loop(&self) {
+        let result = body();
         self.loops.borrow_mut().pop();
+        result
     }
 
     /// Return the branch targets of the innermost enclosing loop, if any.
