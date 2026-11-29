@@ -3,7 +3,7 @@
 use super::error::CodeGenError;
 use super::statement::codegen_statements;
 use super::typespec::LLVMTypes;
-use super::{CodeGen, CodeGenContext};
+use super::CodeGenContext;
 use crate::semantic::sem_tree;
 
 use inkwell::module::Linkage;

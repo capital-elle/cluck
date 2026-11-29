@@ -8,7 +8,7 @@ use super::typespec::LLVMTypes;
 use super::{codegen_call, CodeGen, CodeGenContext, LoopTargets};
 use crate::semantic::sem_tree;
 
-use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, PointerValue};
+use inkwell::values::{BasicValueEnum, PointerValue};
 
 fn lookup_vars<'ctx>(
     names: &[String],
@@ -54,8 +54,9 @@ pub(super) fn codegen_statements<'ctx>(
     Ok(())
 }
 
-impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+impl sem_tree::Statement {
+    /// Emit the statement into the current block. A statement has no value.
+    pub(super) fn codegen(&self, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
         match self {
             sem_tree::Statement::Return(exprs) => {
                 let mut values = Vec::with_capacity(exprs.len());
@@ -72,7 +73,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     store_slot(out, index, value, &exp.typ, context)?;
                 }
                 return_status(NORMAL, context)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+                Ok(())
             }
             sem_tree::Statement::InitializeVariable { name, typ, exp } => {
                 // start by allocating the variable
@@ -85,14 +86,14 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     .builder
                     .build_store(var, init_val.to_basic_value()?)?;
 
-                Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
+                Ok(())
             }
             sem_tree::Statement::Decl { vars, typ } => {
                 for name in vars {
                     let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
                     context.add_symbol(name, var, typ)?;
                 }
-                Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
+                Ok(())
             }
             sem_tree::Statement::Assign { name, exp } => {
                 let var = context
@@ -101,7 +102,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 let exp_val = exp.codegen(context)?;
                 let exp_val = exp_val.to_basic_value()?;
                 context.builder.build_store(var, exp_val)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
+                Ok(())
             }
             sem_tree::Statement::While { condition, body } => {
                 let my_function = context.current_function()?;
@@ -145,7 +146,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     })?;
                 }
                 context.builder.position_at_end(exit_bb);
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+                Ok(())
             }
             sem_tree::Statement::Break | sem_tree::Statement::Continue => {
                 // Semantic analysis rejects `break` and `continue` outside a loop.
@@ -158,7 +159,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     targets.continue_block
                 };
                 context.builder.build_unconditional_branch(target)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+                Ok(())
             }
             sem_tree::Statement::If {
                 condition,
@@ -199,7 +200,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 if self.terminates() {
                     context.builder.build_unreachable()?;
                 }
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+                Ok(())
             }
             sem_tree::Statement::Block(body) => {
                 // A block has no control flow of its own, so its body is emitted inline into the
@@ -208,10 +209,11 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
             }
             sem_tree::Statement::Invocation { target, args } => {
                 codegen_call(target, args, None, context)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+                Ok(())
             }
             sem_tree::Statement::BuiltinCall { op, args } => {
-                codegen_builtin_call(op, args, context)
+                codegen_builtin_call(op, args, context)?;
+                Ok(())
             }
             sem_tree::Statement::MultiAssign { names, exps } => {
                 if names.len() != exps.len() {
@@ -232,7 +234,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                     );
                 }
                 store_vars(&vars, values, context)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+                Ok(())
             }
             sem_tree::Statement::MultiAssignInvocation {
                 names,
@@ -242,7 +244,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
                 let vars = lookup_vars(names, context)?;
                 let values = codegen_call(target, args, Some(vars.len()), context)?;
                 store_vars(&vars, values, context)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
+                Ok(())
             }
             sem_tree::Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
             sem_tree::Statement::DeclInit { vars, assign } => {
@@ -256,17 +258,15 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
     }
 }
 
-impl<'ctx> CodeGen<'ctx> for sem_tree::Body {
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        codegen_statements(&self.statements, context)?;
-        Ok(context.context.i32_type().const_zero().as_any_value_enum())
+impl sem_tree::Body {
+    pub(super) fn codegen(&self, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
+        codegen_statements(&self.statements, context)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::error::CodeGenError;
-    use super::super::CodeGen;
     use crate::semantic::sem_tree::{
         Body, Expression, Primary, Statement, TypeSpec, TypedExpression,
     };
