@@ -11,6 +11,7 @@ use inkwell::targets::{TargetData, TargetTriple};
 use inkwell::OptimizationLevel;
 
 use crate::codegen::{proc_symbol, CodeGenContext};
+use crate::lex::{token::lex_src, SourceSpan, SpannedToken, TokenStream};
 use crate::parser::{self, ast, ParseError};
 use crate::semantic::{
     analyzer::Analyzer,
@@ -18,6 +19,18 @@ use crate::semantic::{
     library::{Library, LibraryError},
     sem_tree,
 };
+
+/// Lex `source` into a token stream with byte-range spans attached to every token.
+pub fn spanned_stream(source: &str) -> TokenStream {
+    let tokens = lex_src(source)
+        .spanned()
+        .map(|(token, range)| SpannedToken {
+            token: token.expect("source should lex"),
+            span: SourceSpan::from_byte_range(source, range),
+        })
+        .collect();
+    TokenStream::from_spanned(tokens)
+}
 
 /// Parse a source string into a module AST, returning the result or parse error.
 pub fn try_parse_str(src: &str) -> Result<ast::Module, ParseError> {

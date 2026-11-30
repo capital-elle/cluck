@@ -360,21 +360,9 @@ pub(super) fn parse_constant(ts: &mut TokenStream) -> Result<ast::Constant, Pars
 #[cfg(test)]
 mod tests {
     use super::parse_expression;
-    use crate::lex::token::lex_src;
-    use crate::lex::{SourceSpan, SpannedToken, TokenStream};
     use crate::parser::ast::{Expression, Primary};
     use crate::parser::ParseError;
-
-    fn spanned_stream(source: &str) -> TokenStream {
-        let tokens = lex_src(source)
-            .spanned()
-            .map(|(token, range)| SpannedToken {
-                token: token.expect("source should lex"),
-                span: SourceSpan::from_byte_range(source, range),
-            })
-            .collect();
-        TokenStream::from_spanned(tokens)
-    }
+    use crate::testing::utils::spanned_stream;
 
     /// The byte range that a parse error of `source` is reported at.
     fn error_range(source: &str) -> (usize, usize) {
@@ -444,16 +432,8 @@ mod tests {
     fn binary_expression_spans_cover_their_own_operands() {
         let source = "1 + 2 * 3;";
         let expression_end = source.len() - 1;
-        let tokens = lex_src(source)
-            .spanned()
-            .map(|(token, range)| SpannedToken {
-                token: token.expect("source should lex"),
-                span: SourceSpan::from_byte_range(source, range),
-            })
-            .collect();
-        let mut token_stream = TokenStream::from_spanned(tokens);
-
-        let expression = parse_expression(&mut token_stream).expect("source should parse");
+        let expression =
+            parse_expression(&mut spanned_stream(source)).expect("source should parse");
         assert_eq!(expression.span.expect("outer span").start.offset, 0);
         assert_eq!(
             expression.span.expect("outer span").end.offset,
@@ -471,15 +451,8 @@ mod tests {
     fn compound_primary_calls_can_chain() {
         let source = "factory(1)(2,3);";
         let expression_end = source.len() - 1;
-        let tokens = lex_src(source)
-            .spanned()
-            .map(|(token, range)| SpannedToken {
-                token: token.expect("source should lex"),
-                span: SourceSpan::from_byte_range(source, range),
-            })
-            .collect();
         let expression =
-            parse_expression(&mut TokenStream::from_spanned(tokens)).expect("source should parse");
+            parse_expression(&mut spanned_stream(source)).expect("source should parse");
 
         assert_eq!(expression.span.expect("call span").start.offset, 0);
         assert_eq!(
