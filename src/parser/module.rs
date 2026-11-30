@@ -6,7 +6,7 @@ use crate::parser::ast::Module;
 use crate::parser::typespec::parse_typespec;
 use crate::parser::{ast, parse_parenthesized_list, ParseError, SyntaxExpectation};
 
-use super::{equate::parse_module_equate_list, routine::parse_routine_body};
+use super::{body::parse_routine_body, equate::parse_module_equate_list};
 
 /// This is the normal way and the normal entry point for compiling a CLU program
 /// It takes in a token stream and returns either the AST entry for the module that is

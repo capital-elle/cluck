@@ -5,7 +5,6 @@ mod body;
 mod equate;
 mod expression;
 mod module;
-mod routine;
 mod statement;
 mod typespec;
 
