@@ -6,7 +6,7 @@ use std::vec;
 use crate::lex::{token::TokenKind, Token, TokenStream};
 
 use super::{
-    ast,
+    ast, cover,
     expression::{parse_expression, try_parse_primary},
     parse_parenthesized_list,
     typespec::parse_typespec,
@@ -307,9 +307,7 @@ fn parse_decl_list_init(
             })
         }
         _ => {
-            let rhs_span = rhs_start
-                .zip(ts.previous_span())
-                .map(|(start, end)| start.cover(end));
+            let rhs_span = cover([rhs_start, ts.previous_span()]);
             Err(ParseError::ParseFailed(
                 "a declaration list can only be initialized by an invocation".to_owned(),
             )

@@ -171,6 +171,11 @@ fn unexpected_syntax(ts: &mut TokenStream, want: SyntaxExpectation) -> ParseErro
     }
 }
 
+/// Return the smallest span covering all present spans.
+fn cover(spans: impl IntoIterator<Item = Option<SourceSpan>>) -> Option<SourceSpan> {
+    spans.into_iter().flatten().reduce(SourceSpan::cover)
+}
+
 /// Parse the rest of a comma-separated list (`item, ... closing`) after `first` has been read,
 /// consuming `closing`. After a trailing comma, `parse_item` supplies the error.
 fn finish_comma_list<T>(

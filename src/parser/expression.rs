@@ -2,7 +2,7 @@
 
 use super::{
     ast::{self, BinaryOp},
-    finish_comma_list, parse_comma_list, parse_optional_comma_list,
+    cover, finish_comma_list, parse_comma_list, parse_optional_comma_list,
     typespec::parse_typespec,
     unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
@@ -46,10 +46,7 @@ fn parse_expression_inner(
             precedence.tighter()
         };
         let rhs = parse_expression_with_precedence(ts, rhs_precedence)?;
-        let span = [lhs.span, operator_span, rhs.span]
-            .into_iter()
-            .flatten()
-            .reduce(crate::lex::SourceSpan::cover);
+        let span = cover([lhs.span, operator_span, rhs.span]);
         lhs = ast::Spanned::new(
             ast::Expression::BinaryExp {
                 op,
@@ -80,10 +77,7 @@ fn parse_operand(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
     match next {
         Token::Minus => {
             let arg = parse_operand(ts)?;
-            let span = [span, arg.span]
-                .into_iter()
-                .flatten()
-                .reduce(crate::lex::SourceSpan::cover);
+            let span = cover([span, arg.span]);
             Ok(ast::Spanned::new(
                 ast::Expression::UnaryExp {
                     op: ast::UnaryOp::Negate,
@@ -94,10 +88,7 @@ fn parse_operand(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
         }
         Token::Not => {
             let arg = parse_operand(ts)?;
-            let span = [span, arg.span]
-                .into_iter()
-                .flatten()
-                .reduce(crate::lex::SourceSpan::cover);
+            let span = cover([span, arg.span]);
             Ok(ast::Spanned::new(
                 ast::Expression::UnaryExp {
                     op: ast::UnaryOp::Not,
@@ -142,10 +133,7 @@ pub(super) fn try_parse_primary(
         primary
     };
     let primary = parse_suffixes(ts, primary)?;
-    let span = [span, ts.previous_span()]
-        .into_iter()
-        .flatten()
-        .reduce(crate::lex::SourceSpan::cover);
+    let span = cover([span, ts.previous_span()]);
     Ok(Some(ast::Spanned::new(primary, span)))
 }
 
