@@ -3,7 +3,7 @@
 use super::{
     ast::{self, BinaryOp},
     cover, finish_comma_list, parse_comma_list, parse_optional_comma_list,
-    typespec::parse_typespec,
+    typespec::{is_type_keyword, parse_typespec},
     unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
 use crate::lex::{token::Precedence, Token, TokenStream};
@@ -99,7 +99,7 @@ pub(super) fn try_parse_primary(
     ts: &mut TokenStream,
 ) -> Result<Option<ast::Spanned<ast::Primary>>, ParseError> {
     let span = ts.current_span();
-    let primary = if let Some(primary) = try_cluster_call(ts)? {
+    let primary = if let Some(primary) = try_parse_type_primary(ts)? {
         primary
     } else {
         let primary = match ts.peek() {
@@ -147,49 +147,37 @@ fn parse_suffixes(
     Ok(primary)
 }
 
-/// Attempt to parse a form that starts with `TypeSpec$`, rolling back on failure.
-fn try_cluster_call(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
-    ts.checkpoint();
-    let result = try_cluster_call_inner(ts);
-    match &result {
-        // Successful parse, or a definitive non-match (wrong prefix): keep the consumed
-        // tokens / rewind cleanly, no error to propagate past this point.
-        Ok(Some(_)) => ts.commit(),
-        Ok(None) => ts.rollback(),
-        // A real parse error partway through an already-committed-to `T$` form (e.g. after
-        // consuming `$[`) still pops the checkpoint, so that the stack stays balanced for any
-        // caller that has checkpoints of its own.
-        Err(_) => ts.rollback(),
-    }
-    result
-}
-
 /// Parse `TypeSpec$` followed by an array constructor's `[elements]` or an operation's name.
-fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
-    let Ok(typespec) = parse_typespec(ts) else {
-        return Ok(None);
-    };
-    if !ts.eat_if(&Token::Dollar) {
-        return Ok(None);
-    }
-    match ts.peek().cloned() {
-        Some(Token::LBracket) => {
-            ts.advance();
-            parse_array_constructor(ts, typespec).map(Some)
+/// Leaves the stream untouched when returning `Ok(None)` or `Err(_)`.
+fn try_parse_type_primary(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
+    ts.attempt(|ts| {
+        // Any token that cannot begin a type spec (such as a literal or `(`) simply means this is
+        // not a `TypeSpec$` primary.
+        let Ok(typespec) = parse_typespec(ts) else {
+            return Ok(None);
+        };
+        if !ts.eat_if(&Token::Dollar) {
+            return Ok(None);
         }
-        Some(Token::Identifier(name)) => {
-            ts.advance();
-            Ok(Some(ast::Primary::TypeOperation {
-                typ: typespec,
-                name,
-                parameters: parse_constant_parameters(ts)?,
-            }))
+        match ts.peek().cloned() {
+            Some(Token::LBracket) => {
+                ts.advance();
+                parse_array_constructor(ts, typespec).map(Some)
+            }
+            Some(Token::Identifier(name)) => {
+                ts.advance();
+                Ok(Some(ast::Primary::TypeOperation {
+                    typ: typespec,
+                    name,
+                    parameters: parse_constant_parameters(ts)?,
+                }))
+            }
+            _ => Err(unexpected_syntax(
+                ts,
+                SyntaxExpectation::OperationNameOrLeftBracket,
+            )),
         }
-        _ => Err(unexpected_syntax(
-            ts,
-            SyntaxExpectation::OperationNameOrLeftBracket,
-        )),
-    }
+    })
 }
 
 /// Parse the rest of an array constructor after `TypeSpec$[`: `[low:] [expr, ...] ]`.
@@ -243,33 +231,9 @@ fn parse_constant_parameter(ts: &mut TokenStream) -> Result<ast::Constant, Parse
 /// either a type or a constant, so it's left for semantic analysis to resolve. A parenthesized
 /// name can only be an expression.
 pub(super) fn parse_constant(ts: &mut TokenStream) -> Result<ast::Constant, ParseError> {
-    let starts_with_type_keyword = matches!(
-        ts.peek(),
-        Some(
-            Token::Null
-                | Token::Bool
-                | Token::Int
-                | Token::Real
-                | Token::Char
-                | Token::String
-                | Token::Array
-        )
-    );
-    ts.checkpoint();
-    match parse_typespec(ts) {
-        Ok(typ) if !ts.is_next(&Token::Dollar) && !matches!(typ, ast::TypeSpec::Named(_)) => {
-            ts.commit();
-            return Ok(ast::Constant::Type(typ));
-        }
-        // An expression can only start with a type keyword once its type spec is complete, so
-        // the type spec's error is the precise one.
-        Err(error) if starts_with_type_keyword => {
-            ts.rollback();
-            return Err(error);
-        }
-        _ => {}
+    if let Some(typ) = try_parse_type_constant(ts)? {
+        return Ok(ast::Constant::Type(typ));
     }
-    ts.rollback();
     let starts_with_identifier = matches!(ts.peek(), Some(Token::Identifier(_)));
     let exp = parse_expression(ts)?;
     Ok(match exp.node {
@@ -280,11 +244,27 @@ pub(super) fn parse_constant(ts: &mut TokenStream) -> Result<ast::Constant, Pars
     })
 }
 
+/// Parse a reserved-keyword type spec when it is not the prefix of a `TypeSpec$` expression.
+/// Leaves the stream untouched when returning `Ok(None)` or `Err(_)`.
+fn try_parse_type_constant(ts: &mut TokenStream) -> Result<Option<ast::TypeSpec>, ParseError> {
+    ts.attempt(|ts| {
+        if !ts.peek().is_some_and(is_type_keyword) {
+            return Ok(None);
+        }
+        // An expression can only begin with a type keyword once its type spec is complete, so any
+        // error from `parse_typespec` is the precise diagnostic to report.
+        let typ = parse_typespec(ts)?;
+        Ok((!ts.is_next(&Token::Dollar)).then_some(typ))
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::parse_expression;
-    use crate::parser::ast::{Expression, Primary};
-    use crate::parser::ParseError;
+    use super::{parse_constant, parse_expression};
+    use crate::lex::token::TokenKind;
+    use crate::lex::Token;
+    use crate::parser::ast::{Constant, Expression, Primary, TypeSpec};
+    use crate::parser::{ParseError, SyntaxExpectation};
     use crate::testing::utils::spanned_stream;
 
     /// The byte range that a parse error of `source` is reported at.
@@ -309,6 +289,26 @@ mod tests {
         assert_eq!(error_range("array[int]$[1,];"), (14, 15));
         assert_eq!(error_range("array[int]$[1 22];"), (14, 16));
         assert_eq!(error_range("array[int]$[3: 1 22];"), (17, 19));
+    }
+
+    #[test]
+    fn array_constructor_error_rolls_back_to_type_prefix() {
+        let mut ts = spanned_stream("array[int]$[1,];");
+        let err = parse_expression(&mut ts).expect_err("trailing comma should fail");
+        match err {
+            ParseError::Located { error, span } => {
+                assert_eq!(
+                    *error,
+                    ParseError::UnexpectedSyntax {
+                        got: Token::RBracket,
+                        want: SyntaxExpectation::Expression,
+                    }
+                );
+                assert_eq!((span.start.offset, span.end.offset), (14, 15));
+            }
+            other => panic!("expected located error, got {other:?}"),
+        }
+        assert_eq!(ts.peek(), Some(&Token::Array));
     }
 
     #[test]
@@ -393,5 +393,77 @@ mod tests {
         };
         assert_eq!(args.len(), 1);
         assert!(matches!(*target, Primary::Identifier(ref name) if name == "factory"));
+    }
+
+    #[test]
+    fn parse_constant_distinguishes_names_types_and_type_expressions() {
+        let bare = parse_constant(&mut spanned_stream("foo")).expect("bare name should parse");
+        match bare {
+            Constant::Name(spanned) => {
+                assert_eq!(spanned.node, "foo");
+                let span = spanned.span.expect("name span");
+                assert_eq!((span.start.offset, span.end.offset), (0, 3));
+            }
+            other => panic!("expected Constant::Name, got {other:?}"),
+        }
+
+        let paren = parse_constant(&mut spanned_stream("(foo)")).expect("paren name should parse");
+        assert!(matches!(
+            paren,
+            Constant::Expression(ref e)
+                if matches!(&e.node, Expression::Primary(Primary::Identifier(name)) if name == "foo")
+        ));
+
+        let call = parse_constant(&mut spanned_stream("foo(1)")).expect("call should parse");
+        assert!(matches!(
+            call,
+            Constant::Expression(ref e)
+                if matches!(&e.node, Expression::Primary(Primary::Invocation { .. }))
+        ));
+
+        let scalar_type = parse_constant(&mut spanned_stream("int")).expect("int should parse");
+        assert_eq!(scalar_type, Constant::Type(TypeSpec::Int));
+
+        let array_type =
+            parse_constant(&mut spanned_stream("array[int]")).expect("array type should parse");
+        assert_eq!(
+            array_type,
+            Constant::Type(TypeSpec::Array(Box::new(TypeSpec::Int)))
+        );
+
+        let type_op = parse_constant(&mut spanned_stream("int$add"))
+            .expect("type operation constant should parse");
+        assert!(matches!(
+            type_op,
+            Constant::Expression(ref e)
+                if matches!(
+                    &e.node,
+                    Expression::Primary(Primary::TypeOperation {
+                        typ: TypeSpec::Int,
+                        name,
+                        parameters,
+                    }) if name == "add" && parameters.is_empty()
+                )
+        ));
+    }
+
+    #[test]
+    fn parse_constant_malformed_keyword_type_reports_span_and_restores_cursor() {
+        let mut ts = spanned_stream("array int");
+        let err = parse_constant(&mut ts).expect_err("malformed array type should fail");
+        match err {
+            ParseError::Located { error, span } => {
+                assert_eq!(
+                    *error,
+                    ParseError::UnexpectedToken {
+                        got: Token::Int,
+                        want: TokenKind::LBracket,
+                    }
+                );
+                assert_eq!((span.start.offset, span.end.offset), (6, 9));
+            }
+            other => panic!("expected located error, got {other:?}"),
+        }
+        assert_eq!(ts.peek(), Some(&Token::Array));
     }
 }

@@ -1,8 +1,21 @@
 //! Parse CLU type specifications.
 
+use super::{ast::TypeSpec, ParseError};
 use crate::lex::{Token, TokenStream};
-use crate::parser::ast::TypeSpec;
-use crate::parser::ParseError;
+
+/// Returns `true` if `token` is a reserved CLU type keyword (as opposed to a type identifier).
+pub(super) fn is_type_keyword(token: &Token) -> bool {
+    matches!(
+        token,
+        Token::Null
+            | Token::Bool
+            | Token::Int
+            | Token::Real
+            | Token::Char
+            | Token::String
+            | Token::Array
+    )
+}
 
 /// Parse a CLU type specification: a reserved type name, an array type, or a type's identifier.
 pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
