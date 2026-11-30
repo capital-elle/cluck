@@ -141,7 +141,7 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
         return Ok(None);
     };
     let statement = match primary.node {
-        ast::Primary::Identifier(name) => process_identifier(ts, name)?,
+        ast::Primary::Identifier(name) => parse_identifier_statement(ts, name)?,
         ast::Primary::Invocation { target, args } => ast::Statement::Invocation {
             target: *target,
             args,
@@ -171,123 +171,146 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
 }
 
 /// Parse a declaration or assignment after its first identifier.
-fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Statement, ParseError> {
-    let next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
-    match next {
-        Token::Colon => {
-            ts.advance(); // consume the colon
-
-            // This is a declaration, `identifier: type_spec := expression`, or the start of a
-            // declaration list.
-            let type_spec = parse_typespec(ts)?;
-            if ts.is_next(&Token::Comma) {
-                let first = ast::Decl {
-                    names: vec![name],
-                    typ: type_spec,
-                };
-                return parse_decl_list_init(ts, first);
-            }
-            if !ts.is_next(&Token::Assign) {
-                return Ok(ast::Statement::Decl {
+fn parse_identifier_statement(
+    ts: &mut TokenStream,
+    name: String,
+) -> Result<ast::Statement, ParseError> {
+    match ts.peek() {
+        None => Err(ParseError::UnexpectedEOF),
+        Some(Token::Colon) => {
+            ts.advance();
+            let typ = parse_typespec(ts)?;
+            if ts.eat_if(&Token::Assign) {
+                Ok(ast::Statement::InitializeVariable {
+                    name,
+                    typ,
+                    exp: parse_expression(ts)?,
+                })
+            } else if ts.is_next(&Token::Comma) {
+                parse_decl_list_init(
+                    ts,
+                    ast::Decl {
+                        names: vec![name],
+                        typ,
+                    },
+                )
+            } else {
+                Ok(ast::Statement::Decl {
                     vars: vec![name],
-                    typ: type_spec,
-                });
-            }
-
-            ts.expect_next(&Token::Assign)?;
-
-            let expression = parse_expression(ts)?;
-            Ok(ast::Statement::InitializeVariable {
-                name,
-                typ: type_spec,
-                exp: expression,
-            })
-        }
-        Token::Comma => {
-            let mut vars = vec![name];
-            let mut next = next;
-            while next == Token::Comma {
-                ts.advance(); // consume the comma
-                let tok = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
-                match tok {
-                    Token::Identifier(name) => vars.push(name),
-                    _ => {
-                        return Err(ParseError::ParseFailed(
-                            "Failed to parse statement with identifier".to_owned(),
-                        ))
-                    }
-                }
-                next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
-            }
-
-            match next {
-                Token::Colon => {
-                    ts.advance(); // consume the colon
-                    let type_spec = parse_typespec(ts)?;
-                    if ts.is_next(&Token::Comma) || ts.is_next(&Token::Assign) {
-                        let first = ast::Decl {
-                            names: vars,
-                            typ: type_spec,
-                        };
-                        return parse_decl_list_init(ts, first);
-                    }
-                    Ok(ast::Statement::Decl {
-                        vars,
-                        typ: type_spec,
-                    })
-                }
-                Token::Assign => {
-                    ts.advance(); // consume the assign
-                    let starts_with_paren = ts.is_next(&Token::LParen);
-                    let first = parse_expression(ts)?;
-                    if ts.eat_if(&Token::Comma) {
-                        let mut exps = vec![first, parse_expression(ts)?];
-                        while ts.eat_if(&Token::Comma) {
-                            exps.push(parse_expression(ts)?);
-                        }
-                        Ok(ast::Statement::MultiAssign { names: vars, exps })
-                    } else {
-                        match first {
-                            ast::Spanned {
-                                node:
-                                    ast::Expression::Primary(ast::Primary::Invocation { target, args }),
-                                ..
-                            } if !starts_with_paren => Ok(ast::Statement::MultiAssignInvocation {
-                                names: vars,
-                                target: *target,
-                                args,
-                            }),
-                            first => Ok(ast::Statement::MultiAssign {
-                                names: vars,
-                                exps: vec![first],
-                            }),
-                        }
-                    }
-                }
-                _ => {
-                    let span = ts.current_span();
-                    Err(ParseError::UnexpectedSyntax {
-                        got: next,
-                        want: SyntaxExpectation::ColonOrAssign,
-                    }
-                    .at(span))
-                }
+                    typ,
+                })
             }
         }
-        Token::Assign => {
-            ts.advance(); // consume the assign
-            let expression = parse_expression(ts)?;
+        Some(Token::Comma) => parse_multiple_targets(ts, name),
+        Some(Token::Assign) => {
+            ts.advance();
             Ok(ast::Statement::Assign {
                 name,
-                exp: expression,
+                exp: parse_expression(ts)?,
             })
         }
-        Token::Equals => Err(ParseError::ParseFailed(
+        Some(Token::Equals) => Err(ParseError::ParseFailed(
             "equates must appear at the start of a body".to_owned(),
         )),
-        _ => Err(ParseError::ParseFailed(
+        Some(_) => Err(ParseError::ParseFailed(
             "Failed to parse statement with identifier".to_owned(),
         )),
+    }
+}
+
+/// Parse a statement that starts with `idn, idn, ...` — either a multi-name declaration or a
+/// multiple assignment.
+fn parse_multiple_targets(
+    ts: &mut TokenStream,
+    first: String,
+) -> Result<ast::Statement, ParseError> {
+    let mut names = vec![first];
+    while ts.eat_if(&Token::Comma) {
+        match ts.advance() {
+            Some(Token::Identifier(name)) => names.push(name.clone()),
+            Some(_) => {
+                return Err(ParseError::ParseFailed(
+                    "Failed to parse statement with identifier".to_owned(),
+                ));
+            }
+            None => return Err(ParseError::UnexpectedEOF),
+        }
+    }
+
+    match ts.peek() {
+        None => Err(ParseError::UnexpectedEOF),
+        Some(Token::Colon) => {
+            ts.advance();
+            let typ = parse_typespec(ts)?;
+            // Unlike a single-name declaration (`x: T := e`), multiple names sharing a type can
+            // only be initialized through a declaration-list invocation (`a, b: T := f()`).
+            if ts.is_next(&Token::Comma) || ts.is_next(&Token::Assign) {
+                parse_decl_list_init(ts, ast::Decl { names, typ })
+            } else {
+                Ok(ast::Statement::Decl { vars: names, typ })
+            }
+        }
+        Some(Token::Assign) => {
+            ts.advance();
+            parse_multi_assign(ts, names)
+        }
+        // Leave the offending token unconsumed (unlike `unexpected_syntax`) to preserve cursor
+        // position on separator errors.
+        Some(got) => Err(ParseError::UnexpectedSyntax {
+            got: got.clone(),
+            want: SyntaxExpectation::ColonOrAssign,
+        }
+        .at(ts.current_span())),
+    }
+}
+
+/// The leading right-hand-side item of a multi-target assignment or declaration-list initializer.
+/// A lone, unparenthesized invocation can supply multiple return values; any other expression (or
+/// any comma-separated list) supplies one value per expression.
+enum AssignedRhsHead {
+    Invocation {
+        target: ast::Primary,
+        args: Vec<ast::SpannedExpression>,
+    },
+    Expression(ast::SpannedExpression),
+}
+
+fn parse_assigned_rhs_head(ts: &mut TokenStream) -> Result<AssignedRhsHead, ParseError> {
+    // A parenthesized call is an expression, not the invocation the grammar requires.
+    let starts_with_paren = ts.is_next(&Token::LParen);
+    let first = parse_expression(ts)?;
+    match first.node {
+        ast::Expression::Primary(ast::Primary::Invocation { target, args })
+            if !starts_with_paren && !ts.is_next(&Token::Comma) =>
+        {
+            Ok(AssignedRhsHead::Invocation {
+                target: *target,
+                args,
+            })
+        }
+        node => Ok(AssignedRhsHead::Expression(ast::Spanned::new(
+            node, first.span,
+        ))),
+    }
+}
+
+fn parse_multi_assign(
+    ts: &mut TokenStream,
+    names: Vec<String>,
+) -> Result<ast::Statement, ParseError> {
+    match parse_assigned_rhs_head(ts)? {
+        AssignedRhsHead::Invocation { target, args } => Ok(ast::Statement::MultiAssignInvocation {
+            names,
+            target,
+            args,
+        }),
+        AssignedRhsHead::Expression(first) => {
+            let mut exps = vec![first];
+            while ts.eat_if(&Token::Comma) {
+                exps.push(parse_expression(ts)?);
+            }
+            Ok(ast::Statement::MultiAssign { names, exps })
+        }
     }
 }
 
@@ -302,24 +325,18 @@ fn parse_decl_list_init(
     }
     ts.expect_next(&Token::Assign)?;
     let rhs_start = ts.current_span();
-    // A parenthesized call is an expression, not the invocation the grammar requires.
-    let starts_with_paren = ts.is_next(&Token::LParen);
-    let first = parse_expression(ts)?;
-    let is_list = ts.is_next(&Token::Comma);
-    while ts.eat_if(&Token::Comma) {
-        parse_expression(ts)?;
-    }
-    match first.node {
-        ast::Expression::Primary(ast::Primary::Invocation { target, args })
-            if !starts_with_paren && !is_list =>
-        {
-            Ok(ast::Statement::DeclInitInvocation {
-                decls,
-                target: *target,
-                args,
-            })
-        }
-        _ => {
+    match parse_assigned_rhs_head(ts)? {
+        AssignedRhsHead::Invocation { target, args } => Ok(ast::Statement::DeclInitInvocation {
+            decls,
+            target,
+            args,
+        }),
+        AssignedRhsHead::Expression(_) => {
+            // Parse and discard any trailing expressions so later syntax errors take priority and
+            // the rejected span covers the whole right-hand side without retaining the ASTs.
+            while ts.eat_if(&Token::Comma) {
+                parse_expression(ts)?;
+            }
             let rhs_span = cover([rhs_start, ts.previous_span()]);
             Err(ParseError::ParseFailed(
                 "a declaration list can only be initialized by an invocation".to_owned(),
@@ -353,9 +370,9 @@ fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {
 mod tests {
     use super::parse_statement;
     use crate::lex::token::lex_src_or_die;
-    use crate::lex::TokenStream;
+    use crate::lex::{Token, TokenStream};
     use crate::parser::ast::{Expression, Primary, Statement};
-    use crate::parser::parse_module;
+    use crate::parser::{parse_module, ParseError, SyntaxExpectation};
     use crate::testing::utils::spanned_stream;
 
     #[test]
@@ -429,5 +446,31 @@ mod tests {
         };
         assert_eq!(return_literal(second_then), 3);
         assert_eq!(return_literal(final_else), 4);
+    }
+
+    #[test]
+    fn multiple_target_separator_error_leaves_token_unconsumed() {
+        let source = "a, b = 1, 2";
+        let mut ts = spanned_stream(source);
+        let err = parse_statement(&mut ts).expect_err("expected colon or assign error");
+        let eq_offset = source.find('=').unwrap();
+
+        match err {
+            ParseError::Located { error, span } => {
+                assert_eq!(
+                    *error,
+                    ParseError::UnexpectedSyntax {
+                        got: Token::Equals,
+                        want: SyntaxExpectation::ColonOrAssign,
+                    }
+                );
+                assert_eq!(
+                    (span.start.offset, span.end.offset),
+                    (eq_offset, eq_offset + 1)
+                );
+            }
+            other => panic!("expected located error, got {other:?}"),
+        }
+        assert_eq!(ts.peek(), Some(&Token::Equals));
     }
 }
