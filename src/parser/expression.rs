@@ -2,8 +2,9 @@
 
 use super::{
     ast::{self, BinaryOp},
+    finish_comma_list, parse_comma_list, parse_optional_comma_list,
     typespec::parse_typespec,
-    ParseError, SyntaxExpectation,
+    unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
 use crate::lex::{token::Precedence, Token, TokenStream};
 
@@ -155,16 +156,7 @@ fn parse_suffixes(
 ) -> Result<ast::Primary, ParseError> {
     loop {
         primary = if ts.eat_if(&Token::LParen) {
-            let mut args = vec![];
-            if !ts.is_next(&Token::RParen) {
-                args.push(parse_expression(ts)?);
-            }
-            finish_expression_list(
-                ts,
-                &mut args,
-                &Token::RParen,
-                SyntaxExpectation::CommaOrRightParen,
-            )?;
+            let args = parse_optional_comma_list(ts, ListDelimiter::Paren, parse_expression)?;
             ast::Primary::Invocation {
                 target: Box::new(primary),
                 args,
@@ -228,44 +220,28 @@ fn try_cluster_call_inner(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
     }
 }
 
-/// Consume the next token and report that it isn't what `want` describes, at the token's own
-/// location rather than at the start of the enclosing expression.
-fn unexpected_syntax(ts: &mut TokenStream, want: SyntaxExpectation) -> ParseError {
-    let span = ts.current_span();
-    match ts.advance() {
-        Some(got) => ParseError::UnexpectedSyntax {
-            got: got.clone(),
-            want,
-        }
-        .at(span),
-        None => ParseError::UnexpectedEOF.at(span),
-    }
-}
-
-/// Parse the rest of an array constructor after `TypeSpec$[`.
+/// Parse the rest of an array constructor after `TypeSpec$[`: `[low:] [expr, ...] ]`.
 fn parse_array_constructor(
     ts: &mut TokenStream,
     typespec: ast::TypeSpec,
 ) -> Result<ast::Primary, ParseError> {
-    let mut vals = vec![];
-    let mut low_bound = None;
-    if !ts.is_next(&Token::RBracket) {
-        let first = parse_expression(ts)?;
-        if ts.eat_if(&Token::Colon) {
-            low_bound = Some(Box::new(first));
-            if !ts.is_next(&Token::RBracket) {
-                vals.push(parse_expression(ts)?);
-            }
-        } else {
-            vals.push(first);
-        }
+    if ts.eat_if(&Token::RBracket) {
+        return Ok(ast::Primary::ArrayConstructor {
+            typ: typespec,
+            low_bound: None,
+            vals: vec![],
+        });
     }
-    finish_expression_list(
-        ts,
-        &mut vals,
-        &Token::RBracket,
-        SyntaxExpectation::CommaOrRightBracket,
-    )?;
+
+    let first = parse_expression(ts)?;
+    let (low_bound, vals) = if ts.eat_if(&Token::Colon) {
+        let vals = parse_optional_comma_list(ts, ListDelimiter::Bracket, parse_expression)?;
+        (Some(Box::new(first)), vals)
+    } else {
+        let vals = finish_comma_list(ts, first, ListDelimiter::Bracket, parse_expression)?;
+        (None, vals)
+    };
+
     Ok(ast::Primary::ArrayConstructor {
         typ: typespec,
         low_bound,
@@ -273,46 +249,21 @@ fn parse_array_constructor(
     })
 }
 
-/// Parse any comma-separated expressions after the first item, then consume the closing token.
-fn finish_expression_list(
-    ts: &mut TokenStream,
-    items: &mut Vec<ast::SpannedExpression>,
-    closing: &Token,
-    separator_or_closing: SyntaxExpectation,
-) -> Result<(), ParseError> {
-    while ts.eat_if(&Token::Comma) {
-        if ts.is_next(closing) || ts.is_next(&Token::Comma) {
-            return Err(unexpected_syntax(ts, SyntaxExpectation::Expression));
-        }
-        items.push(parse_expression(ts)?);
-    }
-    if !ts.eat_if(closing) {
-        return Err(unexpected_syntax(ts, separator_or_closing));
-    }
-    Ok(())
-}
-
 /// Parse an operation name's optional `[constant, ...]` suffix.
 fn parse_constant_parameters(ts: &mut TokenStream) -> Result<Vec<ast::Constant>, ParseError> {
-    let mut parameters = vec![];
     if !ts.eat_if(&Token::LBracket) {
-        return Ok(parameters);
+        return Ok(vec![]);
     }
-    loop {
-        if matches!(ts.peek(), Some(Token::RBracket | Token::Comma)) {
-            return Err(unexpected_syntax(ts, SyntaxExpectation::Constant));
-        }
-        parameters.push(parse_constant(ts)?);
-        if ts.eat_if(&Token::RBracket) {
-            return Ok(parameters);
-        }
-        if !ts.eat_if(&Token::Comma) {
-            return Err(unexpected_syntax(
-                ts,
-                SyntaxExpectation::CommaOrRightBracket,
-            ));
-        }
+    parse_comma_list(ts, ListDelimiter::Bracket, parse_constant_parameter)
+}
+
+fn parse_constant_parameter(ts: &mut TokenStream) -> Result<ast::Constant, ParseError> {
+    // Report `expected constant` (rather than `parse_expression`'s `expected expression`) for an
+    // empty parameter slot like `T$op[]` or `T$op[int,]`.
+    if matches!(ts.peek(), Some(Token::RBracket | Token::Comma)) {
+        return Err(unexpected_syntax(ts, SyntaxExpectation::Constant));
     }
+    parse_constant(ts)
 }
 
 /// Parse a constant, which is a type spec or an expression. The only expressions that start with a

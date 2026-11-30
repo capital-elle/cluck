@@ -10,7 +10,7 @@ use super::{
     expression::{parse_expression, try_parse_primary},
     parse_parenthesized_list,
     typespec::parse_typespec,
-    ParseError, SyntaxExpectation,
+    unexpected_syntax, ParseError, SyntaxExpectation,
 };
 
 /// Parse a single statement from the token stream, returning `None` at end of block.
@@ -324,17 +324,8 @@ fn parse_decl(ts: &mut TokenStream) -> Result<ast::Decl, ParseError> {
     while ts.eat_if(&Token::Comma) {
         names.push(parse_identifier(ts)?);
     }
-    let span = ts.current_span();
-    match ts.advance().cloned() {
-        Some(Token::Colon) => {}
-        Some(got) => {
-            return Err(ParseError::UnexpectedSyntax {
-                got,
-                want: SyntaxExpectation::CommaOrColon,
-            }
-            .at(span))
-        }
-        None => return Err(ParseError::UnexpectedEOF.at(span)),
+    if !ts.eat_if(&Token::Colon) {
+        return Err(unexpected_syntax(ts, SyntaxExpectation::CommaOrColon));
     }
     let typ = parse_typespec(ts)?;
     Ok(ast::Decl { names, typ })

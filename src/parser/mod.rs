@@ -16,32 +16,6 @@ use crate::lex::{token::TokenKind, SourceSpan, Token, TokenStream};
 pub use equate::parse_equate_file;
 pub use module::parse_module;
 
-/// Parse `( item, item, ... )` with at least one item, such as a `returns` type list or the
-/// values of a `return` statement.
-fn parse_parenthesized_list<T>(
-    ts: &mut TokenStream,
-    mut parse_item: impl FnMut(&mut TokenStream) -> Result<T, ParseError>,
-) -> Result<Vec<T>, ParseError> {
-    ts.expect_next(&Token::LParen)?;
-    let mut items = vec![parse_item(ts)?];
-    while !ts.eat_if(&Token::RParen) {
-        let span = ts.current_span();
-        if !ts.eat_if(&Token::Comma) {
-            let got = ts
-                .advance()
-                .ok_or_else(|| ParseError::UnexpectedEOF.at(span))?
-                .clone();
-            return Err(ParseError::UnexpectedSyntax {
-                got,
-                want: SyntaxExpectation::CommaOrRightParen,
-            }
-            .at(span));
-        }
-        items.push(parse_item(ts)?);
-    }
-    Ok(items)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyntaxExpectation {
     ColonOrAssign,
@@ -158,6 +132,95 @@ impl From<TokenError> for ParseError {
             }
         }
     }
+}
+
+/// Closing delimiter for comma-separated lists, pairing its token with its expected-syntax error.
+#[derive(Clone, Copy)]
+enum ListDelimiter {
+    Paren,
+    Bracket,
+}
+
+impl ListDelimiter {
+    fn closing_token(self) -> &'static Token {
+        match self {
+            ListDelimiter::Paren => &Token::RParen,
+            ListDelimiter::Bracket => &Token::RBracket,
+        }
+    }
+
+    fn separator_or_closing(self) -> SyntaxExpectation {
+        match self {
+            ListDelimiter::Paren => SyntaxExpectation::CommaOrRightParen,
+            ListDelimiter::Bracket => SyntaxExpectation::CommaOrRightBracket,
+        }
+    }
+}
+
+/// Consume the next token and report that it isn't what `want` describes, at the token's own
+/// location rather than at the start of the enclosing construct.
+fn unexpected_syntax(ts: &mut TokenStream, want: SyntaxExpectation) -> ParseError {
+    let span = ts.current_span();
+    match ts.advance() {
+        Some(got) => ParseError::UnexpectedSyntax {
+            got: got.clone(),
+            want,
+        }
+        .at(span),
+        None => ParseError::UnexpectedEOF.at(span),
+    }
+}
+
+/// Parse the rest of a comma-separated list (`item, ... closing`) after `first` has been read,
+/// consuming `closing`. After a trailing comma, `parse_item` supplies the error.
+fn finish_comma_list<T>(
+    ts: &mut TokenStream,
+    first: T,
+    delimiter: ListDelimiter,
+    mut parse_item: impl FnMut(&mut TokenStream) -> Result<T, ParseError>,
+) -> Result<Vec<T>, ParseError> {
+    let mut items = vec![first];
+    while !ts.eat_if(delimiter.closing_token()) {
+        if !ts.eat_if(&Token::Comma) {
+            return Err(unexpected_syntax(ts, delimiter.separator_or_closing()));
+        }
+        items.push(parse_item(ts)?);
+    }
+    Ok(items)
+}
+
+/// Parse a non-empty comma-separated list (`item, ... closing`), consuming `closing`.
+/// After a trailing comma, `parse_item` supplies the error.
+fn parse_comma_list<T>(
+    ts: &mut TokenStream,
+    delimiter: ListDelimiter,
+    mut parse_item: impl FnMut(&mut TokenStream) -> Result<T, ParseError>,
+) -> Result<Vec<T>, ParseError> {
+    let first = parse_item(ts)?;
+    finish_comma_list(ts, first, delimiter, parse_item)
+}
+
+/// Parse an optionally empty comma-separated list (`[ item, ... ] closing`), consuming `closing`.
+/// After a trailing comma, `parse_item` supplies the error.
+fn parse_optional_comma_list<T>(
+    ts: &mut TokenStream,
+    delimiter: ListDelimiter,
+    parse_item: impl FnMut(&mut TokenStream) -> Result<T, ParseError>,
+) -> Result<Vec<T>, ParseError> {
+    if ts.eat_if(delimiter.closing_token()) {
+        return Ok(vec![]);
+    }
+    parse_comma_list(ts, delimiter, parse_item)
+}
+
+/// Parse `( item, item, ... )` with at least one item, such as a `returns` type list or the
+/// values of a `return` statement.
+fn parse_parenthesized_list<T>(
+    ts: &mut TokenStream,
+    parse_item: impl FnMut(&mut TokenStream) -> Result<T, ParseError>,
+) -> Result<Vec<T>, ParseError> {
+    ts.expect_next(&Token::LParen)?;
+    parse_comma_list(ts, ListDelimiter::Paren, parse_item)
 }
 
 #[cfg(test)]
