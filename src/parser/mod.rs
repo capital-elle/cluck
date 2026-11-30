@@ -72,7 +72,6 @@ pub enum ParseError {
     },
     /// An equate file holds only equates, but this is a module header, such as a procedure's.
     ModuleInEquateFile(String),
-    UnhandledCase,
 }
 
 impl fmt::Display for ParseError {
@@ -97,7 +96,6 @@ impl fmt::Display for ParseError {
             ParseError::ModuleInEquateFile(name) => {
                 write!(f, "module '{name}' cannot be defined in an equate file")
             }
-            ParseError::UnhandledCase => write!(f, "unhandled parse case"),
         }
     }
 }

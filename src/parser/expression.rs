@@ -28,14 +28,9 @@ fn parse_expression_inner(
     min_precedence: Precedence,
 ) -> Result<ast::SpannedExpression, ParseError> {
     let mut lhs = parse_operand(ts)?;
-    while let Some(precedence) = ts
-        .peek()
-        .and_then(Token::precedence)
-        .filter(|precedence| *precedence >= min_precedence)
-    {
+    while let Some((op, precedence)) = peek_operator(ts, min_precedence) {
         let operator_span = ts.current_span();
-        let token = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
-        let op = BinaryOp::from_token(&token).ok_or(ParseError::UnhandledCase)?;
+        ts.advance();
 
         // Operators of equal precedence group left to right, except `**`, which groups right to
         // left (CLU manual §10.9). Parsing its right operand at the same level lets that operand
@@ -59,6 +54,12 @@ fn parse_expression_inner(
     Ok(lhs)
 }
 
+fn peek_operator(ts: &TokenStream, min_precedence: Precedence) -> Option<(BinaryOp, Precedence)> {
+    let op = BinaryOp::from_token(ts.peek()?)?;
+    let precedence = op.precedence();
+    (precedence >= min_precedence).then_some((op, precedence))
+}
+
 /// Parse an operand, including unary operators and parenthesized expressions.
 fn parse_operand(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseError> {
     let span = ts.current_span();
@@ -70,44 +71,27 @@ fn parse_operand(ts: &mut TokenStream) -> Result<ast::SpannedExpression, ParseEr
         ));
     }
 
-    let next = ts
-        .advance()
-        .ok_or_else(|| ParseError::UnexpectedEOF.at(span))?
-        .clone();
-    match next {
-        Token::Minus => {
-            let arg = parse_operand(ts)?;
-            let span = cover([span, arg.span]);
-            Ok(ast::Spanned::new(
-                ast::Expression::UnaryExp {
-                    op: ast::UnaryOp::Negate,
-                    exp: Box::new(arg),
-                },
-                span,
-            ))
-        }
-        Token::Not => {
-            let arg = parse_operand(ts)?;
-            let span = cover([span, arg.span]);
-            Ok(ast::Spanned::new(
-                ast::Expression::UnaryExp {
-                    op: ast::UnaryOp::Not,
-                    exp: Box::new(arg),
-                },
-                span,
-            ))
-        }
-        Token::LParen => {
-            let exp = parse_expression(ts)?;
-            ts.expect_next(&Token::RParen)?;
-            Ok(exp)
-        }
-        got => Err(ParseError::UnexpectedSyntax {
-            got,
-            want: SyntaxExpectation::Expression,
-        }
-        .at(span)),
+    if ts.eat_if(&Token::LParen) {
+        let exp = parse_expression(ts)?;
+        ts.expect_next(&Token::RParen)?;
+        return Ok(exp);
     }
+
+    let op = match ts.peek() {
+        Some(Token::Minus) => ast::UnaryOp::Negate,
+        Some(Token::Not) => ast::UnaryOp::Not,
+        _ => return Err(unexpected_syntax(ts, SyntaxExpectation::Expression)),
+    };
+    ts.advance();
+    let exp = parse_operand(ts)?;
+    let span = cover([span, exp.span]);
+    Ok(ast::Spanned::new(
+        ast::Expression::UnaryExp {
+            op,
+            exp: Box::new(exp),
+        },
+        span,
+    ))
 }
 
 /// Parse a primary and all of its suffixes. Leave the stream untouched if no primary starts here.

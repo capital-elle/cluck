@@ -332,7 +332,7 @@ fn parse_decl(ts: &mut TokenStream) -> Result<ast::Decl, ParseError> {
 fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {
     match ts.expect_next_type(TokenKind::Identifier)? {
         Token::Identifier(name) => Ok(name),
-        _ => Err(ParseError::UnhandledCase),
+        _ => unreachable!("expect_next_type guarantees Token::Identifier"),
     }
 }
 
