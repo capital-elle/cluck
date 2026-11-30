@@ -1,9 +1,9 @@
 //! Parse equates, which bind a name to a type or constant expression at the start of a module or
 //! body.
 
-use crate::lex::{SourceSpan, Token, TokenStream};
+use crate::lex::{Token, TokenStream};
 
-use super::{ast, expression::parse_constant, ParseError, SyntaxExpectation};
+use super::{ast, cover, expression::parse_constant, ParseError, SyntaxExpectation};
 
 /// Parse the `{ equate }` list at the start of a body or routine body.
 /// equate = idn "=" constant
@@ -59,11 +59,7 @@ fn parse_equate(ts: &mut TokenStream, name: String) -> Result<ast::SpannedEquate
     ts.advance();
     ts.advance();
     let value = parse_constant(ts).map_err(|error| error.at(start_span))?;
-    let end_span = ts.previous_span();
-    let span = [start_span, end_span]
-        .into_iter()
-        .flatten()
-        .reduce(SourceSpan::cover);
+    let span = cover([start_span, ts.previous_span()]);
     ts.skip_semi();
     Ok(ast::Spanned::new(ast::Equate { name, value }, span))
 }

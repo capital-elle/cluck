@@ -2,11 +2,15 @@
 //! Clusters and iterators are not yet supported.
 
 use crate::lex::{token::TokenKind, Token, TokenStream};
-use crate::parser::ast::Module;
-use crate::parser::typespec::parse_typespec;
-use crate::parser::{ast, parse_parenthesized_list, ParseError, SyntaxExpectation};
 
-use super::{equate::parse_module_equate_list, routine::parse_routine_body};
+use super::{
+    ast::{self, Module},
+    body::parse_routine_body,
+    equate::parse_module_equate_list,
+    parse_parenthesized_list,
+    typespec::parse_typespec,
+    ParseError, SyntaxExpectation,
+};
 
 /// This is the normal way and the normal entry point for compiling a CLU program
 /// It takes in a token stream and returns either the AST entry for the module that is
@@ -22,22 +26,13 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
         let component_span = ts.current_span();
         ts.check_token_types(&[TokenKind::Identifier, TokenKind::Equals, TokenKind::Proc])?;
 
-        // We know the next three tokens are valid since we just checked them.
-        let module_name = match ts.advance().unwrap().clone() {
-            Token::Identifier(name) => name,
-            _ => unreachable!(),
+        let Some(Token::Identifier(module_name)) = ts.advance().cloned() else {
+            unreachable!("checked above");
         };
+        ts.advance(); // `=`
+        ts.advance(); // `proc`
 
-        ts.advance(); // Skip the equals sign.
-
-        let module_type = ts.advance().unwrap().clone();
-        let module = match module_type {
-            Token::Proc => parse_proc(&module_name, ts),
-            _ => Err(ParseError::UnexpectedToken {
-                got: module_type,
-                want: TokenKind::Proc,
-            }),
-        }?;
+        let module = parse_proc(ts, module_name)?;
         components.push(ast::Spanned::new(module, component_span));
     }
     Ok(Module {
@@ -47,7 +42,7 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
 }
 
 /// Parse a procedure definition with its signature and body.
-fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, ParseError> {
+fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::TopLevelItem, ParseError> {
     ts.expect_next(&Token::LParen)?;
     let args = parse_arg_list(ts)?;
     ts.expect_next(&Token::RParen)?;
@@ -61,26 +56,27 @@ fn parse_proc(name: &str, ts: &mut TokenStream) -> Result<ast::TopLevelItem, Par
 
     let body = parse_routine_body(ts)?;
 
-    // finish up
     ts.expect_next(&Token::End)?;
-    let end_name = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
-    if let Token::Identifier(end_name) = end_name {
-        if end_name != name {
+    match ts.advance().cloned() {
+        Some(Token::Identifier(end_name)) if end_name == name => {}
+        Some(Token::Identifier(got)) => {
             return Err(ParseError::EndNameMismatch {
-                expected: name.to_owned(),
-                got: end_name,
+                expected: name,
+                got,
             });
         }
-    } else {
-        return Err(ParseError::UnexpectedToken {
-            got: end_name,
-            want: TokenKind::Identifier,
-        });
+        Some(got) => {
+            return Err(ParseError::UnexpectedToken {
+                got,
+                want: TokenKind::Identifier,
+            });
+        }
+        None => return Err(ParseError::UnexpectedEOF),
     }
     ts.skip_semi();
 
     Ok(ast::TopLevelItem::Procedure(ast::Procedure {
-        name: name.to_owned(),
+        name,
         arg_list: args,
         returns,
         body,

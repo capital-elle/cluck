@@ -1,6 +1,6 @@
 //! The Abstract Syntax tree for the CLU language.  The CLU specification provides the eBNF for
-// the language. These items are used to represent that structure in memory.
-use crate::lex::{CluChar, CluReal, CluString, SourceSpan, Token};
+//! the language. These items are used to represent that structure in memory.
+use crate::lex::{token::Precedence, CluChar, CluReal, CluString, SourceSpan, Token};
 use std::fmt;
 
 /// An AST node paired structurally with its optional source location.
@@ -224,6 +224,27 @@ impl BinaryOp {
             Token::Or => Some(BinaryOp::Or),
             Token::Cor => Some(BinaryOp::Cor),
             _ => None,
+        }
+    }
+
+    /// Return this operator's precedence level in the CLU expression grammar.
+    pub(crate) fn precedence(self) -> Precedence {
+        match self {
+            BinaryOp::Pow => Precedence::Power,
+            BinaryOp::Mul | BinaryOp::Div | BinaryOp::Remainder => Precedence::Multiplicative,
+            BinaryOp::Add | BinaryOp::Sub => Precedence::Additive,
+            BinaryOp::Equals
+            | BinaryOp::NotEquals
+            | BinaryOp::LessThan
+            | BinaryOp::GreaterThan
+            | BinaryOp::LessThanOrEqual
+            | BinaryOp::GreaterThanOrEqual
+            | BinaryOp::NotLessThan
+            | BinaryOp::NotGreaterThan
+            | BinaryOp::NotLessThanOrEqual
+            | BinaryOp::NotGreaterThanOrEqual => Precedence::Comparison,
+            BinaryOp::And | BinaryOp::Cand => Precedence::Conjunction,
+            BinaryOp::Or | BinaryOp::Cor => Precedence::Disjunction,
         }
     }
 

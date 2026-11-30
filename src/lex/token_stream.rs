@@ -1,4 +1,4 @@
-//! Provide a span-aware token stream with lookahead and parser checkpoints.
+//! Provide a span-aware token stream with lookahead and speculative parsing.
 
 use crate::lex::token::{Token, TokenKind};
 use crate::lex::SourceSpan;
@@ -9,7 +9,6 @@ pub struct TokenStream {
     tokens: Vec<Token>,
     spans: Vec<Option<SourceSpan>>,
     pos: usize,
-    checkpoints: Vec<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -42,7 +41,6 @@ impl TokenStream {
             tokens,
             spans,
             pos: 0,
-            checkpoints: vec![],
         }
     }
 
@@ -56,7 +54,6 @@ impl TokenStream {
             tokens,
             spans,
             pos: 0,
-            checkpoints: vec![],
         }
     }
 
@@ -76,19 +73,17 @@ impl TokenStream {
             .and_then(|index| self.spans.get(index).copied().flatten())
     }
 
-    /// Save the current stream position for potential rollback.
-    pub fn checkpoint(&mut self) {
-        self.checkpoints.push(self.pos);
-    }
-
-    /// Restore the stream position to the most recent checkpoint.
-    pub fn rollback(&mut self) {
-        self.pos = self.checkpoints.pop().expect("rollback without checkpoint");
-    }
-
-    /// Discard the most recent checkpoint without restoring position.
-    pub fn commit(&mut self) {
-        self.checkpoints.pop();
+    /// Run `parse`, keeping consumed tokens only when it returns `Ok(Some(_))`.
+    pub(crate) fn attempt<T, E>(
+        &mut self,
+        parse: impl FnOnce(&mut Self) -> Result<Option<T>, E>,
+    ) -> Result<Option<T>, E> {
+        let start = self.pos;
+        let result = parse(self);
+        if !matches!(result, Ok(Some(_))) {
+            self.pos = start;
+        }
+        result
     }
 
     /// Return the next token in the stream, consuming it.
@@ -407,25 +402,43 @@ mod tests {
     }
 
     #[test]
-    fn test_checkpoint_rollback() {
+    fn test_attempt_commits_on_some_and_restores_on_none_or_err() {
         let tokens = vec![
             Token::Proc,
             Token::Identifier("bar".to_owned()),
             Token::Equals,
         ];
 
-        let mut stream = TokenStream::new(tokens);
-        stream.checkpoint();
-        let taken = stream.get_next(2);
-        assert_eq!(taken.len(), 2);
-        assert_eq!(stream.len(), 1);
-        assert_eq!(
-            taken,
-            vec![Token::Proc, Token::Identifier("bar".to_owned())]
-        );
+        let mut stream = TokenStream::new(tokens.clone());
+        let ok: Result<Option<Token>, ()> = stream.attempt(|ts| {
+            let first = ts.advance().cloned();
+            Ok(first)
+        });
+        assert_eq!(ok, Ok(Some(Token::Proc)));
+        assert_eq!(stream.peek(), Some(&Token::Identifier("bar".to_owned())));
 
-        stream.rollback();
-        assert_eq!(stream.len(), 3);
-        assert_eq!(stream.peek(), Some(&Token::Proc));
+        let none: Result<Option<Token>, ()> = stream.attempt(|ts| {
+            ts.advance();
+            Ok(None)
+        });
+        assert_eq!(none, Ok(None));
+        assert_eq!(stream.peek(), Some(&Token::Identifier("bar".to_owned())));
+
+        let err: Result<Option<Token>, &str> = stream.attempt(|ts| {
+            ts.advance();
+            Err("boom")
+        });
+        assert_eq!(err, Err("boom"));
+        assert_eq!(stream.peek(), Some(&Token::Identifier("bar".to_owned())));
+
+        let mut nested = TokenStream::new(tokens);
+        let outer: Result<Option<()>, ()> = nested.attempt(|ts| {
+            let inner: Option<Token> = ts.attempt(|ts| Ok(ts.advance().cloned()))?;
+            assert_eq!(inner, Some(Token::Proc));
+            assert_eq!(ts.peek(), Some(&Token::Identifier("bar".to_owned())));
+            Ok(None)
+        });
+        assert_eq!(outer, Ok(None));
+        assert_eq!(nested.peek(), Some(&Token::Proc));
     }
 }

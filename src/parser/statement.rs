@@ -1,24 +1,26 @@
 //! Functionality related to parsing statements.  This includes the various types of statements that
 //! CLU supports.
 
-use std::vec;
-
 use crate::lex::{token::TokenKind, Token, TokenStream};
 
 use super::{
     ast,
+    body::parse_body,
+    cover,
     expression::{parse_expression, try_parse_primary},
     parse_parenthesized_list,
     typespec::parse_typespec,
-    ParseError, SyntaxExpectation,
+    unexpected_syntax, ParseError, SyntaxExpectation,
 };
 
 /// Parse a single statement from the token stream, returning `None` at end of block.
 pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatement>, ParseError> {
     let span = ts.current_span();
-    parse_statement_inner(ts)
-        .map(|statement| statement.map(|node| ast::Spanned::new(node, span)))
-        .map_err(|error| error.at(span))
+    let statement = parse_statement_inner(ts).map_err(|error| error.at(span))?;
+    if statement.is_some() {
+        ts.skip_semi();
+    }
+    Ok(statement.map(|node| ast::Spanned::new(node, span)))
 }
 
 /// Parse a statement's contents without span tracking.
@@ -26,71 +28,111 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
     let Some(next) = ts.peek() else {
         return Ok(None);
     };
-    match next {
+    let statement = match next {
         Token::Return => {
             ts.advance();
-            let exprs = if ts.is_next(&Token::LParen) {
-                parse_parenthesized_list(ts, parse_expression)?
-            } else {
-                vec![]
-            };
-            ts.skip_semi();
-            Ok(Some(ast::Statement::Return(exprs)))
+            parse_return(ts)?
         }
         Token::If => {
             ts.advance();
-            let condition = parse_expression(ts)?;
-            ts.expect_next(&Token::Then)?;
-            let then_body = super::body::parse_body(ts)?;
-            let mut else_body = None;
-            let mut elseif_branches = vec![];
-            while ts.is_next(&Token::ElseIf) {
-                ts.advance();
-                let condition = parse_expression(ts)?;
-                ts.expect_next(&Token::Then)?;
-                let body = super::body::parse_body(ts)?;
-                elseif_branches.push((condition, body));
-            }
-            if ts.is_next(&Token::Else) {
-                ts.advance();
-                else_body = Some(super::body::parse_body(ts)?);
-            }
-            let if_stmt = build_if_statement(condition, then_body, elseif_branches, else_body)?;
-            ts.expect_next(&Token::End)?;
-            ts.skip_semi();
-            Ok(Some(if_stmt))
+            parse_if(ts)?
         }
         Token::While => {
             ts.advance();
-            let condition = parse_expression(ts)?;
-            ts.expect_next(&Token::Do)?;
-            let body = super::body::parse_body(ts)?;
-            ts.expect_next(&Token::End)?;
-            ts.skip_semi();
-            Ok(Some(ast::Statement::While { condition, body }))
+            parse_while(ts)?
         }
         Token::Break => {
             ts.advance();
-            ts.skip_semi();
-            Ok(Some(ast::Statement::Break))
+            ast::Statement::Break
         }
         Token::Continue => {
             ts.advance();
-            ts.skip_semi();
-            Ok(Some(ast::Statement::Continue))
+            ast::Statement::Continue
         }
         Token::Begin => {
             ts.advance();
-            let body = super::body::parse_body(ts)?;
-            ts.expect_next(&Token::End)?;
-            ts.skip_semi();
-            Ok(Some(ast::Statement::Block(body)))
+            ast::Statement::Block(parse_body_then_end(ts)?)
         }
-        Token::Own => Err(ParseError::ParseFailed(
-            "own variables must appear after the equates at the start of a routine body".to_owned(),
-        )),
-        _ => parse_primary_statement(ts),
+        Token::Own => {
+            return Err(ParseError::ParseFailed(
+                "own variables must appear after the equates at the start of a routine body"
+                    .to_owned(),
+            ));
+        }
+        _ => return parse_primary_statement(ts),
+    };
+    Ok(Some(statement))
+}
+
+/// After `return`: optional `( expression, ... )`.
+fn parse_return(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
+    let exprs = if ts.is_next(&Token::LParen) {
+        parse_parenthesized_list(ts, parse_expression)?
+    } else {
+        vec![]
+    };
+    Ok(ast::Statement::Return(exprs))
+}
+
+/// After `if`: `condition "then" body { "elseif" condition "then" body } [ "else" body ] "end"`.
+fn parse_if(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
+    let (condition, then_body) = parse_conditional_branch(ts)?;
+    let mut elseif_branches = vec![];
+    while ts.eat_if(&Token::ElseIf) {
+        elseif_branches.push(parse_conditional_branch(ts)?);
     }
+    let mut else_body = if ts.eat_if(&Token::Else) {
+        Some(parse_body(ts)?)
+    } else {
+        None
+    };
+    ts.expect_next(&Token::End)?;
+
+    // Build nested `If` nodes from the last `elseif` backward so each sits in the prior branch's
+    // `else`. Each synthetic `If` keeps its condition's span to match existing diagnostics.
+    for (elseif_condition, elseif_body) in elseif_branches.into_iter().rev() {
+        let span = elseif_condition.span;
+        let nested = ast::Statement::If {
+            condition: elseif_condition,
+            then: elseif_body,
+            else_: else_body,
+        };
+        else_body = Some(ast::Body {
+            equates: vec![],
+            statements: vec![ast::Spanned::new(nested, span)],
+        });
+    }
+
+    Ok(ast::Statement::If {
+        condition,
+        then: then_body,
+        else_: else_body,
+    })
+}
+
+/// Parse `expression "then" body` for an `if` or `elseif` branch.
+fn parse_conditional_branch(
+    ts: &mut TokenStream,
+) -> Result<(ast::SpannedExpression, ast::Body), ParseError> {
+    let condition = parse_expression(ts)?;
+    ts.expect_next(&Token::Then)?;
+    let body = parse_body(ts)?;
+    Ok((condition, body))
+}
+
+/// After `while`: `expression "do" body "end"`.
+fn parse_while(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
+    let condition = parse_expression(ts)?;
+    ts.expect_next(&Token::Do)?;
+    let body = parse_body_then_end(ts)?;
+    Ok(ast::Statement::While { condition, body })
+}
+
+/// Parse `body "end"`, used by `while` and `begin` blocks.
+fn parse_body_then_end(ts: &mut TokenStream) -> Result<ast::Body, ParseError> {
+    let body = parse_body(ts)?;
+    ts.expect_next(&Token::End)?;
+    Ok(body)
 }
 
 /// Dispatch a simple statement by the outermost form of its leading primary.
@@ -99,7 +141,7 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
         return Ok(None);
     };
     let statement = match primary.node {
-        ast::Primary::Identifier(name) => process_identifier(ts, name)?,
+        ast::Primary::Identifier(name) => parse_identifier_statement(ts, name)?,
         ast::Primary::Invocation { target, args } => ast::Statement::Invocation {
             target: *target,
             args,
@@ -125,156 +167,150 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
             ));
         }
     };
-    ts.skip_semi();
     Ok(Some(statement))
 }
 
-/// Build a nested if statement from a condition, then-body, elseif branches, and optional else-body.
-fn build_if_statement(
-    condition: ast::SpannedExpression,
-    then_body: ast::Body,
-    elseif_branches: Vec<(ast::SpannedExpression, ast::Body)>,
-    else_body: Option<ast::Body>,
-) -> Result<ast::Statement, ParseError> {
-    // we need to build the if statement in reverse order, so we will start with the else branch
-    let mut else_stmt = else_body;
-    for (elseif_condition, elseif_body) in elseif_branches.into_iter().rev() {
-        let span = elseif_condition.span;
-        let if_stmt = ast::Statement::If {
-            condition: elseif_condition,
-            then: elseif_body,
-            else_: else_stmt,
-        };
-        else_stmt = Some(ast::Body {
-            equates: vec![],
-            statements: vec![ast::Spanned::new(if_stmt, span)],
-        });
-    }
-    Ok(ast::Statement::If {
-        condition,
-        then: then_body,
-        else_: else_stmt,
-    })
-}
-
 /// Parse a declaration or assignment after its first identifier.
-fn process_identifier(ts: &mut TokenStream, name: String) -> Result<ast::Statement, ParseError> {
-    let next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
-    match next {
-        Token::Colon => {
-            ts.advance(); // consume the colon
-
-            // This is a declaration, `identifier: type_spec := expression`, or the start of a
-            // declaration list.
-            let type_spec = parse_typespec(ts)?;
-            if ts.is_next(&Token::Comma) {
-                let first = ast::Decl {
-                    names: vec![name],
-                    typ: type_spec,
-                };
-                return parse_decl_list_init(ts, first);
-            }
-            if !ts.is_next(&Token::Assign) {
-                return Ok(ast::Statement::Decl {
+fn parse_identifier_statement(
+    ts: &mut TokenStream,
+    name: String,
+) -> Result<ast::Statement, ParseError> {
+    match ts.peek() {
+        None => Err(ParseError::UnexpectedEOF),
+        Some(Token::Colon) => {
+            ts.advance();
+            let typ = parse_typespec(ts)?;
+            if ts.eat_if(&Token::Assign) {
+                Ok(ast::Statement::InitializeVariable {
+                    name,
+                    typ,
+                    exp: parse_expression(ts)?,
+                })
+            } else if ts.is_next(&Token::Comma) {
+                parse_decl_list_init(
+                    ts,
+                    ast::Decl {
+                        names: vec![name],
+                        typ,
+                    },
+                )
+            } else {
+                Ok(ast::Statement::Decl {
                     vars: vec![name],
-                    typ: type_spec,
-                });
-            }
-
-            ts.expect_next(&Token::Assign)?;
-
-            let expression = parse_expression(ts)?;
-            Ok(ast::Statement::InitializeVariable {
-                name,
-                typ: type_spec,
-                exp: expression,
-            })
-        }
-        Token::Comma => {
-            let mut vars = vec![name];
-            let mut next = next;
-            while next == Token::Comma {
-                ts.advance(); // consume the comma
-                let tok = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
-                match tok {
-                    Token::Identifier(name) => vars.push(name),
-                    _ => {
-                        return Err(ParseError::ParseFailed(
-                            "Failed to parse statement with identifier".to_owned(),
-                        ))
-                    }
-                }
-                next = ts.peek().cloned().ok_or(ParseError::UnexpectedEOF)?;
-            }
-
-            match next {
-                Token::Colon => {
-                    ts.advance(); // consume the colon
-                    let type_spec = parse_typespec(ts)?;
-                    if ts.is_next(&Token::Comma) || ts.is_next(&Token::Assign) {
-                        let first = ast::Decl {
-                            names: vars,
-                            typ: type_spec,
-                        };
-                        return parse_decl_list_init(ts, first);
-                    }
-                    Ok(ast::Statement::Decl {
-                        vars,
-                        typ: type_spec,
-                    })
-                }
-                Token::Assign => {
-                    ts.advance(); // consume the assign
-                    let starts_with_paren = ts.is_next(&Token::LParen);
-                    let first = parse_expression(ts)?;
-                    if ts.eat_if(&Token::Comma) {
-                        let mut exps = vec![first, parse_expression(ts)?];
-                        while ts.eat_if(&Token::Comma) {
-                            exps.push(parse_expression(ts)?);
-                        }
-                        Ok(ast::Statement::MultiAssign { names: vars, exps })
-                    } else {
-                        match first {
-                            ast::Spanned {
-                                node:
-                                    ast::Expression::Primary(ast::Primary::Invocation { target, args }),
-                                ..
-                            } if !starts_with_paren => Ok(ast::Statement::MultiAssignInvocation {
-                                names: vars,
-                                target: *target,
-                                args,
-                            }),
-                            first => Ok(ast::Statement::MultiAssign {
-                                names: vars,
-                                exps: vec![first],
-                            }),
-                        }
-                    }
-                }
-                _ => {
-                    let span = ts.current_span();
-                    Err(ParseError::UnexpectedSyntax {
-                        got: next,
-                        want: SyntaxExpectation::ColonOrAssign,
-                    }
-                    .at(span))
-                }
+                    typ,
+                })
             }
         }
-        Token::Assign => {
-            ts.advance(); // consume the assign
-            let expression = parse_expression(ts)?;
+        Some(Token::Comma) => parse_multiple_targets(ts, name),
+        Some(Token::Assign) => {
+            ts.advance();
             Ok(ast::Statement::Assign {
                 name,
-                exp: expression,
+                exp: parse_expression(ts)?,
             })
         }
-        Token::Equals => Err(ParseError::ParseFailed(
+        Some(Token::Equals) => Err(ParseError::ParseFailed(
             "equates must appear at the start of a body".to_owned(),
         )),
-        _ => Err(ParseError::ParseFailed(
+        Some(_) => Err(ParseError::ParseFailed(
             "Failed to parse statement with identifier".to_owned(),
         )),
+    }
+}
+
+/// Parse a statement that starts with `idn, idn, ...` — either a multi-name declaration or a
+/// multiple assignment.
+fn parse_multiple_targets(
+    ts: &mut TokenStream,
+    first: String,
+) -> Result<ast::Statement, ParseError> {
+    let mut names = vec![first];
+    while ts.eat_if(&Token::Comma) {
+        match ts.advance() {
+            Some(Token::Identifier(name)) => names.push(name.clone()),
+            Some(_) => {
+                return Err(ParseError::ParseFailed(
+                    "Failed to parse statement with identifier".to_owned(),
+                ));
+            }
+            None => return Err(ParseError::UnexpectedEOF),
+        }
+    }
+
+    match ts.peek() {
+        None => Err(ParseError::UnexpectedEOF),
+        Some(Token::Colon) => {
+            ts.advance();
+            let typ = parse_typespec(ts)?;
+            // Unlike a single-name declaration (`x: T := e`), multiple names sharing a type can
+            // only be initialized through a declaration-list invocation (`a, b: T := f()`).
+            if ts.is_next(&Token::Comma) || ts.is_next(&Token::Assign) {
+                parse_decl_list_init(ts, ast::Decl { names, typ })
+            } else {
+                Ok(ast::Statement::Decl { vars: names, typ })
+            }
+        }
+        Some(Token::Assign) => {
+            ts.advance();
+            parse_multi_assign(ts, names)
+        }
+        // Leave the offending token unconsumed (unlike `unexpected_syntax`) to preserve cursor
+        // position on separator errors.
+        Some(got) => Err(ParseError::UnexpectedSyntax {
+            got: got.clone(),
+            want: SyntaxExpectation::ColonOrAssign,
+        }
+        .at(ts.current_span())),
+    }
+}
+
+/// The leading right-hand-side item of a multi-target assignment or declaration-list initializer.
+/// A lone, unparenthesized invocation can supply multiple return values; any other expression (or
+/// any comma-separated list) supplies one value per expression.
+enum AssignedRhsHead {
+    Invocation {
+        target: ast::Primary,
+        args: Vec<ast::SpannedExpression>,
+    },
+    Expression(ast::SpannedExpression),
+}
+
+fn parse_assigned_rhs_head(ts: &mut TokenStream) -> Result<AssignedRhsHead, ParseError> {
+    // A parenthesized call is an expression, not the invocation the grammar requires.
+    let starts_with_paren = ts.is_next(&Token::LParen);
+    let first = parse_expression(ts)?;
+    match first.node {
+        ast::Expression::Primary(ast::Primary::Invocation { target, args })
+            if !starts_with_paren && !ts.is_next(&Token::Comma) =>
+        {
+            Ok(AssignedRhsHead::Invocation {
+                target: *target,
+                args,
+            })
+        }
+        node => Ok(AssignedRhsHead::Expression(ast::Spanned::new(
+            node, first.span,
+        ))),
+    }
+}
+
+fn parse_multi_assign(
+    ts: &mut TokenStream,
+    names: Vec<String>,
+) -> Result<ast::Statement, ParseError> {
+    match parse_assigned_rhs_head(ts)? {
+        AssignedRhsHead::Invocation { target, args } => Ok(ast::Statement::MultiAssignInvocation {
+            names,
+            target,
+            args,
+        }),
+        AssignedRhsHead::Expression(first) => {
+            let mut exps = vec![first];
+            while ts.eat_if(&Token::Comma) {
+                exps.push(parse_expression(ts)?);
+            }
+            Ok(ast::Statement::MultiAssign { names, exps })
+        }
     }
 }
 
@@ -289,27 +325,19 @@ fn parse_decl_list_init(
     }
     ts.expect_next(&Token::Assign)?;
     let rhs_start = ts.current_span();
-    // A parenthesized call is an expression, not the invocation the grammar requires.
-    let starts_with_paren = ts.is_next(&Token::LParen);
-    let first = parse_expression(ts)?;
-    let is_list = ts.is_next(&Token::Comma);
-    while ts.eat_if(&Token::Comma) {
-        parse_expression(ts)?;
-    }
-    match first.node {
-        ast::Expression::Primary(ast::Primary::Invocation { target, args })
-            if !starts_with_paren && !is_list =>
-        {
-            Ok(ast::Statement::DeclInitInvocation {
-                decls,
-                target: *target,
-                args,
-            })
-        }
-        _ => {
-            let rhs_span = rhs_start
-                .zip(ts.previous_span())
-                .map(|(start, end)| start.cover(end));
+    match parse_assigned_rhs_head(ts)? {
+        AssignedRhsHead::Invocation { target, args } => Ok(ast::Statement::DeclInitInvocation {
+            decls,
+            target,
+            args,
+        }),
+        AssignedRhsHead::Expression(_) => {
+            // Parse and discard any trailing expressions so later syntax errors take priority and
+            // the rejected span covers the whole right-hand side without retaining the ASTs.
+            while ts.eat_if(&Token::Comma) {
+                parse_expression(ts)?;
+            }
+            let rhs_span = cover([rhs_start, ts.previous_span()]);
             Err(ParseError::ParseFailed(
                 "a declaration list can only be initialized by an invocation".to_owned(),
             )
@@ -324,17 +352,8 @@ fn parse_decl(ts: &mut TokenStream) -> Result<ast::Decl, ParseError> {
     while ts.eat_if(&Token::Comma) {
         names.push(parse_identifier(ts)?);
     }
-    let span = ts.current_span();
-    match ts.advance().cloned() {
-        Some(Token::Colon) => {}
-        Some(got) => {
-            return Err(ParseError::UnexpectedSyntax {
-                got,
-                want: SyntaxExpectation::CommaOrColon,
-            }
-            .at(span))
-        }
-        None => return Err(ParseError::UnexpectedEOF.at(span)),
+    if !ts.eat_if(&Token::Colon) {
+        return Err(unexpected_syntax(ts, SyntaxExpectation::CommaOrColon));
     }
     let typ = parse_typespec(ts)?;
     Ok(ast::Decl { names, typ })
@@ -343,15 +362,18 @@ fn parse_decl(ts: &mut TokenStream) -> Result<ast::Decl, ParseError> {
 fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {
     match ts.expect_next_type(TokenKind::Identifier)? {
         Token::Identifier(name) => Ok(name),
-        _ => Err(ParseError::UnhandledCase),
+        _ => unreachable!("expect_next_type guarantees Token::Identifier"),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::parse_statement;
     use crate::lex::token::lex_src_or_die;
-    use crate::lex::TokenStream;
-    use crate::parser::parse_module;
+    use crate::lex::{Token, TokenStream};
+    use crate::parser::ast::{Expression, Primary, Statement};
+    use crate::parser::{parse_module, ParseError, SyntaxExpectation};
+    use crate::testing::utils::spanned_stream;
 
     #[test]
     fn statement_position_calls_can_chain() {
@@ -359,5 +381,96 @@ mod tests {
         let mut token_stream = TokenStream::new(tokens);
 
         assert!(parse_module(&mut token_stream).is_ok());
+    }
+
+    #[test]
+    fn elseif_branches_keep_their_condition_spans_and_else_order() {
+        let source =
+            "if a then return(1) elseif bb then return(2) elseif ccc then return(3) else return(4) end";
+        let statement = parse_statement(&mut spanned_stream(source))
+            .expect("if statement should parse")
+            .expect("statement should be present");
+
+        let return_literal = |body: &crate::parser::ast::Body| match &body.statements[0].node {
+            Statement::Return(vals) => match vals[0].node {
+                Expression::Primary(Primary::IntLiteral(n)) => n,
+                ref other => panic!("expected int literal, got {other:?}"),
+            },
+            other => panic!("expected return statement, got {other:?}"),
+        };
+
+        let outer_span = statement.span.expect("outer if span");
+        assert_eq!((outer_span.start.offset, outer_span.end.offset), (0, 2));
+
+        let Statement::If {
+            then: outer_then,
+            else_: Some(first_else),
+            ..
+        } = &statement.node
+        else {
+            panic!("expected first elseif branch");
+        };
+        assert_eq!(return_literal(outer_then), 1);
+
+        let first_elseif = &first_else.statements[0];
+        let first_span = first_elseif.span.expect("first elseif span");
+        assert_eq!(
+            (first_span.start.offset, first_span.end.offset),
+            (source.find("bb").unwrap(), source.find("bb").unwrap() + 2)
+        );
+
+        let Statement::If {
+            then: first_then,
+            else_: Some(second_else),
+            ..
+        } = &first_elseif.node
+        else {
+            panic!("expected second elseif branch");
+        };
+        assert_eq!(return_literal(first_then), 2);
+
+        let second_elseif = &second_else.statements[0];
+        let second_span = second_elseif.span.expect("second elseif span");
+        assert_eq!(
+            (second_span.start.offset, second_span.end.offset),
+            (source.find("ccc").unwrap(), source.find("ccc").unwrap() + 3)
+        );
+
+        let Statement::If {
+            then: second_then,
+            else_: Some(final_else),
+            ..
+        } = &second_elseif.node
+        else {
+            panic!("expected final else branch");
+        };
+        assert_eq!(return_literal(second_then), 3);
+        assert_eq!(return_literal(final_else), 4);
+    }
+
+    #[test]
+    fn multiple_target_separator_error_leaves_token_unconsumed() {
+        let source = "a, b = 1, 2";
+        let mut ts = spanned_stream(source);
+        let err = parse_statement(&mut ts).expect_err("expected colon or assign error");
+        let eq_offset = source.find('=').unwrap();
+
+        match err {
+            ParseError::Located { error, span } => {
+                assert_eq!(
+                    *error,
+                    ParseError::UnexpectedSyntax {
+                        got: Token::Equals,
+                        want: SyntaxExpectation::ColonOrAssign,
+                    }
+                );
+                assert_eq!(
+                    (span.start.offset, span.end.offset),
+                    (eq_offset, eq_offset + 1)
+                );
+            }
+            other => panic!("expected located error, got {other:?}"),
+        }
+        assert_eq!(ts.peek(), Some(&Token::Equals));
     }
 }
