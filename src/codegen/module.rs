@@ -52,9 +52,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
                 .outcome_buffer
                 .set(Some(context.builder.build_alloca(buffer_type, "buffer")?));
         }
-        context.new_scope();
-        let body_result = self.codegen_body(fn_val, context);
-        context.pop_scope();
+        let body_result = context.with_scope(|| self.codegen_body(fn_val, context));
         context.outcome_buffer.set(None);
         body_result?;
 
@@ -85,14 +83,10 @@ impl sem_tree::Procedure {
             context.builder.build_store(var, arg)?;
             context.add_symbol(name, var, typ)?;
         }
-        context.new_scope();
-        let body_result = self.body.codegen(&self.name, context);
-        context.pop_scope();
-        body_result?;
+        context.with_scope(|| self.body.codegen(&self.name, context))?;
 
         // Nested control flow may append blocks after the current continuation.
-        let current_block = context.builder.get_insert_block().unwrap();
-        if current_block.get_terminator().is_none() {
+        if context.current_block()?.get_terminator().is_none() {
             if self.returns.is_empty() {
                 return_status(NORMAL, context)?;
             } else {

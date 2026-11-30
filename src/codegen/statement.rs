@@ -2,26 +2,286 @@
 
 use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
-use super::inkwell_utils::EnumToBasic;
 use super::outcome::{caller_buffer, return_status, store_slot, NORMAL};
 use super::typespec::LLVMTypes;
 use super::{codegen_call, CodeGen, CodeGenContext, LoopTargets};
-use crate::semantic::sem_tree;
+use crate::semantic::sem_tree::{Body, Statement, TypeSpec, TypedExpression};
 
-use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, PointerValue};
+use inkwell::basic_block::BasicBlock;
+use inkwell::values::{BasicValueEnum, IntValue, PointerValue};
+
+/// Emits each statement in order into the current basic block.
+///
+/// Emission stops at the first terminating statement because an LLVM basic block may contain
+/// exactly one terminator. Emitting an instruction after a `ret` would cause the function to fail
+/// verification, so statements after a `return` are treated as unreachable and intentionally
+/// dropped.
+pub(super) fn codegen_statements<'ctx>(
+    statements: &[Statement],
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    for statement in statements {
+        statement.codegen(context)?;
+        if statement.terminates() {
+            break;
+        }
+    }
+    Ok(())
+}
+
+impl Statement {
+    /// Emit the statement into the current block. A statement has no value.
+    pub(super) fn codegen(&self, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
+        match self {
+            Statement::Return(exps) => codegen_return(exps, context),
+            Statement::Decl { vars, typ } => {
+                for name in vars {
+                    declare(name, typ, context)?;
+                }
+                Ok(())
+            }
+            Statement::InitializeVariable { name, typ, exp } => {
+                let var = declare(name, typ, context)?;
+                let value = evaluate(exp, context)?;
+                context.builder.build_store(var, value)?;
+                Ok(())
+            }
+            Statement::DeclInit { vars, assign } => {
+                for (name, typ) in vars {
+                    declare(name, typ, context)?;
+                }
+                assign.codegen(context)
+            }
+            Statement::Assign { name, exp } => {
+                let var = lookup_var(name, context)?;
+                let value = evaluate(exp, context)?;
+                context.builder.build_store(var, value)?;
+                Ok(())
+            }
+            Statement::MultiAssign { names, exps } => codegen_multi_assign(names, exps, context),
+            Statement::MultiAssignInvocation {
+                names,
+                target,
+                args,
+            } => {
+                let vars = lookup_vars(names, context)?;
+                let values = codegen_call(target, args, Some(vars.len()), context)?;
+                store_vars(&vars, values, context)
+            }
+            Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
+            Statement::While { condition, body } => codegen_while(condition, body, context),
+            Statement::If {
+                condition,
+                then,
+                else_,
+            } => codegen_if(condition, then, else_.as_ref(), context),
+            Statement::Break => branch_to_loop(|targets| targets.break_block, context),
+            Statement::Continue => branch_to_loop(|targets| targets.continue_block, context),
+            Statement::Block(body) => {
+                // A block has no control flow of its own. It only adds a scope for the names it
+                // declares.
+                context.with_scope(|| body.codegen(context))
+            }
+            Statement::Invocation { target, args } => {
+                codegen_call(target, args, None, context)?;
+                Ok(())
+            }
+            Statement::BuiltinCall { op, args } => {
+                codegen_builtin_call(op, args, context)?;
+                Ok(())
+            }
+        }
+    }
+}
+
+impl Body {
+    pub(super) fn codegen(&self, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
+        codegen_statements(&self.statements, context)
+    }
+}
+
+fn codegen_return<'ctx>(
+    exps: &[TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    // Every result is evaluated before any slot is written.
+    let values = evaluate_all(exps, context)?;
+    let out = caller_buffer(context)?;
+    for (index, (value, exp)) in (0u32..).zip(values.into_iter().zip(exps)) {
+        store_slot(out, index, value, &exp.typ, context)?;
+    }
+    return_status(NORMAL, context)
+}
+
+fn codegen_multi_assign<'ctx>(
+    names: &[String],
+    exps: &[TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    if names.len() != exps.len() {
+        return Err(CodeGenError::BuildFailed(format!(
+            "multiple assignment has {} targets and {} expressions",
+            names.len(),
+            exps.len()
+        )));
+    }
+    let vars = lookup_vars(names, context)?;
+    // Evaluate every right-hand expression before any store so reads see the old values.
+    let values = evaluate_all(exps, context)?;
+    store_vars(&vars, values, context)
+}
+
+fn codegen_while<'ctx>(
+    condition: &TypedExpression,
+    body: &Body,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let function = context.current_function()?;
+    let cond_bb = context.context.append_basic_block(function, "whilecond");
+    let body_bb = context.context.append_basic_block(function, "whilebody");
+    let exit_bb = context.context.append_basic_block(function, "whileexit");
+
+    context.builder.build_unconditional_branch(cond_bb)?;
+
+    // The condition is re-evaluated before every iteration.
+    context.builder.position_at_end(cond_bb);
+    let cond_val = branch_condition(condition, "whilecond", context)?;
+    context
+        .builder
+        .build_conditional_branch(cond_val, body_bb, exit_bb)?;
+
+    context.builder.position_at_end(body_bb);
+    let targets = LoopTargets {
+        continue_block: cond_bb,
+        break_block: exit_bb,
+    };
+    context.with_loop(targets, || context.with_scope(|| body.codegen(context)))?;
+    if !body.terminates() {
+        context.builder.build_unconditional_branch(cond_bb)?;
+    }
+
+    // Blocks emitted for the body (e.g. nested loops) were appended after `exit_bb`. Move it
+    // back to the end so the blocks are laid out in source order.
+    if let Some(last_bb) = function.get_last_basic_block() {
+        if last_bb != exit_bb {
+            exit_bb.move_after(last_bb).map_err(|()| {
+                CodeGenError::BuildFailed("failed to reorder while exit block".to_owned())
+            })?;
+        }
+    }
+    context.builder.position_at_end(exit_bb);
+    Ok(())
+}
+
+fn codegen_if<'ctx>(
+    condition: &TypedExpression,
+    then: &Body,
+    else_: Option<&Body>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let cond_val = branch_condition(condition, "ifcond", context)?;
+
+    let function = context.current_function()?;
+    let then_bb = context.context.append_basic_block(function, "then");
+    let else_bb = context.context.append_basic_block(function, "else");
+    let merge_bb = context.context.append_basic_block(function, "ifcont");
+
+    context
+        .builder
+        .build_conditional_branch(cond_val, then_bb, else_bb)?;
+
+    context.builder.position_at_end(then_bb);
+    context.with_scope(|| then.codegen(context))?;
+    let then_reaches_merge = !then.terminates();
+    if then_reaches_merge {
+        context.builder.build_unconditional_branch(merge_bb)?;
+    }
+
+    context.builder.position_at_end(else_bb);
+    if let Some(else_) = else_ {
+        context.with_scope(|| else_.codegen(context))?;
+    }
+    let else_reaches_merge = !else_.is_some_and(Body::terminates);
+    if else_reaches_merge {
+        context.builder.build_unconditional_branch(merge_bb)?;
+    }
+
+    context.builder.position_at_end(merge_bb);
+    if !then_reaches_merge && !else_reaches_merge {
+        context.builder.build_unreachable()?;
+    }
+    Ok(())
+}
+
+/// Branch to one of the innermost loop's targets, for `break` or `continue`.
+fn branch_to_loop<'ctx>(
+    target: impl FnOnce(LoopTargets<'ctx>) -> BasicBlock<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    // Semantic analysis rejects `break` and `continue` outside a loop.
+    let targets = context.innermost_loop().ok_or_else(|| {
+        CodeGenError::BuildFailed("break or continue outside of a loop".to_owned())
+    })?;
+    context
+        .builder
+        .build_unconditional_branch(target(targets))?;
+    Ok(())
+}
+
+/// Emit a `bool` condition as the `i1` that a conditional branch takes.
+fn branch_condition<'ctx>(
+    condition: &TypedExpression,
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let value = evaluate(condition, context)?;
+    Ok(context.builder.build_int_compare(
+        inkwell::IntPredicate::NE,
+        value.into_int_value(),
+        context.context.bool_type().const_zero(),
+        name,
+    )?)
+}
+
+/// Allocate a new variable and add it to the current scope.
+fn declare<'ctx>(
+    name: &str,
+    typ: &TypeSpec,
+    context: &CodeGenContext<'ctx>,
+) -> Result<PointerValue<'ctx>, CodeGenError> {
+    let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
+    context.add_symbol(name, var, typ)?;
+    Ok(var)
+}
+
+fn evaluate<'ctx>(
+    exp: &TypedExpression,
+    context: &CodeGenContext<'ctx>,
+) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+    BasicValueEnum::try_from(exp.codegen(context)?).map_err(|()| CodeGenError::UnsupportedType)
+}
+
+fn evaluate_all<'ctx>(
+    exps: &[TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<Vec<BasicValueEnum<'ctx>>, CodeGenError> {
+    exps.iter().map(|exp| evaluate(exp, context)).collect()
+}
+
+fn lookup_var<'ctx>(
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> Result<PointerValue<'ctx>, CodeGenError> {
+    context
+        .get_symbol(name)
+        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
+}
 
 fn lookup_vars<'ctx>(
     names: &[String],
     context: &CodeGenContext<'ctx>,
 ) -> Result<Vec<PointerValue<'ctx>>, CodeGenError> {
-    names
-        .iter()
-        .map(|name| {
-            context
-                .get_symbol(name)
-                .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
-        })
-        .collect()
+    names.iter().map(|name| lookup_var(name, context)).collect()
 }
 
 fn store_vars<'ctx>(
@@ -35,261 +295,9 @@ fn store_vars<'ctx>(
     Ok(())
 }
 
-/// Emits each statement in order into the current basic block.
-///
-/// Emission stops at the first terminating statement because an LLVM basic block may contain
-/// exactly one terminator. Emitting an instruction after a `ret` would cause the function to fail
-/// verification, so statements after a `return` are treated as unreachable and intentionally
-/// dropped.
-pub(super) fn codegen_statements<'ctx>(
-    statements: &[sem_tree::Statement],
-    context: &CodeGenContext<'ctx>,
-) -> Result<(), CodeGenError> {
-    for statement in statements {
-        statement.codegen(context)?;
-        if statement.terminates() {
-            break;
-        }
-    }
-    Ok(())
-}
-
-impl<'ctx> CodeGen<'ctx> for sem_tree::Statement {
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        match self {
-            sem_tree::Statement::Return(exprs) => {
-                let mut values = Vec::with_capacity(exprs.len());
-                for exp in exprs {
-                    let value = exp.codegen(context)?;
-                    values.push(
-                        BasicValueEnum::try_from(value)
-                            .map_err(|()| CodeGenError::UnsupportedType)?,
-                    );
-                }
-                // Every result is evaluated before any slot is written.
-                let out = caller_buffer(context)?;
-                for (index, (value, exp)) in (0u32..).zip(values.into_iter().zip(exprs)) {
-                    store_slot(out, index, value, &exp.typ, context)?;
-                }
-                return_status(NORMAL, context)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
-            }
-            sem_tree::Statement::InitializeVariable { name, typ, exp } => {
-                // start by allocating the variable
-                let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
-                context.add_symbol(name, var, typ)?;
-                // Emit the initialization code.
-                let init_val = exp.codegen(context)?;
-                // store the value in the variable
-                context
-                    .builder
-                    .build_store(var, init_val.to_basic_value()?)?;
-
-                Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
-            }
-            sem_tree::Statement::Decl { vars, typ } => {
-                for name in vars {
-                    let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
-                    context.add_symbol(name, var, typ)?;
-                }
-                Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
-            }
-            sem_tree::Statement::Assign { name, exp } => {
-                let var = context
-                    .get_symbol(name)
-                    .ok_or(CodeGenError::SymbolNotFoundInScope(name.clone()))?;
-                let exp_val = exp.codegen(context)?;
-                let exp_val = exp_val.to_basic_value()?;
-                context.builder.build_store(var, exp_val)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum()) // We're not returning anything here
-            }
-            sem_tree::Statement::While { condition, body } => {
-                let my_function = context
-                    .builder
-                    .get_insert_block()
-                    .unwrap()
-                    .get_parent()
-                    .unwrap();
-                let cond_bb = context.context.append_basic_block(my_function, "whilecond");
-                let body_bb = context.context.append_basic_block(my_function, "whilebody");
-                let exit_bb = context.context.append_basic_block(my_function, "whileexit");
-
-                context.builder.build_unconditional_branch(cond_bb)?;
-
-                // The condition is re-evaluated before every iteration.
-                context.builder.position_at_end(cond_bb);
-                let cond_val = condition.codegen(context)?;
-                let cond_val = cond_val.to_basic_value()?;
-                let cond_val = context.builder.build_int_compare(
-                    inkwell::IntPredicate::NE,
-                    cond_val.into_int_value(),
-                    context.context.bool_type().const_zero(),
-                    "whilecond",
-                )?;
-                context
-                    .builder
-                    .build_conditional_branch(cond_val, body_bb, exit_bb)?;
-
-                context.builder.position_at_end(body_bb);
-                context.new_scope();
-                context.push_loop(LoopTargets {
-                    continue_block: cond_bb,
-                    break_block: exit_bb,
-                });
-                let body_result = body.codegen(context);
-                context.pop_loop();
-                context.pop_scope();
-                body_result?;
-                if !body.terminates() {
-                    context.builder.build_unconditional_branch(cond_bb)?;
-                }
-
-                // Blocks emitted for the body (e.g. nested loops) were appended after `exit_bb`.
-                // Move it back to the end so that execution after the loop continues in the
-                // function's last block, which is where the implicit return is added.
-                let last_bb = my_function.get_last_basic_block().unwrap();
-                if last_bb != exit_bb {
-                    exit_bb.move_after(last_bb).map_err(|()| {
-                        CodeGenError::BuildFailed("failed to reorder while exit block".to_owned())
-                    })?;
-                }
-                context.builder.position_at_end(exit_bb);
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
-            }
-            sem_tree::Statement::Break | sem_tree::Statement::Continue => {
-                // Semantic analysis rejects `break` and `continue` outside a loop.
-                let targets = context.innermost_loop().ok_or_else(|| {
-                    CodeGenError::BuildFailed("break or continue outside of a loop".to_owned())
-                })?;
-                let target = if matches!(self, sem_tree::Statement::Break) {
-                    targets.break_block
-                } else {
-                    targets.continue_block
-                };
-                context.builder.build_unconditional_branch(target)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
-            }
-            sem_tree::Statement::If {
-                condition,
-                then,
-                else_,
-            } => {
-                let cond_val = condition.codegen(context)?;
-                let cond_val = cond_val.to_basic_value()?;
-                let cond_val = context.builder.build_int_compare(
-                    inkwell::IntPredicate::NE,
-                    cond_val.into_int_value(),
-                    context.context.bool_type().const_zero(),
-                    "ifcond",
-                )?;
-
-                let my_function = context
-                    .builder
-                    .get_insert_block()
-                    .unwrap()
-                    .get_parent()
-                    .unwrap();
-                let then_bb = context.context.append_basic_block(my_function, "then");
-                let else_bb = context.context.append_basic_block(my_function, "else");
-                let merge_bb = context.context.append_basic_block(my_function, "ifcont");
-
-                context
-                    .builder
-                    .build_conditional_branch(cond_val, then_bb, else_bb)?;
-
-                context.builder.position_at_end(then_bb);
-                context.new_scope();
-                let then_result = then.codegen(context);
-                context.pop_scope();
-                then_result?;
-                if !then.terminates() {
-                    context.builder.build_unconditional_branch(merge_bb)?;
-                }
-                context.builder.position_at_end(else_bb);
-                if let Some(e) = else_ {
-                    context.new_scope();
-                    let else_result = e.codegen(context);
-                    context.pop_scope();
-                    else_result?;
-                }
-                if else_.is_none() || !else_.as_ref().unwrap().terminates() {
-                    context.builder.build_unconditional_branch(merge_bb)?;
-                }
-                context.builder.position_at_end(merge_bb);
-                if self.terminates() {
-                    context.builder.build_unreachable()?;
-                }
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
-            }
-            sem_tree::Statement::Block(body) => {
-                // A block has no control flow of its own, so its body is emitted inline into the
-                // current basic block. It only needs a scope for the names it declares.
-                context.new_scope();
-                let body_result = body.codegen(context);
-                context.pop_scope();
-                body_result
-            }
-            sem_tree::Statement::Invocation { target, args } => {
-                codegen_call(target, args, None, context)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
-            }
-            sem_tree::Statement::BuiltinCall { op, args } => {
-                codegen_builtin_call(op, args, context)
-            }
-            sem_tree::Statement::MultiAssign { names, exps } => {
-                if names.len() != exps.len() {
-                    return Err(CodeGenError::BuildFailed(format!(
-                        "multiple assignment has {} targets and {} expressions",
-                        names.len(),
-                        exps.len()
-                    )));
-                }
-                let vars = lookup_vars(names, context)?;
-                // Evaluate every right-hand expression before any store so reads see the old values.
-                let mut values = Vec::with_capacity(exps.len());
-                for exp in exps {
-                    let value = exp.codegen(context)?;
-                    values.push(
-                        BasicValueEnum::try_from(value)
-                            .map_err(|()| CodeGenError::UnsupportedType)?,
-                    );
-                }
-                store_vars(&vars, values, context)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
-            }
-            sem_tree::Statement::MultiAssignInvocation {
-                names,
-                target,
-                args,
-            } => {
-                let vars = lookup_vars(names, context)?;
-                let values = codegen_call(target, args, Some(vars.len()), context)?;
-                store_vars(&vars, values, context)?;
-                Ok(context.context.i32_type().const_zero().as_any_value_enum())
-            }
-            sem_tree::Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
-            sem_tree::Statement::DeclInit { vars, assign } => {
-                for (name, typ) in vars {
-                    let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
-                    context.add_symbol(name, var, typ)?;
-                }
-                assign.codegen(context)
-            }
-        }
-    }
-}
-
-impl<'ctx> CodeGen<'ctx> for sem_tree::Body {
-    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        codegen_statements(&self.statements, context)?;
-        Ok(context.context.i32_type().const_zero().as_any_value_enum())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::error::CodeGenError;
-    use super::super::CodeGen;
     use crate::semantic::sem_tree::{
         Body, Expression, Primary, Statement, TypeSpec, TypedExpression,
     };
@@ -342,6 +350,44 @@ mod tests {
         block(vec![declare("local")]).codegen(&context).unwrap();
         declare("local").codegen(&context).unwrap();
         assert_eq!(context.scopes.borrow().len(), 1);
+    }
+
+    #[test]
+    fn failed_while_body_leaves_the_loop_and_its_scope() {
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "test");
+        let function = context
+            .module
+            .add_function("f", llvm.i64_type().fn_type(&[], false), None);
+        context
+            .builder
+            .position_at_end(llvm.append_basic_block(function, "entry"));
+
+        let failing = Statement::While {
+            condition: TypedExpression {
+                typ: TypeSpec::Bool,
+                exp: Expression::Primary(Primary::BoolLiteral(true)),
+            },
+            body: Body {
+                statements: vec![
+                    declare("loop_local"),
+                    Statement::Assign {
+                        name: "missing".to_owned(),
+                        exp: TypedExpression {
+                            typ: TypeSpec::Int,
+                            exp: Expression::Primary(Primary::IntLiteral(1)),
+                        },
+                    },
+                ],
+            },
+        };
+        assert_eq!(
+            failing.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolNotFoundInScope("missing".to_owned())
+        );
+        assert_eq!(context.scopes.borrow().len(), 1);
+        assert!(context.innermost_loop().is_none());
+        assert!(context.get_symbol("loop_local").is_none());
     }
 
     #[test]

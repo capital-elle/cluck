@@ -23,6 +23,7 @@ mod error;
 pub use error::CodeGenError;
 mod expression;
 mod int_ops;
+mod main_shim;
 mod module;
 mod outcome;
 mod real_ops;
@@ -60,16 +61,14 @@ fn codegen_call<'ctx>(
         .collect::<Result<Vec<_>, _>>()?;
 
     let buffer = outcome::call_routine(func, &arg_vals, context)?;
-    let Some(expected) = expected_results else {
+    if expected_results.is_none() {
         return Ok(Vec::new());
-    };
-    (0..expected)
-        .zip(&results)
-        .map(|(index, typ)| {
-            let slot = u32::try_from(index)
-                .map_err(|_| CodeGenError::BuildFailed("too many results".to_owned()))?;
-            outcome::load_slot(buffer, slot, typ, "result", context)
-        })
+    }
+    // The routine's buffer was sized from these results, so every slot index fits a u32.
+    results
+        .iter()
+        .zip(0u32..)
+        .map(|(typ, slot)| outcome::load_slot(buffer, slot, typ, "result", context))
         .collect()
 }
 
@@ -176,6 +175,20 @@ impl<'ctx> CodeGenContext<'ctx> {
         name
     }
 
+    /// The block the builder is emitting into.
+    pub fn current_block(&self) -> Result<BasicBlock<'ctx>, CodeGenError> {
+        self.builder
+            .get_insert_block()
+            .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))
+    }
+
+    /// The function the builder is emitting into.
+    pub fn current_function(&self) -> Result<FunctionValue<'ctx>, CodeGenError> {
+        self.current_block()?
+            .get_parent()
+            .ok_or_else(|| CodeGenError::BuildFailed("builder has no function".to_owned()))
+    }
+
     /// Allocate stack storage for a local variable in the current function's entry block.
     ///
     /// Keeping every `alloca` in the entry block means a declaration inside a loop body reuses
@@ -187,10 +200,7 @@ impl<'ctx> CodeGenContext<'ctx> {
         typ: BasicTypeEnum<'ctx>,
         name: &str,
     ) -> Result<PointerValue<'ctx>, CodeGenError> {
-        let current = self
-            .builder
-            .get_insert_block()
-            .ok_or_else(|| CodeGenError::BuildFailed("builder has no insert block".to_owned()))?;
+        let current = self.current_block()?;
         let entry = current
             .get_parent()
             .and_then(|function| function.get_first_basic_block())
@@ -208,24 +218,28 @@ impl<'ctx> CodeGenContext<'ctx> {
         Ok(entry_builder.build_alloca(typ, name)?)
     }
 
-    /// Push a new variable scope onto the scope stack.
-    pub fn new_scope(&self) {
+    /// Emit `body` inside a new variable scope, which is popped whether or not `body` succeeds.
+    pub fn with_scope<T>(
+        &self,
+        body: impl FnOnce() -> Result<T, CodeGenError>,
+    ) -> Result<T, CodeGenError> {
         self.scopes.borrow_mut().push(HashMap::new());
-    }
-
-    /// Pop the most recent variable scope from the scope stack.
-    pub fn pop_scope(&self) {
+        let result = body();
         self.scopes.borrow_mut().pop();
+        result
     }
 
-    /// Enter a loop whose body may `break` or `continue` to the given blocks.
-    pub fn push_loop(&self, targets: LoopTargets<'ctx>) {
+    /// Emit `body` as the innermost loop, where `break` and `continue` branch to `targets`. The
+    /// loop is left whether or not `body` succeeds.
+    pub fn with_loop<T>(
+        &self,
+        targets: LoopTargets<'ctx>,
+        body: impl FnOnce() -> Result<T, CodeGenError>,
+    ) -> Result<T, CodeGenError> {
         self.loops.borrow_mut().push(targets);
-    }
-
-    /// Leave the innermost loop.
-    pub fn pop_loop(&self) {
+        let result = body();
         self.loops.borrow_mut().pop();
+        result
     }
 
     /// Return the branch targets of the innermost enclosing loop, if any.
@@ -340,131 +354,11 @@ impl<'ctx> CodeGenContext<'ctx> {
             .rev()
             .find_map(|scope| scope.get(name).map(|sym| sym.ptr))
     }
-
-    /// Emit a platform `main` function that calls the CLU `start_up` procedure.
-    ///
-    /// `start_up` must take no parameters and return either nothing or a single `int`. `main`
-    /// calls libcluck's `CLU_RT_init` first, so that the collector is running before anything is
-    /// allocated. Then it acts as `start_up`'s caller:
-    ///
-    /// - A normal return passes the exit status to `CLU_RT_finish`, which reports output lost on a
-    ///   failed stdout. The status is `start_up`'s `int` truncated to C `int` (`i32`), matching
-    ///   standard narrowing conversion, or 0 if it has no result.
-    /// - `failure` passes the message to `CLU_RT_uncaught_failure`.
-    ///
-    /// `main` returns what those return, rather than calling `exit`, so tests can run it in a JIT.
-    pub fn emit_main_shim(
-        &self,
-        start_up: &sem_tree::Procedure,
-    ) -> Result<(), error::CodeGenError> {
-        // Check the signature that start_up was emitted with, since main's buffer is sized from it.
-        let not_found = || error::CodeGenError::SymbolNotFoundInScope(start_up.name.clone());
-        let start_up_function = self
-            .module
-            .get_function(&proc_symbol(&start_up.name))
-            .ok_or_else(not_found)?;
-        let returns = self
-            .recorded_results(&start_up.name)
-            .ok_or_else(not_found)?;
-        // The first parameter is the outcome buffer.
-        let arg_count = start_up_function.count_params().saturating_sub(1) as usize;
-        if arg_count > 0 {
-            return Err(error::CodeGenError::StartUpTakesArguments(arg_count));
-        }
-        let returns_int = match returns.as_slice() {
-            [] => false,
-            [sem_tree::TypeSpec::Int] => true,
-            [other] => return Err(error::CodeGenError::NonIntStartUpReturn(other.clone())),
-            results => return Err(error::CodeGenError::MultiResultStartUp(results.len())),
-        };
-        if self.module.get_function("main").is_some() {
-            return Err(error::CodeGenError::SymbolAlreadyDefined("main".to_owned()));
-        }
-
-        let i32_type = self.context.i32_type();
-        let ptr_type = self.context.ptr_type(inkwell::AddressSpace::default());
-        let runtime_init =
-            self.runtime_function("CLU_RT_init", self.context.void_type().fn_type(&[], false))?;
-        let finish =
-            self.runtime_function("CLU_RT_finish", i32_type.fn_type(&[i32_type.into()], false))?;
-        let uncaught_failure = self.runtime_function(
-            "CLU_RT_uncaught_failure",
-            i32_type.fn_type(&[ptr_type.into()], false),
-        )?;
-        let bad_status = self.bad_status_function()?;
-
-        let main_function = self
-            .module
-            .add_function("main", i32_type.fn_type(&[], false), None);
-        let entry_block = self.context.append_basic_block(main_function, "entry");
-        let normal_block = self.context.append_basic_block(main_function, "normal");
-        let failure_block = self.context.append_basic_block(main_function, "failure");
-        let bad_status_block = self.context.append_basic_block(main_function, "bad_status");
-
-        self.builder.position_at_end(entry_block);
-        // One slot holds either the int result or failure's message.
-        let buffer = self
-            .builder
-            .build_alloca(self.context.i64_type().array_type(1), "out")?;
-        self.builder.build_call(runtime_init, &[], "")?;
-        let status = self
-            .builder
-            .build_call(start_up_function, &[buffer.into()], "status")?
-            .try_as_basic_value()
-            .basic()
-            .ok_or_else(|| {
-                error::CodeGenError::LLVMError("start_up did not return a status.".to_owned())
-            })?
-            .into_int_value();
-        self.builder.build_switch(
-            status,
-            bad_status_block,
-            &[
-                (i32_type.const_int(outcome::NORMAL, false), normal_block),
-                (i32_type.const_int(outcome::FAILURE, false), failure_block),
-            ],
-        )?;
-
-        self.builder.position_at_end(normal_block);
-        let exit_status = if returns_int {
-            let result = outcome::load_slot(buffer, 0, &sem_tree::TypeSpec::Int, "result", self)?
-                .into_int_value();
-            self.builder
-                .build_int_truncate(result, i32_type, "exit_status")?
-        } else {
-            i32_type.const_zero()
-        };
-        let exit = self
-            .builder
-            .build_call(finish, &[exit_status.into()], "exit")?;
-        self.builder
-            .build_return(Some(&exit.try_as_basic_value().basic().unwrap()))?;
-
-        self.builder.position_at_end(failure_block);
-        let message = outcome::load_slot(buffer, 0, &sem_tree::TypeSpec::String, "message", self)?;
-        let failed = self
-            .builder
-            .build_call(uncaught_failure, &[message.into()], "failed")?;
-        self.builder
-            .build_return(Some(&failed.try_as_basic_value().basic().unwrap()))?;
-
-        self.builder.position_at_end(bad_status_block);
-        self.builder.build_call(bad_status, &[status.into()], "")?;
-        self.builder.build_unreachable()?;
-
-        if !main_function.verify(true) {
-            return Err(error::CodeGenError::VerificationFailed);
-        }
-        Ok(())
-    }
 }
 
 /// Trait to define the codegen functionality for an AST node.
 pub trait CodeGen<'ctx> {
-    fn codegen(
-        &self,
-        context: &CodeGenContext<'ctx>,
-    ) -> Result<AnyValueEnum<'ctx>, error::CodeGenError>;
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError>;
 }
 
 #[cfg(test)]

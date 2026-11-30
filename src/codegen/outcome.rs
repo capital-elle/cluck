@@ -250,10 +250,8 @@ pub(super) fn caller_buffer<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
     context
-        .builder
-        .get_insert_block()
-        .and_then(|block| block.get_parent())
-        .and_then(|function| function.get_first_param())
+        .current_function()?
+        .get_first_param()
         .map(|param| param.into_pointer_value())
         .ok_or_else(|| CodeGenError::BuildFailed("routine has no outcome buffer".to_owned()))
 }
@@ -279,11 +277,7 @@ pub(super) fn call_routine<'ctx>(
     let buffer = context.outcome_buffer()?;
     let out = caller_buffer(context)?;
     let bad_status_function = context.bad_status_function()?;
-    let current = context
-        .builder
-        .get_insert_block()
-        .and_then(|block| block.get_parent())
-        .ok_or_else(|| CodeGenError::BuildFailed("builder has no function".to_owned()))?;
+    let current = context.current_function()?;
 
     let mut call_args = vec![buffer.into()];
     call_args.extend_from_slice(args);

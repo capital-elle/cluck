@@ -14,8 +14,6 @@ pub enum CodeGenError {
     VerificationFailed,
     UnsupportedType,
     Unimplemented,
-    /// An operator reached a codegen helper that doesn't know how to handle it.
-    InvalidOperator(String),
     /// `start_up` declares parameters, which the platform `main` shim cannot supply.
     StartUpTakesArguments(usize),
     /// `start_up` declares this many results, but its result becomes the exit status, so it can
@@ -39,7 +37,6 @@ impl fmt::Display for CodeGenError {
             CodeGenError::VerificationFailed => write!(f, "function verification failed"),
             CodeGenError::UnsupportedType => write!(f, "unsupported type"),
             CodeGenError::Unimplemented => write!(f, "unimplemented"),
-            CodeGenError::InvalidOperator(op) => write!(f, "invalid operator: {op}"),
             CodeGenError::StartUpTakesArguments(args) => {
                 let noun = if *args == 1 { "argument" } else { "arguments" };
                 write!(
