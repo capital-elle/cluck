@@ -1,243 +1,200 @@
-//! Module to handle the de-sugaring phase of semantic analysis. This phase focuses on simplifying
-//! the AST by removing syntactic sugar and replacing it with more explicit constructs. Some of these
-//! (like a ** b-> foo$pow(a, b)) are defined in the language spec, while others (like array construction)
-//! are defined by our standard library and useful there.
+//! Simplify syntactic sugar in a semantic tree before code generation.
 //!
-//! An array constructor `array[T]$[low: a, b]` becomes
+//! Lowers array constructors: `array[T]$[low: a, b]` becomes
 //! `constructor_addh(constructor_addh(array[T]$create(low), a), b)`, held as one flat
 //! `Primary::ChainedCall` so that a long constructor doesn't build a deep tree.
 
-use super::builtins::{ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
-use super::sem_tree::{Expression, Module, Primary, Statement, TypeSpec, TypedExpression};
+use super::builtins::{Operation, ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
+use super::sem_tree::{
+    Body, Expression, Module, OwnVar, Primary, Procedure, RoutineBody, Statement, TopLevelItem,
+    TypeSpec, TypedExpression,
+};
 
 const DEFAULT_LOW_BOUND: i64 = 1;
 
-#[derive(Default)]
-pub struct Desugar {}
-
-impl Desugar {
-    /// Create a new desugarer.
-    pub fn new() -> Desugar {
-        Desugar::default()
-    }
-
-    /// Desugar a semantic module, simplifying syntactic sugar.
-    pub fn desugar_module(&mut self, module: Module) -> Module {
-        let components = module
-            .components
-            .into_iter()
-            .map(|item| match item {
-                super::sem_tree::TopLevelItem::Procedure(proc) => {
-                    super::sem_tree::TopLevelItem::Procedure(self.desugar_procedure(proc))
-                }
-            })
-            .collect();
-        Module {
-            components,
-            external_prototypes: module.external_prototypes,
-        }
-    }
-
-    /// Desugar a procedure definition.
-    fn desugar_procedure(
-        &mut self,
-        proc: super::sem_tree::Procedure,
-    ) -> super::sem_tree::Procedure {
-        super::sem_tree::Procedure {
-            body: self.desugar_routine_body(proc.body),
-            ..proc
-        }
-    }
-
-    /// Desugar a routine body's own variable initializers and statements.
-    fn desugar_routine_body(
-        &mut self,
-        body: super::sem_tree::RoutineBody,
-    ) -> super::sem_tree::RoutineBody {
-        super::sem_tree::RoutineBody {
-            own_vars: body
-                .own_vars
-                .into_iter()
-                .map(|own_var| super::sem_tree::OwnVar {
-                    init: own_var.init.map(|init| self.desugar_statement(init)),
-                    ..own_var
-                })
-                .collect(),
-            statements: body
-                .statements
-                .into_iter()
-                .map(|s| self.desugar_statement(s))
-                .collect(),
-        }
-    }
-
-    fn desugar_statement(&mut self, statement: Statement) -> Statement {
-        match statement {
-            Statement::Return(exprs) => Statement::Return(
-                exprs
-                    .into_iter()
-                    .map(|e| self.desugar_expression(e))
-                    .collect(),
-            ),
-            Statement::InitializeVariable { name, typ, exp } => Statement::InitializeVariable {
-                name,
-                typ,
-                exp: self.desugar_expression(exp),
-            },
-            Statement::Assign { name, exp } => Statement::Assign {
-                name,
-                exp: self.desugar_expression(exp),
-            },
-            Statement::MultiAssign { names, exps } => Statement::MultiAssign {
-                names,
-                exps: exps
-                    .into_iter()
-                    .map(|e| self.desugar_expression(e))
-                    .collect(),
-            },
-            Statement::MultiAssignInvocation {
-                names,
-                target,
-                args,
-            } => Statement::MultiAssignInvocation {
-                names,
-                target: self.desugar_primary(target),
-                args: args
-                    .into_iter()
-                    .map(|arg| self.desugar_expression(arg))
-                    .collect(),
-            },
-            Statement::MultiAssignBuiltinCall { names, op, args } => {
-                Statement::MultiAssignBuiltinCall {
-                    names,
-                    op,
-                    args: args
-                        .into_iter()
-                        .map(|arg| self.desugar_expression(arg))
-                        .collect(),
-                }
-            }
-            Statement::DeclInit { vars, assign } => Statement::DeclInit {
-                vars,
-                assign: Box::new(self.desugar_statement(*assign)),
-            },
-            Statement::If {
-                condition,
-                then,
-                else_,
-            } => Statement::If {
-                condition: self.desugar_expression(condition),
-                then: self.desugar_body(then),
-                else_: else_.map(|e| self.desugar_body(e)),
-            },
-            Statement::While { condition, body } => Statement::While {
-                condition: self.desugar_expression(condition),
-                body: self.desugar_body(body),
-            },
-            Statement::Block(body) => Statement::Block(self.desugar_body(body)),
-            Statement::Invocation { target, args } => Statement::Invocation {
-                target: self.desugar_primary(target),
-                args: args
-                    .into_iter()
-                    .map(|arg| self.desugar_expression(arg))
-                    .collect(),
-            },
-            Statement::BuiltinCall { op, args } => Statement::BuiltinCall {
-                op,
-                args: args
-                    .into_iter()
-                    .map(|arg| self.desugar_expression(arg))
-                    .collect(),
-            },
-            Statement::Decl { .. } | Statement::Break | Statement::Continue => statement,
-        }
-    }
-
-    fn desugar_body(&mut self, body: super::sem_tree::Body) -> super::sem_tree::Body {
-        super::sem_tree::Body {
-            statements: body
-                .statements
-                .into_iter()
-                .map(|s| self.desugar_statement(s))
-                .collect(),
-        }
-    }
-
-    fn desugar_expression(&mut self, expr: TypedExpression) -> TypedExpression {
-        let exp = match expr.exp {
-            Expression::Primary(primary) => Expression::Primary(self.desugar_primary(primary)),
-            Expression::UnaryExp { op, exp } => Expression::UnaryExp {
-                op,
-                exp: Box::new(self.desugar_expression(*exp)),
-            },
-            Expression::BinaryExp { op, left, right } => Expression::BinaryExp {
-                op,
-                left: Box::new(self.desugar_expression(*left)),
-                right: Box::new(self.desugar_expression(*right)),
-            },
-        };
-        TypedExpression { exp, ..expr }
-    }
-
-    fn desugar_primary(&mut self, primary: Primary) -> Primary {
-        match primary {
-            Primary::Invocation { target, args } => Primary::Invocation {
-                target: Box::new(self.desugar_primary(*target)),
-                args: args
-                    .into_iter()
-                    .map(|arg| self.desugar_expression(arg))
-                    .collect(),
-            },
-            Primary::BuiltinCall { op, args } => Primary::BuiltinCall {
-                op,
-                args: args
-                    .into_iter()
-                    .map(|arg| self.desugar_expression(arg))
-                    .collect(),
-            },
-            Primary::ArrayConstructor {
-                elem_type,
-                low_bound,
-                vals,
-            } => self.desugar_array_constructor(elem_type, low_bound, vals),
-            _ => primary,
-        }
-    }
-
-    fn desugar_array_constructor(
-        &mut self,
-        elem_type: TypeSpec,
-        low_bound: Option<Box<TypedExpression>>,
-        vals: Vec<TypedExpression>,
-    ) -> Primary {
-        let low = match low_bound {
-            Some(low) => self.desugar_expression(*low),
-            None => int_literal(DEFAULT_LOW_BOUND),
-        };
-        let array_type = TypeSpec::Array(Box::new(elem_type));
-        let create = Primary::BuiltinCall {
-            op: array_op(&ARRAY_CREATE, &array_type),
-            args: vec![low],
-        };
-        if vals.is_empty() {
-            return create;
-        }
-        let rest = vals
-            .into_iter()
-            .map(|val| self.desugar_expression(val))
-            .collect();
-        Primary::ChainedCall {
-            op: array_op(&CONSTRUCTOR_ADDH, &array_type),
-            first: Box::new(TypedExpression {
-                typ: array_type,
-                exp: Expression::Primary(create),
-            }),
-            rest,
-        }
+/// Desugar a semantic module, simplifying syntactic sugar.
+pub fn desugar_module(module: Module) -> Module {
+    let components = module
+        .components
+        .into_iter()
+        .map(|item| match item {
+            TopLevelItem::Procedure(proc) => TopLevelItem::Procedure(desugar_procedure(proc)),
+        })
+        .collect();
+    Module {
+        components,
+        external_prototypes: module.external_prototypes,
     }
 }
 
-fn array_op(op: &'static super::builtins::Operation, array_type: &TypeSpec) -> ResolvedOp {
+fn desugar_procedure(proc: Procedure) -> Procedure {
+    Procedure {
+        body: desugar_routine_body(proc.body),
+        ..proc
+    }
+}
+
+fn desugar_routine_body(body: RoutineBody) -> RoutineBody {
+    RoutineBody {
+        own_vars: body
+            .own_vars
+            .into_iter()
+            .map(|own_var| OwnVar {
+                init: own_var.init.map(desugar_statement),
+                ..own_var
+            })
+            .collect(),
+        statements: body.statements.into_iter().map(desugar_statement).collect(),
+    }
+}
+
+fn desugar_statement(statement: Statement) -> Statement {
+    match statement {
+        Statement::Return(exprs) => Statement::Return(desugar_expressions(exprs)),
+        Statement::InitializeVariable { name, typ, exp } => Statement::InitializeVariable {
+            name,
+            typ,
+            exp: desugar_expression(exp),
+        },
+        Statement::Assign { name, exp } => Statement::Assign {
+            name,
+            exp: desugar_expression(exp),
+        },
+        Statement::MultiAssign { names, exps } => Statement::MultiAssign {
+            names,
+            exps: desugar_expressions(exps),
+        },
+        Statement::MultiAssignInvocation {
+            names,
+            target,
+            args,
+        } => Statement::MultiAssignInvocation {
+            names,
+            target: desugar_primary(target),
+            args: desugar_expressions(args),
+        },
+        Statement::MultiAssignBuiltinCall { names, op, args } => {
+            Statement::MultiAssignBuiltinCall {
+                names,
+                op,
+                args: desugar_expressions(args),
+            }
+        }
+        Statement::DeclInit { vars, assign } => Statement::DeclInit {
+            vars,
+            assign: Box::new(desugar_statement(*assign)),
+        },
+        Statement::If {
+            condition,
+            then,
+            else_,
+        } => Statement::If {
+            condition: desugar_expression(condition),
+            then: desugar_body(then),
+            else_: else_.map(desugar_body),
+        },
+        Statement::While { condition, body } => Statement::While {
+            condition: desugar_expression(condition),
+            body: desugar_body(body),
+        },
+        Statement::Block(body) => Statement::Block(desugar_body(body)),
+        Statement::Invocation { target, args } => Statement::Invocation {
+            target: desugar_primary(target),
+            args: desugar_expressions(args),
+        },
+        Statement::BuiltinCall { op, args } => Statement::BuiltinCall {
+            op,
+            args: desugar_expressions(args),
+        },
+        Statement::Decl { .. } | Statement::Break | Statement::Continue => statement,
+    }
+}
+
+fn desugar_body(body: Body) -> Body {
+    Body {
+        statements: body.statements.into_iter().map(desugar_statement).collect(),
+    }
+}
+
+fn desugar_expressions(exprs: Vec<TypedExpression>) -> Vec<TypedExpression> {
+    exprs.into_iter().map(desugar_expression).collect()
+}
+
+fn desugar_expression(expr: TypedExpression) -> TypedExpression {
+    let exp = match expr.exp {
+        Expression::Primary(primary) => Expression::Primary(desugar_primary(primary)),
+        Expression::UnaryExp { op, exp } => Expression::UnaryExp {
+            op,
+            exp: Box::new(desugar_expression(*exp)),
+        },
+        Expression::BinaryExp { op, left, right } => Expression::BinaryExp {
+            op,
+            left: Box::new(desugar_expression(*left)),
+            right: Box::new(desugar_expression(*right)),
+        },
+    };
+    TypedExpression { exp, ..expr }
+}
+
+fn desugar_primary(primary: Primary) -> Primary {
+    match primary {
+        Primary::Invocation { target, args } => Primary::Invocation {
+            target: Box::new(desugar_primary(*target)),
+            args: desugar_expressions(args),
+        },
+        Primary::BuiltinCall { op, args } => Primary::BuiltinCall {
+            op,
+            args: desugar_expressions(args),
+        },
+        Primary::ArrayConstructor {
+            elem_type,
+            low_bound,
+            vals,
+        } => desugar_array_constructor(elem_type, low_bound, vals),
+        Primary::ChainedCall { op, first, rest } => Primary::ChainedCall {
+            op,
+            first: Box::new(desugar_expression(*first)),
+            rest: desugar_expressions(rest),
+        },
+        Primary::Nil
+        | Primary::BoolLiteral(_)
+        | Primary::IntLiteral(_)
+        | Primary::RealLiteral(_)
+        | Primary::CharLiteral(_)
+        | Primary::StringLiteral(_)
+        | Primary::Identifier(_) => primary,
+    }
+}
+
+fn desugar_array_constructor(
+    elem_type: TypeSpec,
+    low_bound: Option<Box<TypedExpression>>,
+    vals: Vec<TypedExpression>,
+) -> Primary {
+    let low = match low_bound {
+        Some(low) => desugar_expression(*low),
+        None => int_literal(DEFAULT_LOW_BOUND),
+    };
+    let array_type = TypeSpec::Array(Box::new(elem_type));
+    let create = Primary::BuiltinCall {
+        op: array_op(&ARRAY_CREATE, &array_type),
+        args: vec![low],
+    };
+    if vals.is_empty() {
+        return create;
+    }
+    let rest = desugar_expressions(vals);
+    Primary::ChainedCall {
+        op: array_op(&CONSTRUCTOR_ADDH, &array_type),
+        first: Box::new(TypedExpression {
+            typ: array_type,
+            exp: Expression::Primary(create),
+        }),
+        rest,
+    }
+}
+
+fn array_op(op: &'static Operation, array_type: &TypeSpec) -> ResolvedOp {
     ResolvedOp::new(op, array_type.clone()).expect("array operations apply to every array type")
 }
 

@@ -252,9 +252,7 @@ impl<'lib> Analyzer<'lib> {
         self.invocations.clear();
         // Module equates can record file equates outside any routine.
         self.proc_external_refs.get_mut().clear();
-        let module = module?;
-        let mut desugar = desugar::Desugar::new();
-        Ok(desugar.desugar_module(module))
+        Ok(desugar::desugar_module(module?))
     }
 
     /// Bind a module's equates, and check that no procedure has the name of one.
