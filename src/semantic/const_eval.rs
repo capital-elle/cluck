@@ -481,16 +481,15 @@ impl Evaluator<'_, '_> {
         args: &[ast::SpannedExpression],
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        let op_name = format!("{:?}", op.op());
         let arg_count = args.len() + usize::from(first.is_some());
-        analyzer::check_argument_count(&op_name, arg_count, op.args().len())?;
+        analyzer::check_argument_count(op.op(), arg_count, op.args().len())?;
         let constant_signature = is_constant_type(op.owner())
             && op.args().iter().all(is_constant_type)
             && op.returns().iter().all(is_constant_type);
         if !constant_signature {
-            return Err(SemanticError::NonConstantEquate(format!("'{op_name}'")));
+            return Err(SemanticError::NonConstantEquate(format!("'{}'", op.op())));
         }
-        let result_type = analyzer::single_result(&op_name, op.returns())?;
+        let result_type = analyzer::single_result(op.op(), op.returns())?;
 
         let outcomes = first.into_iter().map(|outcome| (Ok(outcome), None)).chain(
             args.iter()
@@ -508,15 +507,11 @@ impl Evaluator<'_, '_> {
         if mode == Mode::Check {
             return Ok(Outcome::Checked(result_type.clone()));
         }
-        Ok(Outcome::Value(apply_builtin(&op, &op_name, &values)?))
+        Ok(Outcome::Value(apply_builtin(&op, &values)?))
     }
 }
 
-fn apply_builtin(
-    op: &ResolvedOp,
-    op_name: &str,
-    values: &[ConstValue],
-) -> Result<ConstValue, SemanticError> {
+fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
     match op.op().implementation {
         Implementation::Inline(InlineOp::Int(int_op)) => {
             let ints = values
@@ -537,7 +532,8 @@ fn apply_builtin(
                 CluString::from(i.to_string().into_bytes()),
             )),
             _ => Err(SemanticError::Unsupported(format!(
-                "constant evaluation of '{op_name}'"
+                "constant evaluation of '{}'",
+                op.op()
             ))),
         },
     }

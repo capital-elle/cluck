@@ -559,7 +559,7 @@ impl<'lib> Analyzer<'lib> {
             } => {
                 let target = self.process_primary(target)?;
                 let op = resolve_operation(&target.typ, "store", &[])?;
-                check_argument_count(format_args!("{:?}", op.op()), 3, op.args().len())?;
+                check_argument_count(op.op(), 3, op.args().len())?;
                 check_expression_type(&target.typ, &op.args()[0])?;
                 let index = self.process_expression_of_type(index, &op.args()[1])?;
                 let value = self.process_expression_of_type(value, &op.args()[2])?;
@@ -765,7 +765,7 @@ impl<'lib> Analyzer<'lib> {
             ast::Primary::Index { target, index } => {
                 let target = self.process_primary(target)?;
                 let op = resolve_operation(&target.typ, "fetch", &[])?;
-                check_argument_count(format_args!("{:?}", op.op()), 2, op.args().len())?;
+                check_argument_count(op.op(), 2, op.args().len())?;
                 check_expression_type(&target.typ, &op.args()[0])?;
                 let index = self.process_expression_of_type(index, &op.args()[1])?;
                 typed_builtin_call(op, vec![target, index])
@@ -915,7 +915,7 @@ impl<'lib> Analyzer<'lib> {
         args: &[ast::SpannedExpression],
     ) -> Result<(ResolvedOp, Vec<TypedExpression>), SemanticError> {
         let op = self.resolve_type_operation(typ, name, parameters)?;
-        let args = self.process_call_arguments(format_args!("{:?}", op.op()), args, op.args())?;
+        let args = self.process_call_arguments(op.op(), args, op.args())?;
         Ok((op, args))
     }
 
@@ -1028,7 +1028,7 @@ fn typed_builtin_call(
     op: ResolvedOp,
     args: Vec<TypedExpression>,
 ) -> Result<TypedExpression, SemanticError> {
-    let typ = single_result(format_args!("{:?}", op.op()), op.returns())?.clone();
+    let typ = single_result(op.op(), op.returns())?.clone();
     Ok(TypedExpression {
         typ,
         exp: Expression::Primary(Primary::BuiltinCall { op, args }),
