@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_real_mul_underflow_onto_real_min.clu
+---
+src: |
+  start_up = proc()
+      limit = 0.51 * 4.362889918641571e-308
+  end start_up
+err: |-
+  ConstantEvaluation(
+      "real$mul signals underflow",
+  )

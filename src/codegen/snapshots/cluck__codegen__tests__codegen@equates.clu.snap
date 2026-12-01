@@ -76,39 +76,117 @@ ir: |
     unreachable
 
   mul.overflow.ok:                                  ; preds = %entry
+    %mul.is_max = fcmp oeq double %mul.magnitude, 0x7FEFFFFFFFFFFFFF
+    br i1 %mul.is_max, label %mul.at_max, label %mul.at_max.done
+
+  mul.at_max:                                       ; preds = %mul.overflow.ok
+    %mul.lhs_magnitude = call double @llvm.fabs.f64(double 3.141590e+00)
+    %mul.rhs_magnitude = call double @llvm.fabs.f64(double %r2)
+    %mul.negated = fneg double %mul.lhs_magnitude
+    %mul.fma = call double @llvm.fma.f64(double %mul.negated, double %mul.rhs_magnitude, double 0x7FEFFFFFFFFFFFFF)
+    %mul.beyond_max.bits = bitcast double %mul.fma to i64
+    %mul.beyond_max = icmp slt i64 %mul.beyond_max.bits, 0
+    br i1 %mul.beyond_max, label %mul.past_max, label %mul.past_max.ok
+
+  mul.past_max:                                     ; preds = %mul.at_max
+    call void @llvm.trap()
+    unreachable
+
+  mul.past_max.ok:                                  ; preds = %mul.at_max
+    br label %mul.at_max.done
+
+  mul.at_max.done:                                  ; preds = %mul.overflow.ok, %mul.past_max.ok
     %mul.is_tiny = fcmp olt double %mul.magnitude, 0x10000000000000
     %mul.underflowed = and i1 %mul.is_tiny, %mul.nonzero
     br i1 %mul.underflowed, label %mul.underflow, label %mul.underflow.ok
 
-  mul.underflow:                                    ; preds = %mul.overflow.ok
+  mul.underflow:                                    ; preds = %mul.at_max.done
     call void @llvm.trap()
     unreachable
 
-  mul.underflow.ok:                                 ; preds = %mul.overflow.ok
-    %r3 = load double, ptr %r1, align 8
+  mul.underflow.ok:                                 ; preds = %mul.at_max.done
+    %mul.is_min = fcmp oeq double %mul.magnitude, 0x10000000000000
+    br i1 %mul.is_min, label %mul.at_min, label %mul.at_min.done
+
+  mul.at_min:                                       ; preds = %mul.underflow.ok
+    %mul.lhs_magnitude3 = call double @llvm.fabs.f64(double 3.141590e+00)
+    %mul.rhs_magnitude4 = call double @llvm.fabs.f64(double %r2)
+    %mul.fma5 = call double @llvm.fma.f64(double %mul.lhs_magnitude3, double %mul.rhs_magnitude4, double 0x8010000000000000)
+    %mul.below_min.bits = bitcast double %mul.fma5 to i64
+    %mul.below_min = icmp slt i64 %mul.below_min.bits, 0
+    br i1 %mul.below_min, label %mul.past_min, label %mul.past_min.ok
+
+  mul.past_min:                                     ; preds = %mul.at_min
+    call void @llvm.trap()
+    unreachable
+
+  mul.past_min.ok:                                  ; preds = %mul.at_min
+    br label %mul.at_min.done
+
+  mul.at_min.done:                                  ; preds = %mul.underflow.ok, %mul.past_min.ok
+    %r6 = load double, ptr %r1, align 8
     %mul.lhs_nonzero = fcmp one double %mul, 0.000000e+00
-    %mul.rhs_nonzero4 = fcmp one double %r3, 0.000000e+00
-    %mul.nonzero5 = and i1 %mul.lhs_nonzero, %mul.rhs_nonzero4
-    %mul6 = fmul double %mul, %r3
-    %mul.magnitude7 = call double @llvm.fabs.f64(double %mul6)
-    %mul.is_infinite8 = fcmp oeq double %mul.magnitude7, 0x7FF0000000000000
-    br i1 %mul.is_infinite8, label %mul.overflow9, label %mul.overflow.ok10
+    %mul.rhs_nonzero7 = fcmp one double %r6, 0.000000e+00
+    %mul.nonzero8 = and i1 %mul.lhs_nonzero, %mul.rhs_nonzero7
+    %mul9 = fmul double %mul, %r6
+    %mul.magnitude10 = call double @llvm.fabs.f64(double %mul9)
+    %mul.is_infinite11 = fcmp oeq double %mul.magnitude10, 0x7FF0000000000000
+    br i1 %mul.is_infinite11, label %mul.overflow12, label %mul.overflow.ok13
 
-  mul.overflow9:                                    ; preds = %mul.underflow.ok
+  mul.overflow12:                                   ; preds = %mul.at_min.done
     call void @llvm.trap()
     unreachable
 
-  mul.overflow.ok10:                                ; preds = %mul.underflow.ok
-    %mul.is_tiny11 = fcmp olt double %mul.magnitude7, 0x10000000000000
-    %mul.underflowed12 = and i1 %mul.is_tiny11, %mul.nonzero5
-    br i1 %mul.underflowed12, label %mul.underflow13, label %mul.underflow.ok14
+  mul.overflow.ok13:                                ; preds = %mul.at_min.done
+    %mul.is_max14 = fcmp oeq double %mul.magnitude10, 0x7FEFFFFFFFFFFFFF
+    br i1 %mul.is_max14, label %mul.at_max15, label %mul.at_max.done24
 
-  mul.underflow13:                                  ; preds = %mul.overflow.ok10
+  mul.at_max15:                                     ; preds = %mul.overflow.ok13
+    %mul.lhs_magnitude16 = call double @llvm.fabs.f64(double %mul)
+    %mul.rhs_magnitude17 = call double @llvm.fabs.f64(double %r6)
+    %mul.negated18 = fneg double %mul.lhs_magnitude16
+    %mul.fma19 = call double @llvm.fma.f64(double %mul.negated18, double %mul.rhs_magnitude17, double 0x7FEFFFFFFFFFFFFF)
+    %mul.beyond_max.bits20 = bitcast double %mul.fma19 to i64
+    %mul.beyond_max21 = icmp slt i64 %mul.beyond_max.bits20, 0
+    br i1 %mul.beyond_max21, label %mul.past_max22, label %mul.past_max.ok23
+
+  mul.past_max22:                                   ; preds = %mul.at_max15
     call void @llvm.trap()
     unreachable
 
-  mul.underflow.ok14:                               ; preds = %mul.overflow.ok10
-    store double %mul6, ptr %out, align 8
+  mul.past_max.ok23:                                ; preds = %mul.at_max15
+    br label %mul.at_max.done24
+
+  mul.at_max.done24:                                ; preds = %mul.overflow.ok13, %mul.past_max.ok23
+    %mul.is_tiny25 = fcmp olt double %mul.magnitude10, 0x10000000000000
+    %mul.underflowed26 = and i1 %mul.is_tiny25, %mul.nonzero8
+    br i1 %mul.underflowed26, label %mul.underflow27, label %mul.underflow.ok28
+
+  mul.underflow27:                                  ; preds = %mul.at_max.done24
+    call void @llvm.trap()
+    unreachable
+
+  mul.underflow.ok28:                               ; preds = %mul.at_max.done24
+    %mul.is_min29 = fcmp oeq double %mul.magnitude10, 0x10000000000000
+    br i1 %mul.is_min29, label %mul.at_min30, label %mul.at_min.done38
+
+  mul.at_min30:                                     ; preds = %mul.underflow.ok28
+    %mul.lhs_magnitude31 = call double @llvm.fabs.f64(double %mul)
+    %mul.rhs_magnitude32 = call double @llvm.fabs.f64(double %r6)
+    %mul.fma33 = call double @llvm.fma.f64(double %mul.lhs_magnitude31, double %mul.rhs_magnitude32, double 0x8010000000000000)
+    %mul.below_min.bits34 = bitcast double %mul.fma33 to i64
+    %mul.below_min35 = icmp slt i64 %mul.below_min.bits34, 0
+    br i1 %mul.below_min35, label %mul.past_min36, label %mul.past_min.ok37
+
+  mul.past_min36:                                   ; preds = %mul.at_min30
+    call void @llvm.trap()
+    unreachable
+
+  mul.past_min.ok37:                                ; preds = %mul.at_min30
+    br label %mul.at_min.done38
+
+  mul.at_min.done38:                                ; preds = %mul.underflow.ok28, %mul.past_min.ok37
+    store double %mul9, ptr %out, align 8
     ret i32 0
   }
 
@@ -173,15 +251,39 @@ ir: |
     unreachable
 
   add.overflow.ok:                                  ; preds = %call.ok
+    %add.is_max = fcmp oeq double %add.magnitude, 0x7FEFFFFFFFFFFFFF
+    br i1 %add.is_max, label %add.at_max, label %add.at_max.done
+
+  add.at_max:                                       ; preds = %add.overflow.ok
+    %add.lhs_magnitude = call double @llvm.fabs.f64(double %result)
+    %add.rhs_magnitude = call double @llvm.fabs.f64(double -0.000000e+00)
+    %add.maxnum = call double @llvm.maxnum.f64(double %add.lhs_magnitude, double %add.rhs_magnitude)
+    %add.minnum = call double @llvm.minnum.f64(double %add.lhs_magnitude, double %add.rhs_magnitude)
+    %add.headroom = fsub double 0x7FEFFFFFFFFFFFFF, %add.maxnum
+    %add.exceeds_headroom = fcmp ogt double %add.minnum, %add.headroom
+    %add.lhs_negative.bits = bitcast double %result to i64
+    %add.lhs_negative = icmp slt i64 %add.lhs_negative.bits, 0
+    %add.same_sign = icmp eq i1 %add.lhs_negative, true
+    %add.beyond_max = and i1 %add.same_sign, %add.exceeds_headroom
+    br i1 %add.beyond_max, label %add.past_max, label %add.past_max.ok
+
+  add.past_max:                                     ; preds = %add.at_max
+    call void @llvm.trap()
+    unreachable
+
+  add.past_max.ok:                                  ; preds = %add.at_max
+    br label %add.at_max.done
+
+  add.at_max.done:                                  ; preds = %add.overflow.ok, %add.past_max.ok
     %add.is_tiny = fcmp olt double %add.magnitude, 0x10000000000000
     %add.underflowed = and i1 %add.is_tiny, %add.nonzero
     br i1 %add.underflowed, label %add.underflow, label %add.underflow.ok
 
-  add.underflow:                                    ; preds = %add.overflow.ok
+  add.underflow:                                    ; preds = %add.at_max.done
     call void @llvm.trap()
     unreachable
 
-  add.underflow.ok:                                 ; preds = %add.overflow.ok
+  add.underflow.ok:                                 ; preds = %add.at_max.done
     store double %add, ptr %r, align 8
     store i8 99, ptr %c, align 1
     store i8 -1, ptr %h, align 1
@@ -255,7 +357,16 @@ ir: |
   ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
   declare void @llvm.trap() #1
 
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.fma.f64(double, double, double) #0
+
   declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.maxnum.f64(double, double) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.minnum.f64(double, double) #0
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0

@@ -1,0 +1,14 @@
+% Results that round onto Real_Max or Real_Min from inside the range don't signal.
+start_up = proc()
+    add_max = 1.7976931348623157e308 + -1.0
+    add_exact_max = 1.7976931348623155e308 + 1.99584030953472e292
+    add_below_max = 1.7976931348623155e308 + 1.9958403095347196e292
+    sub_max = 1.7976931348623157e308 - 1.0
+    mul_max = 1.2 * 1.4980776123852631e308
+    mul_exact_max = 2.0 * 8.988465674311579e307
+    mul_min = 0.51 * 4.3628899186415716e-308
+    div_max = 1.3482698511467367e308 / 0.75
+    div_min = 2.2250738585072014e-308 / -1.0
+    r: array[real] := array[real]$[add_max, add_exact_max, add_below_max, sub_max, mul_max,
+                                   mul_exact_max, mul_min, div_max, div_min]
+end start_up
