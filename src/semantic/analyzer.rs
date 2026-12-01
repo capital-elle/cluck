@@ -425,182 +425,257 @@ impl<'lib> Analyzer<'lib> {
 
     fn process_statement(&mut self, ast: &ast::Statement) -> Result<Statement, SemanticError> {
         match ast {
-            ast::Statement::Return(exprs) => {
-                let Some(returns) = self.cur_returns else {
-                    return Err(SemanticError::InvalidState);
-                };
-                if exprs.len() != returns.len() {
-                    return Err(SemanticError::ReturnCountMismatch {
-                        expected: returns.len(),
-                        got: exprs.len(),
-                    });
-                }
-                let mut expressions = vec![];
-                for (exp, want) in exprs.iter().zip(returns) {
-                    expressions.push(self.process_expression_of_type(exp, want)?);
-                }
-                Ok(Statement::Return(expressions))
-            }
+            ast::Statement::Return(exprs) => self.process_return(exprs),
             ast::Statement::InitializeVariable { name, typ, exp } => {
-                self.ensure_no_lexical_binding(name)?;
-                let my_type = self.process_typespec(typ)?;
-                let initializer = self.process_expression(exp)?;
-                check_expression_type(&initializer.typ, &my_type)?;
-
-                self.bind_variable(name, my_type.clone())?;
-
-                Ok(Statement::InitializeVariable {
-                    name: name.clone(),
-                    typ: my_type,
-                    exp: initializer,
-                })
+                self.process_initialize_variable(name, typ, exp)
             }
+            ast::Statement::Decl { vars, typ } => self.process_decl(vars, typ),
+            ast::Statement::Assign { name, exp } => self.process_assign(name, exp),
+            ast::Statement::ElementUpdate {
+                target,
+                index,
+                value,
+            } => self.process_element_update(target, index, value),
+            ast::Statement::MultiAssign { names, exps } => self.process_multi_assign(names, exps),
+            ast::Statement::MultiAssignInvocation {
+                names,
+                target,
+                args,
+            } => self.process_multi_assign_invocation(names, target, args),
+            ast::Statement::DeclInitInvocation {
+                decls,
+                target,
+                args,
+            } => self.process_decl_init_invocation(decls, target, args),
             ast::Statement::If {
                 condition,
                 then,
                 else_,
-            } => {
-                let cond = self.process_expression(condition)?;
-                check_expression_type(&cond.typ, &TypeSpec::Bool)?;
-
-                let then_body = self.process_body(then)?;
-                let else_body = else_.as_ref().map(|b| self.process_body(b)).transpose()?;
-
-                Ok(Statement::If {
-                    condition: cond,
-                    then: then_body,
-                    else_: else_body,
-                })
-            }
-            ast::Statement::While { condition, body } => {
-                let cond = self.process_expression(condition)?;
-                check_expression_type(&cond.typ, &TypeSpec::Bool)?;
-
-                self.loop_depth += 1;
-                let body = self.process_body(body);
-                self.loop_depth -= 1;
-                let body = body?;
-
-                Ok(Statement::While {
-                    condition: cond,
-                    body,
-                })
-            }
+            } => self.process_if(condition, then, else_.as_ref()),
+            ast::Statement::While { condition, body } => self.process_while(condition, body),
             ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
             ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
             ast::Statement::Continue => Err(SemanticError::OutsideLoop("continue".to_owned())),
             ast::Statement::Block(body) => Ok(Statement::Block(self.process_body(body)?)),
-            ast::Statement::Decl { vars, typ } => {
-                let my_type = self.process_typespec(typ)?;
-                for v in vars {
-                    self.bind_variable(v, my_type.clone())?;
-                }
-                Ok(Statement::Decl {
-                    vars: vars.clone(),
-                    typ: my_type,
-                })
-            }
-            ast::Statement::Assign { name, exp } => {
-                let my_type = self.resolve_assignable_var(name)?;
-                let initializer = self.process_expression(exp)?;
-                check_expression_type(&initializer.typ, &my_type)?;
-                Ok(Statement::Assign {
-                    name: name.clone(),
-                    exp: initializer,
-                })
-            }
-            ast::Statement::ElementUpdate {
-                target,
-                index,
-                value,
-            } => {
-                let target = self.process_primary(target)?;
-                let op = resolve_operation(&target.typ, "store", &[])?;
-                check_argument_count(op.op(), 3, op.args().len())?;
-                check_expression_type(&target.typ, &op.args()[0])?;
-                let index = self.process_expression_of_type(index, &op.args()[1])?;
-                let value = self.process_expression_of_type(value, &op.args()[2])?;
-                Ok(Statement::BuiltinCall {
-                    op,
-                    args: vec![target, index, value],
-                })
-            }
-            ast::Statement::MultiAssign { names, exps } => {
-                // Check arity before resolving targets or evaluating expressions, matching `Return`
-                // and `process_call_arguments`.
-                check_assignment_count(names.len(), exps.len())?;
-                let target_types = self.resolve_assignment_targets(names)?;
-                let mut expressions = Vec::with_capacity(exps.len());
-                for (exp, want) in exps.iter().zip(&target_types) {
-                    expressions.push(self.process_expression_of_type(exp, want)?);
-                }
-                Ok(Statement::MultiAssign {
-                    names: names.clone(),
-                    exps: expressions,
-                })
-            }
-            ast::Statement::MultiAssignInvocation {
-                names,
-                target,
-                args,
-            } => {
-                let (assign, returns) = self.process_multi_assign_call(names, target, args)?;
-                let target_types = self.resolve_assignment_targets(names)?;
-                check_result_types(&target_types, &returns)?;
-                Ok(assign)
-            }
-            ast::Statement::DeclInitInvocation {
-                decls,
-                target,
-                args,
-            } => {
-                let mut seen = HashSet::new();
-                let mut vars = vec![];
-                for decl in decls {
-                    for name in &decl.names {
-                        self.ensure_no_lexical_binding(name)?;
-                        if !seen.insert(name.as_str()) {
-                            return Err(SemanticError::DuplicateSymbol(name.clone()));
-                        }
-                    }
-                    let typ = self.process_typespec(&decl.typ)?;
-                    vars.extend(decl.names.iter().map(|name| (name.clone(), typ.clone())));
-                }
-                // Like a single-variable initialization, the invocation can't refer to the
-                // variables it initializes.
-                let names: Vec<String> = vars.iter().map(|(name, _)| name.clone()).collect();
-                let (assign, returns) = self.process_multi_assign_call(&names, target, args)?;
-                let var_types: Vec<TypeSpec> = vars.iter().map(|(_, typ)| typ.clone()).collect();
-                check_result_types(&var_types, &returns)?;
-                for (name, typ) in &vars {
-                    self.bind_variable(name, typ.clone())?;
-                }
-                Ok(Statement::DeclInit {
-                    vars,
-                    assign: Box::new(assign),
-                })
-            }
-            ast::Statement::Invocation {
-                target:
-                    ast::Primary::TypeOperation {
-                        typ,
-                        name,
-                        parameters,
-                    },
-                args,
-            } => {
-                let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
-                Ok(Statement::BuiltinCall { op, args })
-            }
             ast::Statement::Invocation { target, args } => {
-                let (name, args, _) = self.process_proc_call(target, args)?;
-                Ok(Statement::Invocation {
-                    target: Primary::Identifier(name),
-                    args,
-                })
+                self.process_invocation_statement(target, args)
             }
         }
+    }
+
+    fn process_return(
+        &mut self,
+        exprs: &[ast::SpannedExpression],
+    ) -> Result<Statement, SemanticError> {
+        let Some(returns) = self.cur_returns else {
+            return Err(SemanticError::InvalidState);
+        };
+        if exprs.len() != returns.len() {
+            return Err(SemanticError::ReturnCountMismatch {
+                expected: returns.len(),
+                got: exprs.len(),
+            });
+        }
+        let expressions = exprs
+            .iter()
+            .zip(returns)
+            .map(|(exp, want)| self.process_expression_of_type(exp, want))
+            .collect::<Result<_, _>>()?;
+        Ok(Statement::Return(expressions))
+    }
+
+    fn process_initialize_variable(
+        &mut self,
+        name: &str,
+        typ: &ast::TypeSpec,
+        exp: &ast::SpannedExpression,
+    ) -> Result<Statement, SemanticError> {
+        self.ensure_no_lexical_binding(name)?;
+        let typ = self.process_typespec(typ)?;
+        let initializer = self.process_expression(exp)?;
+        check_expression_type(&initializer.typ, &typ)?;
+        self.bind_variable(name, typ.clone())?;
+        Ok(Statement::InitializeVariable {
+            name: name.to_owned(),
+            typ,
+            exp: initializer,
+        })
+    }
+
+    fn process_decl(
+        &mut self,
+        vars: &[String],
+        typ: &ast::TypeSpec,
+    ) -> Result<Statement, SemanticError> {
+        let typ = self.process_typespec(typ)?;
+        for v in vars {
+            self.bind_variable(v, typ.clone())?;
+        }
+        Ok(Statement::Decl {
+            vars: vars.to_vec(),
+            typ,
+        })
+    }
+
+    fn process_assign(
+        &mut self,
+        name: &str,
+        exp: &ast::SpannedExpression,
+    ) -> Result<Statement, SemanticError> {
+        let typ = self.resolve_assignable_var(name)?;
+        let initializer = self.process_expression(exp)?;
+        check_expression_type(&initializer.typ, &typ)?;
+        Ok(Statement::Assign {
+            name: name.to_owned(),
+            exp: initializer,
+        })
+    }
+
+    fn process_element_update(
+        &mut self,
+        target: &ast::Primary,
+        index: &ast::SpannedExpression,
+        value: &ast::SpannedExpression,
+    ) -> Result<Statement, SemanticError> {
+        let target = self.process_primary(target)?;
+        let op = resolve_operation(&target.typ, "store", &[])?;
+        check_argument_count(op.op(), 3, op.args().len())?;
+        check_expression_type(&target.typ, &op.args()[0])?;
+        let index = self.process_expression_of_type(index, &op.args()[1])?;
+        let value = self.process_expression_of_type(value, &op.args()[2])?;
+        Ok(Statement::BuiltinCall {
+            op,
+            args: vec![target, index, value],
+        })
+    }
+
+    fn process_multi_assign(
+        &mut self,
+        names: &[String],
+        exps: &[ast::SpannedExpression],
+    ) -> Result<Statement, SemanticError> {
+        // Check arity before resolving targets or evaluating expressions, matching `process_return`
+        // and `process_call_arguments`.
+        check_assignment_count(names.len(), exps.len())?;
+        let target_types = self.resolve_assignment_targets(names)?;
+        let expressions = exps
+            .iter()
+            .zip(&target_types)
+            .map(|(exp, want)| self.process_expression_of_type(exp, want))
+            .collect::<Result<_, _>>()?;
+        Ok(Statement::MultiAssign {
+            names: names.to_vec(),
+            exps: expressions,
+        })
+    }
+
+    /// Resolve and validate the left-hand targets of a multiple assignment left to right.
+    fn resolve_assignment_targets(&self, names: &[String]) -> Result<Vec<TypeSpec>, SemanticError> {
+        let mut seen = HashSet::with_capacity(names.len());
+        let mut types = Vec::with_capacity(names.len());
+        for name in names {
+            let typ = self.resolve_assignable_var(name)?;
+            if !seen.insert(name.as_str()) {
+                return Err(SemanticError::DuplicateAssignmentTarget(name.clone()));
+            }
+            types.push(typ);
+        }
+        Ok(types)
+    }
+
+    fn process_multi_assign_invocation(
+        &mut self,
+        names: &[String],
+        target: &ast::Primary,
+        args: &[ast::SpannedExpression],
+    ) -> Result<Statement, SemanticError> {
+        let call = self.process_call(target, args)?;
+        check_assignment_count(names.len(), call.returns().len())?;
+        let target_types = self.resolve_assignment_targets(names)?;
+        check_result_types(call.returns(), &target_types)?;
+        Ok(call.into_multi_assign(names.to_vec()))
+    }
+
+    fn process_decl_init_invocation(
+        &mut self,
+        decls: &[ast::Decl],
+        target: &ast::Primary,
+        args: &[ast::SpannedExpression],
+    ) -> Result<Statement, SemanticError> {
+        let mut seen = HashSet::new();
+        let mut vars = vec![];
+        for decl in decls {
+            for name in &decl.names {
+                self.ensure_no_lexical_binding(name)?;
+                if !seen.insert(name.as_str()) {
+                    return Err(SemanticError::DuplicateSymbol(name.clone()));
+                }
+            }
+            let typ = self.process_typespec(&decl.typ)?;
+            vars.extend(decl.names.iter().map(|name| (name.clone(), typ.clone())));
+        }
+        // Like a single-variable initialization, the invocation can't refer to the
+        // variables it initializes.
+        let call = self.process_call(target, args)?;
+        check_assignment_count(vars.len(), call.returns().len())?;
+        let var_types: Vec<TypeSpec> = vars.iter().map(|(_, typ)| typ.clone()).collect();
+        check_result_types(call.returns(), &var_types)?;
+        for (name, typ) in &vars {
+            self.bind_variable(name, typ.clone())?;
+        }
+        let names = vars.iter().map(|(name, _)| name.clone()).collect();
+        Ok(Statement::DeclInit {
+            vars,
+            assign: Box::new(call.into_multi_assign(names)),
+        })
+    }
+
+    fn process_if(
+        &mut self,
+        condition: &ast::SpannedExpression,
+        then: &ast::Body,
+        else_: Option<&ast::Body>,
+    ) -> Result<Statement, SemanticError> {
+        let cond = self.process_expression(condition)?;
+        check_expression_type(&cond.typ, &TypeSpec::Bool)?;
+        let then = self.process_body(then)?;
+        let else_ = else_.map(|b| self.process_body(b)).transpose()?;
+        Ok(Statement::If {
+            condition: cond,
+            then,
+            else_,
+        })
+    }
+
+    fn process_while(
+        &mut self,
+        condition: &ast::SpannedExpression,
+        body: &ast::Body,
+    ) -> Result<Statement, SemanticError> {
+        let cond = self.process_expression(condition)?;
+        check_expression_type(&cond.typ, &TypeSpec::Bool)?;
+        self.loop_depth += 1;
+        let body = self.process_body(body);
+        self.loop_depth -= 1;
+        Ok(Statement::While {
+            condition: cond,
+            body: body?,
+        })
+    }
+
+    fn process_invocation_statement(
+        &mut self,
+        target: &ast::Primary,
+        args: &[ast::SpannedExpression],
+    ) -> Result<Statement, SemanticError> {
+        Ok(match self.process_call(target, args)? {
+            Call::Builtin { op, args } => Statement::BuiltinCall { op, args },
+            Call::Proc { name, args, .. } => Statement::Invocation {
+                target: Primary::Identifier(name),
+                args,
+            },
+        })
     }
 
     fn process_statements(
@@ -705,24 +780,7 @@ impl<'lib> Analyzer<'lib> {
                 }
             },
             ast::Primary::Invocation { target, args } => {
-                if let ast::Primary::TypeOperation {
-                    typ,
-                    name,
-                    parameters,
-                } = &**target
-                {
-                    let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
-                    return typed_builtin_call(op, args);
-                }
-                let (name, args, returns) = self.process_proc_call(target, args)?;
-                let result = single_result(&name, returns)?.clone();
-                Ok(typed(
-                    result,
-                    Primary::Invocation {
-                        target: Box::new(Primary::Identifier(name)),
-                        args,
-                    },
-                ))
+                self.process_invocation_expression(target, args)
             }
             ast::Primary::Index { target, index } => {
                 let target = self.process_primary(target)?;
@@ -784,60 +842,52 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
-    /// Resolve and validate the left-hand targets of a multiple assignment left to right.
-    fn resolve_assignment_targets(&self, names: &[String]) -> Result<Vec<TypeSpec>, SemanticError> {
-        let mut seen = HashSet::with_capacity(names.len());
-        let mut types = Vec::with_capacity(names.len());
-        for name in names {
-            let typ = self.resolve_assignable_var(name)?;
-            if !seen.insert(name.as_str()) {
-                return Err(SemanticError::DuplicateAssignmentTarget(name.clone()));
-            }
-            types.push(typ);
-        }
-        Ok(types)
-    }
-
-    /// Check an invocation whose results are assigned to `names`, returning the assignment and
-    /// the invocation's result types.
-    fn process_multi_assign_call(
+    fn process_invocation_expression(
         &mut self,
-        names: &[String],
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
-    ) -> Result<(Statement, Vec<TypeSpec>), SemanticError> {
-        if let ast::Primary::TypeOperation {
-            typ,
-            name,
-            parameters,
-        } = target
-        {
-            let (op, args) = self.process_builtin_call(typ, name, parameters, args)?;
-            check_assignment_count(names.len(), op.returns().len())?;
-            let returns = op.returns().to_vec();
-            let assign = Statement::MultiAssignBuiltinCall {
-                names: names.to_vec(),
-                op,
+    ) -> Result<TypedExpression, SemanticError> {
+        match self.process_call(target, args)? {
+            Call::Builtin { op, args } => typed_builtin_call(op, args),
+            Call::Proc {
+                name,
                 args,
-            };
-            return Ok((assign, returns));
+                returns,
+            } => {
+                let result = single_result(&name, returns)?.clone();
+                Ok(TypedExpression {
+                    typ: result,
+                    exp: Expression::Primary(Primary::Invocation {
+                        target: Box::new(Primary::Identifier(name)),
+                        args,
+                    }),
+                })
+            }
         }
-        let (name, args, returns) = self.process_proc_call(target, args)?;
-        check_assignment_count(names.len(), returns.len())?;
-        let returns = returns.to_vec();
-        let assign = Statement::MultiAssignInvocation {
-            names: names.to_vec(),
-            target: Primary::Identifier(name),
-            args,
-        };
-        Ok((assign, returns))
+    }
+
+    /// Resolve a call target as either a built-in type operation or a procedure, and check its
+    /// arguments.
+    fn process_call(
+        &mut self,
+        target: &ast::Primary,
+        args: &[ast::SpannedExpression],
+    ) -> Result<Call<'lib>, SemanticError> {
+        match target {
+            ast::Primary::TypeOperation {
+                typ,
+                name,
+                parameters,
+            } => self.process_builtin_call(typ, name, parameters, args),
+            _ => self.process_proc_call(target, args),
+        }
     }
 
     fn process_proc_call(
         &mut self,
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
-    ) -> Result<(String, Vec<TypedExpression>, &'lib [TypeSpec]), SemanticError> {
+    ) -> Result<Call<'lib>, SemanticError> {
         let ast::Primary::Identifier(name) = target else {
             return Err(SemanticError::Unsupported(
                 "invocation of a non-identifier target".to_owned(),
@@ -865,7 +915,11 @@ impl<'lib> Analyzer<'lib> {
         }
         let args = self.process_call_arguments(name, args, formals)?;
         self.invocations.insert(name.clone());
-        Ok((name.clone(), args, returns))
+        Ok(Call::Proc {
+            name: name.clone(),
+            args,
+            returns,
+        })
     }
 
     /// Resolve `typ$name` and check the arguments of a call to it.
@@ -875,10 +929,10 @@ impl<'lib> Analyzer<'lib> {
         name: &str,
         parameters: &[ast::Constant],
         args: &[ast::SpannedExpression],
-    ) -> Result<(ResolvedOp, Vec<TypedExpression>), SemanticError> {
+    ) -> Result<Call<'lib>, SemanticError> {
         let op = self.resolve_type_operation(typ, name, parameters)?;
         let args = self.process_call_arguments(op.op(), args, op.args())?;
-        Ok((op, args))
+        Ok(Call::Builtin { op, args })
     }
 
     // Report the count mismatch before analyzing any argument, so it takes precedence over
@@ -938,6 +992,40 @@ impl<'lib> Analyzer<'lib> {
             names: ast.names.clone(),
             typ: self.process_typespec(&ast.typ)?,
         })
+    }
+}
+
+/// A resolved and argument-checked call, ready to be wrapped as an expression, statement, or
+/// multiple assignment.
+enum Call<'lib> {
+    Builtin {
+        op: ResolvedOp,
+        args: Vec<TypedExpression>,
+    },
+    Proc {
+        name: String,
+        args: Vec<TypedExpression>,
+        returns: &'lib [TypeSpec],
+    },
+}
+
+impl Call<'_> {
+    fn returns(&self) -> &[TypeSpec] {
+        match self {
+            Call::Builtin { op, .. } => op.returns(),
+            Call::Proc { returns, .. } => returns,
+        }
+    }
+
+    fn into_multi_assign(self, names: Vec<String>) -> Statement {
+        match self {
+            Call::Builtin { op, args } => Statement::MultiAssignBuiltinCall { names, op, args },
+            Call::Proc { name, args, .. } => Statement::MultiAssignInvocation {
+                names,
+                target: Primary::Identifier(name),
+                args,
+            },
+        }
     }
 }
 
@@ -1052,8 +1140,8 @@ fn check_assignment_count(targets: usize, values: usize) -> Result<(), SemanticE
 }
 
 /// Check each invocation result type against the type of the variable that receives it.
-fn check_result_types(want: &[TypeSpec], got: &[TypeSpec]) -> Result<(), SemanticError> {
-    for (want, got) in want.iter().zip(got) {
+fn check_result_types(got: &[TypeSpec], want: &[TypeSpec]) -> Result<(), SemanticError> {
+    for (got, want) in got.iter().zip(want) {
         check_expression_type(got, want)?;
     }
     Ok(())
@@ -1344,6 +1432,22 @@ mod tests {
             .unwrap()
             .external_prototypes
             .is_empty());
+    }
+
+    #[test]
+    fn multi_assign_invocation_checks_result_count_before_targets() {
+        let module = parse_str("start_up = proc() q: int q, missing := int$add(7, 2) end start_up");
+        let mut lib = Library::new();
+        lib.process_module("test", &module).unwrap();
+        let mut analyzer = Analyzer::new("test", &lib);
+
+        assert_eq!(
+            analyzer.analyze(&module).unwrap_err(),
+            SemanticError::AssignmentCountMismatch {
+                expected: 2,
+                got: 1,
+            }
+        );
     }
 
     #[test]
