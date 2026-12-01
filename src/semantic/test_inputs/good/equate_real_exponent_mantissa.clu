@@ -1,0 +1,16 @@
+% real$exponent and real$mantissa fold from the exact value of the real, rounding the mantissa once.
+start_up = proc()
+    e = real$exponent(250.0)
+    e_small = real$exponent(-0.05)
+    e_below = real$exponent(1.0e23)
+    e_max = real$exponent(1.7976931348623157e308)
+    e_min = real$exponent(2.2250738585072014e-308)
+    m = real$mantissa(-250.0)
+    m_once = real$mantissa(0.3)
+    m_below = real$mantissa(1.0e-6)
+    m_scaled = real$mantissa(3.0e-25)
+    m_all_digits = real$mantissa(0.9115938499688938)
+    m_zero = real$mantissa(-0.0)
+    ints: array[int] := array[int]$[e, e_small, e_below, e_max, e_min]
+    reals: array[real] := array[real]$[m, m_once, m_below, m_scaled, m_all_digits, m_zero]
+end start_up
