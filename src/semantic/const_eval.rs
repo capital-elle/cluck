@@ -658,18 +658,68 @@ fn int_parse(bytes: &[u8]) -> Result<i64, SemanticError> {
     })
 }
 
+/// The operands of a real operation, for telling whether an exact result that rounds onto
+/// `Real_Max` or `Real_Min` is outside the range, as code generation does.
+#[derive(Clone, Copy)]
+enum Exact {
+    Sum(f64, f64),
+    Product(f64, f64),
+    Quotient(f64, f64),
+    /// The C library's pow isn't exact, so its result can't place the exact power.
+    Unknown,
+}
+
+impl Exact {
+    fn beyond_max(self) -> bool {
+        match self {
+            // The magnitudes add only when the signs match. Then Real_Max - hi is exact whenever
+            // hi is at least half of Real_Max, and the sum is below Real_Max otherwise.
+            Exact::Sum(a, b) => {
+                let (hi, lo) = (a.abs().max(b.abs()), a.abs().min(b.abs()));
+                a.is_sign_negative() == b.is_sign_negative() && lo > f64::MAX - hi
+            }
+            // Each fma computes how far the exact result is inside the edge, rounding once. That's
+            // negative outside the range, and rounding keeps the sign even when it rounds to -0.
+            // An exact zero is +0.
+            Exact::Product(a, b) => (-a.abs()).mul_add(b.abs(), f64::MAX).is_sign_negative(),
+            // A quotient of reals can't round down onto Real_Max from outside the range.
+            Exact::Quotient(..) | Exact::Unknown => false,
+        }
+    }
+
+    fn below_min(self) -> bool {
+        match self {
+            Exact::Product(a, b) => a
+                .abs()
+                .mul_add(b.abs(), -f64::MIN_POSITIVE)
+                .is_sign_negative(),
+            Exact::Quotient(a, b) => (-f64::MIN_POSITIVE)
+                .mul_add(b.abs(), a.abs())
+                .is_sign_negative(),
+            // A sum of reals is a multiple of the least subnormal, so one below Real_Min is exact.
+            Exact::Sum(..) | Exact::Unknown => false,
+        }
+    }
+}
+
 /// Check a real operation's result as code generation does. `nonzero` says whether the exact
-/// result is nonzero, so a zero result means it underflowed. IEEE 754 arithmetic rounds before
-/// this check, so an exact result just outside the range that rounds to `Real_Max` or `Real_Min`
-/// doesn't signal.
-fn real_result(name: &str, result: f64, nonzero: bool) -> Result<ConstValue, SemanticError> {
+/// result is nonzero, so a zero result means it underflowed.
+fn real_result(
+    name: &str,
+    result: f64,
+    nonzero: bool,
+    exact: Exact,
+) -> Result<ConstValue, SemanticError> {
     if result.is_nan() {
         Err(SemanticError::ConstantEvaluation(format!(
             "{name} has no defined result"
         )))
-    } else if result.is_infinite() {
+    } else if result.is_infinite() || (result.abs() == f64::MAX && exact.beyond_max()) {
         Err(signal(name, "overflow"))
-    } else if result.is_subnormal() || (nonzero && result == 0.0) {
+    } else if result.is_subnormal()
+        || (nonzero && result == 0.0)
+        || (result.abs() == f64::MIN_POSITIVE && exact.below_min())
+    {
         Err(signal(name, "underflow"))
     } else {
         Ok(ConstValue::Real(result))
@@ -701,19 +751,25 @@ fn apply_real(op: RealOp, args: &[ConstValue]) -> Result<ConstValue, SemanticErr
     use ConstValue::{Bool, Int, Real};
     let name = real_op_name(op);
     match (op, args) {
-        (RealOp::Add, &[Real(a), Real(b)]) => real_result(name, a + b, false),
-        (RealOp::Sub, &[Real(a), Real(b)]) => real_result(name, a - b, false),
-        (RealOp::Mul, &[Real(a), Real(b)]) => real_result(name, a * b, a != 0.0 && b != 0.0),
+        (RealOp::Add, &[Real(a), Real(b)]) => real_result(name, a + b, false, Exact::Sum(a, b)),
+        (RealOp::Sub, &[Real(a), Real(b)]) => real_result(name, a - b, false, Exact::Sum(a, -b)),
+        (RealOp::Mul, &[Real(a), Real(b)]) => {
+            real_result(name, a * b, a != 0.0 && b != 0.0, Exact::Product(a, b))
+        }
         (RealOp::Minus, &[Real(a)]) => Ok(Real(-a)),
         (RealOp::Div, &[Real(_), Real(0.0)]) => Err(signal(name, "zero_divide")),
-        (RealOp::Div, &[Real(a), Real(b)]) => real_result(name, a / b, a != 0.0),
+        (RealOp::Div, &[Real(a), Real(b)]) => {
+            real_result(name, a / b, a != 0.0, Exact::Quotient(a, b))
+        }
         (RealOp::Power, &[Real(a), Real(b)]) if a == 0.0 && b < 0.0 => {
             Err(signal(name, "zero_divide"))
         }
         (RealOp::Power, &[Real(a), Real(b)]) if a < 0.0 && b.fract() != 0.0 => {
             Err(signal(name, "complex_result"))
         }
-        (RealOp::Power, &[Real(a), Real(b)]) => real_result(name, a.powf(b), a != 0.0),
+        (RealOp::Power, &[Real(a), Real(b)]) => {
+            real_result(name, a.powf(b), a != 0.0, Exact::Unknown)
+        }
         // Every int is within Real_Max, so i2r never signals overflow.
         (RealOp::I2r, &[Int(i)]) => Ok(Real(i as f64)),
         (RealOp::R2i, &[Real(r)]) => real_to_int(name, round_half_toward_zero(r)),
