@@ -1,12 +1,13 @@
 //! Inline code for the `real` operations (Appendix II, section 4).
 //!
 //! Signals aren't implemented yet, so an operation that would signal aborts the program with
-//! `llvm.trap` instead. Results are checked after IEEE 754 rounding, as constant evaluation
-//! checks them: an infinite result overflowed, and a zero or subnormal one underflowed unless the
-//! exact result is zero. Real is the normal doubles, so `Real_Min` is the least normal double.
+//! `llvm.trap` instead. Results are checked as constant evaluation checks them: an infinite
+//! result overflowed, and a zero or subnormal one underflowed unless the exact result is zero. A
+//! result that rounds onto `Real_Max` or `Real_Min` is checked again against its operands, except
+//! for `power`. Real is the normal doubles, so `Real_Min` is the least normal double.
 
 use inkwell::values::{AnyValue, AnyValueEnum, FloatValue, IntValue};
-use inkwell::FloatPredicate;
+use inkwell::{FloatPredicate, IntPredicate};
 
 use super::error::CodeGenError;
 use super::inkwell_utils::{intrinsic_function, trap_if};
@@ -25,12 +26,15 @@ pub fn emit_real_op<'ctx>(
             let sum = builder.build_float_add(real(0), real(1), "add")?;
             // A sum that rounds to zero is exactly zero.
             let nonzero = is_nonzero(context, sum, "add.nonzero")?;
-            check_range(context, sum, nonzero, "add")?.as_any_value_enum()
+            let exact = Exact::Sum(real(0), real(1));
+            check_range(context, sum, nonzero, exact, "add")?.as_any_value_enum()
         }
         RealOp::Sub => {
             let difference = builder.build_float_sub(real(0), real(1), "sub")?;
             let nonzero = is_nonzero(context, difference, "sub.nonzero")?;
-            check_range(context, difference, nonzero, "sub")?.as_any_value_enum()
+            let negated = builder.build_float_neg(real(1), "sub.negated")?;
+            let exact = Exact::Sum(real(0), negated);
+            check_range(context, difference, nonzero, exact, "sub")?.as_any_value_enum()
         }
         RealOp::Mul => {
             let nonzero = builder.build_and(
@@ -39,7 +43,8 @@ pub fn emit_real_op<'ctx>(
                 "mul.nonzero",
             )?;
             let product = builder.build_float_mul(real(0), real(1), "mul")?;
-            check_range(context, product, nonzero, "mul")?.as_any_value_enum()
+            let exact = Exact::Product(real(0), real(1));
+            check_range(context, product, nonzero, exact, "mul")?.as_any_value_enum()
         }
         RealOp::Minus => builder
             .build_float_neg(real(0), "minus")?
@@ -86,7 +91,8 @@ fn div<'ctx>(
     trap_if(context, by_zero, "div.zero_divide")?;
     let nonzero = is_nonzero(context, dividend, "div.nonzero")?;
     let quotient = builder.build_float_div(dividend, divisor, "div")?;
-    check_range(context, quotient, nonzero, "div")
+    let exact = Exact::Quotient(dividend, divisor);
+    check_range(context, quotient, nonzero, exact, "div")
 }
 
 /// `power` with LLVM's `pow` intrinsic, which lowers to a call to the C library's `pow`.
@@ -129,7 +135,7 @@ fn power<'ctx>(
         .build_call(pow, &[base.into(), exponent.into()], "pow")?
         .as_any_value_enum()
         .into_float_value();
-    check_range(context, result, nonzero, "pow")
+    check_range(context, result, nonzero, Exact::Unknown, "pow")
 }
 
 /// `r2i` rounds to the nearest int, and toward zero when its argument is halfway between two.
@@ -199,11 +205,23 @@ fn to_int<'ctx>(
     Ok(builder.build_float_to_signed_int(integral, context.context.i64_type(), name)?)
 }
 
+/// The operands of a real operation, for telling whether an exact result that rounds onto
+/// `Real_Max` or `Real_Min` is outside the range.
+#[derive(Clone, Copy)]
+enum Exact<'ctx> {
+    Sum(FloatValue<'ctx>, FloatValue<'ctx>),
+    Product(FloatValue<'ctx>, FloatValue<'ctx>),
+    Quotient(FloatValue<'ctx>, FloatValue<'ctx>),
+    /// The C library's pow isn't exact, so its result can't place the exact power.
+    Unknown,
+}
+
 /// Abort if `result` overflowed, or if it underflowed when the exact result is `nonzero`.
 fn check_range<'ctx>(
     context: &CodeGenContext<'ctx>,
     result: FloatValue<'ctx>,
     nonzero: IntValue<'ctx>,
+    exact: Exact<'ctx>,
     name: &str,
 ) -> Result<FloatValue<'ctx>, CodeGenError> {
     let builder = &context.builder;
@@ -215,6 +233,13 @@ fn check_range<'ctx>(
         &format!("{name}.is_infinite"),
     )?;
     trap_if(context, overflowed, &format!("{name}.overflow"))?;
+    let at_max = |outside| trap_at_edge(context, magnitude, f64::MAX, outside, name, "max");
+    match exact {
+        Exact::Sum(lhs, rhs) => at_max(&|| sum_beyond_max(context, lhs, rhs, name))?,
+        Exact::Product(lhs, rhs) => at_max(&|| product_beyond_max(context, lhs, rhs, name))?,
+        // A quotient of reals can't round down onto Real_Max from outside the range.
+        Exact::Quotient(..) | Exact::Unknown => {}
+    }
     let tiny = builder.build_float_compare(
         FloatPredicate::OLT,
         magnitude,
@@ -223,7 +248,52 @@ fn check_range<'ctx>(
     )?;
     let underflowed = builder.build_and(tiny, nonzero, &format!("{name}.underflowed"))?;
     trap_if(context, underflowed, &format!("{name}.underflow"))?;
+    let at_min =
+        |outside| trap_at_edge(context, magnitude, f64::MIN_POSITIVE, outside, name, "min");
+    match exact {
+        Exact::Product(lhs, rhs) => at_min(&|| product_below_min(context, lhs, rhs, name))?,
+        Exact::Quotient(dividend, divisor) => {
+            at_min(&|| quotient_below_min(context, dividend, divisor, name))?
+        }
+        // A sum of reals is a multiple of the least subnormal, so one below Real_Min is exact.
+        Exact::Sum(..) | Exact::Unknown => {}
+    }
     Ok(result)
+}
+
+/// If `magnitude` is `edge`, abort when `outside` says the exact result is outside the range.
+/// `outside` runs only then, so other results don't pay for it.
+fn trap_at_edge<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    magnitude: FloatValue<'ctx>,
+    edge: f64,
+    outside: &dyn Fn() -> Result<IntValue<'ctx>, CodeGenError>,
+    name: &str,
+    edge_name: &str,
+) -> Result<(), CodeGenError> {
+    let builder = &context.builder;
+    let function = context.current_function()?;
+    let at_edge = builder.build_float_compare(
+        FloatPredicate::OEQ,
+        magnitude,
+        real_const(context, edge),
+        &format!("{name}.is_{edge_name}"),
+    )?;
+    let check_bb = context.current_block()?;
+    let edge_bb = context
+        .context
+        .append_basic_block(function, &format!("{name}.at_{edge_name}"));
+    builder.position_at_end(edge_bb);
+    let past_edge = outside()?;
+    trap_if(context, past_edge, &format!("{name}.past_{edge_name}"))?;
+    let done_bb = context
+        .context
+        .append_basic_block(function, &format!("{name}.at_{edge_name}.done"));
+    builder.build_unconditional_branch(done_bb)?;
+    builder.position_at_end(check_bb);
+    builder.build_conditional_branch(at_edge, edge_bb, done_bb)?;
+    builder.position_at_end(done_bb);
+    Ok(())
 }
 
 fn is_nonzero<'ctx>(
@@ -237,6 +307,105 @@ fn is_nonzero<'ctx>(
         real_const(context, 0.0),
         name,
     )?)
+}
+
+/// The magnitudes add only when the signs match. Then `Real_Max - hi` is exact whenever `hi` is
+/// at least half of `Real_Max`, and the sum is below `Real_Max` otherwise.
+fn sum_beyond_max<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    lhs: FloatValue<'ctx>,
+    rhs: FloatValue<'ctx>,
+    name: &str,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let builder = &context.builder;
+    let lhs_magnitude = fabs(context, lhs, &format!("{name}.lhs_magnitude"))?;
+    let rhs_magnitude = fabs(context, rhs, &format!("{name}.rhs_magnitude"))?;
+    let hi = binary_intrinsic(context, "llvm.maxnum", lhs_magnitude, rhs_magnitude, name)?;
+    let lo = binary_intrinsic(context, "llvm.minnum", lhs_magnitude, rhs_magnitude, name)?;
+    let headroom = builder.build_float_sub(
+        real_const(context, f64::MAX),
+        hi,
+        &format!("{name}.headroom"),
+    )?;
+    let exceeds = builder.build_float_compare(
+        FloatPredicate::OGT,
+        lo,
+        headroom,
+        &format!("{name}.exceeds_headroom"),
+    )?;
+    let same_sign = builder.build_int_compare(
+        IntPredicate::EQ,
+        is_negative(context, lhs, &format!("{name}.lhs_negative"))?,
+        is_negative(context, rhs, &format!("{name}.rhs_negative"))?,
+        &format!("{name}.same_sign"),
+    )?;
+    Ok(builder.build_and(same_sign, exceeds, &format!("{name}.beyond_max"))?)
+}
+
+/// Each fma computes how far the exact result is inside the edge, rounding once. That's negative
+/// outside the range, and rounding keeps the sign even when it rounds to -0. An exact zero is +0.
+fn product_beyond_max<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    lhs: FloatValue<'ctx>,
+    rhs: FloatValue<'ctx>,
+    name: &str,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let lhs_magnitude = fabs(context, lhs, &format!("{name}.lhs_magnitude"))?;
+    let rhs_magnitude = fabs(context, rhs, &format!("{name}.rhs_magnitude"))?;
+    let negated = context
+        .builder
+        .build_float_neg(lhs_magnitude, &format!("{name}.negated"))?;
+    let max = real_const(context, f64::MAX);
+    let max_less_exact = fma(context, negated, rhs_magnitude, max, name)?;
+    is_negative(context, max_less_exact, &format!("{name}.beyond_max"))
+}
+
+/// As for `product_beyond_max`.
+fn product_below_min<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    lhs: FloatValue<'ctx>,
+    rhs: FloatValue<'ctx>,
+    name: &str,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let lhs_magnitude = fabs(context, lhs, &format!("{name}.lhs_magnitude"))?;
+    let rhs_magnitude = fabs(context, rhs, &format!("{name}.rhs_magnitude"))?;
+    let negated_min = real_const(context, -f64::MIN_POSITIVE);
+    let exact_less_min = fma(context, lhs_magnitude, rhs_magnitude, negated_min, name)?;
+    is_negative(context, exact_less_min, &format!("{name}.below_min"))
+}
+
+/// As for `product_beyond_max`, comparing `|dividend|` with `Real_Min * |divisor|`.
+fn quotient_below_min<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    dividend: FloatValue<'ctx>,
+    divisor: FloatValue<'ctx>,
+    name: &str,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let dividend_magnitude = fabs(context, dividend, &format!("{name}.dividend_magnitude"))?;
+    let divisor_magnitude = fabs(context, divisor, &format!("{name}.divisor_magnitude"))?;
+    let negated_min = real_const(context, -f64::MIN_POSITIVE);
+    let exact_less_min = fma(
+        context,
+        negated_min,
+        divisor_magnitude,
+        dividend_magnitude,
+        name,
+    )?;
+    is_negative(context, exact_less_min, &format!("{name}.below_min"))
+}
+
+/// Whether the sign bit is set, which tells -0 from +0.
+fn is_negative<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    val: FloatValue<'ctx>,
+    name: &str,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    let builder = &context.builder;
+    let i64_type = context.context.i64_type();
+    let bits = builder
+        .build_bit_cast(val, i64_type, &format!("{name}.bits"))?
+        .into_int_value();
+    Ok(builder.build_int_compare(IntPredicate::SLT, bits, i64_type.const_zero(), name)?)
 }
 
 fn compare<'ctx>(
@@ -262,6 +431,50 @@ fn unary_intrinsic<'ctx>(
     Ok(context
         .builder
         .build_call(function, &[val.into()], name)?
+        .as_any_value_enum()
+        .into_float_value())
+}
+
+fn fabs<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    val: FloatValue<'ctx>,
+    name: &str,
+) -> Result<FloatValue<'ctx>, CodeGenError> {
+    unary_intrinsic(context, "llvm.fabs", val, name)
+}
+
+fn binary_intrinsic<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    intrinsic: &str,
+    lhs: FloatValue<'ctx>,
+    rhs: FloatValue<'ctx>,
+    name: &str,
+) -> Result<FloatValue<'ctx>, CodeGenError> {
+    let function = intrinsic_function(context, intrinsic, &[context.context.f64_type().into()])?;
+    let call_name = format!("{name}.{}", intrinsic.trim_start_matches("llvm."));
+    Ok(context
+        .builder
+        .build_call(function, &[lhs.into(), rhs.into()], &call_name)?
+        .as_any_value_enum()
+        .into_float_value())
+}
+
+/// `a * b + c`, rounded once.
+fn fma<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    a: FloatValue<'ctx>,
+    b: FloatValue<'ctx>,
+    c: FloatValue<'ctx>,
+    name: &str,
+) -> Result<FloatValue<'ctx>, CodeGenError> {
+    let function = intrinsic_function(context, "llvm.fma", &[context.context.f64_type().into()])?;
+    Ok(context
+        .builder
+        .build_call(
+            function,
+            &[a.into(), b.into(), c.into()],
+            &format!("{name}.fma"),
+        )?
         .as_any_value_enum()
         .into_float_value())
 }

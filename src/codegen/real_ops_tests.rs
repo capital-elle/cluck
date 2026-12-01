@@ -182,6 +182,34 @@ fn operators_match_the_real_operations() {
     });
 }
 
+#[test]
+fn results_just_inside_the_range_round_onto_its_edges() {
+    with_engine(|engine| {
+        let add = binary(engine, "real_add");
+        let sub = binary(engine, "real_sub");
+        let mul = binary(engine, "real_mul");
+        let div = binary(engine, "real_div");
+        let below_max = 1.7976931348623155e308;
+        for (got, expected) in [
+            (add(f64::MAX, -1.0), f64::MAX),
+            (add(f64::MAX, 0.0), f64::MAX),
+            (add(-f64::MAX, -0.0), -f64::MAX),
+            // Exactly Real_Max, and then just below it.
+            (add(below_max, 1.99584030953472e292), f64::MAX),
+            (add(below_max, 1.9958403095347196e292), f64::MAX),
+            (sub(f64::MAX, 1.0), f64::MAX),
+            (mul(1.2, 1.4980776123852631e308), f64::MAX),
+            (mul(2.0, 8.988465674311579e307), f64::MAX),
+            (mul(0.51, 4.3628899186415716e-308), f64::MIN_POSITIVE),
+            (mul(0.5, 4.450147717014403e-308), f64::MIN_POSITIVE),
+            (div(1.3482698511467367e308, 0.75), f64::MAX),
+            (div(f64::MIN_POSITIVE, -1.0), -f64::MIN_POSITIVE),
+        ] {
+            assert_eq!(got.to_bits(), expected.to_bits(), "{got} != {expected}");
+        }
+    });
+}
+
 /// Each case's name, its fixture, the proc it calls, and the arguments.
 type Case = (&'static str, &'static str, &'static str, &'static [f64]);
 
@@ -218,6 +246,80 @@ const ABORTS: &[Case] = &[
         &[-9223372036854777856.0],
     ),
     ("trunc_overflow", FIXTURE, "real_trunc", &[1e19]),
+    // These exact results are just outside the range but round onto Real_Max or Real_Min.
+    (
+        "add_overflow_onto_max",
+        FIXTURE,
+        "real_add",
+        &[f64::MAX, 1.0],
+    ),
+    (
+        "add_overflow_smaller_first",
+        FIXTURE,
+        "real_add",
+        &[1.0, f64::MAX],
+    ),
+    (
+        "add_overflow_below_max_operands",
+        FIXTURE,
+        "real_add",
+        &[1.7976931348623155e308, 1.9958403095347203e292],
+    ),
+    (
+        "add_negative_overflow_onto_max",
+        FIXTURE,
+        "real_add",
+        &[-f64::MAX, -1.0],
+    ),
+    (
+        "sub_overflow_onto_max",
+        FIXTURE,
+        "real_sub",
+        &[-f64::MAX, 1.0],
+    ),
+    (
+        "mul_overflow_onto_max",
+        FIXTURE,
+        "real_mul",
+        &[1.1, 1.6342664862384688e308],
+    ),
+    (
+        "mul_negative_overflow_onto_max",
+        FIXTURE,
+        "real_mul",
+        &[-1.1, 1.6342664862384688e308],
+    ),
+    (
+        "mul_underflow_onto_min",
+        FIXTURE,
+        "real_mul",
+        &[0.51, 4.362889918641571e-308],
+    ),
+    (
+        "mul_negative_underflow_onto_min",
+        FIXTURE,
+        "real_mul",
+        &[-0.51, 4.362889918641571e-308],
+    ),
+    // The exact product is halfway between Real_Min and the double below it.
+    (
+        "mul_underflow_tie_onto_min",
+        FIXTURE,
+        "real_mul",
+        &[f64::MIN_POSITIVE, 0.9999999999999999],
+    ),
+    (
+        "div_underflow_onto_min",
+        FIXTURE,
+        "real_div",
+        &[4.4501477170144023e-308, 2.0],
+    ),
+    (
+        "div_negative_underflow_onto_min",
+        FIXTURE,
+        "real_div",
+        &[4.4501477170144023e-308, -2.0],
+    ),
     (
         "op_add_overflow",
         OPERATORS_FIXTURE,
