@@ -14,8 +14,8 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Decl, Expression, Module, OwnVar, Primary, Procedure, Prototype, Statement, TopLevelItem,
-    TypeSpec, TypedExpression,
+    Body, Decl, Expression, Module, OwnVar, Primary, Procedure, Prototype, RoutineBody, Statement,
+    TopLevelItem, TypeSpec, TypedExpression,
 };
 
 /// A symbol bound in a lexical scope.
@@ -49,7 +49,8 @@ impl From<EquateValue> for Binding {
 pub struct Analyzer<'lib> {
     module_name: String,
     lib: &'lib Library,
-    cur_module: Option<&'lib Abstraction>,
+    /// Return types of the procedure currently being analyzed, used to validate `return`.
+    cur_returns: Option<&'lib [TypeSpec]>,
     scope_list: Vec<HashMap<String, Binding>>,
     invocations: BTreeSet<String>,
     /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
@@ -70,7 +71,7 @@ impl<'lib> Analyzer<'lib> {
         Analyzer {
             module_name: name.to_owned(),
             lib,
-            cur_module: None,
+            cur_returns: None,
             scope_list: vec![HashMap::new()],
             invocations: BTreeSet::new(),
             loop_depth: 0,
@@ -79,24 +80,14 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
-    /// Begin a new scope
-    pub fn new_scope(&mut self) {
-        self.scope_list.push(HashMap::new())
-    }
-
-    /// End the current scope and return the the previous one.
-    pub fn pop_scope(&mut self) {
-        self.scope_list.pop();
-    }
-
     /// Run analysis in a nested scope, removing it even when analysis fails.
     fn with_scope<T>(
         &mut self,
         analyze: impl FnOnce(&mut Self) -> Result<T, SemanticError>,
     ) -> Result<T, SemanticError> {
-        self.new_scope();
+        self.scope_list.push(HashMap::new());
         let result = analyze(self);
-        self.pop_scope();
+        self.scope_list.pop();
         result
     }
 
@@ -107,32 +98,30 @@ impl<'lib> Analyzer<'lib> {
             .expect("scope stack is never empty")
     }
 
-    /// Add a variable and its type to the current scope.
-    pub fn add_to_current_scope(&mut self, name: String, typ: super::sem_tree::TypeSpec) {
+    /// Insert or overwrite a variable binding in the current scope without duplicate checks.
+    /// Used by `bind_variable` and to replace formal-parameter placeholders in `process_heading`.
+    fn insert_variable_binding(&mut self, name: String, typ: TypeSpec) {
         self.cur_scope().insert(name, Binding::Variable(typ));
     }
 
-    /// Returns `true` if the given name is bound in any scope.
-    pub fn in_scope(&self, name: &str) -> bool {
-        for scope in &self.scope_list {
-            if scope.contains_key(name) {
-                return true;
-            }
-        }
-        false
+    /// Returns `true` if `name` is bound in any active lexical scope (ignoring file equates).
+    pub(super) fn in_scope(&self, name: &str) -> bool {
+        self.scope_list.iter().any(|scope| scope.contains_key(name))
     }
 
-    /// Get the type for a specified variable.  This will find the one that is closest to the
-    /// current scope.  This isn't important, since CLU does not allow shadowing, but we do this
-    /// to be consistent to how we think about the problem.
-    pub fn get_type(&self, name: &str) -> Option<&super::sem_tree::TypeSpec> {
-        match self.lookup(name)? {
-            Binding::Variable(typ) | Binding::Constant { typ, .. } => Some(typ),
-            Binding::Type(_) | Binding::Procedure => None,
+    /// Reject `name` if it is already bound in an active lexical scope (does not check file
+    /// equates or record external references).
+    fn ensure_no_lexical_binding(&self, name: &str) -> Result<(), SemanticError> {
+        if self.in_scope(name) {
+            return Err(SemanticError::DuplicateSymbol(name.to_owned()));
         }
+        Ok(())
     }
 
     /// Find the binding for a name, closest scope first, then among the file equates.
+    ///
+    /// A file-equate hit records `name` in `proc_external_refs` so CLU §8.1 can reject any local
+    /// binding of the same name elsewhere in the routine.
     pub(super) fn lookup(&self, name: &str) -> Option<&Binding> {
         self.scope_list
             .iter()
@@ -156,8 +145,8 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
-    /// Record a name that the current routine binds, rejecting one that it also calls as an
-    /// external procedure.
+    /// Record a name that the current routine binds, rejecting one that it already refers to
+    /// externally (either an external procedure call or a file equate).
     fn declare_local(&mut self, name: &str) -> Result<(), SemanticError> {
         if self.proc_external_refs.borrow().contains(name) {
             return Err(SemanticError::DuplicateSymbol(name.to_owned()));
@@ -166,10 +155,12 @@ impl<'lib> Analyzer<'lib> {
         Ok(())
     }
 
-    /// Bind a local variable in the current scope.
+    /// Bind a new local variable in the current scope, rejecting duplicates and external-ref
+    /// conflicts.
     fn bind_variable(&mut self, name: &str, typ: TypeSpec) -> Result<(), SemanticError> {
+        self.ensure_no_lexical_binding(name)?;
         self.declare_local(name)?;
-        self.add_to_current_scope(name.to_owned(), typ);
+        self.insert_variable_binding(name.to_owned(), typ);
         Ok(())
     }
 
@@ -184,17 +175,6 @@ impl<'lib> Analyzer<'lib> {
         }
         for (name, value) in const_eval::evaluate_equates(self, equates)? {
             self.proc_local_names.insert(name.clone());
-            self.bind_equate(name, value);
-        }
-        Ok(())
-    }
-
-    /// Evaluate a module's equates and bind them in the current scope.
-    fn process_module_equates(
-        &mut self,
-        equates: &[ast::SpannedEquate],
-    ) -> Result<(), SemanticError> {
-        for (name, value) in const_eval::evaluate_equates(self, equates)? {
             self.bind_equate(name, value);
         }
         Ok(())
@@ -235,7 +215,7 @@ impl<'lib> Analyzer<'lib> {
                         args: heading
                             .args
                             .iter()
-                            .flat_map(|decl| decl.names.iter().map(|_| decl.typ.clone()))
+                            .flat_map(|decl| decl.params().map(|(_, typ)| typ.clone()))
                             .collect(),
                         returns: heading.returns,
                     })
@@ -257,7 +237,10 @@ impl<'lib> Analyzer<'lib> {
 
     /// Bind a module's equates, and check that no procedure has the name of one.
     fn process_module_scope(&mut self, ast: &ast::Module) -> Result<(), SemanticError> {
-        self.process_module_equates(&ast.equates)?;
+        // Module equates live outside any routine, so they don't populate `proc_local_names`.
+        for (name, value) in const_eval::evaluate_equates(self, &ast.equates)? {
+            self.bind_equate(name, value);
+        }
         for item in &ast.components {
             let ast::TopLevelItem::Procedure(p) = &item.node;
             if self.cur_scope().contains_key(&p.name) {
@@ -292,11 +275,11 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<TopLevelItem, SemanticError> {
         match ast {
             ast::TopLevelItem::Procedure(p) => {
-                let my_mod = self
+                let Abstraction::Proc { returns, .. } = self
                     .lib
                     .get_proc(&p.name)
                     .map_err(|_| SemanticError::UndefinedSymbol(p.name.clone()))?;
-                let prev_module = self.cur_module.replace(my_mod);
+                let prev_returns = self.cur_returns.replace(returns);
                 let result = self.in_procedure(p, |analyzer, heading| {
                     Ok(Procedure {
                         name: p.name.clone(),
@@ -305,7 +288,7 @@ impl<'lib> Analyzer<'lib> {
                         body: analyzer.process_routine_body(&p.body)?,
                     })
                 });
-                self.cur_module = prev_module;
+                self.cur_returns = prev_returns;
                 Ok(TopLevelItem::Procedure(result?))
             }
         }
@@ -329,6 +312,7 @@ impl<'lib> Analyzer<'lib> {
         }
         Ok(protos)
     }
+
     /// Run `analyze` in the scope of procedure `ast`, with its heading resolved. The procedure's
     /// name is bound in a scope of its own, and the heading and routine body form one scoping
     /// unit (CLU §8.1), so the body's equates can name the heading's types.
@@ -374,14 +358,11 @@ impl<'lib> Analyzer<'lib> {
 
     /// Bind a procedure's formals and routine-body equates, and resolve its heading's types.
     fn process_heading(&mut self, ast: &ast::Procedure) -> Result<Heading, SemanticError> {
-        // The equates may name the formals' types, so they're bound first. They can't use the
-        // formals, but must see them to report that, so each formal is bound with a placeholder
-        // type until its own type is resolved.
+        // Formal types can refer to routine-body equates, so equates are evaluated before formal
+        // types are resolved. Equates cannot use formals as values, so each formal is bound with a
+        // placeholder type first so the evaluator can diagnose any reference to it.
         for decl in &ast.arg_list {
             for name in &decl.names {
-                if self.in_scope(name) {
-                    return Err(SemanticError::DuplicateSymbol(name.clone()));
-                }
                 self.bind_variable(name, TypeSpec::Null)?;
             }
         }
@@ -390,7 +371,7 @@ impl<'lib> Analyzer<'lib> {
         for decl in &ast.arg_list {
             let decl = self.process_declaration(decl)?;
             for name in &decl.names {
-                self.add_to_current_scope(name.clone(), decl.typ.clone());
+                self.insert_variable_binding(name.clone(), decl.typ.clone());
             }
             args.push(decl);
         }
@@ -402,26 +383,23 @@ impl<'lib> Analyzer<'lib> {
         Ok(Heading { args, returns })
     }
 
-    /// Analyze a routine body's own variables and statements. Its equates are bound with the
-    /// heading.
+    /// Analyze a routine body's own variables and statements in the heading's scope (CLU §8.1).
+    /// Its equates are already bound by `process_heading`.
     fn process_routine_body(
         &mut self,
         ast: &ast::RoutineBody,
-    ) -> Result<super::sem_tree::RoutineBody, SemanticError> {
-        self.with_scope(|analyzer| {
-            let mut own_vars = vec![];
-            for own_var in &ast.own_vars {
-                own_vars.push(
-                    analyzer
-                        .process_own_var(&own_var.node)
-                        .map_err(|error| error.at(own_var.span))?,
-                );
-            }
-            let statements = analyzer.process_statements(&ast.statements)?;
-            Ok(super::sem_tree::RoutineBody {
-                own_vars,
-                statements,
-            })
+    ) -> Result<RoutineBody, SemanticError> {
+        let mut own_vars = Vec::with_capacity(ast.own_vars.len());
+        for own_var in &ast.own_vars {
+            own_vars.push(
+                self.process_own_var(&own_var.node)
+                    .map_err(|error| error.at(own_var.span))?,
+            );
+        }
+        let statements = self.process_statements(&ast.statements)?;
+        Ok(RoutineBody {
+            own_vars,
+            statements,
         })
     }
 
@@ -445,13 +423,10 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
-    fn process_statement(
-        &mut self,
-        ast: &ast::Statement,
-    ) -> Result<super::sem_tree::Statement, SemanticError> {
+    fn process_statement(&mut self, ast: &ast::Statement) -> Result<Statement, SemanticError> {
         match ast {
             ast::Statement::Return(exprs) => {
-                let Some(Abstraction::Proc { returns, .. }) = self.cur_module else {
+                let Some(returns) = self.cur_returns else {
                     return Err(SemanticError::InvalidState);
                 };
                 if exprs.len() != returns.len() {
@@ -467,9 +442,7 @@ impl<'lib> Analyzer<'lib> {
                 Ok(Statement::Return(expressions))
             }
             ast::Statement::InitializeVariable { name, typ, exp } => {
-                if self.in_scope(name) {
-                    return Err(SemanticError::DuplicateSymbol(name.clone()));
-                }
+                self.ensure_no_lexical_binding(name)?;
                 let my_type = self.process_typespec(typ)?;
                 let initializer = self.process_expression(exp)?;
                 check_expression_type(&initializer.typ, &my_type)?;
@@ -490,10 +463,8 @@ impl<'lib> Analyzer<'lib> {
                 let cond = self.process_expression(condition)?;
                 check_expression_type(&cond.typ, &TypeSpec::Bool)?;
 
-                let then_body = self.with_scope(|analyzer| analyzer.process_body(then))?;
-                let else_body = self.with_scope(|analyzer| {
-                    else_.as_ref().map(|b| analyzer.process_body(b)).transpose()
-                })?;
+                let then_body = self.process_body(then)?;
+                let else_body = else_.as_ref().map(|b| self.process_body(b)).transpose()?;
 
                 Ok(Statement::If {
                     condition: cond,
@@ -506,7 +477,7 @@ impl<'lib> Analyzer<'lib> {
                 check_expression_type(&cond.typ, &TypeSpec::Bool)?;
 
                 self.loop_depth += 1;
-                let body = self.with_scope(|analyzer| analyzer.process_body(body));
+                let body = self.process_body(body);
                 self.loop_depth -= 1;
                 let body = body?;
 
@@ -519,15 +490,10 @@ impl<'lib> Analyzer<'lib> {
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
             ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
             ast::Statement::Continue => Err(SemanticError::OutsideLoop("continue".to_owned())),
-            ast::Statement::Block(body) => Ok(Statement::Block(
-                self.with_scope(|analyzer| analyzer.process_body(body))?,
-            )),
+            ast::Statement::Block(body) => Ok(Statement::Block(self.process_body(body)?)),
             ast::Statement::Decl { vars, typ } => {
                 let my_type = self.process_typespec(typ)?;
                 for v in vars {
-                    if self.in_scope(v) {
-                        return Err(SemanticError::DuplicateSymbol(v.clone()));
-                    }
                     self.bind_variable(v, my_type.clone())?;
                 }
                 Ok(Statement::Decl {
@@ -593,7 +559,8 @@ impl<'lib> Analyzer<'lib> {
                 let mut vars = vec![];
                 for decl in decls {
                     for name in &decl.names {
-                        if self.in_scope(name) || !seen.insert(name.as_str()) {
+                        self.ensure_no_lexical_binding(name)?;
+                        if !seen.insert(name.as_str()) {
                             return Err(SemanticError::DuplicateSymbol(name.clone()));
                         }
                     }
@@ -650,10 +617,13 @@ impl<'lib> Analyzer<'lib> {
         Ok(out)
     }
 
-    fn process_body(&mut self, ast: &ast::Body) -> Result<super::sem_tree::Body, SemanticError> {
-        self.process_equates(&ast.equates)?;
-        let statements = self.process_statements(&ast.statements)?;
-        Ok(super::sem_tree::Body { statements })
+    /// Analyze a nested statement body (block, `if` branch, or `while` body) in its own scope.
+    fn process_body(&mut self, ast: &ast::Body) -> Result<Body, SemanticError> {
+        self.with_scope(|analyzer| {
+            analyzer.process_equates(&ast.equates)?;
+            let statements = analyzer.process_statements(&ast.statements)?;
+            Ok(Body { statements })
+        })
     }
 
     fn process_expression(
@@ -1094,7 +1064,7 @@ mod tests {
     use crate::semantic::{error::SemanticError, library::Library, sem_tree::TypeSpec};
     use crate::testing::utils::parse_str;
 
-    use super::Analyzer;
+    use super::{Analyzer, Binding};
 
     #[test]
     fn failed_analysis_restores_loop_depth_and_scopes() {
@@ -1129,7 +1099,7 @@ mod tests {
             let mut lib = Library::new();
             lib.process_module("test", &failed).unwrap();
             let mut analyzer = Analyzer::new("test", &lib);
-            analyzer.add_to_current_scope("existing".to_owned(), TypeSpec::Bool);
+            analyzer.insert_variable_binding("existing".to_owned(), TypeSpec::Bool);
 
             assert_eq!(&analyzer.analyze(&failed).unwrap_err(), expected);
             assert_eq!(analyzer.loop_depth, 0);
@@ -1139,7 +1109,10 @@ mod tests {
             assert!(!analyzer.in_scope("block_local"));
             assert!(!analyzer.in_scope("first"));
             assert!(!analyzer.in_scope("limit"));
-            assert_eq!(analyzer.get_type("existing"), Some(&TypeSpec::Bool));
+            assert_eq!(
+                analyzer.lookup("existing"),
+                Some(&Binding::Variable(TypeSpec::Bool))
+            );
 
             for keyword in ["break", "continue"] {
                 let outside =
@@ -1162,7 +1135,7 @@ mod tests {
         let mut lib = Library::new();
         lib.process_module("test", &valid).unwrap();
         let mut analyzer = Analyzer::new("test", &lib);
-        analyzer.add_to_current_scope("existing".to_owned(), TypeSpec::Bool);
+        analyzer.insert_variable_binding("existing".to_owned(), TypeSpec::Bool);
 
         for (params, duplicate) in [
             ("first, second, second: int", "second"),
@@ -1176,14 +1149,17 @@ mod tests {
                 SemanticError::DuplicateSymbol(duplicate.to_owned())
             );
             assert_eq!(analyzer.scope_list.len(), 1);
-            assert!(analyzer.cur_module.is_none());
+            assert!(analyzer.cur_returns.is_none());
             assert!(!analyzer.in_scope("start_up"));
             assert!(!analyzer.in_scope("first"));
             assert!(!analyzer.in_scope("second"));
-            assert_eq!(analyzer.get_type("existing"), Some(&TypeSpec::Bool));
+            assert_eq!(
+                analyzer.lookup("existing"),
+                Some(&Binding::Variable(TypeSpec::Bool))
+            );
             analyzer.analyze(&valid).unwrap();
             assert_eq!(analyzer.scope_list.len(), 1);
-            assert!(analyzer.cur_module.is_none());
+            assert!(analyzer.cur_returns.is_none());
         }
     }
 
@@ -1247,7 +1223,7 @@ mod tests {
         lib.process_module("external", &helper).unwrap();
         lib.process_module("test", &valid).unwrap();
         let mut analyzer = Analyzer::new("test", &lib);
-        analyzer.add_to_current_scope("existing".to_owned(), TypeSpec::Bool);
+        analyzer.insert_variable_binding("existing".to_owned(), TypeSpec::Bool);
         let outer_scopes = analyzer.scope_list.clone();
 
         for (module, expected) in [
@@ -1272,7 +1248,7 @@ mod tests {
             assert_eq!(analyzer.scope_list, outer_scopes);
             assert!(analyzer.proc_local_names.is_empty());
             assert!(analyzer.proc_external_refs.borrow().is_empty());
-            assert!(analyzer.cur_module.is_none());
+            assert!(analyzer.cur_returns.is_none());
             assert!(analyzer.invocations.is_empty());
         }
     }
@@ -1375,20 +1351,27 @@ mod tests {
         let lib = Library::new();
         let mut a = Analyzer::new("test", &lib);
 
-        a.new_scope();
-        a.add_to_current_scope("one".to_owned(), TypeSpec::Int);
-        a.new_scope();
-        a.add_to_current_scope("two".to_owned(), TypeSpec::Bool);
+        a.with_scope(|a| {
+            a.insert_variable_binding("one".to_owned(), TypeSpec::Int);
+            a.with_scope(|a| {
+                a.insert_variable_binding("two".to_owned(), TypeSpec::Bool);
 
-        assert!(a.in_scope("one"));
-        assert!(a.in_scope("two"));
-        assert!(!a.in_scope("three"));
+                assert!(a.in_scope("one"));
+                assert!(a.in_scope("two"));
+                assert!(!a.in_scope("three"));
 
-        assert_eq!(a.get_type("one"), Some(&TypeSpec::Int));
-        assert_eq!(a.get_type("two"), Some(&TypeSpec::Bool));
+                assert_eq!(a.lookup("one"), Some(&Binding::Variable(TypeSpec::Int)));
+                assert_eq!(a.lookup("two"), Some(&Binding::Variable(TypeSpec::Bool)));
+                Ok(())
+            })?;
 
-        a.pop_scope();
-        assert_eq!(a.get_type("one"), Some(&TypeSpec::Int));
-        assert_eq!(a.get_type("two"), None);
+            assert_eq!(a.lookup("one"), Some(&Binding::Variable(TypeSpec::Int)));
+            assert_eq!(a.lookup("two"), None);
+            Ok(())
+        })
+        .unwrap();
+
+        assert_eq!(a.lookup("one"), None);
+        assert_eq!(a.scope_list.len(), 1);
     }
 }
