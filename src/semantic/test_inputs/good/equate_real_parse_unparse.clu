@@ -1,0 +1,29 @@
+% real$parse rounds a literal's exact value once, and real$unparse writes the literal libcluck does.
+start_up = proc()
+    p_one = real$parse("1.0")
+    p_int = real$parse("12")
+    p_signed = real$parse("+.5")
+    p_negative_zero = real$parse("-0")
+    p_exponent = real$parse("5e3")
+    p_upper = real$parse("007.250E-3")
+    p_huge_zero = real$parse("0.0e99999999999999999999")
+    p_max = real$parse("1.7976931348623157e308")
+    p_min = real$parse("2.2250738585072014e-308")
+    u_zero = real$unparse(-0.0)
+    u_integral = real$unparse(250.0)
+    u_fraction = real$unparse(-0.5)
+    u_digits = real$unparse(123.456)
+    u_widest = real$unparse(1234567890123456.8)
+    u_tie = real$unparse(1000000000000000.25)
+    u_int_edge = real$unparse(1.0e17)
+    u_int_min = real$unparse(-9223372036854775808.0)
+    u_past_int = real$unparse(9223372036854775808.0)
+    u_small = real$unparse(0.01)
+    u_max = real$unparse(1.7976931348623157e308)
+    u_min = real$unparse(2.2250738585072014e-308)
+    u_round_trip = real$parse(real$unparse(0.1))
+    reals: array[real] := array[real]$[p_one, p_int, p_signed, p_negative_zero, p_exponent,
+        p_upper, p_huge_zero, p_max, p_min, u_round_trip]
+    strings: array[string] := array[string]$[u_zero, u_integral, u_fraction, u_digits,
+        u_widest, u_tie, u_int_edge, u_int_min, u_past_int, u_small, u_max, u_min]
+end start_up

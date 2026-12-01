@@ -1,0 +1,343 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equate_real_parse_unparse.clu
+---
+src: |
+  % real$parse rounds a literal's exact value once, and real$unparse writes the literal libcluck does.
+  start_up = proc()
+      p_one = real$parse("1.0")
+      p_int = real$parse("12")
+      p_signed = real$parse("+.5")
+      p_negative_zero = real$parse("-0")
+      p_exponent = real$parse("5e3")
+      p_upper = real$parse("007.250E-3")
+      p_huge_zero = real$parse("0.0e99999999999999999999")
+      p_max = real$parse("1.7976931348623157e308")
+      p_min = real$parse("2.2250738585072014e-308")
+      u_zero = real$unparse(-0.0)
+      u_integral = real$unparse(250.0)
+      u_fraction = real$unparse(-0.5)
+      u_digits = real$unparse(123.456)
+      u_widest = real$unparse(1234567890123456.8)
+      u_tie = real$unparse(1000000000000000.25)
+      u_int_edge = real$unparse(1.0e17)
+      u_int_min = real$unparse(-9223372036854775808.0)
+      u_past_int = real$unparse(9223372036854775808.0)
+      u_small = real$unparse(0.01)
+      u_max = real$unparse(1.7976931348623157e308)
+      u_min = real$unparse(2.2250738585072014e-308)
+      u_round_trip = real$parse(real$unparse(0.1))
+      reals: array[real] := array[real]$[p_one, p_int, p_signed, p_negative_zero, p_exponent,
+          p_upper, p_huge_zero, p_max, p_min, u_round_trip]
+      strings: array[string] := array[string]$[u_zero, u_integral, u_fraction, u_digits,
+          u_widest, u_tie, u_int_edge, u_int_min, u_past_int, u_small, u_max, u_min]
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "reals",
+                              typ: Array(
+                                  Real,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Real,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  Real,
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  Real,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              Real,
+                                                          ),
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          1.0,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          12.0,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          0.5,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          -0.0,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          5000.0,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          0.00725,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          0.0,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          1.7976931348623157e308,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          2.2250738585072014e-308,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          0.1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "strings",
+                              typ: Array(
+                                  String,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      String,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  String,
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  String,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              String,
+                                                          ),
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "0.",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "250.",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "-.5",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "123.456",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "1234567890123456.8",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "1000000000000000.2",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "100000000000000000.",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "-9223372036854775808.",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "9.223372036854776e018",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "1.e-002",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "1.7976931348623157e308",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "2.2250738585072014e-308",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

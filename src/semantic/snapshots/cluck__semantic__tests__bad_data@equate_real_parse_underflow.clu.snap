@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_real_parse_underflow.clu
+---
+src: |
+  % The exact value is just below Real_Min, although it rounds to Real_Min.
+  start_up = proc()
+      a = real$parse("-2.2250738585072013e-308")
+  end start_up
+err: |-
+  ConstantEvaluation(
+      "real$parse signals underflow",
+  )

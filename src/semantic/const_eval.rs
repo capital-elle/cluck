@@ -536,6 +536,10 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         (BuiltinType::Int, "unparse", [Int(i)]) => {
             Ok(String(CluString::from(i.to_string().into_bytes())))
         }
+        (BuiltinType::Real, "parse", [String(s)]) => real_parse(&s.0).map(Real),
+        (BuiltinType::Real, "unparse", [Real(r)]) => {
+            real_unparse(*r).map(|literal| String(CluString::from(literal.into_bytes())))
+        }
         (BuiltinType::Real, "exponent", [Real(r)]) if *r == 0.0 => {
             Err(signal("real$exponent", "undefined"))
         }
@@ -561,6 +565,179 @@ fn standard_form(r: f64) -> Result<(f64, i64), SemanticError> {
     let mantissa: f64 = digits.parse().map_err(|_| SemanticError::InvalidState)?;
     let exponent = exponent.parse().map_err(|_| SemanticError::InvalidState)?;
     Ok((mantissa.copysign(r), exponent))
+}
+
+/// The exact value of a positive decimal number. Fields are compared in order, so for two
+/// nonzero numbers the one with the higher order is larger, and digits break a tie.
+#[derive(PartialEq, PartialOrd)]
+struct Decimal {
+    /// The power of ten of the first digit: the exponent in standard form.
+    order: i64,
+    /// The significant digits, with no leading or trailing zeros. Empty for zero.
+    digits: Vec<u8>,
+}
+
+impl Decimal {
+    fn of_real(r: f64) -> Result<Decimal, SemanticError> {
+        let exact = format!("{:.1100e}", r.abs());
+        let (mantissa, exponent) = exact.split_once('e').ok_or(SemanticError::InvalidState)?;
+        let mut digits: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).collect();
+        while digits.last() == Some(&b'0') {
+            digits.pop();
+        }
+        let order = exponent.parse().map_err(|_| SemanticError::InvalidState)?;
+        Ok(Decimal { order, digits })
+    }
+
+    /// The exact value of an unsigned real or integer literal, or `None` if `bytes` isn't one.
+    fn of_literal(bytes: &[u8]) -> Option<Decimal> {
+        let (mantissa, exponent) = match bytes.iter().position(|&b| b == b'e' || b == b'E') {
+            Some(mark) => (&bytes[..mark], Some(&bytes[mark + 1..])),
+            None => (bytes, None),
+        };
+        let (whole, fraction) = match mantissa.iter().position(|&b| b == b'.') {
+            Some(period) => (&mantissa[..period], &mantissa[period + 1..]),
+            None => (mantissa, &[][..]),
+        };
+        let all_digits = |part: &[u8]| part.iter().all(u8::is_ascii_digit);
+        if whole.len() + fraction.len() == 0 || !all_digits(whole) || !all_digits(fraction) {
+            return None;
+        }
+        let exponent = match exponent {
+            Some(exponent) => literal_exponent(exponent)?,
+            None => 0,
+        };
+        let leading_zeros = whole
+            .iter()
+            .chain(fraction)
+            .take_while(|&&b| b == b'0')
+            .count();
+        let mut digits: Vec<u8> = whole
+            .iter()
+            .chain(fraction)
+            .skip(leading_zeros)
+            .copied()
+            .collect();
+        while digits.last() == Some(&b'0') {
+            digits.pop();
+        }
+        // The string's length bounds the first digit's place, so only the exponent can saturate.
+        let place = whole.len() as i64 - 1 - leading_zeros as i64;
+        let order = if digits.is_empty() {
+            0
+        } else {
+            place.saturating_add(exponent)
+        };
+        Some(Decimal { order, digits })
+    }
+
+    /// Round a nonzero decimal to the nearest real. Rust's parser saturates the exponent of a
+    /// literal with a very long mantissa, so the digits are read back at their own order.
+    fn to_real(&self) -> Result<f64, SemanticError> {
+        let (first, rest) = self
+            .digits
+            .split_first()
+            .ok_or(SemanticError::InvalidState)?;
+        let rest = std::str::from_utf8(rest).map_err(|_| SemanticError::InvalidState)?;
+        format!("{}.{rest}e{}", char::from(*first), self.order)
+            .parse()
+            .map_err(|_| SemanticError::InvalidState)
+    }
+}
+
+/// A literal's exponent, saturated far beyond the range of reals, or `None` if it isn't one.
+fn literal_exponent(bytes: &[u8]) -> Option<i64> {
+    let (negative, digits) = split_sign(bytes);
+    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let magnitude = digits.iter().fold(0i64, |magnitude, &digit| {
+        magnitude
+            .saturating_mul(10)
+            .saturating_add(i64::from(digit - b'0'))
+    });
+    Some(if negative { -magnitude } else { magnitude })
+}
+
+fn split_sign(bytes: &[u8]) -> (bool, &[u8]) {
+    match bytes {
+        [b'-', rest @ ..] => (true, rest),
+        [b'+', rest @ ..] => (false, rest),
+        _ => (false, bytes),
+    }
+}
+
+/// `real$parse`, as libcluck implements it: both signals are decided by the literal's exact
+/// value, so a literal just outside the range that would round onto an edge still signals.
+fn real_parse(bytes: &[u8]) -> Result<f64, SemanticError> {
+    let (negative, unsigned) = split_sign(bytes);
+    let exact = Decimal::of_literal(unsigned).ok_or_else(|| signal("real$parse", "bad_format"))?;
+    let magnitude = if exact.digits.is_empty() {
+        0.0
+    } else if exact > Decimal::of_real(f64::MAX)? {
+        return Err(signal("real$parse", "overflow"));
+    } else if exact < Decimal::of_real(f64::MIN_POSITIVE)? {
+        return Err(signal("real$parse", "underflow"));
+    } else {
+        exact.to_real()?
+    };
+    Ok(if negative { -magnitude } else { magnitude })
+}
+
+/// libcluck's `Max_width`: the most mantissa digits a real's shortest literal needs.
+const MAX_WIDTH: i64 = 17;
+
+/// `real$unparse`, as libcluck implements it. CLU has one zero, so `-0.0` is written as `0.`.
+fn real_unparse(r: f64) -> Result<String, SemanticError> {
+    if !r.is_finite() {
+        return Err(SemanticError::InvalidState);
+    }
+    let sign = if r < 0.0 { "-" } else { "" };
+    let magnitude = r.abs();
+    let int_limit = 2f64.powi(63);
+    if magnitude.trunc() == magnitude
+        && (magnitude < int_limit || (magnitude == int_limit && r < 0.0))
+    {
+        return Ok(format!("{sign}{}.", magnitude as u64));
+    }
+    let literal = shortest_digits(magnitude);
+    let (mantissa, exponent) = literal.split_once('e').ok_or(SemanticError::InvalidState)?;
+    let digits = mantissa.replace('.', "");
+    let exponent: i64 = exponent.parse().map_err(|_| SemanticError::InvalidState)?;
+    if (-1..MAX_WIDTH).contains(&exponent) {
+        // A non-integral real's shortest digits always reach past its integer part.
+        let (whole, fraction) = digits
+            .split_at_checked((exponent + 1) as usize)
+            .ok_or(SemanticError::InvalidState)?;
+        Ok(format!("{sign}{whole}.{fraction}"))
+    } else {
+        let (first, rest) = digits.split_at(1);
+        let exponent_sign = if exponent < 0 { "-" } else { "" };
+        Ok(format!(
+            "{sign}{first}.{rest}e{exponent_sign}{:03}",
+            exponent.abs()
+        ))
+    }
+}
+
+/// The shortest digits that read back as `magnitude`, in Rust's `{:e}` form, chosen as libcluck's
+/// `to_chars` chooses them: of two equally short literals, the nearer, with a tie broken to even.
+/// Rust's shortest form can pick the other one, such as `1000000000000000.3` for
+/// `1000000000000000.25`, so the exact value is rounded to the same number of digits. That
+/// nearest literal is kept unless it doesn't read back, when the other is the only choice.
+fn shortest_digits(magnitude: f64) -> String {
+    let shortest = format!("{magnitude:e}");
+    let width = shortest
+        .bytes()
+        .take_while(|&b| b != b'e')
+        .filter(u8::is_ascii_digit)
+        .count();
+    let nearest = format!("{magnitude:.*e}", width.saturating_sub(1));
+    if nearest.parse() == Ok(magnitude) {
+        nearest
+    } else {
+        shortest
+    }
 }
 
 fn signal(op: &str, condition: &str) -> SemanticError {
@@ -634,11 +811,7 @@ fn int_power(base: i64, exponent: i64) -> Option<i64> {
 /// `int$parse`, as libcluck implements it: the whole string is checked for `bad_format` before
 /// any digit can signal `overflow`.
 fn int_parse(bytes: &[u8]) -> Result<i64, SemanticError> {
-    let (negative, digits) = match bytes {
-        [b'-', rest @ ..] => (true, rest),
-        [b'+', rest @ ..] => (false, rest),
-        _ => (false, bytes),
-    };
+    let (negative, digits) = split_sign(bytes);
     if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
         return Err(signal("int$parse", "bad_format"));
     }
@@ -988,7 +1161,8 @@ mod tests {
     use std::sync::Arc;
 
     use super::{
-        apply_int, collect_references, evaluate_equates, int_parse, ConstValue, EquateValue, IntOp,
+        apply_int, collect_references, evaluate_equates, int_parse, real_parse, ConstValue,
+        EquateValue, IntOp,
     };
     use crate::lex::CluString;
     use crate::parser::ast::{BinaryOp, Constant, Equate, Expression, Primary, Spanned, TypeSpec};
@@ -1023,6 +1197,13 @@ mod tests {
         assert_eq!(int(IntOp::Power, &[1, i64::MAX]), Some(1));
         assert_eq!(int(IntOp::Power, &[-1, i64::MAX]), Some(-1));
         assert_eq!(int(IntOp::Power, &[-1, i64::MAX - 1]), Some(1));
+    }
+
+    #[test]
+    fn real_parse_reads_long_literals_at_their_own_order() {
+        // Too long for a fixture: Rust's own parser reads this exact 1.0 as infinity.
+        let literal = format!("1{}e-655360", "0".repeat(655_360));
+        assert_eq!(real_parse(literal.as_bytes()).ok(), Some(1.0));
     }
 
     #[test]
