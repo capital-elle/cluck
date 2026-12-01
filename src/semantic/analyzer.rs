@@ -314,13 +314,7 @@ impl<'lib> Analyzer<'lib> {
     fn process_external_prototypes(&self) -> Result<Vec<Prototype>, SemanticError> {
         let mut protos = vec![];
         for name in &self.invocations {
-            // A procedure with no recorded definition module (e.g. a native/FFI proc) is treated
-            // as external, since it isn't defined in this module either way.
-            if self
-                .lib
-                .get_definition_module(name)
-                .is_some_and(|m| m == self.module_name)
-            {
+            if self.lib.get_definition_module(name) == Some(self.module_name.as_str()) {
                 continue;
             }
             let Abstraction::Proc { args, returns, .. } = self
