@@ -266,7 +266,8 @@ extern "C" uint32_t CLU_RT_real_unparse(clu_slot *out, double value)
     // The longest literal is a sign, 17 digits, a period, "e-" and 3 exponent digits.
     char literal[32];
     size_t length = 0;
-    if (std::signbit(value)) {
+    // CLU's reals have one zero, so IEEE negative zero is written as "0.".
+    if (value < 0) {
         literal[length++] = '-';
     }
     const double magnitude = std::fabs(value);

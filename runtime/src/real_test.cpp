@@ -56,7 +56,7 @@ uint64_t bits_of(double value)
 TEST(RealRuntimeTest, UnparseWritesIntegralValuesWithNoFraction)
 {
     EXPECT_EQ(unparse(0.0), "0.");
-    EXPECT_EQ(unparse(-0.0), "-0.");
+    EXPECT_EQ(unparse(-0.0), "0.");
     EXPECT_EQ(unparse(3.0), "3.");
     EXPECT_EQ(unparse(-0x1p63), "-9223372036854775808.");
     EXPECT_EQ(unparse(1.5e16), "15000000000000000.");
@@ -118,7 +118,7 @@ TEST(RealRuntimeTest, ParseUndoesUnparse)
         }
         ASSERT_EQ(bits_of(parse(unparse(value))), bits) << unparse(value);
     }
-    for (double value : {0.0, -0.0, 1.0, 0.1, 1e16, 1e17, 0x1p63, -0x1p63, 0x1p64,
+    for (double value : {0.0, 1.0, 0.1, 1e16, 1e17, 0x1p63, -0x1p63, 0x1p64,
                          std::numeric_limits<double>::max(), std::numeric_limits<double>::min()}) {
         ASSERT_EQ(bits_of(parse(unparse(value))), bits_of(value)) << unparse(value);
     }
