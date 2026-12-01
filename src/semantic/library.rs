@@ -3,6 +3,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use crate::parser::ast;
+
 use super::analyzer::{Analyzer, Binding};
 use super::error::SemanticError;
 use super::sem_tree::TypeSpec;
@@ -63,32 +65,22 @@ impl std::error::Error for LibraryError {}
 
 /// The compilation environment (CLU §4): the procedures of every module, and the equates of
 /// every equate file, that a module can refer to by name.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Library {
     lib: HashMap<String, Abstraction>,
     definitions: HashMap<String, String>,
     equates: HashMap<String, Binding>,
 }
 
-impl Default for Library {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Library {
     /// Create a new empty library.
     pub fn new() -> Library {
-        Library {
-            lib: HashMap::new(),
-            definitions: HashMap::new(),
-            equates: HashMap::new(),
-        }
+        Library::default()
     }
 
     /// Register a native proc and its defining module together, so every abstraction in `lib`
-    /// is guaranteed to have a matching entry in `definitions` — callers (e.g. `get_definition_module`)
-    /// can then rely on that invariant instead of handling a missing definition module.
+    /// is guaranteed to have a matching entry in `definitions` — callers (e.g.
+    /// `get_definition_module`) can rely on that invariant instead of handling a missing module.
     pub fn add_native_proc(
         &mut self,
         name: &str,
@@ -108,7 +100,8 @@ impl Library {
                 convention: Convention::Native,
             },
         );
-        self.set_definition_module(name.to_owned(), mod_name.to_owned());
+        self.definitions
+            .insert(name.to_owned(), mod_name.to_owned());
         Ok(())
     }
 
@@ -120,14 +113,9 @@ impl Library {
             .ok_or_else(|| LibraryError::NotFound(name.to_owned()))
     }
 
-    /// Record which module defines a given abstraction.
-    pub fn set_definition_module(&mut self, abs_name: String, mod_name: String) {
-        self.definitions.insert(abs_name, mod_name);
-    }
-
     /// Retrieve the name of the module that defines the given abstraction.
-    pub fn get_definition_module(&self, abs_name: &str) -> Option<String> {
-        self.definitions.get(abs_name).cloned()
+    pub fn get_definition_module(&self, abs_name: &str) -> Option<&str> {
+        self.definitions.get(abs_name).map(String::as_str)
     }
 
     /// Look up a constant or type bound by an equate file.
@@ -140,7 +128,7 @@ impl Library {
     /// added before any procedure.
     pub fn process_equate_file(
         &mut self,
-        equates: &[crate::parser::ast::SpannedEquate],
+        equates: &[ast::SpannedEquate],
     ) -> Result<(), LibraryError> {
         if !self.lib.is_empty() {
             return Err(LibraryError::EquatesAfterProcedures);
@@ -162,28 +150,25 @@ impl Library {
     pub fn process_module(
         &mut self,
         mod_name: &str,
-        module: &crate::parser::ast::Module,
+        module: &ast::Module,
     ) -> Result<(), LibraryError> {
         // Validate every name before mutating `self`, preserving the all-or-nothing guarantee
         // without cloning the library.
         let mut names = HashSet::new();
         for item in &module.components {
-            match &item.node {
-                crate::parser::ast::TopLevelItem::Procedure(procedure) => {
-                    if self.lib.contains_key(&procedure.name)
-                        || self.equates.contains_key(&procedure.name)
-                        || !names.insert(procedure.name.as_str())
-                    {
-                        return Err(LibraryError::DuplicateName(procedure.name.clone()));
-                    }
-                }
+            let ast::TopLevelItem::Procedure(procedure) = &item.node;
+            if self.lib.contains_key(&procedure.name)
+                || self.equates.contains_key(&procedure.name)
+                || !names.insert(procedure.name.as_str())
+            {
+                return Err(LibraryError::DuplicateName(procedure.name.clone()));
             }
         }
 
         let signatures =
             Analyzer::resolve_signatures(module, self).map_err(LibraryError::Semantic)?;
         for (item, signature) in module.components.iter().zip(signatures) {
-            let crate::parser::ast::TopLevelItem::Procedure(procedure) = &item.node;
+            let ast::TopLevelItem::Procedure(procedure) = &item.node;
             self.add_native_proc(&procedure.name, mod_name, signature.args, signature.returns)?;
         }
         Ok(())
@@ -228,7 +213,7 @@ mod tests {
         library
             .add_native_proc("existing", "original", vec![TypeSpec::Bool], Vec::new())
             .unwrap();
-        let before = library.stable_string();
+        let before = library.clone();
         let module = Module {
             equates: Vec::new(),
             components: vec![
@@ -241,13 +226,13 @@ mod tests {
             library.process_module("module", &module),
             Err(LibraryError::DuplicateName("existing".to_owned()))
         );
-        assert_eq!(library.stable_string(), before);
+        assert_eq!(library, before);
     }
 
     #[test]
     fn duplicate_module_name_inserts_neither_procedure() {
         let mut library = Library::new();
-        let before = library.stable_string();
+        let before = library.clone();
         let module = Module {
             equates: Vec::new(),
             components: vec![
@@ -260,7 +245,7 @@ mod tests {
             library.process_module("module", &module),
             Err(LibraryError::DuplicateName("duplicate".to_owned()))
         );
-        assert_eq!(library.stable_string(), before);
+        assert_eq!(library, before);
         assert_eq!(
             library.get_proc("duplicate"),
             Err(LibraryError::NotFound("duplicate".to_owned()))
@@ -270,7 +255,7 @@ mod tests {
     #[test]
     fn unresolved_signature_type_inserts_no_procedure() {
         let mut library = Library::new();
-        let before = library.stable_string();
+        let before = library.clone();
         let mut broken = procedure("broken", Vec::new());
         let TopLevelItem::Procedure(proc) = &mut broken.node;
         proc.returns = vec![ast::TypeSpec::Named("nosuch".to_owned())];
@@ -285,7 +270,7 @@ mod tests {
                 "nosuch".to_owned()
             )))
         );
-        assert_eq!(library.stable_string(), before);
+        assert_eq!(library, before);
     }
 
     #[test]
@@ -331,11 +316,19 @@ mod tests {
 
     #[test]
     fn equate_files_share_one_environment() {
+        use crate::semantic::const_eval::ConstValue;
         use crate::testing::utils::register_equate_file_str;
         let mut library = Library::new();
         register_equate_file_str(&mut library, "n = 10").unwrap();
         register_equate_file_str(&mut library, "m = n * 2").unwrap();
-        let before = library.stable_string();
+        assert_eq!(
+            library.equate("m"),
+            Some(&Binding::Constant {
+                typ: TypeSpec::Int,
+                value: ConstValue::Int(20),
+            })
+        );
+        let before = library.clone();
 
         for (src, expected) in [
             ("fresh = 1\nn = 3", "duplicate symbol 'n'"),
@@ -346,7 +339,7 @@ mod tests {
                 panic!("{src:?} should fail");
             };
             assert_eq!(error.to_string(), expected);
-            assert_eq!(library.stable_string(), before, "{src:?}");
+            assert_eq!(library, before, "{src:?}");
         }
     }
 

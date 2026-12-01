@@ -242,9 +242,15 @@ pub struct Operation {
     pub implementation: Implementation,
 }
 
-impl fmt::Debug for Operation {
+impl fmt::Display for Operation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}${}", self.owner.name(), self.name)
+    }
+}
+
+impl fmt::Debug for Operation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self}")
     }
 }
 

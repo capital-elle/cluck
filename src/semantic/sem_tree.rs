@@ -8,8 +8,9 @@ use super::error::SemanticError;
 use crate::lex::{CluChar, CluString};
 use crate::parser::ast;
 
-/// A module is the top level structure of a CLU program. It contains the various top-level
-/// definitions that can be found in a CLU program, along with equates.
+/// A module is the top-level structure of a CLU program. Equates are substituted during semantic
+/// analysis, so a module holds only its routines and prototypes for the external procedures they
+/// call.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Module {
     pub components: Vec<TopLevelItem>,
@@ -23,8 +24,7 @@ pub struct Prototype {
     pub returns: Vec<TypeSpec>,
 }
 
-/// A top-level item is a definition that can be found at the top level of a CLU program.
-/// This includes procedures, clusters, and iterators.
+/// A top-level definition in a CLU module.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {
     Procedure(Procedure),
@@ -91,8 +91,7 @@ pub enum TypeSpec {
 
 impl fmt::Display for TypeSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let str = format!("{:?}", self);
-        f.write_str(&str)
+        write!(f, "{self:?}")
     }
 }
 
@@ -116,8 +115,6 @@ impl TypeSpec {
     }
 }
 
-/// The statement is a core building block of the language.  The types of statements will be built
-/// up as the compiler is built
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Return(Vec<TypedExpression>),
@@ -181,8 +178,7 @@ pub enum Statement {
     },
 }
 
-/// The body represents a sequence of statements, along with optional equates. This essentially
-/// is a basic block.
+/// A sequence of statements inside a block or control-flow branch.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {
     pub statements: Vec<Statement>,
