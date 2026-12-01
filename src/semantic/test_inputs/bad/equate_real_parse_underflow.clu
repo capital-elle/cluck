@@ -1,0 +1,4 @@
+% The exact value is just below Real_Min, although it rounds to Real_Min.
+start_up = proc()
+    a = real$parse("-2.2250738585072013e-308")
+end start_up

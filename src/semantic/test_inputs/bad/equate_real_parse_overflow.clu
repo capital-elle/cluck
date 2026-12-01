@@ -1,0 +1,4 @@
+% The exact value is just above Real_Max, although it rounds to Real_Max.
+start_up = proc()
+    a = real$parse("1.7976931348623158e308")
+end start_up
