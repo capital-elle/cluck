@@ -745,6 +745,40 @@ fn negative_zero_is_written_as_zero() {
 }
 
 #[test]
+fn equates_split_reals_as_the_runtime_does() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             below = 1.0e23
+             once = 0.3
+             tiny = 2.2250738585072014e-308
+             e = real$exponent(below)
+             m_below = real$mantissa(below)
+             m_once = real$mantissa(once)
+             m_tiny = real$mantissa(tiny)
+             out: stream := stream$primary_output()
+             r: real := below
+             stream$putl(out, int$unparse(e))
+             stream$putl(out, int$unparse(real$exponent(r)))
+             stream$putl(out, real$unparse(m_below))
+             stream$putl(out, real$unparse(real$mantissa(r)))
+             r := once
+             stream$putl(out, real$unparse(m_once))
+             stream$putl(out, real$unparse(real$mantissa(r)))
+             r := tiny
+             stream$putl(out, real$unparse(m_tiny))
+             stream$putl(out, real$unparse(real$mantissa(r)))
+             return (0)
+         end start_up\n",
+    );
+    // Each equate is printed above the runtime's result for the same real.
+    assert_eq!(
+        stdout,
+        "22\n22\n10.\n10.\n3.\n3.\n2.2250738585072014\n2.2250738585072014\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
 fn the_exponent_of_zero_stops_the_program() {
     let output = common::build_and_run(
         "start_up = proc () returns (int)

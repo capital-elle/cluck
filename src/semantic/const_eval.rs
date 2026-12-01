@@ -524,19 +524,43 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
             apply_int(int_op, &ints)
         }
         Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
-        Implementation::Runtime(_) => match (op.op().owner, op.op().name, values) {
-            (BuiltinType::Int, "parse", [ConstValue::String(s)]) => {
-                int_parse(&s.0).map(ConstValue::Int)
-            }
-            (BuiltinType::Int, "unparse", [ConstValue::Int(i)]) => Ok(ConstValue::String(
-                CluString::from(i.to_string().into_bytes()),
-            )),
-            _ => Err(SemanticError::Unsupported(format!(
-                "constant evaluation of '{}'",
-                op.op()
-            ))),
-        },
+        Implementation::Runtime(_) => apply_runtime(op, values),
     }
+}
+
+/// Apply an operation that libcluck implements, computing what the runtime function would.
+fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ConstValue::{Int, Real, String};
+    match (op.op().owner, op.op().name, values) {
+        (BuiltinType::Int, "parse", [String(s)]) => int_parse(&s.0).map(Int),
+        (BuiltinType::Int, "unparse", [Int(i)]) => {
+            Ok(String(CluString::from(i.to_string().into_bytes())))
+        }
+        (BuiltinType::Real, "exponent", [Real(r)]) if *r == 0.0 => {
+            Err(signal("real$exponent", "undefined"))
+        }
+        (BuiltinType::Real, "exponent", [Real(r)]) => Ok(Int(standard_form(*r)?.1)),
+        (BuiltinType::Real, "mantissa", [Real(r)]) if *r == 0.0 => Ok(Real(0.0)),
+        (BuiltinType::Real, "mantissa", [Real(r)]) => Ok(Real(standard_form(*r)?.0)),
+        _ => Err(SemanticError::Unsupported(format!(
+            "constant evaluation of '{}'",
+            op.op()
+        ))),
+    }
+}
+
+/// Split a nonzero real into the mantissa and exponent of its standard form, as libcluck does:
+/// the exponent is that of the real's exact decimal expansion, and the mantissa is those exact
+/// digits rounded once. Dividing by a power of ten would round twice and give `0.3` the mantissa
+/// `2.9999999999999996` instead of `3.0`.
+fn standard_form(r: f64) -> Result<(f64, i64), SemanticError> {
+    // A real's exact expansion has at most 767 significant digits, so this precision prints
+    // every digit and Rust's exact formatting fills the rest with zeros.
+    let exact = format!("{:.1100e}", r.abs());
+    let (digits, exponent) = exact.split_once('e').ok_or(SemanticError::InvalidState)?;
+    let mantissa: f64 = digits.parse().map_err(|_| SemanticError::InvalidState)?;
+    let exponent = exponent.parse().map_err(|_| SemanticError::InvalidState)?;
+    Ok((mantissa.copysign(r), exponent))
 }
 
 fn signal(op: &str, condition: &str) -> SemanticError {
