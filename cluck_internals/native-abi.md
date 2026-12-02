@@ -176,10 +176,11 @@ CLU values in arguments, local variables and the outcome buffer stay alive with 
 void *clu_alloc(size_t size);
 ```
 
-`clu_alloc` allocates `size` bytes from the collector, filled with zeros. It returns null if the
-collector can't allocate them. The collector scans this memory, so a CLU value stored in it stays
-alive for as long as the memory does. The memory stays alive while the collector can reach it, and
-the collector frees it after that. Never free it yourself.
+`clu_alloc` allocates `size` bytes from the collector, filled with zeros, and aligned for any C
+object type, as memory from `malloc` is. It returns null if the collector can't allocate them. The
+collector scans this memory, so a CLU value stored in it stays alive for as long as the memory
+does. The memory stays alive while the collector can reach it, and the collector frees it after
+that. Never free it yourself.
 
 Use `clu_alloc` for a foreign object's payload and for scratch space that would otherwise need a
 `free` on every error path. Never give `clu_alloc` memory to a C library that keeps the pointer

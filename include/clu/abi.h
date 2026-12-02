@@ -215,7 +215,8 @@ clu_status clu_string_cstr(clu_slot *out, const clu_string *string, const char *
 
 /*
  * clu_alloc allocates size zero-filled bytes from the collector's scanned heap. It returns a
- * pointer to the memory, or NULL if allocation fails.
+ * pointer to the memory, or NULL if allocation fails. The memory is aligned for any C object type,
+ * as memory from malloc is.
  *
  * The collector owns the memory and frees it after it becomes unreachable. Never pass the pointer
  * to free. Because the collector scans this memory, CLU values stored in it stay alive for as long

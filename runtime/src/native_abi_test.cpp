@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <cerrno>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -101,10 +102,11 @@ TEST(NativeAbiTest, CStringRejectsANulByte)
     EXPECT_EQ(text_of(out[0].p), "string contains a NUL byte");
 }
 
-TEST(NativeAbiTest, AllocIsZeroedAndScanned)
+TEST(NativeAbiTest, AllocIsZeroedAlignedAndScanned)
 {
     auto *memory = static_cast<const unsigned char *>(clu_alloc(64));
     ASSERT_NE(memory, nullptr);
+    EXPECT_EQ(reinterpret_cast<uintptr_t>(memory) % alignof(std::max_align_t), 0u);
     for (size_t i = 0; i < 64; ++i) {
         EXPECT_EQ(memory[i], 0) << "byte " << i;
     }
