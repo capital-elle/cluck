@@ -1,34 +1,95 @@
+/* The example from cluck_internals/native-abi.md, which must compile unchanged. */
+
 #include <clu/abi.h>
 
-static clu_status CLU_ABI_CALL test_procedure(clu_call_v1 *call)
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* env_get = proc (name: string) returns (string) signals (not_found) */
+enum { ENV_NOT_FOUND = CLU_FIRST_SIGNAL };
+
+clu_status env_get(clu_slot *out, const clu_string *name)
 {
-    call->result_count = 0;
-    return CLU_STATUS_OK;
+    const char *cname;
+    clu_status status = clu_string_cstr(out, name, &cname);
+    if (status != CLU_NORMAL)
+        return status;
+
+    const char *value = getenv(cname);
+    if (value == NULL)
+        return ENV_NOT_FOUND;
+
+    clu_string *result = clu_string_new(value, strlen(value));
+    if (result == NULL)
+        return clu_fail(out, NULL);
+    out[0].p = result;
+    return CLU_NORMAL;
 }
 
-static const clu_native_export_v1 test_exports[] = {
-    {
-        .struct_size = sizeof(clu_native_export_v1),
-        .kind = CLU_EXPORT_PROCEDURE,
-        .name = "test",
-        .procedure = test_procedure,
-    },
-};
+typedef struct log_file {
+    FILE *file;
+} log_file;
 
-static const clu_native_module_v1 test_module = {
-    .abi_version = CLU_ABI_VERSION,
-    .struct_size = sizeof(clu_native_module_v1),
-    .module_name = "test",
-    .export_count = 1,
-    .exports = test_exports,
-};
-
-const clu_native_module_v1 *CLU_ABI_CALL clu_module_init_v1(void)
+static void log_file_destroy(void *payload)
 {
-    return &test_module;
+    log_file *log = payload;
+    if (log->file != NULL)
+        fclose(log->file);
+    free(log);
 }
 
-_Static_assert(sizeof(clu_value) == sizeof(uint64_t),
-               "clu_value must be 64 bits");
-_Static_assert(CLU_CALL_V1_MIN_SIZE == offsetof(clu_call_v1, reserved),
-               "call-frame minimum size must end before reserved fields");
+static const clu_foreign_type log_file_type = {"log_file", log_file_destroy};
+
+/* log_open = proc (path: string) returns (log_file) signals (cant_open(string)) */
+enum { LOG_CANT_OPEN = CLU_FIRST_SIGNAL };
+
+clu_status log_open(clu_slot *out, const clu_string *path)
+{
+    const char *cpath;
+    clu_status status = clu_string_cstr(out, path, &cpath);
+    if (status != CLU_NORMAL)
+        return status;
+
+    FILE *file = fopen(cpath, "a");
+    if (file == NULL) {
+        const char *reason = strerror(errno);
+        clu_string *message = clu_string_new(reason, strlen(reason));
+        if (message == NULL)
+            return clu_fail(out, NULL);
+        out[0].p = message;
+        return LOG_CANT_OPEN;
+    }
+
+    log_file *log = malloc(sizeof *log);
+    if (log == NULL) {
+        fclose(file);
+        return clu_fail(out, NULL);
+    }
+    log->file = file;
+
+    clu_foreign *object = clu_foreign_new(&log_file_type, log);
+    if (object == NULL) {
+        log_file_destroy(log);
+        return clu_fail(out, NULL);
+    }
+    out[0].p = object;
+    return CLU_NORMAL;
+}
+
+/* log_close = proc (log: log_file) */
+clu_status log_close(clu_slot *out, clu_foreign *object)
+{
+    (void)out;
+    log_file *log = clu_foreign_payload(object, &log_file_type);
+    if (log->file != NULL) {
+        fclose(log->file);
+        log->file = NULL;
+    }
+    return CLU_NORMAL;
+}
+
+_Static_assert(sizeof(clu_slot) == 8, "a slot is 8 bytes");
+_Static_assert(_Alignof(clu_slot) == 8, "a slot is 8-byte aligned");
+_Static_assert(sizeof(clu_status) == 4, "a status is a uint32_t");
