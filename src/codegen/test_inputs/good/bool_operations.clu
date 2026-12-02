@@ -1,0 +1,37 @@
+% Each bool operation (Appendix II, section 2) in a proc of its own, so tests can call it.
+bool_and = proc(a, b: bool) returns (bool)
+    return (bool$and(a, b))
+end bool_and
+
+bool_or = proc(a, b: bool) returns (bool)
+    return (bool$or(a, b))
+end bool_or
+
+bool_not = proc(a: bool) returns (bool)
+    return (bool$not(a))
+end bool_not
+
+bool_equal = proc(a, b: bool) returns (bool)
+    return (bool$equal(a, b))
+end bool_equal
+
+bool_similar = proc(a, b: bool) returns (bool)
+    return (bool$similar(a, b))
+end bool_similar
+
+bool_copy = proc(a: bool) returns (bool)
+    return (bool$copy(a))
+end bool_copy
+
+trap_bool = proc(n: int) returns (bool)
+    char$i2c(n)
+    return (false)
+end trap_bool
+
+bool_and_eager = proc(n: int) returns (bool)
+    return (bool$and(false, trap_bool(n)))
+end bool_and_eager
+
+bool_or_eager = proc(n: int) returns (bool)
+    return (bool$or(true, trap_bool(n)))
+end bool_or_eager

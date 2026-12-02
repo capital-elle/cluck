@@ -1,0 +1,47 @@
+% Each char operation (Appendix II, section 5) in a proc of its own, so tests can call it.
+char_i2c = proc(i: int) returns (char)
+    return (char$i2c(i))
+end char_i2c
+
+char_c2i = proc(c: char) returns (int)
+    return (char$c2i(c))
+end char_c2i
+
+char_copy = proc(c: char) returns (char)
+    return (char$copy(c))
+end char_copy
+
+char_lt = proc(a, b: char) returns (bool)
+    return (char$lt(a, b))
+end char_lt
+
+char_le = proc(a, b: char) returns (bool)
+    return (char$le(a, b))
+end char_le
+
+char_ge = proc(a, b: char) returns (bool)
+    return (char$ge(a, b))
+end char_ge
+
+char_gt = proc(a, b: char) returns (bool)
+    return (char$gt(a, b))
+end char_gt
+
+char_equal = proc(a, b: char) returns (bool)
+    return (char$equal(a, b))
+end char_equal
+
+char_similar = proc(a, b: char) returns (bool)
+    return (char$similar(a, b))
+end char_similar
+
+% The result is discarded, but an out-of-range argument must still abort.
+i2c_discarded = proc(i: int) returns (int)
+    char$i2c(i)
+    return (0)
+end i2c_discarded
+
+% Round-trip guarded by cand, so out-of-range inputs return false without aborting.
+safe_roundtrip = proc(i: int) returns (bool)
+    return ((i >= 0 cand i <= 255) cand char$c2i(char$i2c(i)) = i)
+end safe_roundtrip

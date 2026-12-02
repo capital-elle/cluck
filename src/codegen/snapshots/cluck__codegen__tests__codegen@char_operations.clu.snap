@@ -1,0 +1,248 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/char_operations.clu
+---
+src: |
+  % Each char operation (Appendix II, section 5) in a proc of its own, so tests can call it.
+  char_i2c = proc(i: int) returns (char)
+      return (char$i2c(i))
+  end char_i2c
+
+  char_c2i = proc(c: char) returns (int)
+      return (char$c2i(c))
+  end char_c2i
+
+  char_copy = proc(c: char) returns (char)
+      return (char$copy(c))
+  end char_copy
+
+  char_lt = proc(a, b: char) returns (bool)
+      return (char$lt(a, b))
+  end char_lt
+
+  char_le = proc(a, b: char) returns (bool)
+      return (char$le(a, b))
+  end char_le
+
+  char_ge = proc(a, b: char) returns (bool)
+      return (char$ge(a, b))
+  end char_ge
+
+  char_gt = proc(a, b: char) returns (bool)
+      return (char$gt(a, b))
+  end char_gt
+
+  char_equal = proc(a, b: char) returns (bool)
+      return (char$equal(a, b))
+  end char_equal
+
+  char_similar = proc(a, b: char) returns (bool)
+      return (char$similar(a, b))
+  end char_similar
+
+  % The result is discarded, but an out-of-range argument must still abort.
+  i2c_discarded = proc(i: int) returns (int)
+      char$i2c(i)
+      return (0)
+  end i2c_discarded
+
+  % Round-trip guarded by cand, so out-of-range inputs return false without aborting.
+  safe_roundtrip = proc(i: int) returns (bool)
+      return ((i >= 0 cand i <= 255) cand char$c2i(char$i2c(i)) = i)
+  end safe_roundtrip
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_char_i2c(ptr %out, i64 %i) {
+  entry:
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    %i2c.out_of_range = icmp ugt i64 %i2, 255
+    br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
+
+  i2c.illegal_char:                                 ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  i2c.illegal_char.ok:                              ; preds = %entry
+    %i2c = trunc i64 %i2 to i8
+    store i8 %i2c, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_char_c2i(ptr %out, i8 %c) {
+  entry:
+    %c1 = alloca i8, align 1
+    store i8 %c, ptr %c1, align 1
+    %c2 = load i8, ptr %c1, align 1
+    %c2i = zext i8 %c2 to i64
+    store i64 %c2i, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_char_copy(ptr %out, i8 %c) {
+  entry:
+    %c1 = alloca i8, align 1
+    store i8 %c, ptr %c1, align 1
+    %c2 = load i8, ptr %c1, align 1
+    store i8 %c2, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_char_lt(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %lt = icmp ult i8 %a3, %b4
+    %byte = zext i1 %lt to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_char_le(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %le = icmp ule i8 %a3, %b4
+    %byte = zext i1 %le to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_char_ge(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %ge = icmp uge i8 %a3, %b4
+    %byte = zext i1 %ge to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_char_gt(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %gt = icmp ugt i8 %a3, %b4
+    %byte = zext i1 %gt to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_char_equal(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %equal = icmp eq i8 %a3, %b4
+    %byte = zext i1 %equal to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_char_similar(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %equal = icmp eq i8 %a3, %b4
+    %byte = zext i1 %equal to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_i2c_discarded(ptr %out, i64 %i) {
+  entry:
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    %i2c.out_of_range = icmp ugt i64 %i2, 255
+    br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
+
+  i2c.illegal_char:                                 ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  i2c.illegal_char.ok:                              ; preds = %entry
+    %i2c = trunc i64 %i2 to i8
+    store i64 0, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_safe_roundtrip(ptr %out, i64 %i) {
+  entry:
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    %greater_than_eq = icmp sge i64 %i2, 0
+    br i1 %greater_than_eq, label %true, label %false
+
+  true:                                             ; preds = %entry
+    %i3 = load i64, ptr %i1, align 8
+    %less_than_eq = icmp sle i64 %i3, 255
+    br label %merge
+
+  false:                                            ; preds = %entry
+    br label %merge
+
+  merge:                                            ; preds = %false, %true
+    %and_res = phi i1 [ %less_than_eq, %true ], [ false, %false ]
+    br i1 %and_res, label %true4, label %false5
+
+  true4:                                            ; preds = %merge
+    %i7 = load i64, ptr %i1, align 8
+    %i2c.out_of_range = icmp ugt i64 %i7, 255
+    br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
+
+  false5:                                           ; preds = %merge
+    br label %merge6
+
+  merge6:                                           ; preds = %false5, %i2c.illegal_char.ok
+    %and_res9 = phi i1 [ %equals, %i2c.illegal_char.ok ], [ false, %false5 ]
+    %byte = zext i1 %and_res9 to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+
+  i2c.illegal_char:                                 ; preds = %true4
+    call void @llvm.trap()
+    unreachable
+
+  i2c.illegal_char.ok:                              ; preds = %true4
+    %i2c = trunc i64 %i7 to i8
+    %c2i = zext i8 %i2c to i64
+    %i8 = load i64, ptr %i1, align 8
+    %equals = icmp eq i64 %c2i, %i8
+    br label %merge6
+  }
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #0
+
+  attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }
