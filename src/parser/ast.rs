@@ -178,6 +178,7 @@ pub enum UnaryOp {
 pub enum BinaryOp {
     Add,
     Sub,
+    Concat,
     Mul,
     Div,
     Remainder,
@@ -205,6 +206,7 @@ impl BinaryOp {
         match token {
             Token::Plus => Some(BinaryOp::Add),
             Token::Minus => Some(BinaryOp::Sub),
+            Token::Concat => Some(BinaryOp::Concat),
             Token::Mul => Some(BinaryOp::Mul),
             Token::Div => Some(BinaryOp::Div),
             Token::Remainder => Some(BinaryOp::Remainder),
@@ -232,7 +234,7 @@ impl BinaryOp {
         match self {
             BinaryOp::Pow => Precedence::Power,
             BinaryOp::Mul | BinaryOp::Div | BinaryOp::Remainder => Precedence::Multiplicative,
-            BinaryOp::Add | BinaryOp::Sub => Precedence::Additive,
+            BinaryOp::Add | BinaryOp::Sub | BinaryOp::Concat => Precedence::Additive,
             BinaryOp::Equals
             | BinaryOp::NotEquals
             | BinaryOp::LessThan
@@ -275,6 +277,7 @@ impl BinaryOp {
         match self {
             BinaryOp::Add => "add",
             BinaryOp::Sub => "sub",
+            BinaryOp::Concat => "concat",
             BinaryOp::Mul => "mul",
             BinaryOp::Div => "div",
             BinaryOp::Remainder => "remainder",

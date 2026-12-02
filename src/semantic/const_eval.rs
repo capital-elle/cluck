@@ -591,6 +591,21 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         (BuiltinType::String, "gt", [String(a), String(b)]) => Ok(Bool(a.0 > b.0)),
         (BuiltinType::String, "equal" | "similar", [String(a), String(b)]) => Ok(Bool(a.0 == b.0)),
         (BuiltinType::String, "copy", [String(s)]) => Ok(String(s.clone())),
+        (BuiltinType::String, "c2s", [Char(c)]) => Ok(String(CluString::from(&[c.0][..]))),
+        (BuiltinType::String, "concat", [String(a), String(b)]) => {
+            string_concat(&a.0, &b.0, "string$concat").map(String)
+        }
+        (BuiltinType::String, "append", [String(s), Char(c)]) => {
+            string_concat(&s.0, &[c.0], "string$append").map(String)
+        }
+        (BuiltinType::String, "rest", [String(s), Int(i)]) => {
+            string_rest(&s.0, *i).map(CluString::from).map(String)
+        }
+        (BuiltinType::String, "substr", [String(s), Int(i), Int(len)]) => {
+            string_substr(&s.0, *i, *len)
+                .map(CluString::from)
+                .map(String)
+        }
         (BuiltinType::Int, "parse", [String(s)]) => int_parse(&s.0).map(Int),
         (BuiltinType::Int, "unparse", [Int(i)]) => {
             Ok(String(CluString::from(i.to_string().into_bytes())))
@@ -810,6 +825,43 @@ fn string_fetch(bytes: &[u8], index: i64) -> Result<CluChar, SemanticError> {
         .and_then(|position| bytes.get(position))
         .map(|&byte| CluChar(byte))
         .ok_or_else(|| signal("string$fetch", "bounds"))
+}
+
+fn string_suffix_start(bytes: &[u8], index: i64, op: &str) -> Result<usize, SemanticError> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| index.checked_sub(1))
+        .filter(|&start| start <= bytes.len())
+        .ok_or_else(|| signal(op, "bounds"))
+}
+
+fn string_concat(a: &[u8], b: &[u8], op: &str) -> Result<CluString, SemanticError> {
+    let total = a
+        .len()
+        .checked_add(b.len())
+        .ok_or_else(|| signal(op, "failure"))?;
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(total)
+        .map_err(|_| signal(op, "failure"))?;
+    bytes.extend_from_slice(a);
+    bytes.extend_from_slice(b);
+    Ok(CluString::from(bytes))
+}
+
+fn string_rest(bytes: &[u8], index: i64) -> Result<&[u8], SemanticError> {
+    let start = string_suffix_start(bytes, index, "string$rest")?;
+    Ok(&bytes[start..])
+}
+
+fn string_substr(bytes: &[u8], index: i64, count: i64) -> Result<&[u8], SemanticError> {
+    let start = string_suffix_start(bytes, index, "string$substr")?;
+    if count < 0 {
+        return Err(signal("string$substr", "negative_size"));
+    }
+    let available = bytes.len() - start;
+    let len = (count as u64).min(available as u64) as usize;
+    Ok(&bytes[start..start + len])
 }
 
 /// The least 1-based index at which `pattern` occurs in `bytes`, or 0.
@@ -1095,6 +1147,7 @@ fn operation_name(op: ast::BinaryOp) -> &'static str {
     match op {
         ast::BinaryOp::Add => "add",
         ast::BinaryOp::Sub => "sub",
+        ast::BinaryOp::Concat => "concat",
         ast::BinaryOp::Mul => "mul",
         ast::BinaryOp::Div => "div",
         ast::BinaryOp::Remainder => "mod",
@@ -1148,6 +1201,7 @@ fn binary_type(
             "Bool".to_owned(),
         )),
         TypeSpec::Real if op == ast::BinaryOp::Remainder => unknown(),
+        TypeSpec::Int | TypeSpec::Real if op == ast::BinaryOp::Concat => unknown(),
         TypeSpec::Int | TypeSpec::Real if is_comparison(op) => Ok(TypeSpec::Bool),
         TypeSpec::Int | TypeSpec::Real => Ok(left.clone()),
         TypeSpec::Bool
@@ -1155,6 +1209,7 @@ fn binary_type(
         {
             Ok(TypeSpec::Bool)
         }
+        TypeSpec::String if op == ast::BinaryOp::Concat => Ok(TypeSpec::String),
         TypeSpec::Char | TypeSpec::String if is_comparison(op) => Ok(TypeSpec::Bool),
         TypeSpec::Null if matches!(op, ast::BinaryOp::Equals | ast::BinaryOp::NotEquals) => {
             Ok(TypeSpec::Bool)
@@ -1237,6 +1292,9 @@ fn apply_binary(
             ast::BinaryOp::Or => apply_bool(BoolOp::Or, &[left, right]),
             _ => Err(SemanticError::InvalidState),
         },
+        (ConstValue::String(a), ConstValue::String(b)) if op == ast::BinaryOp::Concat => {
+            string_concat(&a.0, &b.0, "string$concat").map(ConstValue::String)
+        }
         _ => Err(SemanticError::InvalidState),
     }
 }

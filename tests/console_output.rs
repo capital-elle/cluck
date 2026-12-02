@@ -908,3 +908,75 @@ fn fetching_a_string_outside_its_bounds_stops_the_program() {
     assert!(stderr.contains("fetch: bounds"), "{stderr}");
     assert!(!output.status.success());
 }
+
+#[test]
+fn string_construction_builds_new_strings() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             equate_s = string$c2s('e') || string$substr(\"hello\", 2, 10)
+             out: stream := stream$primary_output()
+             a: string := string$c2s('a')
+             b: string := string$append(a, 'b')
+             c: string := string$concat(b, \"cd\")
+             d: string := c || \"ef\"
+             stream$putl(out, a)
+             stream$putl(out, b)
+             stream$putl(out, c)
+             stream$putl(out, d)
+             stream$putl(out, string$rest(d, 3))
+             stream$putl(out, \"[\" || string$rest(d, 7) || \"]\")
+             stream$putl(out, \"[\" || string$rest(\"\", 1) || \"]\")
+             stream$putl(out, string$substr(d, 2, 3))
+             stream$putl(out, string$substr(d, 5, 100))
+             stream$putl(out, \"[\" || string$substr(d, 7, 5) || \"]\")
+             stream$putl(out, equate_s)
+             nul: string := \"x\\000y\" || string$c2s('\\000')
+             stream$putl(out, int$unparse(string$size(nul)))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "a\nab\nabcd\nabcdef\ncdef\n[]\n[]\nbcd\nef\n[]\neello\n4\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn rest_outside_bounds_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             s: string := string$rest(\"ab\", 4)
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("rest: bounds"), "{stderr}");
+    assert!(!output.status.success());
+}
+
+#[test]
+fn substr_outside_bounds_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             s: string := string$substr(\"ab\", 0, 1)
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("substr: bounds"), "{stderr}");
+    assert!(!output.status.success());
+}
+
+#[test]
+fn substr_with_negative_size_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             s: string := string$substr(\"ab\", 1, -1)
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("substr: negative_size"), "{stderr}");
+    assert!(!output.status.success());
+}

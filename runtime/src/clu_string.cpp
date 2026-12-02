@@ -56,7 +56,7 @@ int compare_strings(const cluck::RuntimeString *a, const cluck::RuntimeString *b
 
 // A string's bytes are never pointers, so it is pointer-free to the collector.
 // A size too big to allocate is out of memory too.
-cluck::RuntimeString *cluck::new_string(const uint8_t *bytes, size_t size)
+cluck::RuntimeString *cluck::alloc_string(size_t size)
 {
     if (size > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) ||
         size > std::numeric_limits<size_t>::max() - sizeof(RuntimeString)) {
@@ -67,6 +67,15 @@ cluck::RuntimeString *cluck::new_string(const uint8_t *bytes, size_t size)
         return nullptr;
     }
     string->size = static_cast<int64_t>(size);
+    return string;
+}
+
+cluck::RuntimeString *cluck::new_string(const uint8_t *bytes, size_t size)
+{
+    auto *string = alloc_string(size);
+    if (string == nullptr) {
+        return nullptr;
+    }
     if (size > 0) {
         std::memcpy(string_bytes(string), bytes, size);
     }
@@ -155,6 +164,100 @@ extern "C" uint32_t CLU_RT_string_equal(clu_slot *out, const void *a, const void
 extern "C" uint32_t CLU_RT_string_copy(clu_slot *out, const void *handle)
 {
     out[0].p = const_cast<void *>(handle);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_c2s(clu_slot *out, uint8_t c)
+{
+    auto *string = cluck::new_string(&c, 1);
+    if (string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    out[0].p = string;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_concat(clu_slot *out, const void *a, const void *b)
+{
+    const auto *lhs = as_string(a);
+    const auto *rhs = as_string(b);
+    const auto lhs_size = static_cast<size_t>(lhs->size);
+    const auto rhs_size = static_cast<size_t>(rhs->size);
+    if (lhs_size > std::numeric_limits<size_t>::max() - rhs_size) {
+        return cluck::fail_out_of_memory(out);
+    }
+    auto *string = cluck::alloc_string(lhs_size + rhs_size);
+    if (string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    uint8_t *dst = cluck::string_bytes(string);
+    if (lhs_size > 0) {
+        std::memcpy(dst, cluck::string_bytes(lhs), lhs_size);
+    }
+    if (rhs_size > 0) {
+        std::memcpy(dst + lhs_size, cluck::string_bytes(rhs), rhs_size);
+    }
+    out[0].p = string;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_append(clu_slot *out, const void *handle, uint8_t c)
+{
+    const auto *src = as_string(handle);
+    const auto src_size = static_cast<size_t>(src->size);
+    if (src_size == std::numeric_limits<size_t>::max()) {
+        return cluck::fail_out_of_memory(out);
+    }
+    auto *string = cluck::alloc_string(src_size + 1);
+    if (string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    uint8_t *dst = cluck::string_bytes(string);
+    if (src_size > 0) {
+        std::memcpy(dst, cluck::string_bytes(src), src_size);
+    }
+    dst[src_size] = c;
+    out[0].p = string;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_rest(clu_slot *out, const void *handle, int64_t index)
+{
+    const auto *src = as_string(handle);
+    if (index < 1 || index - 1 > src->size) {
+        string_failure("rest: bounds");
+    }
+    const auto offset = static_cast<size_t>(index - 1);
+    const auto len = static_cast<size_t>(src->size) - offset;
+    auto *string = cluck::new_string(cluck::string_bytes(src) + offset, len);
+    if (string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    out[0].p = string;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_substr(clu_slot *out,
+                                         const void *handle,
+                                         int64_t index,
+                                         int64_t count)
+{
+    const auto *src = as_string(handle);
+    if (index < 1 || index - 1 > src->size) {
+        string_failure("substr: bounds");
+    }
+    if (count < 0) {
+        string_failure("substr: negative_size");
+    }
+    const auto offset = static_cast<uint64_t>(index - 1);
+    const auto available = static_cast<uint64_t>(src->size) - offset;
+    const auto requested = static_cast<uint64_t>(count);
+    const auto len = static_cast<size_t>(requested < available ? requested : available);
+    auto *string = cluck::new_string(cluck::string_bytes(src) + static_cast<size_t>(offset), len);
+    if (string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    out[0].p = string;
     return CLU_RT_NORMAL;
 }
 

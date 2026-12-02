@@ -1,0 +1,37 @@
+% String construction operations in equates.
+start_up = proc() returns (int)
+    nul = "a\000b"
+
+    s_c2s = string$c2s('x')
+    s_c2s_nul = string$c2s('\000')
+    s_c2s_high = string$c2s('\377')
+
+    s_concat = string$concat(nul, "\377c")
+    s_concat_op = nul || "\377c"
+    s_concat_empty = string$concat("", nul)
+    s_append = string$append(nul, '\000')
+
+    s_rest_all = string$rest(nul, 1)
+    s_rest_mid = string$rest(nul, 2)
+    s_rest_end = string$rest(nul, 4)
+    s_rest_empty = string$rest("", 1)
+
+    s_substr_mid = string$substr("hello", 2, 3)
+    s_substr_clamp = string$substr("hello", 4, 100)
+    s_substr_zero = string$substr("hello", 3, 0)
+    s_substr_end = string$substr("hello", 6, 5)
+    s_substr_empty = string$substr("", 1, 0)
+    s_substr_nul = string$substr(nul, 1, 2)
+
+    skip_rest = false cand (string$rest("", 2) = "")
+    skip_substr = true cor (string$substr("ab", 1, -1) = "")
+
+    ss: array[string] := array[string]$[
+        s_c2s, s_c2s_nul, s_c2s_high,
+        s_concat, s_concat_op, s_concat_empty, s_append,
+        s_rest_all, s_rest_mid, s_rest_end, s_rest_empty,
+        s_substr_mid, s_substr_clamp, s_substr_zero, s_substr_end, s_substr_empty, s_substr_nul
+    ]
+    b: bool := skip_rest cor skip_substr
+    return (0)
+end start_up

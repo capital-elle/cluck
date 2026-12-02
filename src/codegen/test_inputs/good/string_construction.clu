@@ -1,0 +1,29 @@
+% String construction operations of Appendix II, section 8, and ||.
+c2s = proc(c: char) returns (string)
+    return (string$c2s(c))
+end c2s
+
+concat = proc(a, b: string) returns (string)
+    return (string$concat(a, b))
+end concat
+
+concat_op = proc(a, b: string) returns (string)
+    return (a || b)
+end concat_op
+
+append = proc(s: string, c: char) returns (string)
+    return (string$append(s, c))
+end append
+
+rest = proc(s: string, i: int) returns (string)
+    return (string$rest(s, i))
+end rest
+
+substr = proc(s: string, i, count: int) returns (string)
+    return (string$substr(s, i, count))
+end substr
+
+start_up = proc() returns (int)
+    s: string := concat_op(c2s('a'), append("b", 'c'))
+    return (string$size(substr(rest(s, 2), 1, 1)))
+end start_up

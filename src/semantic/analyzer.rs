@@ -728,6 +728,12 @@ impl<'lib> Analyzer<'lib> {
                 let left = self.process_expression(left)?;
                 let right = self.process_expression(right)?;
                 check_expression_type(&left.typ, &right.typ)?;
+                if *op == ast::BinaryOp::Concat && left.typ != TypeSpec::String {
+                    return Err(SemanticError::UnknownOperation {
+                        typ: format!("{:?}", left.typ),
+                        name: "concat".to_owned(),
+                    });
+                }
                 let typ = if op.is_boolean() {
                     TypeSpec::Bool
                 } else {

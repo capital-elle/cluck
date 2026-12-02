@@ -203,6 +203,31 @@ inline void *string_copy(const void *string)
     return normal([&](clu_slot *out) { return CLU_RT_string_copy(out, string); }).p;
 }
 
+inline void *string_c2s(uint8_t c)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_c2s(out, c); }).p;
+}
+
+inline void *string_concat(const void *a, const void *b)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_concat(out, a, b); }).p;
+}
+
+inline void *string_append(const void *string, uint8_t c)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_append(out, string, c); }).p;
+}
+
+inline void *string_rest(const void *string, int64_t index)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_rest(out, string, index); }).p;
+}
+
+inline void *string_substr(const void *string, int64_t index, int64_t count)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_substr(out, string, index, count); }).p;
+}
+
 inline void *string_s2ac(const void *string)
 {
     return normal([&](clu_slot *out) { return CLU_RT_string_s2ac(out, string); }).p;

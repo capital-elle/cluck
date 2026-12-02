@@ -131,6 +131,78 @@ TEST(StringRuntimeTest, CopyReturnsSamePointer)
     EXPECT_EQ(cluck::test::string_copy(empty), empty);
 }
 
+TEST(StringRuntimeTest, C2sBuildsSingleByteStringIncludingNulAndHighBytes)
+{
+    EXPECT_EQ(text_of(cluck::test::string_c2s('a')), "a");
+    EXPECT_EQ(text_of(cluck::test::string_c2s('\0')), std::string("\0", 1));
+    EXPECT_EQ(text_of(cluck::test::string_c2s(0xff)), std::string("\xff", 1));
+}
+
+TEST(StringRuntimeTest, ConcatJoinsBytesAndPreservesInputs)
+{
+    const auto *lhs = make(std::string("a\0b", 3));
+    const auto *rhs = make(std::string("\0c\xff", 3));
+    const void *joined = cluck::test::string_concat(lhs, rhs);
+    EXPECT_EQ(text_of(joined), std::string("a\0b\0c\xff", 6));
+    EXPECT_NE(joined, lhs);
+    EXPECT_NE(joined, rhs);
+    EXPECT_EQ(text_of(lhs), std::string("a\0b", 3));
+    EXPECT_EQ(text_of(rhs), std::string("\0c\xff", 3));
+    EXPECT_EQ(text_of(cluck::test::string_concat(lhs, lhs)), std::string("a\0ba\0b", 6));
+
+    const auto *empty = make("");
+    EXPECT_EQ(text_of(cluck::test::string_concat(empty, lhs)), std::string("a\0b", 3));
+    EXPECT_EQ(text_of(cluck::test::string_concat(lhs, empty)), std::string("a\0b", 3));
+    EXPECT_EQ(text_of(cluck::test::string_concat(empty, empty)), "");
+}
+
+TEST(StringRuntimeTest, AppendAddsByteAtEnd)
+{
+    const auto *s = make(std::string("a\0", 2));
+    const void *appended = cluck::test::string_append(s, 'b');
+    EXPECT_EQ(text_of(appended), std::string("a\0b", 3));
+    EXPECT_NE(appended, s);
+    EXPECT_EQ(text_of(s), std::string("a\0", 2));
+
+    EXPECT_EQ(text_of(cluck::test::string_append(make(""), '\0')), std::string("\0", 1));
+    EXPECT_EQ(text_of(cluck::test::string_append(make("a"), 0xff)), std::string("a\xff", 2));
+}
+
+TEST(StringRuntimeTest, ConcatAndAppendRejectSizesPastIntMaxAsOutOfMemory)
+{
+    const cluck::RuntimeString max_str{std::numeric_limits<int64_t>::max()};
+    const cluck::RuntimeString one_byte{1};
+    clu_slot out[1] = {};
+    EXPECT_EQ(CLU_RT_string_concat(out, &max_str, &one_byte), CLU_RT_FAILURE);
+    EXPECT_EQ(text_of(out[0].p), "out of memory");
+    EXPECT_EQ(CLU_RT_string_append(out, &max_str, 'x'), CLU_RT_FAILURE);
+    EXPECT_EQ(text_of(out[0].p), "out of memory");
+}
+
+TEST(StringRuntimeTest, RestReturnsSuffixFromOneBasedIndex)
+{
+    const auto *s = make(std::string("a\0bc", 4));
+    EXPECT_EQ(text_of(cluck::test::string_rest(s, 1)), std::string("a\0bc", 4));
+    EXPECT_EQ(text_of(cluck::test::string_rest(s, 2)), std::string("\0bc", 3));
+    EXPECT_EQ(text_of(cluck::test::string_rest(s, 4)), "c");
+    EXPECT_EQ(text_of(cluck::test::string_rest(s, 5)), "");
+    EXPECT_EQ(text_of(cluck::test::string_rest(make(""), 1)), "");
+}
+
+TEST(StringRuntimeTest, SubstrClampsToRemainingBytesAndAllowsEndPlusOne)
+{
+    const auto *s = make(std::string("a\0bcd", 5));
+    EXPECT_EQ(text_of(cluck::test::string_substr(s, 1, 2)), std::string("a\0", 2));
+    EXPECT_EQ(text_of(cluck::test::string_substr(s, 2, 3)), std::string("\0bc", 3));
+    EXPECT_EQ(text_of(cluck::test::string_substr(s, 4, 10)), "cd");
+    EXPECT_EQ(text_of(cluck::test::string_substr(s, 4, std::numeric_limits<int64_t>::max())), "cd");
+    EXPECT_EQ(text_of(cluck::test::string_substr(s, 3, 0)), "");
+    EXPECT_EQ(text_of(cluck::test::string_substr(s, 6, 0)), "");
+    EXPECT_EQ(text_of(cluck::test::string_substr(s, 6, 5)), "");
+    EXPECT_EQ(text_of(cluck::test::string_substr(make(""), 1, 0)), "");
+    EXPECT_EQ(text_of(cluck::test::string_substr(make(""), 1, 3)), "");
+}
+
 TEST(StringRuntimeTest, S2acCopiesEveryByteIntoAnArrayFromOne)
 {
     const std::string text("a\0b\xff", 4);
@@ -181,6 +253,11 @@ TEST(StringRuntimeTest, StringsComeFromTheCollector)
     using cluck::test::GcKind;
     const auto *string = make("abc");
     EXPECT_EQ(gc_kind(string), GcKind::PointerFree);
+    EXPECT_EQ(gc_kind(cluck::test::string_c2s('x')), GcKind::PointerFree);
+    EXPECT_EQ(gc_kind(cluck::test::string_concat(string, make("de"))), GcKind::PointerFree);
+    EXPECT_EQ(gc_kind(cluck::test::string_append(string, 'd')), GcKind::PointerFree);
+    EXPECT_EQ(gc_kind(cluck::test::string_rest(string, 2)), GcKind::PointerFree);
+    EXPECT_EQ(gc_kind(cluck::test::string_substr(string, 1, 2)), GcKind::PointerFree);
     EXPECT_EQ(gc_kind(cluck::test::string_ac2s(cluck::test::string_s2ac(string))), GcKind::PointerFree);
     const auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::string_s2ac(string));
     EXPECT_EQ(gc_kind(array), GcKind::Scanned);
@@ -203,5 +280,39 @@ TEST(StringRuntimeDeathTest, FetchOutOfBoundsAborts)
 TEST(StringRuntimeDeathTest, Ac2sOfAWideArrayAborts)
 {
     EXPECT_DEATH(cluck::test::string_ac2s(cluck::test::array_create(1, 8)), "array of one-byte elements");
+}
+
+TEST(StringRuntimeDeathTest, RestOutOfBoundsAborts)
+{
+    const auto *text = make("ab");
+    EXPECT_DEATH(cluck::test::string_rest(text, 0), "CLU string runtime: rest: bounds");
+    EXPECT_DEATH(cluck::test::string_rest(text, 4), "CLU string runtime: rest: bounds");
+    EXPECT_DEATH(cluck::test::string_rest(text, std::numeric_limits<int64_t>::min()),
+                 "CLU string runtime: rest: bounds");
+    EXPECT_DEATH(cluck::test::string_rest(text, std::numeric_limits<int64_t>::max()),
+                 "CLU string runtime: rest: bounds");
+    EXPECT_DEATH(cluck::test::string_rest(make(""), 2), "CLU string runtime: rest: bounds");
+}
+
+TEST(StringRuntimeDeathTest, SubstrInvalidArgsAbort)
+{
+    const auto *text = make("ab");
+    EXPECT_DEATH(cluck::test::string_substr(text, 0, 1), "CLU string runtime: substr: bounds");
+    EXPECT_DEATH(cluck::test::string_substr(text, 4, 0), "CLU string runtime: substr: bounds");
+    EXPECT_DEATH(cluck::test::string_substr(text, std::numeric_limits<int64_t>::min(), 0),
+                 "CLU string runtime: substr: bounds");
+    EXPECT_DEATH(cluck::test::string_substr(text, std::numeric_limits<int64_t>::max(), 0),
+                 "CLU string runtime: substr: bounds");
+    EXPECT_DEATH(cluck::test::string_substr(make(""), 2, 0), "CLU string runtime: substr: bounds");
+
+    EXPECT_DEATH(cluck::test::string_substr(text, 1, -1),
+                 "CLU string runtime: substr: negative_size");
+    EXPECT_DEATH(cluck::test::string_substr(text, 3, -1),
+                 "CLU string runtime: substr: negative_size");
+    EXPECT_DEATH(cluck::test::string_substr(text, 1, std::numeric_limits<int64_t>::min()),
+                 "CLU string runtime: substr: negative_size");
+    // Bounds is checked before negative_size.
+    EXPECT_DEATH(cluck::test::string_substr(text, 0, -1), "CLU string runtime: substr: bounds");
+    EXPECT_DEATH(cluck::test::string_substr(text, 4, -1), "CLU string runtime: substr: bounds");
 }
 #endif

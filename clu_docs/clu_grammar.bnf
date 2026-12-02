@@ -155,6 +155,7 @@
 <additive-expression> ::= <multiplicative-expression>
                         | <additive-expression> "+" <multiplicative-expression>
                         | <additive-expression> "-" <multiplicative-expression>
+                        | <additive-expression> "||" <multiplicative-expression>
 <multiplicative-expression> ::= <power-expression>
                               | <multiplicative-expression> "//" <power-expression>
                               | <multiplicative-expression> "/" <power-expression>

@@ -19,6 +19,11 @@ extern "C"
     uint32_t CLU_RT_string_gt(clu_slot *out, const void *a, const void *b);
     uint32_t CLU_RT_string_equal(clu_slot *out, const void *a, const void *b);
     uint32_t CLU_RT_string_copy(clu_slot *out, const void *string);
+    uint32_t CLU_RT_string_c2s(clu_slot *out, uint8_t c);
+    uint32_t CLU_RT_string_concat(clu_slot *out, const void *a, const void *b);
+    uint32_t CLU_RT_string_append(clu_slot *out, const void *string, uint8_t c);
+    uint32_t CLU_RT_string_rest(clu_slot *out, const void *string, int64_t index);
+    uint32_t CLU_RT_string_substr(clu_slot *out, const void *string, int64_t index, int64_t count);
     uint32_t CLU_RT_string_s2ac(clu_slot *out, const void *string);
     uint32_t CLU_RT_string_ac2s(clu_slot *out, const void *array);
 }
