@@ -122,9 +122,9 @@ native code.
 void clu_panic(const char *message);
 ```
 
-`clu_panic` prints `cluck: native panic: <message>` on stderr and aborts. CLU code can't catch it.
-Use it only for a broken invariant, such as corrupt native state. Report everything a caller can
-cause or recover from as a signal. `message` is a NUL-terminated C string.
+`clu_panic` flushes stdout, prints `cluck: native panic: <message>` on stderr and aborts. CLU code
+can't catch it. Use it only for a broken invariant, such as corrupt native state. Report
+everything a caller can cause or recover from as a signal. `message` is a NUL-terminated C string.
 
 ## Strings
 
