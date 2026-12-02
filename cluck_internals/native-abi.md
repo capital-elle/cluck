@@ -1,8 +1,9 @@
 # The native ABI
 
 This is how a C library provides CLU procedures to a cluck program. A native procedure uses the
-same calling convention as compiled CLU and libcluck, which `exceptions.md` describes. Compiled
-code calls it directly, the way it calls a `CLU_RT_*` function, with no bridge between them.
+same calling convention as compiled CLU and libcluck. `exceptions.md` describes that convention.
+Compiled code calls a native procedure directly, the way it calls a `CLU_RT_*` function, with no
+wrapper function between them.
 
 `include/clu/abi.h` declares the C side. Native code includes it as:
 
@@ -11,24 +12,23 @@ code calls it directly, the way it calls a `CLU_RT_*` function, with no bridge b
 ```
 
 Nothing implements this ABI yet. libcluck doesn't define the `clu_*` functions, and the compiler
-has no way to declare a native procedure. This document is the contract that both will follow.
+has no way to declare a native procedure. This document is the specification that both will follow.
 
 ## Scope
 
 The ABI is for cluck on Linux and macOS, with gcc or clang. A native library is linked statically
-into the program, alongside libcluck. The ABI relies on cluck's garbage collector, which never
-moves an object, so it doesn't carry over to other CLU implementations. That's deliberate: the
-ABI matches cluck, so native code and compiled code share one convention.
+into the program, alongside libcluck. The ABI relies on cluck's non-moving garbage collector, so
+it does not work with other CLU implementations. That is deliberate. The ABI matches cluck so
+native code and compiled code share one convention.
 
 Nothing outside the cluck repository uses the ABI yet, so it changes in place rather than by
 version number.
 
-Version one doesn't cover these yet. Each waits for the language feature or a binding that needs
-it:
+The ABI omits these until a language feature or a native library needs them:
 
 - arrays and byte buffers;
-- calling a CLU procedure value from C, which waits for procedure values;
-- native iterators, which wait for iterators;
+- calling a CLU procedure value from C, which depends on procedure values;
+- native iterators, which depend on iterators;
 - parameterized native procedures;
 - loading a native library at run time;
 - calling into CLU from more than one thread.
@@ -46,18 +46,18 @@ and its C symbol. The interface's syntax isn't designed yet. A native symbol mus
 `CLU_` or `clu_`. Compiled CLU procedures use `CLU_proc_`, libcluck uses `CLU_RT_`, and the ABI
 uses `clu_`.
 
-Arguments follow the outcome buffer, in the order of the CLU parameters. Each CLU type crosses
-the boundary like this:
+Arguments follow `out`, the outcome buffer, in the order of the CLU parameters. This table shows
+the C argument type and `clu_slot` member for each CLU type:
 
 | CLU type | C argument | Slot member | Value |
 |---|---|---|---|
 | `int` | `int64_t` | `i` | The integer. |
 | `real` | `double` | `r` | Zero of either sign, or a normal finite number. |
-| `bool` | `uint8_t` | `b` | Exactly 0 or 1. |
+| `bool` | `uint8_t` | `b` | 0 or 1. |
 | `char` | `uint8_t` | `b` | The character's byte, 0 to 255. |
-| `null` | `uint8_t` | `b` | Always 0. It carries no information. |
-| `string` | `const clu_string *` | `p` | A CLU string. Never null. |
-| a foreign type | `clu_foreign *` | `p` | A foreign object, described below. Never null. |
+| `null` | `uint8_t` | `b` | 0. It carries no information. |
+| `string` | `const clu_string *` | `p` | A CLU string. It is never null. |
+| a foreign type | `clu_foreign *` | `p` | A foreign object, described below. It is never null. |
 
 `clu_slot` is the same union that compiled code uses:
 
@@ -70,8 +70,8 @@ typedef union clu_slot {
 } clu_slot;
 ```
 
-A string's slot member isn't `const`, so a native procedure that returns a string it was given
-casts the `const` away. Strings are immutable, so writing through the pointer is never allowed.
+The `p` member of `clu_slot` is not `const`, so a native procedure that returns a string argument
+casts `const` away. Strings are immutable, so native code must not write through the pointer.
 
 ## Returning and signalling
 
@@ -80,17 +80,18 @@ buffer.
 
 | Status | Meaning |
 |---|---|
-| `CLU_NORMAL` (0) | It returned normally. Result `k` is in slot `k`. |
-| `CLU_FAILURE` (1) | It signalled `failure`. Slot 0 holds the message string. |
-| `CLU_FIRST_SIGNAL` (2) and up | It signalled one of its declared exceptions. Value `k` is in slot `k`. |
+| `CLU_NORMAL` (0) | The procedure returned normally. Result `k` is in slot `k`. |
+| `CLU_FAILURE` (1) | The procedure signalled `failure`. Slot 0 holds the message string. |
+| `CLU_FIRST_SIGNAL` (2) and up | The procedure signalled one of its declared exceptions. Value `k` is in slot `k`. |
 
-The declared exceptions are numbered from `CLU_FIRST_SIGNAL` in byte order of their lowercase
-names, not in the order the signals clause lists them. For
-`signals (zero, negative(int))`, `negative` is 2 and `zero` is 3. `exceptions.md` explains why.
+Declared exception numbers start at `CLU_FIRST_SIGNAL` and follow the byte order of the lowercase
+exception names, not the order in the signals clause. For `signals (zero, negative(int))`,
+`negative` is 2 and `zero` is 3. `exceptions.md` explains why.
 
-A native procedure writes every slot its status implies, and no others. The caller sizes the
-buffer for the largest of one slot, the result count, and the largest signal's value count, so
-those writes always fit. The buffer's contents on entry are undefined.
+A native procedure writes every slot its status implies, and no others. The caller gives the
+outcome buffer enough slots for the largest of three counts: one, the number of results, and the
+most values that any declared exception carries. Those writes always fit. The outcome buffer's
+contents on entry are undefined.
 
 If a native procedure returns any other status, the caller treats it as a bug and aborts, as it
 does for every call.
@@ -103,9 +104,10 @@ does for every call.
 clu_status clu_fail(clu_slot *out, clu_string *message);
 ```
 
-If `message` is null, it stores `"out of memory"` instead. That string is built when the program
-starts, so `clu_fail` allocates nothing and works when the heap is full. A message that can't be
-allocated becomes an out-of-memory failure:
+If `message` is null, `clu_fail` stores `"out of memory"` instead. libcluck builds that string
+when the program starts, so `clu_fail` allocates nothing and works when the heap is full. If
+`clu_string_new` can't allocate the message, it returns null, and `clu_fail` turns that into an
+out-of-memory failure:
 
 ```c
 return clu_fail(out, clu_string_new(text, strlen(text)));
@@ -121,12 +123,12 @@ void clu_panic(const char *message);
 ```
 
 `clu_panic` prints `cluck: native panic: <message>` on stderr and aborts. CLU code can't catch it.
-Use it only for a broken invariant, such as corrupt native state. Report everything a caller could
+Use it only for a broken invariant, such as corrupt native state. Report everything a caller can
 cause or recover from as a signal. `message` is a NUL-terminated C string.
 
 ## Strings
 
-A `clu_string` is opaque. Its layout belongs to libcluck, which may change it.
+A `clu_string` is opaque. libcluck defines its layout and may change it.
 
 ```c
 size_t clu_string_size(const clu_string *string);
@@ -135,21 +137,21 @@ clu_string *clu_string_new(const void *bytes, size_t size);
 clu_status clu_string_cstr(clu_slot *out, const clu_string *string, const char **cstr);
 ```
 
-A string is a sequence of `clu_string_size` bytes. Any byte is allowed, including NUL, and the
-bytes needn't be valid UTF-8. A `char` is one of those bytes.
+A string is a sequence of `clu_string_size` bytes. It may contain any byte, including NUL, and its
+bytes do not need to be valid UTF-8. A `char` is one of those bytes.
 
-`clu_string_bytes` points to the string's bytes. They aren't NUL-terminated. The pointer stays
-valid while the string is reachable. Never write through it. For an empty string, the pointer
-mustn't be dereferenced.
+`clu_string_bytes` returns a pointer to the string's bytes, which are not NUL-terminated. The
+pointer stays valid while the string is reachable. Never write through it. For an empty string, do
+not dereference the pointer.
 
 `clu_string_new` copies `size` bytes into a new string. It returns null if the collector can't
 allocate the string, or if `size` is too large for a CLU string.
 
 `clu_string_cstr` is for C APIs that take a NUL-terminated string. It makes a NUL-terminated copy,
 stores it in `*cstr`, and returns `CLU_NORMAL`. A C string can't hold a NUL byte, so if the string
-contains one, `clu_string_cstr` signals `failure("string contains a NUL byte")`. It can also
-signal `failure("out of memory")`. On failure it writes slot 0, so call it before writing any
-results, and return its status:
+contains one, `clu_string_cstr` signals `failure("string contains a NUL byte")`. It may also
+signal `failure("out of memory")`. On failure it writes slot 0. Call it before writing any
+results, and return its status if it fails:
 
 ```c
 const char *path;
@@ -167,9 +169,10 @@ library must copy it.
 The collector finds live objects by scanning the stack, registers and the garbage-collected heap.
 CLU values in arguments, local variables and the outcome buffer stay alive with no extra work.
 
-It doesn't scan memory from `malloc`, or memory that a C library owns, such as SQLite's user
-data pointers or SDL's user events. A CLU value whose only reference is in that memory gets
-freed while the native code still uses it. To keep a value in such memory, root it:
+The collector does not scan memory from `malloc`, or memory that a C library owns, such as
+SQLite's user data pointers or SDL's user events. If the only reference to a CLU value is in that
+memory, the collector may free it while native code still uses it. To keep a value in such memory,
+root it:
 
 ```c
 clu_root *clu_root_new(const void *value);
@@ -177,11 +180,11 @@ void *clu_root_get(const clu_root *root);
 void clu_root_free(clu_root *root);
 ```
 
-`clu_root_new` keeps `value`, a string or foreign object, alive until `clu_root_free`, and returns
-null if it can't allocate. Store the `clu_root *` wherever the C library needs it, and use
-`clu_root_get` to recover the value. A root that is never freed keeps its value alive for the
-rest of the program. `clu_root_free(NULL)` does nothing. Using or freeing a root after it is
-freed is undefined behavior.
+`clu_root_new` keeps `value` alive until `clu_root_free` frees the root. `value` is a string or a
+foreign object. `clu_root_new` returns null if allocation fails. Store the `clu_root *` wherever
+the C library needs it, and use `clu_root_get` to recover the value. A root that is never freed
+keeps its value alive for the rest of the program. `clu_root_free(NULL)` does nothing. Using a
+root after `clu_root_free`, or freeing it twice, is undefined behavior.
 
 Rooting a value is only for memory the collector doesn't scan. Don't root values held in local
 variables.
@@ -205,18 +208,19 @@ A `clu_foreign_type` has static lifetime, and its address identifies the type. `
 NUL-terminated string for diagnostics.
 
 `clu_foreign_new` makes a foreign object holding `payload`, which must not be null. It returns
-null if it can't allocate. The caller still owns the payload then. Once it succeeds, the object
-owns the payload.
+null if it can't allocate, and the caller still owns the payload. When `clu_foreign_new` succeeds,
+the foreign object owns the payload.
 
 `clu_foreign_payload` returns the payload of an object of type `type`. If the object has another
-type, it panics, naming both types. The CLU type system should make that impossible, so a mismatch
-means the interface is wrong. Checking stops a wrong interface from becoming memory corruption.
+type, `clu_foreign_payload` panics and names both types. If the interface is accurate, the CLU
+type system prevents a mismatch, so a mismatch means the interface is wrong. Checking stops a
+wrong interface from causing memory corruption.
 
 After the object becomes unreachable, the collector calls `destroy` at most once. `destroy` may
-be null if the payload needs no cleanup. The collector doesn't promise when `destroy` runs, or
+be null if the payload needs no cleanup. The collector does not guarantee when `destroy` runs, or
 that it runs before the program exits. A type that holds a resource, such as a file or a
-connection, should also offer an explicit `close` operation. `close` releases the resource and
-leaves the payload in a closed state, and `destroy` handles both states.
+connection, should also provide an explicit `close` operation. `close` releases the resource and
+leaves the payload in a closed state. `destroy` handles both states.
 
 `destroy` must not signal or call CLU code. The only ABI function it may call is `clu_root_free`.
 
@@ -228,11 +232,11 @@ own foreign object, directly or through other values, keeps that object alive fo
 
 A cluck program runs CLU code on one thread. A native procedure may call the `clu_*` functions and
 use CLU values only on the thread that called it. A thread that a C library starts, such as an
-audio callback thread, must not touch CLU values or call any `clu_*` function.
+audio callback thread, must not use CLU values or call any `clu_*` function.
 
 ## Example
 
-This library gives CLU programs `env_get` and an append-only log file. The comments give the CLU
+This example library provides `env_get` and an append-only log file. The comments show the CLU
 types that the interface would declare.
 
 ```c
@@ -334,13 +338,13 @@ The payload comes from `malloc` because it holds no CLU values, and `destroy` fr
 When the compiler supports native procedures, it:
 
 1. calls a native procedure like a libcluck function, with an outcome buffer and a switch on the
-   status, numbering the declared signals by name;
+   status, and numbers the declared exceptions by name;
 2. declares each `uint8_t` parameter `zeroext`, as it does for libcluck, passes a `bool` as 0 or
    1, and passes a `null` as 0;
 3. reads a `bool` from a slot as nonzero or zero, so a byte other than 0 or 1 can't produce an
    invalid `i1`;
-4. checks every `real` it reads from a native call's slots, and aborts if it isn't zero or a
-   normal finite number, because libcluck's `real` operations rely on that;
+4. checks every `real` it reads from a native call's slots, and aborts if the value isn't zero or
+   a normal finite number, because libcluck's `real` operations rely on that;
 5. reads only the slots that the returned status implies.
 
 ## What libcluck does
@@ -348,24 +352,25 @@ When the compiler supports native procedures, it:
 When libcluck implements the ABI, it:
 
 1. defines every function in `clu/abi.h` with C linkage, and lets no C++ exception escape;
-2. allocates strings and C string copies with `GC_MALLOC_ATOMIC`, and foreign objects with the
-   collector too, registering `destroy` as a finalizer;
+2. allocates strings and C string copies with `GC_MALLOC_ATOMIC`, allocates foreign objects with
+   the collector, and registers `destroy` as a finalizer;
 3. allocates roots with `GC_MALLOC_UNCOLLECTABLE`, so the collector scans them but never frees
    them, and frees them with `GC_FREE`;
-4. uses the out-of-memory message built by `CLU_RT_init` for `clu_fail(out, NULL)` and every
+4. uses the out-of-memory message that `CLU_RT_init` builds for `clu_fail(out, NULL)` and every
    allocation failure, so failing allocates nothing;
-5. takes `clu_slot` and the status numbers from `clu/abi.h`, so the two sides can't disagree.
+5. takes `clu_slot` and the status numbers from `clu/abi.h`, so libcluck and native code use the
+   same definitions.
 
 ## Rejected alternatives
 
 **Opaque handles, a call frame and a host function table.** An earlier draft passed every value as
-a 64-bit handle in a `clu_call_v1` frame, reached the runtime through a table of function
-pointers, and kept values alive with `retain` and `release`. That design suits a runtime with a
-moving collector or a handle table. cluck has neither. Compiled code would have needed a bridge
-for every native call, to wrap and unwrap each value, map signal names to status numbers, and
-check each result. Every binding would have needed `retain` and `release` bookkeeping. Its UTF-8
+a 64-bit handle in a `clu_call_v1` frame, called the runtime through a table of function pointers,
+and kept values alive with `retain` and `release`. That design suits a runtime with a moving
+collector or a handle table. cluck has neither. Compiled code would have needed a wrapper for every
+native call to wrap and unwrap each value, map signal names to status numbers, and check each
+result. Every native library would have needed to track `retain` and `release` calls. Its UTF-8
 strings and Unicode characters also didn't match cluck's byte strings and one-byte `char`.
 
 **Exposing the string layout.** Compiled code and libcluck share the layout of a string, but native
-code goes through `clu_string_size` and `clu_string_bytes`. The functions cost a call each, and
-they let libcluck change the layout without breaking any native library.
+code calls `clu_string_size` and `clu_string_bytes`. Each access costs a function call, and this
+lets libcluck change the layout without breaking any native library.

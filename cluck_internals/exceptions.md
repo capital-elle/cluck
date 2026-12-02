@@ -551,8 +551,9 @@ runtime prints a message on stderr and calls `abort()`, which CLU code can't cat
 ## Native procedures
 
 A native procedure is a C function that uses this same convention. `native-abi.md` specifies it.
-Compiled code calls a native procedure the way it calls a libcluck function, with no bridge
-between them, so the rest of this document applies to native calls unchanged. Two things differ:
+Compiled code calls a native procedure the way it calls a libcluck function, with no wrapper
+function between them, so the rest of this document applies to native calls unchanged. Two
+things differ:
 
 - Native code reaches CLU values through the functions in `include/clu/abi.h`, not through
   libcluck's internal layouts.
