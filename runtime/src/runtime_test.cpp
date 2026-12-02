@@ -115,6 +115,11 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     void *chars = cluck::test::string_s2ac(text);
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_ac2s(out, chars); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_stream_primary_output(out); });
+    const auto *native = reinterpret_cast<const clu_string *>(text);
+    expect_out_of_memory([=](clu_slot *out) {
+        const char *cstr = nullptr;
+        return clu_string_cstr(out, native, &cstr);
+    });
 }
 
 TEST(OutOfMemoryDeathTest, FillSignalsFailureWhenItsElementsDontFit)

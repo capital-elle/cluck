@@ -13,6 +13,7 @@ enum class GcKind
     NotCollected,
     Scanned,
     PointerFree,
+    Uncollectable,
     Other,
 };
 
@@ -26,6 +27,10 @@ inline GcKind gc_kind(const void *object)
         return GcKind::Scanned;
     case GC_I_PTRFREE:
         return GcKind::PointerFree;
+    // bdwgc's public headers don't name this kind. It is UNCOLLECTABLE in
+    // its private gc_priv.h, which GC_MALLOC_UNCOLLECTABLE allocates from.
+    case 2:
+        return GcKind::Uncollectable;
     default:
         return GcKind::Other;
     }

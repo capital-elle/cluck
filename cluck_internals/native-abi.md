@@ -11,8 +11,8 @@ wrapper function between them.
 #include <clu/abi.h>
 ```
 
-Nothing implements this ABI yet. libcluck doesn't define the `clu_*` functions, and the compiler
-has no way to declare a native procedure. This document is the specification that both will follow.
+libcluck defines the `clu_*` functions in `runtime/src/native_abi.cpp`. The compiler has no way to
+declare a native procedure yet. This document is the specification for both.
 
 ## Scope
 
@@ -369,7 +369,7 @@ When the compiler supports native procedures, it:
 
 ## What libcluck does
 
-When libcluck implements the ABI, it:
+libcluck:
 
 1. defines every function in `clu/abi.h` with C linkage, and lets no C++ exception escape;
 2. allocates strings and C string copies with `GC_MALLOC_ATOMIC`, and `clu_alloc` memory and
