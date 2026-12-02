@@ -40,6 +40,8 @@ const uint8_t *clu_string_bytes(const clu_string *string);
 clu_string *clu_string_new(const void *bytes, size_t size);
 clu_status clu_string_cstr(clu_slot *out, const clu_string *string, const char **cstr);
 
+void *clu_alloc(size_t size);
+
 clu_root *clu_root_new(const void *value);
 void *clu_root_get(const clu_root *root);
 void clu_root_free(clu_root *root);

@@ -37,7 +37,6 @@ static void log_file_destroy(void *payload)
     log_file *log = payload;
     if (log->file != NULL)
         fclose(log->file);
-    free(log);
 }
 
 static const clu_foreign_type log_file_type = {"log_file", log_file_destroy};
@@ -62,18 +61,13 @@ clu_status log_open(clu_slot *out, const clu_string *path)
         return LOG_CANT_OPEN;
     }
 
-    log_file *log = malloc(sizeof *log);
-    if (log == NULL) {
+    log_file *log = clu_alloc(sizeof *log);
+    clu_foreign *object = log == NULL ? NULL : clu_foreign_new(&log_file_type, log);
+    if (object == NULL) {
         fclose(file);
         return clu_fail(out, NULL);
     }
     log->file = file;
-
-    clu_foreign *object = clu_foreign_new(&log_file_type, log);
-    if (object == NULL) {
-        log_file_destroy(log);
-        return clu_fail(out, NULL);
-    }
     out[0].p = object;
     return CLU_NORMAL;
 }
