@@ -1,14 +1,14 @@
 //! Code generation for expressions: literals, variables, calls and operators.
 
 use super::bool_ops::emit_bool_op;
-use super::builtin::{codegen_builtin_call, codegen_builtin_chain};
+use super::builtin::{codegen_builtin_call, codegen_builtin_chain, emit_builtin};
 use super::error::CodeGenError;
 use super::int_ops::emit_int_op;
 use super::null_ops::emit_null_op;
 use super::real_ops::emit_real_op;
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
-use crate::semantic::builtins::{BoolOp, IntOp, NullOp, RealOp};
+use crate::semantic::builtins::{self, BoolOp, IntOp, NullOp, RealOp};
 use crate::semantic::sem_tree;
 
 use inkwell::basic_block::BasicBlock;
@@ -145,6 +145,7 @@ fn codegen_binary_op<'ctx>(
         sem_tree::TypeSpec::Bool => codegen_bool_binary_op(context, lhs, rhs, op),
         sem_tree::TypeSpec::Char => codegen_char_binary_op(context, lhs, rhs, op),
         sem_tree::TypeSpec::Null => codegen_null_binary_op(context, lhs, rhs, op),
+        sem_tree::TypeSpec::String => codegen_string_binary_op(context, lhs, rhs, op),
         _ => Err(CodeGenError::UnsupportedType),
     }
 }
@@ -373,6 +374,29 @@ fn codegen_null_binary_op<'ctx>(
     };
     let args = [lhs.codegen(context)?, rhs.codegen(context)?];
     let result = emit_null_op(NullOp::Equal, &args, context)?.into_int_value();
+    negate_if(negated, result, context)
+}
+
+/// A string comparison calls libcluck. `a ~= b` is `~string$equal(a, b)`.
+fn codegen_string_binary_op<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    lhs: &sem_tree::TypedExpression,
+    rhs: &sem_tree::TypedExpression,
+    op: &ast::BinaryOp,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let comparison = comparison(op).ok_or(CodeGenError::UnsupportedType)?;
+    let (name, negated) = match comparison.relation {
+        Relation::Equal => ("equal", comparison.negated),
+        Relation::NotEqual => ("equal", !comparison.negated),
+        Relation::Less => ("lt", comparison.negated),
+        Relation::Greater => ("gt", comparison.negated),
+        Relation::LessOrEqual => ("le", comparison.negated),
+        Relation::GreaterOrEqual => ("ge", comparison.negated),
+    };
+    let string_op = builtins::lookup(&sem_tree::TypeSpec::String, name)
+        .ok_or_else(|| CodeGenError::BuildFailed(format!("string${name} is not in the table")))?;
+    let args = [lhs.codegen(context)?, rhs.codegen(context)?];
+    let result = emit_builtin(&string_op, &args, context)?.into_int_value();
     negate_if(negated, result, context)
 }
 

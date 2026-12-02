@@ -1,5 +1,6 @@
 //! Code generation for calls to built-in operations: inline LLVM code, or a call into libcluck.
 
+use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 
@@ -138,7 +139,18 @@ fn runtime_function<'ctx>(
     if runtime.elem_size {
         params.push(word_type.into());
     }
-    context.runtime_function(runtime.symbol, routine_type(&params, context))
+    let function = context.runtime_function(runtime.symbol, routine_type(&params, context))?;
+    // A C caller widens a `uint8_t` argument to 32 bits, and a callee built by clang relies on it,
+    // so LLVM must be told to do the same. Parameter 0 is the outcome buffer.
+    let zero_extend = context
+        .context
+        .create_enum_attribute(Attribute::get_named_enum_kind_id("zeroext"), 0);
+    for (index, param) in (1..).zip(&params) {
+        if param.is_int_type() && param.into_int_type().get_bit_width() < 32 {
+            function.add_attribute(AttributeLoc::Param(index), zero_extend);
+        }
+    }
+    Ok(function)
 }
 
 fn element_type(op: &ResolvedOp) -> Result<&TypeSpec, CodeGenError> {

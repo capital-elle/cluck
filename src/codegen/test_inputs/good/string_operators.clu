@@ -1,0 +1,47 @@
+% Infix comparison operators on strings (sections 7.6 and 10.7), which call libcluck.
+op_string_eq = proc(a, b: string) returns (bool)
+    return (a = b)
+end op_string_eq
+
+op_string_ne = proc(a, b: string) returns (bool)
+    return (a ~= b)
+end op_string_ne
+
+op_string_lt = proc(a, b: string) returns (bool)
+    return (a < b)
+end op_string_lt
+
+op_string_le = proc(a, b: string) returns (bool)
+    return (a <= b)
+end op_string_le
+
+op_string_ge = proc(a, b: string) returns (bool)
+    return (a >= b)
+end op_string_ge
+
+op_string_gt = proc(a, b: string) returns (bool)
+    return (a > b)
+end op_string_gt
+
+op_string_not_lt = proc(a, b: string) returns (bool)
+    return (a ~< b)
+end op_string_not_lt
+
+op_string_not_le = proc(a, b: string) returns (bool)
+    return (a ~<= b)
+end op_string_not_le
+
+op_string_not_ge = proc(a, b: string) returns (bool)
+    return (a ~>= b)
+end op_string_not_ge
+
+op_string_not_gt = proc(a, b: string) returns (bool)
+    return (a ~> b)
+end op_string_not_gt
+
+start_up = proc() returns (int)
+    if "a" < "b" then
+        return (0)
+    end
+    return (1)
+end start_up

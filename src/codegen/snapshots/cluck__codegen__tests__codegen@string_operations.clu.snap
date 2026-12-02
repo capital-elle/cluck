@@ -1,0 +1,513 @@
+---
+source: src/codegen/mod.rs
+assertion_line: 555
+expression: s
+input_file: src/codegen/test_inputs/good/string_operations.clu
+---
+src: |
+  % The read-only string operations of Appendix II, section 8, which call libcluck.
+  size = proc(s: string) returns (int)
+      return (string$size(s))
+  end size
+
+  empty = proc(s: string) returns (bool)
+      return (string$empty(s))
+  end empty
+
+  fetch = proc(s: string, i: int) returns (char)
+      return (string$fetch(s, i))
+  end fetch
+
+  index = proc(s: string, i: int) returns (char)
+      return (s[i])
+  end index
+
+  indexc = proc(c: char, s: string) returns (int)
+      return (string$indexc(c, s))
+  end indexc
+
+  indexs = proc(pattern, s: string) returns (int)
+      return (string$indexs(pattern, s))
+  end indexs
+
+  lt = proc(a, b: string) returns (bool)
+      return (string$lt(a, b))
+  end lt
+
+  le = proc(a, b: string) returns (bool)
+      return (string$le(a, b))
+  end le
+
+  ge = proc(a, b: string) returns (bool)
+      return (string$ge(a, b))
+  end ge
+
+  gt = proc(a, b: string) returns (bool)
+      return (string$gt(a, b))
+  end gt
+
+  equal = proc(a, b: string) returns (bool)
+      return (string$equal(a, b))
+  end equal
+
+  similar = proc(a, b: string) returns (bool)
+      return (string$similar(a, b))
+  end similar
+
+  copy = proc(s: string) returns (string)
+      return (string$copy(s))
+  end copy
+
+  start_up = proc() returns (int)
+      return (size("a\000b"))
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"a\00b" }, align 8
+
+  define i32 @CLU_proc_size(ptr %out, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %s2 = load ptr, ptr %s1, align 8
+    %status = call i32 @CLU_RT_string_size(ptr %buffer, ptr %s2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_empty(ptr %out, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %s2 = load ptr, ptr %s1, align 8
+    %status = call i32 @CLU_RT_string_empty(ptr %buffer, ptr %s2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte3 = zext i1 %flag to i8
+    store i8 %byte3, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_fetch(ptr %out, ptr %s, i64 %i) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %i2 = alloca i64, align 8
+    store i64 %i, ptr %i2, align 8
+    %s3 = load ptr, ptr %s1, align 8
+    %i4 = load i64, ptr %i2, align 8
+    %status = call i32 @CLU_RT_string_fetch(ptr %buffer, ptr %s3, i64 %i4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i8, ptr %buffer, align 1
+    store i8 %result, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_index(ptr %out, ptr %s, i64 %i) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %i2 = alloca i64, align 8
+    store i64 %i, ptr %i2, align 8
+    %s3 = load ptr, ptr %s1, align 8
+    %i4 = load i64, ptr %i2, align 8
+    %status = call i32 @CLU_RT_string_fetch(ptr %buffer, ptr %s3, i64 %i4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i8, ptr %buffer, align 1
+    store i8 %result, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_indexc(ptr %out, i8 %c, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %c1 = alloca i8, align 1
+    store i8 %c, ptr %c1, align 1
+    %s2 = alloca ptr, align 8
+    store ptr %s, ptr %s2, align 8
+    %c3 = load i8, ptr %c1, align 1
+    %s4 = load ptr, ptr %s2, align 8
+    %status = call i32 @CLU_RT_string_indexc(ptr %buffer, i8 %c3, ptr %s4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_indexs(ptr %out, ptr %pattern, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %pattern1 = alloca ptr, align 8
+    store ptr %pattern, ptr %pattern1, align 8
+    %s2 = alloca ptr, align 8
+    store ptr %s, ptr %s2, align 8
+    %pattern3 = load ptr, ptr %pattern1, align 8
+    %s4 = load ptr, ptr %s2, align 8
+    %status = call i32 @CLU_RT_string_indexs(ptr %buffer, ptr %pattern3, ptr %s4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_lt(ptr %out, ptr %a, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %b2 = alloca ptr, align 8
+    store ptr %b, ptr %b2, align 8
+    %a3 = load ptr, ptr %a1, align 8
+    %b4 = load ptr, ptr %b2, align 8
+    %status = call i32 @CLU_RT_string_lt(ptr %buffer, ptr %a3, ptr %b4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte5 = zext i1 %flag to i8
+    store i8 %byte5, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_le(ptr %out, ptr %a, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %b2 = alloca ptr, align 8
+    store ptr %b, ptr %b2, align 8
+    %a3 = load ptr, ptr %a1, align 8
+    %b4 = load ptr, ptr %b2, align 8
+    %status = call i32 @CLU_RT_string_le(ptr %buffer, ptr %a3, ptr %b4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte5 = zext i1 %flag to i8
+    store i8 %byte5, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_ge(ptr %out, ptr %a, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %b2 = alloca ptr, align 8
+    store ptr %b, ptr %b2, align 8
+    %a3 = load ptr, ptr %a1, align 8
+    %b4 = load ptr, ptr %b2, align 8
+    %status = call i32 @CLU_RT_string_ge(ptr %buffer, ptr %a3, ptr %b4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte5 = zext i1 %flag to i8
+    store i8 %byte5, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_gt(ptr %out, ptr %a, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %b2 = alloca ptr, align 8
+    store ptr %b, ptr %b2, align 8
+    %a3 = load ptr, ptr %a1, align 8
+    %b4 = load ptr, ptr %b2, align 8
+    %status = call i32 @CLU_RT_string_gt(ptr %buffer, ptr %a3, ptr %b4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte5 = zext i1 %flag to i8
+    store i8 %byte5, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_equal(ptr %out, ptr %a, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %b2 = alloca ptr, align 8
+    store ptr %b, ptr %b2, align 8
+    %a3 = load ptr, ptr %a1, align 8
+    %b4 = load ptr, ptr %b2, align 8
+    %status = call i32 @CLU_RT_string_equal(ptr %buffer, ptr %a3, ptr %b4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte5 = zext i1 %flag to i8
+    store i8 %byte5, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_similar(ptr %out, ptr %a, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %b2 = alloca ptr, align 8
+    store ptr %b, ptr %b2, align 8
+    %a3 = load ptr, ptr %a1, align 8
+    %b4 = load ptr, ptr %b2, align 8
+    %status = call i32 @CLU_RT_string_equal(ptr %buffer, ptr %a3, ptr %b4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte5 = zext i1 %flag to i8
+    store i8 %byte5, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_copy(ptr %out, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %s2 = load ptr, ptr %s1, align 8
+    %status = call i32 @CLU_RT_string_copy(ptr %buffer, ptr %s2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_start_up(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_proc_size(ptr %buffer, ptr @str.0)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_string_size(ptr, ptr)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  declare i32 @CLU_RT_string_empty(ptr, ptr)
+
+  declare i32 @CLU_RT_string_fetch(ptr, ptr, i64)
+
+  declare i32 @CLU_RT_string_indexc(ptr, i8 zeroext, ptr)
+
+  declare i32 @CLU_RT_string_indexs(ptr, ptr, ptr)
+
+  declare i32 @CLU_RT_string_lt(ptr, ptr, ptr)
+
+  declare i32 @CLU_RT_string_le(ptr, ptr, ptr)
+
+  declare i32 @CLU_RT_string_ge(ptr, ptr, ptr)
+
+  declare i32 @CLU_RT_string_gt(ptr, ptr, ptr)
+
+  declare i32 @CLU_RT_string_equal(ptr, ptr, ptr)
+
+  declare i32 @CLU_RT_string_copy(ptr, ptr)
