@@ -1,0 +1,166 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/string_concat.clu
+---
+src: |
+  start_up = proc(a, b, c: string) returns (bool)
+      s: string := a || b || c
+      p1: string := a * b || c
+      p2: string := a + b || c
+      return ((a || b < c) | (a < b || c))
+  end start_up
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                              "c",
+                          ],
+                          typ: String,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "s",
+                              typ: String,
+                              exp: BinaryExp {
+                                  op: Concat,
+                                  left: BinaryExp {
+                                      op: Concat,
+                                      left: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  right: Primary(
+                                      Identifier(
+                                          "c",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "p1",
+                              typ: String,
+                              exp: BinaryExp {
+                                  op: Concat,
+                                  left: BinaryExp {
+                                      op: Mul,
+                                      left: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  right: Primary(
+                                      Identifier(
+                                          "c",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "p2",
+                              typ: String,
+                              exp: BinaryExp {
+                                  op: Concat,
+                                  left: BinaryExp {
+                                      op: Add,
+                                      left: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  right: Primary(
+                                      Identifier(
+                                          "c",
+                                      ),
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  BinaryExp {
+                                      op: Or,
+                                      left: BinaryExp {
+                                          op: LessThan,
+                                          left: BinaryExp {
+                                              op: Concat,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "a",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                          },
+                                          right: Primary(
+                                              Identifier(
+                                                  "c",
+                                              ),
+                                          ),
+                                      },
+                                      right: BinaryExp {
+                                          op: LessThan,
+                                          left: Primary(
+                                              Identifier(
+                                                  "a",
+                                              ),
+                                          ),
+                                          right: BinaryExp {
+                                              op: Concat,
+                                              left: Primary(
+                                                  Identifier(
+                                                      "b",
+                                                  ),
+                                              ),
+                                              right: Primary(
+                                                  Identifier(
+                                                      "c",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

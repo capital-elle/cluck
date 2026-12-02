@@ -1,0 +1,6 @@
+start_up = proc(a, b, c: string) returns (bool)
+    s: string := a || b || c
+    p1: string := a * b || c
+    p2: string := a + b || c
+    return ((a || b < c) | (a < b || c))
+end start_up

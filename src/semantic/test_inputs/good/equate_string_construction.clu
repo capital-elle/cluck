@@ -7,6 +7,7 @@ start_up = proc() returns (int)
     s_c2s_high = string$c2s('\377')
 
     s_concat = string$concat(nul, "\377c")
+    s_concat_op = nul || "\377c"
     s_concat_empty = string$concat("", nul)
     s_append = string$append(nul, '\000')
 
@@ -27,7 +28,7 @@ start_up = proc() returns (int)
 
     ss: array[string] := array[string]$[
         s_c2s, s_c2s_nul, s_c2s_high,
-        s_concat, s_concat_empty, s_append,
+        s_concat, s_concat_op, s_concat_empty, s_append,
         s_rest_all, s_rest_mid, s_rest_end, s_rest_empty,
         s_substr_mid, s_substr_clamp, s_substr_zero, s_substr_end, s_substr_empty, s_substr_nul
     ]

@@ -1147,6 +1147,7 @@ fn operation_name(op: ast::BinaryOp) -> &'static str {
     match op {
         ast::BinaryOp::Add => "add",
         ast::BinaryOp::Sub => "sub",
+        ast::BinaryOp::Concat => "concat",
         ast::BinaryOp::Mul => "mul",
         ast::BinaryOp::Div => "div",
         ast::BinaryOp::Remainder => "mod",
@@ -1200,6 +1201,7 @@ fn binary_type(
             "Bool".to_owned(),
         )),
         TypeSpec::Real if op == ast::BinaryOp::Remainder => unknown(),
+        TypeSpec::Int | TypeSpec::Real if op == ast::BinaryOp::Concat => unknown(),
         TypeSpec::Int | TypeSpec::Real if is_comparison(op) => Ok(TypeSpec::Bool),
         TypeSpec::Int | TypeSpec::Real => Ok(left.clone()),
         TypeSpec::Bool
@@ -1207,6 +1209,7 @@ fn binary_type(
         {
             Ok(TypeSpec::Bool)
         }
+        TypeSpec::String if op == ast::BinaryOp::Concat => Ok(TypeSpec::String),
         TypeSpec::Char | TypeSpec::String if is_comparison(op) => Ok(TypeSpec::Bool),
         TypeSpec::Null if matches!(op, ast::BinaryOp::Equals | ast::BinaryOp::NotEquals) => {
             Ok(TypeSpec::Bool)
@@ -1289,6 +1292,9 @@ fn apply_binary(
             ast::BinaryOp::Or => apply_bool(BoolOp::Or, &[left, right]),
             _ => Err(SemanticError::InvalidState),
         },
+        (ConstValue::String(a), ConstValue::String(b)) if op == ast::BinaryOp::Concat => {
+            string_concat(&a.0, &b.0, "string$concat").map(ConstValue::String)
+        }
         _ => Err(SemanticError::InvalidState),
     }
 }

@@ -8,6 +8,7 @@ src: |
   start_up = proc() returns (int)
       s: string := string$c2s('a')
       s := string$concat(s, "\000b")
+      s := s || "!"
       s := string$append(s, 'c')
       s := string$rest(s, 2)
       s := string$substr(s, 1, 2)
@@ -82,6 +83,31 @@ res: |-
                                           ],
                                       },
                                   ),
+                              },
+                          },
+                          Assign {
+                              name: "s",
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: BinaryExp {
+                                      op: Concat,
+                                      left: TypedExpression {
+                                          typ: String,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "s",
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: String,
+                                          exp: Primary(
+                                              StringLiteral(
+                                                  "!",
+                                              ),
+                                          ),
+                                      },
+                                  },
                               },
                           },
                           Assign {
