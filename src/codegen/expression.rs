@@ -377,13 +377,22 @@ fn codegen_null_binary_op<'ctx>(
     negate_if(negated, result, context)
 }
 
-/// A string comparison calls libcluck. `a ~= b` is `~string$equal(a, b)`.
+/// A string binary operation calls libcluck. `a || b` is `string$concat(a, b)`, and
+/// `a ~= b` is `~string$equal(a, b)`.
 fn codegen_string_binary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     lhs: &sem_tree::TypedExpression,
     rhs: &sem_tree::TypedExpression,
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    if *op == ast::BinaryOp::Concat {
+        let string_op =
+            builtins::lookup(&sem_tree::TypeSpec::String, "concat").ok_or_else(|| {
+                CodeGenError::BuildFailed("string$concat is not in the table".to_owned())
+            })?;
+        let args = [lhs.codegen(context)?, rhs.codegen(context)?];
+        return emit_builtin(&string_op, &args, context);
+    }
     let comparison = comparison(op).ok_or(CodeGenError::UnsupportedType)?;
     let (name, negated) = match comparison.relation {
         Relation::Equal => ("equal", comparison.negated),
