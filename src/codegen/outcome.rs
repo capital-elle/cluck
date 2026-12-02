@@ -110,6 +110,10 @@ impl BufferSizer<'_, '_> {
             Expression::Primary(primary) => self.primary(primary),
             Expression::UnaryExp { exp, .. } => self.expression(exp),
             Expression::BinaryExp { left, right, .. } => {
+                // A string comparison calls libcluck, and every other operator is inline.
+                if left.typ == TypeSpec::String {
+                    self.call(1)?;
+                }
                 self.expression(left)?;
                 self.expression(right)
             }

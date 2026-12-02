@@ -832,3 +832,79 @@ fn the_exponent_of_zero_stops_the_program() {
     assert!(stderr.contains("exponent: undefined"), "{stderr}");
     assert!(!output.status.success());
 }
+
+#[test]
+fn string_queries_count_bytes_and_find_the_first_match() {
+    let (stdout, code) = build_and_run(
+        "show = proc(out: stream, n: int)
+             stream$puts(out, int$unparse(n))
+             stream$puts(out, \" \")
+         end show
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             nul: string := \"a\\000b\"
+             show(out, string$size(nul))
+             show(out, char$c2i(string$fetch(nul, 2)))
+             show(out, char$c2i(nul[3]))
+             show(out, string$size(\"\\303\\251\"))
+             show(out, string$indexc('c', \"abcdec\"))
+             show(out, string$indexc('z', \"abcde\"))
+             show(out, string$indexs(\"de\", \"abcde\"))
+             show(out, string$indexs(\"abcde\", \"cd\"))
+             show(out, string$indexs(\"\", \"\"))
+             if string$empty(\"\") cand ~string$empty(nul) then
+                 stream$putl(out, \"empty\")
+             end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "3 0 98 2 3 0 4 0 1 empty\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn string_comparisons_order_bytes_as_unsigned_values() {
+    let (stdout, code) = build_and_run(
+        "show = proc(out: stream, b: bool)
+             if b then stream$puts(out, \"T\") else stream$puts(out, \"F\") end
+         end show
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             high: string := \"\\377\"
+             nul: string := \"a\\000b\"
+             show(out, \"a\" < high)
+             show(out, high < \"a\")
+             show(out, \"ab\" < \"abc\")
+             show(out, \"abc\" < \"ab\")
+             show(out, nul < \"a\\000c\")
+             show(out, \"abc\" <= \"abc\")
+             show(out, \"b\" >= \"abc\")
+             show(out, \"\\303\\251\" > \"z\")
+             show(out, nul = \"a\\000b\")
+             show(out, nul = \"a\\000c\")
+             show(out, \"a\" ~= \"a\\000\")
+             show(out, \"b\" ~< \"a\")
+             show(out, string$similar(int$unparse(12), string$copy(\"12\")))
+             stream$putl(out, \"\")
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "TFTFTTTTTFTTT\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn fetching_a_string_outside_its_bounds_stops_the_program() {
+    let output = common::build_and_run(
+        "start_up = proc () returns (int)
+             s: string := \"abc\"
+             c: char := s[4]
+             return (0)
+         end start_up\n",
+    );
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("fetch: bounds"), "{stderr}");
+    assert!(!output.status.success());
+}

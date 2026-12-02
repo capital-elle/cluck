@@ -1,0 +1,46 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 48
+expression: s
+input_file: src/semantic/test_inputs/good/equate_index_string.clu
+---
+src: |
+  start_up = proc()
+      n = text[1]
+      text = "abc"
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

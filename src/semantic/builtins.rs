@@ -129,6 +129,23 @@
 //! uint32_t CLU_RT_string_s2ac(clu_slot *out, const void *string);
 //! uint32_t CLU_RT_string_ac2s(clu_slot *out, const void *array);
 //!
+//! /* The read-only string operations, which count bytes. string$fetch gives the byte at a
+//!    1-based index. string$indexc and string$indexs give the least 1-based index at which c or
+//!    pattern occurs in string, or 0, and an empty pattern is at index 1. string$lt, le, ge and
+//!    gt compare bytes as unsigned values, so a proper prefix comes first. string$equal also
+//!    serves string$similar, and string$copy gives back its argument. */
+//! uint32_t CLU_RT_string_size(clu_slot *out, const void *string);
+//! uint32_t CLU_RT_string_empty(clu_slot *out, const void *string);
+//! uint32_t CLU_RT_string_fetch(clu_slot *out, const void *string, int64_t index);
+//! uint32_t CLU_RT_string_indexc(clu_slot *out, uint8_t c, const void *string);
+//! uint32_t CLU_RT_string_indexs(clu_slot *out, const void *pattern, const void *string);
+//! uint32_t CLU_RT_string_lt(clu_slot *out, const void *a, const void *b);
+//! uint32_t CLU_RT_string_le(clu_slot *out, const void *a, const void *b);
+//! uint32_t CLU_RT_string_ge(clu_slot *out, const void *a, const void *b);
+//! uint32_t CLU_RT_string_gt(clu_slot *out, const void *a, const void *b);
+//! uint32_t CLU_RT_string_equal(clu_slot *out, const void *a, const void *b);
+//! uint32_t CLU_RT_string_copy(clu_slot *out, const void *string);
+//!
 //! /* stream$primary_output gives the same stream every time. stream$puts writes the string's
 //!    bytes, and stream$putl writes them followed by a newline. */
 //! uint32_t CLU_RT_stream_primary_output(clu_slot *out);
@@ -579,6 +596,47 @@ static CONVERSION_OPS: &[Operation] = &[
     ),
 ];
 
+const fn string_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    runtime_op(BuiltinType::String, name, args, returns, signals, symbol)
+}
+
+const STRING: &[OpType] = &[OpType::String];
+const STRINGS: &[OpType] = &[OpType::String, OpType::String];
+
+static STRING_OPS: &[Operation] = &[
+    string_op("size", STRING, INT, &[], "CLU_RT_string_size"),
+    string_op("empty", STRING, BOOL, &[], "CLU_RT_string_empty"),
+    string_op(
+        "fetch",
+        &[OpType::String, OpType::Int],
+        CHAR,
+        BOUNDS,
+        "CLU_RT_string_fetch",
+    ),
+    string_op("indexs", STRINGS, INT, &[], "CLU_RT_string_indexs"),
+    string_op(
+        "indexc",
+        &[OpType::Char, OpType::String],
+        INT,
+        &[],
+        "CLU_RT_string_indexc",
+    ),
+    string_op("lt", STRINGS, BOOL, &[], "CLU_RT_string_lt"),
+    string_op("le", STRINGS, BOOL, &[], "CLU_RT_string_le"),
+    string_op("ge", STRINGS, BOOL, &[], "CLU_RT_string_ge"),
+    string_op("gt", STRINGS, BOOL, &[], "CLU_RT_string_gt"),
+    string_op("equal", STRINGS, BOOL, &[], "CLU_RT_string_equal"),
+    // Strings are immutable, so two strings are the same object exactly when they're equal.
+    string_op("similar", STRINGS, BOOL, &[], "CLU_RT_string_equal"),
+    string_op("copy", STRING, STRING, &[], "CLU_RT_string_copy"),
+];
+
 static STREAM_OPS: &[Operation] = &[
     runtime_op(
         BuiltinType::Stream,
@@ -790,6 +848,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(REAL_OPS)
         .chain(CHAR_OPS)
         .chain(CONVERSION_OPS)
+        .chain(STRING_OPS)
         .chain(STREAM_OPS)
 }
 

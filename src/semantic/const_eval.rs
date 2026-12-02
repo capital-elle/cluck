@@ -573,8 +573,24 @@ fn apply_char(op: CharOp, args: &[ConstValue]) -> Result<ConstValue, SemanticErr
 
 /// Apply an operation that libcluck implements, computing what the runtime function would.
 fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
-    use ConstValue::{Int, Real, String};
+    use ConstValue::{Bool, Char, Int, Real, String};
     match (op.op().owner, op.op().name, values) {
+        (BuiltinType::String, "size", [String(s)]) => byte_count(s.0.len()).map(Int),
+        (BuiltinType::String, "empty", [String(s)]) => Ok(Bool(s.0.is_empty())),
+        (BuiltinType::String, "fetch", [String(s), Int(i)]) => string_fetch(&s.0, *i).map(Char),
+        (BuiltinType::String, "indexc", [Char(c), String(s)]) => {
+            string_index(&[c.0], &s.0).map(Int)
+        }
+        (BuiltinType::String, "indexs", [String(pattern), String(s)]) => {
+            string_index(&pattern.0, &s.0).map(Int)
+        }
+        // Slices of bytes compare as unsigned values, element by element, as libcluck does.
+        (BuiltinType::String, "lt", [String(a), String(b)]) => Ok(Bool(a.0 < b.0)),
+        (BuiltinType::String, "le", [String(a), String(b)]) => Ok(Bool(a.0 <= b.0)),
+        (BuiltinType::String, "ge", [String(a), String(b)]) => Ok(Bool(a.0 >= b.0)),
+        (BuiltinType::String, "gt", [String(a), String(b)]) => Ok(Bool(a.0 > b.0)),
+        (BuiltinType::String, "equal" | "similar", [String(a), String(b)]) => Ok(Bool(a.0 == b.0)),
+        (BuiltinType::String, "copy", [String(s)]) => Ok(String(s.clone())),
         (BuiltinType::Int, "parse", [String(s)]) => int_parse(&s.0).map(Int),
         (BuiltinType::Int, "unparse", [Int(i)]) => {
             Ok(String(CluString::from(i.to_string().into_bytes())))
@@ -780,6 +796,33 @@ fn shortest_digits(magnitude: f64) -> String {
         nearest
     } else {
         shortest
+    }
+}
+
+fn byte_count(count: usize) -> Result<i64, SemanticError> {
+    i64::try_from(count).map_err(|_| SemanticError::InvalidState)
+}
+
+fn string_fetch(bytes: &[u8], index: i64) -> Result<CluChar, SemanticError> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| index.checked_sub(1))
+        .and_then(|position| bytes.get(position))
+        .map(|&byte| CluChar(byte))
+        .ok_or_else(|| signal("string$fetch", "bounds"))
+}
+
+/// The least 1-based index at which `pattern` occurs in `bytes`, or 0.
+fn string_index(pattern: &[u8], bytes: &[u8]) -> Result<i64, SemanticError> {
+    if pattern.is_empty() {
+        return Ok(1);
+    }
+    match bytes
+        .windows(pattern.len())
+        .position(|window| window == pattern)
+    {
+        Some(position) => byte_count(position + 1),
+        None => Ok(0),
     }
 }
 

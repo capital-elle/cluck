@@ -1,0 +1,51 @@
+% String operations in equates count bytes, and compare them as unsigned values.
+start_up = proc() returns (int)
+    nul = "a\000b"
+    accented = "\303\251"
+
+    n_size = string$size(nul)
+    n_accented = string$size(accented)
+    n_empty = string$size("")
+    b_empty = string$empty("")
+    b_not_empty = string$empty(nul)
+
+    c_first = string$fetch(nul, 1)
+    c_nul = nul[2]
+    c_last = string$fetch(nul, 3)
+
+    n_indexc = string$indexc('d', "abcdec")
+    n_indexc_repeat = string$indexc('c', "abcdec")
+    n_indexc_nul = string$indexc('\000', nul)
+    n_indexc_missing = string$indexc('z', "abcde")
+    n_indexs = string$indexs("cd", "abcde")
+    n_indexs_end = string$indexs("de", "abcde")
+    n_indexs_missing = string$indexs("abcde", "cd")
+    n_indexs_empty = string$indexs("", "")
+
+    b_lt_high = string$lt("a", "\377")
+    b_lt_prefix = string$lt("ab", "abc")
+    b_lt_nul = string$lt("a\000b", "a\000c")
+    b_le = string$le("abc", "abc")
+    b_ge = string$ge("b", "abc")
+    b_gt = string$gt("\303\251", "z")
+    b_equal = string$equal(nul, "a\000b")
+    b_equal_prefix = string$equal("a", "a\000")
+    b_similar = string$similar("ab", "ab")
+    s_copy = string$copy(nul)
+
+    skip_cand = false cand (string$fetch("", 1) = 'a')
+
+    ns: array[int] := array[int]$[
+        n_size, n_accented, n_empty,
+        n_indexc, n_indexc_repeat, n_indexc_nul, n_indexc_missing,
+        n_indexs, n_indexs_end, n_indexs_missing, n_indexs_empty
+    ]
+    bs: array[bool] := array[bool]$[
+        b_empty, b_not_empty,
+        b_lt_high, b_lt_prefix, b_lt_nul, b_le, b_ge, b_gt,
+        b_equal, b_equal_prefix, b_similar, skip_cand
+    ]
+    cs: array[char] := array[char]$[c_first, c_nul, c_last]
+    s: string := s_copy
+    return (0)
+end start_up

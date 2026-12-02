@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <string_view>
 
 namespace
 {
@@ -16,6 +17,40 @@ namespace
 {
     std::fprintf(stderr, "CLU string runtime: %s\n", message);
     std::abort();
+}
+
+const cluck::RuntimeString *as_string(const void *handle)
+{
+    return static_cast<const cluck::RuntimeString *>(handle);
+}
+
+std::string_view as_view(const cluck::RuntimeString *string)
+{
+    return std::string_view(reinterpret_cast<const char *>(cluck::string_bytes(string)),
+                            static_cast<size_t>(string->size));
+}
+
+int compare_strings(const cluck::RuntimeString *a, const cluck::RuntimeString *b)
+{
+    if (a == b) {
+        return 0;
+    }
+    const auto a_size = static_cast<size_t>(a->size);
+    const auto b_size = static_cast<size_t>(b->size);
+    const size_t min_size = a_size < b_size ? a_size : b_size;
+    if (min_size > 0) {
+        const int cmp = std::memcmp(cluck::string_bytes(a), cluck::string_bytes(b), min_size);
+        if (cmp != 0) {
+            return cmp;
+        }
+    }
+    if (a_size < b_size) {
+        return -1;
+    }
+    if (a_size > b_size) {
+        return 1;
+    }
+    return 0;
 }
 } // namespace
 
@@ -36,6 +71,91 @@ cluck::RuntimeString *cluck::new_string(const uint8_t *bytes, size_t size)
         std::memcpy(string_bytes(string), bytes, size);
     }
     return string;
+}
+
+extern "C" uint32_t CLU_RT_string_size(clu_slot *out, const void *handle)
+{
+    out[0].i = as_string(handle)->size;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_empty(clu_slot *out, const void *handle)
+{
+    out[0].b = static_cast<uint8_t>(as_string(handle)->size == 0);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_fetch(clu_slot *out, const void *handle, int64_t index)
+{
+    const auto *string = as_string(handle);
+    if (index < 1 || index > string->size) {
+        string_failure("fetch: bounds");
+    }
+    out[0].b = cluck::string_bytes(string)[static_cast<size_t>(index - 1)];
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_indexc(clu_slot *out, uint8_t c, const void *handle)
+{
+    const auto *string = as_string(handle);
+    const auto size = static_cast<size_t>(string->size);
+    if (size > 0) {
+        const uint8_t *bytes = cluck::string_bytes(string);
+        const void *found = std::memchr(bytes, c, size);
+        if (found != nullptr) {
+            out[0].i = static_cast<int64_t>(static_cast<const uint8_t *>(found) - bytes) + 1;
+            return CLU_RT_NORMAL;
+        }
+    }
+    out[0].i = 0;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_indexs(clu_slot *out, const void *pattern, const void *handle)
+{
+    const auto needle = as_view(as_string(pattern));
+    const auto haystack = as_view(as_string(handle));
+    const size_t pos = haystack.find(needle);
+    out[0].i = pos == std::string_view::npos ? 0 : static_cast<int64_t>(pos) + 1;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_lt(clu_slot *out, const void *a, const void *b)
+{
+    out[0].b = static_cast<uint8_t>(compare_strings(as_string(a), as_string(b)) < 0);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_le(clu_slot *out, const void *a, const void *b)
+{
+    out[0].b = static_cast<uint8_t>(compare_strings(as_string(a), as_string(b)) <= 0);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_ge(clu_slot *out, const void *a, const void *b)
+{
+    out[0].b = static_cast<uint8_t>(compare_strings(as_string(a), as_string(b)) >= 0);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_gt(clu_slot *out, const void *a, const void *b)
+{
+    out[0].b = static_cast<uint8_t>(compare_strings(as_string(a), as_string(b)) > 0);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_equal(clu_slot *out, const void *a, const void *b)
+{
+    const auto *lhs = as_string(a);
+    const auto *rhs = as_string(b);
+    out[0].b = static_cast<uint8_t>(lhs->size == rhs->size && compare_strings(lhs, rhs) == 0);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_string_copy(clu_slot *out, const void *handle)
+{
+    out[0].p = const_cast<void *>(handle);
+    return CLU_RT_NORMAL;
 }
 
 extern "C" uint32_t CLU_RT_string_s2ac(clu_slot *out, const void *handle)
