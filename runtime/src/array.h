@@ -8,7 +8,7 @@
 
 extern "C"
 {
-    // Private compiler/runtime entry points, not CLU Native ABI exports.
+    // Private compiler/runtime entry points, not for native code.
     uint32_t CLU_RT_array_create(clu_slot *out, int64_t low, int64_t elem_size);
     uint32_t CLU_RT_array_new(clu_slot *out, int64_t elem_size);
     uint32_t CLU_RT_array_predict(clu_slot *out, int64_t low, int64_t size, int64_t elem_size);

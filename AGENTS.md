@@ -59,7 +59,8 @@ libcluck, in `runtime/`, is the C++20 runtime that every compiled CLU program
 links against. Its symbols are `CLU_RT_*` functions with C linkage, which
 generated code calls directly. `src/semantic/builtins.rs` documents the
 contract: symbol names, value encoding and the string layout. libcluck builds
-against the ABI header in `include/clu/abi.h`.
+against the native ABI header in `include/clu/abi.h`, which
+`cluck_internals/native-abi.md` specifies.
 
 A built-in operation implemented in the runtime changes both sides. Change the
 operation table, the runtime function and both sets of tests in the same

@@ -2,7 +2,7 @@
 
 This is the design for CLU exceptions in cluck. It covers how a routine reports a signal to its
 caller, how code generation compiles handlers, what happens to an unhandled exception, and how
-libcluck and native modules fit in.
+libcluck and native procedures fit in.
 
 Section numbers refer to the CLU reference manual in `clu_docs/`.
 
@@ -46,9 +46,9 @@ signal at every call site. There is no handler search or stack unwinding at run 
 | How a routine reports normal return or a signal | It returns a status number. |
 | Where results and signal values go | Into a buffer that the caller passes in. |
 | How names become numbers | 0 is normal, 1 is `failure`, and the declared signals follow in name order. |
-| How libcluck signals | The same way as compiled CLU. |
+| How libcluck and native procedures signal | The same way as compiled CLU. |
 | An uncaught `failure` in `start_up` | Flush stdout, print `failure: <message>` on stderr, exit with status 1. |
-| Out of memory | `failure("out of memory")`, with a message string built at start-up. Inside native code it is an ABI panic instead. |
+| Out of memory | `failure("out of memory")`, with a message string built at start-up. |
 | A status the callee isn't allowed to return | A compiler or runtime bug. Print a message and abort. |
 
 ## The calling convention
@@ -110,7 +110,8 @@ Every CLU type must fit in one slot. That includes the types cluck doesn't have 
 `bool` and `null` are `i1` in registers, but a slot holds them as `i8`. The writer widens `i1`
 with `zext`, and the reader converts the byte back to `i1` with `icmp ne i8 %b, 0`. LLVM only
 defines an `i1` load from memory written by an `i1` store, and C never emits one, so the reader
-never loads an `i1` from a slot. In C, each slot is this union:
+never loads an `i1` from a slot. In C, each slot is this union, which `include/clu/abi.h` defines
+for libcluck and native code:
 
 ```c
 typedef union clu_slot {
@@ -547,98 +548,18 @@ CLU code can catch it like any other `failure`. If nothing does, `main` prints i
 A broken invariant inside libcluck, or an undeclared status returned by a callee, is a bug. The
 runtime prints a message on stderr and calls `abort()`, which CLU code can't catch.
 
-## Native modules
+## Native procedures
 
-`include/clu/abi.h` defines the native module ABI. Nothing implements it yet. This section
-specifies how ABI signals map onto the calling convention, so adding the bridge won't require
-changes to compiled code.
+A native procedure is a C function that uses this same convention. `native-abi.md` specifies it.
+Compiled code calls a native procedure the way it calls a libcluck function, with no bridge
+between them, so the rest of this document applies to native calls unchanged. Two things differ:
 
-Compiled code calls a native procedure the same way it calls a CLU routine, with a status and an
-outcome buffer. A bridge runs between the caller and the native function. It wraps the arguments
-as `clu_value` handles, fills in the `clu_call_v1` frame, calls the native function, and converts
-what comes back into a status and slots. The ABI itself doesn't change.
+- Native code reaches CLU values through the functions in `include/clu/abi.h`, not through
+  libcluck's internal layouts.
+- The compiler can't check native code, so it checks each `real` that a native call puts in a
+  slot, and it reads a `bool` as zero or nonzero. `native-abi.md` lists these checks.
 
-The ABI's signal objects, created by `make_signal_utf8` and carried in `clu_call_v1.signal`, stay
-inside the bridge. Compiled CLU never receives one.
-
-When a native procedure returns to the bridge:
-
-| The native procedure returns | The CLU caller gets |
-|---|---|
-| `CLU_STATUS_OK` | Status 0, with the results converted into slots. |
-| `CLU_STATUS_SIGNAL` with `failure` and one string | Status 1 and the string. |
-| `CLU_STATUS_SIGNAL` with a declared name and the declared values | That name's status number, with the values converted into slots. |
-| `CLU_STATUS_SIGNAL` with a name the interface doesn't declare | Status 1 and `"unhandled exception: <name>"`, with the name in lowercase, just as the implicit handler does. Because the name is only known at run time, the bridge builds this message with `cluck::new_string`. If building the message fails, or the prefix plus the name is too long for a string, the bridge stores the prebuilt out-of-memory message instead. It never stores a null pointer as a `failure` message. |
-| `CLU_STATUS_SIGNAL` with a declared name but the wrong values | An ABI violation. Abort. |
-| `CLU_STATUS_PANIC` | Print the pending panic message, or a default message naming the procedure if none was recorded, and abort. Under the ABI, panics can't be caught. |
-| Any other status | An ABI violation. Abort. |
-
-The compiler can't check native code, so the bridge validates everything a native call returns
-before passing it to compiled code:
-
-- On `CLU_STATUS_OK` or `CLU_STATUS_SIGNAL`, no panic may be pending in the context. A native
-  function can ignore a failed host call, such as an allocation or a string that isn't valid UTF-8,
-  and still return one of those statuses. A pending panic means the call failed, so the bridge
-  aborts before it looks at the results or the signal.
-- On `CLU_STATUS_OK`, `result_count` equals the interface's count, `signal` is still
-  `CLU_VALUE_INVALID`, and each result's type is *included in* its declared type (§9.1), as for
-  compiled code.
-- On `CLU_STATUS_SIGNAL`, `result_count` is zero, `signal` is a signal value, and its name is
-  valid UTF-8. A `failure` carries exactly one string. A declared name carries the declared number
-  of values, and each value's type is *included in* its declared type (§9.1).
-- On `CLU_STATUS_PANIC`, `result_count` is zero, and a panic message is normally pending. The
-  bridge prints the panic message and aborts.
-- A value's kind alone doesn't establish its type. Arrays, streams and records all share
-  `CLU_VALUE_KIND_OTHER`, so the bridge checks a value's type with `type_of`. A native procedure
-  declared `returns (any)` returns a value of some concrete type, such as an `int`. The bridge
-  checks that type against the declared type, then converts the value to the declared type before
-  it writes the slot. The `any` type work defines that conversion.
-- A `char` must be at most 255, because a cluck `char` is one byte and the ABI allows any Unicode
-  scalar value. A `real` must be zero of either sign or a normal finite value. libcluck's `Real`
-  excludes infinities, NaNs and subnormals, within the freedom Appendix II, section 4 gives an
-  implementation. `real.cpp` sets `Real_Min` to `DBL_MIN`. These domain checks apply to every
-  value the bridge writes into a slot, including values headed for an `any`.
-- CLU doesn't distinguish upper and lower case in names (§6.2). The bridge lowercases the ASCII
-  letters in a native signal name before comparing it with `failure` and the declared names, so
-  `"Overflow"` reaches a `when overflow:` handler. After lowercasing, the bridge compares names
-  byte for byte, so an undeclared name can't match a declared one.
-
-If any check fails, the bridge treats it as an ABI violation and aborts.
-
-Under the ABI, a host function that can't allocate records a panic. Running out of memory inside
-native code aborts the program, so CLU code can't catch it there the way it can everywhere else.
-The bridge's own allocations, such as wrapping arguments as handles, still return
-`failure("out of memory")`.
-
-Handles returned by a native call stay valid until the bridge releases the call's roots. The bridge
-converts every result and every signal value into its slot before releasing those roots. Once
-converted, each value is in the caller's stack buffer, which the collector scans. Because
-`signal_name_utf8` returns a borrowed pointer that becomes invalid on the next host call, the
-bridge compares the name before calling another host function. It copies the lowercased name into a
-new string only when it needs the name for a message.
-
-Values going from CLU to native code, and values coming back into CLU through `host->call`, need
-the same domain checks. A cluck `char` is one byte, while the ABI's characters go up to 0x10FFFF.
-A cluck string is any sequence of bytes, while ABI strings must be valid UTF-8. The native bridge
-design decides how strings and characters convert in each direction, and what happens when a value
-can't convert.
-
-When native code calls a CLU procedure value through `host->call`:
-
-| The CLU procedure returns | `host->call` gives |
-|---|---|
-| Status 0 | `CLU_STATUS_OK`, with the results converted to `clu_value`s. |
-| Status 1 | `CLU_STATUS_SIGNAL`, with a `failure` signal carrying the message. |
-| From 2 up to the last declared signal | `CLU_STATUS_SIGNAL`, with a signal named after the status. |
-| Any other status | Calls `CLU_RT_bad_status`, which aborts, as at every other call site. `CLU_STATUS_PANIC` is for the boundary errors that ABI v1 defines. |
-
-The bridge range-checks the status, then decodes it with the procedure type's sorted signal list,
-which is another reason the numbering has to come from the type alone.
-
-The bridge needs that list at run time, along with the procedure's argument and result types to
-convert values and size the buffer. Any procedure value passed to native code carries a type
-descriptor with its argument types, its result types, and its sorted signal names and value types.
-The native bridge design covers the descriptor and the rest of the bridge.
+Running out of memory inside native code is `failure("out of memory")`, as it is everywhere else.
 
 ## Worked example
 
@@ -788,19 +709,16 @@ If that last `failure` reaches `start_up` and nothing catches it, the program pr
   outside the loop, and an exception caught outside the loop. A handler inside the same loop, a
   `continue`, or a `break` out of a `while` nested in the loop body leaves the iterator running.
   A `return` or `signal` evaluates its values before the iterators close, because evaluating them
-  can raise an exception that a handler inside the loop catches. Closing iterators matters for a
-  native iterator, whose `close` the ABI says must run exactly once.
+  can raise an exception that a handler inside the loop catches.
 - **Type parameters.** In the manual, a `where` clause specifies the full type of each required
   operation (§13.4), so a matching operation has the same signals and status numbers. If the type
   parameter design ever lets an operation declare fewer signals than its `where` clause, it will
   have to remap the status numbers.
 - **Procedure values.** Calls through procedure values use this same convention, with status
-  numbers taken from the `proctype`. A procedure value passed to native code also needs its type
-  descriptor at run time, as the native modules section describes, so the procedure values work
-  should account for that descriptor. Every CLU value has to fit in one slot, so a procedure
-  value is a single pointer.
-- **The native bridge.** The native bridge design decides what builds the bridge, how the
-  compiler gets a native procedure's types, and how modules are linked.
+  numbers taken from the `proctype`. Every CLU value has to fit in one slot, so a procedure value
+  is a single pointer.
+- **Native procedures.** The compiler side of `native-abi.md` decides how an interface declares a
+  native procedure, and adds the checks on its results.
 - **Uninitialized variables.** Under §8.2.1, reading an uninitialized variable signals
   `failure("uninitialized variable")` at run time if the compiler doesn't reject it. Unless the
   work on uninitialized variables rejects every uninitialized read at compile time, it needs a
@@ -840,8 +758,7 @@ optimizations across the whole function.
 **One global slot for the pending signal.** A routine would return its results as usual and leave
 signal details in a global. Every call would still need a check afterwards. Any later call can
 overwrite the global, so the caller would have to copy the values out immediately, which is
-already what the stack buffer does. The native ABI also avoids "global arrays of signal arguments"
-on purpose.
+already what the stack buffer does.
 
 **Numbering in header order, or comparing names by address.** Header order breaks procedure values
 whose type lists the signals in another order. Comparing addresses of shared name constants relies

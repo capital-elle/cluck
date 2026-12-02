@@ -7,7 +7,7 @@
 
 extern "C"
 {
-    // Private compiler/runtime entry points, not CLU Native ABI exports.
+    // Private compiler/runtime entry points, not for native code.
     uint32_t CLU_RT_string_size(clu_slot *out, const void *string);
     uint32_t CLU_RT_string_empty(clu_slot *out, const void *string);
     uint32_t CLU_RT_string_fetch(clu_slot *out, const void *string, int64_t index);
