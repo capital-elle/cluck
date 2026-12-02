@@ -1,0 +1,21 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/string_concat.clu
+---
+src: |
+  "a" || "b" | "c"
+tokens: |-
+  [
+      StringLiteral(
+          "a",
+      ),
+      Concat,
+      StringLiteral(
+          "b",
+      ),
+      Or,
+      StringLiteral(
+          "c",
+      ),
+  ]

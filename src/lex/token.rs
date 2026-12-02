@@ -59,6 +59,7 @@ pub enum TokenKind {
     Remainder,
     Plus,
     Minus,
+    Concat,
     Not,
     And,
     Cand,
@@ -127,6 +128,7 @@ impl TokenKind {
             TokenKind::Remainder => "//",
             TokenKind::Plus => "+",
             TokenKind::Minus => "-",
+            TokenKind::Concat => "||",
             TokenKind::Not => "~",
             TokenKind::And => "&",
             TokenKind::Cand => "cand",
@@ -312,6 +314,8 @@ pub enum Token {
     Cand,
     #[token("|")]
     Or,
+    #[token("||")]
+    Concat,
     #[regex("(?i)cor")]
     Cor,
 
@@ -442,6 +446,7 @@ impl Token {
             Token::And => TokenKind::And,
             Token::Cand => TokenKind::Cand,
             Token::Or => TokenKind::Or,
+            Token::Concat => TokenKind::Concat,
             Token::Cor => TokenKind::Cor,
             Token::BadIdentifier(_) => TokenKind::BadIdentifier,
             Token::Identifier(_) => TokenKind::Identifier,
@@ -466,7 +471,7 @@ impl Token {
         match self {
             Token::Power => Some(Precedence::Power),
             Token::Mul | Token::Div | Token::Remainder => Some(Precedence::Multiplicative),
-            Token::Plus | Token::Minus => Some(Precedence::Additive),
+            Token::Plus | Token::Minus | Token::Concat => Some(Precedence::Additive),
             Token::Equals
             | Token::NotEquals
             | Token::GreaterThan
