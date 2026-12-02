@@ -7,7 +7,7 @@
 
 extern "C"
 {
-    // Private compiler/runtime entry points, not CLU Native ABI exports.
+    // Private compiler/runtime entry points, not for native code.
     uint32_t CLU_RT_real_parse(clu_slot *out, const void *string);
     uint32_t CLU_RT_real_unparse(clu_slot *out, double value);
     uint32_t CLU_RT_real_exponent(clu_slot *out, double value);

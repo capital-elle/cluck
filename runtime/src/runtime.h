@@ -5,7 +5,7 @@
 
 extern "C"
 {
-    // Private compiler/runtime entry points, not CLU Native ABI exports. The
+    // Private compiler/runtime entry points, not for native code. The
     // compiler's main() calls CLU_RT_init once, before start_up, then one of
     // the others with start_up's outcome. It returns what they return.
     void CLU_RT_init(void);

@@ -147,8 +147,8 @@ uint32_t new_empty_array(clu_slot *out, int64_t low, int64_t elem_size)
 }
 } // namespace
 
-// These plain C symbols are private compiler/runtime calls, not Native ABI v1
-// exports. The compiler passes an explicit signed low bound (default 1), and
+// These plain C symbols are private compiler/runtime calls, not for native
+// code. The compiler passes an explicit signed low bound (default 1), and
 // element words contain opaque bits: eight bytes for ints, binary64 reals and
 // pointers, or one low-order byte for bools, chars and nulls. Narrow by value
 // so storage is independent of host endianness. Pointer words are never owned.

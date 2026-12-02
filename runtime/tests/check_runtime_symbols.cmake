@@ -17,7 +17,9 @@ foreach(symbol
     CLU_RT_string_indexc CLU_RT_string_indexs
     CLU_RT_string_lt CLU_RT_string_le CLU_RT_string_ge CLU_RT_string_gt
     CLU_RT_string_equal CLU_RT_string_copy
-    CLU_RT_string_s2ac CLU_RT_string_ac2s)
+    CLU_RT_string_s2ac CLU_RT_string_ac2s
+    clu_fail clu_panic clu_string_size clu_string_bytes clu_string_new clu_string_cstr
+    clu_alloc clu_root_new clu_root_get clu_root_free clu_foreign_new clu_foreign_payload)
   # Mach-O prefixes C symbols with one underscore; ELF does not.
   if(NOT symbols MATCHES "[ \t]T[ \t]+_?${symbol}(\r?\n|$)")
     message(FATAL_ERROR "Missing unmangled C definition: ${symbol}")

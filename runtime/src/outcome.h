@@ -1,29 +1,20 @@
 #ifndef CLUCK_OUTCOME_H
 #define CLUCK_OUTCOME_H
 
+#include <clu/abi.h>
+
 #include <cstdint>
 
 // How a libcluck function behind a CLU operation reports its outcome, matching
-// compiled CLU code. It returns a status, and puts its results, or its signal's
-// values, in the caller's buffer of 8-byte slots. The compiler's
-// src/semantic/builtins.rs documents the convention.
-extern "C"
-{
-    typedef union clu_slot
-    {
-        int64_t i; // int
-        double r;  // real
-        uint8_t b; // bool, null and char. A bool is exactly 0 or 1.
-        void *p;   // string, array, stream
-    } clu_slot;
-}
-
+// compiled CLU code and native procedures. It returns a status, and puts its
+// results, or its signal's values, in the caller's buffer of 8-byte slots. The
+// compiler's src/semantic/builtins.rs documents the convention.
 static_assert(sizeof(clu_slot) == 8 && alignof(clu_slot) == 8);
 
 // The routine returned normally, and its results are in the buffer.
-inline constexpr uint32_t CLU_RT_NORMAL = 0;
+inline constexpr uint32_t CLU_RT_NORMAL = CLU_NORMAL;
 // The routine signalled failure, and slot 0 holds the message string.
-inline constexpr uint32_t CLU_RT_FAILURE = 1;
+inline constexpr uint32_t CLU_RT_FAILURE = CLU_FAILURE;
 
 namespace cluck
 {

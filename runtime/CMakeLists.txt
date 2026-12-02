@@ -21,7 +21,7 @@ if(POLICY CMP0135)
   cmake_policy(SET CMP0135 NEW)
 endif()
 
-project(cluck_std_lib LANGUAGES CXX)
+project(cluck_std_lib LANGUAGES C CXX)
 
 # googletest 1.18.0 requires C++17 or later, so this cannot go back below 17.
 set(CMAKE_CXX_STANDARD 20)
@@ -78,6 +78,7 @@ add_library(cluck
     src/array.cpp
     src/clu_string.cpp
     src/int.cpp
+    src/native_abi.cpp
     src/real.cpp
     src/runtime.cpp
     src/stream.cpp
@@ -94,7 +95,7 @@ set_target_properties(gc PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 enable_testing()
 include(GoogleTest)
-set(cluck_test_suites array int real runtime stream string)
+set(cluck_test_suites array int native_abi real runtime stream string)
 foreach(suite IN LISTS cluck_test_suites)
   add_executable(${suite}_tests src/${suite}_test.cpp src/test_runtime.cpp)
   target_include_directories(${suite}_tests PRIVATE $<TARGET_PROPERTY:gc,INTERFACE_INCLUDE_DIRECTORIES>)
@@ -102,12 +103,18 @@ foreach(suite IN LISTS cluck_test_suites)
   gtest_discover_tests(${suite}_tests)
 endforeach()
 
+# The native ABI tests call the example in cluck_internals/native-abi.md, compiled as C, the way a
+# native library would be.
+target_sources(native_abi_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../abi_tests/native_abi_header.c)
+set_property(TARGET native_abi_tests PROPERTY C_STANDARD 11)
+
 # Link by archive path rather than target to exercise a non-CMake consumer.
 get_target_property(cluck_type cluck TYPE)
 if(cluck_type STREQUAL "STATIC_LIBRARY")
   add_executable(standalone_link_test tests/standalone_link.cpp)
   target_include_directories(standalone_link_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-  target_link_libraries(standalone_link_test PRIVATE "$<TARGET_FILE:cluck>"
+  target_link_libraries(standalone_link_test PRIVATE clu::abi "$<TARGET_FILE:cluck>"
       $<TARGET_GENEX_EVAL:gc,$<TARGET_PROPERTY:gc,INTERFACE_LINK_LIBRARIES>>)
   add_dependencies(standalone_link_test cluck)
   add_test(NAME standalone_link COMMAND standalone_link_test)

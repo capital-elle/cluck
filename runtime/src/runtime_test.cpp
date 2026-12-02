@@ -71,12 +71,19 @@ namespace
 {
 // Use up the collector's heap and stop it from growing or collecting, so that
 // every later allocation fails. Both kinds of object are used up, because each
-// has its own partly used blocks.
+// has its own partly used blocks. So is every small size class: the collector
+// adds a byte to each request, so powers of two alone skip some classes.
 void exhaust_heap()
 {
     GC_disable();
     GC_set_max_heap_size(GC_get_heap_size());
     for (size_t size = size_t{1} << 20; size > 0; size /= 2) {
+        while (GC_MALLOC(size) != nullptr) {
+        }
+        while (GC_MALLOC_ATOMIC(size) != nullptr) {
+        }
+    }
+    for (size_t size = 1; size <= 4096; size += 8) {
         while (GC_MALLOC(size) != nullptr) {
         }
         while (GC_MALLOC_ATOMIC(size) != nullptr) {
@@ -115,6 +122,35 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     void *chars = cluck::test::string_s2ac(text);
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_ac2s(out, chars); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_stream_primary_output(out); });
+    const auto *native = reinterpret_cast<const clu_string *>(text);
+    expect_out_of_memory([=](clu_slot *out) {
+        const char *cstr = nullptr;
+        return clu_string_cstr(out, native, &cstr);
+    });
+}
+
+namespace
+{
+void ignore_payload(void *)
+{
+}
+
+const clu_foreign_type finalized_type = {"finalized", ignore_payload};
+} // namespace
+
+TEST(OutOfMemoryDeathTest, ForeignObjectWhoseFinalizerCantBeRegisteredIsNull)
+{
+    // Freeing one block of the foreign object's size, after the heap is used up, leaves room for
+    // the object but not for the collector's record of its finalizer.
+    EXPECT_EXIT(
+        {
+            void *payload = clu_alloc(16);
+            void *spare = GC_MALLOC(2 * sizeof(void *));
+            exhaust_heap();
+            GC_FREE(spare);
+            std::exit(clu_foreign_new(&finalized_type, payload) == nullptr ? 0 : 1);
+        },
+        testing::ExitedWithCode(0), "");
 }
 
 TEST(OutOfMemoryDeathTest, FillSignalsFailureWhenItsElementsDontFit)

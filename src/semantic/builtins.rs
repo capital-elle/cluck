@@ -5,7 +5,8 @@
 //!
 //! An operation that isn't inline is a plain C function in libcluck, the runtime, which is linked
 //! with the object files at the final gcc/clang step. These functions are private to the compiler
-//! and runtime, and are not exports of a Native ABI v1 module.
+//! and runtime. Native code uses the functions in `include/clu/abi.h` instead, which
+//! `cluck_internals/native-abi.md` specifies.
 //!
 //! ## Symbol names
 //!
