@@ -107,7 +107,7 @@ get_target_property(cluck_type cluck TYPE)
 if(cluck_type STREQUAL "STATIC_LIBRARY")
   add_executable(standalone_link_test tests/standalone_link.cpp)
   target_include_directories(standalone_link_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-  target_link_libraries(standalone_link_test PRIVATE "$<TARGET_FILE:cluck>"
+  target_link_libraries(standalone_link_test PRIVATE clu::abi "$<TARGET_FILE:cluck>"
       $<TARGET_GENEX_EVAL:gc,$<TARGET_PROPERTY:gc,INTERFACE_LINK_LIBRARIES>>)
   add_dependencies(standalone_link_test cluck)
   add_test(NAME standalone_link COMMAND standalone_link_test)
