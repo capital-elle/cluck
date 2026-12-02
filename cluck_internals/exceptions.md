@@ -340,10 +340,8 @@ The `int` operations in `src/codegen/int_ops.rs` currently call `llvm.trap` when
 signal. Under this design they branch to the landing block for their exception instead. These
 exceptions carry no values, so they don't use a buffer.
 
-Infix and prefix `int` operators don't go through `int_ops.rs` yet. They compile straight to LLVM
-instructions and check nothing. Today `+`, `-` and `*` wrap, and `/` and `//` by zero are
-undefined behaviour in LLVM. Rewriting operators as type operations routes them through the
-built-in operation table, after which they raise exceptions like the named operations.
+Infix and prefix `int` operators desugar to the built-in operation table, so they go through
+`int_ops.rs` and raise exceptions like the named operations.
 
 ### `exit`
 

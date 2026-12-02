@@ -43,9 +43,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         // This finds the module's forward declaration, after checking that it matches.
         let fn_val = declare_procedure(self, context)?;
+        let slots = buffer_slots(&self.body, context)?;
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
-        let slots = buffer_slots(&self.body, context)?;
         if slots > 0 {
             let buffer_type = context.context.i64_type().array_type(slots);
             context

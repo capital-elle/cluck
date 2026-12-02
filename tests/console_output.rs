@@ -980,3 +980,54 @@ fn substr_with_negative_size_stops_the_program() {
     assert!(stderr.contains("substr: negative_size"), "{stderr}");
     assert!(!output.status.success());
 }
+
+#[test]
+fn operators_evaluate_operands_once_left_to_right_and_short_circuit() {
+    let (stdout, code) = build_and_run(
+        "log_int = proc (tag: string, v: int) returns (int)
+             stream$putl(stream$primary_output(), tag)
+             return (v)
+         end log_int
+
+         log_str = proc (tag, v: string) returns (string)
+             stream$putl(stream$primary_output(), tag)
+             return (v)
+         end log_str
+
+         log_bool = proc (tag: string, v: bool) returns (bool)
+             stream$putl(stream$primary_output(), tag)
+             return (v)
+         end log_bool
+
+         bool_str = proc (b: bool) returns (string)
+             if b then
+                 return (\"true\")
+             end
+             return (\"false\")
+         end bool_str
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             sum: int := log_int(\"L1\", 2) + log_int(\"R1\", 3)
+             stream$putl(out, int$unparse(sum))
+             nlt: bool := log_int(\"L2\", 4) ~< log_int(\"R2\", 4)
+             stream$putl(out, bool_str(nlt))
+             neq: bool := log_str(\"L3\", \"hi\") || log_str(\"R3\", \"!\") ~= log_str(\"R4\", \"bye\")
+             stream$putl(out, bool_str(neq))
+             cand_res: bool := log_bool(\"C1\", false) cand log_bool(\"C2\", true)
+             stream$putl(out, bool_str(cand_res))
+             cand_eval: bool := log_bool(\"C3\", true) cand log_bool(\"C4\", false)
+             stream$putl(out, bool_str(cand_eval))
+             cor_res: bool := log_bool(\"O1\", true) cor log_bool(\"O2\", false)
+             stream$putl(out, bool_str(cor_res))
+             cor_eval: bool := log_bool(\"O3\", false) cor log_bool(\"O4\", true)
+             stream$putl(out, bool_str(cor_eval))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "L1\nR1\n5\nL2\nR2\ntrue\nL3\nR3\nR4\ntrue\nC1\nfalse\nC3\nC4\nfalse\nO1\ntrue\nO3\nO4\ntrue\n"
+    );
+    assert_eq!(code, Some(0));
+}
