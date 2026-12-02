@@ -340,31 +340,24 @@ impl Evaluator<'_, '_> {
             ast::Expression::Primary(primary) => self.primary(primary, mode),
             ast::Expression::UnaryExp { op, exp } => {
                 let operand = self.expression(exp, mode)?;
-                let resolved = analyzer::resolve_operation(
-                    &operand.typ(),
-                    builtins::unary_operation(*op),
-                    &[],
-                )?;
-                self.evaluate_builtin_call(resolved, Some((operand, exp.span)), &[], mode)
+                eval_unary_operator(*op, operand, exp.span, mode)
             }
             ast::Expression::BinaryExp { op, left, right } => {
                 let Some(target) = builtins::binary_operation(*op) else {
                     return self.short_circuit(*op, left, right, mode);
                 };
                 let left_outcome = self.expression(left, mode)?;
-                let resolved = analyzer::resolve_operation(&left_outcome.typ(), target.name, &[])?;
-                let result = self.evaluate_builtin_call(
-                    resolved,
-                    Some((left_outcome, left.span)),
-                    std::slice::from_ref(right.as_ref()),
+                let right_want =
+                    check_constant_binary_left(target, &left_outcome.typ(), left.span)?;
+                let right_outcome = self.expression(right, mode)?;
+                eval_binary_operator(
+                    target,
+                    left_outcome,
+                    right_outcome,
+                    &right_want,
+                    right.span,
                     mode,
-                )?;
-                if target.negated {
-                    let not_op = analyzer::resolve_operation(&result.typ(), "not", &[])?;
-                    self.evaluate_builtin_call(not_op, Some((result, None)), &[], mode)
-                } else {
-                    Ok(result)
-                }
+                )
             }
         }
     }
@@ -489,12 +482,7 @@ impl Evaluator<'_, '_> {
     ) -> Result<Outcome, SemanticError> {
         let arg_count = args.len() + usize::from(first.is_some());
         analyzer::check_argument_count(op.op(), arg_count, op.args().len())?;
-        let constant_signature = is_constant_type(op.owner())
-            && op.args().iter().all(is_constant_type)
-            && op.returns().iter().all(is_constant_type);
-        if !constant_signature {
-            return Err(SemanticError::NonConstantEquate(format!("'{}'", op.op())));
-        }
+        check_constant_signature(&op)?;
         let result_type = analyzer::single_result(op.op(), op.returns())?;
 
         let outcomes = first
@@ -517,6 +505,76 @@ impl Evaluator<'_, '_> {
             return Ok(Outcome::Checked(result_type.clone()));
         }
         Ok(Outcome::Value(apply_builtin(&op, &values)?))
+    }
+}
+
+fn check_constant_signature(op: &ResolvedOp) -> Result<(), SemanticError> {
+    let constant = is_constant_type(op.owner())
+        && op.args().iter().all(is_constant_type)
+        && op.returns().iter().all(is_constant_type);
+    if !constant {
+        return Err(SemanticError::NonConstantEquate(format!("'{}'", op.op())));
+    }
+    Ok(())
+}
+
+// Operator helpers stay non-recursive so `ResolvedOp` doesn't grow `expression_node`'s stack frame.
+fn eval_unary_operator(
+    op: ast::UnaryOp,
+    operand: Outcome,
+    span: Option<SourceSpan>,
+    mode: Mode,
+) -> Result<Outcome, SemanticError> {
+    let resolved = analyzer::resolve_operation(&operand.typ(), builtins::unary_operation(op), &[])?;
+    analyzer::check_argument_count(resolved.op(), 1, resolved.args().len())?;
+    check_constant_signature(&resolved)?;
+    let result_type = analyzer::single_result(resolved.op(), resolved.returns())?;
+    analyzer::check_expression_type(&operand.typ(), &resolved.args()[0])
+        .map_err(|error| error.at(span))?;
+    match (mode, operand) {
+        (Mode::Evaluate, Outcome::Value(value)) => {
+            Ok(Outcome::Value(apply_builtin(&resolved, &[value])?))
+        }
+        _ => Ok(Outcome::Checked(result_type.clone())),
+    }
+}
+
+fn check_constant_binary_left(
+    target: builtins::BinaryOpTarget,
+    left_typ: &TypeSpec,
+    span: Option<SourceSpan>,
+) -> Result<TypeSpec, SemanticError> {
+    let resolved = analyzer::resolve_operation(left_typ, target.name, &[])?;
+    analyzer::check_argument_count(resolved.op(), 2, resolved.args().len())?;
+    check_constant_signature(&resolved)?;
+    analyzer::single_result(resolved.op(), resolved.returns())?;
+    analyzer::check_expression_type(left_typ, &resolved.args()[0])
+        .map_err(|error| error.at(span))?;
+    Ok(resolved.args()[1].clone())
+}
+
+fn eval_binary_operator(
+    target: builtins::BinaryOpTarget,
+    left: Outcome,
+    right: Outcome,
+    right_want: &TypeSpec,
+    right_span: Option<SourceSpan>,
+    mode: Mode,
+) -> Result<Outcome, SemanticError> {
+    analyzer::check_expression_type(&right.typ(), right_want)
+        .map_err(|error| error.at(right_span))?;
+    let resolved = analyzer::resolve_operation(&left.typ(), target.name, &[])?;
+    let result_type = analyzer::single_result(resolved.op(), resolved.returns())?;
+    let result = match (mode, left, right) {
+        (Mode::Evaluate, Outcome::Value(a), Outcome::Value(b)) => {
+            Outcome::Value(apply_builtin(&resolved, &[a, b])?)
+        }
+        _ => Outcome::Checked(result_type.clone()),
+    };
+    if target.negated {
+        eval_unary_operator(ast::UnaryOp::Not, result, None, mode)
+    } else {
+        Ok(result)
     }
 }
 

@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
-use crate::lex::CluReal;
+use crate::lex::{CluReal, SourceSpan};
 use crate::parser::ast;
 
 use super::builtins::{self, ResolvedOp};
@@ -716,12 +716,7 @@ impl<'lib> Analyzer<'lib> {
         match ast {
             ast::Expression::UnaryExp { op, exp } => {
                 let operand = self.process_expression(exp)?;
-                let resolved =
-                    resolve_operation(&operand.typ, builtins::unary_operation(*op), &[])?;
-                check_argument_count(resolved.op(), 1, resolved.args().len())?;
-                check_expression_type(&operand.typ, &resolved.args()[0])
-                    .map_err(|error| error.at(exp.span))?;
-                let typ = single_result(resolved.op(), resolved.returns())?.clone();
+                let typ = check_unary_operator(*op, &operand.typ, exp.span)?;
                 Ok(TypedExpression {
                     typ,
                     exp: Expression::UnaryExp {
@@ -744,18 +739,13 @@ impl<'lib> Analyzer<'lib> {
                     });
                 };
                 let left_exp = self.process_expression(left)?;
-                let resolved = resolve_operation(&left_exp.typ, target.name, &[])?;
-                check_argument_count(resolved.op(), 2, resolved.args().len())?;
-                check_expression_type(&left_exp.typ, &resolved.args()[0])
-                    .map_err(|error| error.at(left.span))?;
-                let right_exp = self.process_expression_of_type(right, &resolved.args()[1])?;
-                let mut typ = single_result(resolved.op(), resolved.returns())?.clone();
-                if target.negated {
-                    let not_op = resolve_operation(&typ, "not", &[])?;
-                    check_argument_count(not_op.op(), 1, not_op.args().len())?;
-                    check_expression_type(&typ, &not_op.args()[0])?;
-                    typ = single_result(not_op.op(), not_op.returns())?.clone();
-                }
+                let (right_want, op_result) = check_binary_left(target, &left_exp.typ, left.span)?;
+                let right_exp = self.process_expression_of_type(right, &right_want)?;
+                let typ = if target.negated {
+                    check_unary_operator(ast::UnaryOp::Not, &op_result, None)?
+                } else {
+                    op_result
+                };
                 Ok(TypedExpression {
                     typ,
                     exp: Expression::BinaryExp {
@@ -1082,6 +1072,31 @@ pub(super) fn resolve_operation(
         });
     }
     Ok(op)
+}
+
+// Kept out of `process_expression_node` so `ResolvedOp` doesn't bloat its recursive stack frame.
+fn check_unary_operator(
+    op: ast::UnaryOp,
+    operand_typ: &TypeSpec,
+    span: Option<SourceSpan>,
+) -> Result<TypeSpec, SemanticError> {
+    let resolved = resolve_operation(operand_typ, builtins::unary_operation(op), &[])?;
+    check_argument_count(resolved.op(), 1, resolved.args().len())?;
+    check_expression_type(operand_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
+    Ok(single_result(resolved.op(), resolved.returns())?.clone())
+}
+
+/// Resolve an infix operator from its left operand's type, returning `(right_want, op_result)`.
+fn check_binary_left(
+    target: builtins::BinaryOpTarget,
+    left_typ: &TypeSpec,
+    span: Option<SourceSpan>,
+) -> Result<(TypeSpec, TypeSpec), SemanticError> {
+    let resolved = resolve_operation(left_typ, target.name, &[])?;
+    check_argument_count(resolved.op(), 2, resolved.args().len())?;
+    check_expression_type(left_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
+    let result_typ = single_result(resolved.op(), resolved.returns())?.clone();
+    Ok((resolved.args()[1].clone(), result_typ))
 }
 
 pub(super) fn single_result(
