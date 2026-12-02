@@ -30,6 +30,24 @@ template <size_t N> cluck::RuntimeString *start_up_message(const char (&text)[N]
     return message;
 }
 
+void ignore_finalized(void *, void *)
+{
+}
+
+// bdwgc aborts if it can't allocate its finalizer table on the first registration, so
+// clu_foreign_new couldn't fail cleanly under memory pressure. Registering and then removing a
+// finalizer makes the table before any CLU code runs.
+void create_finalizer_table()
+{
+    void *probe = GC_MALLOC_ATOMIC(1);
+    if (probe == nullptr) {
+        std::fputs("cluck: out of memory at start-up\n", stderr);
+        std::abort();
+    }
+    GC_register_finalizer(probe, ignore_finalized, nullptr, nullptr, nullptr);
+    GC_register_finalizer(probe, nullptr, nullptr, nullptr, nullptr);
+}
+
 bool write_bytes(const void *bytes, size_t size, std::FILE *file)
 {
     return std::fwrite(bytes, 1, size, file) == size;
@@ -65,6 +83,7 @@ extern "C" void CLU_RT_init(void)
     low_bound_overflow = start_up_message("low bound overflow");
     high_bound_overflow = start_up_message("high bound overflow");
     size_overflow = start_up_message("size overflow");
+    create_finalizer_table();
 }
 
 // Output still buffered when the program ends is lost if the flush fails, so

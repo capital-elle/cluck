@@ -44,6 +44,10 @@ void run_destroy(void *object, void *)
     const auto *foreign = static_cast<const clu_foreign *>(object);
     foreign->type->destroy(foreign->payload);
 }
+
+void not_registered(void *, void *)
+{
+}
 } // namespace
 
 extern "C" clu_status clu_fail(clu_slot *out, clu_string *message)
@@ -148,7 +152,14 @@ extern "C" clu_foreign *clu_foreign_new(const clu_foreign_type *type, void *payl
     object->type = type;
     object->payload = payload;
     if (type->destroy != nullptr) {
-        GC_register_finalizer(object, run_destroy, nullptr, nullptr, nullptr);
+        // When bdwgc can't allocate its record of the finalizer, it returns without registering
+        // and leaves the old-finalizer output unchanged. A new object has no old finalizer, so
+        // success sets it to null.
+        GC_finalization_proc previous = not_registered;
+        GC_register_finalizer(object, run_destroy, nullptr, &previous, nullptr);
+        if (previous != nullptr) {
+            return nullptr;
+        }
     }
     return object;
 }
