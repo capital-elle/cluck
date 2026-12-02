@@ -32,25 +32,32 @@ res: |-
                           If {
                               condition: TypedExpression {
                                   typ: Bool,
-                                  exp: BinaryExp {
-                                      op: GreaterThan,
-                                      left: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "foo",
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$gt,
+                                              Int,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "foo",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          10,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                      right: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              IntLiteral(
-                                                  10,
-                                              ),
-                                          ),
-                                      },
-                                  },
+                                  ),
                               },
                               then: Body {
                                   statements: [

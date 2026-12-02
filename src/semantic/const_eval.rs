@@ -1318,4 +1318,41 @@ mod tests {
         assert!(Arc::ptr_eq(&a.0, &literal.0));
         assert_eq!(&*literal.0, b"hi\x00\xff");
     }
+
+    #[test]
+    fn equal_operand_comparisons_distinguish_strict_and_non_strict_operators() {
+        let cases = [
+            ("lt", "3 < 3", false),
+            ("le", "3 <= 3", true),
+            ("not_lt", "3 ~< 3", true),
+            ("not_le", "3 ~<= 3", false),
+            ("gt", "3 > 3", false),
+            ("ge", "3 >= 3", true),
+            ("not_gt", "3 ~> 3", true),
+            ("not_ge", "3 ~>= 3", false),
+            ("eq", "3 = 3", true),
+            ("ne", "3 ~= 3", false),
+        ];
+
+        let mut src = String::from("start_up = proc ()\n");
+        for (name, expr, _) in cases {
+            src.push_str(&format!("  {name} = {expr}\n"));
+        }
+        src.push_str("end start_up\n");
+
+        let ast = parse_str(&src);
+        let crate::parser::ast::TopLevelItem::Procedure(proc) = &ast.components[0].node;
+        let lib = Library::new();
+        let analyzer = Analyzer::new("test", &lib);
+        let values = evaluate_equates(&analyzer, &proc.body.equates).unwrap();
+
+        for ((name, expr, expected), (actual_name, actual_val)) in cases.iter().zip(values.iter()) {
+            assert_eq!(actual_name, name);
+            assert_eq!(
+                actual_val,
+                &EquateValue::Constant(ConstValue::Bool(*expected)),
+                "unexpected result for `{expr}`"
+            );
+        }
+    }
 }

@@ -197,10 +197,14 @@ pub struct TypedExpression {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expression {
     Primary(Primary),
+    /// Prefix operator (`-`, `~`). For analyzed trees, desugaring replaces this with a built-in
+    /// call, so it does not reach code generation.
     UnaryExp {
         op: ast::UnaryOp,
         exp: Box<TypedExpression>,
     },
+    /// Infix operator. For analyzed trees, desugaring replaces every operator except `cand` and
+    /// `cor` with built-in calls; only `cand` and `cor` reach code generation.
     BinaryExp {
         op: ast::BinaryOp,
         left: Box<TypedExpression>,

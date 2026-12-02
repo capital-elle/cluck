@@ -28,8 +28,8 @@ ir: |
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %less_than = icmp slt i64 %n2, 0
-    %ifcond = icmp ne i1 %less_than, false
+    %lt = icmp slt i64 %n2, 0
+    %ifcond = icmp ne i1 %lt, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
@@ -41,8 +41,8 @@ ir: |
 
   else:                                             ; preds = %entry
     %n4 = load i64, ptr %n1, align 8
-    %greater_than = icmp sgt i64 %n4, 0
-    %ifcond5 = icmp ne i1 %greater_than, false
+    %gt = icmp sgt i64 %n4, 0
+    %ifcond5 = icmp ne i1 %gt, false
     br i1 %ifcond5, label %then6, label %else7
 
   ifcont:                                           ; preds = %ifcont8

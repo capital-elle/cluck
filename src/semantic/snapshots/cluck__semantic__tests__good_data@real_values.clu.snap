@@ -40,25 +40,32 @@ res: |-
                               typ: Real,
                               exp: TypedExpression {
                                   typ: Real,
-                                  exp: BinaryExp {
-                                      op: Mul,
-                                      left: TypedExpression {
-                                          typ: Real,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "foo",
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              real$mul,
+                                              Real,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "foo",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          2.1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                      right: TypedExpression {
-                                          typ: Real,
-                                          exp: Primary(
-                                              RealLiteral(
-                                                  2.1,
-                                              ),
-                                          ),
-                                      },
-                                  },
+                                  ),
                               },
                           },
                           InitializeVariable {
@@ -66,25 +73,32 @@ res: |-
                               typ: Real,
                               exp: TypedExpression {
                                   typ: Real,
-                                  exp: BinaryExp {
-                                      op: Mul,
-                                      left: TypedExpression {
-                                          typ: Real,
-                                          exp: Primary(
-                                              RealLiteral(
-                                                  2.1,
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              real$mul,
+                                              Real,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          2.1,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "foo",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                      right: TypedExpression {
-                                          typ: Real,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "foo",
-                                              ),
-                                          ),
-                                      },
-                                  },
+                                  ),
                               },
                           },
                           Return(

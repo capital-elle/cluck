@@ -27,8 +27,8 @@ ir: |
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %less_than_eq = icmp sle i64 %n2, 1
-    %ifcond = icmp ne i1 %less_than_eq, false
+    %le = icmp sle i64 %n2, 1
+    %ifcond = icmp ne i1 %le, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry

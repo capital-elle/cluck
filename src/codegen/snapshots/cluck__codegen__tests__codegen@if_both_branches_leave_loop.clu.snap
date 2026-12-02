@@ -31,8 +31,8 @@ ir: |
 
   whilecond:                                        ; preds = %then, %entry
     %i1 = load i64, ptr %i, align 8
-    %less_than = icmp slt i64 %i1, 10
-    %whilecond2 = icmp ne i1 %less_than, false
+    %lt = icmp slt i64 %i1, 10
+    %whilecond2 = icmp ne i1 %lt, false
     br i1 %whilecond2, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond
@@ -49,8 +49,8 @@ ir: |
   add.overflow.ok:                                  ; preds = %whilebody
     store i64 %add.result, ptr %i, align 8
     %i4 = load i64, ptr %i, align 8
-    %less_than5 = icmp slt i64 %i4, 5
-    %ifcond = icmp ne i1 %less_than5, false
+    %lt5 = icmp slt i64 %i4, 5
+    %ifcond = icmp ne i1 %lt5, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %add.overflow.ok

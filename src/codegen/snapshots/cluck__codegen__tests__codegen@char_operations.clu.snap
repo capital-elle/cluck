@@ -201,19 +201,19 @@ ir: |
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
     %i2 = load i64, ptr %i1, align 8
-    %greater_than_eq = icmp sge i64 %i2, 0
-    br i1 %greater_than_eq, label %true, label %false
+    %ge = icmp sge i64 %i2, 0
+    br i1 %ge, label %true, label %false
 
   true:                                             ; preds = %entry
     %i3 = load i64, ptr %i1, align 8
-    %less_than_eq = icmp sle i64 %i3, 255
+    %le = icmp sle i64 %i3, 255
     br label %merge
 
   false:                                            ; preds = %entry
     br label %merge
 
   merge:                                            ; preds = %false, %true
-    %and_res = phi i1 [ %less_than_eq, %true ], [ false, %false ]
+    %and_res = phi i1 [ %le, %true ], [ false, %false ]
     br i1 %and_res, label %true4, label %false5
 
   true4:                                            ; preds = %merge
@@ -225,7 +225,7 @@ ir: |
     br label %merge6
 
   merge6:                                           ; preds = %false5, %i2c.illegal_char.ok
-    %and_res9 = phi i1 [ %equals, %i2c.illegal_char.ok ], [ false, %false5 ]
+    %and_res9 = phi i1 [ %equal, %i2c.illegal_char.ok ], [ false, %false5 ]
     %byte = zext i1 %and_res9 to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
@@ -238,7 +238,7 @@ ir: |
     %i2c = trunc i64 %i7 to i8
     %c2i = zext i8 %i2c to i64
     %i8 = load i64, ptr %i1, align 8
-    %equals = icmp eq i64 %c2i, %i8
+    %equal = icmp eq i64 %c2i, %i8
     br label %merge6
   }
 

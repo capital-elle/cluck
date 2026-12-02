@@ -42,10 +42,10 @@ ir: |
 
   mul.overflow.ok:                                  ; preds = %entry
     %k3 = load i64, ptr %k1, align 8
-    %greater_than = icmp sgt i64 %k3, 0
+    %gt = icmp sgt i64 %k3, 0
     store i64 %mul.result, ptr %out, align 8
     %slot = getelementptr inbounds i64, ptr %out, i64 1
-    %byte = zext i1 %greater_than to i8
+    %byte = zext i1 %gt to i8
     store i8 %byte, ptr %slot, align 1
     ret i32 0
   }
@@ -63,8 +63,8 @@ ir: |
 
   whilecond:                                        ; preds = %add.overflow.ok12, %entry
     %i1 = load i64, ptr %i, align 8
-    %less_than = icmp slt i64 %i1, 3
-    %whilecond2 = icmp ne i1 %less_than, false
+    %lt = icmp slt i64 %i1, 3
+    %whilecond2 = icmp ne i1 %lt, false
     br i1 %whilecond2, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond
