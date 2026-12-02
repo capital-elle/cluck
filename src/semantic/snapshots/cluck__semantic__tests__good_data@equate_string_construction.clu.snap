@@ -1,0 +1,296 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equate_string_construction.clu
+---
+src: |
+  % String construction operations in equates.
+  start_up = proc() returns (int)
+      nul = "a\000b"
+
+      s_c2s = string$c2s('x')
+      s_c2s_nul = string$c2s('\000')
+      s_c2s_high = string$c2s('\377')
+
+      s_concat = string$concat(nul, "\377c")
+      s_concat_empty = string$concat("", nul)
+      s_append = string$append(nul, '\000')
+
+      s_rest_all = string$rest(nul, 1)
+      s_rest_mid = string$rest(nul, 2)
+      s_rest_end = string$rest(nul, 4)
+      s_rest_empty = string$rest("", 1)
+
+      s_substr_mid = string$substr("hello", 2, 3)
+      s_substr_clamp = string$substr("hello", 4, 100)
+      s_substr_zero = string$substr("hello", 3, 0)
+      s_substr_end = string$substr("hello", 6, 5)
+      s_substr_empty = string$substr("", 1, 0)
+      s_substr_nul = string$substr(nul, 1, 2)
+
+      skip_rest = false cand (string$rest("", 2) = "")
+      skip_substr = true cor (string$substr("ab", 1, -1) = "")
+
+      ss: array[string] := array[string]$[
+          s_c2s, s_c2s_nul, s_c2s_high,
+          s_concat, s_concat_empty, s_append,
+          s_rest_all, s_rest_mid, s_rest_end, s_rest_empty,
+          s_substr_mid, s_substr_clamp, s_substr_zero, s_substr_end, s_substr_empty, s_substr_nul
+      ]
+      b: bool := skip_rest cor skip_substr
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "ss",
+                              typ: Array(
+                                  String,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      String,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  String,
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  String,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              String,
+                                                          ),
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "\000",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "\377",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "a\000b\377c",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "a\000b",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "a\000b\000",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "a\000b",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "\000b",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "ell",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "lo",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "a\000",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: Cor,
+                                      left: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BoolLiteral(
+                                                  false,
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BoolLiteral(
+                                                  true,
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

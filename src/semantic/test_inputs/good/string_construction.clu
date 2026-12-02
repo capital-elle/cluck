@@ -1,0 +1,10 @@
+% String construction operations of Appendix II, section 8.
+start_up = proc() returns (int)
+    s: string := string$c2s('a')
+    s := string$concat(s, "\000b")
+    s := string$append(s, 'c')
+    s := string$rest(s, 2)
+    s := string$substr(s, 1, 2)
+    string$concat(s, "")
+    return (string$size(s))
+end start_up

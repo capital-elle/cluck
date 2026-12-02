@@ -130,11 +130,12 @@
 //! uint32_t CLU_RT_string_s2ac(clu_slot *out, const void *string);
 //! uint32_t CLU_RT_string_ac2s(clu_slot *out, const void *array);
 //!
-//! /* The read-only string operations, which count bytes. string$fetch gives the byte at a
+//! /* String operations, which count bytes. string$fetch gives the byte at a
 //!    1-based index. string$indexc and string$indexs give the least 1-based index at which c or
 //!    pattern occurs in string, or 0, and an empty pattern is at index 1. string$lt, le, ge and
 //!    gt compare bytes as unsigned values, so a proper prefix comes first. string$equal also
-//!    serves string$similar, and string$copy gives back its argument. */
+//!    serves string$similar, and string$copy gives back its argument. string$c2s, concat, append,
+//!    rest, and substr construct new strings. */
 //! uint32_t CLU_RT_string_size(clu_slot *out, const void *string);
 //! uint32_t CLU_RT_string_empty(clu_slot *out, const void *string);
 //! uint32_t CLU_RT_string_fetch(clu_slot *out, const void *string, int64_t index);
@@ -146,6 +147,11 @@
 //! uint32_t CLU_RT_string_gt(clu_slot *out, const void *a, const void *b);
 //! uint32_t CLU_RT_string_equal(clu_slot *out, const void *a, const void *b);
 //! uint32_t CLU_RT_string_copy(clu_slot *out, const void *string);
+//! uint32_t CLU_RT_string_c2s(clu_slot *out, uint8_t c);
+//! uint32_t CLU_RT_string_concat(clu_slot *out, const void *a, const void *b);
+//! uint32_t CLU_RT_string_append(clu_slot *out, const void *string, uint8_t c);
+//! uint32_t CLU_RT_string_rest(clu_slot *out, const void *string, int64_t index);
+//! uint32_t CLU_RT_string_substr(clu_slot *out, const void *string, int64_t index, int64_t count);
 //!
 //! /* stream$primary_output gives the same stream every time. stream$puts writes the string's
 //!    bytes, and stream$putl writes them followed by a newline. */
@@ -636,6 +642,29 @@ static STRING_OPS: &[Operation] = &[
     // Strings are immutable, so two strings are the same object exactly when they're equal.
     string_op("similar", STRINGS, BOOL, &[], "CLU_RT_string_equal"),
     string_op("copy", STRING, STRING, &[], "CLU_RT_string_copy"),
+    string_op("c2s", CHAR, STRING, &[], "CLU_RT_string_c2s"),
+    string_op("concat", STRINGS, STRING, &[], "CLU_RT_string_concat"),
+    string_op(
+        "append",
+        &[OpType::String, OpType::Char],
+        STRING,
+        &[],
+        "CLU_RT_string_append",
+    ),
+    string_op(
+        "rest",
+        &[OpType::String, OpType::Int],
+        STRING,
+        BOUNDS,
+        "CLU_RT_string_rest",
+    ),
+    string_op(
+        "substr",
+        &[OpType::String, OpType::Int, OpType::Int],
+        STRING,
+        &["bounds", "negative_size"],
+        "CLU_RT_string_substr",
+    ),
 ];
 
 static STREAM_OPS: &[Operation] = &[

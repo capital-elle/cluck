@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_string_substr_bounds_before_negative_size.clu
+---
+src: |
+  start_up = proc() returns (int)
+      s = string$substr("ab", 0, -1)
+      return (0)
+  end start_up
+err: |-
+  ConstantEvaluation(
+      "string$substr signals bounds",
+  )
