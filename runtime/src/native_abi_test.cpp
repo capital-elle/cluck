@@ -208,11 +208,44 @@ TEST(NativeAbiExampleTest, EnvGetFailsOnANameWithANulByte)
     EXPECT_EQ(text_of(out[0].p), "string contains a NUL byte");
 }
 
+namespace
+{
+// A directory only this test run uses, so that runs sharing a temporary
+// directory, such as a gcc and a clang build, can't remove each other's files.
+class PrivateDirectory
+{
+  public:
+    PrivateDirectory()
+    {
+        std::string pattern =
+            (std::filesystem::path(testing::TempDir()) / "cluck_native_abi_XXXXXX").string();
+        if (mkdtemp(pattern.data()) != nullptr) {
+            path_ = pattern;
+        }
+    }
+
+    ~PrivateDirectory()
+    {
+        if (!path_.empty()) {
+            std::filesystem::remove_all(path_);
+        }
+    }
+
+    const std::filesystem::path &path() const
+    {
+        return path_;
+    }
+
+  private:
+    std::filesystem::path path_;
+};
+} // namespace
+
 TEST(NativeAbiExampleTest, LogOpensAndClosesAFile)
 {
-    const std::filesystem::path path =
-        std::filesystem::path(testing::TempDir()) / "cluck_native_abi_test.log";
-    std::filesystem::remove(path);
+    const PrivateDirectory directory;
+    ASSERT_FALSE(directory.path().empty());
+    const std::filesystem::path path = directory.path() / "test.log";
 
     clu_slot out[1] = {};
     ASSERT_EQ(log_open(out, string_of(path.string())), CLU_NORMAL);
@@ -220,13 +253,14 @@ TEST(NativeAbiExampleTest, LogOpensAndClosesAFile)
     EXPECT_TRUE(std::filesystem::exists(path));
     EXPECT_EQ(log_close(out, log), CLU_NORMAL);
     EXPECT_EQ(log_close(out, log), CLU_NORMAL);
-    std::filesystem::remove(path);
 }
 
 TEST(NativeAbiExampleTest, LogSignalsCantOpenWithTheReason)
 {
-    const std::filesystem::path path =
-        std::filesystem::path(testing::TempDir()) / "no_such_directory" / "x.log";
+    const PrivateDirectory directory;
+    ASSERT_FALSE(directory.path().empty());
+    const std::filesystem::path path = directory.path() / "missing" / "test.log";
+
     clu_slot out[1] = {};
     ASSERT_EQ(log_open(out, string_of(path.string())), CLU_FIRST_SIGNAL);
     EXPECT_EQ(text_of(out[0].p), std::strerror(ENOENT));
