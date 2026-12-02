@@ -420,7 +420,7 @@ fn equate_errors_point_at_the_offending_source() {
         ),
         (
             "src/semantic/test_inputs/bad/equate_type_mismatch_in_skipped_cand.clu",
-            "type mismatch: expected Bool, got Int at line 2, columns 24-32",
+            "type mismatch: expected Int, got Bool at line 2, columns 28-32",
         ),
         (
             "src/semantic/test_inputs/bad/equate_cand_non_bool_lhs.clu",
@@ -657,6 +657,39 @@ fn real_literal_range_errors_point_at_the_literal() {
         (
             "equate_real_literal_overflow_in_skipped_cor",
             "real literal overflows at line 2, columns 22-29",
+        ),
+    ] {
+        let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
+}
+
+#[test]
+fn operator_errors_point_at_the_offending_expression() {
+    for (name, expected) in [
+        (
+            "operator_not_int",
+            "type Int has no operation 'not' at line 2, columns 13-15",
+        ),
+        (
+            "operator_real_mod",
+            "type Real has no operation 'mod' at line 2, columns 13-23",
+        ),
+        (
+            "operator_bool_not_less_than",
+            "type Bool has no operation 'lt' at line 4, columns 13-19",
+        ),
+        (
+            "operator_cand_non_bool_lhs",
+            "type mismatch: expected Bool, got Int at line 2, columns 13-14",
+        ),
+        (
+            "operator_cor_non_bool_rhs",
+            "type mismatch: expected Bool, got Int at line 2, columns 23-24",
+        ),
+        (
+            "implicit_cast",
+            "type mismatch: expected Real, got Int at line 3, columns 24-25",
         ),
     ] {
         let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));

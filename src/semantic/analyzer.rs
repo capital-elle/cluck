@@ -715,36 +715,53 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<TypedExpression, SemanticError> {
         match ast {
             ast::Expression::UnaryExp { op, exp } => {
-                let exp = self.process_expression(exp)?;
+                let operand = self.process_expression(exp)?;
+                let resolved =
+                    resolve_operation(&operand.typ, builtins::unary_operation(*op), &[])?;
+                check_argument_count(resolved.op(), 1, resolved.args().len())?;
+                check_expression_type(&operand.typ, &resolved.args()[0])
+                    .map_err(|error| error.at(exp.span))?;
+                let typ = single_result(resolved.op(), resolved.returns())?.clone();
                 Ok(TypedExpression {
-                    typ: exp.typ.clone(),
+                    typ,
                     exp: Expression::UnaryExp {
                         op: *op,
-                        exp: Box::new(exp),
+                        exp: Box::new(operand),
                     },
                 })
             }
             ast::Expression::BinaryExp { op, left, right } => {
-                let left = self.process_expression(left)?;
-                let right = self.process_expression(right)?;
-                check_expression_type(&left.typ, &right.typ)?;
-                if *op == ast::BinaryOp::Concat && left.typ != TypeSpec::String {
-                    return Err(SemanticError::UnknownOperation {
-                        typ: format!("{:?}", left.typ),
-                        name: "concat".to_owned(),
+                let Some(target) = builtins::binary_operation(*op) else {
+                    let left = self.process_expression_of_type(left, &TypeSpec::Bool)?;
+                    let right = self.process_expression_of_type(right, &TypeSpec::Bool)?;
+                    return Ok(TypedExpression {
+                        typ: TypeSpec::Bool,
+                        exp: Expression::BinaryExp {
+                            op: *op,
+                            left: Box::new(left),
+                            right: Box::new(right),
+                        },
                     });
-                }
-                let typ = if op.is_boolean() {
-                    TypeSpec::Bool
-                } else {
-                    left.typ.clone()
                 };
+                let left_exp = self.process_expression(left)?;
+                let resolved = resolve_operation(&left_exp.typ, target.name, &[])?;
+                check_argument_count(resolved.op(), 2, resolved.args().len())?;
+                check_expression_type(&left_exp.typ, &resolved.args()[0])
+                    .map_err(|error| error.at(left.span))?;
+                let right_exp = self.process_expression_of_type(right, &resolved.args()[1])?;
+                let mut typ = single_result(resolved.op(), resolved.returns())?.clone();
+                if target.negated {
+                    let not_op = resolve_operation(&typ, "not", &[])?;
+                    check_argument_count(not_op.op(), 1, not_op.args().len())?;
+                    check_expression_type(&typ, &not_op.args()[0])?;
+                    typ = single_result(not_op.op(), not_op.returns())?.clone();
+                }
                 Ok(TypedExpression {
                     typ,
                     exp: Expression::BinaryExp {
                         op: *op,
-                        left: Box::new(left),
-                        right: Box::new(right),
+                        left: Box::new(left_exp),
+                        right: Box::new(right_exp),
                     },
                 })
             }

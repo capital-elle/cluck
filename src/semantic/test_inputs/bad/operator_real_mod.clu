@@ -1,0 +1,3 @@
+start_up = proc() returns (real)
+    return (7.0 // 2.0)
+end start_up

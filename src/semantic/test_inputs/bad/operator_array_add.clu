@@ -1,0 +1,6 @@
+start_up = proc() returns (int)
+    a: array[int] := array[int]$new()
+    b: array[int] := array[int]$new()
+    c: array[int] := a + b
+    return (0)
+end start_up

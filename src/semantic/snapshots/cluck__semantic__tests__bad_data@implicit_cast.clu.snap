@@ -12,6 +12,6 @@ src: |
   end start_up
 err: |-
   TypeMismatch(
-      "Real",
       "Int",
+      "Real",
   )

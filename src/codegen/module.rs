@@ -169,25 +169,48 @@ fn declare_function<'ctx, 'typ>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+    use crate::semantic::sem_tree::{
+        Expression, Primary, Procedure, RoutineBody, Statement, TopLevelItem, TypeSpec,
+        TypedExpression,
+    };
+    use crate::testing::utils::snapshot_codegen_context;
 
     #[test]
     fn earlier_procedure_error_is_reported() {
-        let src = "\
-bad = proc(a: bool, b: bool) returns (bool)
-    return (a ** b)
-end bad
-
-good = proc() returns (int)
-    return (0)
-end good";
-        let (module, _) = analyze_str(src);
-        let module = module.expect("source should analyze");
+        let module = sem_tree::Module {
+            components: vec![
+                TopLevelItem::Procedure(Procedure {
+                    name: "bad".to_owned(),
+                    arg_list: vec![],
+                    returns: vec![TypeSpec::Int],
+                    body: RoutineBody {
+                        own_vars: vec![],
+                        statements: vec![Statement::Return(vec![TypedExpression {
+                            typ: TypeSpec::Int,
+                            exp: Expression::Primary(Primary::Identifier("missing".to_owned())),
+                        }])],
+                    },
+                }),
+                TopLevelItem::Procedure(Procedure {
+                    name: "good".to_owned(),
+                    arg_list: vec![],
+                    returns: vec![TypeSpec::Int],
+                    body: RoutineBody {
+                        own_vars: vec![],
+                        statements: vec![Statement::Return(vec![TypedExpression {
+                            typ: TypeSpec::Int,
+                            exp: Expression::Primary(Primary::IntLiteral(0)),
+                        }])],
+                    },
+                }),
+            ],
+            external_prototypes: vec![],
+        };
         let llvm_ctx = inkwell::context::Context::create();
         let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
         assert_eq!(
             module.codegen(&codegen_ctx).unwrap_err(),
-            CodeGenError::UnsupportedType
+            CodeGenError::SymbolNotFoundInScope("missing".to_owned())
         );
     }
 }

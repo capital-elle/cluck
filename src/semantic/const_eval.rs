@@ -12,7 +12,7 @@ use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
 use super::builtins::{
-    BoolOp, BuiltinType, CharOp, Implementation, InlineOp, IntOp, NullOp, RealOp, ResolvedOp,
+    self, BoolOp, BuiltinType, CharOp, Implementation, InlineOp, IntOp, NullOp, RealOp, ResolvedOp,
 };
 use super::error::SemanticError;
 use super::sem_tree::{Primary, TypeSpec};
@@ -340,26 +340,30 @@ impl Evaluator<'_, '_> {
             ast::Expression::Primary(primary) => self.primary(primary, mode),
             ast::Expression::UnaryExp { op, exp } => {
                 let operand = self.expression(exp, mode)?;
-                let typ = unary_type(*op, &operand.typ())?;
-                match operand {
-                    Outcome::Value(value) => Ok(Outcome::Value(apply_unary(*op, value)?)),
-                    Outcome::Checked(_) => Ok(Outcome::Checked(typ)),
-                }
+                let resolved = analyzer::resolve_operation(
+                    &operand.typ(),
+                    builtins::unary_operation(*op),
+                    &[],
+                )?;
+                self.evaluate_builtin_call(resolved, Some((operand, exp.span)), &[], mode)
             }
-            ast::Expression::BinaryExp {
-                op: op @ (ast::BinaryOp::Cand | ast::BinaryOp::Cor),
-                left,
-                right,
-            } => self.short_circuit(*op, left, right, mode),
             ast::Expression::BinaryExp { op, left, right } => {
-                let left = self.expression(left, mode)?;
-                let right = self.expression(right, mode)?;
-                let typ = binary_type(*op, &left.typ(), &right.typ())?;
-                match (left, right) {
-                    (Outcome::Value(a), Outcome::Value(b)) => {
-                        Ok(Outcome::Value(apply_binary(*op, a, b)?))
-                    }
-                    _ => Ok(Outcome::Checked(typ)),
+                let Some(target) = builtins::binary_operation(*op) else {
+                    return self.short_circuit(*op, left, right, mode);
+                };
+                let left_outcome = self.expression(left, mode)?;
+                let resolved = analyzer::resolve_operation(&left_outcome.typ(), target.name, &[])?;
+                let result = self.evaluate_builtin_call(
+                    resolved,
+                    Some((left_outcome, left.span)),
+                    std::slice::from_ref(right.as_ref()),
+                    mode,
+                )?;
+                if target.negated {
+                    let not_op = analyzer::resolve_operation(&result.typ(), "not", &[])?;
+                    self.evaluate_builtin_call(not_op, Some((result, None)), &[], mode)
+                } else {
+                    Ok(result)
                 }
             }
         }
@@ -421,7 +425,7 @@ impl Evaluator<'_, '_> {
                 let op = analyzer::resolve_operation(&target.typ(), "fetch", &[])?;
                 return self.evaluate_builtin_call(
                     op,
-                    Some(target),
+                    Some((target, None)),
                     std::slice::from_ref(index.as_ref()),
                     mode,
                 );
@@ -479,7 +483,7 @@ impl Evaluator<'_, '_> {
     fn evaluate_builtin_call(
         &mut self,
         op: ResolvedOp,
-        first: Option<Outcome>,
+        first: Option<(Outcome, Option<SourceSpan>)>,
         args: &[ast::SpannedExpression],
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
@@ -493,10 +497,13 @@ impl Evaluator<'_, '_> {
         }
         let result_type = analyzer::single_result(op.op(), op.returns())?;
 
-        let outcomes = first.into_iter().map(|outcome| (Ok(outcome), None)).chain(
-            args.iter()
-                .map(|arg| (self.expression(arg, mode), arg.span)),
-        );
+        let outcomes = first
+            .into_iter()
+            .map(|(outcome, span)| (Ok(outcome), span))
+            .chain(
+                args.iter()
+                    .map(|arg| (self.expression(arg, mode), arg.span)),
+            );
         let mut values = Vec::with_capacity(arg_count);
         for ((outcome, span), want) in outcomes.zip(op.args()) {
             let outcome = outcome?;
@@ -1114,188 +1121,6 @@ fn real_to_int(name: &str, integral: f64) -> Result<ConstValue, SemanticError> {
         Ok(ConstValue::Int(integral as i64))
     } else {
         Err(signal(name, "overflow"))
-    }
-}
-
-fn unary_type(op: ast::UnaryOp, typ: &TypeSpec) -> Result<TypeSpec, SemanticError> {
-    let want = match op {
-        ast::UnaryOp::Negate if matches!(typ, TypeSpec::Int | TypeSpec::Real) => {
-            return Ok(typ.clone())
-        }
-        ast::UnaryOp::Not if *typ == TypeSpec::Bool => return Ok(TypeSpec::Bool),
-        ast::UnaryOp::Negate => "Int or Real",
-        ast::UnaryOp::Not => "Bool",
-    };
-    Err(SemanticError::TypeMismatch(
-        format!("{typ:?}"),
-        want.to_owned(),
-    ))
-}
-
-fn apply_unary(op: ast::UnaryOp, value: ConstValue) -> Result<ConstValue, SemanticError> {
-    match (op, value) {
-        (ast::UnaryOp::Negate, ConstValue::Int(i)) => apply_int(IntOp::Minus, &[i]),
-        (ast::UnaryOp::Negate, value @ ConstValue::Real(_)) => apply_real(RealOp::Minus, &[value]),
-        (ast::UnaryOp::Not, value @ ConstValue::Bool(_)) => apply_bool(BoolOp::Not, &[value]),
-        _ => Err(SemanticError::InvalidState),
-    }
-}
-
-/// The name of the operation that an infix operator stands for (Appendix II). A negated
-/// comparison such as `~<` is the negation of the operation it names.
-fn operation_name(op: ast::BinaryOp) -> &'static str {
-    match op {
-        ast::BinaryOp::Add => "add",
-        ast::BinaryOp::Sub => "sub",
-        ast::BinaryOp::Concat => "concat",
-        ast::BinaryOp::Mul => "mul",
-        ast::BinaryOp::Div => "div",
-        ast::BinaryOp::Remainder => "mod",
-        ast::BinaryOp::Pow => "power",
-        ast::BinaryOp::Equals | ast::BinaryOp::NotEquals => "equal",
-        ast::BinaryOp::LessThan | ast::BinaryOp::NotLessThan => "lt",
-        ast::BinaryOp::LessThanOrEqual | ast::BinaryOp::NotLessThanOrEqual => "le",
-        ast::BinaryOp::GreaterThan | ast::BinaryOp::NotGreaterThan => "gt",
-        ast::BinaryOp::GreaterThanOrEqual | ast::BinaryOp::NotGreaterThanOrEqual => "ge",
-        ast::BinaryOp::And => "and",
-        ast::BinaryOp::Or => "or",
-        ast::BinaryOp::Cand => "cand",
-        ast::BinaryOp::Cor => "cor",
-    }
-}
-
-fn is_comparison(op: ast::BinaryOp) -> bool {
-    op.is_boolean() && !is_logical(op)
-}
-
-fn is_logical(op: ast::BinaryOp) -> bool {
-    matches!(
-        op,
-        ast::BinaryOp::And | ast::BinaryOp::Or | ast::BinaryOp::Cand | ast::BinaryOp::Cor
-    )
-}
-
-/// The type of `left op right`, or the error for an operation that the operands' type doesn't
-/// have. Evaluation and check mode share these rules, so a skipped operand is held to the same
-/// ones.
-fn binary_type(
-    op: ast::BinaryOp,
-    left: &TypeSpec,
-    right: &TypeSpec,
-) -> Result<TypeSpec, SemanticError> {
-    if left != right {
-        return Err(SemanticError::TypeMismatch(
-            format!("{left:?}"),
-            format!("{right:?}"),
-        ));
-    }
-    let unknown = || {
-        Err(SemanticError::UnknownOperation {
-            typ: format!("{left:?}"),
-            name: operation_name(op).to_owned(),
-        })
-    };
-    match left {
-        TypeSpec::Int | TypeSpec::Real if is_logical(op) => Err(SemanticError::TypeMismatch(
-            format!("{left:?}"),
-            "Bool".to_owned(),
-        )),
-        TypeSpec::Real if op == ast::BinaryOp::Remainder => unknown(),
-        TypeSpec::Int | TypeSpec::Real if op == ast::BinaryOp::Concat => unknown(),
-        TypeSpec::Int | TypeSpec::Real if is_comparison(op) => Ok(TypeSpec::Bool),
-        TypeSpec::Int | TypeSpec::Real => Ok(left.clone()),
-        TypeSpec::Bool
-            if is_logical(op) || matches!(op, ast::BinaryOp::Equals | ast::BinaryOp::NotEquals) =>
-        {
-            Ok(TypeSpec::Bool)
-        }
-        TypeSpec::String if op == ast::BinaryOp::Concat => Ok(TypeSpec::String),
-        TypeSpec::Char | TypeSpec::String if is_comparison(op) => Ok(TypeSpec::Bool),
-        TypeSpec::Null if matches!(op, ast::BinaryOp::Equals | ast::BinaryOp::NotEquals) => {
-            Ok(TypeSpec::Bool)
-        }
-        TypeSpec::Bool | TypeSpec::Char | TypeSpec::String | TypeSpec::Null => unknown(),
-        TypeSpec::Array(_) | TypeSpec::Stream => Err(SemanticError::InvalidState),
-    }
-}
-
-/// Compare two values, or return `None` if `op` isn't a comparison. `~<` and the other negated
-/// comparisons are the negation of the comparison they name.
-fn compare<T: PartialOrd + ?Sized>(op: ast::BinaryOp, a: &T, b: &T) -> Option<bool> {
-    let (comparison, negated) = match op {
-        ast::BinaryOp::NotLessThan => (ast::BinaryOp::LessThan, true),
-        ast::BinaryOp::NotLessThanOrEqual => (ast::BinaryOp::LessThanOrEqual, true),
-        ast::BinaryOp::NotGreaterThan => (ast::BinaryOp::GreaterThan, true),
-        ast::BinaryOp::NotGreaterThanOrEqual => (ast::BinaryOp::GreaterThanOrEqual, true),
-        op => (op, false),
-    };
-    let result = match comparison {
-        ast::BinaryOp::Equals => a == b,
-        ast::BinaryOp::NotEquals => a != b,
-        ast::BinaryOp::LessThan => a < b,
-        ast::BinaryOp::LessThanOrEqual => a <= b,
-        ast::BinaryOp::GreaterThan => a > b,
-        ast::BinaryOp::GreaterThanOrEqual => a >= b,
-        _ => return None,
-    };
-    Some(result != negated)
-}
-
-/// Apply an operator to two values that `binary_type` has accepted.
-fn apply_binary(
-    op: ast::BinaryOp,
-    left: ConstValue,
-    right: ConstValue,
-) -> Result<ConstValue, SemanticError> {
-    let int_op = |op| match op {
-        ast::BinaryOp::Add => Some(IntOp::Add),
-        ast::BinaryOp::Sub => Some(IntOp::Sub),
-        ast::BinaryOp::Mul => Some(IntOp::Mul),
-        ast::BinaryOp::Div => Some(IntOp::Div),
-        ast::BinaryOp::Remainder => Some(IntOp::Mod),
-        ast::BinaryOp::Pow => Some(IntOp::Power),
-        _ => None,
-    };
-    let real_op = |op| match op {
-        ast::BinaryOp::Add => Some(RealOp::Add),
-        ast::BinaryOp::Sub => Some(RealOp::Sub),
-        ast::BinaryOp::Mul => Some(RealOp::Mul),
-        ast::BinaryOp::Div => Some(RealOp::Div),
-        ast::BinaryOp::Pow => Some(RealOp::Power),
-        _ => None,
-    };
-    if is_comparison(op) {
-        let result = match (&left, &right) {
-            (ConstValue::Int(a), ConstValue::Int(b)) => compare(op, a, b),
-            (ConstValue::Real(a), ConstValue::Real(b)) => compare(op, a, b),
-            (ConstValue::Bool(a), ConstValue::Bool(b)) => compare(op, a, b),
-            (ConstValue::Char(a), ConstValue::Char(b)) => compare(op, &a.0, &b.0),
-            (ConstValue::String(a), ConstValue::String(b)) => compare(op, &a.0[..], &b.0[..]),
-            (ConstValue::Null, ConstValue::Null) => compare(op, &(), &()),
-            _ => None,
-        };
-        return result
-            .map(ConstValue::Bool)
-            .ok_or(SemanticError::InvalidState);
-    }
-    match (left, right) {
-        (ConstValue::Int(a), ConstValue::Int(b)) => match int_op(op) {
-            Some(int_op) => apply_int(int_op, &[a, b]),
-            None => Err(SemanticError::InvalidState),
-        },
-        (left @ ConstValue::Real(_), right @ ConstValue::Real(_)) => match real_op(op) {
-            Some(real_op) => apply_real(real_op, &[left, right]),
-            None => Err(SemanticError::InvalidState),
-        },
-        (left @ ConstValue::Bool(_), right @ ConstValue::Bool(_)) => match op {
-            ast::BinaryOp::And => apply_bool(BoolOp::And, &[left, right]),
-            ast::BinaryOp::Or => apply_bool(BoolOp::Or, &[left, right]),
-            _ => Err(SemanticError::InvalidState),
-        },
-        (ConstValue::String(a), ConstValue::String(b)) if op == ast::BinaryOp::Concat => {
-            string_concat(&a.0, &b.0, "string$concat").map(ConstValue::String)
-        }
-        _ => Err(SemanticError::InvalidState),
     }
 }
 

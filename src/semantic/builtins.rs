@@ -196,6 +196,7 @@
 use std::fmt;
 
 use super::sem_tree::TypeSpec;
+use crate::parser::ast;
 
 /// The built-in types that operations belong to. A parameterised type has one entry for every
 /// parameter, so `array[int]` and `array[bool]` share `Array`'s operations.
@@ -956,6 +957,52 @@ pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
     let owner_type = BuiltinType::of(owner);
     let op = table().find(|op| op.owner == owner_type && op.name == name)?;
     ResolvedOp::new(op, owner.clone())
+}
+
+/// The type operation an infix operator expands to (CLU §10.7).
+///
+/// Negated comparisons such as `a ~< b` expand to `~(a < b)`, so they resolve the comparison
+/// operation and then apply `not` to its result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BinaryOpTarget {
+    pub name: &'static str,
+    pub negated: bool,
+}
+
+/// The operation name for a prefix operator (CLU §10.7).
+pub fn unary_operation(op: ast::UnaryOp) -> &'static str {
+    match op {
+        ast::UnaryOp::Negate => "minus",
+        ast::UnaryOp::Not => "not",
+    }
+}
+
+/// The type operation an infix operator expands to (CLU §10.7), or `None` for the short-circuit
+/// control-flow operators `cand` and `cor` (CLU §10.8).
+pub fn binary_operation(op: ast::BinaryOp) -> Option<BinaryOpTarget> {
+    let (name, negated) = match op {
+        ast::BinaryOp::Add => ("add", false),
+        ast::BinaryOp::Sub => ("sub", false),
+        ast::BinaryOp::Concat => ("concat", false),
+        ast::BinaryOp::Mul => ("mul", false),
+        ast::BinaryOp::Div => ("div", false),
+        ast::BinaryOp::Remainder => ("mod", false),
+        ast::BinaryOp::Pow => ("power", false),
+        ast::BinaryOp::Equals => ("equal", false),
+        ast::BinaryOp::NotEquals => ("equal", true),
+        ast::BinaryOp::LessThan => ("lt", false),
+        ast::BinaryOp::NotLessThan => ("lt", true),
+        ast::BinaryOp::LessThanOrEqual => ("le", false),
+        ast::BinaryOp::NotLessThanOrEqual => ("le", true),
+        ast::BinaryOp::GreaterThan => ("gt", false),
+        ast::BinaryOp::NotGreaterThan => ("gt", true),
+        ast::BinaryOp::GreaterThanOrEqual => ("ge", false),
+        ast::BinaryOp::NotGreaterThanOrEqual => ("ge", true),
+        ast::BinaryOp::And => ("and", false),
+        ast::BinaryOp::Or => ("or", false),
+        ast::BinaryOp::Cand | ast::BinaryOp::Cor => return None,
+    };
+    Some(BinaryOpTarget { name, negated })
 }
 
 #[cfg(test)]

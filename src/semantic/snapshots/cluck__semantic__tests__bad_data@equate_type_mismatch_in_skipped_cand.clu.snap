@@ -9,6 +9,6 @@ src: |
   end start_up
 err: |-
   TypeMismatch(
-      "Int",
       "Bool",
+      "Int",
   )

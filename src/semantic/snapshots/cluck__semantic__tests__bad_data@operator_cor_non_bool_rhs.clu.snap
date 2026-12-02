@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/operator_cor_non_bool_rhs.clu
+---
+src: |
+  start_up = proc() returns (bool)
+      return (false cor 1)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Bool",
+  )
