@@ -19,5 +19,5 @@ target/
 a.out
 
 # Local directories with data and details that don't need to be included into the repository
-localdocs/
+localdocs
 manual_tests/
