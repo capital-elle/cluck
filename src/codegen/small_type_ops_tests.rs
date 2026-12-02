@@ -14,6 +14,7 @@ use crate::testing::utils::{analyze_str, jit_engine, proc0, proc1, proc2, read_s
 const BOOL_FIXTURE: &str = "test_inputs/good/bool_operations.clu";
 const CHAR_FIXTURE: &str = "test_inputs/good/char_operations.clu";
 const NULL_FIXTURE: &str = "test_inputs/good/null_operations.clu";
+const OPERATORS_FIXTURE: &str = "test_inputs/good/bool_char_null_operators.clu";
 const ABORT_CASE: &str = "CLUCK_SMALL_OPS_ABORT_CASE";
 
 // `ud2` raises SIGILL on x86-64; `brk`/`trap` raise SIGTRAP on AArch64 and PowerPC64.
@@ -169,6 +170,136 @@ fn null_operations_return_expected_constants() {
     });
 }
 
+/// Parity and trap tests for bool, char, and null operators.
+mod operators {
+    use super::*;
+
+    #[test]
+    fn char_operators_are_unsigned_and_match_u8_order() {
+        with_fixture(OPERATORS_FIXTURE, |engine| {
+            assert!(nullary_bool(engine, "high_char_gt_a")());
+
+            type CharPred = fn(&u8, &u8) -> bool;
+            let ops: [(&str, CharPred); 10] = [
+                ("op_char_eq", |a, b| a == b),
+                ("op_char_ne", |a, b| a != b),
+                ("op_char_lt", |a, b| a < b),
+                ("op_char_le", |a, b| a <= b),
+                ("op_char_ge", |a, b| a >= b),
+                ("op_char_gt", |a, b| a > b),
+                ("op_char_not_lt", |a, b| !(a < b)),
+                ("op_char_not_le", |a, b| !(a <= b)),
+                ("op_char_not_ge", |a, b| !(a >= b)),
+                ("op_char_not_gt", |a, b| !(a > b)),
+            ];
+            for (name, expected) in ops {
+                let op = char_cmp(engine, name);
+                for a in CHAR_EDGES {
+                    for b in CHAR_EDGES {
+                        assert_eq!(op(a, b), expected(&a, &b), "{name}({a}, {b})");
+                    }
+                }
+            }
+        });
+    }
+
+    #[test]
+    fn bool_and_null_operators_match_operations() {
+        with_fixture(OPERATORS_FIXTURE, |engine| {
+            let eq = binary_bool(engine, "op_bool_eq");
+            let ne = binary_bool(engine, "op_bool_ne");
+            let and = binary_bool(engine, "op_bool_and");
+            let or = binary_bool(engine, "op_bool_or");
+            let not = unary_bool(engine, "op_bool_not");
+
+            for a in [false, true] {
+                assert_eq!(not(a), !a, "op_bool_not({a})");
+                for b in [false, true] {
+                    assert_eq!(eq(a, b), a == b, "op_bool_eq({a}, {b})");
+                    assert_eq!(ne(a, b), a != b, "op_bool_ne({a}, {b})");
+                    assert_eq!(and(a, b), a && b, "op_bool_and({a}, {b})");
+                    assert_eq!(or(a, b), a || b, "op_bool_or({a}, {b})");
+                }
+            }
+
+            assert!(nullary_bool(engine, "op_null_eq")());
+            assert!(!nullary_bool(engine, "op_null_ne")());
+
+            // SAFETY: these procs take one i64 and return a CLU bool.
+            let and_eager = unsafe { proc1::<i64>(engine, "op_bool_and_eager") };
+            let or_eager = unsafe { proc1::<i64>(engine, "op_bool_or_eager") };
+            let null_eq_lhs = unsafe { proc1::<i64>(engine, "op_null_eq_trap_lhs") };
+            let null_eq_rhs = unsafe { proc1::<i64>(engine, "op_null_eq_trap_rhs") };
+            let null_ne_rhs = unsafe { proc1::<i64>(engine, "op_null_ne_trap_rhs") };
+            assert!(!slot_bool(and_eager(0)));
+            assert!(slot_bool(or_eager(0)));
+            assert!(slot_bool(null_eq_lhs(0)));
+            assert!(slot_bool(null_eq_rhs(255)));
+            assert!(!slot_bool(null_ne_rhs(255)));
+        });
+    }
+
+    pub(super) const ABORTS: &[(&str, &str, &str, i64)] = &[
+        (
+            "op_bool_and_eager_trap",
+            OPERATORS_FIXTURE,
+            "op_bool_and_eager",
+            -1,
+        ),
+        (
+            "op_bool_or_eager_trap",
+            OPERATORS_FIXTURE,
+            "op_bool_or_eager",
+            256,
+        ),
+        (
+            "op_null_eq_trap_lhs",
+            OPERATORS_FIXTURE,
+            "op_null_eq_trap_lhs",
+            -1,
+        ),
+        (
+            "op_null_eq_trap_rhs",
+            OPERATORS_FIXTURE,
+            "op_null_eq_trap_rhs",
+            256,
+        ),
+        (
+            "op_null_ne_trap_rhs",
+            OPERATORS_FIXTURE,
+            "op_null_ne_trap_rhs",
+            -1,
+        ),
+    ];
+
+    pub(super) const NO_ABORTS: &[(&str, &str, &str, i64)] = &[
+        (
+            "op_bool_and_eager_ok",
+            OPERATORS_FIXTURE,
+            "op_bool_and_eager",
+            0,
+        ),
+        (
+            "op_bool_or_eager_ok",
+            OPERATORS_FIXTURE,
+            "op_bool_or_eager",
+            255,
+        ),
+        (
+            "op_null_eq_ok_lhs",
+            OPERATORS_FIXTURE,
+            "op_null_eq_trap_lhs",
+            0,
+        ),
+        (
+            "op_null_ne_ok_rhs",
+            OPERATORS_FIXTURE,
+            "op_null_ne_trap_rhs",
+            255,
+        ),
+    ];
+}
+
 const ABORTS: &[(&str, &str, &str, i64)] = &[
     ("bool_and_eager_trap", BOOL_FIXTURE, "bool_and_eager", -1),
     ("bool_or_eager_trap", BOOL_FIXTURE, "bool_or_eager", 256),
@@ -237,7 +368,7 @@ fn run_case(case: &str) -> (std::process::ExitStatus, String) {
 
 #[test]
 fn out_of_range_i2c_and_null_argument_traps_abort() {
-    for (case, ..) in ABORTS {
+    for (case, ..) in ABORTS.iter().chain(operators::ABORTS) {
         let (status, printed) = run_case(case);
         assert_eq!(
             status.signal(),
@@ -245,7 +376,7 @@ fn out_of_range_i2c_and_null_argument_traps_abort() {
             "{case} exited with {status}:\n{printed}"
         );
     }
-    for (case, ..) in NO_ABORTS {
+    for (case, ..) in NO_ABORTS.iter().chain(operators::NO_ABORTS) {
         let (status, printed) = run_case(case);
         assert!(status.success(), "{case} exited with {status}:\n{printed}");
     }
@@ -260,6 +391,8 @@ fn abort_case_child() {
     let (_, fixture, name, arg) = ABORTS
         .iter()
         .chain(NO_ABORTS)
+        .chain(operators::ABORTS)
+        .chain(operators::NO_ABORTS)
         .find(|(name, ..)| *name == case)
         .unwrap_or_else(|| panic!("no case named {case}"));
     with_fixture(fixture, |engine| {
