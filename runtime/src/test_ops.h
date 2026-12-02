@@ -29,6 +29,15 @@ template <typename Call> clu_slot normal(Call call)
     return out[0];
 }
 
+template <typename Call> bool normal_bool(Call call)
+{
+    const uint8_t value = normal(call).b;
+    if (value != 0 && value != 1) {
+        ADD_FAILURE() << "expected bool slot 0 or 1, got " << static_cast<int>(value);
+    }
+    return value != 0;
+}
+
 inline void *array_create(int64_t low, int64_t elem_size)
 {
     return normal([&](clu_slot *out) { return CLU_RT_array_create(out, low, elem_size); }).p;
@@ -137,6 +146,61 @@ inline int64_t real_exponent(double value)
 inline double real_mantissa(double value)
 {
     return normal([&](clu_slot *out) { return CLU_RT_real_mantissa(out, value); }).r;
+}
+
+inline int64_t string_size(const void *string)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_size(out, string); }).i;
+}
+
+inline bool string_empty(const void *string)
+{
+    return normal_bool([&](clu_slot *out) { return CLU_RT_string_empty(out, string); });
+}
+
+inline uint8_t string_fetch(const void *string, int64_t index)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_fetch(out, string, index); }).b;
+}
+
+inline int64_t string_indexc(uint8_t c, const void *string)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_indexc(out, c, string); }).i;
+}
+
+inline int64_t string_indexs(const void *pattern, const void *string)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_indexs(out, pattern, string); }).i;
+}
+
+inline bool string_lt(const void *a, const void *b)
+{
+    return normal_bool([&](clu_slot *out) { return CLU_RT_string_lt(out, a, b); });
+}
+
+inline bool string_le(const void *a, const void *b)
+{
+    return normal_bool([&](clu_slot *out) { return CLU_RT_string_le(out, a, b); });
+}
+
+inline bool string_ge(const void *a, const void *b)
+{
+    return normal_bool([&](clu_slot *out) { return CLU_RT_string_ge(out, a, b); });
+}
+
+inline bool string_gt(const void *a, const void *b)
+{
+    return normal_bool([&](clu_slot *out) { return CLU_RT_string_gt(out, a, b); });
+}
+
+inline bool string_equal(const void *a, const void *b)
+{
+    return normal_bool([&](clu_slot *out) { return CLU_RT_string_equal(out, a, b); });
+}
+
+inline void *string_copy(const void *string)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_copy(out, string); }).p;
 }
 
 inline void *string_s2ac(const void *string)

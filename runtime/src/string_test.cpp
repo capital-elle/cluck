@@ -7,6 +7,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <limits>
 #include <string>
 
 using cluck::test::make;
@@ -19,7 +21,115 @@ std::string elements_of(const cluck::RuntimeArray *array)
     return std::string(static_cast<const char *>(array->elements),
                        static_cast<size_t>(array->size));
 }
+
+void expect_order(const std::string &lhs_text, const std::string &rhs_text, int expected)
+{
+    const auto *a = make(lhs_text);
+    const auto *b = make(rhs_text);
+    EXPECT_EQ(cluck::test::string_lt(a, b), expected < 0);
+    EXPECT_EQ(cluck::test::string_le(a, b), expected <= 0);
+    EXPECT_EQ(cluck::test::string_ge(a, b), expected >= 0);
+    EXPECT_EQ(cluck::test::string_gt(a, b), expected > 0);
+
+    EXPECT_EQ(cluck::test::string_lt(b, a), expected > 0);
+    EXPECT_EQ(cluck::test::string_le(b, a), expected >= 0);
+    EXPECT_EQ(cluck::test::string_ge(b, a), expected <= 0);
+    EXPECT_EQ(cluck::test::string_gt(b, a), expected < 0);
+}
 } // namespace
+
+TEST(StringRuntimeTest, SizeAndEmptyCountBytes)
+{
+    const auto *empty = make("");
+    EXPECT_EQ(cluck::test::string_size(empty), 0);
+    EXPECT_TRUE(cluck::test::string_empty(empty));
+
+    const auto *with_nul = make(std::string("a\0b", 3));
+    EXPECT_EQ(cluck::test::string_size(with_nul), 3);
+    EXPECT_FALSE(cluck::test::string_empty(with_nul));
+
+    const auto *utf8 = make("\xc3\xa9");
+    EXPECT_EQ(cluck::test::string_size(utf8), 2);
+    EXPECT_FALSE(cluck::test::string_empty(utf8));
+}
+
+TEST(StringRuntimeTest, FetchIsOneBasedAndReadsRawBytes)
+{
+    const auto *string = make(std::string("a\0b\xff", 4));
+    EXPECT_EQ(cluck::test::string_fetch(string, 1), 'a');
+    EXPECT_EQ(cluck::test::string_fetch(string, 2), 0x00);
+    EXPECT_EQ(cluck::test::string_fetch(string, 3), 'b');
+    EXPECT_EQ(cluck::test::string_fetch(string, 4), 0xff);
+}
+
+TEST(StringRuntimeTest, IndexcFindsFirstMatchingByteOrZero)
+{
+    const auto *repeated = make("banana");
+    EXPECT_EQ(cluck::test::string_indexc('b', repeated), 1);
+    EXPECT_EQ(cluck::test::string_indexc('a', repeated), 2);
+    EXPECT_EQ(cluck::test::string_indexc('z', repeated), 0);
+
+    const auto *with_nul = make(std::string("a\0b\xff", 4));
+    EXPECT_EQ(cluck::test::string_indexc('\0', with_nul), 2);
+    EXPECT_EQ(cluck::test::string_indexc('b', with_nul), 3);
+    EXPECT_EQ(cluck::test::string_indexc(0xff, with_nul), 4);
+
+    EXPECT_EQ(cluck::test::string_indexc('a', make("")), 0);
+}
+
+TEST(StringRuntimeTest, IndexsFindsFirstSubstringOrZero)
+{
+    const auto *text = make("xabab");
+    EXPECT_EQ(cluck::test::string_indexs(make("ab"), text), 2);
+    EXPECT_EQ(cluck::test::string_indexs(make("bab"), text), 3);
+    EXPECT_EQ(cluck::test::string_indexs(make("xz"), text), 0);
+    EXPECT_EQ(cluck::test::string_indexs(make("xabab!"), text), 0);
+    EXPECT_EQ(cluck::test::string_indexs(make(""), text), 1);
+
+    const auto *empty = make("");
+    EXPECT_EQ(cluck::test::string_indexs(make(""), empty), 1);
+    EXPECT_EQ(cluck::test::string_indexs(make("a"), empty), 0);
+
+    EXPECT_EQ(cluck::test::string_indexs(make("aab"), make("aaab")), 2);
+
+    const auto *with_nul = make(std::string("a\0c\0b", 5));
+    EXPECT_EQ(cluck::test::string_indexs(make(std::string("\0b", 2)), with_nul), 4);
+    EXPECT_EQ(cluck::test::string_indexs(make(std::string("a\0b", 3)), with_nul), 0);
+}
+
+TEST(StringRuntimeTest, ComparisonsUseUnsignedLexicographicOrder)
+{
+    expect_order("", "", 0);
+    expect_order(std::string("a\0b", 3), std::string("a\0b", 3), 0);
+
+    expect_order("a", "\xff", -1);
+    expect_order("\x7f", "\x80", -1);
+    expect_order("", "a", -1);
+    expect_order("ab", "abc", -1);
+    expect_order(std::string("a\0", 2), std::string("a\0\0", 3), -1);
+    expect_order(std::string("a\0b", 3), std::string("a\0c", 3), -1);
+}
+
+TEST(StringRuntimeTest, EqualComparesSizeAndAllBytes)
+{
+    const auto *s = make(std::string("a\0b", 3));
+    EXPECT_TRUE(cluck::test::string_equal(s, s));
+    EXPECT_TRUE(cluck::test::string_equal(s, make(std::string("a\0b", 3))));
+    EXPECT_TRUE(cluck::test::string_equal(make(""), make("")));
+
+    EXPECT_FALSE(cluck::test::string_equal(make("ab"), make("abc")));
+    EXPECT_FALSE(cluck::test::string_equal(make(""), make("a")));
+    EXPECT_FALSE(cluck::test::string_equal(s, make(std::string("a\0c", 3))));
+}
+
+TEST(StringRuntimeTest, CopyReturnsSamePointer)
+{
+    const auto *text = make("hello");
+    EXPECT_EQ(cluck::test::string_copy(text), text);
+
+    const auto *empty = make("");
+    EXPECT_EQ(cluck::test::string_copy(empty), empty);
+}
 
 TEST(StringRuntimeTest, S2acCopiesEveryByteIntoAnArrayFromOne)
 {
@@ -78,6 +188,18 @@ TEST(StringRuntimeTest, StringsComeFromTheCollector)
 }
 
 #if GTEST_HAS_DEATH_TEST
+TEST(StringRuntimeDeathTest, FetchOutOfBoundsAborts)
+{
+    const auto *text = make("ab");
+    EXPECT_DEATH(cluck::test::string_fetch(text, 0), "CLU string runtime: fetch: bounds");
+    EXPECT_DEATH(cluck::test::string_fetch(text, 3), "CLU string runtime: fetch: bounds");
+    EXPECT_DEATH(cluck::test::string_fetch(text, std::numeric_limits<int64_t>::min()),
+                 "CLU string runtime: fetch: bounds");
+    EXPECT_DEATH(cluck::test::string_fetch(text, std::numeric_limits<int64_t>::max()),
+                 "CLU string runtime: fetch: bounds");
+    EXPECT_DEATH(cluck::test::string_fetch(make(""), 1), "CLU string runtime: fetch: bounds");
+}
+
 TEST(StringRuntimeDeathTest, Ac2sOfAWideArrayAborts)
 {
     EXPECT_DEATH(cluck::test::string_ac2s(cluck::test::array_create(1, 8)), "array of one-byte elements");
