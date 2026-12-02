@@ -25,6 +25,7 @@ inline uint8_t *string_bytes(RuntimeString *string)
 }
 
 // Returns nullptr if the string can't be allocated.
+RuntimeString *alloc_string(size_t size);
 RuntimeString *new_string(const uint8_t *bytes, size_t size);
 } // namespace cluck
 

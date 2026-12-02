@@ -17,6 +17,8 @@ foreach(symbol
     CLU_RT_string_indexc CLU_RT_string_indexs
     CLU_RT_string_lt CLU_RT_string_le CLU_RT_string_ge CLU_RT_string_gt
     CLU_RT_string_equal CLU_RT_string_copy
+    CLU_RT_string_c2s CLU_RT_string_concat CLU_RT_string_append
+    CLU_RT_string_rest CLU_RT_string_substr
     CLU_RT_string_s2ac CLU_RT_string_ac2s
     clu_fail clu_panic clu_string_size clu_string_bytes clu_string_new clu_string_cstr
     clu_alloc clu_root_new clu_root_get clu_root_free clu_foreign_new clu_foreign_payload)
