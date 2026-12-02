@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_char_i2c_type_mismatch_in_skipped_cand.clu
+---
+src: |
+  start_up = proc()
+      b = false cand (char$i2c(false) = 'a')
+  end start_up
+err: |-
+  TypeMismatch(
+      "Bool",
+      "Int",
+  )

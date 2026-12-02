@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    n: int := char$i2c(65)
+    return (0)
+end start_up

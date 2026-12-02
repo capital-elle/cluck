@@ -11,7 +11,9 @@ use crate::lex::{CluChar, CluString, SourceSpan};
 use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
-use super::builtins::{BuiltinType, Implementation, InlineOp, IntOp, RealOp, ResolvedOp};
+use super::builtins::{
+    BoolOp, BuiltinType, CharOp, Implementation, InlineOp, IntOp, NullOp, RealOp, ResolvedOp,
+};
 use super::error::SemanticError;
 use super::sem_tree::{Primary, TypeSpec};
 
@@ -513,6 +515,8 @@ impl Evaluator<'_, '_> {
 
 fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
     match op.op().implementation {
+        Implementation::Inline(InlineOp::Null(null_op)) => apply_null(null_op, values),
+        Implementation::Inline(InlineOp::Bool(bool_op)) => apply_bool(bool_op, values),
         Implementation::Inline(InlineOp::Int(int_op)) => {
             let ints = values
                 .iter()
@@ -524,7 +528,46 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
             apply_int(int_op, &ints)
         }
         Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
+        Implementation::Inline(InlineOp::Char(char_op)) => apply_char(char_op, values),
         Implementation::Runtime(_) => apply_runtime(op, values),
+    }
+}
+
+fn apply_null(op: NullOp, args: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ConstValue::{Bool, Null};
+    match (op, args) {
+        (NullOp::Equal, &[Null, Null]) => Ok(Bool(true)),
+        (NullOp::Copy, &[Null]) => Ok(Null),
+        _ => Err(SemanticError::InvalidState),
+    }
+}
+
+fn apply_bool(op: BoolOp, args: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ConstValue::Bool;
+    match (op, args) {
+        (BoolOp::And, &[Bool(a), Bool(b)]) => Ok(Bool(a && b)),
+        (BoolOp::Or, &[Bool(a), Bool(b)]) => Ok(Bool(a || b)),
+        (BoolOp::Not, &[Bool(a)]) => Ok(Bool(!a)),
+        (BoolOp::Equal, &[Bool(a), Bool(b)]) => Ok(Bool(a == b)),
+        (BoolOp::Copy, &[Bool(a)]) => Ok(Bool(a)),
+        _ => Err(SemanticError::InvalidState),
+    }
+}
+
+fn apply_char(op: CharOp, args: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ConstValue::{Bool, Char, Int};
+    match (op, args) {
+        (CharOp::I2c, &[Int(i)]) => u8::try_from(i)
+            .map(|byte| Char(CluChar(byte)))
+            .map_err(|_| signal("char$i2c", "illegal_char")),
+        (CharOp::C2i, &[Char(c)]) => Ok(Int(i64::from(c.0))),
+        (CharOp::Lt, &[Char(a), Char(b)]) => Ok(Bool(a.0 < b.0)),
+        (CharOp::Le, &[Char(a), Char(b)]) => Ok(Bool(a.0 <= b.0)),
+        (CharOp::Ge, &[Char(a), Char(b)]) => Ok(Bool(a.0 >= b.0)),
+        (CharOp::Gt, &[Char(a), Char(b)]) => Ok(Bool(a.0 > b.0)),
+        (CharOp::Equal, &[Char(a), Char(b)]) => Ok(Bool(a.0 == b.0)),
+        (CharOp::Copy, &[Char(c)]) => Ok(Char(c)),
+        _ => Err(SemanticError::InvalidState),
     }
 }
 
@@ -998,7 +1041,7 @@ fn apply_unary(op: ast::UnaryOp, value: ConstValue) -> Result<ConstValue, Semant
     match (op, value) {
         (ast::UnaryOp::Negate, ConstValue::Int(i)) => apply_int(IntOp::Minus, &[i]),
         (ast::UnaryOp::Negate, value @ ConstValue::Real(_)) => apply_real(RealOp::Minus, &[value]),
-        (ast::UnaryOp::Not, ConstValue::Bool(b)) => Ok(ConstValue::Bool(!b)),
+        (ast::UnaryOp::Not, value @ ConstValue::Bool(_)) => apply_bool(BoolOp::Not, &[value]),
         _ => Err(SemanticError::InvalidState),
     }
 }
@@ -1146,9 +1189,9 @@ fn apply_binary(
             Some(real_op) => apply_real(real_op, &[left, right]),
             None => Err(SemanticError::InvalidState),
         },
-        (ConstValue::Bool(a), ConstValue::Bool(b)) => match op {
-            ast::BinaryOp::And => Ok(ConstValue::Bool(a & b)),
-            ast::BinaryOp::Or => Ok(ConstValue::Bool(a | b)),
+        (left @ ConstValue::Bool(_), right @ ConstValue::Bool(_)) => match op {
+            ast::BinaryOp::And => apply_bool(BoolOp::And, &[left, right]),
+            ast::BinaryOp::Or => apply_bool(BoolOp::Or, &[left, right]),
             _ => Err(SemanticError::InvalidState),
         },
         _ => Err(SemanticError::InvalidState),

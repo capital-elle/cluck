@@ -58,6 +58,9 @@ pub fn emit_builtin<'ctx>(
     match op.op().implementation {
         Implementation::Inline(InlineOp::Int(int_op)) => emit_int_op(int_op, args, context),
         Implementation::Inline(InlineOp::Real(real_op)) => emit_real_op(real_op, args, context),
+        Implementation::Inline(InlineOp::Null(_) | InlineOp::Bool(_) | InlineOp::Char(_)) => {
+            Err(CodeGenError::Unimplemented)
+        }
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
@@ -83,9 +86,11 @@ fn emit_runtime_call<'ctx>(
         .zip(args)
         .map(|((op_type, typ), &val)| match op_type {
             OpType::Elem => to_call_arg(encode_word(val, typ, context)?),
-            OpType::Int
+            OpType::Null
             | OpType::Bool
+            | OpType::Int
             | OpType::Real
+            | OpType::Char
             | OpType::String
             | OpType::CharArray
             | OpType::Owner => to_call_arg(val),
@@ -117,9 +122,11 @@ fn runtime_function<'ctx>(
         .zip(op.args())
         .map(|(op_type, typ)| match op_type {
             OpType::Elem => word_type.into(),
-            OpType::Int
+            OpType::Null
             | OpType::Bool
+            | OpType::Int
             | OpType::Real
+            | OpType::Char
             | OpType::String
             | OpType::CharArray
             | OpType::Owner => typ.to_basic_type(context),

@@ -1,0 +1,3 @@
+start_up = proc()
+    b = false cand (char$i2c(false) = 'a')
+end start_up

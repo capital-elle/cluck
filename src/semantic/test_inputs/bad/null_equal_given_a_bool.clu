@@ -1,0 +1,3 @@
+start_up = proc() returns (bool)
+    return (null$equal(nil, true))
+end start_up

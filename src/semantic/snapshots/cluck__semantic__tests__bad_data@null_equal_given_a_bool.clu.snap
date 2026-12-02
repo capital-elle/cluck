@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/null_equal_given_a_bool.clu
+---
+src: |
+  start_up = proc() returns (bool)
+      return (null$equal(nil, true))
+  end start_up
+err: |-
+  TypeMismatch(
+      "Bool",
+      "Null",
+  )
