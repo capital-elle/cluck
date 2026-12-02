@@ -1,0 +1,503 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 48
+expression: s
+input_file: src/semantic/test_inputs/good/string_operations.clu
+---
+src: |
+  % The read-only string operations of Appendix II, section 8.
+  start_up = proc() returns (int)
+      s: string := "a\000b"
+      n: int := string$size(s)
+      b: bool := STRING$EMPTY(s)
+      c: char := string$fetch(s, 3)
+      c := s[n]
+      n := string$indexc('b', s)
+      n := string$indexs("\000b", s)
+
+      b := string$lt(s, "b")
+      b := string$le(s, s)
+      b := string$ge("\377", "a")
+      b := string$gt(s, "a")
+      b := string$equal(s, "a\000b")
+      b := string$similar(s, s)
+      s := string$copy(s)
+      string$size(s)
+
+      return (n)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "s",
+                              typ: String,
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      StringLiteral(
+                                          "a\000b",
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "n",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$size,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "b",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$empty,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "c",
+                              typ: Char,
+                              exp: TypedExpression {
+                                  typ: Char,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$fetch,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          3,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "c",
+                              exp: TypedExpression {
+                                  typ: Char,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$fetch,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "n",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "n",
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$indexc,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      CharLiteral(
+                                                          'b',
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "n",
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$indexs,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "\000b",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "b",
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$lt,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "b",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "b",
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$le,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "b",
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$ge,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "\377",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "a",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "b",
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$gt,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "a",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "b",
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$equal,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "a\000b",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "b",
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$similar,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "s",
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$copy,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  string$size,
+                                  String,
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          Identifier(
+                                              "s",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "n",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

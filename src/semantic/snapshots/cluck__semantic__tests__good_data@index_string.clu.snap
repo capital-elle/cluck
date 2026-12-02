@@ -1,0 +1,92 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 48
+expression: s
+input_file: src/semantic/test_inputs/good/index_string.clu
+---
+src: |
+  read = proc(s: string) returns (char)
+      return (s[1])
+  end read
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "read",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: String,
+                      },
+                  ],
+                  returns: [
+                      Char,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Char,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  string$fetch,
+                                                  String,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "s",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "read",
+          Proc {
+              name: "read",
+              args: [
+                  String,
+              ],
+              returns: [
+                  Char,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "read",
+          "test_module",
+      ),
+  ]
