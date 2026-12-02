@@ -1,0 +1,10 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/bad/less_than_bool.clu
+---
+src: |
+  invalid = proc(a: bool, b: bool) returns (bool)
+    return (a < b)
+  end invalid
+error: UnsupportedType

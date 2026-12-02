@@ -18,13 +18,16 @@ use crate::semantic::sem_tree;
 
 use self::typespec::LLVMTypes;
 
+mod bool_ops;
 mod builtin;
+mod char_ops;
 mod error;
 pub use error::CodeGenError;
 mod expression;
 mod int_ops;
 mod main_shim;
 mod module;
+mod null_ops;
 mod outcome;
 mod real_ops;
 mod routine;
@@ -384,6 +387,9 @@ mod power_tests;
 
 #[cfg(all(test, unix))]
 mod real_ops_tests;
+
+#[cfg(all(test, unix))]
+mod small_type_ops_tests;
 
 #[cfg(test)]
 mod tests {

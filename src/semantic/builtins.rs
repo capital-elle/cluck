@@ -218,9 +218,11 @@ impl BuiltinType {
 /// A type in an operation's signature, before the owner's parameters are substituted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpType {
-    Int,
+    Null,
     Bool,
+    Int,
     Real,
+    Char,
     String,
     /// `array[char]`, whatever type the operation belongs to.
     CharArray,
@@ -265,8 +267,26 @@ pub enum Implementation {
 /// The operations that code generation emits inline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InlineOp {
+    Null(NullOp),
+    Bool(BoolOp),
     Int(IntOp),
     Real(RealOp),
+    Char(CharOp),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NullOp {
+    Equal,
+    Copy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoolOp {
+    And,
+    Or,
+    Not,
+    Equal,
+    Copy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -297,6 +317,18 @@ pub enum RealOp {
     I2r,
     R2i,
     Trunc,
+    Lt,
+    Le,
+    Ge,
+    Gt,
+    Equal,
+    Copy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharOp {
+    I2c,
+    C2i,
     Lt,
     Le,
     Ge,
@@ -466,9 +498,14 @@ const fn int_op(
     }
 }
 
+const NULL: &[OpType] = &[OpType::Null];
+const NULLS: &[OpType] = &[OpType::Null, OpType::Null];
+const BOOL: &[OpType] = &[OpType::Bool];
+const BOOLS: &[OpType] = &[OpType::Bool, OpType::Bool];
 const INT: &[OpType] = &[OpType::Int];
 const INTS: &[OpType] = &[OpType::Int, OpType::Int];
-const BOOL: &[OpType] = &[OpType::Bool];
+const CHAR: &[OpType] = &[OpType::Char];
+const CHARS: &[OpType] = &[OpType::Char, OpType::Char];
 
 const fn runtime_op(
     owner: BuiltinType,
@@ -662,14 +699,96 @@ static REAL_OPS: &[Operation] = &[
     real_op("copy", REAL, REAL, &[], RealOp::Copy),
 ];
 
+const fn null_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    op: NullOp,
+) -> Operation {
+    Operation {
+        owner: BuiltinType::Null,
+        name,
+        args,
+        returns,
+        signals: &[],
+        implementation: Implementation::Inline(InlineOp::Null(op)),
+    }
+}
+
+static NULL_OPS: &[Operation] = &[
+    null_op("equal", NULLS, BOOL, NullOp::Equal),
+    // Null is immutable, so two nulls are the same object exactly when they're equal.
+    null_op("similar", NULLS, BOOL, NullOp::Equal),
+    null_op("copy", NULL, NULL, NullOp::Copy),
+];
+
+const fn bool_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    op: BoolOp,
+) -> Operation {
+    Operation {
+        owner: BuiltinType::Bool,
+        name,
+        args,
+        returns,
+        signals: &[],
+        implementation: Implementation::Inline(InlineOp::Bool(op)),
+    }
+}
+
+static BOOL_OPS: &[Operation] = &[
+    bool_op("and", BOOLS, BOOL, BoolOp::And),
+    bool_op("or", BOOLS, BOOL, BoolOp::Or),
+    bool_op("not", BOOL, BOOL, BoolOp::Not),
+    bool_op("equal", BOOLS, BOOL, BoolOp::Equal),
+    // Bools are immutable, so two bools are the same object exactly when they're equal.
+    bool_op("similar", BOOLS, BOOL, BoolOp::Equal),
+    bool_op("copy", BOOL, BOOL, BoolOp::Copy),
+];
+
+const fn char_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    op: CharOp,
+) -> Operation {
+    Operation {
+        owner: BuiltinType::Char,
+        name,
+        args,
+        returns,
+        signals,
+        implementation: Implementation::Inline(InlineOp::Char(op)),
+    }
+}
+
+static CHAR_OPS: &[Operation] = &[
+    char_op("i2c", INT, CHAR, &["illegal_char"], CharOp::I2c),
+    char_op("c2i", CHAR, INT, &[], CharOp::C2i),
+    char_op("lt", CHARS, BOOL, &[], CharOp::Lt),
+    char_op("le", CHARS, BOOL, &[], CharOp::Le),
+    char_op("ge", CHARS, BOOL, &[], CharOp::Ge),
+    char_op("gt", CHARS, BOOL, &[], CharOp::Gt),
+    char_op("equal", CHARS, BOOL, &[], CharOp::Equal),
+    // Chars are immutable, so two chars are the same object exactly when they're equal.
+    char_op("similar", CHARS, BOOL, &[], CharOp::Equal),
+    char_op("copy", CHAR, CHAR, &[], CharOp::Copy),
+];
+
 /// The operations that a CLU program can name as `T$op`.
 fn table() -> impl Iterator<Item = &'static Operation> {
     std::iter::once(&ARRAY_CREATE)
         .chain(ARRAY_CREATION_OPS)
         .chain(ARRAY_ACCESS_OPS)
         .chain(ARRAY_RESIZE_OPS)
+        .chain(NULL_OPS)
+        .chain(BOOL_OPS)
         .chain(INT_OPS)
         .chain(REAL_OPS)
+        .chain(CHAR_OPS)
         .chain(CONVERSION_OPS)
         .chain(STREAM_OPS)
 }
@@ -730,9 +849,11 @@ impl fmt::Debug for ResolvedOp {
 
 fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
     match (typ, owner) {
-        (OpType::Int, _) => Some(TypeSpec::Int),
+        (OpType::Null, _) => Some(TypeSpec::Null),
         (OpType::Bool, _) => Some(TypeSpec::Bool),
+        (OpType::Int, _) => Some(TypeSpec::Int),
         (OpType::Real, _) => Some(TypeSpec::Real),
+        (OpType::Char, _) => Some(TypeSpec::Char),
         (OpType::String, _) => Some(TypeSpec::String),
         (OpType::CharArray, _) => Some(TypeSpec::Array(Box::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),

@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/bool_operation_not_in_manual.clu
+---
+src: |
+  start_up = proc() returns (bool)
+      return (bool$lt(true, false))
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Bool",
+      name: "lt",
+  }

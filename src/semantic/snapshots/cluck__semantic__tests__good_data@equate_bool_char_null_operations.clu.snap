@@ -1,0 +1,361 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equate_bool_char_null_operations.clu
+---
+src: |
+  % Bool, char and null operations in equates are folded, with skipped cand/cor arguments ignored.
+  start_up = proc() returns (int)
+      b_and = bool$and(true, false)
+      b_or = bool$or(false, true)
+      b_not = bool$not(false)
+      b_eq = bool$equal(true, true)
+      b_sim = bool$similar(true, false)
+      b_copy = bool$copy(true)
+
+      c_zero = char$i2c(0)
+      c_mid = char$i2c(128)
+      c_max = char$i2c(255)
+      c_copy = char$copy('\377')
+      i_high = char$c2i('\377')
+      c_gt = char$gt('\377', 'a')
+      c_lt = char$lt('a', '\377')
+      c_le = char$le('\200', '\377')
+      c_ge = char$ge('\200', '\177')
+      c_eq = char$equal('a', 'a')
+      c_sim = char$similar('a', 'b')
+
+      n_copy = null$copy(nil)
+      n_eq = null$equal(nil, nil)
+      n_sim = null$similar(nil, nil)
+
+      skip_cand = false cand (char$i2c(256) = 'a')
+      skip_cor = true cor (char$i2c(-1) = 'a')
+
+      bs: array[bool] := array[bool]$[
+          b_and, b_or, b_not, b_eq, b_sim, b_copy,
+          c_gt, c_lt, c_le, c_ge, c_eq, c_sim,
+          n_eq, n_sim, skip_cand, skip_cor
+      ]
+      cs: array[char] := array[char]$[c_zero, c_mid, c_max, c_copy]
+      n: null := n_copy
+      return (i_high)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "bs",
+                              typ: Array(
+                                  Bool,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Bool,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  Bool,
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  Bool,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              Bool,
+                                                          ),
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          false,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          false,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          false,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          false,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "cs",
+                              typ: Array(
+                                  Char,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Char,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  Char,
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  Char,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              Char,
+                                                          ),
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      CharLiteral(
+                                                          '\000',
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      CharLiteral(
+                                                          '\200',
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      CharLiteral(
+                                                          '\377',
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      CharLiteral(
+                                                          '\377',
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "n",
+                              typ: Null,
+                              exp: TypedExpression {
+                                  typ: Null,
+                                  exp: Primary(
+                                      Nil,
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              255,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

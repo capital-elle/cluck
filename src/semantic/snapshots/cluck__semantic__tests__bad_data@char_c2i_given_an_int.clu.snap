@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/char_c2i_given_an_int.clu
+---
+src: |
+  start_up = proc() returns (int)
+      return (char$c2i(65))
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Char",
+  )

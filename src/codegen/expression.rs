@@ -1,12 +1,14 @@
 //! Code generation for expressions: literals, variables, calls and operators.
 
+use super::bool_ops::emit_bool_op;
 use super::builtin::{codegen_builtin_call, codegen_builtin_chain};
 use super::error::CodeGenError;
 use super::int_ops::emit_int_op;
+use super::null_ops::emit_null_op;
 use super::real_ops::emit_real_op;
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
-use crate::semantic::builtins::{IntOp, RealOp};
+use crate::semantic::builtins::{BoolOp, IntOp, NullOp, RealOp};
 use crate::semantic::sem_tree;
 
 use inkwell::basic_block::BasicBlock;
@@ -117,7 +119,10 @@ fn codegen_unary_op<'ctx>(
         (ast::UnaryOp::Negate, sem_tree::TypeSpec::Real) => {
             emit_real_op(RealOp::Minus, &[exp.codegen(context)?], context)
         }
-        (ast::UnaryOp::Not, sem_tree::TypeSpec::Int | sem_tree::TypeSpec::Bool) => {
+        (ast::UnaryOp::Not, sem_tree::TypeSpec::Bool) => {
+            emit_bool_op(BoolOp::Not, &[exp.codegen(context)?], context)
+        }
+        (ast::UnaryOp::Not, sem_tree::TypeSpec::Int) => {
             let exp_val = exp.codegen(context)?.into_int_value();
             Ok(context
                 .builder
@@ -138,6 +143,8 @@ fn codegen_binary_op<'ctx>(
         sem_tree::TypeSpec::Int => codegen_int_binary_op(context, lhs, rhs, op),
         sem_tree::TypeSpec::Real => codegen_real_binary_op(context, lhs, rhs, op),
         sem_tree::TypeSpec::Bool => codegen_bool_binary_op(context, lhs, rhs, op),
+        sem_tree::TypeSpec::Char => codegen_char_binary_op(context, lhs, rhs, op),
+        sem_tree::TypeSpec::Null => codegen_null_binary_op(context, lhs, rhs, op),
         _ => Err(CodeGenError::UnsupportedType),
     }
 }
@@ -165,6 +172,17 @@ impl Relation {
         }
     }
 
+    fn unsigned_predicate(self) -> IntPredicate {
+        match self {
+            Relation::Equal => IntPredicate::EQ,
+            Relation::NotEqual => IntPredicate::NE,
+            Relation::Less => IntPredicate::ULT,
+            Relation::Greater => IntPredicate::UGT,
+            Relation::LessOrEqual => IntPredicate::ULE,
+            Relation::GreaterOrEqual => IntPredicate::UGE,
+        }
+    }
+
     fn float_predicate(self) -> FloatPredicate {
         match self {
             Relation::Equal => FloatPredicate::OEQ,
@@ -178,6 +196,7 @@ impl Relation {
 }
 
 /// A comparison operator: the relation it tests, and whether it negates the result.
+#[derive(Clone, Copy)]
 struct Comparison {
     relation: Relation,
     negated: bool,
@@ -214,6 +233,25 @@ fn negate_if<'ctx>(
     Ok(result.as_any_value_enum())
 }
 
+fn codegen_int_comparison<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    lhs: &sem_tree::TypedExpression,
+    rhs: &sem_tree::TypedExpression,
+    comparison: Comparison,
+    predicate: IntPredicate,
+    name: &str,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let lhs_val = lhs.codegen(context)?;
+    let rhs_val = rhs.codegen(context)?;
+    let compared = context.builder.build_int_compare(
+        predicate,
+        lhs_val.into_int_value(),
+        rhs_val.into_int_value(),
+        name,
+    )?;
+    negate_if(comparison.negated, compared, context)
+}
+
 fn codegen_int_binary_op<'ctx>(
     context: &CodeGenContext<'ctx>,
     lhs: &sem_tree::TypedExpression,
@@ -221,15 +259,14 @@ fn codegen_int_binary_op<'ctx>(
     op: &ast::BinaryOp,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     if let Some(comparison) = comparison(op) {
-        let lhs_val = lhs.codegen(context)?;
-        let rhs_val = rhs.codegen(context)?;
-        let compared = context.builder.build_int_compare(
+        return codegen_int_comparison(
+            context,
+            lhs,
+            rhs,
+            comparison,
             comparison.relation.int_predicate(),
-            lhs_val.into_int_value(),
-            rhs_val.into_int_value(),
             op.to_name(),
-        )?;
-        return negate_if(comparison.negated, compared, context);
+        );
     }
     let int_op = match op {
         ast::BinaryOp::Add => IntOp::Add,
@@ -242,6 +279,23 @@ fn codegen_int_binary_op<'ctx>(
     };
     let args = [lhs.codegen(context)?, rhs.codegen(context)?];
     emit_int_op(int_op, &args, context)
+}
+
+fn codegen_char_binary_op<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    lhs: &sem_tree::TypedExpression,
+    rhs: &sem_tree::TypedExpression,
+    op: &ast::BinaryOp,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let comparison = comparison(op).ok_or(CodeGenError::UnsupportedType)?;
+    codegen_int_comparison(
+        context,
+        lhs,
+        rhs,
+        comparison,
+        comparison.relation.unsigned_predicate(),
+        op.to_name(),
+    )
 }
 
 fn codegen_real_binary_op<'ctx>(
@@ -294,14 +348,32 @@ fn codegen_bool_binary_op<'ctx>(
     if op == &ast::BinaryOp::Cand || op == &ast::BinaryOp::Cor {
         return codegen_short_circuit(context, lhs, rhs, op);
     }
-    let lhs_val = lhs.codegen(context)?.into_int_value();
-    let rhs_val = rhs.codegen(context)?.into_int_value();
-    let res = match *op {
-        ast::BinaryOp::And => context.builder.build_and(lhs_val, rhs_val, op.to_name())?,
-        ast::BinaryOp::Or => context.builder.build_or(lhs_val, rhs_val, op.to_name())?,
+    let (bool_op, negated) = match *op {
+        ast::BinaryOp::And => (BoolOp::And, false),
+        ast::BinaryOp::Or => (BoolOp::Or, false),
+        ast::BinaryOp::Equals => (BoolOp::Equal, false),
+        ast::BinaryOp::NotEquals => (BoolOp::Equal, true),
         _ => return Err(CodeGenError::UnsupportedType),
     };
-    Ok(res.as_any_value_enum())
+    let args = [lhs.codegen(context)?, rhs.codegen(context)?];
+    let result = emit_bool_op(bool_op, &args, context)?.into_int_value();
+    negate_if(negated, result, context)
+}
+
+fn codegen_null_binary_op<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    lhs: &sem_tree::TypedExpression,
+    rhs: &sem_tree::TypedExpression,
+    op: &ast::BinaryOp,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let negated = match *op {
+        ast::BinaryOp::Equals => false,
+        ast::BinaryOp::NotEquals => true,
+        _ => return Err(CodeGenError::UnsupportedType),
+    };
+    let args = [lhs.codegen(context)?, rhs.codegen(context)?];
+    let result = emit_null_op(NullOp::Equal, &args, context)?.into_int_value();
+    negate_if(negated, result, context)
 }
 
 /// `cand` and `cor`, which evaluate `rhs` only when `lhs` doesn't decide the result already:

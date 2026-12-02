@@ -3,8 +3,11 @@
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 
+use super::bool_ops::emit_bool_op;
+use super::char_ops::emit_char_op;
 use super::error::CodeGenError;
 use super::int_ops::emit_int_op;
+use super::null_ops::emit_null_op;
 use super::outcome::{call_routine, load_slot, routine_type};
 use super::real_ops::emit_real_op;
 use super::typespec::LLVMTypes;
@@ -56,8 +59,11 @@ pub fn emit_builtin<'ctx>(
         )));
     }
     match op.op().implementation {
+        Implementation::Inline(InlineOp::Null(null_op)) => emit_null_op(null_op, args, context),
+        Implementation::Inline(InlineOp::Bool(bool_op)) => emit_bool_op(bool_op, args, context),
         Implementation::Inline(InlineOp::Int(int_op)) => emit_int_op(int_op, args, context),
         Implementation::Inline(InlineOp::Real(real_op)) => emit_real_op(real_op, args, context),
+        Implementation::Inline(InlineOp::Char(char_op)) => emit_char_op(char_op, args, context),
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
@@ -83,9 +89,11 @@ fn emit_runtime_call<'ctx>(
         .zip(args)
         .map(|((op_type, typ), &val)| match op_type {
             OpType::Elem => to_call_arg(encode_word(val, typ, context)?),
-            OpType::Int
+            OpType::Null
             | OpType::Bool
+            | OpType::Int
             | OpType::Real
+            | OpType::Char
             | OpType::String
             | OpType::CharArray
             | OpType::Owner => to_call_arg(val),
@@ -117,9 +125,11 @@ fn runtime_function<'ctx>(
         .zip(op.args())
         .map(|(op_type, typ)| match op_type {
             OpType::Elem => word_type.into(),
-            OpType::Int
+            OpType::Null
             | OpType::Bool
+            | OpType::Int
             | OpType::Real
+            | OpType::Char
             | OpType::String
             | OpType::CharArray
             | OpType::Owner => typ.to_basic_type(context),

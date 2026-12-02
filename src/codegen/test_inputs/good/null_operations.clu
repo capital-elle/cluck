@@ -1,0 +1,34 @@
+% Null operations (Appendix II, section 1), with nil built inside each proc.
+null_equal = proc() returns (bool)
+    return (null$equal(nil, nil))
+end null_equal
+
+null_similar = proc() returns (bool)
+    return (null$similar(nil, nil))
+end null_similar
+
+null_copy_is_equal = proc() returns (bool)
+    return (null$equal(null$copy(nil), nil))
+end null_copy_is_equal
+
+trap_null = proc(n: int) returns (null)
+    char$i2c(n)
+    return (nil)
+end trap_null
+
+null_equal_trap_lhs = proc(n: int) returns (bool)
+    return (null$equal(trap_null(n), nil))
+end null_equal_trap_lhs
+
+null_equal_trap_rhs = proc(n: int) returns (bool)
+    return (null$equal(nil, trap_null(n)))
+end null_equal_trap_rhs
+
+null_similar_trap_rhs = proc(n: int) returns (bool)
+    return (null$similar(nil, trap_null(n)))
+end null_similar_trap_rhs
+
+null_copy_trap = proc(n: int) returns (int)
+    null$copy(trap_null(n))
+    return (0)
+end null_copy_trap

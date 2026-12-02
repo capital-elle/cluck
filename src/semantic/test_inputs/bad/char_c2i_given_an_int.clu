@@ -1,0 +1,3 @@
+start_up = proc() returns (int)
+    return (char$c2i(65))
+end start_up

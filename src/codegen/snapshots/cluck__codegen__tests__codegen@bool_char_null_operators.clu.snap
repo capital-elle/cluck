@@ -1,0 +1,530 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/bool_char_null_operators.clu
+---
+src: |
+  % Infix and prefix operators on bool, char and null (sections 7.1, 7.2, 7.5 and 10.7).
+  op_char_eq = proc(a, b: char) returns (bool)
+      return (a = b)
+  end op_char_eq
+
+  op_char_ne = proc(a, b: char) returns (bool)
+      return (a ~= b)
+  end op_char_ne
+
+  op_char_lt = proc(a, b: char) returns (bool)
+      return (a < b)
+  end op_char_lt
+
+  op_char_le = proc(a, b: char) returns (bool)
+      return (a <= b)
+  end op_char_le
+
+  op_char_ge = proc(a, b: char) returns (bool)
+      return (a >= b)
+  end op_char_ge
+
+  op_char_gt = proc(a, b: char) returns (bool)
+      return (a > b)
+  end op_char_gt
+
+  op_char_not_lt = proc(a, b: char) returns (bool)
+      return (a ~< b)
+  end op_char_not_lt
+
+  op_char_not_le = proc(a, b: char) returns (bool)
+      return (a ~<= b)
+  end op_char_not_le
+
+  op_char_not_ge = proc(a, b: char) returns (bool)
+      return (a ~>= b)
+  end op_char_not_ge
+
+  op_char_not_gt = proc(a, b: char) returns (bool)
+      return (a ~> b)
+  end op_char_not_gt
+
+  high_char_gt_a = proc() returns (bool)
+      return ('\377' > 'a')
+  end high_char_gt_a
+
+  op_bool_eq = proc(a, b: bool) returns (bool)
+      return (a = b)
+  end op_bool_eq
+
+  op_bool_ne = proc(a, b: bool) returns (bool)
+      return (a ~= b)
+  end op_bool_ne
+
+  op_bool_and = proc(a, b: bool) returns (bool)
+      return (a & b)
+  end op_bool_and
+
+  op_bool_or = proc(a, b: bool) returns (bool)
+      return (a | b)
+  end op_bool_or
+
+  op_bool_not = proc(a: bool) returns (bool)
+      return (~a)
+  end op_bool_not
+
+  op_null_eq = proc() returns (bool)
+      return (nil = nil)
+  end op_null_eq
+
+  op_null_ne = proc() returns (bool)
+      return (nil ~= nil)
+  end op_null_ne
+
+  trap_null = proc(n: int) returns (null)
+      char$i2c(n)
+      return (nil)
+  end trap_null
+
+  op_null_eq_trap_lhs = proc(n: int) returns (bool)
+      return (trap_null(n) = nil)
+  end op_null_eq_trap_lhs
+
+  op_null_eq_trap_rhs = proc(n: int) returns (bool)
+      return (nil = trap_null(n))
+  end op_null_eq_trap_rhs
+
+  op_null_ne_trap_rhs = proc(n: int) returns (bool)
+      return (nil ~= trap_null(n))
+  end op_null_ne_trap_rhs
+
+  trap_bool = proc(n: int) returns (bool)
+      char$i2c(n)
+      return (false)
+  end trap_bool
+
+  op_bool_and_eager = proc(n: int) returns (bool)
+      return (false & trap_bool(n))
+  end op_bool_and_eager
+
+  op_bool_or_eager = proc(n: int) returns (bool)
+      return (true | trap_bool(n))
+  end op_bool_or_eager
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_op_char_eq(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %equals = icmp eq i8 %a3, %b4
+    %byte = zext i1 %equals to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_ne(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %not_equals = icmp ne i8 %a3, %b4
+    %byte = zext i1 %not_equals to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_lt(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %less_than = icmp ult i8 %a3, %b4
+    %byte = zext i1 %less_than to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_le(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %less_than_eq = icmp ule i8 %a3, %b4
+    %byte = zext i1 %less_than_eq to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_ge(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %greater_than_eq = icmp uge i8 %a3, %b4
+    %byte = zext i1 %greater_than_eq to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_gt(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %greater_than = icmp ugt i8 %a3, %b4
+    %byte = zext i1 %greater_than to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_not_lt(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %not_lt = icmp ult i8 %a3, %b4
+    %not = xor i1 %not_lt, true
+    %byte = zext i1 %not to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_not_le(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %not_gte = icmp ule i8 %a3, %b4
+    %not = xor i1 %not_gte, true
+    %byte = zext i1 %not to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_not_ge(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %not_lte = icmp uge i8 %a3, %b4
+    %not = xor i1 %not_lte, true
+    %byte = zext i1 %not to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_char_not_gt(ptr %out, i8 %a, i8 %b) {
+  entry:
+    %a1 = alloca i8, align 1
+    store i8 %a, ptr %a1, align 1
+    %b2 = alloca i8, align 1
+    store i8 %b, ptr %b2, align 1
+    %a3 = load i8, ptr %a1, align 1
+    %b4 = load i8, ptr %b2, align 1
+    %not_gt = icmp ugt i8 %a3, %b4
+    %not = xor i1 %not_gt, true
+    %byte = zext i1 %not to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_high_char_gt_a(ptr %out) {
+  entry:
+    store i8 1, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_bool_eq(ptr %out, i1 %a, i1 %b) {
+  entry:
+    %a1 = alloca i1, align 1
+    store i1 %a, ptr %a1, align 1
+    %b2 = alloca i1, align 1
+    store i1 %b, ptr %b2, align 1
+    %a3 = load i1, ptr %a1, align 1
+    %b4 = load i1, ptr %b2, align 1
+    %equal = icmp eq i1 %a3, %b4
+    %byte = zext i1 %equal to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_bool_ne(ptr %out, i1 %a, i1 %b) {
+  entry:
+    %a1 = alloca i1, align 1
+    store i1 %a, ptr %a1, align 1
+    %b2 = alloca i1, align 1
+    store i1 %b, ptr %b2, align 1
+    %a3 = load i1, ptr %a1, align 1
+    %b4 = load i1, ptr %b2, align 1
+    %equal = icmp eq i1 %a3, %b4
+    %not = xor i1 %equal, true
+    %byte = zext i1 %not to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_bool_and(ptr %out, i1 %a, i1 %b) {
+  entry:
+    %a1 = alloca i1, align 1
+    store i1 %a, ptr %a1, align 1
+    %b2 = alloca i1, align 1
+    store i1 %b, ptr %b2, align 1
+    %a3 = load i1, ptr %a1, align 1
+    %b4 = load i1, ptr %b2, align 1
+    %and = and i1 %a3, %b4
+    %byte = zext i1 %and to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_bool_or(ptr %out, i1 %a, i1 %b) {
+  entry:
+    %a1 = alloca i1, align 1
+    store i1 %a, ptr %a1, align 1
+    %b2 = alloca i1, align 1
+    store i1 %b, ptr %b2, align 1
+    %a3 = load i1, ptr %a1, align 1
+    %b4 = load i1, ptr %b2, align 1
+    %or = or i1 %a3, %b4
+    %byte = zext i1 %or to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_bool_not(ptr %out, i1 %a) {
+  entry:
+    %a1 = alloca i1, align 1
+    store i1 %a, ptr %a1, align 1
+    %a2 = load i1, ptr %a1, align 1
+    %not = xor i1 %a2, true
+    %byte = zext i1 %not to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_null_eq(ptr %out) {
+  entry:
+    store i8 1, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_null_ne(ptr %out) {
+  entry:
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_trap_null(ptr %out, i64 %n) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %i2c.out_of_range = icmp ugt i64 %n2, 255
+    br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
+
+  i2c.illegal_char:                                 ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  i2c.illegal_char.ok:                              ; preds = %entry
+    %i2c = trunc i64 %n2 to i8
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_null_eq_trap_lhs(ptr %out, i64 %n) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    store i8 1, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_null_eq_trap_rhs(ptr %out, i64 %n) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    store i8 1, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_null_ne_trap_rhs(ptr %out, i64 %n) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_trap_bool(ptr %out, i64 %n) {
+  entry:
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %i2c.out_of_range = icmp ugt i64 %n2, 255
+    br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
+
+  i2c.illegal_char:                                 ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  i2c.illegal_char.ok:                              ; preds = %entry
+    %i2c = trunc i64 %n2 to i8
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_bool_and_eager(ptr %out, i64 %n) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %status = call i32 @CLU_proc_trap_bool(ptr %buffer, i64 %n2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %and = and i1 false, %flag
+    %byte3 = zext i1 %and to i8
+    store i8 %byte3, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_op_bool_or_eager(ptr %out, i64 %n) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %status = call i32 @CLU_proc_trap_bool(ptr %buffer, i64 %n2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %or = or i1 true, %flag
+    %byte3 = zext i1 %or to i8
+    store i8 %byte3, ptr %out, align 1
+    ret i32 0
+  }
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #0
+
+  declare void @CLU_RT_bad_status(i32)
+
+  attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }

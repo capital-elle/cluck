@@ -1,0 +1,102 @@
+% Infix and prefix operators on bool, char and null (sections 7.1, 7.2, 7.5 and 10.7).
+op_char_eq = proc(a, b: char) returns (bool)
+    return (a = b)
+end op_char_eq
+
+op_char_ne = proc(a, b: char) returns (bool)
+    return (a ~= b)
+end op_char_ne
+
+op_char_lt = proc(a, b: char) returns (bool)
+    return (a < b)
+end op_char_lt
+
+op_char_le = proc(a, b: char) returns (bool)
+    return (a <= b)
+end op_char_le
+
+op_char_ge = proc(a, b: char) returns (bool)
+    return (a >= b)
+end op_char_ge
+
+op_char_gt = proc(a, b: char) returns (bool)
+    return (a > b)
+end op_char_gt
+
+op_char_not_lt = proc(a, b: char) returns (bool)
+    return (a ~< b)
+end op_char_not_lt
+
+op_char_not_le = proc(a, b: char) returns (bool)
+    return (a ~<= b)
+end op_char_not_le
+
+op_char_not_ge = proc(a, b: char) returns (bool)
+    return (a ~>= b)
+end op_char_not_ge
+
+op_char_not_gt = proc(a, b: char) returns (bool)
+    return (a ~> b)
+end op_char_not_gt
+
+high_char_gt_a = proc() returns (bool)
+    return ('\377' > 'a')
+end high_char_gt_a
+
+op_bool_eq = proc(a, b: bool) returns (bool)
+    return (a = b)
+end op_bool_eq
+
+op_bool_ne = proc(a, b: bool) returns (bool)
+    return (a ~= b)
+end op_bool_ne
+
+op_bool_and = proc(a, b: bool) returns (bool)
+    return (a & b)
+end op_bool_and
+
+op_bool_or = proc(a, b: bool) returns (bool)
+    return (a | b)
+end op_bool_or
+
+op_bool_not = proc(a: bool) returns (bool)
+    return (~a)
+end op_bool_not
+
+op_null_eq = proc() returns (bool)
+    return (nil = nil)
+end op_null_eq
+
+op_null_ne = proc() returns (bool)
+    return (nil ~= nil)
+end op_null_ne
+
+trap_null = proc(n: int) returns (null)
+    char$i2c(n)
+    return (nil)
+end trap_null
+
+op_null_eq_trap_lhs = proc(n: int) returns (bool)
+    return (trap_null(n) = nil)
+end op_null_eq_trap_lhs
+
+op_null_eq_trap_rhs = proc(n: int) returns (bool)
+    return (nil = trap_null(n))
+end op_null_eq_trap_rhs
+
+op_null_ne_trap_rhs = proc(n: int) returns (bool)
+    return (nil ~= trap_null(n))
+end op_null_ne_trap_rhs
+
+trap_bool = proc(n: int) returns (bool)
+    char$i2c(n)
+    return (false)
+end trap_bool
+
+op_bool_and_eager = proc(n: int) returns (bool)
+    return (false & trap_bool(n))
+end op_bool_and_eager
+
+op_bool_or_eager = proc(n: int) returns (bool)
+    return (true | trap_bool(n))
+end op_bool_or_eager
