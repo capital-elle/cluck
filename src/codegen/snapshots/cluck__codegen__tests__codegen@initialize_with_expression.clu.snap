@@ -30,8 +30,8 @@ ir: |
     store i64 %mul.result, ptr %bar, align 8
     %foo2 = load i64, ptr %foo, align 8
     %bar3 = load i64, ptr %bar, align 8
-    %greater_than = icmp sgt i64 %foo2, %bar3
-    store i1 %greater_than, ptr %baz, align 1
+    %gt = icmp sgt i64 %foo2, %bar3
+    store i1 %gt, ptr %baz, align 1
     %bar4 = load i64, ptr %bar, align 8
     store i64 %bar4, ptr %out, align 8
     ret i32 0

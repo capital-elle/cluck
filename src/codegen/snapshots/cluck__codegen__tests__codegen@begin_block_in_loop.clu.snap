@@ -56,8 +56,8 @@ ir: |
   add.overflow.ok:                                  ; preds = %whilebody
     store i64 %add.result, ptr %i, align 8
     %i2 = load i64, ptr %i, align 8
-    %equals = icmp eq i64 %i2, 2
-    %ifcond = icmp ne i1 %equals, false
+    %equal = icmp eq i64 %i2, 2
+    %ifcond = icmp ne i1 %equal, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %add.overflow.ok
@@ -68,8 +68,8 @@ ir: |
 
   ifcont:                                           ; preds = %else
     %i3 = load i64, ptr %i, align 8
-    %greater_than = icmp sgt i64 %i3, 4
-    %ifcond4 = icmp ne i1 %greater_than, false
+    %gt = icmp sgt i64 %i3, 4
+    %ifcond4 = icmp ne i1 %gt, false
     br i1 %ifcond4, label %then5, label %else6
 
   then5:                                            ; preds = %ifcont

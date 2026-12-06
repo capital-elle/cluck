@@ -120,8 +120,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %equals = icmp eq i8 %a3, %b4
-    %byte = zext i1 %equals to i8
+    %equal = icmp eq i8 %a3, %b4
+    %byte = zext i1 %equal to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
   }
@@ -134,8 +134,9 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %not_equals = icmp ne i8 %a3, %b4
-    %byte = zext i1 %not_equals to i8
+    %equal = icmp eq i8 %a3, %b4
+    %not = xor i1 %equal, true
+    %byte = zext i1 %not to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
   }
@@ -148,8 +149,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %less_than = icmp ult i8 %a3, %b4
-    %byte = zext i1 %less_than to i8
+    %lt = icmp ult i8 %a3, %b4
+    %byte = zext i1 %lt to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
   }
@@ -162,8 +163,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %less_than_eq = icmp ule i8 %a3, %b4
-    %byte = zext i1 %less_than_eq to i8
+    %le = icmp ule i8 %a3, %b4
+    %byte = zext i1 %le to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
   }
@@ -176,8 +177,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %greater_than_eq = icmp uge i8 %a3, %b4
-    %byte = zext i1 %greater_than_eq to i8
+    %ge = icmp uge i8 %a3, %b4
+    %byte = zext i1 %ge to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
   }
@@ -190,8 +191,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %greater_than = icmp ugt i8 %a3, %b4
-    %byte = zext i1 %greater_than to i8
+    %gt = icmp ugt i8 %a3, %b4
+    %byte = zext i1 %gt to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
   }
@@ -204,8 +205,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %not_lt = icmp ult i8 %a3, %b4
-    %not = xor i1 %not_lt, true
+    %lt = icmp ult i8 %a3, %b4
+    %not = xor i1 %lt, true
     %byte = zext i1 %not to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
@@ -219,8 +220,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %not_gte = icmp ule i8 %a3, %b4
-    %not = xor i1 %not_gte, true
+    %le = icmp ule i8 %a3, %b4
+    %not = xor i1 %le, true
     %byte = zext i1 %not to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
@@ -234,8 +235,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %not_lte = icmp uge i8 %a3, %b4
-    %not = xor i1 %not_lte, true
+    %ge = icmp uge i8 %a3, %b4
+    %not = xor i1 %ge, true
     %byte = zext i1 %not to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0
@@ -249,8 +250,8 @@ ir: |
     store i8 %b, ptr %b2, align 1
     %a3 = load i8, ptr %a1, align 1
     %b4 = load i8, ptr %b2, align 1
-    %not_gt = icmp ugt i8 %a3, %b4
-    %not = xor i1 %not_gt, true
+    %gt = icmp ugt i8 %a3, %b4
+    %not = xor i1 %gt, true
     %byte = zext i1 %not to i8
     store i8 %byte, ptr %out, align 1
     ret i32 0

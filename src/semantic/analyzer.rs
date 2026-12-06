@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
-use crate::lex::CluReal;
+use crate::lex::{CluReal, SourceSpan};
 use crate::parser::ast;
 
 use super::builtins::{self, ResolvedOp};
@@ -715,36 +715,43 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<TypedExpression, SemanticError> {
         match ast {
             ast::Expression::UnaryExp { op, exp } => {
-                let exp = self.process_expression(exp)?;
+                let operand = self.process_expression(exp)?;
+                let typ = check_unary_operator(*op, &operand.typ, exp.span)?;
                 Ok(TypedExpression {
-                    typ: exp.typ.clone(),
+                    typ,
                     exp: Expression::UnaryExp {
                         op: *op,
-                        exp: Box::new(exp),
+                        exp: Box::new(operand),
                     },
                 })
             }
             ast::Expression::BinaryExp { op, left, right } => {
-                let left = self.process_expression(left)?;
-                let right = self.process_expression(right)?;
-                check_expression_type(&left.typ, &right.typ)?;
-                if *op == ast::BinaryOp::Concat && left.typ != TypeSpec::String {
-                    return Err(SemanticError::UnknownOperation {
-                        typ: format!("{:?}", left.typ),
-                        name: "concat".to_owned(),
+                let Some(target) = builtins::binary_operation(*op) else {
+                    let left = self.process_expression_of_type(left, &TypeSpec::Bool)?;
+                    let right = self.process_expression_of_type(right, &TypeSpec::Bool)?;
+                    return Ok(TypedExpression {
+                        typ: TypeSpec::Bool,
+                        exp: Expression::BinaryExp {
+                            op: *op,
+                            left: Box::new(left),
+                            right: Box::new(right),
+                        },
                     });
-                }
-                let typ = if op.is_boolean() {
-                    TypeSpec::Bool
+                };
+                let left_exp = self.process_expression(left)?;
+                let (right_want, op_result) = check_binary_left(target, &left_exp.typ, left.span)?;
+                let right_exp = self.process_expression_of_type(right, &right_want)?;
+                let typ = if target.negated {
+                    check_unary_operator(ast::UnaryOp::Not, &op_result, None)?
                 } else {
-                    left.typ.clone()
+                    op_result
                 };
                 Ok(TypedExpression {
                     typ,
                     exp: Expression::BinaryExp {
                         op: *op,
-                        left: Box::new(left),
-                        right: Box::new(right),
+                        left: Box::new(left_exp),
+                        right: Box::new(right_exp),
                     },
                 })
             }
@@ -1065,6 +1072,31 @@ pub(super) fn resolve_operation(
         });
     }
     Ok(op)
+}
+
+// Kept out of `process_expression_node` so `ResolvedOp` doesn't bloat its recursive stack frame.
+fn check_unary_operator(
+    op: ast::UnaryOp,
+    operand_typ: &TypeSpec,
+    span: Option<SourceSpan>,
+) -> Result<TypeSpec, SemanticError> {
+    let resolved = resolve_operation(operand_typ, builtins::unary_operation(op), &[])?;
+    check_argument_count(resolved.op(), 1, resolved.args().len())?;
+    check_expression_type(operand_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
+    Ok(single_result(resolved.op(), resolved.returns())?.clone())
+}
+
+/// Resolve an infix operator from its left operand's type, returning `(right_want, op_result)`.
+fn check_binary_left(
+    target: builtins::BinaryOpTarget,
+    left_typ: &TypeSpec,
+    span: Option<SourceSpan>,
+) -> Result<(TypeSpec, TypeSpec), SemanticError> {
+    let resolved = resolve_operation(left_typ, target.name, &[])?;
+    check_argument_count(resolved.op(), 2, resolved.args().len())?;
+    check_expression_type(left_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
+    let result_typ = single_result(resolved.op(), resolved.returns())?.clone();
+    Ok((resolved.args()[1].clone(), result_typ))
 }
 
 pub(super) fn single_result(

@@ -7,4 +7,4 @@ src: |
   invalid = proc() returns (bool)
     return (nil < nil)
   end invalid
-error: UnsupportedType
+error: 'UnknownOperation { typ: "Null", name: "lt" }'

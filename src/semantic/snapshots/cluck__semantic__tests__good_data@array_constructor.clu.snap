@@ -120,25 +120,32 @@ res: |-
                                                       args: [
                                                           TypedExpression {
                                                               typ: Int,
-                                                              exp: BinaryExp {
-                                                                  op: Add,
-                                                                  left: TypedExpression {
-                                                                      typ: Int,
-                                                                      exp: Primary(
-                                                                          IntLiteral(
-                                                                              1,
-                                                                          ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          int$add,
+                                                                          Int,
                                                                       ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      1,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      4,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
                                                                   },
-                                                                  right: TypedExpression {
-                                                                      typ: Int,
-                                                                      exp: Primary(
-                                                                          IntLiteral(
-                                                                              4,
-                                                                          ),
-                                                                      ),
-                                                                  },
-                                                              },
+                                                              ),
                                                           },
                                                       ],
                                                   },
@@ -209,17 +216,24 @@ res: |-
                                           args: [
                                               TypedExpression {
                                                   typ: Int,
-                                                  exp: UnaryExp {
-                                                      op: Negate,
-                                                      exp: TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              IntLiteral(
-                                                                  3,
-                                                              ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$minus,
+                                                              Int,
                                                           ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          3,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
                                                       },
-                                                  },
+                                                  ),
                                               },
                                           ],
                                       },

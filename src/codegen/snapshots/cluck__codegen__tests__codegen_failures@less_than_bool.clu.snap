@@ -7,4 +7,4 @@ src: |
   invalid = proc(a: bool, b: bool) returns (bool)
     return (a < b)
   end invalid
-error: UnsupportedType
+error: 'UnknownOperation { typ: "Bool", name: "lt" }'

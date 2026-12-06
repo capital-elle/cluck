@@ -27,39 +27,53 @@ res: |-
                               typ: Bool,
                               exp: TypedExpression {
                                   typ: Bool,
-                                  exp: BinaryExp {
-                                      op: And,
-                                      left: TypedExpression {
-                                          typ: Bool,
-                                          exp: BinaryExp {
-                                              op: GreaterThan,
-                                              left: TypedExpression {
-                                                  typ: Int,
-                                                  exp: Primary(
-                                                      IntLiteral(
-                                                          5,
-                                                      ),
-                                                  ),
-                                              },
-                                              right: TypedExpression {
-                                                  typ: Int,
-                                                  exp: Primary(
-                                                      IntLiteral(
-                                                          2,
-                                                      ),
-                                                  ),
-                                              },
-                                          },
-                                      },
-                                      right: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              BoolLiteral(
-                                                  true,
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              bool$and,
+                                              Bool,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$gt,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          5,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          2,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                  },
+                                  ),
                               },
                           },
                           InitializeVariable {
@@ -67,39 +81,53 @@ res: |-
                               typ: Bool,
                               exp: TypedExpression {
                                   typ: Bool,
-                                  exp: BinaryExp {
-                                      op: Or,
-                                      left: TypedExpression {
-                                          typ: Bool,
-                                          exp: BinaryExp {
-                                              op: LessThanOrEqual,
-                                              left: TypedExpression {
-                                                  typ: Int,
-                                                  exp: Primary(
-                                                      IntLiteral(
-                                                          6,
-                                                      ),
-                                                  ),
-                                              },
-                                              right: TypedExpression {
-                                                  typ: Int,
-                                                  exp: Primary(
-                                                      IntLiteral(
-                                                          1,
-                                                      ),
-                                                  ),
-                                              },
-                                          },
-                                      },
-                                      right: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              BoolLiteral(
-                                                  true,
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              bool$or,
+                                              Bool,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$le,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          6,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                  },
+                                  ),
                               },
                           },
                           InitializeVariable {

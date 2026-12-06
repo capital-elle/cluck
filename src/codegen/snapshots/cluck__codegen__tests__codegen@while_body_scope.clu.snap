@@ -29,8 +29,8 @@ ir: |
 
   whilecond:                                        ; preds = %add.overflow.ok, %entry
     %i1 = load i64, ptr %i, align 8
-    %less_than = icmp slt i64 %i1, 1
-    %whilecond2 = icmp ne i1 %less_than, false
+    %lt = icmp slt i64 %i1, 1
+    %whilecond2 = icmp ne i1 %lt, false
     br i1 %whilecond2, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond

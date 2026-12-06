@@ -30,10 +30,10 @@ ir: |
     store i64 9, ptr %baz, align 8
     %qux = alloca i1, align 1
     %baz1 = load i64, ptr %baz, align 8
-    %greater_than = icmp sgt i64 %baz1, 2
+    %gt = icmp sgt i64 %baz1, 2
     %baz2 = load i64, ptr %baz, align 8
-    %less_than = icmp slt i64 %baz2, 5
-    %or = or i1 %greater_than, %less_than
+    %lt = icmp slt i64 %baz2, 5
+    %or = or i1 %gt, %lt
     store i1 %or, ptr %qux, align 1
     %ss_1 = alloca i1, align 1
     %foo3 = load i1, ptr %foo, align 1

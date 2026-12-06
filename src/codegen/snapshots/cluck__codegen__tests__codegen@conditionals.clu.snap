@@ -43,8 +43,8 @@ ir: |
 
   else:                                             ; preds = %entry
     %bar2 = load i64, ptr %bar, align 8
-    %greater_than = icmp sgt i64 %bar2, 9
-    %ifcond3 = icmp ne i1 %greater_than, false
+    %gt = icmp sgt i64 %bar2, 9
+    %ifcond3 = icmp ne i1 %gt, false
     br i1 %ifcond3, label %then4, label %else5
 
   ifcont:                                           ; preds = %ifcont6, %then

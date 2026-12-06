@@ -190,25 +190,32 @@ res: |-
                                                       name: "x",
                                                       exp: TypedExpression {
                                                           typ: Int,
-                                                          exp: BinaryExp {
-                                                              op: Add,
-                                                              left: TypedExpression {
-                                                                  typ: Int,
-                                                                  exp: Primary(
-                                                                      Identifier(
-                                                                          "u",
-                                                                      ),
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      int$add,
+                                                                      Int,
                                                                   ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "u",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "y",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
                                                               },
-                                                              right: TypedExpression {
-                                                                  typ: Int,
-                                                                  exp: Primary(
-                                                                      Identifier(
-                                                                          "y",
-                                                                      ),
-                                                                  ),
-                                                              },
-                                                          },
+                                                          ),
                                                       },
                                                   },
                                               ],
@@ -256,25 +263,32 @@ res: |-
                           While {
                               condition: TypedExpression {
                                   typ: Bool,
-                                  exp: BinaryExp {
-                                      op: LessThan,
-                                      left: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "i",
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$lt,
+                                              Int,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          10,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                      right: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              IntLiteral(
-                                                  10,
-                                              ),
-                                          ),
-                                      },
-                                  },
+                                  ),
                               },
                               body: Body {
                                   statements: [
@@ -285,49 +299,63 @@ res: |-
                                                       name: "i",
                                                       exp: TypedExpression {
                                                           typ: Int,
-                                                          exp: BinaryExp {
-                                                              op: Add,
-                                                              left: TypedExpression {
-                                                                  typ: Int,
-                                                                  exp: Primary(
-                                                                      Identifier(
-                                                                          "i",
-                                                                      ),
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      int$add,
+                                                                      Int,
                                                                   ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "i",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              IntLiteral(
+                                                                                  1,
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
                                                               },
-                                                              right: TypedExpression {
-                                                                  typ: Int,
-                                                                  exp: Primary(
-                                                                      IntLiteral(
-                                                                          1,
-                                                                      ),
-                                                                  ),
-                                                              },
-                                                          },
+                                                          ),
                                                       },
                                                   },
                                                   If {
                                                       condition: TypedExpression {
                                                           typ: Bool,
-                                                          exp: BinaryExp {
-                                                              op: LessThan,
-                                                              left: TypedExpression {
-                                                                  typ: Int,
-                                                                  exp: Primary(
-                                                                      Identifier(
-                                                                          "i",
-                                                                      ),
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      int$lt,
+                                                                      Int,
                                                                   ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "i",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              IntLiteral(
+                                                                                  3,
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
                                                               },
-                                                              right: TypedExpression {
-                                                                  typ: Int,
-                                                                  exp: Primary(
-                                                                      IntLiteral(
-                                                                          3,
-                                                                      ),
-                                                                  ),
-                                                              },
-                                                          },
+                                                          ),
                                                       },
                                                       then: Body {
                                                           statements: [
@@ -358,25 +386,32 @@ res: |-
                           If {
                               condition: TypedExpression {
                                   typ: Bool,
-                                  exp: BinaryExp {
-                                      op: GreaterThan,
-                                      left: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "x",
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$gt,
+                                              Int,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "y",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                      right: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "y",
-                                              ),
-                                          ),
-                                      },
-                                  },
+                                  ),
                               },
                               then: Body {
                                   statements: [
@@ -427,53 +462,74 @@ res: |-
                               [
                                   TypedExpression {
                                       typ: Int,
-                                      exp: BinaryExp {
-                                          op: Add,
-                                          left: TypedExpression {
-                                              typ: Int,
-                                              exp: BinaryExp {
-                                                  op: Add,
-                                                  left: TypedExpression {
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$add,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
                                                       typ: Int,
-                                                      exp: BinaryExp {
-                                                          op: Add,
-                                                          left: TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "x",
-                                                                  ),
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  int$add,
+                                                                  Int,
                                                               ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          BuiltinCall {
+                                                                              op: ResolvedOp(
+                                                                                  int$add,
+                                                                                  Int,
+                                                                              ),
+                                                                              args: [
+                                                                                  TypedExpression {
+                                                                                      typ: Int,
+                                                                                      exp: Primary(
+                                                                                          Identifier(
+                                                                                              "x",
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                                  TypedExpression {
+                                                                                      typ: Int,
+                                                                                      exp: Primary(
+                                                                                          Identifier(
+                                                                                              "y",
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                      ),
+                                                                  },
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "t",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
                                                           },
-                                                          right: TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "y",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      },
+                                                      ),
                                                   },
-                                                  right: TypedExpression {
+                                                  TypedExpression {
                                                       typ: Int,
                                                       exp: Primary(
                                                           Identifier(
-                                                              "t",
+                                                              "i",
                                                           ),
                                                       ),
                                                   },
-                                              },
+                                              ],
                                           },
-                                          right: TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  Identifier(
-                                                      "i",
-                                                  ),
-                                              ),
-                                          },
-                                      },
+                                      ),
                                   },
                               ],
                           ),

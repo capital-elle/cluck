@@ -350,8 +350,8 @@ ir: |
   whilecond:                                        ; preds = %add.overflow.ok12, %entry
     %i2 = load i64, ptr %i, align 8
     %n3 = load i64, ptr %n1, align 8
-    %less_than = icmp slt i64 %i2, %n3
-    %whilecond4 = icmp ne i1 %less_than, false
+    %lt = icmp slt i64 %i2, %n3
+    %whilecond4 = icmp ne i1 %lt, false
     br i1 %whilecond4, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond

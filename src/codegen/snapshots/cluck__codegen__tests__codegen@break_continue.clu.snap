@@ -64,8 +64,8 @@ ir: |
     %mod.adjusted = select i1 false, i64 %mod.minus, i64 %mod.plus
     %mod.srem_is_negative = icmp slt i64 %mod.srem, 0
     %mod = select i1 %mod.srem_is_negative, i64 %mod.adjusted, i64 %mod.srem
-    %equals = icmp eq i64 %mod, 0
-    %ifcond = icmp ne i1 %equals, false
+    %equal = icmp eq i64 %mod, 0
+    %ifcond = icmp ne i1 %equal, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %mod.zero_divide.ok
@@ -89,8 +89,8 @@ ir: |
   add.overflow.ok9:                                 ; preds = %ifcont
     store i64 %add.result6, ptr %sum, align 8
     %sum10 = load i64, ptr %sum, align 8
-    %greater_than = icmp sgt i64 %sum10, 15
-    %ifcond11 = icmp ne i1 %greater_than, false
+    %gt = icmp sgt i64 %sum10, 15
+    %ifcond11 = icmp ne i1 %gt, false
     br i1 %ifcond11, label %then12, label %else13
 
   then12:                                           ; preds = %add.overflow.ok9

@@ -38,17 +38,24 @@ res: |-
                           While {
                               condition: TypedExpression {
                                   typ: Bool,
-                                  exp: UnaryExp {
-                                      op: Not,
-                                      exp: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "done",
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              bool$not,
+                                              Bool,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "done",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                  },
+                                  ),
                               },
                               body: Body {
                                   statements: [

@@ -9,8 +9,10 @@ use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum, FunctionValue, Poi
 use inkwell::AddressSpace;
 
 use super::error::CodeGenError;
+use super::expression::UNDESUGARED_OPERATOR_ERROR;
 use super::typespec::LLVMTypes;
 use super::CodeGenContext;
+use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
     Body, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
@@ -108,15 +110,17 @@ impl BufferSizer<'_, '_> {
     fn expression(&mut self, exp: &TypedExpression) -> Result<(), CodeGenError> {
         match &exp.exp {
             Expression::Primary(primary) => self.primary(primary),
-            Expression::UnaryExp { exp, .. } => self.expression(exp),
-            Expression::BinaryExp { left, right, .. } => {
-                // A string comparison calls libcluck, and every other operator is inline.
-                if left.typ == TypeSpec::String {
-                    self.call(1)?;
-                }
+            Expression::BinaryExp {
+                op: ast::BinaryOp::Cand | ast::BinaryOp::Cor,
+                left,
+                right,
+            } => {
                 self.expression(left)?;
                 self.expression(right)
             }
+            Expression::UnaryExp { .. } | Expression::BinaryExp { .. } => Err(
+                CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
+            ),
         }
     }
 

@@ -1,14 +1,19 @@
 //! Simplify syntactic sugar in a semantic tree before code generation.
 //!
-//! Lowers array constructors: `array[T]$[low: a, b]` becomes
-//! `constructor_addh(constructor_addh(array[T]$create(low), a), b)`, held as one flat
-//! `Primary::ChainedCall` so that a long constructor doesn't build a deep tree.
+//! Lowers:
+//! - Array constructors: `array[T]$[low: a, b]` becomes
+//!   `constructor_addh(constructor_addh(array[T]$create(low), a), b)`, held as one flat
+//!   `Primary::ChainedCall` so that a long constructor doesn't build a deep tree.
+//! - Prefix and infix operators (CLU §10.7): `a + b` becomes `T$add(a, b)`, `-a` becomes
+//!   `T$minus(a)`, and negated comparisons such as `a ~< b` become `bool$not(T$lt(a, b))`.
+//!   `cand` and `cor` stay as `Expression::BinaryExp` because they are short-circuit control flow.
 
-use super::builtins::{Operation, ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
+use super::builtins::{self, Operation, ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
 use super::sem_tree::{
     Body, Expression, Module, OwnVar, Primary, Procedure, RoutineBody, Statement, TopLevelItem,
     TypeSpec, TypedExpression,
 };
+use crate::parser::ast;
 
 const DEFAULT_LOW_BOUND: i64 = 1;
 
@@ -121,19 +126,120 @@ fn desugar_expressions(exprs: Vec<TypedExpression>) -> Vec<TypedExpression> {
 }
 
 fn desugar_expression(expr: TypedExpression) -> TypedExpression {
+    let typ = expr.typ;
     let exp = match expr.exp {
         Expression::Primary(primary) => Expression::Primary(desugar_primary(primary)),
-        Expression::UnaryExp { op, exp } => Expression::UnaryExp {
-            op,
-            exp: Box::new(desugar_expression(*exp)),
-        },
-        Expression::BinaryExp { op, left, right } => Expression::BinaryExp {
-            op,
-            left: Box::new(desugar_expression(*left)),
-            right: Box::new(desugar_expression(*right)),
-        },
+        Expression::UnaryExp { op, exp } => desugar_unary(op, *exp, &typ),
+        Expression::BinaryExp { op, left, right } => desugar_binary(op, *left, *right, &typ),
     };
-    TypedExpression { exp, ..expr }
+    TypedExpression { typ, exp }
+}
+
+/// Look up the built-in operation for a prefix operator, verifying the tree's operand and result
+/// types match its signature. Returns `None` for malformed hand-built trees so we never rewrite
+/// them into ill-typed calls.
+fn unary_target(
+    op: ast::UnaryOp,
+    operand_typ: &TypeSpec,
+    result_typ: &TypeSpec,
+) -> Option<ResolvedOp> {
+    let resolved = builtins::lookup(operand_typ, builtins::unary_operation(op))?;
+    let [arg_typ] = resolved.args() else {
+        return None;
+    };
+    let [ret_typ] = resolved.returns() else {
+        return None;
+    };
+    (arg_typ == operand_typ && ret_typ == result_typ).then_some(resolved)
+}
+
+/// Rewrite `-a` / `~a` to `T$minus(a)` / `T$not(a)`.
+fn desugar_unary(op: ast::UnaryOp, exp: TypedExpression, result_typ: &TypeSpec) -> Expression {
+    let operand = desugar_expression(exp);
+    match unary_target(op, &operand.typ, result_typ) {
+        Some(resolved) => Expression::Primary(Primary::BuiltinCall {
+            op: resolved,
+            args: vec![operand],
+        }),
+        // Hand-built trees with an invalid operator stay untouched so codegen rejects them.
+        None => Expression::UnaryExp {
+            op,
+            exp: Box::new(operand),
+        },
+    }
+}
+
+/// Look up the built-in operation for an infix operator, plus an outer `not` for negated
+/// comparisons (`a ~< b` -> `bool$not(T$lt(a, b))`). Returns `None` for `cand`/`cor` (which stay
+/// as short-circuit control flow) or when a hand-built tree's types don't match the signature.
+fn binary_target(
+    op: ast::BinaryOp,
+    left_typ: &TypeSpec,
+    right_typ: &TypeSpec,
+    result_typ: &TypeSpec,
+) -> Option<(ResolvedOp, Option<ResolvedOp>)> {
+    let target = builtins::binary_operation(op)?;
+    let resolved = builtins::lookup(left_typ, target.name)?;
+    let [lhs_arg, rhs_arg] = resolved.args() else {
+        return None;
+    };
+    if lhs_arg != left_typ || rhs_arg != right_typ {
+        return None;
+    }
+    let [inner_typ] = resolved.returns() else {
+        return None;
+    };
+    if !target.negated {
+        return (inner_typ == result_typ).then_some((resolved, None));
+    }
+    let not_op = builtins::lookup(inner_typ, "not")?;
+    let [not_arg] = not_op.args() else {
+        return None;
+    };
+    let [not_ret] = not_op.returns() else {
+        return None;
+    };
+    (not_arg == inner_typ && not_ret == result_typ).then_some((resolved, Some(not_op)))
+}
+
+/// Rewrite an infix operator to `T$op(left, right)` (or `bool$not(T$cmp(left, right))` when
+/// negated), leaving `cand` and `cor` as `BinaryExp`.
+fn desugar_binary(
+    op: ast::BinaryOp,
+    left: TypedExpression,
+    right: TypedExpression,
+    result_typ: &TypeSpec,
+) -> Expression {
+    let left = desugar_expression(left);
+    let right = desugar_expression(right);
+    let Some((resolved, not_op)) = binary_target(op, &left.typ, &right.typ, result_typ) else {
+        // `cand`/`cor` stay as BinaryExp for short-circuit codegen; malformed hand-built nodes
+        // stay untouched so codegen rejects them.
+        return Expression::BinaryExp {
+            op,
+            left: Box::new(left),
+            right: Box::new(right),
+        };
+    };
+    let Some(not_op) = not_op else {
+        return Expression::Primary(Primary::BuiltinCall {
+            op: resolved,
+            args: vec![left, right],
+        });
+    };
+    // Negated comparisons (`~=`, `~<`, etc.) wrap the comparison call in `bool$not(...)`.
+    let inner_typ = resolved.returns()[0].clone();
+    let call = TypedExpression {
+        typ: inner_typ,
+        exp: Expression::Primary(Primary::BuiltinCall {
+            op: resolved,
+            args: vec![left, right],
+        }),
+    };
+    Expression::Primary(Primary::BuiltinCall {
+        op: not_op,
+        args: vec![call],
+    })
 }
 
 fn desugar_primary(primary: Primary) -> Primary {
@@ -322,5 +428,197 @@ mod tests {
             !tree.contains("ArrayConstructor"),
             "constructor left in tree: {tree}"
         );
+    }
+
+    #[test]
+    fn operators_desugar_to_the_same_tree_as_explicit_type_operations() {
+        let check = |typ: &str, ret: &str, sugar: &str, explicit: &str| {
+            let make_src = |expr: &str| {
+                format!("f = proc(a: {typ}, b: {typ}) returns ({ret})\n    return ({expr})\nend f")
+            };
+            assert_eq!(
+                analyze(&make_src(sugar)),
+                analyze(&make_src(explicit)),
+                "desugared `{sugar}` for `{typ}` should match `{explicit}`"
+            );
+        };
+
+        let comparison_cases = [
+            ("<", "lt", false),
+            ("<=", "le", false),
+            ("=", "equal", false),
+            (">=", "ge", false),
+            (">", "gt", false),
+            ("~<", "lt", true),
+            ("~<=", "le", true),
+            ("~=", "equal", true),
+            ("~>=", "ge", true),
+            ("~>", "gt", true),
+        ];
+
+        for typ in ["int", "real", "char", "string"] {
+            for (op, name, negated) in comparison_cases {
+                let sugar = format!("a {op} b");
+                let explicit = if negated {
+                    format!("bool$not({typ}${name}(a, b))")
+                } else {
+                    format!("{typ}${name}(a, b)")
+                };
+                check(typ, "bool", &sugar, &explicit);
+            }
+        }
+
+        for (sugar, explicit) in [
+            ("a + b", "int$add(a, b)"),
+            ("a - b", "int$sub(a, b)"),
+            ("a * b", "int$mul(a, b)"),
+            ("a / b", "int$div(a, b)"),
+            ("a // b", "int$mod(a, b)"),
+            ("a ** b", "int$power(a, b)"),
+            ("-a", "int$minus(a)"),
+        ] {
+            check("int", "int", sugar, explicit);
+        }
+
+        for (sugar, explicit) in [
+            ("a + b", "real$add(a, b)"),
+            ("a - b", "real$sub(a, b)"),
+            ("a * b", "real$mul(a, b)"),
+            ("a / b", "real$div(a, b)"),
+            ("a ** b", "real$power(a, b)"),
+            ("-a", "real$minus(a)"),
+        ] {
+            check("real", "real", sugar, explicit);
+        }
+
+        for (sugar, explicit) in [
+            ("a & b", "bool$and(a, b)"),
+            ("a | b", "bool$or(a, b)"),
+            ("~a", "bool$not(a)"),
+            ("a = b", "bool$equal(a, b)"),
+            ("a ~= b", "bool$not(bool$equal(a, b))"),
+        ] {
+            check("bool", "bool", sugar, explicit);
+        }
+
+        for (sugar, explicit) in [
+            ("a = b", "null$equal(a, b)"),
+            ("a ~= b", "bool$not(null$equal(a, b))"),
+        ] {
+            check("null", "bool", sugar, explicit);
+        }
+
+        check("string", "string", "a || b", "string$concat(a, b)");
+    }
+
+    #[test]
+    fn cand_and_cor_stay_binary_expressions_with_desugared_operands() {
+        let module = analyze(
+            "f = proc(a: int, b: int, flag: bool) returns (bool)
+                 return ((a + 1 < b) cand (a ~= 0 cor ~flag))
+             end f",
+        );
+
+        let Expression::BinaryExp {
+            op: ast::BinaryOp::Cand,
+            left,
+            right,
+        } = &returned_expression(&module).exp
+        else {
+            panic!("expected outer cand BinaryExp");
+        };
+
+        assert!(matches!(
+            &left.exp,
+            Expression::Primary(Primary::BuiltinCall { .. })
+        ));
+
+        let Expression::BinaryExp {
+            op: ast::BinaryOp::Cor,
+            left: inner_left,
+            right: inner_right,
+        } = &right.exp
+        else {
+            panic!("expected inner cor BinaryExp");
+        };
+
+        assert!(matches!(
+            &inner_left.exp,
+            Expression::Primary(Primary::BuiltinCall { .. })
+        ));
+        assert!(matches!(
+            &inner_right.exp,
+            Expression::Primary(Primary::BuiltinCall { .. })
+        ));
+
+        let tree = format!("{module:#?}");
+        assert!(
+            !tree.contains("UnaryExp"),
+            "unexpected UnaryExp left in tree: {tree}"
+        );
+        assert_eq!(
+            tree.matches("BinaryExp").count(),
+            2,
+            "unexpected BinaryExp left in tree: {tree}"
+        );
+    }
+
+    #[test]
+    fn desugar_leaves_unresolvable_hand_built_operators_intact() {
+        let module_with_expr = |expr: TypedExpression| Module {
+            components: vec![TopLevelItem::Procedure(Procedure {
+                name: "f".to_owned(),
+                arg_list: vec![],
+                returns: vec![expr.typ.clone()],
+                body: RoutineBody {
+                    own_vars: vec![],
+                    statements: vec![Statement::Return(vec![expr])],
+                },
+            })],
+            external_prototypes: vec![],
+        };
+
+        let unary_module = module_with_expr(TypedExpression {
+            typ: TypeSpec::Bool,
+            exp: Expression::UnaryExp {
+                op: ast::UnaryOp::Not,
+                exp: Box::new(int_literal(5)),
+            },
+        });
+        assert_eq!(desugar_module(unary_module.clone()), unary_module);
+
+        let bool_literal = |value: bool| TypedExpression {
+            typ: TypeSpec::Bool,
+            exp: Expression::Primary(Primary::BoolLiteral(value)),
+        };
+        let binary_module = module_with_expr(TypedExpression {
+            typ: TypeSpec::Bool,
+            exp: Expression::BinaryExp {
+                op: ast::BinaryOp::Add,
+                left: Box::new(bool_literal(true)),
+                right: Box::new(bool_literal(false)),
+            },
+        });
+        assert_eq!(desugar_module(binary_module.clone()), binary_module);
+
+        let mismatched_rhs = module_with_expr(TypedExpression {
+            typ: TypeSpec::Int,
+            exp: Expression::BinaryExp {
+                op: ast::BinaryOp::Add,
+                left: Box::new(int_literal(1)),
+                right: Box::new(bool_literal(true)),
+            },
+        });
+        assert_eq!(desugar_module(mismatched_rhs.clone()), mismatched_rhs);
+
+        let wrong_result_type = module_with_expr(TypedExpression {
+            typ: TypeSpec::Bool,
+            exp: Expression::BinaryExp {
+                op: ast::BinaryOp::Add,
+                left: Box::new(int_literal(1)),
+                right: Box::new(int_literal(2)),
+            },
+        });
+        assert_eq!(desugar_module(wrong_result_type.clone()), wrong_result_type);
     }
 }

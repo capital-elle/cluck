@@ -7,4 +7,4 @@ src: |
   invalid = proc(a: char, b: char) returns (char)
     return (a + b)
   end invalid
-error: UnsupportedType
+error: 'UnknownOperation { typ: "Char", name: "add" }'

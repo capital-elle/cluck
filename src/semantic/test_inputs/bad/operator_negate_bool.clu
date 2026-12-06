@@ -1,0 +1,4 @@
+start_up = proc() returns (bool)
+    b: bool := true
+    return (-b)
+end start_up

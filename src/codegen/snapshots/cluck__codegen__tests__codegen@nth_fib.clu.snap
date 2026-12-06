@@ -30,8 +30,8 @@ ir: |
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %equals = icmp eq i64 %n2, 0
-    %ifcond = icmp ne i1 %equals, false
+    %equal = icmp eq i64 %n2, 0
+    %ifcond = icmp ne i1 %equal, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
@@ -43,8 +43,8 @@ ir: |
 
   ifcont:                                           ; preds = %else
     %n3 = load i64, ptr %n1, align 8
-    %equals4 = icmp eq i64 %n3, 1
-    %ifcond5 = icmp ne i1 %equals4, false
+    %equal4 = icmp eq i64 %n3, 1
+    %ifcond5 = icmp ne i1 %equal4, false
     br i1 %ifcond5, label %then6, label %else7
 
   then6:                                            ; preds = %ifcont

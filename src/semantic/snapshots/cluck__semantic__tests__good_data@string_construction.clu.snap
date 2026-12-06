@@ -89,25 +89,32 @@ res: |-
                               name: "s",
                               exp: TypedExpression {
                                   typ: String,
-                                  exp: BinaryExp {
-                                      op: Concat,
-                                      left: TypedExpression {
-                                          typ: String,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "s",
-                                              ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$concat,
+                                              String,
                                           ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "!",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
                                       },
-                                      right: TypedExpression {
-                                          typ: String,
-                                          exp: Primary(
-                                              StringLiteral(
-                                                  "!",
-                                              ),
-                                          ),
-                                      },
-                                  },
+                                  ),
                               },
                           },
                           Assign {

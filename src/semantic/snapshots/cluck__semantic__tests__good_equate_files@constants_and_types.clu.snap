@@ -171,25 +171,32 @@ res: |-
                                           name: "n",
                                           exp: TypedExpression {
                                               typ: Int,
-                                              exp: BinaryExp {
-                                                  op: Add,
-                                                  left: TypedExpression {
-                                                      typ: Int,
-                                                      exp: Primary(
-                                                          Identifier(
-                                                              "n",
-                                                          ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$add,
+                                                          Int,
                                                       ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "n",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      200,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
                                                   },
-                                                  right: TypedExpression {
-                                                      typ: Int,
-                                                      exp: Primary(
-                                                          IntLiteral(
-                                                              200,
-                                                          ),
-                                                      ),
-                                                  },
-                                              },
+                                              ),
                                           },
                                       },
                                   ],

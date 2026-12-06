@@ -1,6 +1,5 @@
 ---
 source: src/codegen/mod.rs
-assertion_line: 582
 expression: s
 input_file: src/codegen/test_inputs/bad/add_string.clu
 ---
@@ -9,4 +8,4 @@ src: |
       s: string := "a" + "b"
       return (0)
   end start_up
-error: UnsupportedType
+error: 'UnknownOperation { typ: "String", name: "add" }'

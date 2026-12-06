@@ -60,17 +60,24 @@ res: |-
                                               },
                                               TypedExpression {
                                                   typ: Real,
-                                                  exp: UnaryExp {
-                                                      op: Negate,
-                                                      exp: TypedExpression {
-                                                          typ: Real,
-                                                          exp: Primary(
-                                                              RealLiteral(
-                                                                  2.0,
-                                                              ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              real$minus,
+                                                              Real,
                                                           ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Real,
+                                                                  exp: Primary(
+                                                                      RealLiteral(
+                                                                          2.0,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
                                                       },
-                                                  },
+                                                  ),
                                               },
                                           ],
                                       },
@@ -186,17 +193,24 @@ res: |-
                                               },
                                               TypedExpression {
                                                   typ: Real,
-                                                  exp: UnaryExp {
-                                                      op: Negate,
-                                                      exp: TypedExpression {
-                                                          typ: Real,
-                                                          exp: Primary(
-                                                              RealLiteral(
-                                                                  2.0,
-                                                              ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              real$minus,
+                                                              Real,
                                                           ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Real,
+                                                                  exp: Primary(
+                                                                      RealLiteral(
+                                                                          2.0,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
                                                       },
-                                                  },
+                                                  ),
                                               },
                                           ],
                                       },

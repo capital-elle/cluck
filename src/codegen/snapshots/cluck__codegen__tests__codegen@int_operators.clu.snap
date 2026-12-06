@@ -408,8 +408,8 @@ ir: |
   whilecond:                                        ; preds = %add.overflow.ok36, %minus.overflow.ok
     %i4 = load i64, ptr %i, align 8
     %n5 = load i64, ptr %n1, align 8
-    %less_than_eq = icmp sle i64 %i4, %n5
-    %whilecond6 = icmp ne i1 %less_than_eq, false
+    %le = icmp sle i64 %i4, %n5
+    %whilecond6 = icmp ne i1 %le, false
     br i1 %whilecond6, label %whilebody, label %whileexit
 
   whilebody:                                        ; preds = %whilecond
@@ -425,27 +425,27 @@ ir: |
     unreachable
 
   mul.overflow.ok:                                  ; preds = %whilebody
-    %greater_than = icmp sgt i64 %mul.result, 0
-    br i1 %greater_than, label %true, label %false
+    %gt = icmp sgt i64 %mul.result, 0
+    br i1 %gt, label %true, label %false
 
   true:                                             ; preds = %mul.overflow.ok
     %total9 = load i64, ptr %total, align 8
     %limit10 = load i64, ptr %limit2, align 8
-    %less_than = icmp slt i64 %total9, %limit10
+    %lt = icmp slt i64 %total9, %limit10
     br label %merge
 
   false:                                            ; preds = %mul.overflow.ok
     br label %merge
 
   merge:                                            ; preds = %false, %true
-    %and_res = phi i1 [ %less_than, %true ], [ false, %false ]
+    %and_res = phi i1 [ %lt, %true ], [ false, %false ]
     %ifcond = icmp ne i1 %and_res, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %merge
     %i11 = load i64, ptr %i, align 8
-    %less_than12 = icmp slt i64 %i11, 0
-    %ifcond13 = icmp ne i1 %less_than12, false
+    %lt12 = icmp slt i64 %i11, 0
+    %ifcond13 = icmp ne i1 %lt12, false
     br i1 %ifcond13, label %then14, label %else15
 
   else:                                             ; preds = %merge
@@ -524,8 +524,9 @@ ir: |
     %b2 = alloca i64, align 8
     store i64 %b, ptr %b2, align 8
     %b3 = load i64, ptr %b2, align 8
-    %not_equals = icmp ne i64 %b3, 0
-    br i1 %not_equals, label %true, label %false
+    %equal = icmp eq i64 %b3, 0
+    %not = xor i1 %equal, true
+    br i1 %not, label %true, label %false
 
   true:                                             ; preds = %entry
     %a4 = load i64, ptr %a1, align 8
@@ -537,7 +538,7 @@ ir: |
     br label %merge
 
   merge:                                            ; preds = %false, %mod.zero_divide.ok
-    %and_res = phi i1 [ %equals, %mod.zero_divide.ok ], [ false, %false ]
+    %and_res = phi i1 [ %equal6, %mod.zero_divide.ok ], [ false, %false ]
     %ifcond = icmp ne i1 %and_res, false
     br i1 %ifcond, label %then, label %else
 
@@ -555,7 +556,7 @@ ir: |
     %mod.adjusted = select i1 %mod.divisor_is_negative, i64 %mod.minus, i64 %mod.plus
     %mod.srem_is_negative = icmp slt i64 %mod.srem, 0
     %mod = select i1 %mod.srem_is_negative, i64 %mod.adjusted, i64 %mod.srem
-    %equals = icmp eq i64 %mod, 0
+    %equal6 = icmp eq i64 %mod, 0
     br label %merge
 
   then:                                             ; preds = %merge
@@ -577,8 +578,8 @@ ir: |
     %b2 = alloca i64, align 8
     store i64 %b, ptr %b2, align 8
     %b3 = load i64, ptr %b2, align 8
-    %equals = icmp eq i64 %b3, 0
-    br i1 %equals, label %true, label %false
+    %equal = icmp eq i64 %b3, 0
+    br i1 %equal, label %true, label %false
 
   true:                                             ; preds = %entry
     br label %merge
@@ -590,7 +591,7 @@ ir: |
     br i1 %div.is_zero, label %div.zero_divide, label %div.zero_divide.ok
 
   merge:                                            ; preds = %div.overflow.ok, %true
-    %or_res = phi i1 [ true, %true ], [ %less_than, %div.overflow.ok ]
+    %or_res = phi i1 [ true, %true ], [ %lt, %div.overflow.ok ]
     %ifcond = icmp ne i1 %or_res, false
     br i1 %ifcond, label %then, label %else
 
@@ -616,7 +617,7 @@ ir: |
     %div.step = select i1 %div.divisor_is_negative, i64 1, i64 -1
     %div.adjusted = add i64 %div.sdiv, %div.step
     %div = select i1 %div.needs_step, i64 %div.adjusted, i64 %div.sdiv
-    %less_than = icmp slt i64 %div, 0
+    %lt = icmp slt i64 %div, 0
     br label %merge
 
   then:                                             ; preds = %merge
@@ -689,8 +690,8 @@ ir: |
 
   mul.overflow.ok:                                  ; preds = %whilecond
     %limit4 = load i64, ptr %limit1, align 8
-    %less_than = icmp slt i64 %mul.result, %limit4
-    %whilecond5 = icmp ne i1 %less_than, false
+    %lt = icmp slt i64 %mul.result, %limit4
+    %whilecond5 = icmp ne i1 %lt, false
     br i1 %whilecond5, label %whilebody, label %whileexit
 
   add.overflow:                                     ; preds = %whilebody
@@ -713,8 +714,8 @@ ir: |
     %mod.adjusted = select i1 false, i64 %mod.minus, i64 %mod.plus
     %mod.srem_is_negative = icmp slt i64 %mod.srem, 0
     %mod = select i1 %mod.srem_is_negative, i64 %mod.adjusted, i64 %mod.srem
-    %equals = icmp eq i64 %mod, 0
-    %ifcond = icmp ne i1 %equals, false
+    %equal = icmp eq i64 %mod, 0
+    %ifcond = icmp ne i1 %equal, false
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %mod.zero_divide.ok

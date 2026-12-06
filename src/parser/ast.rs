@@ -249,55 +249,6 @@ impl BinaryOp {
             BinaryOp::Or | BinaryOp::Cor => Precedence::Disjunction,
         }
     }
-
-    /// Boolean operators always return a boolean value as opposed to mathematical operators that
-    /// return the same type that they are passed.
-    pub fn is_boolean(&self) -> bool {
-        matches!(
-            self,
-            BinaryOp::Equals
-                | BinaryOp::LessThan
-                | BinaryOp::GreaterThan
-                | BinaryOp::GreaterThanOrEqual
-                | BinaryOp::LessThanOrEqual
-                | BinaryOp::NotEquals
-                | BinaryOp::NotGreaterThan
-                | BinaryOp::NotGreaterThanOrEqual
-                | BinaryOp::NotLessThan
-                | BinaryOp::NotLessThanOrEqual
-                | BinaryOp::And
-                | BinaryOp::Or
-                | BinaryOp::Cand
-                | BinaryOp::Cor
-        )
-    }
-    /// Get the name of the binary operator as a string.  This is useful for generating code.
-    /// However, code may not use these strings.
-    pub fn to_name(&self) -> &'static str {
-        match self {
-            BinaryOp::Add => "add",
-            BinaryOp::Sub => "sub",
-            BinaryOp::Concat => "concat",
-            BinaryOp::Mul => "mul",
-            BinaryOp::Div => "div",
-            BinaryOp::Remainder => "remainder",
-            BinaryOp::Pow => "pow",
-            BinaryOp::Equals => "equals",
-            BinaryOp::NotEquals => "not_equals",
-            BinaryOp::LessThan => "less_than",
-            BinaryOp::GreaterThan => "greater_than",
-            BinaryOp::LessThanOrEqual => "less_than_eq",
-            BinaryOp::GreaterThanOrEqual => "greater_than_eq",
-            BinaryOp::NotLessThan => "not_lt",
-            BinaryOp::NotGreaterThan => "not_gt",
-            BinaryOp::NotLessThanOrEqual => "not_gte",
-            BinaryOp::NotGreaterThanOrEqual => "not_lte",
-            BinaryOp::And => "and",
-            BinaryOp::Or => "or",
-            BinaryOp::Cand => "cand",
-            BinaryOp::Cor => "cor",
-        }
-    }
 }
 
 /// An equate binds a name to a constant: a type, such as `ai = array[int]`, or a constant

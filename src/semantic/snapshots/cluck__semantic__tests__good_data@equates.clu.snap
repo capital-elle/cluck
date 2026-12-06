@@ -48,21 +48,43 @@ res: |-
                               [
                                   TypedExpression {
                                       typ: Real,
-                                      exp: BinaryExp {
-                                          op: Mul,
-                                          left: TypedExpression {
-                                              typ: Real,
-                                              exp: BinaryExp {
-                                                  op: Mul,
-                                                  left: TypedExpression {
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  real$mul,
+                                                  Real,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
                                                       typ: Real,
                                                       exp: Primary(
-                                                          RealLiteral(
-                                                              3.14159,
-                                                          ),
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  real$mul,
+                                                                  Real,
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Real,
+                                                                      exp: Primary(
+                                                                          RealLiteral(
+                                                                              3.14159,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                                  TypedExpression {
+                                                                      typ: Real,
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "radius",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
                                                       ),
                                                   },
-                                                  right: TypedExpression {
+                                                  TypedExpression {
                                                       typ: Real,
                                                       exp: Primary(
                                                           Identifier(
@@ -70,17 +92,9 @@ res: |-
                                                           ),
                                                       ),
                                                   },
-                                              },
+                                              ],
                                           },
-                                          right: TypedExpression {
-                                              typ: Real,
-                                              exp: Primary(
-                                                  Identifier(
-                                                      "radius",
-                                                  ),
-                                              ),
-                                          },
-                                      },
+                                      ),
                                   },
                               ],
                           ),
