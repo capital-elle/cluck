@@ -55,6 +55,8 @@
 //! | `null`          | 1           | zero-extended, and carries no value |
 //! | `string`        | 8           | the pointer, as an integer          |
 //! | `array[T]`      | 8           | the pointer, as an integer          |
+//! | `record[...]`   | 8           | the pointer, as an integer          |
+//! | `struct[...]`   | 8           | the pointer, as an integer          |
 //! | `stream`        | 8           | the pointer, as an integer          |
 //!
 //! A result of type `t` is written at the start of its slot as `t` itself, like any other result,
@@ -209,6 +211,8 @@ pub enum BuiltinType {
     Char,
     String,
     Array,
+    Record,
+    Struct,
     Stream,
 }
 
@@ -222,6 +226,8 @@ impl BuiltinType {
             TypeSpec::Char => BuiltinType::Char,
             TypeSpec::String => BuiltinType::String,
             TypeSpec::Array(_) => BuiltinType::Array,
+            TypeSpec::Record(_) => BuiltinType::Record,
+            TypeSpec::Struct(_) => BuiltinType::Struct,
             TypeSpec::Stream => BuiltinType::Stream,
         }
     }
@@ -235,6 +241,8 @@ impl BuiltinType {
             BuiltinType::Char => "char",
             BuiltinType::String => "string",
             BuiltinType::Array => "array",
+            BuiltinType::Record => "record",
+            BuiltinType::Struct => "struct",
             BuiltinType::Stream => "stream",
         }
     }

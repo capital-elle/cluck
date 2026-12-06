@@ -171,6 +171,8 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Real
         | TypeSpec::String
         | TypeSpec::Array(_)
+        | TypeSpec::Record(_)
+        | TypeSpec::Struct(_)
         | TypeSpec::Stream => 8,
     }
 }
@@ -192,7 +194,11 @@ fn encode_word<'ctx>(
             .builder
             .build_bit_cast(val.into_float_value(), word_type, "word")?
             .as_any_value_enum(),
-        TypeSpec::String | TypeSpec::Array(_) | TypeSpec::Stream => context
+        TypeSpec::String
+        | TypeSpec::Array(_)
+        | TypeSpec::Record(_)
+        | TypeSpec::Struct(_)
+        | TypeSpec::Stream => context
             .builder
             .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
             .as_any_value_enum(),

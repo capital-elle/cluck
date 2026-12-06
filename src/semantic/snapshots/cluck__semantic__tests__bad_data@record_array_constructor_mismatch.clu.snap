@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/record_array_constructor_mismatch.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc() returns (point)
+      return (point$[1, 2])
+  end start_up
+err: |-
+  TypeMismatch(
+      "Record({x: Int, y: Int})",
+      "Array",
+  )

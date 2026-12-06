@@ -11,6 +11,7 @@ pub enum SemanticError {
     },
     UndefinedSymbol(String),
     DuplicateSymbol(String),
+    DuplicateField(String),
     TypeMismatch(String, String),
     /// A `return` statement gives a different number of values than the routine's `returns`
     /// clause declares.
@@ -77,6 +78,7 @@ impl fmt::Display for SemanticError {
             SemanticError::Located { error, span } => write!(f, "{error} at {span}"),
             SemanticError::UndefinedSymbol(name) => write!(f, "undefined symbol '{name}'"),
             SemanticError::DuplicateSymbol(name) => write!(f, "duplicate symbol '{name}'"),
+            SemanticError::DuplicateField(name) => write!(f, "duplicate field '{name}'"),
             SemanticError::TypeMismatch(got, want) => {
                 write!(f, "type mismatch: expected {want}, got {got}")
             }

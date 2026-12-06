@@ -174,4 +174,24 @@ mod tests {
         };
         assert_pretty_snapshot!(r);
     }
+
+    #[test]
+    fn record_struct_signatures_ignore_field_order() {
+        let callee_src =
+            read_sibling_fixture(file!(), "test_inputs/multiple/record_struct_signature.clu");
+        let mut lib = Library::new();
+        register_str(&mut lib, "record_struct_signature.clu", &callee_src)
+            .expect("callee module should register");
+
+        let src_txt =
+            read_sibling_fixture(file!(), "test_inputs/multiple/record_struct_caller.clu");
+        let module = analyze_with_library(&src_txt, "record_struct_caller.clu", &mut lib);
+
+        let r = TestGoodData {
+            src: src_txt.to_owned(),
+            res: format!("{:#?}", module.unwrap()),
+            lib: lib.stable_string(),
+        };
+        assert_pretty_snapshot!(r);
+    }
 }

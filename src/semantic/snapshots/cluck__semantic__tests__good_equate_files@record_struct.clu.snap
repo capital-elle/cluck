@@ -1,0 +1,248 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/good/record_struct.clu
+---
+equ: |
+  point = record[x, y: int]
+  person = struct[name: string, age: int]
+  wrapped = record[inner: person, tag: int]
+src: |
+  swap_point = proc(p: record[y: int, x: int]) returns (point)
+      return (p)
+  end swap_point
+
+  start_up = proc(w: record[tag: int, inner: struct[age: int, name: string]]) returns (wrapped)
+      p: point
+      p := swap_point(p)
+      return (w)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "swap_point",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "p",
+                          ],
+                          typ: Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "p",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "w",
+                          ],
+                          typ: Record(
+                              {
+                                  inner: Struct(
+                                      {
+                                          age: Int,
+                                          name: String,
+                                      },
+                                  ),
+                                  tag: Int,
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Record(
+                          {
+                              inner: Struct(
+                                  {
+                                      age: Int,
+                                      name: String,
+                                  },
+                              ),
+                              tag: Int,
+                          },
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Decl {
+                              vars: [
+                                  "p",
+                              ],
+                              typ: Record(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                          },
+                          Assign {
+                              name: "p",
+                              exp: TypedExpression {
+                                  typ: Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "swap_point",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "p",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              inner: Struct(
+                                                  {
+                                                      age: Int,
+                                                      name: String,
+                                                  },
+                                              ),
+                                              tag: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "w",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [
+                  Record(
+                      {
+                          inner: Struct(
+                              {
+                                  age: Int,
+                                  name: String,
+                              },
+                          ),
+                          tag: Int,
+                      },
+                  ),
+              ],
+              returns: [
+                  Record(
+                      {
+                          inner: Struct(
+                              {
+                                  age: Int,
+                                  name: String,
+                              },
+                          ),
+                          tag: Int,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "swap_point",
+          Proc {
+              name: "swap_point",
+              args: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+              ],
+              returns: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+      (
+          "swap_point",
+          "test_module",
+      ),
+  ]

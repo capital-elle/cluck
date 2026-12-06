@@ -1,0 +1,5 @@
+point = record[x, y: int]
+
+start_up = proc() returns (point)
+    return (point$[1, 2])
+end start_up

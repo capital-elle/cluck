@@ -1,0 +1,4 @@
+node = record[val: int, next: node]
+
+start_up = proc()
+end start_up

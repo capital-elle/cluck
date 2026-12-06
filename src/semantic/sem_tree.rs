@@ -1,6 +1,7 @@
 //! The semantic tree mirrors the parser AST while adding information needed for code generation.
 //! That information cannot be computed during parsing because it requires a full-tree view.
 
+use std::collections::HashSet;
 use std::fmt;
 
 use super::builtins::ResolvedOp;
@@ -74,6 +75,66 @@ pub struct OwnVar {
     pub init: Option<Statement>,
 }
 
+/// One named field of a `record` or `struct` type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Field {
+    pub name: String,
+    pub typ: TypeSpec,
+}
+
+/// The fields of a `record` or `struct` type, stored in canonical lexicographic name order with
+/// unique, non-empty field names (CLU §7.10, §7.11, Appendix II.9, II.10).
+#[derive(Clone, PartialEq, Eq)]
+pub struct Fields(Box<[Field]>);
+
+impl Fields {
+    /// Build a canonicalized field list, rejecting empty lists and duplicate field names in source
+    /// order.
+    pub fn new(mut fields: Vec<Field>) -> Result<Self, SemanticError> {
+        if fields.is_empty() {
+            return Err(SemanticError::InvalidState);
+        }
+        let mut seen = HashSet::with_capacity(fields.len());
+        for field in &fields {
+            if !seen.insert(field.name.as_str()) {
+                return Err(SemanticError::DuplicateField(field.name.clone()));
+            }
+        }
+        fields.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(Self(fields.into_boxed_slice()))
+    }
+
+    /// Return the fields in canonical lexicographic name order.
+    pub fn as_slice(&self) -> &[Field] {
+        &self.0
+    }
+
+    /// Iterate over the fields in canonical lexicographic name order.
+    pub fn iter(&self) -> std::slice::Iter<'_, Field> {
+        self.0.iter()
+    }
+}
+
+struct FieldName<'a>(&'a str);
+
+impl fmt::Debug for FieldName<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl fmt::Debug for Fields {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_map()
+            .entries(
+                self.0
+                    .iter()
+                    .map(|field| (FieldName(&field.name), &field.typ)),
+            )
+            .finish()
+    }
+}
+
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
 /// CLU's built-in types, or a user defined one (i.e. a cluster)
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,6 +146,8 @@ pub enum TypeSpec {
     Char,
     String,
     Array(Box<TypeSpec>),
+    Record(Box<Fields>),
+    Struct(Box<Fields>),
     /// The library's text stream type (Appendix III).
     Stream,
 }
@@ -110,14 +173,45 @@ impl TypeSpec {
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
             ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(Self::resolve(inner, named)?)),
-            ast::TypeSpec::Record(_) => {
-                return Err(SemanticError::Unsupported("record types".to_owned()))
-            }
-            ast::TypeSpec::Struct(_) => {
-                return Err(SemanticError::Unsupported("struct types".to_owned()))
-            }
+            ast::TypeSpec::Record(fields) => TypeSpec::Record(Self::resolve_fields(fields, named)?),
+            ast::TypeSpec::Struct(fields) => TypeSpec::Struct(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Named(name) => named(name)?,
         })
+    }
+
+    fn resolve_fields(
+        specs: &[ast::FieldSpec],
+        named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
+    ) -> Result<Box<Fields>, SemanticError> {
+        if specs.is_empty() {
+            return Err(SemanticError::InvalidState);
+        }
+        // Check all selector names in source order before resolving types so duplicate names
+        // always take precedence and report the first repeat in source order.
+        let total_fields: usize = specs.iter().map(|spec| spec.names.len()).sum();
+        let mut seen = HashSet::with_capacity(total_fields);
+        for spec in specs {
+            if spec.names.is_empty() {
+                return Err(SemanticError::InvalidState);
+            }
+            for name in &spec.names {
+                if !seen.insert(name.as_str()) {
+                    return Err(SemanticError::DuplicateField(name.clone()));
+                }
+            }
+        }
+
+        let mut fields = Vec::with_capacity(total_fields);
+        for spec in specs {
+            let typ = Self::resolve(&spec.typ, named)?;
+            for name in &spec.names {
+                fields.push(Field {
+                    name: name.clone(),
+                    typ: typ.clone(),
+                });
+            }
+        }
+        Fields::new(fields).map(Box::new)
     }
 }
 
@@ -284,7 +378,9 @@ impl Body {
 
 #[cfg(test)]
 mod tests {
-    use super::{Body, Expression, Primary, Statement, TypeSpec, TypedExpression};
+    use super::{Body, Expression, Field, Fields, Primary, Statement, TypeSpec, TypedExpression};
+    use crate::parser::ast;
+    use crate::semantic::error::SemanticError;
 
     fn block(statements: Vec<Statement>) -> Statement {
         Statement::Block(Body { statements })
@@ -344,5 +440,73 @@ mod tests {
             },
         };
         assert!(!block(vec![loop_with_break]).terminates());
+    }
+
+    #[test]
+    fn fields_enforce_non_empty_source_order_duplicates_and_canonical_order() {
+        assert_eq!(size_of::<TypeSpec>(), 16);
+        assert_eq!(Fields::new(vec![]), Err(SemanticError::InvalidState));
+        assert_eq!(
+            Fields::new(vec![
+                Field {
+                    name: "z".to_owned(),
+                    typ: TypeSpec::Int,
+                },
+                Field {
+                    name: "a".to_owned(),
+                    typ: TypeSpec::Int,
+                },
+                Field {
+                    name: "z".to_owned(),
+                    typ: TypeSpec::Bool,
+                },
+                Field {
+                    name: "a".to_owned(),
+                    typ: TypeSpec::Bool,
+                },
+            ]),
+            Err(SemanticError::DuplicateField("z".to_owned()))
+        );
+
+        let empty_spec = ast::TypeSpec::Record(vec![ast::FieldSpec {
+            names: vec![],
+            typ: ast::TypeSpec::Int,
+        }]);
+        assert_eq!(
+            TypeSpec::resolve(&empty_spec, &|_| Err(SemanticError::InvalidState)),
+            Err(SemanticError::InvalidState)
+        );
+
+        let a = Fields::new(vec![
+            Field {
+                name: "y".to_owned(),
+                typ: TypeSpec::Bool,
+            },
+            Field {
+                name: "x".to_owned(),
+                typ: TypeSpec::Int,
+            },
+        ])
+        .unwrap();
+        let b = Fields::new(vec![
+            Field {
+                name: "x".to_owned(),
+                typ: TypeSpec::Int,
+            },
+            Field {
+                name: "y".to_owned(),
+                typ: TypeSpec::Bool,
+            },
+        ])
+        .unwrap();
+        assert_eq!(a, b);
+        assert_eq!(
+            a.as_slice()
+                .iter()
+                .map(|f| f.name.as_str())
+                .collect::<Vec<_>>(),
+            ["x", "y"]
+        );
+        assert_eq!(a.iter().count(), 2);
     }
 }

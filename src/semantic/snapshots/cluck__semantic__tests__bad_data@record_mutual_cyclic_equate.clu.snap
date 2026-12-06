@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/record_mutual_cyclic_equate.clu
+---
+src: |
+  a = record[b: bt]
+  bt = array[a]
+
+  start_up = proc()
+  end start_up
+err: |-
+  CyclicEquate(
+      "a",
+  )
