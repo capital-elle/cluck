@@ -426,6 +426,17 @@ mod tests {
 
     #[test]
     fn element_size_is_the_number_of_bytes_that_hold_the_value() {
+        use crate::semantic::sem_tree::{Field, Fields};
+
+        let fields = || {
+            Box::new(
+                Fields::new(vec![Field {
+                    name: "x".to_owned(),
+                    typ: TypeSpec::Int,
+                }])
+                .unwrap(),
+            )
+        };
         let sizes = [
             (TypeSpec::Null, 1),
             (TypeSpec::Bool, 1),
@@ -434,6 +445,8 @@ mod tests {
             (TypeSpec::Real, 8),
             (TypeSpec::String, 8),
             (array(TypeSpec::Int), 8),
+            (TypeSpec::Record(fields()), 8),
+            (TypeSpec::Struct(fields()), 8),
         ];
         for (typ, size) in sizes {
             assert_eq!(element_size(&typ), size, "element size of {typ}");

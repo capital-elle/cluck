@@ -1,0 +1,22 @@
+point = record[x, y: int]
+info = struct[name: string, age: int]
+
+swap_point = proc(p: record[y: int, x: int]) returns (point)
+    local: point := p
+    return (local)
+end swap_point
+
+pair_up = proc(p: point, s: struct[age: int, name: string]) returns (record[y: int, x: int], info)
+    own saved_point: point
+    own saved_info: info := s
+    saved_point := swap_point(p)
+    return (saved_point, saved_info)
+end pair_up
+
+point_arrays = proc(p: point) returns (array[point], point)
+    created: array[point] := array[point]$create(1)
+    filled: array[point] := array[point]$fill(1, 2, p)
+    literal: array[point] := array[record[y, x: int]]$[p]
+    first: point := array[point]$fetch(literal, 1)
+    return (filled, first)
+end point_arrays

@@ -294,6 +294,38 @@ fn start_up_rejects_non_int_return_types() {
 }
 
 #[test]
+fn start_up_rejects_record_and_struct_return_types() {
+    use crate::semantic::sem_tree::{Field, Fields};
+
+    let fields = || {
+        Box::new(
+            Fields::new(vec![Field {
+                name: "x".to_owned(),
+                typ: TypeSpec::Int,
+            }])
+            .unwrap(),
+        )
+    };
+    for (clu_type, expected_type) in [
+        ("record[x: int]", TypeSpec::Record(fields())),
+        ("struct[x: int]", TypeSpec::Struct(fields())),
+    ] {
+        let src = format!(
+            "start_up = proc () returns ({clu_type})\n  v: {clu_type}\n  return (v)\nend start_up\n"
+        );
+        let llvm_ctx = Context::create();
+        let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+        let err = compile_with_shim(&src, &codegen_ctx).unwrap_err();
+        assert_eq!(err, CodeGenError::NonIntStartUpReturn(expected_type));
+        assert!(codegen_ctx.module.get_function("main").is_none());
+        codegen_ctx
+            .module
+            .verify()
+            .expect("rejected start_up must not leave invalid IR");
+    }
+}
+
+#[test]
 fn start_up_rejects_parameters() {
     for (params, count) in [("x: int", 1), ("a, b: int", 2)] {
         let src = format!("start_up = proc ({params}) returns (int)\n  return (0)\nend start_up\n");
