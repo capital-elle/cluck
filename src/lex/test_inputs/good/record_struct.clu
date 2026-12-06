@@ -1,0 +1,3 @@
+record RECORD Struct struct records record_id struct1
+point = record[x, y: int]
+p: struct[name: string, age: int]
