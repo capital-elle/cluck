@@ -1,7 +1,10 @@
 //! Parse CLU type specifications.
 
-use super::{ast::TypeSpec, ParseError};
-use crate::lex::{Token, TokenStream};
+use super::{
+    ast::{FieldSpec, TypeSpec},
+    parse_comma_list, unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
+};
+use crate::lex::{token::TokenKind, Token, TokenStream};
 
 /// Returns `true` if `token` is a reserved CLU type keyword (as opposed to a type identifier).
 pub(super) fn is_type_keyword(token: &Token) -> bool {
@@ -14,10 +17,12 @@ pub(super) fn is_type_keyword(token: &Token) -> bool {
             | Token::Char
             | Token::String
             | Token::Array
+            | Token::Record
+            | Token::Struct
     )
 }
 
-/// Parse a CLU type specification: a reserved type name, an array type, or a type's identifier.
+/// Parse a CLU type specification: a reserved type name, a parameterized type, or a type's identifier.
 pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
     let span = ts.current_span();
     let tok = ts
@@ -37,8 +42,43 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
             ts.expect_next(&Token::RBracket)?;
             Ok(TypeSpec::Array(Box::new(typ)))
         }
+        Token::Record => parse_field_spec_list(ts).map(TypeSpec::Record),
+        Token::Struct => parse_field_spec_list(ts).map(TypeSpec::Struct),
         Token::Identifier(name) => Ok(TypeSpec::Named(name)),
         _ => Err(ParseError::ExpectedTypeSpecifier { got: tok }),
     };
     result.map_err(|error| error.at(span))
+}
+
+/// Parse `[ field_spec, ... ]`, shared by `record`, `struct`, `oneof`, and `variant` type specs.
+pub(super) fn parse_field_spec_list(ts: &mut TokenStream) -> Result<Vec<FieldSpec>, ParseError> {
+    ts.expect_next(&Token::LBracket)?;
+    parse_comma_list(ts, ListDelimiter::Bracket, parse_field_spec)
+}
+
+fn parse_field_spec(ts: &mut TokenStream) -> Result<FieldSpec, ParseError> {
+    let (names, typ) = parse_typed_names(ts)?;
+    Ok(FieldSpec { names, typ })
+}
+
+/// Parse `name, ... : type_spec`, shared by declarations and `<field-spec>` entries.
+pub(super) fn parse_typed_names(
+    ts: &mut TokenStream,
+) -> Result<(Vec<String>, TypeSpec), ParseError> {
+    let mut names = vec![parse_identifier(ts)?];
+    while ts.eat_if(&Token::Comma) {
+        names.push(parse_identifier(ts)?);
+    }
+    if !ts.eat_if(&Token::Colon) {
+        return Err(unexpected_syntax(ts, SyntaxExpectation::CommaOrColon));
+    }
+    let typ = parse_typespec(ts)?;
+    Ok((names, typ))
+}
+
+fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {
+    match ts.expect_next_type(TokenKind::Identifier)? {
+        Token::Identifier(name) => Ok(name),
+        _ => unreachable!("expect_next_type guarantees Token::Identifier"),
+    }
 }

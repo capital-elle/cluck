@@ -237,6 +237,7 @@ fn collect_type_references(
             }
         }
         ast::TypeSpec::Array(inner) => collect_type_references(inner, span, index, found),
+        ast::TypeSpec::Record(_) | ast::TypeSpec::Struct(_) => {}
         ast::TypeSpec::Null
         | ast::TypeSpec::Bool
         | ast::TypeSpec::Int

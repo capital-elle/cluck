@@ -1,0 +1,349 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/record_struct_types.clu
+---
+src: |
+  point = record[x, y: int]
+  person = struct[name: string, age: int]
+
+  start_up = proc(p: record[x, y: int], s: Struct[Name: String, Age: Int]) returns (record[ok: bool], struct[a, b, c: int])
+      pair = record[left, right: array[struct[stream: stream, flag: bool]]]
+      local: record[x: int]
+      nested: pair
+      xs: array[record[x: int]] := array[record[x: int]]$new()
+      val: int := record[x: int]$get_x(p)
+      param: int := int$op[struct[k: int]](val)
+      return (record[ok: bool]$make(true), struct[a, b, c: int]$make(1))
+  end start_up
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "point",
+              value: Type(
+                  Record(
+                      [
+                          FieldSpec {
+                              names: [
+                                  "x",
+                                  "y",
+                              ],
+                              typ: Int,
+                          },
+                      ],
+                  ),
+              ),
+          },
+          Equate {
+              name: "person",
+              value: Type(
+                  Struct(
+                      [
+                          FieldSpec {
+                              names: [
+                                  "name",
+                              ],
+                              typ: String,
+                          },
+                          FieldSpec {
+                              names: [
+                                  "age",
+                              ],
+                              typ: Int,
+                          },
+                      ],
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "p",
+                          ],
+                          typ: Record(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "x",
+                                          "y",
+                                      ],
+                                      typ: Int,
+                                  },
+                              ],
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Struct(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "name",
+                                      ],
+                                      typ: String,
+                                  },
+                                  FieldSpec {
+                                      names: [
+                                          "age",
+                                      ],
+                                      typ: Int,
+                                  },
+                              ],
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Record(
+                          [
+                              FieldSpec {
+                                  names: [
+                                      "ok",
+                                  ],
+                                  typ: Bool,
+                              },
+                          ],
+                      ),
+                      Struct(
+                          [
+                              FieldSpec {
+                                  names: [
+                                      "a",
+                                      "b",
+                                      "c",
+                                  ],
+                                  typ: Int,
+                              },
+                          ],
+                      ),
+                  ],
+                  body: RoutineBody {
+                      equates: [
+                          Equate {
+                              name: "pair",
+                              value: Type(
+                                  Record(
+                                      [
+                                          FieldSpec {
+                                              names: [
+                                                  "left",
+                                                  "right",
+                                              ],
+                                              typ: Array(
+                                                  Struct(
+                                                      [
+                                                          FieldSpec {
+                                                              names: [
+                                                                  "stream",
+                                                              ],
+                                                              typ: Named(
+                                                                  "stream",
+                                                              ),
+                                                          },
+                                                          FieldSpec {
+                                                              names: [
+                                                                  "flag",
+                                                              ],
+                                                              typ: Bool,
+                                                          },
+                                                      ],
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                  ),
+                              ),
+                          },
+                      ],
+                      own_vars: [],
+                      statements: [
+                          Decl {
+                              vars: [
+                                  "local",
+                              ],
+                              typ: Record(
+                                  [
+                                      FieldSpec {
+                                          names: [
+                                              "x",
+                                          ],
+                                          typ: Int,
+                                      },
+                                  ],
+                              ),
+                          },
+                          Decl {
+                              vars: [
+                                  "nested",
+                              ],
+                              typ: Named(
+                                  "pair",
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "xs",
+                              typ: Array(
+                                  Record(
+                                      [
+                                          FieldSpec {
+                                              names: [
+                                                  "x",
+                                              ],
+                                              typ: Int,
+                                          },
+                                      ],
+                                  ),
+                              ),
+                              exp: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Array(
+                                              Record(
+                                                  [
+                                                      FieldSpec {
+                                                          names: [
+                                                              "x",
+                                                          ],
+                                                          typ: Int,
+                                                      },
+                                                  ],
+                                              ),
+                                          ),
+                                          name: "new",
+                                          parameters: [],
+                                      },
+                                      args: [],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "val",
+                              typ: Int,
+                              exp: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Record(
+                                              [
+                                                  FieldSpec {
+                                                      names: [
+                                                          "x",
+                                                      ],
+                                                      typ: Int,
+                                                  },
+                                              ],
+                                          ),
+                                          name: "get_x",
+                                          parameters: [],
+                                      },
+                                      args: [
+                                          Primary(
+                                              Identifier(
+                                                  "p",
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "param",
+                              typ: Int,
+                              exp: Primary(
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Int,
+                                          name: "op",
+                                          parameters: [
+                                              Type(
+                                                  Struct(
+                                                      [
+                                                          FieldSpec {
+                                                              names: [
+                                                                  "k",
+                                                              ],
+                                                              typ: Int,
+                                                          },
+                                                      ],
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                      args: [
+                                          Primary(
+                                              Identifier(
+                                                  "val",
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Record(
+                                                  [
+                                                      FieldSpec {
+                                                          names: [
+                                                              "ok",
+                                                          ],
+                                                          typ: Bool,
+                                                      },
+                                                  ],
+                                              ),
+                                              name: "make",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                                  Primary(
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Struct(
+                                                  [
+                                                      FieldSpec {
+                                                          names: [
+                                                              "a",
+                                                              "b",
+                                                              "c",
+                                                          ],
+                                                          typ: Int,
+                                                      },
+                                                  ],
+                                              ),
+                                              name: "make",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

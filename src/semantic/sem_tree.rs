@@ -110,6 +110,12 @@ impl TypeSpec {
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
             ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(Self::resolve(inner, named)?)),
+            ast::TypeSpec::Record(_) => {
+                return Err(SemanticError::Unsupported("record types".to_owned()))
+            }
+            ast::TypeSpec::Struct(_) => {
+                return Err(SemanticError::Unsupported("struct types".to_owned()))
+            }
             ast::TypeSpec::Named(name) => named(name)?,
         })
     }

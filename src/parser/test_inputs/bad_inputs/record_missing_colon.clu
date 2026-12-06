@@ -1,0 +1,3 @@
+start_up = proc()
+    p: record[x, y]
+end start_up

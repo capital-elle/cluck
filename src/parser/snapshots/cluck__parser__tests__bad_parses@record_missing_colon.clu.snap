@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/record_missing_colon.clu
+---
+src: |
+  start_up = proc()
+      p: record[x, y]
+  end start_up
+err: 'UnexpectedSyntax { got: RBracket, want: CommaOrColon }'
