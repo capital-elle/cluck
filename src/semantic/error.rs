@@ -36,7 +36,7 @@ pub enum SemanticError {
         typ: String,
         name: String,
     },
-    /// A record or struct constructor names a field that the type doesn't have.
+    /// A record or struct constructor or field selection names a field that the type doesn't have.
     UnknownField {
         typ: String,
         name: String,

@@ -250,10 +250,7 @@ fn desugar_primary(primary: Primary) -> Primary {
             target: Box::new(desugar_primary(*target)),
             args: desugar_expressions(args),
         },
-        Primary::BuiltinCall { op, args } => Primary::BuiltinCall {
-            op,
-            args: desugar_expressions(args),
-        },
+        Primary::BuiltinCall { op, args } => desugar_builtin_call(op, args),
         Primary::ArrayConstructor {
             elem_type,
             low_bound,
@@ -282,6 +279,53 @@ fn desugar_primary(primary: Primary) -> Primary {
         | Primary::StringLiteral(_)
         | Primary::Identifier(_) => primary,
     }
+}
+
+/// Desugar a `Primary::BuiltinCall`, peeling nested receiver-first built-in calls (such as deep
+/// field-read and mixed `.a[1]` chains) iteratively so long chains cannot overflow the stack.
+fn desugar_builtin_call(mut op: ResolvedOp, mut args: Vec<TypedExpression>) -> Primary {
+    let mut chain = Vec::new();
+    while !args.is_empty() {
+        let mut rest = args.split_off(1);
+        let first = args.pop().expect("args is non-empty");
+        let first_typ = first.typ;
+        match first.exp {
+            Expression::Primary(Primary::BuiltinCall {
+                op: inner_op,
+                args: inner_args,
+            }) => {
+                let desugared_rest = desugar_expressions(rest);
+                chain.push((op, first_typ, desugared_rest));
+                op = inner_op;
+                args = inner_args;
+            }
+            other => {
+                args.push(TypedExpression {
+                    typ: first_typ,
+                    exp: other,
+                });
+                args.append(&mut rest);
+                break;
+            }
+        }
+    }
+    let mut result = Primary::BuiltinCall {
+        op,
+        args: desugar_expressions(args),
+    };
+    while let Some((outer_op, first_typ, mut rest)) = chain.pop() {
+        let mut rebuilt = Vec::with_capacity(1 + rest.len());
+        rebuilt.push(TypedExpression {
+            typ: first_typ,
+            exp: Expression::Primary(result),
+        });
+        rebuilt.append(&mut rest);
+        result = Primary::BuiltinCall {
+            op: outer_op,
+            args: rebuilt,
+        };
+    }
+    result
 }
 
 fn desugar_array_constructor(

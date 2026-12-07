@@ -763,6 +763,35 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         primary: &ast::Primary,
     ) -> Result<TypedExpression, SemanticError> {
+        let mut root = primary;
+        let mut suffixes = Vec::new();
+        loop {
+            match root {
+                ast::Primary::Index { target, index } => {
+                    suffixes.push(PrimarySuffix::Index(index));
+                    root = target;
+                }
+                ast::Primary::FieldSelection { target, name } => {
+                    suffixes.push(PrimarySuffix::Field(name));
+                    root = target;
+                }
+                _ => break,
+            }
+        }
+        let mut current = self.process_primary_root(root)?;
+        for suffix in suffixes.into_iter().rev() {
+            current = match suffix {
+                PrimarySuffix::Index(index) => self.apply_index_suffix(current, index)?,
+                PrimarySuffix::Field(name) => apply_field_suffix(current, name)?,
+            };
+        }
+        Ok(current)
+    }
+
+    fn process_primary_root(
+        &mut self,
+        primary: &ast::Primary,
+    ) -> Result<TypedExpression, SemanticError> {
         let typed = |typ, primary| TypedExpression {
             typ,
             exp: Expression::Primary(primary),
@@ -795,16 +824,8 @@ impl<'lib> Analyzer<'lib> {
             ast::Primary::Invocation { target, args } => {
                 self.process_invocation_expression(target, args)
             }
-            ast::Primary::Index { target, index } => {
-                let target = self.process_primary(target)?;
-                let op = resolve_operation(&target.typ, "fetch", &[])?;
-                check_argument_count(&op, 2, op.args().len())?;
-                check_expression_type(&target.typ, &op.args()[0])?;
-                let index = self.process_expression_of_type(index, &op.args()[1])?;
-                typed_builtin_call(op, vec![target, index])
-            }
-            ast::Primary::FieldSelection { .. } => {
-                Err(SemanticError::Unsupported("field selection".to_owned()))
+            ast::Primary::Index { .. } | ast::Primary::FieldSelection { .. } => {
+                unreachable!("suffixes are peeled before process_primary_root")
             }
             ast::Primary::ArrayConstructor {
                 typ,
@@ -825,6 +846,18 @@ impl<'lib> Analyzer<'lib> {
                 ))
             }
         }
+    }
+
+    fn apply_index_suffix(
+        &mut self,
+        target: TypedExpression,
+        index: &ast::SpannedExpression,
+    ) -> Result<TypedExpression, SemanticError> {
+        let op = resolve_operation(&target.typ, "fetch", &[])?;
+        check_argument_count(&op, 2, op.args().len())?;
+        check_expression_type(&target.typ, &op.args()[0])?;
+        let index = self.process_expression_of_type(index, &op.args()[1])?;
+        typed_builtin_call(op, vec![target, index])
     }
 
     /// Check an array constructor. The type must name an array type, the low bound must be an
@@ -1079,6 +1112,23 @@ impl<'lib> Analyzer<'lib> {
     }
 }
 
+/// A peeled postfix operation on an AST primary, processed iteratively so deep chains don't
+/// overflow the stack.
+enum PrimarySuffix<'a> {
+    Index(&'a ast::SpannedExpression),
+    Field(&'a str),
+}
+
+fn apply_field_suffix(
+    target: TypedExpression,
+    name: &str,
+) -> Result<TypedExpression, SemanticError> {
+    let op = resolve_component_get(&target.typ, name)?;
+    check_argument_count(&op, 1, op.args().len())?;
+    check_expression_type(&target.typ, &op.args()[0])?;
+    typed_builtin_call(op, vec![target])
+}
+
 /// A resolved and argument-checked call, ready to be wrapped as an expression, statement, or
 /// multiple assignment.
 enum Call<'lib> {
@@ -1143,6 +1193,27 @@ pub(super) fn resolve_operation(
         });
     }
     Ok(op)
+}
+
+/// Resolve the `get_<name>` operation for a component selection `<primary>.<name>` (CLU §10.5.2).
+///
+/// Reports `UnknownField` for a `record` or `struct` missing selector `name`, and
+/// `UnknownOperation` for any other type lacking a `get_<name>` operation.
+pub(super) fn resolve_component_get(
+    owner: &TypeSpec,
+    name: &str,
+) -> Result<ResolvedOp, SemanticError> {
+    let op_name = format!("get_{name}");
+    builtins::lookup(owner, &op_name).ok_or_else(|| match owner {
+        TypeSpec::Record(_) | TypeSpec::Struct(_) => SemanticError::UnknownField {
+            typ: owner.to_string(),
+            name: name.to_owned(),
+        },
+        _ => SemanticError::UnknownOperation {
+            typ: owner.to_string(),
+            name: op_name,
+        },
+    })
 }
 
 // Kept out of `process_expression_node` so `ResolvedOp` doesn't bloat its recursive stack frame.
@@ -1556,6 +1627,111 @@ mod tests {
                 expected: 2,
                 got: 1,
             }
+        );
+    }
+
+    #[test]
+    fn deep_field_chains_analyze_without_overflowing_the_stack() {
+        use std::fmt::Write as _;
+
+        // Valid 1,000-deep chain of nested records defined through chained type equates.
+        let depth = 1_000;
+        let mut valid_src = String::from("t0 = int\n");
+        for i in 1..=depth {
+            writeln!(&mut valid_src, "t{i} = record[a: t{}]", i - 1).unwrap();
+        }
+        write!(
+            &mut valid_src,
+            "start_up = proc(r: t{depth}) returns (int)\n    return (r"
+        )
+        .unwrap();
+        for _ in 0..depth {
+            valid_src.push_str(".a");
+        }
+        valid_src.push_str(")\nend start_up\n");
+
+        let parsed = parse_str(&valid_src);
+        let mut lib = Library::new();
+        lib.process_module("deep_valid", &parsed).unwrap();
+        Analyzer::new("deep_valid", &lib).analyze(&parsed).unwrap();
+
+        // Valid 500-pair mixed `.a[1]` chain (interleaved 1-arg get_ and 2-arg fetch calls).
+        let pairs = 500;
+        let mut mixed_src = String::from("t0 = int\n");
+        for i in 1..=pairs {
+            writeln!(&mut mixed_src, "t{i} = record[a: array[t{}]]", i - 1).unwrap();
+        }
+        write!(
+            &mut mixed_src,
+            "start_up = proc(r: t{pairs}) returns (int)\n    return (r"
+        )
+        .unwrap();
+        for _ in 0..pairs {
+            mixed_src.push_str(".a[1 + 0]");
+        }
+        mixed_src.push_str(")\nend start_up\n");
+
+        let parsed = parse_str(&mixed_src);
+        let mut lib = Library::new();
+        lib.process_module("deep_mixed", &parsed).unwrap();
+        let analyzed = Analyzer::new("deep_mixed", &lib).analyze(&parsed).unwrap();
+        assert!(!format!("{analyzed:?}").contains("BinaryExp"));
+
+        // Deep chain rooted at an int in a procedure body reports UnknownOperation without aborting.
+        let mut proc_err_src = String::from("start_up = proc(n: int) returns (int)\n    return (n");
+        for _ in 0..depth {
+            proc_err_src.push_str(".a");
+        }
+        proc_err_src.push_str(")\nend start_up\n");
+        let parsed = parse_str(&proc_err_src);
+        let mut lib = Library::new();
+        lib.process_module("deep_proc_err", &parsed).unwrap();
+        assert_eq!(
+            Analyzer::new("deep_proc_err", &lib)
+                .analyze(&parsed)
+                .unwrap_err(),
+            SemanticError::UnknownOperation {
+                typ: "Int".to_owned(),
+                name: "get_a".to_owned(),
+            }
+        );
+
+        // Deep chain rooted at an int equate reports UnknownOperation without aborting.
+        let mut eq_err_src = String::from("start_up = proc()\n    n = 1\n    m = n");
+        for _ in 0..depth {
+            eq_err_src.push_str(".a");
+        }
+        eq_err_src.push_str("\nend start_up\n");
+        let parsed = parse_str(&eq_err_src);
+        let mut lib = Library::new();
+        assert_eq!(
+            lib.process_module("deep_eq_err", &parsed).unwrap_err(),
+            crate::semantic::library::LibraryError::Semantic(SemanticError::UnknownOperation {
+                typ: "Int".to_owned(),
+                name: "get_a".to_owned(),
+            })
+        );
+
+        // Skipped short-circuit branch checks field existence without evaluating division by zero,
+        // while direct evaluation reports the division signal first.
+        let skipped =
+            parse_str("start_up = proc()\n    b = true cor int$div(1, 0).x\nend start_up");
+        let mut lib = Library::new();
+        assert_eq!(
+            lib.process_module("skipped", &skipped).unwrap_err(),
+            crate::semantic::library::LibraryError::Semantic(SemanticError::UnknownOperation {
+                typ: "Int".to_owned(),
+                name: "get_x".to_owned(),
+            })
+        );
+
+        let direct = parse_str("start_up = proc()\n    b = int$div(1, 0).x\nend start_up");
+        let mut lib = Library::new();
+        assert_eq!(
+            lib.process_module("direct", &direct).unwrap_err(),
+            crate::semantic::library::LibraryError::Semantic(SemanticError::ConstantEvaluation(
+                "int$div signals zero_divide".to_owned()
+            ))
         );
     }
 

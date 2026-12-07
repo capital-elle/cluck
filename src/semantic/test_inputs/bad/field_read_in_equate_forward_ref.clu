@@ -1,0 +1,4 @@
+start_up = proc()
+    a = b.x
+    b = 5
+end start_up

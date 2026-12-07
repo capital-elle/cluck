@@ -92,6 +92,21 @@ mod tests {
         );
     }
 
+    #[test]
+    fn field_read_and_explicit_get_produce_the_same_semantic_tree() {
+        let read = |expr| {
+            let src = format!(
+                "inner = struct[x: int, name: string]\n\
+                 outer = record[inner: inner, tag: bool]\n\
+                 read = proc(o: outer) returns (int)\n\
+                     return ({expr})\n\
+                 end read"
+            );
+            analyze_str(&src).0.unwrap()
+        };
+        assert_eq!(read("o.inner.x"), read("inner$get_x(outer$get_inner(o))"));
+    }
+
     #[derive(Debug, Serialize)]
     struct EquateFileData {
         pub equ: String,

@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_read_unknown_field_struct.clu
+---
+src: |
+  point = struct[x, y: int]
+
+  start_up = proc(p: point) returns (int)
+      return (p.z)
+  end start_up
+err: |-
+  UnknownField {
+      typ: "Struct({x: Int, y: Int})",
+      name: "z",
+  }

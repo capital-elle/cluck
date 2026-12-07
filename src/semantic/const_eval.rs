@@ -178,9 +178,9 @@ fn dependency_order(
 }
 
 /// Collect the references to equates of the group, in source order. This includes skipped
-/// `cand` and `cor` operands, the target and index of an element selection, and the type of a
-/// `T$op`. Invoked names and array constructors are left out, since evaluation rejects them
-/// without looking up any equate.
+/// `cand` and `cor` operands, the target and index of an element selection, the target of a
+/// component selection, and the type of a `T$op`. Invoked names and constructors are left out,
+/// since evaluation rejects them without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &HashMap<&str, usize>,
@@ -191,9 +191,17 @@ fn collect_references(
         match &exp.node {
             ast::Expression::Primary(primary) => {
                 let mut primary = primary;
-                while let ast::Primary::Index { target, index } = primary {
-                    work.push(index);
-                    primary = target;
+                loop {
+                    match primary {
+                        ast::Primary::Index { target, index } => {
+                            work.push(index);
+                            primary = target;
+                        }
+                        ast::Primary::FieldSelection { target, .. } => {
+                            primary = target;
+                        }
+                        _ => break,
+                    }
                 }
                 match primary {
                     ast::Primary::Identifier(name) => {
@@ -395,6 +403,52 @@ impl Evaluator<'_, '_> {
     }
 
     fn primary(&mut self, primary: &ast::Primary, mode: Mode) -> Result<Outcome, SemanticError> {
+        enum Suffix<'a> {
+            Index(&'a ast::SpannedExpression),
+            Field(&'a str),
+        }
+
+        let mut root = primary;
+        let mut suffixes = Vec::new();
+        loop {
+            match root {
+                ast::Primary::Index { target, index } => {
+                    suffixes.push(Suffix::Index(index));
+                    root = target;
+                }
+                ast::Primary::FieldSelection { target, name } => {
+                    suffixes.push(Suffix::Field(name));
+                    root = target;
+                }
+                _ => break,
+            }
+        }
+        let mut current = self.primary_root(root, mode)?;
+        for suffix in suffixes.into_iter().rev() {
+            current = match suffix {
+                Suffix::Index(index) => {
+                    let op = analyzer::resolve_operation(&current.typ(), "fetch", &[])?;
+                    self.evaluate_builtin_call(
+                        op,
+                        Some((current, None)),
+                        std::slice::from_ref(index),
+                        mode,
+                    )?
+                }
+                Suffix::Field(name) => {
+                    let op = analyzer::resolve_component_get(&current.typ(), name)?;
+                    self.evaluate_builtin_call(op, Some((current, None)), &[], mode)?
+                }
+            };
+        }
+        Ok(current)
+    }
+
+    fn primary_root(
+        &mut self,
+        primary: &ast::Primary,
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
         let value = match primary {
             ast::Primary::Nil => ConstValue::Null,
             ast::Primary::BoolLiteral(b) => ConstValue::Bool(*b),
@@ -418,18 +472,8 @@ impl Evaluator<'_, '_> {
                     ))
                 }
             },
-            ast::Primary::Index { target, index } => {
-                let target = self.primary(target, mode)?;
-                let op = analyzer::resolve_operation(&target.typ(), "fetch", &[])?;
-                return self.evaluate_builtin_call(
-                    op,
-                    Some((target, None)),
-                    std::slice::from_ref(index.as_ref()),
-                    mode,
-                );
-            }
-            ast::Primary::FieldSelection { .. } => {
-                return Err(SemanticError::Unsupported("field selection".to_owned()))
+            ast::Primary::Index { .. } | ast::Primary::FieldSelection { .. } => {
+                unreachable!("suffixes are peeled before primary_root")
             }
             ast::Primary::ArrayConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
