@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/record_equality_operator_unknown.clu
+---
+src: |
+  start_up = proc(p, q: record[x: int]) returns (bool)
+      return (p = q)
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Record({x: Int})",
+      name: "equal",
+  }

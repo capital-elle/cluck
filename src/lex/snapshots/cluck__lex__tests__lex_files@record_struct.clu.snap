@@ -1,0 +1,59 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/record_struct.clu
+---
+src: |
+  record RECORD Struct struct records record_id struct1
+  point = record[x, y: int]
+  p: struct[name: string, age: int]
+tokens: |-
+  [
+      Record,
+      Record,
+      Struct,
+      Struct,
+      Identifier(
+          "records",
+      ),
+      Identifier(
+          "record_id",
+      ),
+      Identifier(
+          "struct1",
+      ),
+      Identifier(
+          "point",
+      ),
+      Equals,
+      Record,
+      LBracket,
+      Identifier(
+          "x",
+      ),
+      Comma,
+      Identifier(
+          "y",
+      ),
+      Colon,
+      Int,
+      RBracket,
+      Identifier(
+          "p",
+      ),
+      Colon,
+      Struct,
+      LBracket,
+      Identifier(
+          "name",
+      ),
+      Colon,
+      String,
+      Comma,
+      Identifier(
+          "age",
+      ),
+      Colon,
+      Int,
+      RBracket,
+  ]

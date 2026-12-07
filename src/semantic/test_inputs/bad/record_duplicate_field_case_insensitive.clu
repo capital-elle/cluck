@@ -1,0 +1,3 @@
+start_up = proc()
+    p: record[x: int, X: bool]
+end start_up

@@ -832,7 +832,7 @@ impl<'lib> Analyzer<'lib> {
         let resolved = self.process_typespec(typ)?;
         let TypeSpec::Array(elem_type) = resolved else {
             return Err(SemanticError::TypeMismatch(
-                format!("{resolved:?}"),
+                resolved.to_string(),
                 "Array".to_string(),
             ));
         };
@@ -844,11 +844,11 @@ impl<'lib> Analyzer<'lib> {
             .iter()
             .map(|val| self.process_expression_of_type(val, &elem_type))
             .collect::<Result<_, _>>()?;
-        let elem_type = *elem_type;
+        let elem_type_val = elem_type.as_ref().clone();
         Ok(TypedExpression {
-            typ: TypeSpec::Array(Box::new(elem_type.clone())),
+            typ: TypeSpec::Array(elem_type),
             exp: Expression::Primary(Primary::ArrayConstructor {
-                elem_type,
+                elem_type: elem_type_val,
                 low_bound,
                 vals,
             }),
@@ -1062,12 +1062,12 @@ pub(super) fn resolve_operation(
     parameters: &[ast::Constant],
 ) -> Result<ResolvedOp, SemanticError> {
     let op = builtins::lookup(owner, name).ok_or_else(|| SemanticError::UnknownOperation {
-        typ: format!("{owner:?}"),
+        typ: owner.to_string(),
         name: name.to_owned(),
     })?;
     if !parameters.is_empty() {
         return Err(SemanticError::OperationTakesNoParameters {
-            typ: format!("{owner:?}"),
+            typ: owner.to_string(),
             name: name.to_owned(),
         });
     }
@@ -1160,8 +1160,8 @@ pub(super) fn check_real_literal(r: CluReal) -> Result<f64, SemanticError> {
 pub(super) fn check_expression_type(got: &TypeSpec, want: &TypeSpec) -> Result<(), SemanticError> {
     if got != want {
         return Err(SemanticError::TypeMismatch(
-            format!("{got:?}"),
-            format!("{want:?}"),
+            got.to_string(),
+            want.to_string(),
         ));
     }
     Ok(())

@@ -1,0 +1,6 @@
+point = record[x, y: int]
+info = struct[a: int, b: string]
+
+accept = proc(p: point, s: info) returns (struct[b: string, a: int])
+    return (s)
+end accept

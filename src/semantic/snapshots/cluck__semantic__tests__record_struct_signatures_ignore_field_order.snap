@@ -1,0 +1,200 @@
+---
+source: src/semantic/mod.rs
+expression: s
+---
+src: |
+  start_up = proc(p: record[y: int, x: int], s: struct[b: string, a: int]) returns (struct[a: int, b: string])
+      return (accept(p, s))
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "p",
+                          ],
+                          typ: Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Struct(
+                              {
+                                  a: Int,
+                                  b: String,
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Struct(
+                          {
+                              a: Int,
+                              b: String,
+                          },
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Struct(
+                                          {
+                                              a: Int,
+                                              b: String,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "accept",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Record(
+                                                          {
+                                                              x: Int,
+                                                              y: Int,
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "p",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Struct(
+                                                          {
+                                                              a: Int,
+                                                              b: String,
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "s",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [
+          Prototype {
+              name: "accept",
+              args: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+                  Struct(
+                      {
+                          a: Int,
+                          b: String,
+                      },
+                  ),
+              ],
+              returns: [
+                  Struct(
+                      {
+                          a: Int,
+                          b: String,
+                      },
+                  ),
+              ],
+          },
+      ],
+  }
+lib: |-
+  lib: [
+      (
+          "accept",
+          Proc {
+              name: "accept",
+              args: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+                  Struct(
+                      {
+                          a: Int,
+                          b: String,
+                      },
+                  ),
+              ],
+              returns: [
+                  Struct(
+                      {
+                          a: Int,
+                          b: String,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+                  Struct(
+                      {
+                          a: Int,
+                          b: String,
+                      },
+                  ),
+              ],
+              returns: [
+                  Struct(
+                      {
+                          a: Int,
+                          b: String,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "accept",
+          "record_struct_signature.clu",
+      ),
+      (
+          "start_up",
+          "record_struct_caller.clu",
+      ),
+  ]

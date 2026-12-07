@@ -1,0 +1,835 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/record_struct.clu
+---
+src: |
+  box_t = record[item: elem_t]
+  elem_t = struct[b: bool, a: int]
+  point = record[x, y: int]
+  person = struct[name: string, age: int]
+  self_field = record[self_field: int]
+  nested_same = record[x: record[x: int]]
+  log_entry = record[stream: stream, msg: string]
+
+  flip = proc(p: record[y: int, x: int]) returns (record[x: int, y: int])
+      return (p)
+  end flip
+
+  repack = proc(s: struct[age: int, name: string]) returns (struct[name: string, age: int])
+      return (s)
+  end repack
+
+  nested_repack = proc(r: record[a: struct[x, y: int], b: bool]) returns (record[b: bool, a: struct[y: int, x: int]])
+      return (r)
+  end nested_repack
+
+  start_up = proc(p: point, s: person) returns (record[X: int, y: int])
+      pair_t = record[second: half_t, first: half_t]
+      half_t = struct[flag: bool, val: int]
+      own saved: point
+      local: record[y: int, x: int] := flip(p)
+      x: int := 1
+      s2: struct[AGE: int, NAME: string] := repack(s)
+      nr: record[b: bool, a: struct[y: int, x: int]]
+      nr := nested_repack(nr)
+      pair_val: pair_t
+      b_val: box_t
+      sf: self_field
+      ns: nested_same
+      le: log_entry
+      xs: array[point] := array[record[y: int, x: int]]$new()
+      ys: array[point] := array[point]$create(x)
+      zs: array[point] := array[record[y, x: int]]$[p, local]
+      begin
+          local_rec = struct[k: int]
+          lk: local_rec
+      end
+      return (local)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "flip",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "p",
+                          ],
+                          typ: Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "p",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "repack",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Struct(
+                              {
+                                  age: Int,
+                                  name: String,
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Struct(
+                          {
+                              age: Int,
+                              name: String,
+                          },
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Struct(
+                                          {
+                                              age: Int,
+                                              name: String,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "s",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "nested_repack",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "r",
+                          ],
+                          typ: Record(
+                              {
+                                  a: Struct(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                                  b: Bool,
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Record(
+                          {
+                              a: Struct(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                              b: Bool,
+                          },
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              a: Struct(
+                                                  {
+                                                      x: Int,
+                                                      y: Int,
+                                                  },
+                                              ),
+                                              b: Bool,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "r",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "p",
+                          ],
+                          typ: Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Struct(
+                              {
+                                  age: Int,
+                                  name: String,
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [
+                          OwnVar {
+                              vars: [
+                                  (
+                                      "saved",
+                                      Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                  ),
+                              ],
+                              init: None,
+                          },
+                      ],
+                      statements: [
+                          InitializeVariable {
+                              name: "local",
+                              typ: Record(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "flip",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "p",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "x",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "s2",
+                              typ: Struct(
+                                  {
+                                      age: Int,
+                                      name: String,
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Struct(
+                                      {
+                                          age: Int,
+                                          name: String,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "repack",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Struct(
+                                                      {
+                                                          age: Int,
+                                                          name: String,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Decl {
+                              vars: [
+                                  "nr",
+                              ],
+                              typ: Record(
+                                  {
+                                      a: Struct(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      b: Bool,
+                                  },
+                              ),
+                          },
+                          Assign {
+                              name: "nr",
+                              exp: TypedExpression {
+                                  typ: Record(
+                                      {
+                                          a: Struct(
+                                              {
+                                                  x: Int,
+                                                  y: Int,
+                                              },
+                                          ),
+                                          b: Bool,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "nested_repack",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          a: Struct(
+                                                              {
+                                                                  x: Int,
+                                                                  y: Int,
+                                                              },
+                                                          ),
+                                                          b: Bool,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "nr",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Decl {
+                              vars: [
+                                  "pair_val",
+                              ],
+                              typ: Record(
+                                  {
+                                      first: Struct(
+                                          {
+                                              flag: Bool,
+                                              val: Int,
+                                          },
+                                      ),
+                                      second: Struct(
+                                          {
+                                              flag: Bool,
+                                              val: Int,
+                                          },
+                                      ),
+                                  },
+                              ),
+                          },
+                          Decl {
+                              vars: [
+                                  "b_val",
+                              ],
+                              typ: Record(
+                                  {
+                                      item: Struct(
+                                          {
+                                              a: Int,
+                                              b: Bool,
+                                          },
+                                      ),
+                                  },
+                              ),
+                          },
+                          Decl {
+                              vars: [
+                                  "sf",
+                              ],
+                              typ: Record(
+                                  {
+                                      self_field: Int,
+                                  },
+                              ),
+                          },
+                          Decl {
+                              vars: [
+                                  "ns",
+                              ],
+                              typ: Record(
+                                  {
+                                      x: Record(
+                                          {
+                                              x: Int,
+                                          },
+                                      ),
+                                  },
+                              ),
+                          },
+                          Decl {
+                              vars: [
+                                  "le",
+                              ],
+                              typ: Record(
+                                  {
+                                      msg: String,
+                                      stream: Stream,
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "xs",
+                              typ: Array(
+                                  Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$new,
+                                              Array(
+                                                  Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                              ),
+                                          ),
+                                          args: [],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "ys",
+                              typ: Array(
+                                  Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$create,
+                                              Array(
+                                                  Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "zs",
+                              typ: Array(
+                                  Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              Record(
+                                                                  {
+                                                                      x: Int,
+                                                                      y: Int,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "p",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "local",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Block(
+                              Body {
+                                  statements: [
+                                      Decl {
+                                          vars: [
+                                              "lk",
+                                          ],
+                                          typ: Struct(
+                                              {
+                                                  k: Int,
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              },
+                          ),
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "local",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "flip",
+          Proc {
+              name: "flip",
+              args: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+              ],
+              returns: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "nested_repack",
+          Proc {
+              name: "nested_repack",
+              args: [
+                  Record(
+                      {
+                          a: Struct(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                          b: Bool,
+                      },
+                  ),
+              ],
+              returns: [
+                  Record(
+                      {
+                          a: Struct(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                          b: Bool,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "repack",
+          Proc {
+              name: "repack",
+              args: [
+                  Struct(
+                      {
+                          age: Int,
+                          name: String,
+                      },
+                  ),
+              ],
+              returns: [
+                  Struct(
+                      {
+                          age: Int,
+                          name: String,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+                  Struct(
+                      {
+                          age: Int,
+                          name: String,
+                      },
+                  ),
+              ],
+              returns: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "flip",
+          "test_module",
+      ),
+      (
+          "nested_repack",
+          "test_module",
+      ),
+      (
+          "repack",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

@@ -1,0 +1,43 @@
+box_t = record[item: elem_t]
+elem_t = struct[b: bool, a: int]
+point = record[x, y: int]
+person = struct[name: string, age: int]
+self_field = record[self_field: int]
+nested_same = record[x: record[x: int]]
+log_entry = record[stream: stream, msg: string]
+
+flip = proc(p: record[y: int, x: int]) returns (record[x: int, y: int])
+    return (p)
+end flip
+
+repack = proc(s: struct[age: int, name: string]) returns (struct[name: string, age: int])
+    return (s)
+end repack
+
+nested_repack = proc(r: record[a: struct[x, y: int], b: bool]) returns (record[b: bool, a: struct[y: int, x: int]])
+    return (r)
+end nested_repack
+
+start_up = proc(p: point, s: person) returns (record[X: int, y: int])
+    pair_t = record[second: half_t, first: half_t]
+    half_t = struct[flag: bool, val: int]
+    own saved: point
+    local: record[y: int, x: int] := flip(p)
+    x: int := 1
+    s2: struct[AGE: int, NAME: string] := repack(s)
+    nr: record[b: bool, a: struct[y: int, x: int]]
+    nr := nested_repack(nr)
+    pair_val: pair_t
+    b_val: box_t
+    sf: self_field
+    ns: nested_same
+    le: log_entry
+    xs: array[point] := array[record[y: int, x: int]]$new()
+    ys: array[point] := array[point]$create(x)
+    zs: array[point] := array[record[y, x: int]]$[p, local]
+    begin
+        local_rec = struct[k: int]
+        lk: local_rec
+    end
+    return (local)
+end start_up

@@ -1,0 +1,12 @@
+point = record[x, y: int]
+person = struct[name: string, age: int]
+
+start_up = proc(p: record[x, y: int], s: Struct[Name: String, Age: Int]) returns (record[ok: bool], struct[a, b, c: int])
+    pair = record[left, right: array[struct[stream: stream, flag: bool]]]
+    local: record[x: int]
+    nested: pair
+    xs: array[record[x: int]] := array[record[x: int]]$new()
+    val: int := record[x: int]$get_x(p)
+    param: int := int$op[struct[k: int]](val)
+    return (record[ok: bool]$make(true), struct[a, b, c: int]$make(1))
+end start_up

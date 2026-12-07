@@ -55,6 +55,8 @@
 //! | `null`          | 1           | zero-extended, and carries no value |
 //! | `string`        | 8           | the pointer, as an integer          |
 //! | `array[T]`      | 8           | the pointer, as an integer          |
+//! | `record[...]`   | 8           | the pointer, as an integer          |
+//! | `struct[...]`   | 8           | the pointer, as an integer          |
 //! | `stream`        | 8           | the pointer, as an integer          |
 //!
 //! A result of type `t` is written at the start of its slot as `t` itself, like any other result,
@@ -194,6 +196,7 @@
 //! status other than normal return or `failure`.
 
 use std::fmt;
+use std::sync::Arc;
 
 use super::sem_tree::TypeSpec;
 use crate::parser::ast;
@@ -209,6 +212,8 @@ pub enum BuiltinType {
     Char,
     String,
     Array,
+    Record,
+    Struct,
     Stream,
 }
 
@@ -222,6 +227,8 @@ impl BuiltinType {
             TypeSpec::Char => BuiltinType::Char,
             TypeSpec::String => BuiltinType::String,
             TypeSpec::Array(_) => BuiltinType::Array,
+            TypeSpec::Record(_) => BuiltinType::Record,
+            TypeSpec::Struct(_) => BuiltinType::Struct,
             TypeSpec::Stream => BuiltinType::Stream,
         }
     }
@@ -235,6 +242,8 @@ impl BuiltinType {
             BuiltinType::Char => "char",
             BuiltinType::String => "string",
             BuiltinType::Array => "array",
+            BuiltinType::Record => "record",
+            BuiltinType::Struct => "struct",
             BuiltinType::Stream => "stream",
         }
     }
@@ -945,7 +954,7 @@ fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
         (OpType::Real, _) => Some(TypeSpec::Real),
         (OpType::Char, _) => Some(TypeSpec::Char),
         (OpType::String, _) => Some(TypeSpec::String),
-        (OpType::CharArray, _) => Some(TypeSpec::Array(Box::new(TypeSpec::Char))),
+        (OpType::CharArray, _) => Some(TypeSpec::Array(Arc::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),
         (OpType::Elem, TypeSpec::Array(elem)) => Some(elem.as_ref().clone()),
         (OpType::Elem, _) => None,
@@ -1010,7 +1019,7 @@ mod tests {
     use super::*;
 
     fn array(elem: TypeSpec) -> TypeSpec {
-        TypeSpec::Array(Box::new(elem))
+        TypeSpec::Array(Arc::new(elem))
     }
 
     #[test]

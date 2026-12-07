@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/struct_operation_unknown.clu
+---
+src: |
+  start_up = proc(a, b: struct[x: int]) returns (bool)
+      return (struct[x: int]$equal(a, b))
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Struct({x: Int})",
+      name: "equal",
+  }

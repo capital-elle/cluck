@@ -1,0 +1,84 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/equate_files/good/record_struct.equ
+---
+src: |
+  point = record[x, y: int]
+  person = struct[name: string, age: int]
+  nested = record[a, b: struct[flag: bool], items: array[point]]
+res: |-
+  [
+      Equate {
+          name: "point",
+          value: Type(
+              Record(
+                  [
+                      FieldSpec {
+                          names: [
+                              "x",
+                              "y",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+              ),
+          ),
+      },
+      Equate {
+          name: "person",
+          value: Type(
+              Struct(
+                  [
+                      FieldSpec {
+                          names: [
+                              "name",
+                          ],
+                          typ: String,
+                      },
+                      FieldSpec {
+                          names: [
+                              "age",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+              ),
+          ),
+      },
+      Equate {
+          name: "nested",
+          value: Type(
+              Record(
+                  [
+                      FieldSpec {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Struct(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "flag",
+                                      ],
+                                      typ: Bool,
+                                  },
+                              ],
+                          ),
+                      },
+                      FieldSpec {
+                          names: [
+                              "items",
+                          ],
+                          typ: Array(
+                              Named(
+                                  "point",
+                              ),
+                          ),
+                      },
+                  ],
+              ),
+          ),
+      },
+  ]

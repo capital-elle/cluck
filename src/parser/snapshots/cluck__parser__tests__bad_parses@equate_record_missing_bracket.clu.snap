@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/equate_record_missing_bracket.clu
+---
+src: |
+  point = record int
+
+  start_up = proc()
+  end start_up
+err: 'UnexpectedToken { got: Int, want: LBracket }'

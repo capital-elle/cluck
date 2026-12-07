@@ -1,0 +1,214 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/record_struct.clu
+---
+src: |
+  point = record[x, y: int]
+  info = struct[name: string, age: int]
+
+  swap_point = proc(p: record[y: int, x: int]) returns (point)
+      local: point := p
+      return (local)
+  end swap_point
+
+  pair_up = proc(p: point, s: struct[age: int, name: string]) returns (record[y: int, x: int], info)
+      own saved_point: point
+      own saved_info: info := s
+      saved_point := swap_point(p)
+      return (saved_point, saved_info)
+  end pair_up
+
+  point_arrays = proc(p: point) returns (array[point], point)
+      created: array[point] := array[point]$create(1)
+      filled: array[point] := array[point]$fill(1, 2, p)
+      literal: array[point] := array[record[y, x: int]]$[p]
+      first: point := array[point]$fetch(literal, 1)
+      return (filled, first)
+  end point_arrays
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @CLU_own_pair_up.saved_point = internal global ptr null
+  @CLU_own_pair_up.saved_info = internal global ptr null
+  @CLU_own_init_pair_up = internal global i1 false
+
+  define i32 @CLU_proc_swap_point(ptr %out, ptr %p) {
+  entry:
+    %p1 = alloca ptr, align 8
+    store ptr %p, ptr %p1, align 8
+    %local = alloca ptr, align 8
+    %p2 = load ptr, ptr %p1, align 8
+    store ptr %p2, ptr %local, align 8
+    %local3 = load ptr, ptr %local, align 8
+    store ptr %local3, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_pair_up(ptr %out, ptr %p, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %p1 = alloca ptr, align 8
+    store ptr %p, ptr %p1, align 8
+    %s2 = alloca ptr, align 8
+    store ptr %s, ptr %s2, align 8
+    %own.started = load i1, ptr @CLU_own_init_pair_up, align 1
+    br i1 %own.started, label %own.done, label %own.init
+
+  own.init:                                         ; preds = %entry
+    store i1 true, ptr @CLU_own_init_pair_up, align 1
+    %s3 = load ptr, ptr %s2, align 8
+    store ptr %s3, ptr @CLU_own_pair_up.saved_info, align 8
+    br label %own.done
+
+  own.done:                                         ; preds = %entry, %own.init
+    %p4 = load ptr, ptr %p1, align 8
+    %status = call i32 @CLU_proc_swap_point(ptr %buffer, ptr %p4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %own.done
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %own.done
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %own.done
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr @CLU_own_pair_up.saved_point, align 8
+    %saved_point = load ptr, ptr @CLU_own_pair_up.saved_point, align 8
+    %saved_info = load ptr, ptr @CLU_own_pair_up.saved_info, align 8
+    store ptr %saved_point, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store ptr %saved_info, ptr %slot, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_point_arrays(ptr %out, ptr %p) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %p1 = alloca ptr, align 8
+    store ptr %p, ptr %p1, align 8
+    %created = alloca ptr, align 8
+    %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)
+    %filled = alloca ptr, align 8
+    %literal = alloca ptr, align 8
+    %first = alloca ptr, align 8
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %created, align 8
+    %p2 = load ptr, ptr %p1, align 8
+    %word = ptrtoint ptr %p2 to i64
+    %status3 = call i32 @CLU_RT_array_fill(ptr %buffer, i64 1, i64 2, i64 %word, i64 8)
+    switch i32 %status3, label %call.bad_status5 [
+      i32 0, label %call.ok6
+      i32 1, label %call.failure4
+    ]
+
+  call.failure4:                                    ; preds = %call.ok
+    %message7 = load ptr, ptr %buffer, align 8
+    store ptr %message7, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status5:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status3)
+    unreachable
+
+  call.ok6:                                         ; preds = %call.ok
+    %result8 = load ptr, ptr %buffer, align 8
+    store ptr %result8, ptr %filled, align 8
+    %status9 = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)
+    switch i32 %status9, label %call.bad_status11 [
+      i32 0, label %call.ok12
+      i32 1, label %call.failure10
+    ]
+
+  call.failure10:                                   ; preds = %call.ok6
+    %message13 = load ptr, ptr %buffer, align 8
+    store ptr %message13, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status11:                                ; preds = %call.ok6
+    call void @CLU_RT_bad_status(i32 %status9)
+    unreachable
+
+  call.ok12:                                        ; preds = %call.ok6
+    %result14 = load ptr, ptr %buffer, align 8
+    %p15 = load ptr, ptr %p1, align 8
+    %word16 = ptrtoint ptr %p15 to i64
+    %status17 = call i32 @CLU_RT_array_constructor_addh(ptr %buffer, ptr %result14, i64 %word16)
+    switch i32 %status17, label %call.bad_status19 [
+      i32 0, label %call.ok20
+      i32 1, label %call.failure18
+    ]
+
+  call.failure18:                                   ; preds = %call.ok12
+    %message21 = load ptr, ptr %buffer, align 8
+    store ptr %message21, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status19:                                ; preds = %call.ok12
+    call void @CLU_RT_bad_status(i32 %status17)
+    unreachable
+
+  call.ok20:                                        ; preds = %call.ok12
+    %result22 = load ptr, ptr %buffer, align 8
+    store ptr %result22, ptr %literal, align 8
+    %literal23 = load ptr, ptr %literal, align 8
+    %status24 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %literal23, i64 1)
+    switch i32 %status24, label %call.bad_status26 [
+      i32 0, label %call.ok27
+      i32 1, label %call.failure25
+    ]
+
+  call.failure25:                                   ; preds = %call.ok20
+    %message28 = load ptr, ptr %buffer, align 8
+    store ptr %message28, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status26:                                ; preds = %call.ok20
+    call void @CLU_RT_bad_status(i32 %status24)
+    unreachable
+
+  call.ok27:                                        ; preds = %call.ok20
+    %result29 = load ptr, ptr %buffer, align 8
+    store ptr %result29, ptr %first, align 8
+    %filled30 = load ptr, ptr %filled, align 8
+    %first31 = load ptr, ptr %first, align 8
+    store ptr %filled30, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store ptr %first31, ptr %slot, align 8
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)
+
+  declare i32 @CLU_RT_array_create(ptr, i64, i64)
+
+  declare i32 @CLU_RT_array_fill(ptr, i64, i64, i64, i64)
+
+  declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
+
+  declare i32 @CLU_RT_array_fetch(ptr, ptr, i64)

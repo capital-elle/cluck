@@ -1,0 +1,3 @@
+point = record[x, y: int]
+person = struct[name: string, age: int]
+wrapped = record[inner: person, tag: int]

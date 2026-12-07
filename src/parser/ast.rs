@@ -91,6 +91,13 @@ pub struct RoutineBody {
     pub statements: Vec<SpannedStatement>,
 }
 
+/// One `name, ... : type_spec` entry in a `record`, `struct`, `oneof`, or `variant` type spec.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldSpec {
+    pub names: Vec<String>,
+    pub typ: TypeSpec,
+}
+
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
 /// CLU's built-in types, or a user defined one (i.e. a cluster)
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,6 +109,8 @@ pub enum TypeSpec {
     Char,
     String,
     Array(Box<TypeSpec>),
+    Record(Vec<FieldSpec>),
+    Struct(Vec<FieldSpec>),
     /// A type named by an identifier rather than a reserved word, such as `stream`.
     Named(String),
 }

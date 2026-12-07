@@ -1,0 +1,3 @@
+start_up = proc(p, q: record[x: int]) returns (bool)
+    return (p = q)
+end start_up

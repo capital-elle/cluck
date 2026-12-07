@@ -1,0 +1,4 @@
+point = record int
+
+start_up = proc()
+end start_up

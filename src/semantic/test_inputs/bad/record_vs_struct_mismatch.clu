@@ -1,0 +1,3 @@
+start_up = proc(r: record[x: int]) returns (struct[x: int])
+    return (r)
+end start_up

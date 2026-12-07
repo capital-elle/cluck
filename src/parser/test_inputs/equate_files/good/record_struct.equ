@@ -1,0 +1,3 @@
+point = record[x, y: int]
+person = struct[name: string, age: int]
+nested = record[a, b: struct[flag: bool], items: array[point]]

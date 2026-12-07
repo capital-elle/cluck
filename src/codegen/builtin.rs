@@ -171,6 +171,8 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Real
         | TypeSpec::String
         | TypeSpec::Array(_)
+        | TypeSpec::Record(_)
+        | TypeSpec::Struct(_)
         | TypeSpec::Stream => 8,
     }
 }
@@ -192,7 +194,11 @@ fn encode_word<'ctx>(
             .builder
             .build_bit_cast(val.into_float_value(), word_type, "word")?
             .as_any_value_enum(),
-        TypeSpec::String | TypeSpec::Array(_) | TypeSpec::Stream => context
+        TypeSpec::String
+        | TypeSpec::Array(_)
+        | TypeSpec::Record(_)
+        | TypeSpec::Struct(_)
+        | TypeSpec::Stream => context
             .builder
             .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
             .as_any_value_enum(),
@@ -202,6 +208,8 @@ fn encode_word<'ctx>(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use inkwell::context::Context;
 
     use super::*;
@@ -216,7 +224,7 @@ mod tests {
     use crate::testing::utils::snapshot_codegen_context;
 
     fn array(elem: TypeSpec) -> TypeSpec {
-        TypeSpec::Array(Box::new(elem))
+        TypeSpec::Array(Arc::new(elem))
     }
 
     fn typed(typ: TypeSpec, primary: Primary) -> TypedExpression {
@@ -420,6 +428,17 @@ mod tests {
 
     #[test]
     fn element_size_is_the_number_of_bytes_that_hold_the_value() {
+        use crate::semantic::sem_tree::{Field, Fields};
+
+        let fields = || {
+            Arc::new(
+                Fields::new(vec![Field {
+                    name: "x".to_owned(),
+                    typ: TypeSpec::Int,
+                }])
+                .unwrap(),
+            )
+        };
         let sizes = [
             (TypeSpec::Null, 1),
             (TypeSpec::Bool, 1),
@@ -428,6 +447,8 @@ mod tests {
             (TypeSpec::Real, 8),
             (TypeSpec::String, 8),
             (array(TypeSpec::Int), 8),
+            (TypeSpec::Record(fields()), 8),
+            (TypeSpec::Struct(fields()), 8),
         ];
         for (typ, size) in sizes {
             assert_eq!(element_size(&typ), size, "element size of {typ}");

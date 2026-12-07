@@ -1031,3 +1031,43 @@ fn operators_evaluate_operands_once_left_to_right_and_short_circuit() {
     );
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn record_and_struct_types_interoperate_across_reordered_fields_and_arrays() {
+    let (stdout, code) = build_and_run(
+        "point = record[x, y: int]
+         info = struct[name: string, age: int]
+
+         accept_point = proc (p: record[y: int, x: int]) returns (point)
+             return (p)
+         end accept_point
+
+         accept_info = proc (s: struct[age: int, name: string]) returns (info)
+             return (s)
+         end accept_info
+
+         pass_points = proc (xs: array[record[y: int, x: int]]) returns (point)
+             return (array[point]$fetch(xs, 5))
+         end pass_points
+
+         pass_infos = proc (xs: array[info]) returns (info)
+             return (array[struct[age: int, name: string]]$remh(xs))
+         end pass_infos
+
+         start_up = proc () returns (int)
+             own p: point
+             own s: info
+             out: stream := stream$primary_output()
+             points: array[point] := array[point]$fill(5, 2, p)
+             infos: array[struct[age: int, name: string]] := array[info]$[s, s]
+             p := accept_point(pass_points(points))
+             s := accept_info(pass_infos(infos))
+             array[point]$set_low(points, 10)
+             p := points[11]
+             stream$putl(out, \"ok\")
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "ok\n");
+    assert_eq!(code, Some(0));
+}

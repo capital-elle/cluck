@@ -1,7 +1,7 @@
 //! Functionality related to parsing statements.  This includes the various types of statements that
 //! CLU supports.
 
-use crate::lex::{token::TokenKind, Token, TokenStream};
+use crate::lex::{Token, TokenStream};
 
 use super::{
     ast,
@@ -9,8 +9,8 @@ use super::{
     cover,
     expression::{parse_expression, try_parse_primary},
     parse_parenthesized_list,
-    typespec::parse_typespec,
-    unexpected_syntax, ParseError, SyntaxExpectation,
+    typespec::{parse_typed_names, parse_typespec},
+    ParseError, SyntaxExpectation,
 };
 
 /// Parse a single statement from the token stream, returning `None` at end of block.
@@ -348,22 +348,8 @@ fn parse_decl_list_init(
 
 /// Parse a single `idn, ... : type_spec` declaration.
 fn parse_decl(ts: &mut TokenStream) -> Result<ast::Decl, ParseError> {
-    let mut names = vec![parse_identifier(ts)?];
-    while ts.eat_if(&Token::Comma) {
-        names.push(parse_identifier(ts)?);
-    }
-    if !ts.eat_if(&Token::Colon) {
-        return Err(unexpected_syntax(ts, SyntaxExpectation::CommaOrColon));
-    }
-    let typ = parse_typespec(ts)?;
+    let (names, typ) = parse_typed_names(ts)?;
     Ok(ast::Decl { names, typ })
-}
-
-fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {
-    match ts.expect_next_type(TokenKind::Identifier)? {
-        Token::Identifier(name) => Ok(name),
-        _ => unreachable!("expect_next_type guarantees Token::Identifier"),
-    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,5 @@
+a = record[b: bt]
+bt = array[a]
+
+start_up = proc()
+end start_up
