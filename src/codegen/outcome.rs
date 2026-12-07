@@ -143,6 +143,7 @@ impl BufferSizer<'_, '_> {
             Primary::ArrayConstructor { .. } => Err(CodeGenError::BuildFailed(
                 "array constructor reached codegen without being desugared".to_owned(),
             )),
+            Primary::FieldConstructor { .. } => Err(CodeGenError::Unimplemented),
         }
     }
 

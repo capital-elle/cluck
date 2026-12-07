@@ -434,8 +434,8 @@ impl Evaluator<'_, '_> {
                 ))
             }
             ast::Primary::FieldConstructor { .. } => {
-                return Err(SemanticError::Unsupported(
-                    "record and struct constructors".to_owned(),
+                return Err(SemanticError::NonConstantEquate(
+                    "record or struct constructor".to_owned(),
                 ))
             }
             ast::Primary::TypeOperation {

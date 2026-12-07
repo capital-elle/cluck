@@ -1,0 +1,5 @@
+entry = struct[a: int, b: string]
+
+start_up = proc()
+    e: entry := entry${a, b: 0}
+end start_up

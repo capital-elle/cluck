@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use super::builtins::{self, Operation, ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
 use super::sem_tree::{
-    Body, Expression, Module, OwnVar, Primary, Procedure, RoutineBody, Statement, TopLevelItem,
-    TypeSpec, TypedExpression,
+    Body, Expression, FieldInit, Module, OwnVar, Primary, Procedure, RoutineBody, Statement,
+    TopLevelItem, TypeSpec, TypedExpression,
 };
 use crate::parser::ast;
 
@@ -259,6 +259,16 @@ fn desugar_primary(primary: Primary) -> Primary {
             low_bound,
             vals,
         } => desugar_array_constructor(elem_type, low_bound, vals),
+        Primary::FieldConstructor { typ, fields } => Primary::FieldConstructor {
+            typ,
+            fields: fields
+                .into_iter()
+                .map(|field| FieldInit {
+                    indices: field.indices,
+                    value: desugar_expression(field.value),
+                })
+                .collect(),
+        },
         Primary::ChainedCall { op, first, rest } => Primary::ChainedCall {
             op,
             first: Box::new(desugar_expression(*first)),
@@ -429,6 +439,30 @@ mod tests {
         assert!(
             !tree.contains("ArrayConstructor"),
             "constructor left in tree: {tree}"
+        );
+    }
+
+    #[test]
+    fn field_constructor_values_are_desugared() {
+        let module = analyze(
+            "bundle = record[n: int, xs: array[int]]
+             build = proc() returns (bundle)
+                 return (bundle${n: -(1 + 2), xs: array[int]$[3, 4]})
+             end build",
+        );
+
+        let tree = format!("{module:#?}");
+        assert!(
+            !tree.contains("ArrayConstructor"),
+            "array constructor left inside field constructor: {tree}"
+        );
+        assert!(
+            !tree.contains("UnaryExp"),
+            "unary operator left inside field constructor: {tree}"
+        );
+        assert!(
+            !tree.contains("BinaryExp"),
+            "binary operator left inside field constructor: {tree}"
         );
     }
 

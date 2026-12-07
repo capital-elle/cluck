@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_constructor_struct_in_equate.clu
+---
+src: |
+  origin = struct[x: int]${x: 0}
+
+  start_up = proc()
+  end start_up
+err: |-
+  NonConstantEquate(
+      "record or struct constructor",
+  )

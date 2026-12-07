@@ -36,6 +36,16 @@ pub enum SemanticError {
         typ: String,
         name: String,
     },
+    /// A record or struct constructor names a field that the type doesn't have.
+    UnknownField {
+        typ: String,
+        name: String,
+    },
+    /// A record or struct constructor omits a field required by the type.
+    MissingField {
+        typ: String,
+        name: String,
+    },
     OperationTakesNoParameters {
         typ: String,
         name: String,
@@ -103,6 +113,12 @@ impl fmt::Display for SemanticError {
             ),
             SemanticError::UnknownOperation { typ, name } => {
                 write!(f, "type {typ} has no operation '{name}'")
+            }
+            SemanticError::UnknownField { typ, name } => {
+                write!(f, "type {typ} has no field '{name}'")
+            }
+            SemanticError::MissingField { typ, name } => {
+                write!(f, "missing field '{name}' for type {typ}")
             }
             SemanticError::OperationTakesNoParameters { typ, name } => {
                 write!(f, "operation '{typ}${name}' takes no parameters")

@@ -74,6 +74,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             sem_tree::Primary::ArrayConstructor { .. } => Err(CodeGenError::BuildFailed(
                 "array constructor reached codegen without being desugared".to_owned(),
             )),
+            sem_tree::Primary::FieldConstructor { .. } => Err(CodeGenError::Unimplemented),
         }
     }
 }

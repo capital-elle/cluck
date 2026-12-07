@@ -114,6 +114,13 @@ impl Fields {
     pub fn iter(&self) -> std::slice::Iter<'_, Field> {
         self.0.iter()
     }
+
+    /// Return the canonical index of `name`, if this field list contains it.
+    pub fn position(&self, name: &str) -> Option<usize> {
+        self.0
+            .binary_search_by(|field| field.name.as_str().cmp(name))
+            .ok()
+    }
 }
 
 struct FieldName<'a>(&'a str);
@@ -489,6 +496,14 @@ pub enum Expression {
     },
 }
 
+/// One `name, ... : value` group in a record or struct constructor, with its target fields
+/// mapped to their canonical indices in the type's `Fields`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FieldInit {
+    pub indices: Vec<usize>,
+    pub value: TypedExpression,
+}
+
 /// Primaries, as defined in the spec, are the building-block expressions that have value on their
 /// own. Examples of a primary is a literal, invocations, constructors, etc.  they are not
 /// syntheses of multiple expressions,
@@ -526,6 +541,13 @@ pub enum Primary {
         elem_type: TypeSpec,
         low_bound: Option<Box<TypedExpression>>,
         vals: Vec<TypedExpression>,
+    },
+    /// `typ${ name, ... : expr, ... }` for a record or struct type (CLU §10.6.3, §10.6.4).
+    /// Groups remain unexpanded in source order until code generation, which evaluates `value`
+    /// once per index in left-to-right order.
+    FieldConstructor {
+        typ: TypeSpec,
+        fields: Vec<FieldInit>,
     },
 }
 

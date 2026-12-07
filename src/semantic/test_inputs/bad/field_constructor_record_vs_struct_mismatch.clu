@@ -1,0 +1,3 @@
+start_up = proc()
+    s: struct[a: int] := record[a: int]${a: 1}
+end start_up
