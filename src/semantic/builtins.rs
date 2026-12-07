@@ -196,6 +196,7 @@
 //! status other than normal return or `failure`.
 
 use std::fmt;
+use std::sync::Arc;
 
 use super::sem_tree::TypeSpec;
 use crate::parser::ast;
@@ -953,7 +954,7 @@ fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
         (OpType::Real, _) => Some(TypeSpec::Real),
         (OpType::Char, _) => Some(TypeSpec::Char),
         (OpType::String, _) => Some(TypeSpec::String),
-        (OpType::CharArray, _) => Some(TypeSpec::Array(Box::new(TypeSpec::Char))),
+        (OpType::CharArray, _) => Some(TypeSpec::Array(Arc::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),
         (OpType::Elem, TypeSpec::Array(elem)) => Some(elem.as_ref().clone()),
         (OpType::Elem, _) => None,
@@ -1018,7 +1019,7 @@ mod tests {
     use super::*;
 
     fn array(elem: TypeSpec) -> TypeSpec {
-        TypeSpec::Array(Box::new(elem))
+        TypeSpec::Array(Arc::new(elem))
     }
 
     #[test]

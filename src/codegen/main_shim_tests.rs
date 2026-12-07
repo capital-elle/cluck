@@ -2,6 +2,7 @@
 //! signatures that cannot be called or returned from C's `main`.
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use inkwell::context::Context;
 
@@ -275,7 +276,7 @@ fn start_up_rejects_non_int_return_types() {
         (
             "array[int]",
             "array[int]$[1]",
-            TypeSpec::Array(Box::new(TypeSpec::Int)),
+            TypeSpec::Array(Arc::new(TypeSpec::Int)),
         ),
     ];
     for (clu_type, value, expected_type) in cases {
@@ -298,7 +299,7 @@ fn start_up_rejects_record_and_struct_return_types() {
     use crate::semantic::sem_tree::{Field, Fields};
 
     let fields = || {
-        Box::new(
+        Arc::new(
             Fields::new(vec![Field {
                 name: "x".to_owned(),
                 typ: TypeSpec::Int,

@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::fmt;
+use std::sync::Arc;
 
 use super::builtins::ResolvedOp;
 use super::error::SemanticError;
@@ -84,7 +85,7 @@ pub struct Field {
 
 /// The fields of a `record` or `struct` type, stored in canonical lexicographic name order with
 /// unique, non-empty field names (CLU §7.10, §7.11, Appendix II.9, II.10).
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Eq)]
 pub struct Fields(Box<[Field]>);
 
 impl Fields {
@@ -135,9 +136,22 @@ impl fmt::Debug for Fields {
     }
 }
 
+impl PartialEq for Fields {
+    fn eq(&self, other: &Self) -> bool {
+        if std::ptr::eq(self, other) {
+            return true;
+        }
+        if self.0.len() != other.0.len() {
+            return false;
+        }
+        let mut worklist = Vec::with_capacity(self.0.len());
+        push_field_pairs(&self.0, &other.0, &mut worklist) && types_eq_worklist(worklist)
+    }
+}
+
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
 /// CLU's built-in types, or a user defined one (i.e. a cluster)
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Eq)]
 pub enum TypeSpec {
     Null,
     Bool,
@@ -145,17 +159,179 @@ pub enum TypeSpec {
     Real,
     Char,
     String,
-    Array(Box<TypeSpec>),
-    Record(Box<Fields>),
-    Struct(Box<Fields>),
+    Array(Arc<TypeSpec>),
+    Record(Arc<Fields>),
+    Struct(Arc<Fields>),
     /// The library's text stream type (Appendix III).
     Stream,
 }
 
+impl PartialEq for TypeSpec {
+    fn eq(&self, other: &Self) -> bool {
+        if std::ptr::eq(self, other) {
+            return true;
+        }
+        match self {
+            TypeSpec::Null => matches!(other, TypeSpec::Null),
+            TypeSpec::Bool => matches!(other, TypeSpec::Bool),
+            TypeSpec::Int => matches!(other, TypeSpec::Int),
+            TypeSpec::Real => matches!(other, TypeSpec::Real),
+            TypeSpec::Char => matches!(other, TypeSpec::Char),
+            TypeSpec::String => matches!(other, TypeSpec::String),
+            TypeSpec::Stream => matches!(other, TypeSpec::Stream),
+            TypeSpec::Array(a) => matches!(
+                other,
+                TypeSpec::Array(b)
+                    if Arc::ptr_eq(a, b) || types_eq_worklist(vec![(a.as_ref(), b.as_ref())])
+            ),
+            TypeSpec::Record(a) => matches!(
+                other,
+                TypeSpec::Record(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
+            ),
+            TypeSpec::Struct(a) => matches!(
+                other,
+                TypeSpec::Struct(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
+            ),
+        }
+    }
+}
+
+fn unordered_addrs<T>(a: &Arc<T>, b: &Arc<T>) -> (usize, usize) {
+    let x = Arc::as_ptr(a).addr();
+    let y = Arc::as_ptr(b).addr();
+    if x <= y {
+        (x, y)
+    } else {
+        (y, x)
+    }
+}
+
+fn push_field_pairs<'a>(
+    left: &'a [Field],
+    right: &'a [Field],
+    worklist: &mut Vec<(&'a TypeSpec, &'a TypeSpec)>,
+) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    for (lhs, rhs) in left.iter().zip(right.iter()) {
+        if lhs.name != rhs.name {
+            return false;
+        }
+        worklist.push((&lhs.typ, &rhs.typ));
+    }
+    true
+}
+
+fn push_arc_fields<'a>(
+    a: &'a Arc<Fields>,
+    b: &'a Arc<Fields>,
+    seen_fields: &mut HashSet<(usize, usize)>,
+    worklist: &mut Vec<(&'a TypeSpec, &'a TypeSpec)>,
+) -> bool {
+    Arc::ptr_eq(a, b)
+        || !seen_fields.insert(unordered_addrs(a, b))
+        || push_field_pairs(&a.0, &b.0, worklist)
+}
+
+// Share subtrees across grouped fields and type equates via Arc, so structural equality
+// memoizes visited Arc pairs to stay linear in DAG node count rather than tree-unrolling them.
+fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> bool {
+    let mut seen_arrays = HashSet::new();
+    let mut seen_fields = HashSet::new();
+    while let Some((lhs, rhs)) = worklist.pop() {
+        if std::ptr::eq(lhs, rhs) {
+            continue;
+        }
+        let equal_node = match lhs {
+            TypeSpec::Null => matches!(rhs, TypeSpec::Null),
+            TypeSpec::Bool => matches!(rhs, TypeSpec::Bool),
+            TypeSpec::Int => matches!(rhs, TypeSpec::Int),
+            TypeSpec::Real => matches!(rhs, TypeSpec::Real),
+            TypeSpec::Char => matches!(rhs, TypeSpec::Char),
+            TypeSpec::String => matches!(rhs, TypeSpec::String),
+            TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
+            TypeSpec::Array(a) => match rhs {
+                TypeSpec::Array(b) => {
+                    if !Arc::ptr_eq(a, b) && seen_arrays.insert(unordered_addrs(a, b)) {
+                        worklist.push((a.as_ref(), b.as_ref()));
+                    }
+                    true
+                }
+                _ => false,
+            },
+            TypeSpec::Record(a) => match rhs {
+                TypeSpec::Record(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
+                _ => false,
+            },
+            TypeSpec::Struct(a) => match rhs {
+                TypeSpec::Struct(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
+                _ => false,
+            },
+        };
+        if !equal_node {
+            return false;
+        }
+    }
+    true
+}
+
+// Bound formatted output because shared Arc subtrees would otherwise expand
+// exponentially when formatted into semantic or codegen diagnostics.
+const MAX_DISPLAY_NODES: usize = 64;
+
 impl fmt::Display for TypeSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
+        let mut budget = MAX_DISPLAY_NODES;
+        fmt_type(self, f, &mut budget)
     }
+}
+
+fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> fmt::Result {
+    if *budget == 0 {
+        return f.write_str("...");
+    }
+    *budget -= 1;
+    match typ {
+        TypeSpec::Null => f.write_str("Null"),
+        TypeSpec::Bool => f.write_str("Bool"),
+        TypeSpec::Int => f.write_str("Int"),
+        TypeSpec::Real => f.write_str("Real"),
+        TypeSpec::Char => f.write_str("Char"),
+        TypeSpec::String => f.write_str("String"),
+        TypeSpec::Stream => f.write_str("Stream"),
+        TypeSpec::Array(inner) => {
+            f.write_str("Array(")?;
+            fmt_type(inner, f, budget)?;
+            f.write_str(")")
+        }
+        TypeSpec::Record(fields) => {
+            f.write_str("Record(")?;
+            fmt_fields(fields, f, budget)?;
+            f.write_str(")")
+        }
+        TypeSpec::Struct(fields) => {
+            f.write_str("Struct(")?;
+            fmt_fields(fields, f, budget)?;
+            f.write_str(")")
+        }
+    }
+}
+
+fn fmt_fields(fields: &Fields, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> fmt::Result {
+    f.write_str("{")?;
+    for (i, field) in fields.0.iter().enumerate() {
+        if i > 0 {
+            f.write_str(", ")?;
+        }
+        if *budget == 0 {
+            f.write_str("...")?;
+            break;
+        }
+        write!(f, "{}: ", field.name)?;
+        fmt_type(&field.typ, f, budget)?;
+    }
+    f.write_str("}")
 }
 
 impl TypeSpec {
@@ -172,7 +348,7 @@ impl TypeSpec {
             ast::TypeSpec::Real => TypeSpec::Real,
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
-            ast::TypeSpec::Array(inner) => TypeSpec::Array(Box::new(Self::resolve(inner, named)?)),
+            ast::TypeSpec::Array(inner) => TypeSpec::Array(Arc::new(Self::resolve(inner, named)?)),
             ast::TypeSpec::Record(fields) => TypeSpec::Record(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Struct(fields) => TypeSpec::Struct(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Named(name) => named(name)?,
@@ -182,7 +358,7 @@ impl TypeSpec {
     fn resolve_fields(
         specs: &[ast::FieldSpec],
         named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
-    ) -> Result<Box<Fields>, SemanticError> {
+    ) -> Result<Arc<Fields>, SemanticError> {
         if specs.is_empty() {
             return Err(SemanticError::InvalidState);
         }
@@ -203,6 +379,7 @@ impl TypeSpec {
 
         let mut fields = Vec::with_capacity(total_fields);
         for spec in specs {
+            // `typ.clone()` is O(1) for nested compound types because Array/Record/Struct wrap Arc.
             let typ = Self::resolve(&spec.typ, named)?;
             for name in &spec.names {
                 fields.push(Field {
@@ -211,7 +388,7 @@ impl TypeSpec {
                 });
             }
         }
-        Fields::new(fields).map(Box::new)
+        Fields::new(fields).map(Arc::new)
     }
 }
 
@@ -508,5 +685,300 @@ mod tests {
             ["x", "y"]
         );
         assert_eq!(a.iter().count(), 2);
+    }
+
+    #[test]
+    fn field_group_shares_resolved_subtree_across_names() {
+        use std::sync::Arc;
+
+        let no_names = |_: &str| Err(SemanticError::InvalidState);
+
+        let rec_ast = ast::TypeSpec::Record(vec![ast::FieldSpec {
+            names: vec!["a".to_owned(), "b".to_owned()],
+            typ: ast::TypeSpec::Record(vec![ast::FieldSpec {
+                names: vec!["x".to_owned()],
+                typ: ast::TypeSpec::Int,
+            }]),
+        }]);
+        let TypeSpec::Record(rec_fields) = TypeSpec::resolve(&rec_ast, &no_names).unwrap() else {
+            panic!("expected record");
+        };
+        let [Field {
+            typ: TypeSpec::Record(left),
+            ..
+        }, Field {
+            typ: TypeSpec::Record(right),
+            ..
+        }] = rec_fields.as_slice()
+        else {
+            panic!("expected two record fields");
+        };
+        assert!(Arc::ptr_eq(left, right));
+
+        let struct_ast = ast::TypeSpec::Struct(vec![ast::FieldSpec {
+            names: vec!["a".to_owned(), "b".to_owned()],
+            typ: ast::TypeSpec::Struct(vec![ast::FieldSpec {
+                names: vec!["x".to_owned()],
+                typ: ast::TypeSpec::Int,
+            }]),
+        }]);
+        let TypeSpec::Struct(struct_fields) = TypeSpec::resolve(&struct_ast, &no_names).unwrap()
+        else {
+            panic!("expected struct");
+        };
+        let [Field {
+            typ: TypeSpec::Struct(left),
+            ..
+        }, Field {
+            typ: TypeSpec::Struct(right),
+            ..
+        }] = struct_fields.as_slice()
+        else {
+            panic!("expected two struct fields");
+        };
+        assert!(Arc::ptr_eq(left, right));
+
+        let arr_ast = ast::TypeSpec::Record(vec![ast::FieldSpec {
+            names: vec!["a".to_owned(), "b".to_owned()],
+            typ: ast::TypeSpec::Array(Box::new(ast::TypeSpec::Int)),
+        }]);
+        let TypeSpec::Record(arr_fields) = TypeSpec::resolve(&arr_ast, &no_names).unwrap() else {
+            panic!("expected record");
+        };
+        let [Field {
+            typ: TypeSpec::Array(left),
+            ..
+        }, Field {
+            typ: TypeSpec::Array(right),
+            ..
+        }] = arr_fields.as_slice()
+        else {
+            panic!("expected two array fields");
+        };
+        assert!(Arc::ptr_eq(left, right));
+    }
+
+    #[test]
+    fn nested_field_groups_and_chained_equates_compare_in_linear_time() {
+        use std::fmt::Write as _;
+
+        use super::TopLevelItem;
+        use crate::testing::utils::analyze_str;
+
+        fn nested_group(depth: usize, names: [&str; 2], leaf: ast::TypeSpec) -> ast::TypeSpec {
+            let mut typ = leaf;
+            for _ in 0..depth {
+                typ = ast::TypeSpec::Record(vec![ast::FieldSpec {
+                    names: vec![names[0].to_owned(), names[1].to_owned()],
+                    typ,
+                }]);
+            }
+            typ
+        }
+
+        fn nested_array_group(depth: usize, leaf: ast::TypeSpec) -> ast::TypeSpec {
+            let mut typ = leaf;
+            for _ in 0..depth {
+                typ = ast::TypeSpec::Record(vec![ast::FieldSpec {
+                    names: vec!["a".to_owned(), "b".to_owned()],
+                    typ: ast::TypeSpec::Array(Box::new(typ)),
+                }]);
+            }
+            typ
+        }
+
+        let no_names = |_: &str| Err(SemanticError::InvalidState);
+        let t_ab = TypeSpec::resolve(&nested_group(32, ["a", "b"], ast::TypeSpec::Int), &no_names)
+            .unwrap();
+        let t_ba = TypeSpec::resolve(&nested_group(32, ["b", "a"], ast::TypeSpec::Int), &no_names)
+            .unwrap();
+        let t_bool = TypeSpec::resolve(
+            &nested_group(32, ["a", "b"], ast::TypeSpec::Bool),
+            &no_names,
+        )
+        .unwrap();
+        assert!(t_ab == t_ba && t_ba == t_ab);
+        assert!(t_ab != t_bool && t_bool != t_ab);
+
+        let arr_int_a =
+            TypeSpec::resolve(&nested_array_group(32, ast::TypeSpec::Int), &no_names).unwrap();
+        let arr_int_b =
+            TypeSpec::resolve(&nested_array_group(32, ast::TypeSpec::Int), &no_names).unwrap();
+        let arr_bool =
+            TypeSpec::resolve(&nested_array_group(32, ast::TypeSpec::Bool), &no_names).unwrap();
+        assert!(arr_int_a == arr_int_b && arr_int_b == arr_int_a);
+        assert!(arr_int_a != arr_bool && arr_bool != arr_int_a);
+
+        let mut src = String::from("t0 = int\nu0 = int\nv0 = bool\n");
+        for i in 1..=32 {
+            let prev = i - 1;
+            writeln!(src, "t{i} = record[a, b: t{prev}]").unwrap();
+            writeln!(src, "u{i} = record[b, a: u{prev}]").unwrap();
+            writeln!(src, "v{i} = record[a, b: v{prev}]").unwrap();
+        }
+        src.push_str(
+            "check = proc (x: t32, y: u32, z: v32)\n\
+             \tx := y\n\
+             end check\n",
+        );
+
+        let (module, _) = analyze_str(&src);
+        let module = module.expect("chained diamond equates should analyze");
+        let check_proc = module
+            .components
+            .iter()
+            .find_map(|item| match item {
+                TopLevelItem::Procedure(proc) if proc.name == "check" => Some(proc),
+                _ => None,
+            })
+            .expect("check procedure should exist");
+        assert!(
+            check_proc.arg_list[0].typ == check_proc.arg_list[1].typ
+                && check_proc.arg_list[1].typ == check_proc.arg_list[0].typ
+        );
+        assert!(
+            check_proc.arg_list[0].typ != check_proc.arg_list[2].typ
+                && check_proc.arg_list[2].typ != check_proc.arg_list[0].typ
+        );
+    }
+
+    #[test]
+    fn partial_eq_checks_both_sides_of_shared_subtrees() {
+        use std::sync::Arc;
+
+        fn rec(fields: Vec<(&str, TypeSpec)>) -> TypeSpec {
+            TypeSpec::Record(Arc::new(
+                Fields::new(
+                    fields
+                        .into_iter()
+                        .map(|(name, typ)| Field {
+                            name: name.to_owned(),
+                            typ,
+                        })
+                        .collect(),
+                )
+                .unwrap(),
+            ))
+        }
+
+        let shared_t = rec(vec![("x", TypeSpec::Int)]);
+        let eq_t_1 = rec(vec![("x", TypeSpec::Int)]);
+        let eq_t_2 = rec(vec![("x", TypeSpec::Int)]);
+        let diff_v = rec(vec![("x", TypeSpec::Bool)]);
+
+        // Place mismatches in `a` as well as `b` (LIFO pop order visits `b` first) so
+        // an equal subtree in `b` is memoized or pointer-matched before reaching a mismatch.
+        let left_shared = rec(vec![("a", shared_t.clone()), ("b", shared_t.clone())]);
+        let right_mismatch_b = rec(vec![("a", eq_t_1.clone()), ("b", diff_v.clone())]);
+        let right_mismatch_a = rec(vec![("a", diff_v.clone()), ("b", eq_t_1.clone())]);
+        let right_shared_arc_then_mismatch =
+            rec(vec![("a", diff_v.clone()), ("b", shared_t.clone())]);
+        let right_equal = rec(vec![("a", eq_t_1), ("b", eq_t_2)]);
+        assert!(left_shared != right_mismatch_b && right_mismatch_b != left_shared);
+        assert!(left_shared != right_mismatch_a && right_mismatch_a != left_shared);
+        assert!(
+            left_shared != right_shared_arc_then_mismatch
+                && right_shared_arc_then_mismatch != left_shared
+        );
+        assert!(left_shared == right_equal && right_equal == left_shared);
+
+        let arr_t = TypeSpec::Array(Arc::new(shared_t));
+        let arr_eq_t = TypeSpec::Array(Arc::new(rec(vec![("x", TypeSpec::Int)])));
+        let arr_diff_v = TypeSpec::Array(Arc::new(diff_v));
+        let left_arr_shared = rec(vec![("a", arr_t.clone()), ("b", arr_t.clone())]);
+        let right_arr_mismatch_b = rec(vec![("a", arr_eq_t.clone()), ("b", arr_diff_v.clone())]);
+        let right_arr_mismatch_a = rec(vec![("a", arr_diff_v.clone()), ("b", arr_eq_t)]);
+        let right_arr_shared_arc_then_mismatch = rec(vec![("a", arr_diff_v), ("b", arr_t)]);
+        assert!(left_arr_shared != right_arr_mismatch_b && right_arr_mismatch_b != left_arr_shared);
+        assert!(left_arr_shared != right_arr_mismatch_a && right_arr_mismatch_a != left_arr_shared);
+        assert!(
+            left_arr_shared != right_arr_shared_arc_then_mismatch
+                && right_arr_shared_arc_then_mismatch != left_arr_shared
+        );
+    }
+
+    #[test]
+    fn diagnostic_display_stays_bounded_for_deep_shared_types() {
+        use std::fmt::Write as _;
+        use std::sync::Arc;
+
+        use crate::testing::utils::analyze_str;
+
+        let no_names = |_: &str| Err(SemanticError::InvalidState);
+        let small_types = [
+            TypeSpec::Int,
+            TypeSpec::Array(Arc::new(TypeSpec::Int)),
+            TypeSpec::resolve(
+                &ast::TypeSpec::Record(vec![
+                    ast::FieldSpec {
+                        names: vec!["x".to_owned()],
+                        typ: ast::TypeSpec::Int,
+                    },
+                    ast::FieldSpec {
+                        names: vec!["y".to_owned()],
+                        typ: ast::TypeSpec::Bool,
+                    },
+                ]),
+                &no_names,
+            )
+            .unwrap(),
+            TypeSpec::resolve(
+                &ast::TypeSpec::Struct(vec![ast::FieldSpec {
+                    names: vec!["a".to_owned()],
+                    typ: ast::TypeSpec::Array(Box::new(ast::TypeSpec::Char)),
+                }]),
+                &no_names,
+            )
+            .unwrap(),
+        ];
+        for typ in &small_types {
+            assert_eq!(typ.to_string(), format!("{typ:?}"));
+        }
+
+        let mut mismatch_src = String::from("t0 = int\nv0 = bool\n");
+        let mut unknown_op_src = String::from("t0 = int\n");
+        for i in 1..=32 {
+            let prev = i - 1;
+            writeln!(mismatch_src, "t{i} = record[a, b: t{prev}]").unwrap();
+            writeln!(mismatch_src, "v{i} = record[a, b: v{prev}]").unwrap();
+            writeln!(unknown_op_src, "t{i} = record[a, b: t{prev}]").unwrap();
+        }
+        mismatch_src.push_str(
+            "check = proc (x: t32, z: v32)\n\
+             \tx := z\n\
+             end check\n",
+        );
+        unknown_op_src.push_str(
+            "check = proc ()\n\
+             \tt32$nosuch()\n\
+             end check\n",
+        );
+
+        fn unwrap_located(err: SemanticError) -> SemanticError {
+            match err {
+                SemanticError::Located { error, .. } => *error,
+                other => other,
+            }
+        }
+
+        let (res, _) = analyze_str(&mismatch_src);
+        match unwrap_located(res.expect_err("deep type mismatch should error")) {
+            SemanticError::TypeMismatch(got, want) => {
+                assert!(got.len() < 4096, "got len too large: {}", got.len());
+                assert!(want.len() < 4096, "want len too large: {}", want.len());
+                assert!(got.contains("..."), "expected ellipsis in got: {got}");
+                assert!(want.contains("..."), "expected ellipsis in want: {want}");
+            }
+            other => panic!("expected TypeMismatch, got {other:?}"),
+        }
+
+        let (res, _) = analyze_str(&unknown_op_src);
+        match unwrap_located(res.expect_err("deep unknown operation should error")) {
+            SemanticError::UnknownOperation { typ, .. } => {
+                assert!(typ.len() < 4096, "typ len too large: {}", typ.len());
+                assert!(typ.contains("..."), "expected ellipsis in typ: {typ}");
+            }
+            other => panic!("expected UnknownOperation, got {other:?}"),
+        }
     }
 }

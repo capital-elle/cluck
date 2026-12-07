@@ -208,6 +208,8 @@ fn encode_word<'ctx>(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use inkwell::context::Context;
 
     use super::*;
@@ -222,7 +224,7 @@ mod tests {
     use crate::testing::utils::snapshot_codegen_context;
 
     fn array(elem: TypeSpec) -> TypeSpec {
-        TypeSpec::Array(Box::new(elem))
+        TypeSpec::Array(Arc::new(elem))
     }
 
     fn typed(typ: TypeSpec, primary: Primary) -> TypedExpression {
@@ -429,7 +431,7 @@ mod tests {
         use crate::semantic::sem_tree::{Field, Fields};
 
         let fields = || {
-            Box::new(
+            Arc::new(
                 Fields::new(vec![Field {
                     name: "x".to_owned(),
                     typ: TypeSpec::Int,

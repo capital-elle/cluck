@@ -8,6 +8,8 @@
 //!   `T$minus(a)`, and negated comparisons such as `a ~< b` become `bool$not(T$lt(a, b))`.
 //!   `cand` and `cor` stay as `Expression::BinaryExp` because they are short-circuit control flow.
 
+use std::sync::Arc;
+
 use super::builtins::{self, Operation, ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
 use super::sem_tree::{
     Body, Expression, Module, OwnVar, Primary, Procedure, RoutineBody, Statement, TopLevelItem,
@@ -281,7 +283,7 @@ fn desugar_array_constructor(
         Some(low) => desugar_expression(*low),
         None => int_literal(DEFAULT_LOW_BOUND),
     };
-    let array_type = TypeSpec::Array(Box::new(elem_type));
+    let array_type = TypeSpec::Array(Arc::new(elem_type));
     let create = Primary::BuiltinCall {
         op: array_op(&ARRAY_CREATE, &array_type),
         args: vec![low],
@@ -331,7 +333,7 @@ mod tests {
     }
 
     fn int_array() -> TypeSpec {
-        TypeSpec::Array(Box::new(TypeSpec::Int))
+        TypeSpec::Array(Arc::new(TypeSpec::Int))
     }
 
     fn create(typ: &TypeSpec, low: i64) -> TypedExpression {
@@ -383,7 +385,7 @@ mod tests {
              end build",
         );
 
-        let bool_array = TypeSpec::Array(Box::new(TypeSpec::Bool));
+        let bool_array = TypeSpec::Array(Arc::new(TypeSpec::Bool));
         let Expression::Primary(Primary::ChainedCall { op, first, .. }) =
             &returned_expression(&module).exp
         else {
