@@ -53,8 +53,7 @@ pub fn emit_builtin<'ctx>(
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     if args.len() != op.args().len() {
         return Err(CodeGenError::BuildFailed(format!(
-            "{:?} takes {} arguments, but was given {}",
-            op.op(),
+            "{op} takes {} arguments, but was given {}",
             op.args().len(),
             args.len()
         )));
@@ -157,8 +156,7 @@ fn element_type(op: &ResolvedOp) -> Result<&TypeSpec, CodeGenError> {
     match op.owner() {
         TypeSpec::Array(elem) => Ok(elem),
         owner => Err(CodeGenError::BuildFailed(format!(
-            "{:?} needs an element size, but {owner} has no element type",
-            op.op()
+            "{op} needs an element size, but {owner} has no element type",
         ))),
     }
 }

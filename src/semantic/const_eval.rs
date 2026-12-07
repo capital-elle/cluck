@@ -494,9 +494,9 @@ impl Evaluator<'_, '_> {
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
         let arg_count = args.len() + usize::from(first.is_some());
-        analyzer::check_argument_count(op.op(), arg_count, op.args().len())?;
+        analyzer::check_argument_count(&op, arg_count, op.args().len())?;
         check_constant_signature(&op)?;
-        let result_type = analyzer::single_result(op.op(), op.returns())?;
+        let result_type = analyzer::single_result(&op, op.returns())?;
 
         let outcomes = first
             .into_iter()
@@ -526,7 +526,7 @@ fn check_constant_signature(op: &ResolvedOp) -> Result<(), SemanticError> {
         && op.args().iter().all(is_constant_type)
         && op.returns().iter().all(is_constant_type);
     if !constant {
-        return Err(SemanticError::NonConstantEquate(format!("'{}'", op.op())));
+        return Err(SemanticError::NonConstantEquate(format!("'{op}'")));
     }
     Ok(())
 }
@@ -539,9 +539,9 @@ fn eval_unary_operator(
     mode: Mode,
 ) -> Result<Outcome, SemanticError> {
     let resolved = analyzer::resolve_operation(&operand.typ(), builtins::unary_operation(op), &[])?;
-    analyzer::check_argument_count(resolved.op(), 1, resolved.args().len())?;
+    analyzer::check_argument_count(&resolved, 1, resolved.args().len())?;
     check_constant_signature(&resolved)?;
-    let result_type = analyzer::single_result(resolved.op(), resolved.returns())?;
+    let result_type = analyzer::single_result(&resolved, resolved.returns())?;
     analyzer::check_expression_type(&operand.typ(), &resolved.args()[0])
         .map_err(|error| error.at(span))?;
     match (mode, operand) {
@@ -558,9 +558,9 @@ fn check_constant_binary_left(
     span: Option<SourceSpan>,
 ) -> Result<TypeSpec, SemanticError> {
     let resolved = analyzer::resolve_operation(left_typ, target.name, &[])?;
-    analyzer::check_argument_count(resolved.op(), 2, resolved.args().len())?;
+    analyzer::check_argument_count(&resolved, 2, resolved.args().len())?;
     check_constant_signature(&resolved)?;
-    analyzer::single_result(resolved.op(), resolved.returns())?;
+    analyzer::single_result(&resolved, resolved.returns())?;
     analyzer::check_expression_type(left_typ, &resolved.args()[0])
         .map_err(|error| error.at(span))?;
     Ok(resolved.args()[1].clone())
@@ -577,7 +577,7 @@ fn eval_binary_operator(
     analyzer::check_expression_type(&right.typ(), right_want)
         .map_err(|error| error.at(right_span))?;
     let resolved = analyzer::resolve_operation(&left.typ(), target.name, &[])?;
-    let result_type = analyzer::single_result(resolved.op(), resolved.returns())?;
+    let result_type = analyzer::single_result(&resolved, resolved.returns())?;
     let result = match (mode, left, right) {
         (Mode::Evaluate, Outcome::Value(a), Outcome::Value(b)) => {
             Outcome::Value(apply_builtin(&resolved, &[a, b])?)
@@ -699,8 +699,7 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         (BuiltinType::Real, "mantissa", [Real(r)]) if *r == 0.0 => Ok(Real(0.0)),
         (BuiltinType::Real, "mantissa", [Real(r)]) => Ok(Real(standard_form(*r)?.0)),
         _ => Err(SemanticError::Unsupported(format!(
-            "constant evaluation of '{}'",
-            op.op()
+            "constant evaluation of '{op}'"
         ))),
     }
 }

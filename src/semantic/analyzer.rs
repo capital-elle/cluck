@@ -540,7 +540,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Statement, SemanticError> {
         let target = self.process_primary(target)?;
         let op = resolve_operation(&target.typ, "store", &[])?;
-        check_argument_count(op.op(), 3, op.args().len())?;
+        check_argument_count(&op, 3, op.args().len())?;
         check_expression_type(&target.typ, &op.args()[0])?;
         let index = self.process_expression_of_type(index, &op.args()[1])?;
         let value = self.process_expression_of_type(value, &op.args()[2])?;
@@ -798,7 +798,7 @@ impl<'lib> Analyzer<'lib> {
             ast::Primary::Index { target, index } => {
                 let target = self.process_primary(target)?;
                 let op = resolve_operation(&target.typ, "fetch", &[])?;
-                check_argument_count(op.op(), 2, op.args().len())?;
+                check_argument_count(&op, 2, op.args().len())?;
                 check_expression_type(&target.typ, &op.args()[0])?;
                 let index = self.process_expression_of_type(index, &op.args()[1])?;
                 typed_builtin_call(op, vec![target, index])
@@ -1015,7 +1015,7 @@ impl<'lib> Analyzer<'lib> {
         args: &[ast::SpannedExpression],
     ) -> Result<Call<'lib>, SemanticError> {
         let op = self.resolve_type_operation(typ, name, parameters)?;
-        let args = self.process_call_arguments(op.op(), args, op.args())?;
+        let args = self.process_call_arguments(&op, args, op.args())?;
         Ok(Call::Builtin { op, args })
     }
 
@@ -1152,9 +1152,9 @@ fn check_unary_operator(
     span: Option<SourceSpan>,
 ) -> Result<TypeSpec, SemanticError> {
     let resolved = resolve_operation(operand_typ, builtins::unary_operation(op), &[])?;
-    check_argument_count(resolved.op(), 1, resolved.args().len())?;
+    check_argument_count(&resolved, 1, resolved.args().len())?;
     check_expression_type(operand_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
-    Ok(single_result(resolved.op(), resolved.returns())?.clone())
+    Ok(single_result(&resolved, resolved.returns())?.clone())
 }
 
 /// Resolve an infix operator from its left operand's type, returning `(right_want, op_result)`.
@@ -1164,9 +1164,9 @@ fn check_binary_left(
     span: Option<SourceSpan>,
 ) -> Result<(TypeSpec, TypeSpec), SemanticError> {
     let resolved = resolve_operation(left_typ, target.name, &[])?;
-    check_argument_count(resolved.op(), 2, resolved.args().len())?;
+    check_argument_count(&resolved, 2, resolved.args().len())?;
     check_expression_type(left_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
-    let result_typ = single_result(resolved.op(), resolved.returns())?.clone();
+    let result_typ = single_result(&resolved, resolved.returns())?.clone();
     Ok((resolved.args()[1].clone(), result_typ))
 }
 
@@ -1187,7 +1187,7 @@ fn typed_builtin_call(
     op: ResolvedOp,
     args: Vec<TypedExpression>,
 ) -> Result<TypedExpression, SemanticError> {
-    let typ = single_result(op.op(), op.returns())?.clone();
+    let typ = single_result(&op, op.returns())?.clone();
     Ok(TypedExpression {
         typ,
         exp: Expression::Primary(Primary::BuiltinCall { op, args }),

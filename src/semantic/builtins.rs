@@ -978,11 +978,23 @@ impl ResolvedOp {
     }
 }
 
+impl fmt::Display for ResolvedOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.op)
+    }
+}
+
 // The signature follows from the operation and the owner, so it's left out.
 impl fmt::Debug for ResolvedOp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        struct OpName<'a>(&'a ResolvedOp);
+        impl fmt::Debug for OpName<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                fmt::Display::fmt(self.0, f)
+            }
+        }
         f.debug_tuple("ResolvedOp")
-            .field(&self.op)
+            .field(&OpName(self))
             .field(&self.owner)
             .finish()
     }
