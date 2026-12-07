@@ -30,6 +30,7 @@ mod module;
 mod null_ops;
 mod outcome;
 mod real_ops;
+mod record;
 mod routine;
 mod statement;
 mod typespec;

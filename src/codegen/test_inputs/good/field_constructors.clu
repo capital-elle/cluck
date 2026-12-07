@@ -1,0 +1,20 @@
+point = record[x, y: int]
+entry = struct[name: string, active: bool, count: int]
+
+next_val = proc() returns (int)
+    return (7)
+end next_val
+
+literal_only = proc() returns (point)
+    return (point${x: 1, y: 2})
+end literal_only
+
+reordered_and_grouped = proc() returns (point, point)
+    p: point := point${y: next_val(), x: 1}
+    q: point := point${x, y: next_val()}
+    return (p, q)
+end reordered_and_grouped
+
+mixed_struct = proc(flag: bool) returns (entry)
+    return (entry${count: 3, active: flag cand true, name: "ada"})
+end mixed_struct

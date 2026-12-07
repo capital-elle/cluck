@@ -143,7 +143,19 @@ impl BufferSizer<'_, '_> {
             Primary::ArrayConstructor { .. } => Err(CodeGenError::BuildFailed(
                 "array constructor reached codegen without being desugared".to_owned(),
             )),
-            Primary::FieldConstructor { .. } => Err(CodeGenError::Unimplemented),
+            Primary::FieldConstructor { typ, fields } => {
+                if !matches!(typ, TypeSpec::Record(_) | TypeSpec::Struct(_)) {
+                    return Err(CodeGenError::BuildFailed(
+                        "field constructor target must be a record or struct".to_owned(),
+                    ));
+                }
+                // The constructor calls its runtime allocator, which returns one pointer result.
+                self.call(1)?;
+                for field in fields {
+                    self.expression(&field.value)?;
+                }
+                Ok(())
+            }
         }
     }
 
@@ -166,8 +178,8 @@ impl BufferSizer<'_, '_> {
     }
 }
 
-/// The address of slot `index` in a buffer.
-fn slot<'ctx>(
+/// The address of slot `index` in a buffer or record/struct object.
+pub(super) fn slot<'ctx>(
     buffer: PointerValue<'ctx>,
     index: u32,
     context: &CodeGenContext<'ctx>,
