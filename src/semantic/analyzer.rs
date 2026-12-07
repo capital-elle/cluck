@@ -808,6 +808,9 @@ impl<'lib> Analyzer<'lib> {
                 low_bound,
                 vals,
             } => self.process_array_constructor(typ, low_bound.as_deref(), vals),
+            ast::Primary::FieldConstructor { .. } => Err(SemanticError::Unsupported(
+                "record and struct constructors".to_owned(),
+            )),
             ast::Primary::TypeOperation {
                 typ,
                 name,

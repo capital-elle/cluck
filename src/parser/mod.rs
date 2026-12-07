@@ -19,12 +19,13 @@ pub use module::parse_module;
 pub enum SyntaxExpectation {
     ColonOrAssign,
     CommaOrColon,
+    CommaOrRightBrace,
     CommaOrRightBracket,
     CommaOrRightParen,
     Constant,
     Equate,
     Expression,
-    OperationNameOrLeftBracket,
+    OperationNameOrConstructor,
 }
 
 impl fmt::Display for SyntaxExpectation {
@@ -32,12 +33,15 @@ impl fmt::Display for SyntaxExpectation {
         f.write_str(match self {
             SyntaxExpectation::ColonOrAssign => "':' or ':='",
             SyntaxExpectation::CommaOrColon => "comma or colon",
+            SyntaxExpectation::CommaOrRightBrace => "comma or right brace",
             SyntaxExpectation::CommaOrRightBracket => "comma or right bracket",
             SyntaxExpectation::CommaOrRightParen => "comma or right paren",
             SyntaxExpectation::Constant => "constant",
             SyntaxExpectation::Equate => "equate",
             SyntaxExpectation::Expression => "expression",
-            SyntaxExpectation::OperationNameOrLeftBracket => "operation name or left bracket",
+            SyntaxExpectation::OperationNameOrConstructor => {
+                "operation name, left bracket or left brace"
+            }
         })
     }
 }
@@ -136,6 +140,7 @@ impl From<TokenError> for ParseError {
 enum ListDelimiter {
     Paren,
     Bracket,
+    Brace,
 }
 
 impl ListDelimiter {
@@ -143,6 +148,7 @@ impl ListDelimiter {
         match self {
             ListDelimiter::Paren => &Token::RParen,
             ListDelimiter::Bracket => &Token::RBracket,
+            ListDelimiter::Brace => &Token::RBrace,
         }
     }
 
@@ -150,6 +156,7 @@ impl ListDelimiter {
         match self {
             ListDelimiter::Paren => SyntaxExpectation::CommaOrRightParen,
             ListDelimiter::Bracket => SyntaxExpectation::CommaOrRightBracket,
+            ListDelimiter::Brace => SyntaxExpectation::CommaOrRightBrace,
         }
     }
 }

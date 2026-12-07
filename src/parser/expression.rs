@@ -3,7 +3,7 @@
 use super::{
     ast::{self, BinaryOp},
     cover, finish_comma_list, parse_comma_list, parse_optional_comma_list,
-    typespec::{is_type_keyword, parse_typespec},
+    typespec::{is_type_keyword, parse_field_names, parse_typespec},
     unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
 use crate::lex::{token::Precedence, Token, TokenStream};
@@ -147,14 +147,17 @@ fn parse_suffixes(
     Ok(primary)
 }
 
-/// Parse `TypeSpec$` followed by an array constructor's `[elements]` or an operation's name.
+/// Parse `TypeSpec$` followed by a constructor (`[elements]` or `{fields}`) or an operation name.
 /// Leaves the stream untouched when returning `Ok(None)` or `Err(_)`.
 fn try_parse_type_primary(ts: &mut TokenStream) -> Result<Option<ast::Primary>, ParseError> {
     ts.attempt(|ts| {
-        // Any token that cannot begin a type spec (such as a literal or `(`) simply means this is
-        // not a `TypeSpec$` primary.
-        let Ok(typespec) = parse_typespec(ts) else {
-            return Ok(None);
+        let starts_with_type_keyword = ts.peek().is_some_and(is_type_keyword);
+        // A reserved type keyword can only begin an expression as the prefix of `TypeSpec$`, so
+        // propagate its precise type-spec error instead of discarding it.
+        let typespec = match parse_typespec(ts) {
+            Ok(typespec) => typespec,
+            Err(err) if starts_with_type_keyword => return Err(err),
+            Err(_) => return Ok(None),
         };
         if !ts.eat_if(&Token::Dollar) {
             return Ok(None);
@@ -163,6 +166,10 @@ fn try_parse_type_primary(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
             Some(Token::LBracket) => {
                 ts.advance();
                 parse_array_constructor(ts, typespec).map(Some)
+            }
+            Some(Token::LBrace) => {
+                ts.advance();
+                parse_field_constructor(ts, typespec).map(Some)
             }
             Some(Token::Identifier(name)) => {
                 ts.advance();
@@ -174,10 +181,28 @@ fn try_parse_type_primary(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
             }
             _ => Err(unexpected_syntax(
                 ts,
-                SyntaxExpectation::OperationNameOrLeftBracket,
+                SyntaxExpectation::OperationNameOrConstructor,
             )),
         }
     })
+}
+
+/// Parse the rest of a record or struct constructor after `TypeSpec${`: `field, ... }`.
+fn parse_field_constructor(
+    ts: &mut TokenStream,
+    typespec: ast::TypeSpec,
+) -> Result<ast::Primary, ParseError> {
+    let fields = parse_comma_list(ts, ListDelimiter::Brace, parse_field_init)?;
+    Ok(ast::Primary::FieldConstructor {
+        typ: typespec,
+        fields,
+    })
+}
+
+fn parse_field_init(ts: &mut TokenStream) -> Result<ast::FieldInit, ParseError> {
+    let names = parse_field_names(ts)?;
+    let value = parse_expression(ts)?;
+    Ok(ast::FieldInit { names, value })
 }
 
 /// Parse the rest of an array constructor after `TypeSpec$[`: `[low:] [expr, ...] ]`.
@@ -289,6 +314,86 @@ mod tests {
         assert_eq!(error_range("array[int]$[1,];"), (14, 15));
         assert_eq!(error_range("array[int]$[1 22];"), (14, 16));
         assert_eq!(error_range("array[int]$[3: 1 22];"), (17, 19));
+        assert_eq!(error_range("point${};"), (7, 8));
+        assert_eq!(error_range("point${x: 1,};"), (12, 13));
+        assert_eq!(error_range("point${x 1};"), (9, 10));
+        assert_eq!(error_range("point${x: };"), (10, 11));
+        assert_eq!(error_range("point${x: 1 y: 2};"), (12, 13));
+        assert_eq!(error_range("point${x: 1"), (11, 11));
+    }
+
+    #[test]
+    fn field_constructor_span_ends_at_its_closing_brace() {
+        let source = "point${x, y: 1};";
+        let expression =
+            parse_expression(&mut spanned_stream(source)).expect("source should parse");
+        let span = expression.span.expect("field constructor span");
+        assert_eq!((span.start.offset, span.end.offset), (0, source.len() - 1));
+    }
+
+    #[test]
+    fn field_constructor_error_rolls_back_to_type_prefix() {
+        let mut ts = spanned_stream("point${x: 1,};");
+        let err = parse_expression(&mut ts).expect_err("trailing comma should fail");
+        match err {
+            ParseError::Located { error, span } => {
+                assert_eq!(
+                    *error,
+                    ParseError::UnexpectedToken {
+                        got: Token::RBrace,
+                        want: TokenKind::Identifier,
+                    }
+                );
+                assert_eq!((span.start.offset, span.end.offset), (12, 13));
+            }
+            other => panic!("expected located error, got {other:?}"),
+        }
+        assert_eq!(ts.peek(), Some(&Token::Identifier("point".to_owned())));
+    }
+
+    #[test]
+    fn malformed_inline_record_type_in_constructor_keeps_precise_error() {
+        let mut ts = spanned_stream("record[x int]${x: 1};");
+        let err = parse_expression(&mut ts).expect_err("missing colon in record type should fail");
+        match err {
+            ParseError::Located { error, span } => {
+                assert_eq!(
+                    *error,
+                    ParseError::UnexpectedSyntax {
+                        got: Token::Int,
+                        want: SyntaxExpectation::CommaOrColon,
+                    }
+                );
+                assert_eq!((span.start.offset, span.end.offset), (9, 12));
+            }
+            other => panic!("expected located error, got {other:?}"),
+        }
+        assert_eq!(ts.peek(), Some(&Token::Record));
+    }
+
+    #[test]
+    fn field_constructor_parses_as_constant_expression_and_chains_suffixes() {
+        for source in ["point${x: 1}", "record[x: int]${x: 1}"] {
+            let constant =
+                parse_constant(&mut spanned_stream(source)).expect("constructor constant parses");
+            assert!(matches!(
+                constant,
+                Constant::Expression(ref e)
+                    if matches!(&e.node, Expression::Primary(Primary::FieldConstructor { .. }))
+            ));
+        }
+
+        let chained = parse_expression(&mut spanned_stream("point${x: 1}[1](2);"))
+            .expect("constructor with suffixes should parse");
+        assert!(matches!(
+            chained.node,
+            Expression::Primary(Primary::Invocation { ref target, .. })
+                if matches!(
+                    target.as_ref(),
+                    Primary::Index { target, .. }
+                        if matches!(target.as_ref(), Primary::FieldConstructor { .. })
+                )
+        ));
     }
 
     #[test]

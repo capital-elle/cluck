@@ -1,0 +1,337 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/field_constructors.clu
+---
+src: |
+  point = record[x, y: int]
+  box = struct[origin: point, label: string]
+
+  start_up = proc()
+      p: point := point${x: 1, y: 2}
+      q: point := point${x, y: 0}
+      inline_rec: record[a, b: int] := record[a, b: int]${b: 1 + 2, a: -3}
+      inline_str: struct[flag: bool] := struct[flag: bool]${flag: true}
+      nested: box := box${origin: point${X: 1, Y: 2}, label: "origin"}
+      arr: array[point] := array[point]$[point${x, y: 5}]
+  end start_up
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "point",
+              value: Type(
+                  Record(
+                      [
+                          FieldSpec {
+                              names: [
+                                  "x",
+                                  "y",
+                              ],
+                              typ: Int,
+                          },
+                      ],
+                  ),
+              ),
+          },
+          Equate {
+              name: "box",
+              value: Type(
+                  Struct(
+                      [
+                          FieldSpec {
+                              names: [
+                                  "origin",
+                              ],
+                              typ: Named(
+                                  "point",
+                              ),
+                          },
+                          FieldSpec {
+                              names: [
+                                  "label",
+                              ],
+                              typ: String,
+                          },
+                      ],
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "p",
+                              typ: Named(
+                                  "point",
+                              ),
+                              exp: Primary(
+                                  FieldConstructor {
+                                      typ: Named(
+                                          "point",
+                                      ),
+                                      fields: [
+                                          FieldInit {
+                                              names: [
+                                                  "x",
+                                              ],
+                                              value: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                          FieldInit {
+                                              names: [
+                                                  "y",
+                                              ],
+                                              value: Primary(
+                                                  IntLiteral(
+                                                      2,
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "q",
+                              typ: Named(
+                                  "point",
+                              ),
+                              exp: Primary(
+                                  FieldConstructor {
+                                      typ: Named(
+                                          "point",
+                                      ),
+                                      fields: [
+                                          FieldInit {
+                                              names: [
+                                                  "x",
+                                                  "y",
+                                              ],
+                                              value: Primary(
+                                                  IntLiteral(
+                                                      0,
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "inline_rec",
+                              typ: Record(
+                                  [
+                                      FieldSpec {
+                                          names: [
+                                              "a",
+                                              "b",
+                                          ],
+                                          typ: Int,
+                                      },
+                                  ],
+                              ),
+                              exp: Primary(
+                                  FieldConstructor {
+                                      typ: Record(
+                                          [
+                                              FieldSpec {
+                                                  names: [
+                                                      "a",
+                                                      "b",
+                                                  ],
+                                                  typ: Int,
+                                              },
+                                          ],
+                                      ),
+                                      fields: [
+                                          FieldInit {
+                                              names: [
+                                                  "b",
+                                              ],
+                                              value: BinaryExp {
+                                                  op: Add,
+                                                  left: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                                  right: Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                          FieldInit {
+                                              names: [
+                                                  "a",
+                                              ],
+                                              value: UnaryExp {
+                                                  op: Negate,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          3,
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "inline_str",
+                              typ: Struct(
+                                  [
+                                      FieldSpec {
+                                          names: [
+                                              "flag",
+                                          ],
+                                          typ: Bool,
+                                      },
+                                  ],
+                              ),
+                              exp: Primary(
+                                  FieldConstructor {
+                                      typ: Struct(
+                                          [
+                                              FieldSpec {
+                                                  names: [
+                                                      "flag",
+                                                  ],
+                                                  typ: Bool,
+                                              },
+                                          ],
+                                      ),
+                                      fields: [
+                                          FieldInit {
+                                              names: [
+                                                  "flag",
+                                              ],
+                                              value: Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "nested",
+                              typ: Named(
+                                  "box",
+                              ),
+                              exp: Primary(
+                                  FieldConstructor {
+                                      typ: Named(
+                                          "box",
+                                      ),
+                                      fields: [
+                                          FieldInit {
+                                              names: [
+                                                  "origin",
+                                              ],
+                                              value: Primary(
+                                                  FieldConstructor {
+                                                      typ: Named(
+                                                          "point",
+                                                      ),
+                                                      fields: [
+                                                          FieldInit {
+                                                              names: [
+                                                                  "x",
+                                                              ],
+                                                              value: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          FieldInit {
+                                                              names: [
+                                                                  "y",
+                                                              ],
+                                                              value: Primary(
+                                                                  IntLiteral(
+                                                                      2,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          FieldInit {
+                                              names: [
+                                                  "label",
+                                              ],
+                                              value: Primary(
+                                                  StringLiteral(
+                                                      "origin",
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "arr",
+                              typ: Array(
+                                  Named(
+                                      "point",
+                                  ),
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Array(
+                                          Named(
+                                              "point",
+                                          ),
+                                      ),
+                                      low_bound: None,
+                                      vals: [
+                                          Primary(
+                                              FieldConstructor {
+                                                  typ: Named(
+                                                      "point",
+                                                  ),
+                                                  fields: [
+                                                      FieldInit {
+                                                          names: [
+                                                              "x",
+                                                              "y",
+                                                          ],
+                                                          value: Primary(
+                                                              IntLiteral(
+                                                                  5,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

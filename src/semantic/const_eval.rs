@@ -433,6 +433,11 @@ impl Evaluator<'_, '_> {
                     "array constructor".to_owned(),
                 ))
             }
+            ast::Primary::FieldConstructor { .. } => {
+                return Err(SemanticError::Unsupported(
+                    "record and struct constructors".to_owned(),
+                ))
+            }
             ast::Primary::TypeOperation {
                 typ,
                 name,

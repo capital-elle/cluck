@@ -290,6 +290,13 @@ pub enum Expression {
     },
 }
 
+/// One `name, ... : expression` entry in a record or struct constructor.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FieldInit {
+    pub names: Vec<String>,
+    pub value: SpannedExpression,
+}
+
 /// Primaries, as defined in the spec, are the building-block expressions that have value on their
 /// own. Examples of a primary is a literal, invocations, constructors, etc.  they are not
 /// syntheses of multiple expressions,
@@ -315,6 +322,11 @@ pub enum Primary {
         typ: TypeSpec,
         low_bound: Option<Box<SpannedExpression>>,
         vals: Vec<SpannedExpression>,
+    },
+    /// `typ${ name, ... : expr, ... }`: constructs a record or struct value.
+    FieldConstructor {
+        typ: TypeSpec,
+        fields: Vec<FieldInit>,
     },
     /// `typ$name[parameters]`: names an operation of a type, such as `int$add`.
     TypeOperation {
