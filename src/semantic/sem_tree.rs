@@ -97,6 +97,9 @@ impl Fields {
         }
         let mut seen = HashSet::with_capacity(fields.len());
         for field in &fields {
+            if field.name.is_empty() {
+                return Err(SemanticError::InvalidState);
+            }
             if !seen.insert(field.name.as_str()) {
                 return Err(SemanticError::DuplicateField(field.name.clone()));
             }
@@ -645,6 +648,13 @@ mod tests {
     fn fields_enforce_non_empty_source_order_duplicates_and_canonical_order() {
         assert_eq!(size_of::<TypeSpec>(), 16);
         assert_eq!(Fields::new(vec![]), Err(SemanticError::InvalidState));
+        assert_eq!(
+            Fields::new(vec![Field {
+                name: String::new(),
+                typ: TypeSpec::Int,
+            }]),
+            Err(SemanticError::InvalidState)
+        );
         assert_eq!(
             Fields::new(vec![
                 Field {

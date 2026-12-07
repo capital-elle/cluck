@@ -607,6 +607,7 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         }
         Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
         Implementation::Inline(InlineOp::Char(char_op)) => apply_char(char_op, values),
+        Implementation::Inline(InlineOp::Component(_)) => Err(SemanticError::InvalidState),
         Implementation::Runtime(_) => apply_runtime(op, values),
     }
 }

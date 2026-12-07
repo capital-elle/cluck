@@ -1,0 +1,6 @@
+rec_point = record[x, y: int]
+struct_point = struct[x, y: int]
+
+start_up = proc(s: struct_point) returns (int)
+    return (rec_point$get_x(s))
+end start_up

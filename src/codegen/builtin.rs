@@ -64,6 +64,7 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Int(int_op)) => emit_int_op(int_op, args, context),
         Implementation::Inline(InlineOp::Real(real_op)) => emit_real_op(real_op, args, context),
         Implementation::Inline(InlineOp::Char(char_op)) => emit_char_op(char_op, args, context),
+        Implementation::Inline(InlineOp::Component(_)) => Err(CodeGenError::Unimplemented),
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
@@ -89,6 +90,7 @@ fn emit_runtime_call<'ctx>(
         .zip(args)
         .map(|((op_type, typ), &val)| match op_type {
             OpType::Elem => to_call_arg(encode_word(val, typ, context)?),
+            OpType::Component => Err(CodeGenError::Unimplemented),
             OpType::Null
             | OpType::Bool
             | OpType::Int
@@ -123,18 +125,21 @@ fn runtime_function<'ctx>(
         .args
         .iter()
         .zip(op.args())
-        .map(|(op_type, typ)| match op_type {
-            OpType::Elem => word_type.into(),
-            OpType::Null
-            | OpType::Bool
-            | OpType::Int
-            | OpType::Real
-            | OpType::Char
-            | OpType::String
-            | OpType::CharArray
-            | OpType::Owner => typ.to_basic_type(context),
+        .map(|(op_type, typ)| {
+            Ok(match op_type {
+                OpType::Elem => word_type.into(),
+                OpType::Component => return Err(CodeGenError::Unimplemented),
+                OpType::Null
+                | OpType::Bool
+                | OpType::Int
+                | OpType::Real
+                | OpType::Char
+                | OpType::String
+                | OpType::CharArray
+                | OpType::Owner => typ.to_basic_type(context),
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, CodeGenError>>()?;
     if runtime.elem_size {
         params.push(word_type.into());
     }
