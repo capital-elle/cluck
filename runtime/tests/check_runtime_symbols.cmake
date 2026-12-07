@@ -12,6 +12,7 @@ foreach(symbol
     CLU_RT_array_set_low CLU_RT_array_trim
     CLU_RT_int_parse CLU_RT_int_unparse
     CLU_RT_real_parse CLU_RT_real_unparse CLU_RT_real_exponent CLU_RT_real_mantissa
+    CLU_RT_record_constructor_new CLU_RT_struct_constructor_new
     CLU_RT_stream_primary_output CLU_RT_stream_puts CLU_RT_stream_putl
     CLU_RT_string_size CLU_RT_string_empty CLU_RT_string_fetch
     CLU_RT_string_indexc CLU_RT_string_indexs
