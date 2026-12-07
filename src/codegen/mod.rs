@@ -339,6 +339,13 @@ impl<'ctx> CodeGenContext<'ctx> {
             .find_map(|scope| scope.get(name).cloned())
     }
 
+    /// Return the semantic type of a symbol in scope.
+    pub(super) fn symbol_type(&self, name: &str) -> Result<sem_tree::TypeSpec, CodeGenError> {
+        self.lookup(name)
+            .map(|symbol| symbol.typ)
+            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
+    }
+
     /// Load the value of a symbol by name, using the symbol's type to determine the LLVM type.
     pub fn load_for_symbol(&self, name: &str) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
         let symbol = self

@@ -1,0 +1,128 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/field_reads.clu
+---
+src: |
+  point = record[y, x: int]
+  entry = struct[name: string, empty: null, score: real, count: int, grade: char, active: bool]
+
+  sum_point = proc(p: point) returns (int)
+      return (p.x + point$get_y(p))
+  end sum_point
+
+  read_entry = proc(e: entry) returns (bool, char, int, null, real, string)
+      return (e.active, e.grade, e.count, e.empty, e.score, e.name)
+  end read_entry
+
+  indexed_read = proc(ps: array[point]) returns (int)
+      return (ps[1].x)
+  end indexed_read
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_sum_point(ptr %out, ptr %p) {
+  entry:
+    %p1 = alloca ptr, align 8
+    store ptr %p, ptr %p1, align 8
+    %p2 = load ptr, ptr %p1, align 8
+    %x = load i64, ptr %p2, align 8
+    %p3 = load ptr, ptr %p1, align 8
+    %slot = getelementptr inbounds i64, ptr %p3, i64 1
+    %y = load i64, ptr %slot, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %x, i64 %y)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %entry
+    store i64 %add.result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_read_entry(ptr %out, ptr %e) {
+  entry:
+    %e1 = alloca ptr, align 8
+    store ptr %e, ptr %e1, align 8
+    %e2 = load ptr, ptr %e1, align 8
+    %byte = load i8, ptr %e2, align 1
+    %flag = icmp ne i8 %byte, 0
+    %e3 = load ptr, ptr %e1, align 8
+    %slot = getelementptr inbounds i64, ptr %e3, i64 3
+    %grade = load i8, ptr %slot, align 1
+    %e4 = load ptr, ptr %e1, align 8
+    %slot5 = getelementptr inbounds i64, ptr %e4, i64 1
+    %count = load i64, ptr %slot5, align 8
+    %e6 = load ptr, ptr %e1, align 8
+    %slot7 = getelementptr inbounds i64, ptr %e6, i64 2
+    %byte8 = load i8, ptr %slot7, align 1
+    %flag9 = icmp ne i8 %byte8, 0
+    %e10 = load ptr, ptr %e1, align 8
+    %slot11 = getelementptr inbounds i64, ptr %e10, i64 5
+    %score = load double, ptr %slot11, align 8
+    %e12 = load ptr, ptr %e1, align 8
+    %slot13 = getelementptr inbounds i64, ptr %e12, i64 4
+    %name = load ptr, ptr %slot13, align 8
+    %byte14 = zext i1 %flag to i8
+    store i8 %byte14, ptr %out, align 1
+    %slot15 = getelementptr inbounds i64, ptr %out, i64 1
+    store i8 %grade, ptr %slot15, align 1
+    %slot16 = getelementptr inbounds i64, ptr %out, i64 2
+    store i64 %count, ptr %slot16, align 8
+    %slot17 = getelementptr inbounds i64, ptr %out, i64 3
+    %byte18 = zext i1 %flag9 to i8
+    store i8 %byte18, ptr %slot17, align 1
+    %slot19 = getelementptr inbounds i64, ptr %out, i64 4
+    store double %score, ptr %slot19, align 8
+    %slot20 = getelementptr inbounds i64, ptr %out, i64 5
+    store ptr %name, ptr %slot20, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_indexed_read(ptr %out, ptr %ps) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %ps1 = alloca ptr, align 8
+    store ptr %ps, ptr %ps1, align 8
+    %ps2 = load ptr, ptr %ps1, align 8
+    %status = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %ps2, i64 1)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %x = load i64, ptr %result, align 8
+    store i64 %x, ptr %out, align 8
+    ret i32 0
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  declare i32 @CLU_RT_array_fetch(ptr, ptr, i64)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

@@ -7,26 +7,145 @@ use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 use super::bool_ops::emit_bool_op;
 use super::char_ops::emit_char_op;
 use super::error::CodeGenError;
+use super::expression::UNDESUGARED_OPERATOR_ERROR;
 use super::int_ops::emit_int_op;
 use super::null_ops::emit_null_op;
 use super::outcome::{call_routine, load_slot, routine_type};
 use super::real_ops::emit_real_op;
+use super::record::emit_component_op;
 use super::typespec::LLVMTypes;
 use super::{to_call_arg, CodeGen, CodeGenContext};
+use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn};
-use crate::semantic::sem_tree::{TypeSpec, TypedExpression};
+use crate::semantic::sem_tree::{Expression, Primary, TypeSpec, TypedExpression};
 
 /// Generate a call to a built-in operation, evaluating the arguments in order.
+///
+/// Peels receiver-first chains of built-in calls (such as deep `r.a.b...` or `.a[1]` chains)
+/// iteratively so long chains cannot overflow the stack while preserving left-to-right evaluation.
 pub fn codegen_builtin_call<'ctx>(
     op: &ResolvedOp,
     args: &[TypedExpression],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let vals = args
+    let mut chain = Vec::new();
+    let mut cur_op = op;
+    let mut cur_args = args;
+    while let [first, rest @ ..] = cur_args {
+        if let Expression::Primary(Primary::BuiltinCall {
+            op: inner_op,
+            args: inner_args,
+        }) = &first.exp
+        {
+            chain.push((cur_op, first, rest));
+            cur_op = inner_op;
+            cur_args = inner_args;
+        } else {
+            break;
+        }
+    }
+    if let Some(first) = cur_args.first() {
+        check_component_receiver(cur_op, first, context)?;
+    }
+    let vals = cur_args
         .iter()
         .map(|arg| arg.codegen(context))
         .collect::<Result<Vec<_>, _>>()?;
-    emit_builtin(op, &vals, context)
+    let mut result = emit_builtin(cur_op, &vals, context)?;
+    while let Some((outer_op, first, rest)) = chain.pop() {
+        check_component_receiver(outer_op, first, context)?;
+        let mut outer_vals = Vec::with_capacity(1 + rest.len());
+        outer_vals.push(result);
+        for arg in rest {
+            outer_vals.push(arg.codegen(context)?);
+        }
+        result = emit_builtin(outer_op, &outer_vals, context)?;
+    }
+    Ok(result)
+}
+
+/// Ensure a component operation's receiver matches `op.owner()` in both its `TypedExpression`
+/// annotation and the actual semantic type produced by its expression, since distinct record and
+/// struct layouts all lower to opaque LLVM pointers.
+fn check_component_receiver(
+    op: &ResolvedOp,
+    receiver: &TypedExpression,
+    context: &CodeGenContext<'_>,
+) -> Result<(), CodeGenError> {
+    if !matches!(
+        op.op().implementation,
+        Implementation::Inline(InlineOp::Component(_))
+    ) {
+        return Ok(());
+    }
+    if &receiver.typ != op.owner() {
+        return Err(CodeGenError::BuildFailed(format!(
+            "{op} receiver has type {}, expected {}",
+            receiver.typ,
+            op.owner()
+        )));
+    }
+    let actual = actual_expression_type(&receiver.exp, context)?;
+    if &actual != op.owner() {
+        return Err(CodeGenError::BuildFailed(format!(
+            "{op} receiver expression produces {actual}, expected {}",
+            op.owner()
+        )));
+    }
+    Ok(())
+}
+
+fn actual_expression_type(
+    mut exp: &Expression,
+    context: &CodeGenContext<'_>,
+) -> Result<TypeSpec, CodeGenError> {
+    loop {
+        match exp {
+            Expression::Primary(primary) => match primary {
+                Primary::Nil => return Ok(TypeSpec::Null),
+                Primary::BoolLiteral(_) => return Ok(TypeSpec::Bool),
+                Primary::IntLiteral(_) => return Ok(TypeSpec::Int),
+                Primary::RealLiteral(_) => return Ok(TypeSpec::Real),
+                Primary::CharLiteral(_) => return Ok(TypeSpec::Char),
+                Primary::StringLiteral(_) => return Ok(TypeSpec::String),
+                Primary::Identifier(name) => return context.symbol_type(name),
+                Primary::Invocation { target, .. } => {
+                    return match context.proc_results(target)?.as_slice() {
+                        [result] => Ok(result.clone()),
+                        _ => Err(CodeGenError::BuildFailed(
+                            "call used as component receiver does not return a single value"
+                                .to_owned(),
+                        )),
+                    };
+                }
+                Primary::ChainedCall { first, rest, .. } if rest.is_empty() => {
+                    // `codegen_builtin_chain` returns `first` unchanged when `rest` is empty.
+                    exp = &first.exp;
+                }
+                Primary::BuiltinCall { op, .. } | Primary::ChainedCall { op, .. } => {
+                    return match op.returns() {
+                        [result] => Ok(result.clone()),
+                        _ => Err(CodeGenError::BuildFailed(format!(
+                            "{op} does not return a single value"
+                        ))),
+                    };
+                }
+                Primary::FieldConstructor { typ, .. } => return Ok(typ.clone()),
+                Primary::ArrayConstructor { elem_type, .. } => {
+                    return Ok(TypeSpec::Array(std::sync::Arc::new(elem_type.clone())));
+                }
+            },
+            Expression::BinaryExp {
+                op: ast::BinaryOp::Cand | ast::BinaryOp::Cor,
+                ..
+            } => return Ok(TypeSpec::Bool),
+            Expression::UnaryExp { .. } | Expression::BinaryExp { .. } => {
+                return Err(CodeGenError::BuildFailed(
+                    UNDESUGARED_OPERATOR_ERROR.to_owned(),
+                ));
+            }
+        }
+    }
 }
 
 /// Generate a chain of calls to a two-argument built-in operation. This loops rather than
@@ -64,7 +183,9 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Int(int_op)) => emit_int_op(int_op, args, context),
         Implementation::Inline(InlineOp::Real(real_op)) => emit_real_op(real_op, args, context),
         Implementation::Inline(InlineOp::Char(char_op)) => emit_char_op(char_op, args, context),
-        Implementation::Inline(InlineOp::Component(_)) => Err(CodeGenError::Unimplemented),
+        Implementation::Inline(InlineOp::Component(component_op)) => {
+            emit_component_op(op, component_op, args, context)
+        }
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
