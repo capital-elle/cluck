@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_get_record_vs_struct.clu
+---
+src: |
+  rec_point = record[x, y: int]
+  struct_point = struct[x, y: int]
+
+  start_up = proc(s: struct_point) returns (int)
+      return (rec_point$get_x(s))
+  end start_up
+err: |-
+  TypeMismatch(
+      "Struct({x: Int, y: Int})",
+      "Record({x: Int, y: Int})",
+  )

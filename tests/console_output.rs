@@ -1140,3 +1140,136 @@ fn record_constructor_propagates_failure_before_later_fields() {
     );
     assert_eq!(output.status.code(), Some(1));
 }
+
+#[test]
+fn field_reads_load_every_component_type_regardless_of_field_order() {
+    let (stdout, code) = build_and_run(
+        "bag = record[z: string, y: real, out: stream, ch: char, empty: null, flag: bool, x: int]
+         meta = struct[label: string, get_x: int, ok: bool, n: int]
+         pair_yx = record[y, x: int]
+
+         sum_pair_xy = proc (p: record[x, y: int]) returns (int)
+             return (p.x * 10 + record[y, x: int]$get_y(p))
+         end sum_pair_xy
+
+         bool_text = proc (b: bool) returns (string)
+             if b then
+                 return (\"true\")
+             end
+             return (\"false\")
+         end bool_text
+
+         start_up = proc () returns (int)
+             b: bag := bag${
+                 x: -42,
+                 flag: true,
+                 empty: nil,
+                 ch: 'Q',
+                 out: stream$primary_output(),
+                 y: 2.5,
+                 z: \"hello\"
+             }
+             m: meta := meta${n: 9, ok: false, get_x: 77, label: \"struct\"}
+             p: pair_yx := pair_yx${y: 4, x: 3}
+
+             stream$putl(b.out, int$unparse(b.X))
+             stream$putl(b.out, real$unparse(bag$get_y(b)))
+             stream$putl(b.out, b.z)
+             stream$putl(b.out, bool_text(b.flag))
+             stream$putl(b.out, string$c2s(b.ch))
+             stream$putl(b.out, bool_text(b.empty = nil))
+             stream$putl(b.out, m.label || \":\" || int$unparse(m.get_x) || \":\" || bool_text(m.ok) || \":\" || int$unparse(meta$get_n(m)))
+             stream$putl(b.out, int$unparse(sum_pair_xy(p)))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "-42\n2.5\nhello\ntrue\nQ\ntrue\nstruct:77:false:9\n34\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn field_reads_chain_with_indexing_calls_constructors_and_short_circuit() {
+    let (stdout, code) = build_and_run(
+        "point = record[y, x: int]
+         holder = struct[xs: array[int], pt: point, ok: bool]
+         outer = record[inner: holder]
+
+         make_holder = proc (tag: string, ok: bool) returns (holder)
+             stream$putl(stream$primary_output(), \"make:\" || tag)
+             return (holder${ok: ok, pt: point${x: 11, y: 22}, xs: array[int]$[10, 20]})
+         end make_holder
+
+         log_int = proc (tag: string, n: int) returns (int)
+             stream$putl(stream$primary_output(), tag)
+             return (n)
+         end log_int
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+
+             % Receiver evaluated once; skipped short-circuit branches never run.
+             v: int := make_holder(\"once\", true).pt.x
+             stream$putl(out, \"v=\" || int$unparse(v))
+             if false cand make_holder(\"skip_cand\", true).ok then
+                 stream$putl(out, \"bad1\")
+             end
+             if true cor make_holder(\"skip_cor\", false).ok then
+                 stream$putl(out, \"short_ok\")
+             end
+
+             % Mutating an array stored inside an immutable struct through a field read.
+             h: holder := holder${xs: array[int]$[1, 2, 3], pt: point${y: 8, x: 5}, ok: true}
+             h.xs[2] := 99
+             o: outer := outer${inner: h}
+             stream$putl(out, \"arr=\" || int$unparse(o.inner.xs[2]))
+             stream$putl(out, \"nested=\" || int$unparse(o.inner.pt.y))
+
+             % Left-to-right order through peeled receiver, index, and operator RHS.
+             ordered: int := make_holder(\"lhs\", true).xs[log_int(\"idx\", 2)] + log_int(\"rhs\", 5)
+             stream$putl(out, \"ordered=\" || int$unparse(ordered))
+
+             % Inline constructor field read and loop over indexed record fields.
+             stream$putl(out, \"ctor=\" || int$unparse(point${y: 7, x: 3}.x))
+             ps: array[point] := array[point]$[point${x: 1, y: 10}, point${x: 2, y: 20}, point${x: 3, y: 30}]
+             i: int := 1
+             total: int := 0
+             while i <= 3 do
+                 total := total + ps[i].x + ps[i].y
+                 i := i + 1
+             end
+             stream$putl(out, \"total=\" || int$unparse(total))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "make:once\nv=11\nshort_ok\narr=99\nnested=8\nmake:lhs\nidx\nrhs\nordered=25\nctor=3\ntotal=66\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn field_read_propagates_failure_from_receiver() {
+    let output = common::build_and_run(
+        "point = record[x, y: int]
+
+         fail_point = proc () returns (point)
+             stream$putl(stream$primary_output(), \"before_fail\")
+         end fail_point
+
+         start_up = proc () returns (int)
+             v: int := fail_point().x
+             stream$putl(stream$primary_output(), int$unparse(v))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "before_fail\n");
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        "failure: no return values\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}

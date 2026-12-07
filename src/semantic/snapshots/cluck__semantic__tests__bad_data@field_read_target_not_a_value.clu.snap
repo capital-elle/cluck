@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_read_target_not_a_value.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc() returns (int)
+      return (point.x)
+  end start_up
+err: |-
+  NotAValue(
+      "point",
+  )

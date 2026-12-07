@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_read_type_mismatch.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc(p: point) returns (bool)
+      return (p.x)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "Bool",
+  )

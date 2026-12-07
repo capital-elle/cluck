@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_get_unknown_operation.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc(p: point) returns (int)
+      return (point$get_z(p))
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Record({x: Int, y: Int})",
+      name: "get_z",
+  }

@@ -278,6 +278,8 @@ pub enum OpType {
     Owner,
     /// The element type `t` of an `array[t]` operation.
     Elem,
+    /// The selected component's type of a `record[...]` or `struct[...]` selector operation.
+    Component,
 }
 
 /// One built-in operation, as the reference manual's Appendix II defines it.
@@ -320,6 +322,13 @@ pub enum InlineOp {
     Int(IntOp),
     Real(RealOp),
     Char(CharOp),
+    Component(ComponentOp),
+}
+
+/// Operations on a single selected component of a `record` or `struct`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComponentOp {
+    Get,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -556,6 +565,37 @@ pub static STRUCT_CONSTRUCTOR_NEW: Operation = Operation {
         elem_size: false,
     }),
 };
+
+const COMPONENT: &[OpType] = &[OpType::Component];
+
+/// Reads a single named component of a `record` (`record$get_<name>`, Appendix II.9).
+pub static RECORD_GET: Operation = Operation {
+    owner: BuiltinType::Record,
+    name: "get_",
+    args: &[OpType::Owner],
+    returns: COMPONENT,
+    signals: &[],
+    implementation: Implementation::Inline(InlineOp::Component(ComponentOp::Get)),
+};
+
+/// Reads a single named component of a `struct` (`struct$get_<name>`, Appendix II.10).
+pub static STRUCT_GET: Operation = Operation {
+    owner: BuiltinType::Struct,
+    name: "get_",
+    args: &[OpType::Owner],
+    returns: COMPONENT,
+    signals: &[],
+    implementation: Implementation::Inline(InlineOp::Component(ComponentOp::Get)),
+};
+
+/// Operations whose CLU name is a fixed prefix followed by a field selector, such as `get_x`.
+static SELECTOR_OPS: &[&Operation] = &[&RECORD_GET, &STRUCT_GET];
+
+fn is_selector_op(op: &'static Operation) -> bool {
+    SELECTOR_OPS
+        .iter()
+        .any(|&selector| std::ptr::eq(selector, op))
+}
 
 const fn int_op(
     name: &'static str,
@@ -940,24 +980,67 @@ fn table() -> impl Iterator<Item = &'static Operation> {
 pub struct ResolvedOp {
     op: &'static Operation,
     owner: TypeSpec,
+    /// Canonical field index in `owner`'s `Fields` for selector-parameterized operations such as
+    /// `record$get_<name>` and `struct$get_<name>`.
+    selector: Option<usize>,
     args: Vec<TypeSpec>,
     returns: Vec<TypeSpec>,
 }
 
 impl ResolvedOp {
-    /// Apply `op` to `owner`, or return `None` if `op` doesn't belong to that type.
+    /// Apply `op` to `owner`, or return `None` if `op` doesn't belong to that type or requires a
+    /// field selector.
     pub fn new(op: &'static Operation, owner: TypeSpec) -> Option<ResolvedOp> {
-        if BuiltinType::of(&owner) != op.owner {
+        if is_selector_op(op)
+            || matches!(
+                op.implementation,
+                Implementation::Inline(InlineOp::Component(_))
+            )
+            || BuiltinType::of(&owner) != op.owner
+        {
             return None;
         }
         let substitute = |types: &[OpType]| -> Option<Vec<TypeSpec>> {
-            types.iter().map(|typ| substitute(*typ, &owner)).collect()
+            types
+                .iter()
+                .map(|typ| substitute(*typ, &owner, None))
+                .collect()
         };
         Some(ResolvedOp {
             op,
             args: substitute(op.args)?,
             returns: substitute(op.returns)?,
             owner,
+            selector: None,
+        })
+    }
+
+    /// Apply a selector-parameterized `op` (such as `RECORD_GET` or `STRUCT_GET`) to canonical
+    /// field `selector` of `owner`.
+    pub fn selecting(
+        op: &'static Operation,
+        owner: TypeSpec,
+        selector: usize,
+    ) -> Option<ResolvedOp> {
+        if !is_selector_op(op) || BuiltinType::of(&owner) != op.owner {
+            return None;
+        }
+        let (TypeSpec::Record(fields) | TypeSpec::Struct(fields)) = &owner else {
+            return None;
+        };
+        let component = &fields.as_slice().get(selector)?.typ;
+        let substitute = |types: &[OpType]| -> Option<Vec<TypeSpec>> {
+            types
+                .iter()
+                .map(|typ| substitute(*typ, &owner, Some(component)))
+                .collect()
+        };
+        Some(ResolvedOp {
+            op,
+            args: substitute(op.args)?,
+            returns: substitute(op.returns)?,
+            owner,
+            selector: Some(selector),
         })
     }
 
@@ -969,6 +1052,11 @@ impl ResolvedOp {
         &self.owner
     }
 
+    /// Canonical field index for selector-parameterized operations, or `None` for fixed ops.
+    pub fn selector(&self) -> Option<usize> {
+        self.selector
+    }
+
     pub fn args(&self) -> &[TypeSpec] {
         &self.args
     }
@@ -978,17 +1066,37 @@ impl ResolvedOp {
     }
 }
 
+impl fmt::Display for ResolvedOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.op)?;
+        if let Some(index) = self.selector {
+            if let TypeSpec::Record(fields) | TypeSpec::Struct(fields) = &self.owner {
+                if let Some(field) = fields.as_slice().get(index) {
+                    f.write_str(&field.name)?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 // The signature follows from the operation and the owner, so it's left out.
 impl fmt::Debug for ResolvedOp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        struct OpName<'a>(&'a ResolvedOp);
+        impl fmt::Debug for OpName<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                fmt::Display::fmt(self.0, f)
+            }
+        }
         f.debug_tuple("ResolvedOp")
-            .field(&self.op)
+            .field(&OpName(self))
             .field(&self.owner)
             .finish()
     }
 }
 
-fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
+fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Option<TypeSpec> {
     match (typ, owner) {
         (OpType::Null, _) => Some(TypeSpec::Null),
         (OpType::Bool, _) => Some(TypeSpec::Bool),
@@ -1000,14 +1108,32 @@ fn substitute(typ: OpType, owner: &TypeSpec) -> Option<TypeSpec> {
         (OpType::Owner, _) => Some(owner.clone()),
         (OpType::Elem, TypeSpec::Array(elem)) => Some(elem.as_ref().clone()),
         (OpType::Elem, _) => None,
+        (OpType::Component, _) => component.cloned(),
     }
 }
 
 /// Find the operation `owner$name`.
 pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
     let owner_type = BuiltinType::of(owner);
-    let op = table().find(|op| op.owner == owner_type && op.name == name)?;
-    ResolvedOp::new(op, owner.clone())
+    if let Some(op) = table().find(|op| op.owner == owner_type && op.name == name) {
+        return ResolvedOp::new(op, owner.clone());
+    }
+    let (TypeSpec::Record(fields) | TypeSpec::Struct(fields)) = owner else {
+        return None;
+    };
+    for &op in SELECTOR_OPS {
+        if op.owner != owner_type {
+            continue;
+        }
+        if let Some(field_name) = name.strip_prefix(op.name) {
+            if !field_name.is_empty() {
+                if let Some(index) = fields.position(field_name) {
+                    return ResolvedOp::selecting(op, owner.clone(), index);
+                }
+            }
+        }
+    }
+    None
 }
 
 /// The type operation an infix operator expands to (CLU §10.7).
@@ -1160,5 +1286,92 @@ mod tests {
     #[test]
     fn operations_print_as_clu_names() {
         assert_eq!(format!("{ARRAY_CREATE:?}"), "array$create");
+    }
+
+    #[test]
+    fn lookup_resolves_record_and_struct_get_selectors() {
+        use crate::semantic::sem_tree::{Field, Fields};
+
+        let fields = Arc::new(
+            Fields::new(vec![
+                Field {
+                    name: "y".to_owned(),
+                    typ: TypeSpec::Bool,
+                },
+                Field {
+                    name: "get_x".to_owned(),
+                    typ: TypeSpec::String,
+                },
+                Field {
+                    name: "x".to_owned(),
+                    typ: TypeSpec::Int,
+                },
+            ])
+            .unwrap(),
+        );
+        // Canonical order: 0 = get_x (String), 1 = x (Int), 2 = y (Bool).
+        let record = TypeSpec::Record(Arc::clone(&fields));
+        let structure = TypeSpec::Struct(fields);
+
+        let rec_get_x = lookup(&record, "get_x").expect("record$get_x should resolve");
+        assert_eq!(rec_get_x.op(), &RECORD_GET);
+        assert_eq!(rec_get_x.owner(), &record);
+        assert_eq!(rec_get_x.selector(), Some(1));
+        assert_eq!(rec_get_x.args(), std::slice::from_ref(&record));
+        assert_eq!(rec_get_x.returns(), [TypeSpec::Int]);
+        assert_eq!(format!("{rec_get_x}"), "record$get_x");
+
+        let rec_get_get_x = lookup(&record, "get_get_x").expect("record$get_get_x should resolve");
+        assert_eq!(rec_get_get_x.selector(), Some(0));
+        assert_eq!(rec_get_get_x.returns(), [TypeSpec::String]);
+        assert_eq!(format!("{rec_get_get_x}"), "record$get_get_x");
+
+        let struct_get_y = lookup(&structure, "get_y").expect("struct$get_y should resolve");
+        assert_eq!(struct_get_y.op(), &STRUCT_GET);
+        assert_eq!(struct_get_y.owner(), &structure);
+        assert_eq!(struct_get_y.selector(), Some(2));
+        assert_eq!(struct_get_y.args(), std::slice::from_ref(&structure));
+        assert_eq!(struct_get_y.returns(), [TypeSpec::Bool]);
+        assert_eq!(format!("{struct_get_y}"), "struct$get_y");
+
+        assert_ne!(rec_get_x, rec_get_get_x);
+        assert_eq!(lookup(&record, "get_"), None);
+        assert_eq!(lookup(&record, "get_z"), None);
+        assert_eq!(lookup(&record, "get_X"), None);
+        assert_eq!(lookup(&TypeSpec::Int, "get_x"), None);
+
+        // Selector ops cannot be constructed via `new` or with mismatched owners/indices.
+        assert_eq!(ResolvedOp::new(&RECORD_GET, record.clone()), None);
+        assert_eq!(ResolvedOp::new(&STRUCT_GET, structure.clone()), None);
+        assert_eq!(
+            ResolvedOp::selecting(&RECORD_GET, structure.clone(), 0),
+            None
+        );
+        assert_eq!(ResolvedOp::selecting(&STRUCT_GET, record.clone(), 0), None);
+        assert_eq!(ResolvedOp::selecting(&RECORD_GET, record.clone(), 3), None);
+        assert_eq!(
+            ResolvedOp::selecting(&ARRAY_CREATE, array(TypeSpec::Int), 0),
+            None
+        );
+
+        // Even a custom Operation descriptor carrying ComponentOp::Get cannot bypass `selecting`.
+        static CUSTOM_COMPONENT_OP: Operation = Operation {
+            returns: INT,
+            ..RECORD_GET
+        };
+        assert_eq!(ResolvedOp::new(&CUSTOM_COMPONENT_OP, record.clone()), None);
+        assert_eq!(ResolvedOp::selecting(&CUSTOM_COMPONENT_OP, record, 0), None);
+    }
+
+    #[test]
+    fn selector_prefixes_are_unique_per_type() {
+        for (i, &op) in SELECTOR_OPS.iter().enumerate() {
+            for &other in &SELECTOR_OPS[i + 1..] {
+                assert!(
+                    op.owner != other.owner || op.name != other.name,
+                    "{op:?} is in SELECTOR_OPS twice"
+                );
+            }
+        }
     }
 }

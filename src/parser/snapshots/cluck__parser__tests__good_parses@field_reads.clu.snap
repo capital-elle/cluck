@@ -1,0 +1,354 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/field_reads.clu
+---
+src: |
+  start_up = proc()
+    sum: int := p.x + p.Y
+    neg: int := -p.x
+    inv: bool := ~p.flag
+    deep: int := a.b.c
+    idx_then_field: int := ps[1].x
+    field_then_idx: int := p.xs[1]
+    p.xs[1] := 5
+    call_then_field: int := make_point().x
+    ctor_then_field: int := point${x: 1, y: 2}.x
+    inline_ctor: int := record[x: int]${x: 1}.x
+    spaced: int := p . x
+    r.f(1)
+    x, y := r.f(1)
+    a, b: int := r.f(1)
+    c: int := int$op[p.x](y).z
+  end start_up
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "sum",
+                              typ: Int,
+                              exp: BinaryExp {
+                                  op: Add,
+                                  left: Primary(
+                                      FieldSelection {
+                                          target: Identifier(
+                                              "p",
+                                          ),
+                                          name: "x",
+                                      },
+                                  ),
+                                  right: Primary(
+                                      FieldSelection {
+                                          target: Identifier(
+                                              "p",
+                                          ),
+                                          name: "y",
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "neg",
+                              typ: Int,
+                              exp: UnaryExp {
+                                  op: Negate,
+                                  exp: Primary(
+                                      FieldSelection {
+                                          target: Identifier(
+                                              "p",
+                                          ),
+                                          name: "x",
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "inv",
+                              typ: Bool,
+                              exp: UnaryExp {
+                                  op: Not,
+                                  exp: Primary(
+                                      FieldSelection {
+                                          target: Identifier(
+                                              "p",
+                                          ),
+                                          name: "flag",
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "deep",
+                              typ: Int,
+                              exp: Primary(
+                                  FieldSelection {
+                                      target: FieldSelection {
+                                          target: Identifier(
+                                              "a",
+                                          ),
+                                          name: "b",
+                                      },
+                                      name: "c",
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "idx_then_field",
+                              typ: Int,
+                              exp: Primary(
+                                  FieldSelection {
+                                      target: Index {
+                                          target: Identifier(
+                                              "ps",
+                                          ),
+                                          index: Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                      },
+                                      name: "x",
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "field_then_idx",
+                              typ: Int,
+                              exp: Primary(
+                                  Index {
+                                      target: FieldSelection {
+                                          target: Identifier(
+                                              "p",
+                                          ),
+                                          name: "xs",
+                                      },
+                                      index: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ),
+                          },
+                          ElementUpdate {
+                              target: FieldSelection {
+                                  target: Identifier(
+                                      "p",
+                                  ),
+                                  name: "xs",
+                              },
+                              index: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                              value: Primary(
+                                  IntLiteral(
+                                      5,
+                                  ),
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "call_then_field",
+                              typ: Int,
+                              exp: Primary(
+                                  FieldSelection {
+                                      target: Invocation {
+                                          target: Identifier(
+                                              "make_point",
+                                          ),
+                                          args: [],
+                                      },
+                                      name: "x",
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "ctor_then_field",
+                              typ: Int,
+                              exp: Primary(
+                                  FieldSelection {
+                                      target: FieldConstructor {
+                                          typ: Named(
+                                              "point",
+                                          ),
+                                          fields: [
+                                              FieldInit {
+                                                  names: [
+                                                      "x",
+                                                  ],
+                                                  value: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                              FieldInit {
+                                                  names: [
+                                                      "y",
+                                                  ],
+                                                  value: Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                      name: "x",
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "inline_ctor",
+                              typ: Int,
+                              exp: Primary(
+                                  FieldSelection {
+                                      target: FieldConstructor {
+                                          typ: Record(
+                                              [
+                                                  FieldSpec {
+                                                      names: [
+                                                          "x",
+                                                      ],
+                                                      typ: Int,
+                                                  },
+                                              ],
+                                          ),
+                                          fields: [
+                                              FieldInit {
+                                                  names: [
+                                                      "x",
+                                                  ],
+                                                  value: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                      name: "x",
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "spaced",
+                              typ: Int,
+                              exp: Primary(
+                                  FieldSelection {
+                                      target: Identifier(
+                                          "p",
+                                      ),
+                                      name: "x",
+                                  },
+                              ),
+                          },
+                          Invocation {
+                              target: FieldSelection {
+                                  target: Identifier(
+                                      "r",
+                                  ),
+                                  name: "f",
+                              },
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              ],
+                          },
+                          MultiAssignInvocation {
+                              names: [
+                                  "x",
+                                  "y",
+                              ],
+                              target: FieldSelection {
+                                  target: Identifier(
+                                      "r",
+                                  ),
+                                  name: "f",
+                              },
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              ],
+                          },
+                          DeclInitInvocation {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Int,
+                                  },
+                              ],
+                              target: FieldSelection {
+                                  target: Identifier(
+                                      "r",
+                                  ),
+                                  name: "f",
+                              },
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              ],
+                          },
+                          InitializeVariable {
+                              name: "c",
+                              typ: Int,
+                              exp: Primary(
+                                  FieldSelection {
+                                      target: Invocation {
+                                          target: TypeOperation {
+                                              typ: Int,
+                                              name: "op",
+                                              parameters: [
+                                                  Expression(
+                                                      Primary(
+                                                          FieldSelection {
+                                                              target: Identifier(
+                                                                  "p",
+                                                              ),
+                                                              name: "x",
+                                                          },
+                                                      ),
+                                                  ),
+                                              ],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "y",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                      name: "z",
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

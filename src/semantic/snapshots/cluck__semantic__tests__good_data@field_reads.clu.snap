@@ -1,0 +1,1115 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/field_reads.clu
+---
+src: |
+  point = record[y, x: int]
+  entry = struct[name: string, active: bool, xs: array[int]]
+  holder = record[xs: array[int], get_x: int]
+  outer = record[inner: entry, pt: point]
+
+  make_point = proc() returns (point)
+      return (point${x: 1, y: 2})
+  end make_point
+
+  start_up = proc(p: point, ps: array[point], o: outer, h: holder, e: entry) returns (int)
+      sum: int := p.x + p.Y
+      neg: int := -ps[1].x
+      from_call: int := make_point().x
+      from_ctor: int := point${x: 3, y: 4}.y
+      deep: int := o.inner.xs[1]
+      prefixed: int := h.get_x
+      h.xs[1] := 5
+      e.xs[1] := 6
+      if e.active cand (o.pt.x > 0) then
+          return (sum + neg + from_call + from_ctor + deep + prefixed)
+      end
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "make_point",
+                  arg_list: [],
+                  returns: [
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          FieldConstructor {
+                                              typ: Record(
+                                                  {
+                                                      x: Int,
+                                                      y: Int,
+                                                  },
+                                              ),
+                                              fields: [
+                                                  FieldInit {
+                                                      indices: [
+                                                          0,
+                                                      ],
+                                                      value: TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  1,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  },
+                                                  FieldInit {
+                                                      indices: [
+                                                          1,
+                                                      ],
+                                                      value: TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  2,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "p",
+                          ],
+                          typ: Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "ps",
+                          ],
+                          typ: Array(
+                              Record(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "o",
+                          ],
+                          typ: Record(
+                              {
+                                  inner: Struct(
+                                      {
+                                          active: Bool,
+                                          name: String,
+                                          xs: Array(
+                                              Int,
+                                          ),
+                                      },
+                                  ),
+                                  pt: Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                              },
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "h",
+                          ],
+                          typ: Record(
+                              {
+                                  get_x: Int,
+                                  xs: Array(
+                                      Int,
+                                  ),
+                              },
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "e",
+                          ],
+                          typ: Struct(
+                              {
+                                  active: Bool,
+                                  name: String,
+                                  xs: Array(
+                                      Int,
+                                  ),
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "sum",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$add,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$get_x,
+                                                              Record(
+                                                                  {
+                                                                      x: Int,
+                                                                      y: Int,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          x: Int,
+                                                                          y: Int,
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "p",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$get_y,
+                                                              Record(
+                                                                  {
+                                                                      x: Int,
+                                                                      y: Int,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          x: Int,
+                                                                          y: Int,
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "p",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "neg",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$minus,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$get_x,
+                                                              Record(
+                                                                  {
+                                                                      x: Int,
+                                                                      y: Int,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          x: Int,
+                                                                          y: Int,
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              array$fetch,
+                                                                              Array(
+                                                                                  Record(
+                                                                                      {
+                                                                                          x: Int,
+                                                                                          y: Int,
+                                                                                      },
+                                                                                  ),
+                                                                              ),
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Array(
+                                                                                      Record(
+                                                                                          {
+                                                                                              x: Int,
+                                                                                              y: Int,
+                                                                                          },
+                                                                                      ),
+                                                                                  ),
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "ps",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      IntLiteral(
+                                                                                          1,
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "from_call",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              record$get_x,
+                                              Record(
+                                                  {
+                                                      x: Int,
+                                                      y: Int,
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Identifier(
+                                                              "make_point",
+                                                          ),
+                                                          args: [],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "from_ctor",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              record$get_y,
+                                              Record(
+                                                  {
+                                                      x: Int,
+                                                      y: Int,
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      FieldConstructor {
+                                                          typ: Record(
+                                                              {
+                                                                  x: Int,
+                                                                  y: Int,
+                                                              },
+                                                          ),
+                                                          fields: [
+                                                              FieldInit {
+                                                                  indices: [
+                                                                      0,
+                                                                  ],
+                                                                  value: TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              3,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              },
+                                                              FieldInit {
+                                                                  indices: [
+                                                                      1,
+                                                                  ],
+                                                                  value: TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              4,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "deep",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$fetch,
+                                              Array(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              struct$get_xs,
+                                                              Struct(
+                                                                  {
+                                                                      active: Bool,
+                                                                      name: String,
+                                                                      xs: Array(
+                                                                          Int,
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Struct(
+                                                                      {
+                                                                          active: Bool,
+                                                                          name: String,
+                                                                          xs: Array(
+                                                                              Int,
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              record$get_inner,
+                                                                              Record(
+                                                                                  {
+                                                                                      inner: Struct(
+                                                                                          {
+                                                                                              active: Bool,
+                                                                                              name: String,
+                                                                                              xs: Array(
+                                                                                                  Int,
+                                                                                              ),
+                                                                                          },
+                                                                                      ),
+                                                                                      pt: Record(
+                                                                                          {
+                                                                                              x: Int,
+                                                                                              y: Int,
+                                                                                          },
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Record(
+                                                                                      {
+                                                                                          inner: Struct(
+                                                                                              {
+                                                                                                  active: Bool,
+                                                                                                  name: String,
+                                                                                                  xs: Array(
+                                                                                                      Int,
+                                                                                                  ),
+                                                                                              },
+                                                                                          ),
+                                                                                          pt: Record(
+                                                                                              {
+                                                                                                  x: Int,
+                                                                                                  y: Int,
+                                                                                              },
+                                                                                          ),
+                                                                                      },
+                                                                                  ),
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "o",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "prefixed",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              record$get_get_x,
+                                              Record(
+                                                  {
+                                                      get_x: Int,
+                                                      xs: Array(
+                                                          Int,
+                                                      ),
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          get_x: Int,
+                                                          xs: Array(
+                                                              Int,
+                                                          ),
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "h",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  array$store,
+                                  Array(
+                                      Int,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  record$get_xs,
+                                                  Record(
+                                                      {
+                                                          get_x: Int,
+                                                          xs: Array(
+                                                              Int,
+                                                          ),
+                                                      },
+                                                  ),
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Record(
+                                                          {
+                                                              get_x: Int,
+                                                              xs: Array(
+                                                                  Int,
+                                                              ),
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "h",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              5,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  array$store,
+                                  Array(
+                                      Int,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  struct$get_xs,
+                                                  Struct(
+                                                      {
+                                                          active: Bool,
+                                                          name: String,
+                                                          xs: Array(
+                                                              Int,
+                                                          ),
+                                                      },
+                                                  ),
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Struct(
+                                                          {
+                                                              active: Bool,
+                                                              name: String,
+                                                              xs: Array(
+                                                                  Int,
+                                                              ),
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "e",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              6,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: Cand,
+                                      left: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BuiltinCall {
+                                                  op: ResolvedOp(
+                                                      struct$get_active,
+                                                      Struct(
+                                                          {
+                                                              active: Bool,
+                                                              name: String,
+                                                              xs: Array(
+                                                                  Int,
+                                                              ),
+                                                          },
+                                                      ),
+                                                  ),
+                                                  args: [
+                                                      TypedExpression {
+                                                          typ: Struct(
+                                                              {
+                                                                  active: Bool,
+                                                                  name: String,
+                                                                  xs: Array(
+                                                                      Int,
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "e",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BuiltinCall {
+                                                  op: ResolvedOp(
+                                                      int$gt,
+                                                      Int,
+                                                  ),
+                                                  args: [
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      record$get_x,
+                                                                      Record(
+                                                                          {
+                                                                              x: Int,
+                                                                              y: Int,
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Record(
+                                                                              {
+                                                                                  x: Int,
+                                                                                  y: Int,
+                                                                              },
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              BuiltinCall {
+                                                                                  op: ResolvedOp(
+                                                                                      record$get_pt,
+                                                                                      Record(
+                                                                                          {
+                                                                                              inner: Struct(
+                                                                                                  {
+                                                                                                      active: Bool,
+                                                                                                      name: String,
+                                                                                                      xs: Array(
+                                                                                                          Int,
+                                                                                                      ),
+                                                                                                  },
+                                                                                              ),
+                                                                                              pt: Record(
+                                                                                                  {
+                                                                                                      x: Int,
+                                                                                                      y: Int,
+                                                                                                  },
+                                                                                              ),
+                                                                                          },
+                                                                                      ),
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Record(
+                                                                                              {
+                                                                                                  inner: Struct(
+                                                                                                      {
+                                                                                                          active: Bool,
+                                                                                                          name: String,
+                                                                                                          xs: Array(
+                                                                                                              Int,
+                                                                                                          ),
+                                                                                                      },
+                                                                                                  ),
+                                                                                                  pt: Record(
+                                                                                                      {
+                                                                                                          x: Int,
+                                                                                                          y: Int,
+                                                                                                      },
+                                                                                                  ),
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "o",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  0,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  },
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$add,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              int$add,
+                                                                              Int,
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      BuiltinCall {
+                                                                                          op: ResolvedOp(
+                                                                                              int$add,
+                                                                                              Int,
+                                                                                          ),
+                                                                                          args: [
+                                                                                              TypedExpression {
+                                                                                                  typ: Int,
+                                                                                                  exp: Primary(
+                                                                                                      BuiltinCall {
+                                                                                                          op: ResolvedOp(
+                                                                                                              int$add,
+                                                                                                              Int,
+                                                                                                          ),
+                                                                                                          args: [
+                                                                                                              TypedExpression {
+                                                                                                                  typ: Int,
+                                                                                                                  exp: Primary(
+                                                                                                                      BuiltinCall {
+                                                                                                                          op: ResolvedOp(
+                                                                                                                              int$add,
+                                                                                                                              Int,
+                                                                                                                          ),
+                                                                                                                          args: [
+                                                                                                                              TypedExpression {
+                                                                                                                                  typ: Int,
+                                                                                                                                  exp: Primary(
+                                                                                                                                      Identifier(
+                                                                                                                                          "sum",
+                                                                                                                                      ),
+                                                                                                                                  ),
+                                                                                                                              },
+                                                                                                                              TypedExpression {
+                                                                                                                                  typ: Int,
+                                                                                                                                  exp: Primary(
+                                                                                                                                      Identifier(
+                                                                                                                                          "neg",
+                                                                                                                                      ),
+                                                                                                                                  ),
+                                                                                                                              },
+                                                                                                                          ],
+                                                                                                                      },
+                                                                                                                  ),
+                                                                                                              },
+                                                                                                              TypedExpression {
+                                                                                                                  typ: Int,
+                                                                                                                  exp: Primary(
+                                                                                                                      Identifier(
+                                                                                                                          "from_call",
+                                                                                                                      ),
+                                                                                                                  ),
+                                                                                                              },
+                                                                                                          ],
+                                                                                                      },
+                                                                                                  ),
+                                                                                              },
+                                                                                              TypedExpression {
+                                                                                                  typ: Int,
+                                                                                                  exp: Primary(
+                                                                                                      Identifier(
+                                                                                                          "from_ctor",
+                                                                                                      ),
+                                                                                                  ),
+                                                                                              },
+                                                                                          ],
+                                                                                      },
+                                                                                  ),
+                                                                              },
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "deep",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "prefixed",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "make_point",
+          Proc {
+              name: "make_point",
+              args: [],
+              returns: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+                  Array(
+                      Record(
+                          {
+                              x: Int,
+                              y: Int,
+                          },
+                      ),
+                  ),
+                  Record(
+                      {
+                          inner: Struct(
+                              {
+                                  active: Bool,
+                                  name: String,
+                                  xs: Array(
+                                      Int,
+                                  ),
+                              },
+                          ),
+                          pt: Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      },
+                  ),
+                  Record(
+                      {
+                          get_x: Int,
+                          xs: Array(
+                              Int,
+                          ),
+                      },
+                  ),
+                  Struct(
+                      {
+                          active: Bool,
+                          name: String,
+                          xs: Array(
+                              Int,
+                          ),
+                      },
+                  ),
+              ],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "make_point",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

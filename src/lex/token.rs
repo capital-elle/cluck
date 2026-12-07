@@ -45,6 +45,7 @@ pub enum TokenKind {
     Comma,
     Semicolon,
     Colon,
+    Dot,
     Dollar,
     Assign,
     Equals,
@@ -118,6 +119,7 @@ impl TokenKind {
             TokenKind::Comma => ",",
             TokenKind::Semicolon => ";",
             TokenKind::Colon => ":",
+            TokenKind::Dot => ".",
             TokenKind::Dollar => "$",
             TokenKind::Assign => ":=",
             TokenKind::Equals => "=",
@@ -278,6 +280,8 @@ pub enum Token {
     Semicolon,
     #[token(":")]
     Colon,
+    #[token(".")]
+    Dot,
 
     #[token("$")]
     Dollar,
@@ -444,6 +448,7 @@ impl Token {
             Token::Comma => TokenKind::Comma,
             Token::Semicolon => TokenKind::Semicolon,
             Token::Colon => TokenKind::Colon,
+            Token::Dot => TokenKind::Dot,
             Token::Dollar => TokenKind::Dollar,
             Token::Assign => TokenKind::Assign,
             Token::Equals => TokenKind::Equals,

@@ -1,0 +1,11 @@
+point = record[y, x: int]
+entry = struct[name: string, active: bool]
+
+read_fields = proc(p: point, e: entry) returns (int, string, bool)
+    point$get_x(p)
+    x: int := point$GET_X(p)
+    y: int := record[x, y: int]$get_y(p)
+    n: string := entry$get_name(e)
+    a: bool := struct[active: bool, name: string]$get_active(e)
+    return (x + y, n, a)
+end read_fields

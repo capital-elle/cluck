@@ -318,6 +318,11 @@ pub enum Primary {
         target: Box<Primary>,
         index: Box<SpannedExpression>,
     },
+    /// `target.name`: selects a component of a primary (CLU §10.5.2).
+    FieldSelection {
+        target: Box<Primary>,
+        name: String,
+    },
     ArrayConstructor {
         typ: TypeSpec,
         low_bound: Option<Box<SpannedExpression>>,

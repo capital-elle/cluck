@@ -7,10 +7,12 @@ use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, PointerValue};
 
 use super::builtin::emit_builtin;
 use super::error::CodeGenError;
-use super::outcome::{self, store_slot};
+use super::outcome::{self, load_slot, store_slot};
 use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
-use crate::semantic::builtins::{ResolvedOp, RECORD_CONSTRUCTOR_NEW, STRUCT_CONSTRUCTOR_NEW};
+use crate::semantic::builtins::{
+    ComponentOp, ResolvedOp, RECORD_CONSTRUCTOR_NEW, STRUCT_CONSTRUCTOR_NEW,
+};
 use crate::semantic::sem_tree::{Field, FieldInit, Fields, TypeSpec};
 
 /// Returns `true` when every field of a record or struct is scalar and cannot hold a GC pointer.
@@ -44,6 +46,63 @@ pub(super) fn store_field<'ctx>(
 ) -> Result<(), CodeGenError> {
     let address = field_address(object, index, context)?;
     store_slot(address, 0, value, typ, context)
+}
+
+/// Load canonical field `index` of type `typ` from `object`.
+pub(super) fn load_field<'ctx>(
+    object: PointerValue<'ctx>,
+    index: u32,
+    typ: &TypeSpec,
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+    let address = field_address(object, index, context)?;
+    load_slot(address, 0, typ, name, context)
+}
+
+/// Emit inline LLVM IR for a component operation such as `record$get_<name>` or
+/// `struct$get_<name>` (Appendix II.9, II.10).
+pub(super) fn emit_component_op<'ctx>(
+    op: &ResolvedOp,
+    component_op: ComponentOp,
+    args: &[AnyValueEnum<'ctx>],
+    context: &CodeGenContext<'ctx>,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    match component_op {
+        ComponentOp::Get => {
+            let [object_val] = args else {
+                return Err(CodeGenError::BuildFailed(format!(
+                    "{op} takes 1 argument, but was given {}",
+                    args.len()
+                )));
+            };
+            let AnyValueEnum::PointerValue(object) = *object_val else {
+                return Err(CodeGenError::BuildFailed(format!(
+                    "{op} receiver did not produce a pointer value"
+                )));
+            };
+            let index = op.selector().ok_or_else(|| {
+                CodeGenError::BuildFailed(format!("{op} is missing its field selector"))
+            })?;
+            let index_u32 = u32::try_from(index).map_err(|_| {
+                CodeGenError::BuildFailed("too many record or struct fields".to_owned())
+            })?;
+            let [result_typ] = op.returns() else {
+                return Err(CodeGenError::BuildFailed(format!(
+                    "{op} must return a single component value"
+                )));
+            };
+            let field_name = match op.owner() {
+                TypeSpec::Record(fields) | TypeSpec::Struct(fields) => fields
+                    .as_slice()
+                    .get(index)
+                    .map(|field| field.name.as_str())
+                    .unwrap_or("field"),
+                _ => "field",
+            };
+            Ok(load_field(object, index_u32, result_typ, field_name, context)?.as_any_value_enum())
+        }
+    }
 }
 
 /// Generate code for `typ${ field, ... }` (CLU §§10.6.3–10.6.4).
@@ -579,5 +638,192 @@ mod tests {
             // SAFETY: `msg_ptr` points to `MockState::oom_message` in `RuntimeString` layout.
             assert_eq!(unsafe { string_bytes(msg_ptr) }, b"out of memory");
         });
+    }
+
+    #[test]
+    fn component_get_rejects_mismatched_and_non_pointer_receivers_without_panicking() {
+        use crate::semantic::builtins::RECORD_GET;
+        use crate::semantic::sem_tree::{Decl, Prototype};
+
+        let small = TypeSpec::Record(fields(&[("x", TypeSpec::Int)]));
+        let large = TypeSpec::Record(fields(&[("x", TypeSpec::Int), ("y", TypeSpec::Int)]));
+        let wrapper = TypeSpec::Record(fields(&[("small", small.clone())]));
+        let get_x = ResolvedOp::selecting(&RECORD_GET, small.clone(), 0).expect("valid selector");
+        let get_y = ResolvedOp::selecting(&RECORD_GET, large.clone(), 1).expect("valid selector");
+        let get_small =
+            ResolvedOp::selecting(&RECORD_GET, wrapper.clone(), 0).expect("valid selector");
+
+        let make_module =
+            |arg_list: Vec<Decl>, exp: TypedExpression, protos: Vec<Prototype>| Module {
+                components: vec![TopLevelItem::Procedure(Procedure {
+                    name: "bad".to_owned(),
+                    arg_list,
+                    returns: vec![TypeSpec::Int],
+                    body: RoutineBody {
+                        own_vars: vec![],
+                        statements: vec![Statement::Return(vec![exp])],
+                    },
+                })],
+                external_prototypes: protos,
+            };
+
+        let cases = [
+            // Non-pointer LLVM value with matching semantic type.
+            make_module(
+                vec![],
+                TypedExpression {
+                    typ: TypeSpec::Int,
+                    exp: Expression::Primary(Primary::BuiltinCall {
+                        op: get_x,
+                        args: vec![TypedExpression {
+                            typ: small.clone(),
+                            exp: Expression::Primary(Primary::IntLiteral(7)),
+                        }],
+                    }),
+                },
+                vec![],
+            ),
+            // Smaller record (1 slot) passed to a 2-slot getter (both are opaque pointers).
+            make_module(
+                vec![Decl {
+                    names: vec!["r".to_owned()],
+                    typ: small.clone(),
+                }],
+                TypedExpression {
+                    typ: TypeSpec::Int,
+                    exp: Expression::Primary(Primary::BuiltinCall {
+                        op: get_y.clone(),
+                        args: vec![TypedExpression {
+                            typ: small.clone(),
+                            exp: Expression::Primary(Primary::Identifier("r".to_owned())),
+                        }],
+                    }),
+                },
+                vec![],
+            ),
+            // Forged `TypedExpression.typ` claiming `large` on a 1-slot `small` identifier.
+            make_module(
+                vec![Decl {
+                    names: vec!["r".to_owned()],
+                    typ: small.clone(),
+                }],
+                TypedExpression {
+                    typ: TypeSpec::Int,
+                    exp: Expression::Primary(Primary::BuiltinCall {
+                        op: get_y.clone(),
+                        args: vec![TypedExpression {
+                            typ: large.clone(),
+                            exp: Expression::Primary(Primary::Identifier("r".to_owned())),
+                        }],
+                    }),
+                },
+                vec![],
+            ),
+            // Forged `TypedExpression.typ` claiming `large` on a proc call returning `small`.
+            make_module(
+                vec![],
+                TypedExpression {
+                    typ: TypeSpec::Int,
+                    exp: Expression::Primary(Primary::BuiltinCall {
+                        op: get_y.clone(),
+                        args: vec![TypedExpression {
+                            typ: large.clone(),
+                            exp: Expression::Primary(Primary::Invocation {
+                                target: Box::new(Primary::Identifier("make_small".to_owned())),
+                                args: vec![],
+                            }),
+                        }],
+                    }),
+                },
+                vec![Prototype {
+                    name: "make_small".to_owned(),
+                    args: vec![],
+                    returns: vec![small.clone()],
+                }],
+            ),
+            // Forged `TypedExpression.typ` claiming `large` on a `small` field constructor.
+            make_module(
+                vec![],
+                TypedExpression {
+                    typ: TypeSpec::Int,
+                    exp: Expression::Primary(Primary::BuiltinCall {
+                        op: get_y.clone(),
+                        args: vec![TypedExpression {
+                            typ: large.clone(),
+                            exp: Expression::Primary(Primary::FieldConstructor {
+                                typ: small,
+                                fields: vec![FieldInit {
+                                    indices: vec![0],
+                                    value: TypedExpression {
+                                        typ: TypeSpec::Int,
+                                        exp: Expression::Primary(Primary::IntLiteral(1)),
+                                    },
+                                }],
+                            }),
+                        }],
+                    }),
+                },
+                vec![],
+            ),
+            // Peeled inner getter returning 1-slot record with a forged outer `TypedExpression.typ`.
+            make_module(
+                vec![Decl {
+                    names: vec!["w".to_owned()],
+                    typ: wrapper.clone(),
+                }],
+                TypedExpression {
+                    typ: TypeSpec::Int,
+                    exp: Expression::Primary(Primary::BuiltinCall {
+                        op: get_y.clone(),
+                        args: vec![TypedExpression {
+                            typ: large.clone(),
+                            exp: Expression::Primary(Primary::BuiltinCall {
+                                op: get_small,
+                                args: vec![TypedExpression {
+                                    typ: wrapper,
+                                    exp: Expression::Primary(Primary::Identifier("w".to_owned())),
+                                }],
+                            }),
+                        }],
+                    }),
+                },
+                vec![],
+            ),
+            // Empty `ChainedCall` returns `first` unchanged, so its actual type is `small`.
+            make_module(
+                vec![Decl {
+                    names: vec!["r".to_owned()],
+                    typ: TypeSpec::Record(fields(&[("x", TypeSpec::Int)])),
+                }],
+                TypedExpression {
+                    typ: TypeSpec::Int,
+                    exp: Expression::Primary(Primary::BuiltinCall {
+                        op: get_y,
+                        args: vec![TypedExpression {
+                            typ: large.clone(),
+                            exp: Expression::Primary(Primary::ChainedCall {
+                                op: ResolvedOp::new(&RECORD_CONSTRUCTOR_NEW, large.clone())
+                                    .expect("valid constructor op"),
+                                first: Box::new(TypedExpression {
+                                    typ: large,
+                                    exp: Expression::Primary(Primary::Identifier("r".to_owned())),
+                                }),
+                                rest: vec![],
+                            }),
+                        }],
+                    }),
+                },
+                vec![],
+            ),
+        ];
+
+        for module in cases {
+            let llvm = Context::create();
+            let ctx = snapshot_codegen_context(&llvm, "clu_module");
+            assert!(matches!(
+                module.codegen(&ctx),
+                Err(CodeGenError::BuildFailed(_))
+            ));
+        }
     }
 }

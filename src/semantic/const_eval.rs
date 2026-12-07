@@ -178,9 +178,9 @@ fn dependency_order(
 }
 
 /// Collect the references to equates of the group, in source order. This includes skipped
-/// `cand` and `cor` operands, the target and index of an element selection, and the type of a
-/// `T$op`. Invoked names and array constructors are left out, since evaluation rejects them
-/// without looking up any equate.
+/// `cand` and `cor` operands, the target and index of an element selection, the target of a
+/// component selection, and the type of a `T$op`. Invoked names and constructors are left out,
+/// since evaluation rejects them without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &HashMap<&str, usize>,
@@ -191,9 +191,17 @@ fn collect_references(
         match &exp.node {
             ast::Expression::Primary(primary) => {
                 let mut primary = primary;
-                while let ast::Primary::Index { target, index } = primary {
-                    work.push(index);
-                    primary = target;
+                loop {
+                    match primary {
+                        ast::Primary::Index { target, index } => {
+                            work.push(index);
+                            primary = target;
+                        }
+                        ast::Primary::FieldSelection { target, .. } => {
+                            primary = target;
+                        }
+                        _ => break,
+                    }
                 }
                 match primary {
                     ast::Primary::Identifier(name) => {
@@ -395,6 +403,52 @@ impl Evaluator<'_, '_> {
     }
 
     fn primary(&mut self, primary: &ast::Primary, mode: Mode) -> Result<Outcome, SemanticError> {
+        enum Suffix<'a> {
+            Index(&'a ast::SpannedExpression),
+            Field(&'a str),
+        }
+
+        let mut root = primary;
+        let mut suffixes = Vec::new();
+        loop {
+            match root {
+                ast::Primary::Index { target, index } => {
+                    suffixes.push(Suffix::Index(index));
+                    root = target;
+                }
+                ast::Primary::FieldSelection { target, name } => {
+                    suffixes.push(Suffix::Field(name));
+                    root = target;
+                }
+                _ => break,
+            }
+        }
+        let mut current = self.primary_root(root, mode)?;
+        for suffix in suffixes.into_iter().rev() {
+            current = match suffix {
+                Suffix::Index(index) => {
+                    let op = analyzer::resolve_operation(&current.typ(), "fetch", &[])?;
+                    self.evaluate_builtin_call(
+                        op,
+                        Some((current, None)),
+                        std::slice::from_ref(index),
+                        mode,
+                    )?
+                }
+                Suffix::Field(name) => {
+                    let op = analyzer::resolve_component_get(&current.typ(), name)?;
+                    self.evaluate_builtin_call(op, Some((current, None)), &[], mode)?
+                }
+            };
+        }
+        Ok(current)
+    }
+
+    fn primary_root(
+        &mut self,
+        primary: &ast::Primary,
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
         let value = match primary {
             ast::Primary::Nil => ConstValue::Null,
             ast::Primary::BoolLiteral(b) => ConstValue::Bool(*b),
@@ -418,15 +472,8 @@ impl Evaluator<'_, '_> {
                     ))
                 }
             },
-            ast::Primary::Index { target, index } => {
-                let target = self.primary(target, mode)?;
-                let op = analyzer::resolve_operation(&target.typ(), "fetch", &[])?;
-                return self.evaluate_builtin_call(
-                    op,
-                    Some((target, None)),
-                    std::slice::from_ref(index.as_ref()),
-                    mode,
-                );
+            ast::Primary::Index { .. } | ast::Primary::FieldSelection { .. } => {
+                unreachable!("suffixes are peeled before primary_root")
             }
             ast::Primary::ArrayConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
@@ -491,9 +538,9 @@ impl Evaluator<'_, '_> {
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
         let arg_count = args.len() + usize::from(first.is_some());
-        analyzer::check_argument_count(op.op(), arg_count, op.args().len())?;
+        analyzer::check_argument_count(&op, arg_count, op.args().len())?;
         check_constant_signature(&op)?;
-        let result_type = analyzer::single_result(op.op(), op.returns())?;
+        let result_type = analyzer::single_result(&op, op.returns())?;
 
         let outcomes = first
             .into_iter()
@@ -523,7 +570,7 @@ fn check_constant_signature(op: &ResolvedOp) -> Result<(), SemanticError> {
         && op.args().iter().all(is_constant_type)
         && op.returns().iter().all(is_constant_type);
     if !constant {
-        return Err(SemanticError::NonConstantEquate(format!("'{}'", op.op())));
+        return Err(SemanticError::NonConstantEquate(format!("'{op}'")));
     }
     Ok(())
 }
@@ -536,9 +583,9 @@ fn eval_unary_operator(
     mode: Mode,
 ) -> Result<Outcome, SemanticError> {
     let resolved = analyzer::resolve_operation(&operand.typ(), builtins::unary_operation(op), &[])?;
-    analyzer::check_argument_count(resolved.op(), 1, resolved.args().len())?;
+    analyzer::check_argument_count(&resolved, 1, resolved.args().len())?;
     check_constant_signature(&resolved)?;
-    let result_type = analyzer::single_result(resolved.op(), resolved.returns())?;
+    let result_type = analyzer::single_result(&resolved, resolved.returns())?;
     analyzer::check_expression_type(&operand.typ(), &resolved.args()[0])
         .map_err(|error| error.at(span))?;
     match (mode, operand) {
@@ -555,9 +602,9 @@ fn check_constant_binary_left(
     span: Option<SourceSpan>,
 ) -> Result<TypeSpec, SemanticError> {
     let resolved = analyzer::resolve_operation(left_typ, target.name, &[])?;
-    analyzer::check_argument_count(resolved.op(), 2, resolved.args().len())?;
+    analyzer::check_argument_count(&resolved, 2, resolved.args().len())?;
     check_constant_signature(&resolved)?;
-    analyzer::single_result(resolved.op(), resolved.returns())?;
+    analyzer::single_result(&resolved, resolved.returns())?;
     analyzer::check_expression_type(left_typ, &resolved.args()[0])
         .map_err(|error| error.at(span))?;
     Ok(resolved.args()[1].clone())
@@ -574,7 +621,7 @@ fn eval_binary_operator(
     analyzer::check_expression_type(&right.typ(), right_want)
         .map_err(|error| error.at(right_span))?;
     let resolved = analyzer::resolve_operation(&left.typ(), target.name, &[])?;
-    let result_type = analyzer::single_result(resolved.op(), resolved.returns())?;
+    let result_type = analyzer::single_result(&resolved, resolved.returns())?;
     let result = match (mode, left, right) {
         (Mode::Evaluate, Outcome::Value(a), Outcome::Value(b)) => {
             Outcome::Value(apply_builtin(&resolved, &[a, b])?)
@@ -604,6 +651,7 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         }
         Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
         Implementation::Inline(InlineOp::Char(char_op)) => apply_char(char_op, values),
+        Implementation::Inline(InlineOp::Component(_)) => Err(SemanticError::InvalidState),
         Implementation::Runtime(_) => apply_runtime(op, values),
     }
 }
@@ -696,8 +744,7 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         (BuiltinType::Real, "mantissa", [Real(r)]) if *r == 0.0 => Ok(Real(0.0)),
         (BuiltinType::Real, "mantissa", [Real(r)]) => Ok(Real(standard_form(*r)?.0)),
         _ => Err(SemanticError::Unsupported(format!(
-            "constant evaluation of '{}'",
-            op.op()
+            "constant evaluation of '{op}'"
         ))),
     }
 }

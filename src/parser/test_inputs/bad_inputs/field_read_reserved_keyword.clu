@@ -1,0 +1,3 @@
+start_up = proc() returns (int)
+  return (p.if)
+end start_up

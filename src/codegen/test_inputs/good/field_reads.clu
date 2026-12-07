@@ -1,0 +1,14 @@
+point = record[y, x: int]
+entry = struct[name: string, empty: null, score: real, count: int, grade: char, active: bool]
+
+sum_point = proc(p: point) returns (int)
+    return (p.x + point$get_y(p))
+end sum_point
+
+read_entry = proc(e: entry) returns (bool, char, int, null, real, string)
+    return (e.active, e.grade, e.count, e.empty, e.score, e.name)
+end read_entry
+
+indexed_read = proc(ps: array[point]) returns (int)
+    return (ps[1].x)
+end indexed_read

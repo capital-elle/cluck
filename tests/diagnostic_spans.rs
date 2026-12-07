@@ -707,3 +707,32 @@ fn operator_errors_point_at_the_offending_expression() {
         assert_eq!(error.to_string(), expected, "{name}");
     }
 }
+
+#[test]
+fn field_read_errors_point_at_the_offending_expression() {
+    for (name, expected) in [
+        (
+            "field_read_unknown_field_record",
+            "type Record({x: Int, y: Int}) has no field 'z' at line 4, columns 13-16",
+        ),
+        (
+            "field_read_unknown_field_struct",
+            "type Struct({x: Int, y: Int}) has no field 'z' at line 4, columns 13-16",
+        ),
+        (
+            "field_read_non_record",
+            "type Int has no operation 'get_x' at line 2, columns 13-16",
+        ),
+        (
+            "field_read_in_equate_forward_ref",
+            "type Int has no operation 'get_x' at line 2, columns 9-12",
+        ),
+        (
+            "field_read_in_equate_cycle",
+            "equate 'a' depends on itself at line 2, columns 9-12",
+        ),
+    ] {
+        let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
+}

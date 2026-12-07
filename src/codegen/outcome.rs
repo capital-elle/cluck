@@ -160,11 +160,37 @@ impl BufferSizer<'_, '_> {
     }
 
     /// An operation that code generation emits inline doesn't use the convention.
-    fn builtin(&mut self, op: &ResolvedOp, args: &[TypedExpression]) -> Result<(), CodeGenError> {
-        if matches!(op.op().implementation, Implementation::Runtime(_)) {
-            self.call(op.returns().len())?;
+    ///
+    /// Peels receiver-first built-in call chains iteratively to stay stack-safe on deep chains.
+    fn builtin<'a>(
+        &mut self,
+        mut op: &'a ResolvedOp,
+        mut args: &'a [TypedExpression],
+    ) -> Result<(), CodeGenError> {
+        let mut rest_stack = Vec::new();
+        loop {
+            if matches!(op.op().implementation, Implementation::Runtime(_)) {
+                self.call(op.returns().len())?;
+            }
+            if let [first, rest @ ..] = args {
+                if let Expression::Primary(Primary::BuiltinCall {
+                    op: inner_op,
+                    args: inner_args,
+                }) = &first.exp
+                {
+                    rest_stack.push(rest);
+                    op = inner_op;
+                    args = inner_args;
+                    continue;
+                }
+            }
+            self.expressions(args)?;
+            break;
         }
-        self.expressions(args)
+        while let Some(rest) = rest_stack.pop() {
+            self.expressions(rest)?;
+        }
+        Ok(())
     }
 
     fn invocation(
