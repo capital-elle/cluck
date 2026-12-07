@@ -31,6 +31,8 @@ pub enum TokenKind {
     RParen,
     LBracket,
     RBracket,
+    LBrace,
+    RBrace,
     If,
     Then,
     Else,
@@ -102,6 +104,8 @@ impl TokenKind {
             TokenKind::RParen => ")",
             TokenKind::LBracket => "[",
             TokenKind::RBracket => "]",
+            TokenKind::LBrace => "{",
+            TokenKind::RBrace => "}",
             TokenKind::If => "if",
             TokenKind::Then => "then",
             TokenKind::Else => "else",
@@ -238,6 +242,10 @@ pub enum Token {
     LBracket,
     #[token("]")]
     RBracket,
+    #[token("{")]
+    LBrace,
+    #[token("}")]
+    RBrace,
 
     // Conditionals
     #[regex("(?i)if")]
@@ -422,6 +430,8 @@ impl Token {
             Token::RParen => TokenKind::RParen,
             Token::LBracket => TokenKind::LBracket,
             Token::RBracket => TokenKind::RBracket,
+            Token::LBrace => TokenKind::LBrace,
+            Token::RBrace => TokenKind::RBrace,
             Token::If => TokenKind::If,
             Token::Then => TokenKind::Then,
             Token::Else => TokenKind::Else,
