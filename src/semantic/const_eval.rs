@@ -433,6 +433,11 @@ impl Evaluator<'_, '_> {
                     "array constructor".to_owned(),
                 ))
             }
+            ast::Primary::FieldConstructor { .. } => {
+                return Err(SemanticError::NonConstantEquate(
+                    "record or struct constructor".to_owned(),
+                ))
+            }
             ast::Primary::TypeOperation {
                 typ,
                 name,

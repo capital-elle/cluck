@@ -30,7 +30,8 @@
 //! ```
 //!
 //! A result is written at the start of its slot: `int` as an `int64_t`, `real` a `double`, `bool`,
-//! `null` and `char` a `uint8_t`, and `string`, `array[t]` and `stream` a pointer. An allocation
+//! `null` and `char` a `uint8_t`, and `string`, `array[t]`, `record[...]`, `struct[...]` and
+//! `stream` a pointer. An allocation
 //! failure signals `failure("out of memory")`, and an array operation that would make `Low`,
 //! `High` or `Size` an illegal int signals `failure("low bound overflow")`,
 //! `failure("high bound overflow")` or `failure("size overflow")`, and leaves the array unchanged.
@@ -71,6 +72,13 @@
 //! ```c
 //! struct clu_string { int64_t size; uint8_t bytes[]; };
 //! ```
+//!
+//! ## Record and struct layout
+//!
+//! A `record[...]` or `struct[...]` points to an array of `field_count` 8-byte `clu_slot`s in
+//! canonical lexicographic field-name order, using the same value encoding as the outcome buffer.
+//! The runtime allocates scanned memory (`GC_MALLOC`) when any field can hold a pointer and
+//! zero-initialized pointer-free memory (`GC_MALLOC_ATOMIC`) when every field is scalar.
 //!
 //! ## Runtime functions
 //!
@@ -155,6 +163,11 @@
 //! uint32_t CLU_RT_string_rest(clu_slot *out, const void *string, int64_t index);
 //! uint32_t CLU_RT_string_substr(clu_slot *out, const void *string, int64_t index, int64_t count);
 //!
+//! /* Record and struct constructor allocation: `field_count` zero-initialized 8-byte slots,
+//!    allocated scanned when `pointer_free` is 0 and pointer-free when `pointer_free` is 1. */
+//! uint32_t CLU_RT_record_constructor_new(clu_slot *out, int64_t field_count, uint8_t pointer_free);
+//! uint32_t CLU_RT_struct_constructor_new(clu_slot *out, int64_t field_count, uint8_t pointer_free);
+//!
 //! /* stream$primary_output gives the same stream every time. stream$puts writes the string's
 //!    bytes, and stream$putl writes them followed by a newline. */
 //! uint32_t CLU_RT_stream_primary_output(clu_slot *out);
@@ -168,7 +181,8 @@
 //!
 //! ## Memory
 //!
-//! CLU has no way to free an object, so every string and array that libcluck returns comes from
+//! CLU has no way to free an object, so every string, array, record and struct that libcluck
+//! returns comes from
 //! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init(void)`
 //! before `start_up`, so the collector is running before anything is allocated. The collector
 //! finds pointers on the stack, in registers and in global data. String literals are constants
@@ -511,6 +525,34 @@ pub static CONSTRUCTOR_ADDH: Operation = Operation {
     signals: &[],
     implementation: Implementation::Runtime(RuntimeFn {
         symbol: "CLU_RT_array_constructor_addh",
+        elem_size: false,
+    }),
+};
+
+/// Allocates heap storage for a record constructor (`field_count`, `pointer_free`). Hidden from
+/// `lookup` because CLU's `record$create` is not user-accessible (CLU §10.6.3, Appendix II.9).
+pub static RECORD_CONSTRUCTOR_NEW: Operation = Operation {
+    owner: BuiltinType::Record,
+    name: "constructor_new",
+    args: &[OpType::Int, OpType::Bool],
+    returns: &[OpType::Owner],
+    signals: &[],
+    implementation: Implementation::Runtime(RuntimeFn {
+        symbol: "CLU_RT_record_constructor_new",
+        elem_size: false,
+    }),
+};
+
+/// Allocates heap storage for a struct constructor (`field_count`, `pointer_free`). Hidden from
+/// `lookup` because CLU's `struct$create` is not user-accessible (CLU §10.6.4, Appendix II.10).
+pub static STRUCT_CONSTRUCTOR_NEW: Operation = Operation {
+    owner: BuiltinType::Struct,
+    name: "constructor_new",
+    args: &[OpType::Int, OpType::Bool],
+    returns: &[OpType::Owner],
+    signals: &[],
+    implementation: Implementation::Runtime(RuntimeFn {
+        symbol: "CLU_RT_struct_constructor_new",
         elem_size: false,
     }),
 };
@@ -1050,6 +1092,35 @@ mod tests {
     }
 
     #[test]
+    fn lookup_cannot_find_the_constructor_allocators() {
+        use crate::semantic::sem_tree::{Field, Fields};
+
+        let fields = Arc::new(
+            Fields::new(vec![Field {
+                name: "x".to_owned(),
+                typ: TypeSpec::Int,
+            }])
+            .unwrap(),
+        );
+        let record = TypeSpec::Record(Arc::clone(&fields));
+        let structure = TypeSpec::Struct(fields);
+
+        assert_eq!(lookup(&record, RECORD_CONSTRUCTOR_NEW.name), None);
+        assert_eq!(lookup(&structure, STRUCT_CONSTRUCTOR_NEW.name), None);
+
+        let rec_new = ResolvedOp::new(&RECORD_CONSTRUCTOR_NEW, record.clone()).unwrap();
+        assert_eq!(rec_new.args(), [TypeSpec::Int, TypeSpec::Bool]);
+        assert_eq!(rec_new.returns(), std::slice::from_ref(&record));
+
+        let struct_new = ResolvedOp::new(&STRUCT_CONSTRUCTOR_NEW, structure.clone()).unwrap();
+        assert_eq!(struct_new.args(), [TypeSpec::Int, TypeSpec::Bool]);
+        assert_eq!(struct_new.returns(), std::slice::from_ref(&structure));
+
+        assert_eq!(ResolvedOp::new(&RECORD_CONSTRUCTOR_NEW, structure), None);
+        assert_eq!(ResolvedOp::new(&STRUCT_CONSTRUCTOR_NEW, record), None);
+    }
+
+    #[test]
     fn an_operation_only_applies_to_its_own_type() {
         assert_eq!(ResolvedOp::new(&ARRAY_CREATE, TypeSpec::Int), None);
         assert_eq!(ResolvedOp::new(&CONSTRUCTOR_ADDH, TypeSpec::String), None);
@@ -1070,7 +1141,11 @@ mod tests {
 
     #[test]
     fn runtime_symbols_cannot_be_spelled_by_a_clu_identifier() {
-        for op in table().chain([&CONSTRUCTOR_ADDH]) {
+        for op in table().chain([
+            &CONSTRUCTOR_ADDH,
+            &RECORD_CONSTRUCTOR_NEW,
+            &STRUCT_CONSTRUCTOR_NEW,
+        ]) {
             if let Implementation::Runtime(runtime) = op.implementation {
                 let symbol = runtime.symbol;
                 assert_ne!(

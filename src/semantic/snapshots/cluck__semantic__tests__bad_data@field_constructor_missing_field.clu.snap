@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_constructor_missing_field.clu
+---
+src: |
+  point = record[x, y, z: int]
+
+  start_up = proc()
+      p: point := point${z: 3}
+  end start_up
+err: |-
+  MissingField {
+      typ: "Record({x: Int, y: Int, z: Int})",
+      name: "x",
+  }

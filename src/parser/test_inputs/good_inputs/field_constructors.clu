@@ -1,0 +1,11 @@
+point = record[x, y: int]
+box = struct[origin: point, label: string]
+
+start_up = proc()
+    p: point := point${x: 1, y: 2}
+    q: point := point${x, y: 0}
+    inline_rec: record[a, b: int] := record[a, b: int]${b: 1 + 2, a: -3}
+    inline_str: struct[flag: bool] := struct[flag: bool]${flag: true}
+    nested: box := box${origin: point${X: 1, Y: 2}, label: "origin"}
+    arr: array[point] := array[point]$[point${x, y: 5}]
+end start_up

@@ -14,8 +14,8 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Body, Decl, Expression, Module, OwnVar, Primary, Procedure, Prototype, RoutineBody, Statement,
-    TopLevelItem, TypeSpec, TypedExpression,
+    Body, Decl, Expression, FieldInit, Module, OwnVar, Primary, Procedure, Prototype, RoutineBody,
+    Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
 
 /// A symbol bound in a lexical scope.
@@ -808,6 +808,9 @@ impl<'lib> Analyzer<'lib> {
                 low_bound,
                 vals,
             } => self.process_array_constructor(typ, low_bound.as_deref(), vals),
+            ast::Primary::FieldConstructor { typ, fields } => {
+                self.process_field_constructor(typ, fields)
+            }
             ast::Primary::TypeOperation {
                 typ,
                 name,
@@ -851,6 +854,71 @@ impl<'lib> Analyzer<'lib> {
                 elem_type: elem_type_val,
                 low_bound,
                 vals,
+            }),
+        })
+    }
+
+    /// Check a record or struct constructor (CLU §10.6.3, §10.6.4). The type must be a record or
+    /// struct, every field of that type must be named exactly once, and each group's value must
+    /// match the type of every field in its name list.
+    fn process_field_constructor(
+        &mut self,
+        typ: &ast::TypeSpec,
+        fields: &[ast::FieldInit],
+    ) -> Result<TypedExpression, SemanticError> {
+        let resolved = self.process_typespec(typ)?;
+        let spec_fields = match &resolved {
+            TypeSpec::Record(fields) | TypeSpec::Struct(fields) => fields,
+            _ => {
+                return Err(SemanticError::TypeMismatch(
+                    resolved.to_string(),
+                    "record or struct".to_string(),
+                ));
+            }
+        };
+        let field_count = spec_fields.as_slice().len();
+        let mut seen = vec![false; field_count];
+        let mut group_indices = Vec::with_capacity(fields.len());
+        for group in fields {
+            if group.names.is_empty() {
+                return Err(SemanticError::InvalidState);
+            }
+            let mut indices = Vec::with_capacity(group.names.len());
+            for name in &group.names {
+                let Some(index) = spec_fields.position(name) else {
+                    return Err(SemanticError::UnknownField {
+                        typ: resolved.to_string(),
+                        name: name.clone(),
+                    });
+                };
+                if seen[index] {
+                    return Err(SemanticError::DuplicateField(name.clone()));
+                }
+                seen[index] = true;
+                indices.push(index);
+            }
+            group_indices.push(indices);
+        }
+        if let Some((index, _)) = seen.iter().enumerate().find(|(_, &present)| !present) {
+            return Err(SemanticError::MissingField {
+                typ: resolved.to_string(),
+                name: spec_fields.as_slice()[index].name.clone(),
+            });
+        }
+        let mut resolved_fields = Vec::with_capacity(fields.len());
+        for (group, indices) in fields.iter().zip(group_indices) {
+            let value = self.process_expression(&group.value)?;
+            for &index in &indices {
+                check_expression_type(&value.typ, &spec_fields.as_slice()[index].typ)
+                    .map_err(|error| error.at(group.value.span))?;
+            }
+            resolved_fields.push(FieldInit { indices, value });
+        }
+        Ok(TypedExpression {
+            typ: resolved.clone(),
+            exp: Expression::Primary(Primary::FieldConstructor {
+                typ: resolved,
+                fields: resolved_fields,
             }),
         })
     }

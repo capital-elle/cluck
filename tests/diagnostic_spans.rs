@@ -208,6 +208,17 @@ fn array_constructor_errors_use_the_offending_element_span() {
 }
 
 #[test]
+fn field_constructor_errors_point_at_the_offending_value_or_constructor() {
+    let wrong_type =
+        semantic_error("src/semantic/test_inputs/bad/field_constructor_wrong_type.clu");
+    insta::assert_snapshot!(wrong_type, @"type mismatch: expected Int, got Bool at line 4, columns 33-37");
+
+    let missing =
+        semantic_error("src/semantic/test_inputs/bad/field_constructor_missing_field.clu");
+    insta::assert_snapshot!(missing, @"missing field 'x' for type Record({x: Int, y: Int, z: Int}) at line 4, columns 17-29");
+}
+
+#[test]
 fn unknown_operation_errors_point_at_the_call() {
     let error = semantic_error("src/semantic/test_inputs/bad/type_operation_unknown_scalar.clu");
 

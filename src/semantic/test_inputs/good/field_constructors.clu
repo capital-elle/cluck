@@ -1,0 +1,16 @@
+point = record[x, y: int]
+person = struct[name: string, age: int]
+box = struct[origin: point, label: string]
+
+start_up = proc(flag: bool) returns (box)
+    own origin: point := point${x, y: 0}
+    p: point := point${y: 1 + 2, x: -3}
+    q: record[y: int, x: int] := record[x, y: int]${Y: 4, X: 5}
+    s: person := person${age: 42, name: "Ada"}
+    inline_s: struct[age: int, name: string] := struct[name: string, age: int]${name: "Bob", age: 7}
+    lists: record[a, b: array[int]] := record[a, b: array[int]]${b, a: array[int]$[1, 2]}
+    cond: struct[ok: bool] := struct[ok: bool]${ok: flag cand true}
+    pts: array[point] := array[point]$[p, q, origin]
+    b: box := box${label: "box", origin: point${x: 1, y: 2}}
+    return (b)
+end start_up

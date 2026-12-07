@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_constructor_wrong_type_second_in_group.clu
+---
+src: |
+  entry = struct[a: int, b: string]
+
+  start_up = proc()
+      e: entry := entry${a, b: 0}
+  end start_up
+err: |-
+  TypeMismatch(
+      "Int",
+      "String",
+  )

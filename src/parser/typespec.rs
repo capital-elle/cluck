@@ -65,6 +65,13 @@ fn parse_field_spec(ts: &mut TokenStream) -> Result<FieldSpec, ParseError> {
 pub(super) fn parse_typed_names(
     ts: &mut TokenStream,
 ) -> Result<(Vec<String>, TypeSpec), ParseError> {
+    let names = parse_field_names(ts)?;
+    let typ = parse_typespec(ts)?;
+    Ok((names, typ))
+}
+
+/// Parse `name, ... :`, shared by declarations, `<field-spec>`, and `<field>` entries.
+pub(super) fn parse_field_names(ts: &mut TokenStream) -> Result<Vec<String>, ParseError> {
     let mut names = vec![parse_identifier(ts)?];
     while ts.eat_if(&Token::Comma) {
         names.push(parse_identifier(ts)?);
@@ -72,8 +79,7 @@ pub(super) fn parse_typed_names(
     if !ts.eat_if(&Token::Colon) {
         return Err(unexpected_syntax(ts, SyntaxExpectation::CommaOrColon));
     }
-    let typ = parse_typespec(ts)?;
-    Ok((names, typ))
+    Ok(names)
 }
 
 fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {

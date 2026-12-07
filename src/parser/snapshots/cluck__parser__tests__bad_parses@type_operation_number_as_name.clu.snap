@@ -8,4 +8,4 @@ src: |
       n: int := int$5
       return (n)
   end start_up
-err: 'UnexpectedSyntax { got: IntegerLiteral(5), want: OperationNameOrLeftBracket }'
+err: 'UnexpectedSyntax { got: IntegerLiteral(5), want: OperationNameOrConstructor }'

@@ -1071,3 +1071,72 @@ fn record_and_struct_types_interoperate_across_reordered_fields_and_arrays() {
     assert_eq!(stdout, "ok\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn record_and_struct_constructors_evaluate_in_source_order_and_once_per_name() {
+    let (stdout, code) = build_and_run(
+        "point = record[x, y: int]
+         box = struct[origin: point, ok: bool, label: string]
+
+         log_int = proc (tag: string, n: int) returns (int)
+             stream$putl(stream$primary_output(), tag)
+             return (n)
+         end log_int
+
+         next_val = proc () returns (int)
+             own n: int := 0
+             n := n + 1
+             stream$putl(stream$primary_output(), \"next:\" || int$unparse(n))
+             return (n)
+         end next_val
+
+         log_bool = proc (tag: string, b: bool) returns (bool)
+             stream$putl(stream$primary_output(), tag)
+             return (b)
+         end log_bool
+
+         start_up = proc () returns (int)
+             own origin: point := point${x, y: 0}
+             p: point := point${y: log_int(\"y\", 2), x: log_int(\"x\", 1)}
+             q: point := point${x, y: next_val()}
+             b: box := box${
+                 label: \"done\",
+                 ok: log_bool(\"c1\", true) cand log_bool(\"c2\", false),
+                 origin: point${y: log_int(\"ny\", 4), x: log_int(\"nx\", 3)}
+             }
+             xs: array[point] := array[point]$[origin, p, q]
+             ys: array[box] := array[box]$[b]
+             stream$putl(stream$primary_output(), \"ok\")
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "y\nx\nnext:1\nnext:2\nc1\nc2\nny\nnx\nok\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn record_constructor_propagates_failure_before_later_fields() {
+    let output = common::build_and_run(
+        "point = record[x, y: int]
+
+         fail_int = proc () returns (int)
+             stream$putl(stream$primary_output(), \"before_fail\")
+         end fail_int
+
+         never_run = proc () returns (int)
+             stream$putl(stream$primary_output(), \"after_fail\")
+             return (1)
+         end never_run
+
+         start_up = proc () returns (int)
+             p: point := point${y: fail_int(), x: never_run()}
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "before_fail\n");
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        "failure: no return values\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}

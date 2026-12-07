@@ -2,6 +2,7 @@
 
 use super::builtin::{codegen_builtin_call, codegen_builtin_chain};
 use super::error::CodeGenError;
+use super::record::codegen_field_constructor;
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
@@ -74,6 +75,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             sem_tree::Primary::ArrayConstructor { .. } => Err(CodeGenError::BuildFailed(
                 "array constructor reached codegen without being desugared".to_owned(),
             )),
+            sem_tree::Primary::FieldConstructor { typ, fields } => {
+                codegen_field_constructor(typ, fields, context)
+            }
         }
     }
 }

@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_constructor_duplicate_field.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc()
+      p: point := point${x: 1, y: 2, x: 3}
+  end start_up
+err: |-
+  DuplicateField(
+      "x",
+  )

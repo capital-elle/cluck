@@ -1,0 +1,4 @@
+origin = struct[x: int]${x: 0}
+
+start_up = proc()
+end start_up
