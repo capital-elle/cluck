@@ -803,6 +803,9 @@ impl<'lib> Analyzer<'lib> {
                 let index = self.process_expression_of_type(index, &op.args()[1])?;
                 typed_builtin_call(op, vec![target, index])
             }
+            ast::Primary::FieldSelection { .. } => {
+                Err(SemanticError::Unsupported("field selection".to_owned()))
+            }
             ast::Primary::ArrayConstructor {
                 typ,
                 low_bound,

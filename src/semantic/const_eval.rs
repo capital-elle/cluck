@@ -428,6 +428,9 @@ impl Evaluator<'_, '_> {
                     mode,
                 );
             }
+            ast::Primary::FieldSelection { .. } => {
+                return Err(SemanticError::Unsupported("field selection".to_owned()))
+            }
             ast::Primary::ArrayConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
                     "array constructor".to_owned(),

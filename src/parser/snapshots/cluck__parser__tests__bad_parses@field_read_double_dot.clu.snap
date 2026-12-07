@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/field_read_double_dot.clu
+---
+src: |
+  start_up = proc() returns (int)
+    return (p..x)
+  end start_up
+err: 'UnexpectedToken { got: Dot, want: Identifier }'

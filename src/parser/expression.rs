@@ -3,7 +3,7 @@
 use super::{
     ast::{self, BinaryOp},
     cover, finish_comma_list, parse_comma_list, parse_optional_comma_list,
-    typespec::{is_type_keyword, parse_field_names, parse_typespec},
+    typespec::{is_type_keyword, parse_field_names, parse_identifier, parse_typespec},
     unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
 use crate::lex::{token::Precedence, Token, TokenStream};
@@ -121,7 +121,7 @@ pub(super) fn try_parse_primary(
     Ok(Some(ast::Spanned::new(primary, span)))
 }
 
-/// Parse call and element selection suffixes on a primary.
+/// Parse call, element selection, and component selection suffixes on a primary.
 fn parse_suffixes(
     ts: &mut TokenStream,
     mut primary: ast::Primary,
@@ -139,6 +139,12 @@ fn parse_suffixes(
             ast::Primary::Index {
                 target: Box::new(primary),
                 index: Box::new(index),
+            }
+        } else if ts.eat_if(&Token::Dot) {
+            let name = parse_identifier(ts)?;
+            ast::Primary::FieldSelection {
+                target: Box::new(primary),
+                name,
             }
         } else {
             break;
@@ -435,6 +441,20 @@ mod tests {
         let expression =
             parse_expression(&mut spanned_stream(source)).expect("source should parse");
         let span = expression.span.expect("index span");
+        assert_eq!((span.start.offset, span.end.offset), (0, source.len() - 1));
+    }
+
+    #[test]
+    fn field_selection_errors_and_span_point_at_expected_ranges() {
+        assert_eq!(error_range("p."), (2, 2));
+        assert_eq!(error_range("p.if"), (2, 4));
+        assert_eq!(error_range("p.int"), (2, 5));
+        assert_eq!(error_range("p..x"), (2, 3));
+
+        let source = "ps[1].field;";
+        let expression =
+            parse_expression(&mut spanned_stream(source)).expect("source should parse");
+        let span = expression.span.expect("field selection span");
         assert_eq!((span.start.offset, span.end.offset), (0, source.len() - 1));
     }
 

@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/field_read_reserved_keyword.clu
+---
+src: |
+  start_up = proc() returns (int)
+    return (p.if)
+  end start_up
+err: 'UnexpectedToken { got: If, want: Identifier }'

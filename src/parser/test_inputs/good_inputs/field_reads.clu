@@ -1,0 +1,17 @@
+start_up = proc()
+  sum: int := p.x + p.Y
+  neg: int := -p.x
+  inv: bool := ~p.flag
+  deep: int := a.b.c
+  idx_then_field: int := ps[1].x
+  field_then_idx: int := p.xs[1]
+  p.xs[1] := 5
+  call_then_field: int := make_point().x
+  ctor_then_field: int := point${x: 1, y: 2}.x
+  inline_ctor: int := record[x: int]${x: 1}.x
+  spaced: int := p . x
+  r.f(1)
+  x, y := r.f(1)
+  a, b: int := r.f(1)
+  c: int := int$op[p.x](y).z
+end start_up

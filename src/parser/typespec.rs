@@ -82,7 +82,7 @@ pub(super) fn parse_field_names(ts: &mut TokenStream) -> Result<Vec<String>, Par
     Ok(names)
 }
 
-fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {
+pub(super) fn parse_identifier(ts: &mut TokenStream) -> Result<String, ParseError> {
     match ts.expect_next_type(TokenKind::Identifier)? {
         Token::Identifier(name) => Ok(name),
         _ => unreachable!("expect_next_type guarantees Token::Identifier"),
