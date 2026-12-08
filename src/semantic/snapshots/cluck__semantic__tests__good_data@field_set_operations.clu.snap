@@ -1,0 +1,258 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/field_set_operations.clu
+---
+src: |
+  point = record[y, x: int]
+  bag = record[flag: bool, set_x: string]
+
+  write_fields = proc(p: point, b: bag)
+      point$set_x(p, 10)
+      point$SET_Y(p, 20)
+      record[x, y: int]$set_x(p, 30)
+      bag$set_flag(b, true)
+      bag$set_set_x(b, "ok")
+  end write_fields
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "write_fields",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "p",
+                          ],
+                          typ: Record(
+                              {
+                                  x: Int,
+                                  y: Int,
+                              },
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "b",
+                          ],
+                          typ: Record(
+                              {
+                                  flag: Bool,
+                                  set_x: String,
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  record$set_x,
+                                  Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "p",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              10,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  record$set_y,
+                                  Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "p",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              20,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  record$set_x,
+                                  Record(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "p",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              30,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  record$set_flag,
+                                  Record(
+                                      {
+                                          flag: Bool,
+                                          set_x: String,
+                                      },
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              flag: Bool,
+                                              set_x: String,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          BoolLiteral(
+                                              true,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  record$set_set_x,
+                                  Record(
+                                      {
+                                          flag: Bool,
+                                          set_x: String,
+                                      },
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              flag: Bool,
+                                              set_x: String,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          StringLiteral(
+                                              "ok",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "write_fields",
+          Proc {
+              name: "write_fields",
+              args: [
+                  Record(
+                      {
+                          x: Int,
+                          y: Int,
+                      },
+                  ),
+                  Record(
+                      {
+                          flag: Bool,
+                          set_x: String,
+                      },
+                  ),
+              ],
+              returns: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "write_fields",
+          "test_module",
+      ),
+  ]

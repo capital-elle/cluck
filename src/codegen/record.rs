@@ -102,6 +102,7 @@ pub(super) fn emit_component_op<'ctx>(
             };
             Ok(load_field(object, index_u32, result_typ, field_name, context)?.as_any_value_enum())
         }
+        ComponentOp::Set => Err(CodeGenError::Unimplemented),
     }
 }
 

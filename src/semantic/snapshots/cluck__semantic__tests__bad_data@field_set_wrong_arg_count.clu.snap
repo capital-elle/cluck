@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_set_wrong_arg_count.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc(p: point)
+      point$set_x(p)
+  end start_up
+err: |-
+  ArgumentCountMismatch {
+      name: "record$set_x",
+      expected: 2,
+      got: 1,
+  }

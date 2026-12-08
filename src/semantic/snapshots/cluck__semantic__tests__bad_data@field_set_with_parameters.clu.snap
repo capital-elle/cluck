@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_set_with_parameters.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc(p: point)
+      point$set_x[int](p, 10)
+  end start_up
+err: |-
+  OperationTakesNoParameters {
+      typ: "Record({x: Int, y: Int})",
+      name: "set_x",
+  }

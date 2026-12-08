@@ -1,0 +1,5 @@
+point = record[x, y: int]
+
+start_up = proc(p: point)
+    v = point$set_x(p, 10)
+end start_up

@@ -329,6 +329,7 @@ pub enum InlineOp {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ComponentOp {
     Get,
+    Set,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -588,8 +589,19 @@ pub static STRUCT_GET: Operation = Operation {
     implementation: Implementation::Inline(InlineOp::Component(ComponentOp::Get)),
 };
 
-/// Operations whose CLU name is a fixed prefix followed by a field selector, such as `get_x`.
-static SELECTOR_OPS: &[&Operation] = &[&RECORD_GET, &STRUCT_GET];
+/// Replaces a single named component of a `record` (`record$set_<name>`, Appendix II.9).
+pub static RECORD_SET: Operation = Operation {
+    owner: BuiltinType::Record,
+    name: "set_",
+    args: &[OpType::Owner, OpType::Component],
+    returns: &[],
+    signals: &[],
+    implementation: Implementation::Inline(InlineOp::Component(ComponentOp::Set)),
+};
+
+/// Operations whose CLU name is a fixed prefix followed by a field selector, such as `get_x` or
+/// `set_x`.
+static SELECTOR_OPS: &[&Operation] = &[&RECORD_GET, &STRUCT_GET, &RECORD_SET];
 
 fn is_selector_op(op: &'static Operation) -> bool {
     SELECTOR_OPS
@@ -981,7 +993,7 @@ pub struct ResolvedOp {
     op: &'static Operation,
     owner: TypeSpec,
     /// Canonical field index in `owner`'s `Fields` for selector-parameterized operations such as
-    /// `record$get_<name>` and `struct$get_<name>`.
+    /// `record$get_<name>`, `struct$get_<name>`, and `record$set_<name>`.
     selector: Option<usize>,
     args: Vec<TypeSpec>,
     returns: Vec<TypeSpec>,
@@ -1015,8 +1027,8 @@ impl ResolvedOp {
         })
     }
 
-    /// Apply a selector-parameterized `op` (such as `RECORD_GET` or `STRUCT_GET`) to canonical
-    /// field `selector` of `owner`.
+    /// Apply a selector-parameterized `op` (such as `RECORD_GET`, `STRUCT_GET`, or `RECORD_SET`)
+    /// to canonical field `selector` of `owner`.
     pub fn selecting(
         op: &'static Operation,
         owner: TypeSpec,
@@ -1289,7 +1301,7 @@ mod tests {
     }
 
     #[test]
-    fn lookup_resolves_record_and_struct_get_selectors() {
+    fn lookup_resolves_record_and_struct_selector_ops() {
         use crate::semantic::sem_tree::{Field, Fields};
 
         let fields = Arc::new(
@@ -1326,6 +1338,19 @@ mod tests {
         assert_eq!(rec_get_get_x.returns(), [TypeSpec::String]);
         assert_eq!(format!("{rec_get_get_x}"), "record$get_get_x");
 
+        let rec_set_x = lookup(&record, "set_x").expect("record$set_x should resolve");
+        assert_eq!(rec_set_x.op(), &RECORD_SET);
+        assert_eq!(rec_set_x.owner(), &record);
+        assert_eq!(rec_set_x.selector(), Some(1));
+        assert_eq!(rec_set_x.args(), [record.clone(), TypeSpec::Int]);
+        assert_eq!(rec_set_x.returns(), []);
+        assert_eq!(format!("{rec_set_x}"), "record$set_x");
+
+        let rec_set_get_x = lookup(&record, "set_get_x").expect("record$set_get_x should resolve");
+        assert_eq!(rec_set_get_x.selector(), Some(0));
+        assert_eq!(rec_set_get_x.args(), [record.clone(), TypeSpec::String]);
+        assert_eq!(format!("{rec_set_get_x}"), "record$set_get_x");
+
         let struct_get_y = lookup(&structure, "get_y").expect("struct$get_y should resolve");
         assert_eq!(struct_get_y.op(), &STRUCT_GET);
         assert_eq!(struct_get_y.owner(), &structure);
@@ -1335,20 +1360,32 @@ mod tests {
         assert_eq!(format!("{struct_get_y}"), "struct$get_y");
 
         assert_ne!(rec_get_x, rec_get_get_x);
+        assert_ne!(rec_get_x, rec_set_x);
         assert_eq!(lookup(&record, "get_"), None);
         assert_eq!(lookup(&record, "get_z"), None);
         assert_eq!(lookup(&record, "get_X"), None);
+        assert_eq!(lookup(&record, "set_"), None);
+        assert_eq!(lookup(&record, "set_z"), None);
+        assert_eq!(lookup(&record, "set_X"), None);
+        assert_eq!(lookup(&structure, "set_x"), None);
         assert_eq!(lookup(&TypeSpec::Int, "get_x"), None);
+        assert_eq!(lookup(&TypeSpec::Int, "set_x"), None);
 
         // Selector ops cannot be constructed via `new` or with mismatched owners/indices.
         assert_eq!(ResolvedOp::new(&RECORD_GET, record.clone()), None);
         assert_eq!(ResolvedOp::new(&STRUCT_GET, structure.clone()), None);
+        assert_eq!(ResolvedOp::new(&RECORD_SET, record.clone()), None);
         assert_eq!(
             ResolvedOp::selecting(&RECORD_GET, structure.clone(), 0),
             None
         );
         assert_eq!(ResolvedOp::selecting(&STRUCT_GET, record.clone(), 0), None);
+        assert_eq!(
+            ResolvedOp::selecting(&RECORD_SET, structure.clone(), 0),
+            None
+        );
         assert_eq!(ResolvedOp::selecting(&RECORD_GET, record.clone(), 3), None);
+        assert_eq!(ResolvedOp::selecting(&RECORD_SET, record.clone(), 3), None);
         assert_eq!(
             ResolvedOp::selecting(&ARRAY_CREATE, array(TypeSpec::Int), 0),
             None
