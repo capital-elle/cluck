@@ -1,0 +1,50 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/sequences.clu
+---
+src: |
+  sequence SEQUENCE Sequence sequences sequence_id sequence1
+  s: sequence[int] := sequence[int]$[1, 2, 3]
+tokens: |-
+  [
+      Sequence,
+      Sequence,
+      Sequence,
+      Identifier(
+          "sequences",
+      ),
+      Identifier(
+          "sequence_id",
+      ),
+      Identifier(
+          "sequence1",
+      ),
+      Identifier(
+          "s",
+      ),
+      Colon,
+      Sequence,
+      LBracket,
+      Int,
+      RBracket,
+      Assign,
+      Sequence,
+      LBracket,
+      Int,
+      RBracket,
+      Dollar,
+      LBracket,
+      IntegerLiteral(
+          1,
+      ),
+      Comma,
+      IntegerLiteral(
+          2,
+      ),
+      Comma,
+      IntegerLiteral(
+          3,
+      ),
+      RBracket,
+  ]
