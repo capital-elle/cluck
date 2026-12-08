@@ -12,5 +12,5 @@ src: |
 err: |-
   TypeMismatch(
       "Record({x: Int, y: Int})",
-      "Array",
+      "Array or Sequence",
   )

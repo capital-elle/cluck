@@ -159,6 +159,9 @@ fn actual_expression_type(
                 Primary::ArrayConstructor { elem_type, .. } => {
                     return Ok(TypeSpec::Array(std::sync::Arc::new(elem_type.clone())));
                 }
+                Primary::SequenceConstructor { elem_type, .. } => {
+                    return Ok(TypeSpec::Sequence(std::sync::Arc::new(elem_type.clone())));
+                }
             },
             Expression::BinaryExp {
                 op: ast::BinaryOp::Cand | ast::BinaryOp::Cor,
@@ -328,6 +331,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Real
         | TypeSpec::String
         | TypeSpec::Array(_)
+        | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Stream => 8,
@@ -353,6 +357,7 @@ fn encode_word<'ctx>(
             .as_any_value_enum(),
         TypeSpec::String
         | TypeSpec::Array(_)
+        | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Stream => context

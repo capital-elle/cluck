@@ -80,6 +80,8 @@ pub enum SemanticError {
     NotAType(String),
     /// An expression names a type equate, which has no value.
     NotAValue(String),
+    /// A sequence constructor gives a low bound, which only array constructors take.
+    SequenceLowBound,
     InvalidState,
 }
 
@@ -146,6 +148,9 @@ impl fmt::Display for SemanticError {
             SemanticError::NotCallable(name) => write!(f, "'{name}' is not a procedure"),
             SemanticError::NotAType(name) => write!(f, "'{name}' is not a type"),
             SemanticError::NotAValue(name) => write!(f, "'{name}' is a type, not a value"),
+            SemanticError::SequenceLowBound => {
+                f.write_str("a sequence constructor takes no low bound")
+            }
             SemanticError::InvalidState => write!(f, "invalid compiler state"),
         }
     }

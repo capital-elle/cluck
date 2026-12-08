@@ -9,5 +9,5 @@ src: |
   end start_up
 err: |-
   NonConstantEquate(
-      "array constructor",
+      "array or sequence constructor",
   )

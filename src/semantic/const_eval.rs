@@ -479,7 +479,7 @@ impl Evaluator<'_, '_> {
             }
             ast::Primary::ArrayConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
-                    "array constructor".to_owned(),
+                    "array or sequence constructor".to_owned(),
                 ))
             }
             ast::Primary::FieldConstructor { .. } => {

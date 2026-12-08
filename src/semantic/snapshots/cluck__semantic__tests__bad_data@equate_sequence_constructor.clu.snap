@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_sequence_constructor.clu
+---
+src: |
+  start_up = proc()
+      limits = sequence[int]$[1, 2]
+  end start_up
+err: |-
+  NonConstantEquate(
+      "array or sequence constructor",
+  )

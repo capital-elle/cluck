@@ -256,6 +256,10 @@ fn desugar_primary(primary: Primary) -> Primary {
             low_bound,
             vals,
         } => desugar_array_constructor(elem_type, low_bound, vals),
+        Primary::SequenceConstructor { elem_type, vals } => Primary::SequenceConstructor {
+            elem_type,
+            vals: desugar_expressions(vals),
+        },
         Primary::FieldConstructor { typ, fields } => Primary::FieldConstructor {
             typ,
             fields: fields

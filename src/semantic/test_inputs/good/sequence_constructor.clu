@@ -1,0 +1,13 @@
+ints = sequence[int]
+
+pass_along = proc(s: ints) returns (sequence[int])
+    return (s)
+end pass_along
+
+start_up = proc() returns (int)
+    s: sequence[int] := pass_along(ints$[1, 2 + 3])
+    empty: sequence[string] := sequence[string]$[]
+    nested: sequence[sequence[char]] := sequence[sequence[char]]$[sequence[char]$['a']]
+    arrays: sequence[array[int]] := sequence[array[int]]$[array[int]$[0: 7]]
+    return (0)
+end start_up

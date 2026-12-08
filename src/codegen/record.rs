@@ -21,6 +21,7 @@ pub(super) fn is_pointer_free(fields: &Fields) -> bool {
         TypeSpec::Null | TypeSpec::Bool | TypeSpec::Int | TypeSpec::Real | TypeSpec::Char => true,
         TypeSpec::String
         | TypeSpec::Array(_)
+        | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Stream => false,

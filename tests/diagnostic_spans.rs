@@ -761,3 +761,20 @@ fn field_update_errors_point_at_the_offending_statement_or_value() {
         assert_eq!(error.to_string(), expected, "{name}");
     }
 }
+
+#[test]
+fn sequence_constructor_errors_point_at_the_offending_expression() {
+    for (name, expected) in [
+        (
+            "sequence_constructor_low_bound",
+            "a sequence constructor takes no low bound at line 2, columns 40-41",
+        ),
+        (
+            "sequence_constructor_element_mismatch",
+            "type mismatch: expected Int, got String at line 2, columns 43-48",
+        ),
+    ] {
+        let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
+}

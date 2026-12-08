@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/sequence_element_update.clu
+---
+src: |
+  start_up = proc() returns (int)
+      s: sequence[int] := sequence[int]$[1]
+      s[1] := 2
+      return (0)
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Sequence(Int)",
+      name: "store",
+  }
