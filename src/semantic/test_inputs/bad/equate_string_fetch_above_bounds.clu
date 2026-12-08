@@ -1,3 +1,0 @@
-start_up = proc()
-    c = "abc"[4]
-end start_up

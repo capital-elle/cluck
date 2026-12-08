@@ -1,3 +1,0 @@
-start_up = proc()
-    e = real$exponent(0.0)
-end start_up

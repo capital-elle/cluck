@@ -1,3 +1,0 @@
-start_up = proc()
-    limit = 2 ** 63
-end start_up

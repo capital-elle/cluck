@@ -1286,6 +1286,86 @@ mod tests {
     }
 
     #[test]
+    fn equates_signal_as_the_runtime_would() {
+        let cases = [
+            ("9223372036854775807 + 1", "int$add signals overflow"),
+            ("1 // 0", "int$mod signals zero_divide"),
+            ("2 ** 63", "int$power signals overflow"),
+            ("2 ** -1", "int$power signals negative_exponent"),
+            (r#"int$parse("abc")"#, "int$parse signals bad_format"),
+            ("char$i2c(256)", "char$i2c signals illegal_char"),
+            ("char$i2c(-1)", "char$i2c signals illegal_char"),
+            ("1.0 / 0.0", "real$div signals zero_divide"),
+            ("1.0e-200 * 1.0e-200", "real$mul signals underflow"),
+            // A result that rounds onto Real_Max or Real_Min is still out of range when the
+            // exact result is.
+            ("1.7976931348623157e308 + 1.0", "real$add signals overflow"),
+            (
+                "1.7976931348623155e308 + 1.9958403095347203e292",
+                "real$add signals overflow",
+            ),
+            ("-1.7976931348623157e308 - 1.0", "real$sub signals overflow"),
+            ("1.1 * 1.6342664862384688e308", "real$mul signals overflow"),
+            (
+                "0.51 * 4.362889918641571e-308",
+                "real$mul signals underflow",
+            ),
+            (
+                "4.4501477170144023e-308 / 2.0",
+                "real$div signals underflow",
+            ),
+            (
+                r#"real$parse("1.7976931348623158e308")"#,
+                "real$parse signals overflow",
+            ),
+            (
+                r#"real$parse("-2.2250738585072013e-308")"#,
+                "real$parse signals underflow",
+            ),
+            (r#"real$parse("1.5e")"#, "real$parse signals bad_format"),
+            (
+                "real$r2i(9223372036854775808.0)",
+                "real$r2i signals overflow",
+            ),
+            ("real$exponent(0.0)", "real$exponent signals undefined"),
+            ("(-1.0) ** 0.5", "real$power signals complex_result"),
+            ("0.0 ** -1.0", "real$power signals zero_divide"),
+            (r#""abc"[4]"#, "string$fetch signals bounds"),
+            (r#"string$fetch("abc", 0)"#, "string$fetch signals bounds"),
+            (r#"string$rest("ab", 4)"#, "string$rest signals bounds"),
+            (r#"string$rest("ab", 0)"#, "string$rest signals bounds"),
+            (
+                r#"string$substr("ab", 4, 0)"#,
+                "string$substr signals bounds",
+            ),
+            (
+                r#"string$substr("ab", 0, 1)"#,
+                "string$substr signals bounds",
+            ),
+            // The start is checked before the size.
+            (
+                r#"string$substr("ab", 0, -1)"#,
+                "string$substr signals bounds",
+            ),
+            (
+                r#"string$substr("ab", 3, -1)"#,
+                "string$substr signals negative_size",
+            ),
+        ];
+        for (expression, signal) in cases {
+            let src = format!("start_up = proc()\n    e = {expression}\nend start_up");
+            let error = analyze_str(&src)
+                .0
+                .expect_err(&format!("{expression} should signal"));
+            assert_eq!(
+                error.to_string(),
+                format!("constant evaluation failed: {signal}"),
+                "{expression}"
+            );
+        }
+    }
+
+    #[test]
     fn real_parse_reads_long_literals_at_their_own_order() {
         // Too long for a fixture: Rust's own parser reads this exact 1.0 as infinity.
         let literal = format!("1{}e-655360", "0".repeat(655_360));

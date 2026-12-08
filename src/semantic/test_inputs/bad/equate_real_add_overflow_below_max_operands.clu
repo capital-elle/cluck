@@ -1,3 +1,0 @@
-start_up = proc()
-    limit = 1.7976931348623155e308 + 1.9958403095347203e292
-end start_up
