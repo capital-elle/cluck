@@ -156,6 +156,39 @@ mod tests {
     }
 
     #[test]
+    fn malformed_literals_are_lexical_errors() {
+        let malformed = [
+            (r"'\q'", "unknown escape letter"),
+            (r#""\q""#, "unknown escape letter"),
+            (r"'\9'", "9 is not an octal digit"),
+            (r#""\9""#, "9 is not an octal digit"),
+            (r"'\20'", "octal escapes have three digits"),
+            (r#""\20""#, "octal escapes have three digits"),
+            (r"'\018'", "the third digit is not octal"),
+            (r#""ok\018""#, "the third digit is not octal"),
+            (r"'\400'", "octal escapes stop at \\377"),
+            (r#""\400""#, "octal escapes stop at \\377"),
+            ("'''", "a quote char must be escaped"),
+            (r"'\'", "the backslash escapes the closing quote"),
+            ("'\t'", "a tab must be escaped"),
+            ("\"a\tb\"", "a tab must be escaped"),
+            ("'\n'", "a newline must be escaped"),
+            ("\"line one\nline two\"", "a newline must be escaped"),
+            ("\"a\x01b\"", "control characters must be escaped"),
+            ("'\x7f'", "DEL must be escaped"),
+            ("\"a\x7fb\"", "DEL must be escaped"),
+            ("'é'", "source literals are ASCII"),
+            ("\"café\"", "source literals are ASCII"),
+        ];
+        for (literal, why) in malformed {
+            assert!(
+                lex_src(literal).any(|token| token.is_err()),
+                "{literal:?} should not lex: {why}"
+            );
+        }
+    }
+
+    #[test]
     fn test_lex_files() {
         for_each_fixture(file!(), "test_inputs/good", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
