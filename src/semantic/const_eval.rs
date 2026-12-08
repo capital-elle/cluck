@@ -558,11 +558,17 @@ impl Evaluator<'_, '_> {
             return Err(SemanticError::SequenceLowBound.at(low.span));
         }
         let mut elems = Vec::with_capacity(vals.len());
+        let mut total = 0;
         for val in vals {
             let outcome = self.expression(val, mode)?;
             analyzer::check_expression_type(&outcome.typ(), &elem_type)
                 .map_err(|error| error.at(val.span))?;
             if let Outcome::Value(value) = outcome {
+                // Checked per element, so repeating a large equate can't pile up copies first.
+                total += nested_elements(&value) + 1;
+                if total > MAX_CONSTANT_SEQUENCE_ELEMENTS {
+                    return Err(sequence_too_large());
+                }
                 elems.push(value);
             }
         }
@@ -1618,6 +1624,7 @@ mod tests {
             "sequence[sequence[int]]$fill(300, sequence[int]$fill(300, 0))",
             "sequence[int]$addh(sequence[int]$fill(65536, 0), 1)",
             "sequence[int]$fill(65536, 0) || sequence[int]$e2s(1)",
+            "sequence[sequence[int]]$[sequence[int]$fill(65536, 0), sequence[int]$new()]",
         ];
         let analyze = |expression: &str| {
             analyze_str(&format!(
