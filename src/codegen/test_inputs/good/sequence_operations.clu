@@ -1,0 +1,15 @@
+grow = proc(s: sequence[char]) returns (sequence[char])
+    return (sequence[char]$addh(s, 'z') || sequence[char]$fill(2, s[1]))
+end grow
+
+singles = proc() returns (sequence[int])
+    return (sequence[int]$e2s(7))
+end singles
+
+is_empty = proc(s: sequence[string]) returns (bool)
+    return (sequence[string]$empty(s))
+end is_empty
+
+round_trip = proc(a: array[real]) returns (array[real])
+    return (sequence[real]$s2a(sequence[real]$a2s(a)))
+end round_trip

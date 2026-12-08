@@ -709,6 +709,39 @@ fn sequence_constructor_elements_are_evaluated_once_from_left_to_right() {
 }
 
 #[test]
+fn sequence_operations_make_new_sequences_and_leave_the_original_unchanged() {
+    let (stdout, code) = build_and_run(
+        "show = proc(out: stream, s: sequence[char])
+             stream$putl(out, string$ac2s(sequence[char]$s2a(s)))
+         end show
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             s: sequence[char] := sequence[char]$['b', 'c']
+             t: sequence[char] := sequence[char]$addh(s, 'd')
+             show(out, s)
+             show(out, t)
+             show(out, sequence[char]$addl(s, 'a') || sequence[char]$e2s('!'))
+             show(out, sequence[char]$replace(t, 2, s[1]))
+             show(out, sequence[char]$remh(sequence[char]$reml(t)))
+             show(out, sequence[char]$subseq(t, 2, 9))
+             stream$putl(out, int$unparse(sequence[char]$size(t)))
+
+             a: array[string] := array[string]$[0: \"x\", \"y\"]
+             names: sequence[string] := sequence[string]$a2s(a)
+             a[0] := \"changed\"
+             stream$putl(out, sequence[string]$bottom(names) || sequence[string]$top(names))
+             if sequence[string]$empty(sequence[string]$new()) then
+                 stream$putl(out, \"empty\")
+             end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "bc\nbcd\nabc!\nbbd\nc\ncd\n3\nxy\nempty\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
 fn removing_from_an_empty_array_stops_the_program() {
     let output = common::build_and_run(
         "start_up = proc () returns (int)
