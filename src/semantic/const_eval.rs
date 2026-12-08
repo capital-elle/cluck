@@ -27,10 +27,11 @@ pub enum ConstValue {
     Real(f64),
     Char(CluChar),
     String(CluString),
-    /// The type is kept so that an empty sequence still has one.
+    /// The type is kept so that an empty sequence still has one. Elements are shared, since
+    /// every reference to an equate copies its value.
     Sequence {
         elem_type: TypeSpec,
-        elems: Vec<ConstValue>,
+        elems: Arc<[ConstValue]>,
     },
 }
 
@@ -875,7 +876,7 @@ fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, 
             .ok_or_else(|| signal("sequence$top", "bounds")),
         ("replace", [Sequence { elems, .. }, Int(index), elem]) => {
             let position = sequence_position(elems, *index, "sequence$replace")?;
-            let mut replaced = elems.clone();
+            let mut replaced = elems.to_vec();
             replaced[position] = elem.clone();
             make(replaced)
         }
@@ -883,7 +884,7 @@ fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, 
             make(elems.iter().chain([elem]).cloned().collect())
         }
         ("addl", [Sequence { elems, .. }, elem]) => {
-            make([elem].into_iter().chain(elems).cloned().collect())
+            make([elem].into_iter().chain(elems.iter()).cloned().collect())
         }
         ("remh", [Sequence { elems, .. }]) => match elems.split_last() {
             Some((_, rest)) => make(rest.to_vec()),
@@ -894,7 +895,7 @@ fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, 
             None => Err(signal("sequence$reml", "bounds")),
         },
         ("concat", [Sequence { elems: first, .. }, Sequence { elems: second, .. }]) => {
-            make([first.as_slice(), second].concat())
+            make([&first[..], &second[..]].concat())
         }
         // The start is checked before the count, and the count is clamped to what's left.
         ("subseq", [Sequence { elems, .. }, Int(index), Int(count)]) => {
@@ -923,7 +924,7 @@ fn new_sequence(elem_type: &TypeSpec, elems: Vec<ConstValue>) -> Result<ConstVal
     }
     Ok(ConstValue::Sequence {
         elem_type: elem_type.clone(),
-        elems,
+        elems: elems.into(),
     })
 }
 
@@ -1667,6 +1668,25 @@ mod tests {
             bad_format.to_string(),
             "constant evaluation failed: int$parse signals bad_format"
         );
+    }
+
+    #[test]
+    fn sequence_aliases_share_their_elements() {
+        let module = parse_str(
+            "a = sequence[int]$fill(65536, 0)\nb = a\nc = b\nstart_up = proc()\nend start_up",
+        );
+        let lib = Library::new();
+        let analyzer = Analyzer::new("test", &lib);
+        let values = evaluate_equates(&analyzer, &module.equates).unwrap();
+        let elems: Vec<_> = values
+            .iter()
+            .map(|(_, value)| match value {
+                EquateValue::Constant(ConstValue::Sequence { elems, .. }) => Arc::clone(elems),
+                other => panic!("expected a sequence, got {other:?}"),
+            })
+            .collect();
+        assert!(Arc::ptr_eq(&elems[0], &elems[1]));
+        assert!(Arc::ptr_eq(&elems[0], &elems[2]));
     }
 
     #[test]
