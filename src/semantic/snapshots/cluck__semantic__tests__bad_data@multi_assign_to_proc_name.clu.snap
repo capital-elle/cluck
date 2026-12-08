@@ -8,7 +8,5 @@ src: |
       a: int
       a, f := 1, 2
   end f
-err: |-
-  UndefinedSymbol(
-      "f",
-  )
+err: |
+  undefined symbol 'f' at line 3, columns 5-6

@@ -9,8 +9,5 @@ src: |
   start_up = proc(p: point) returns (int)
       return (p.z)
   end start_up
-err: |-
-  UnknownField {
-      typ: "Struct({x: Int, y: Int})",
-      name: "z",
-  }
+err: |
+  type Struct({x: Int, y: Int}) has no field 'z' at line 4, columns 13-16

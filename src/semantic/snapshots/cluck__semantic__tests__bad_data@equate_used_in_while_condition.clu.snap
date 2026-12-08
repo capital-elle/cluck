@@ -9,7 +9,5 @@ src: |
           limit = 10
       end
   end start_up
-err: |-
-  UndefinedSymbol(
-      "limit",
-  )
+err: |
+  undefined symbol 'limit' at line 2, columns 11-16

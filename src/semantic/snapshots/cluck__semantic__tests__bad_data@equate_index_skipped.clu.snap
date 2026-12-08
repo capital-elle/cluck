@@ -7,8 +7,5 @@ src: |
   start_up = proc()
       n = false cand (int$div(1, 0)[1] = 0)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Int",
-      name: "fetch",
-  }
+err: |
+  type Int has no operation 'fetch' at line 2, columns 21-37

@@ -6,7 +6,5 @@ input_file: src/semantic/test_inputs/bad/module_equate_shadows_proc_name.clu
 src: |
   helper = 10
   HELPER = proc() end HELPER
-err: |-
-  DuplicateSymbol(
-      "helper",
-  )
+err: |
+  duplicate symbol 'helper' at line 2, columns 1-7

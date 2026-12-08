@@ -8,7 +8,5 @@ equ: |
 src: |
   helper = proc()
   end helper
-res: |-
-  DuplicateName(
-      "helper",
-  )
+res: |
+  duplicate abstraction name 'helper'

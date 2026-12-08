@@ -7,8 +7,5 @@ src: |
   start_up = proc() returns (real)
       return (7.0 // 2.0)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Real",
-      name: "mod",
-  }
+err: |
+  type Real has no operation 'mod' at line 2, columns 13-23

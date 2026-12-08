@@ -7,8 +7,5 @@ src: |
   start_up = proc(r: record[x: int]) returns (record[x: bool])
       return (r)
   end start_up
-err: |-
-  TypeMismatch(
-      "Record({x: Int})",
-      "Record({x: Bool})",
-  )
+err: |
+  type mismatch: expected Record({x: Bool}), got Record({x: Int}) at line 2, columns 13-14

@@ -10,7 +10,5 @@ src: |
       x: int := 2
     end
   end start_up
-err: |-
-  DuplicateSymbol(
-      "x",
-  )
+err: |
+  duplicate symbol 'x' at line 4, columns 5-6

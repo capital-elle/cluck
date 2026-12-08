@@ -9,4 +9,5 @@ src: |
       continue(1)
     end
   end start_up
-err: 'UnexpectedToken { got: LParen, want: End }'
+err: |
+  unexpected token (, expected end at line 3, columns 13-14

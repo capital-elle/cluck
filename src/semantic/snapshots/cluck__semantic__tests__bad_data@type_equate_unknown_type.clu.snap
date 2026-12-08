@@ -8,7 +8,5 @@ src: |
       t = array[nosuch]
       x: t := t$[]
   end start_up
-err: |-
-  UndefinedSymbol(
-      "nosuch",
-  )
+err: |
+  undefined symbol 'nosuch' at line 2, columns 5-22

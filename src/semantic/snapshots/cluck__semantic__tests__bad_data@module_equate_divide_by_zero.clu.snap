@@ -6,7 +6,5 @@ input_file: src/semantic/test_inputs/bad/module_equate_divide_by_zero.clu
 src: |
   limit = 1 / 0
   start_up = proc() end start_up
-err: |-
-  ConstantEvaluation(
-      "int$div signals zero_divide",
-  )
+err: |
+  constant evaluation failed: int$div signals zero_divide at line 1, columns 9-14

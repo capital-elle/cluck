@@ -8,7 +8,5 @@ src: |
       total = later + 1
       later = 1 / 0
   end start_up
-err: |-
-  ConstantEvaluation(
-      "int$div signals zero_divide",
-  )
+err: |
+  constant evaluation failed: int$div signals zero_divide at line 3, columns 13-18

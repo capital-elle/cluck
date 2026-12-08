@@ -6,4 +6,5 @@ input_file: src/parser/test_inputs/bad_inputs/returns_empty_list.clu
 src: |
   p = proc() returns ()
   end p
-err: 'ExpectedTypeSpecifier { got: RParen }'
+err: |
+  unexpected token ), expected type specifier at line 1, columns 21-22

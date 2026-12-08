@@ -8,8 +8,5 @@ src: |
       int$nosuch(1, 2)
       return (0)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Int",
-      name: "nosuch",
-  }
+err: |
+  type Int has no operation 'nosuch' at line 2, columns 5-8

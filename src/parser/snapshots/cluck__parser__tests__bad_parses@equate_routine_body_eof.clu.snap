@@ -6,4 +6,5 @@ input_file: src/parser/test_inputs/bad_inputs/equate_routine_body_eof.clu
 src: |
   start_up = proc()
     limit = 10
-err: UnexpectedEOF
+err: |
+  unexpected end of file at line 2, columns 13-13

@@ -7,7 +7,5 @@ src: |
   p = proc(x: bool)
       flag = false cand x
   end p
-err: |-
-  NonConstantEquate(
-      "'x'",
-  )
+err: |
+  'x' cannot be used in a constant expression at line 2, columns 23-24

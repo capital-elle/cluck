@@ -10,4 +10,5 @@ src: |
       x := x + 1
     end
   end start_up
-err: 'UnexpectedToken { got: Do, want: End }'
+err: |
+  unexpected token do, expected end at line 3, columns 9-11

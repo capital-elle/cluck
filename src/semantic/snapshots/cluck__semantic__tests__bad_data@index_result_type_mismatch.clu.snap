@@ -7,8 +7,5 @@ src: |
   read = proc(xs: array[int])
       c: char := xs[1]
   end read
-err: |-
-  TypeMismatch(
-      "Int",
-      "Char",
-  )
+err: |
+  type mismatch: expected Char, got Int at line 2, columns 5-6

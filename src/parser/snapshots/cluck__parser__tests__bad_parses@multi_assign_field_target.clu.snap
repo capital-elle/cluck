@@ -7,4 +7,5 @@ src: |
   start_up = proc()
     b, p.x := 1, 2
   end start_up
-err: 'UnexpectedSyntax { got: Dot, want: ColonOrAssign }'
+err: |
+  unexpected token ., expected ':' or ':=' at line 2, columns 7-8

@@ -14,8 +14,9 @@ mod tests {
     use crate::semantic::analyzer::Analyzer;
     use crate::semantic::library::Library;
     use crate::testing::utils::{
-        analyze_str, analyze_with_library, for_each_fixture, read_sibling_fixture,
-        register_equate_file_str, register_str,
+        analyze_located_str, analyze_str, analyze_with_library, diagnostic, for_each_fixture,
+        read_sibling_fixture, register_str, try_parse_located_equate_file_str,
+        try_parse_located_str,
     };
 
     use serde::Serialize;
@@ -54,10 +55,11 @@ mod tests {
     fn test_bad_data() {
         for_each_fixture(file!(), "test_inputs/bad", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
-            let (module, _) = analyze_str(&src_txt);
             let r = TestBadData {
-                src: src_txt.to_owned(),
-                err: format!("{:#?}", module.unwrap_err()),
+                err: diagnostic(
+                    analyze_located_str(&src_txt).expect_err("fixture should fail analysis"),
+                ),
+                src: src_txt,
             };
             assert_pretty_snapshot!(r);
         })
@@ -137,17 +139,18 @@ mod tests {
     fn analyze_with_equate_file(path: &std::path::Path) -> (EquateFileData, bool) {
         let equ = std::fs::read_to_string(path.with_extension("equ")).unwrap();
         let src = std::fs::read_to_string(path).unwrap();
+        let equates = try_parse_located_equate_file_str(&equ).expect("equate file should parse");
+        let ast = try_parse_located_str(&src).expect("fixture should parse");
         let mut lib = Library::new();
-        let res = register_equate_file_str(&mut lib, &equ)
-            .map_err(|error| format!("{error:#?}"))
+        let res = lib
+            .process_equate_file(&equates)
+            .and_then(|()| lib.process_module("test_module", &ast))
+            .map_err(diagnostic)
             .and_then(|()| {
-                register_str(&mut lib, "test_module", &src).map_err(|error| format!("{error:#?}"))
-            })
-            .and_then(|ast| {
                 Analyzer::new("test_module", &lib)
                     .analyze(&ast)
                     .map(|module| format!("{module:#?}\n{}", lib.stable_string()))
-                    .map_err(|error| format!("{error:#?}"))
+                    .map_err(diagnostic)
             });
         let ok = res.is_ok();
         let res = res.unwrap_or_else(|error| error);

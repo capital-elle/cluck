@@ -9,7 +9,5 @@ src: |
   start_up = proc()
       max_size := 3
   end start_up
-res: |-
-  AssignToConstant(
-      "max_size",
-  )
+res: |
+  cannot assign to constant 'max_size' at line 2, columns 5-13

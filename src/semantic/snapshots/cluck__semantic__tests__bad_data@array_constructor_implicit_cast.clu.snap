@@ -8,8 +8,5 @@ src: |
       foo: array[real] := array[real]$[1.5, 2]
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Real",
-  )
+err: |
+  type mismatch: expected Real, got Int at line 2, columns 43-44

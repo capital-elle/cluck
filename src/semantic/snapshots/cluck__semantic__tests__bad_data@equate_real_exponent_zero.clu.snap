@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       e = real$exponent(0.0)
   end start_up
-err: |-
-  ConstantEvaluation(
-      "real$exponent signals undefined",
-  )
+err: |
+  constant evaluation failed: real$exponent signals undefined at line 2, columns 9-27

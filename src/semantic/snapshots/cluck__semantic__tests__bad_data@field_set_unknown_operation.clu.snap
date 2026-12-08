@@ -9,8 +9,5 @@ src: |
   start_up = proc(p: point)
       point$set_z(p, 10)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Record({x: Int, y: Int})",
-      name: "set_z",
-  }
+err: |
+  type Record({x: Int, y: Int}) has no operation 'set_z' at line 4, columns 5-10

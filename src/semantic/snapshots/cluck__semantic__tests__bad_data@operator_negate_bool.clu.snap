@@ -8,8 +8,5 @@ src: |
       b: bool := true
       return (-b)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Bool",
-      name: "minus",
-  }
+err: |
+  type Bool has no operation 'minus' at line 3, columns 13-15

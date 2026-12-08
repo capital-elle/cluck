@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       p: record[x: nosuch, x: int]
   end start_up
-err: |-
-  DuplicateField(
-      "x",
-  )
+err: |
+  duplicate field 'x' at line 2, columns 5-6

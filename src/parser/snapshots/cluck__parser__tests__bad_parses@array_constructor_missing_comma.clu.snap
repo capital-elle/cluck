@@ -8,4 +8,5 @@ src: |
       foo: array[int] := array[int]$[1 2]
       return (0)
   end start_up
-err: 'UnexpectedSyntax { got: IntegerLiteral(2), want: CommaOrRightBracket }'
+err: |
+  unexpected token 2, expected comma or right bracket at line 2, columns 38-39

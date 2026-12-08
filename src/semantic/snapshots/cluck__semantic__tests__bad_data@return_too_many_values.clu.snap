@@ -7,8 +7,5 @@ src: |
   p = proc() returns (int)
     return (1, 2)
   end p
-err: |-
-  ReturnCountMismatch {
-      expected: 1,
-      got: 2,
-  }
+err: |
+  wrong number of return values: expected 1, got 2 at line 2, columns 3-9

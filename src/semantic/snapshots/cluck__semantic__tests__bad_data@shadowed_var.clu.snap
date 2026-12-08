@@ -11,7 +11,5 @@ src: |
       bar: bool := false
     end
   end start_up
-err: |-
-  DuplicateSymbol(
-      "bar",
-  )
+err: |
+  duplicate symbol 'bar' at line 5, columns 5-8

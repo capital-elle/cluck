@@ -9,8 +9,5 @@ src: |
       s: int := array[int]$size(a)
       return (0)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Array(Int)",
-      name: "size",
-  }
+err: |
+  type Array(Int) has no operation 'size' at line 3, columns 15-33

@@ -7,4 +7,5 @@ src: |
   start_up = proc()
     xs[1], b := 1, 2
   end start_up
-err: 'UnexpectedToken { got: Comma, want: Assign }'
+err: |
+  unexpected token ,, expected := at line 2, columns 8-9

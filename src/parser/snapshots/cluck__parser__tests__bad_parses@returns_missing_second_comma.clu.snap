@@ -6,4 +6,5 @@ input_file: src/parser/test_inputs/bad_inputs/returns_missing_second_comma.clu
 src: |
   p = proc() returns (int, bool char)
   end p
-err: 'UnexpectedSyntax { got: Char, want: CommaOrRightParen }'
+err: |
+  unexpected token char, expected comma or right paren at line 1, columns 31-35

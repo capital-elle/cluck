@@ -9,7 +9,5 @@ src: |
       break
     end
   end start_up
-err: |-
-  OutsideLoop(
-      "break",
-  )
+err: |
+  'break' outside of a loop at line 3, columns 5-10

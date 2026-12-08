@@ -8,8 +8,5 @@ src: |
       x: int := stream$[1, 2]
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Stream",
-      "Array or Sequence",
-  )
+err: |
+  type mismatch: expected Array or Sequence, got Stream at line 2, columns 15-28

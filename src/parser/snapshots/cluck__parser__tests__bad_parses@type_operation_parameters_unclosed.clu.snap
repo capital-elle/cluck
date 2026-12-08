@@ -6,4 +6,5 @@ input_file: src/parser/test_inputs/bad_inputs/type_operation_parameters_unclosed
 src: |
   start_up = proc() returns (int)
       n: int := int$add[int
-err: UnexpectedEOF
+err: |
+  unexpected end of file at line 2, columns 26-26

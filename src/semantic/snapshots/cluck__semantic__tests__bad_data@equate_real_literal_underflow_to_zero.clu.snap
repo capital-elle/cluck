@@ -8,4 +8,5 @@ src: |
       tiny = 1.0e-400
       r: real := tiny
   end start_up
-err: RealLiteralUnderflow
+err: |
+  real literal underflows at line 2, columns 12-20

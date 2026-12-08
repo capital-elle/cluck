@@ -8,7 +8,5 @@ src: |
       a: int
       a, missing := 1, 2
   end start_up
-err: |-
-  UndefinedSymbol(
-      "missing",
-  )
+err: |
+  undefined symbol 'missing' at line 3, columns 5-6

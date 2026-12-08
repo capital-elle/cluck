@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       limit = 2 ** 63
   end start_up
-err: |-
-  ConstantEvaluation(
-      "int$power signals overflow",
-  )
+err: |
+  constant evaluation failed: int$power signals overflow at line 2, columns 13-20

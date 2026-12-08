@@ -8,8 +8,5 @@ src: |
       s: string := string$ac2s(array[int]$create(1))
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Array(Int)",
-      "Array(Char)",
-  )
+err: |
+  type mismatch: expected Array(Char), got Array(Int) at line 2, columns 30-50

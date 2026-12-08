@@ -6,4 +6,5 @@ input_file: src/parser/test_inputs/bad_inputs/returns_missing_comma.clu
 src: |
   p = proc() returns (int bool)
   end p
-err: 'UnexpectedSyntax { got: Bool, want: CommaOrRightParen }'
+err: |
+  unexpected token bool, expected comma or right paren at line 1, columns 25-29

@@ -10,8 +10,5 @@ src: |
   start_up = proc(o: outer)
       o.inner.x := 10
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Struct({x: Int})",
-      name: "set_x",
-  }
+err: |
+  type Struct({x: Int}) has no operation 'set_x' at line 5, columns 5-6

@@ -7,7 +7,5 @@ src: |
   f = proc()
       f := 1
   end f
-err: |-
-  UndefinedSymbol(
-      "f",
-  )
+err: |
+  undefined symbol 'f' at line 2, columns 5-6

@@ -7,4 +7,5 @@ src: |
   p = proc() returns (int)
     return ((1, 2))
   end p
-err: 'UnexpectedToken { got: Comma, want: RParen }'
+err: |
+  unexpected token ,, expected ) at line 2, columns 13-14

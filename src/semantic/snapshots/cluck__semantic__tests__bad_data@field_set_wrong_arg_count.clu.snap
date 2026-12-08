@@ -9,9 +9,5 @@ src: |
   start_up = proc(p: point)
       point$set_x(p)
   end start_up
-err: |-
-  ArgumentCountMismatch {
-      name: "record$set_x",
-      expected: 2,
-      got: 1,
-  }
+err: |
+  'record$set_x' takes 2 arguments, but was given 1 at line 4, columns 5-10

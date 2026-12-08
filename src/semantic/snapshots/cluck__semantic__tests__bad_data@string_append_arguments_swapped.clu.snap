@@ -8,8 +8,5 @@ src: |
       s: string := string$append('a', "b")
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Char",
-      "String",
-  )
+err: |
+  type mismatch: expected String, got Char at line 2, columns 32-35

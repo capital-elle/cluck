@@ -12,7 +12,5 @@ src: |
       q: int
       q, r: int := divmod(7, 2)
   end start_up
-err: |-
-  DuplicateSymbol(
-      "q",
-  )
+err: |
+  duplicate symbol 'q' at line 7, columns 5-6

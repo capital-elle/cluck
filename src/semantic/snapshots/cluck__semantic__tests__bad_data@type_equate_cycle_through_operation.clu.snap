@@ -9,7 +9,5 @@ src: |
 
   start_up = proc()
   end start_up
-err: |-
-  CyclicEquate(
-      "n",
-  )
+err: |
+  equate 'n' depends on itself at line 2, columns 5-6

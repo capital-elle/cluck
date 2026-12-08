@@ -44,6 +44,17 @@ pub fn try_parse_equate_file_str(src: &str) -> Result<Vec<ast::SpannedEquate>, P
     parser::parse_equate_file(&mut crate::lex::TokenStream::new(tokens))
 }
 
+/// Parse a source string with each token's span, as the compiler does, so an error says where it
+/// is. This costs more than [`try_parse_str`] for large sources.
+pub fn try_parse_located_str(src: &str) -> Result<ast::Module, ParseError> {
+    parser::parse_module(&mut spanned_stream(src))
+}
+
+/// Parse an equate file with each token's span, like [`try_parse_located_str`].
+pub fn try_parse_located_equate_file_str(src: &str) -> Result<Vec<ast::SpannedEquate>, ParseError> {
+    parser::parse_equate_file(&mut spanned_stream(src))
+}
+
 /// Parse a source string into a module AST, panicking on parse error.
 pub fn parse_str(src: &str) -> ast::Module {
     try_parse_str(src).expect("test source should parse")
@@ -74,12 +85,26 @@ pub fn analyze_with_library(
     module_name: &str,
     library: &mut Library,
 ) -> Result<sem_tree::Module, SemanticError> {
-    let ast = match register_str(library, module_name, src) {
-        Ok(ast) => ast,
+    analyze_ast(&parse_str(src), module_name, library)
+}
+
+/// Like [`analyze_str`], parsing with spans so an error says where it is.
+pub fn analyze_located_str(src: &str) -> Result<sem_tree::Module, SemanticError> {
+    let ast = try_parse_located_str(src).expect("test source should parse");
+    analyze_ast(&ast, "test_module", &mut Library::new())
+}
+
+fn analyze_ast(
+    ast: &ast::Module,
+    module_name: &str,
+    library: &mut Library,
+) -> Result<sem_tree::Module, SemanticError> {
+    match library.process_module(module_name, ast) {
+        Ok(()) => {}
         Err(LibraryError::Semantic(error)) => return Err(error),
         Err(error) => panic!("test source should register in the library: {error:?}"),
-    };
-    Analyzer::new(module_name, library).analyze(&ast)
+    }
+    Analyzer::new(module_name, library).analyze(ast)
 }
 
 /// Parse and analyze a module with a fresh library, returning the result and library.
@@ -153,6 +178,12 @@ pub fn for_each_fixture_with_extension(
         }
     }
     assert!(failed.is_empty(), "fixtures failed: {failed:?}");
+}
+
+/// The message a user would see for `error`, ending in a newline so a YAML snapshot writes it as a
+/// block of plain text instead of a quoted string.
+pub fn diagnostic(error: impl std::fmt::Display) -> String {
+    format!("{error}\n")
 }
 
 #[macro_export]

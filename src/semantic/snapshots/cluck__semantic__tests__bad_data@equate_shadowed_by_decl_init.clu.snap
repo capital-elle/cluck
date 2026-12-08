@@ -12,7 +12,5 @@ src: |
       limit = 10
       limit, x: int := pair()
   end start_up
-err: |-
-  DuplicateSymbol(
-      "limit",
-  )
+err: |
+  duplicate symbol 'limit' at line 7, columns 5-10

@@ -9,8 +9,5 @@ src: |
   start_up = proc()
       p: point := point${x: 1, z: 2}
   end start_up
-err: |-
-  UnknownField {
-      typ: "Record({x: Int, y: Int})",
-      name: "z",
-  }
+err: |
+  type Record({x: Int, y: Int}) has no field 'z' at line 4, columns 17-35

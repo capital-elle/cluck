@@ -8,7 +8,5 @@ src: |
 
   start_up = proc()
   end start_up
-err: |-
-  NonConstantEquate(
-      "record or struct constructor",
-  )
+err: |
+  record or struct constructor cannot be used in a constant expression at line 1, columns 10-31

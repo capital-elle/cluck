@@ -7,4 +7,5 @@ src: |
   start_up = proc()
     x: int := (xs)[1]
   end start_up
-err: 'UnexpectedToken { got: LBracket, want: End }'
+err: |
+  unexpected token [, expected end at line 2, columns 17-18

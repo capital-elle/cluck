@@ -5,4 +5,5 @@ input_file: src/parser/test_inputs/equate_files/bad/stray_token.equ
 ---
 src: |
   max_size = 100 200
-err: 'UnexpectedSyntax { got: IntegerLiteral(200), want: Equate }'
+err: |
+  unexpected token 200, expected equate at line 1, columns 16-19

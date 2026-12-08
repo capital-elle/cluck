@@ -8,7 +8,5 @@ src: |
       ai = array[int]
       ai := ai$[1]
   end start_up
-err: |-
-  AssignToConstant(
-      "ai",
-  )
+err: |
+  cannot assign to constant 'ai' at line 3, columns 5-7

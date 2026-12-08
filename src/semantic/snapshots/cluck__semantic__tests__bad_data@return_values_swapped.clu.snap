@@ -7,8 +7,5 @@ src: |
   p = proc() returns (int, bool)
     return (true, 1)
   end p
-err: |-
-  TypeMismatch(
-      "Bool",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Bool at line 2, columns 11-15

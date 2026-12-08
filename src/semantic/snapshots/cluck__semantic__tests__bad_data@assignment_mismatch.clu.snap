@@ -8,8 +8,5 @@ src: |
     foo: bool := 5
     return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Bool",
-  )
+err: |
+  type mismatch: expected Bool, got Int at line 2, columns 3-6

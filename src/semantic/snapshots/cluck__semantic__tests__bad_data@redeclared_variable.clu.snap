@@ -9,7 +9,5 @@ src: |
     foo: int := 9
     return (foo)
   end start_up
-err: |-
-  DuplicateSymbol(
-      "foo",
-  )
+err: |
+  duplicate symbol 'foo' at line 3, columns 3-6

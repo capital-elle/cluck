@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       limit = -1.7976931348623157e308 - 1.0
   end start_up
-err: |-
-  ConstantEvaluation(
-      "real$sub signals overflow",
-  )
+err: |
+  constant evaluation failed: real$sub signals overflow at line 2, columns 13-42

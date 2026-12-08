@@ -7,8 +7,5 @@ src: |
   start_up = proc()
       x = -true
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Bool",
-      name: "minus",
-  }
+err: |
+  type Bool has no operation 'minus' at line 2, columns 9-14

@@ -7,8 +7,5 @@ src: |
   start_up = proc(a, b: struct[x: int]) returns (bool)
       return (struct[x: int]$equal(a, b))
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Struct({x: Int})",
-      name: "equal",
-  }
+err: |
+  type Struct({x: Int}) has no operation 'equal' at line 2, columns 13-39

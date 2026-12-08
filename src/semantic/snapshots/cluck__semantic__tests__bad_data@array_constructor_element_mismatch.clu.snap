@@ -8,8 +8,5 @@ src: |
       foo: array[int] := array[int]$[1, true, 3]
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Bool",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Bool at line 2, columns 39-43

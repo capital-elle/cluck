@@ -10,8 +10,5 @@ src: |
   start_up = proc(s: struct_point) returns (int)
       return (rec_point$get_x(s))
   end start_up
-err: |-
-  TypeMismatch(
-      "Struct({x: Int, y: Int})",
-      "Record({x: Int, y: Int})",
-  )
+err: |
+  type mismatch: expected Record({x: Int, y: Int}), got Struct({x: Int, y: Int}) at line 5, columns 29-30

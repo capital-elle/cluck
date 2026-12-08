@@ -7,4 +7,5 @@ src: |
   start_up = proc()
       limit = 1.0e400
   end start_up
-err: RealLiteralOverflow
+err: |
+  real literal overflows at line 2, columns 13-20

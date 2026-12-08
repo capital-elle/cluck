@@ -11,7 +11,5 @@ src: |
   start_up = proc()
       a, A: int := divmod(7, 2)
   end start_up
-err: |-
-  DuplicateSymbol(
-      "a",
-  )
+err: |
+  duplicate symbol 'a' at line 6, columns 5-6

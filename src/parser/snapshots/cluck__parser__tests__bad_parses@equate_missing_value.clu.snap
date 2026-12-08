@@ -7,4 +7,5 @@ src: |
   start_up = proc()
     limit = ;
   end start_up
-err: 'UnexpectedSyntax { got: Semicolon, want: Expression }'
+err: |
+  unexpected token ;, expected expression at line 2, columns 11-12

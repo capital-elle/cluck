@@ -7,8 +7,5 @@ src: |
   start_up = proc()
       s: struct[a: int] := record[a: int]${a: 1}
   end start_up
-err: |-
-  TypeMismatch(
-      "Record({a: Int})",
-      "Struct({a: Int})",
-  )
+err: |
+  type mismatch: expected Struct({a: Int}), got Record({a: Int}) at line 2, columns 5-6

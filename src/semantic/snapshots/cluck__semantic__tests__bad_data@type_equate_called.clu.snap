@@ -8,7 +8,5 @@ src: |
       ai = array[int]
       ai()
   end start_up
-err: |-
-  NotCallable(
-      "ai",
-  )
+err: |
+  'ai' is not a procedure at line 3, columns 5-7

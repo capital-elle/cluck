@@ -8,7 +8,5 @@ src: |
       a = b[1].x
       b = a
   end start_up
-err: |-
-  CyclicEquate(
-      "a",
-  )
+err: |
+  equate 'a' depends on itself at line 3, columns 9-10

@@ -8,7 +8,5 @@ src: |
       s = string$rest("ab", 0)
       return (0)
   end start_up
-err: |-
-  ConstantEvaluation(
-      "string$rest signals bounds",
-  )
+err: |
+  constant evaluation failed: string$rest signals bounds at line 2, columns 9-29

@@ -9,8 +9,5 @@ src: |
   start_up = proc()
       p: point := point${z: 3}
   end start_up
-err: |-
-  MissingField {
-      typ: "Record({x: Int, y: Int, z: Int})",
-      name: "x",
-  }
+err: |
+  missing field 'x' for type Record({x: Int, y: Int, z: Int}) at line 4, columns 17-29

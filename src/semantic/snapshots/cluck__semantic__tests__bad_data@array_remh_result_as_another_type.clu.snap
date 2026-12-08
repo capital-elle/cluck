@@ -1,6 +1,5 @@
 ---
 source: src/semantic/mod.rs
-assertion_line: 64
 expression: s
 input_file: src/semantic/test_inputs/bad/array_remh_result_as_another_type.clu
 ---
@@ -10,8 +9,5 @@ src: |
       s: string := array[int]$remh(a)
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "String",
-  )
+err: |
+  type mismatch: expected String, got Int at line 3, columns 5-6

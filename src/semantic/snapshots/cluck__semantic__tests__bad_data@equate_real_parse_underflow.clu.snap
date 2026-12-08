@@ -8,7 +8,5 @@ src: |
   start_up = proc()
       a = real$parse("-2.2250738585072013e-308")
   end start_up
-err: |-
-  ConstantEvaluation(
-      "real$parse signals underflow",
-  )
+err: |
+  constant evaluation failed: real$parse signals underflow at line 3, columns 9-47

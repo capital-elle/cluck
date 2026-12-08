@@ -8,7 +8,5 @@ src: |
       a: array[int] := array[int]$create
       return (0)
   end start_up
-err: |-
-  Unsupported(
-      "a type operation used as a value",
-  )
+err: |
+  unsupported: a type operation used as a value at line 2, columns 22-39

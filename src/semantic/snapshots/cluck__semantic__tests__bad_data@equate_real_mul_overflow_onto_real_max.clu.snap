@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       limit = 1.1 * 1.6342664862384688e308
   end start_up
-err: |-
-  ConstantEvaluation(
-      "real$mul signals overflow",
-  )
+err: |
+  constant evaluation failed: real$mul signals overflow at line 2, columns 13-41

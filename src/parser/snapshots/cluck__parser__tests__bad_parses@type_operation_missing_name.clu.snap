@@ -8,4 +8,5 @@ src: |
       n: int := int$(1, 2)
       return (n)
   end start_up
-err: 'UnexpectedSyntax { got: LParen, want: OperationNameOrConstructor }'
+err: |
+  unexpected token (, expected operation name, left bracket or left brace at line 2, columns 19-20

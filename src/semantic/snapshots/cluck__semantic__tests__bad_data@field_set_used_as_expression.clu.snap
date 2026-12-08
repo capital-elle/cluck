@@ -9,8 +9,5 @@ src: |
   start_up = proc(p: point) returns (int)
       return (point$set_x(p, 10))
   end start_up
-err: |-
-  CallNotSingleValued {
-      name: "record$set_x",
-      results: 0,
-  }
+err: |
+  'record$set_x' returns 0 values, but a call used as an expression must return exactly one at line 4, columns 13-31

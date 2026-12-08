@@ -8,7 +8,5 @@ src: |
       ai = array[int]
       n = ai + 1
   end start_up
-err: |-
-  NotAValue(
-      "ai",
-  )
+err: |
+  'ai' is a type, not a value at line 3, columns 9-11

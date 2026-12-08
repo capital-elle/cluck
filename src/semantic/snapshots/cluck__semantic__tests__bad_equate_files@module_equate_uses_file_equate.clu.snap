@@ -13,7 +13,5 @@ src: |
       limit: int := 5
       return (doubled + limit)
   end start_up
-res: |-
-  DuplicateSymbol(
-      "limit",
-  )
+res: |
+  duplicate symbol 'limit' at line 5, columns 5-10

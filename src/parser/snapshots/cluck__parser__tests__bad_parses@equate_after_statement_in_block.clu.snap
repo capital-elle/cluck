@@ -10,4 +10,5 @@ src: |
       limit = 10
     end
   end start_up
-err: ParseFailed("equates must appear at the start of a body")
+err: |
+  parse failed: equates must appear at the start of a body at line 4, columns 5-10

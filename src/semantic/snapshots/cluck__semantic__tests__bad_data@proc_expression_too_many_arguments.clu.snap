@@ -11,9 +11,5 @@ src: |
   start_up = proc() returns (int)
       return (f(true, "extra"))
   end start_up
-err: |-
-  ArgumentCountMismatch {
-      name: "f",
-      expected: 1,
-      got: 2,
-  }
+err: |
+  'f' takes 1 arguments, but was given 2 at line 6, columns 13-29

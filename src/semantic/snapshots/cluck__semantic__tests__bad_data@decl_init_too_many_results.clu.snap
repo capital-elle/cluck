@@ -11,8 +11,5 @@ src: |
   start_up = proc()
       a, b: int := triple()
   end start_up
-err: |-
-  AssignmentCountMismatch {
-      expected: 2,
-      got: 3,
-  }
+err: |
+  wrong number of values in assignment: expected 2, got 3 at line 6, columns 5-6

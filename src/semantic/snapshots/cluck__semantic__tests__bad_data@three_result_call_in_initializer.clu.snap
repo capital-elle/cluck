@@ -12,8 +12,5 @@ src: |
       x: int := triple()
       return (x)
   end p
-err: |-
-  CallNotSingleValued {
-      name: "triple",
-      results: 3,
-  }
+err: |
+  'triple' returns 3 values, but a call used as an expression must return exactly one at line 6, columns 15-23

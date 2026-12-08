@@ -10,8 +10,5 @@ src: |
       x: int := stream$putl(out, "x")
       return (x)
   end start_up
-err: |-
-  CallNotSingleValued {
-      name: "stream$putl",
-      results: 0,
-  }
+err: |
+  'stream$putl' returns 0 values, but a call used as an expression must return exactly one at line 4, columns 15-36

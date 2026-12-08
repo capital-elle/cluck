@@ -13,7 +13,5 @@ src: |
       end
       return (max_size)
   end start_up
-res: |-
-  DuplicateSymbol(
-      "max_size",
-  )
+res: |
+  duplicate symbol 'max_size' at line 2, columns 1-9

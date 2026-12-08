@@ -9,8 +9,5 @@ src: |
   start_up = proc(p: point) returns (int)
       return (point$get_x[int](p))
   end start_up
-err: |-
-  OperationTakesNoParameters {
-      typ: "Record({x: Int, y: Int})",
-      name: "get_x",
-  }
+err: |
+  operation 'Record({x: Int, y: Int})$get_x' takes no parameters at line 4, columns 13-32

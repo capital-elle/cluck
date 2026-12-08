@@ -15,8 +15,5 @@ src: |
   p = proc ()
       use(pair())
   end p
-err: |-
-  CallNotSingleValued {
-      name: "pair",
-      results: 2,
-  }
+err: |
+  'pair' returns 2 values, but a call used as an expression must return exactly one at line 10, columns 9-15

@@ -9,7 +9,5 @@ src: |
   start_up = proc()
       p: point := point${x: 1, y: 2, x: 3}
   end start_up
-err: |-
-  DuplicateField(
-      "x",
-  )
+err: |
+  duplicate field 'x' at line 4, columns 17-41

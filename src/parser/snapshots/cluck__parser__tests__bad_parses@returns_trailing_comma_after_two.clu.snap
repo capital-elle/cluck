@@ -6,4 +6,5 @@ input_file: src/parser/test_inputs/bad_inputs/returns_trailing_comma_after_two.c
 src: |
   p = proc() returns (int, bool,)
   end p
-err: 'ExpectedTypeSpecifier { got: RParen }'
+err: |
+  unexpected token ), expected type specifier at line 1, columns 31-32

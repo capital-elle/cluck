@@ -8,4 +8,5 @@ src: |
       int$add
       return (0)
   end start_up
-err: ParseFailed("expected an invocation, element update, or field update")
+err: |
+  parse failed: expected an invocation, element update, or field update at line 2, columns 5-8

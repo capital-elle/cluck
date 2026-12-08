@@ -8,8 +8,5 @@ src: |
       a, b: int
       a, b := 1, 2, 3
   end start_up
-err: |-
-  AssignmentCountMismatch {
-      expected: 2,
-      got: 3,
-  }
+err: |
+  wrong number of values in assignment: expected 2, got 3 at line 3, columns 5-6

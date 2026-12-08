@@ -8,8 +8,5 @@ src: |
       a = b.x
       b = 5
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Int",
-      name: "get_x",
-  }
+err: |
+  type Int has no operation 'get_x' at line 2, columns 9-12

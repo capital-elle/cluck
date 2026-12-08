@@ -7,4 +7,5 @@ src: |
   p = proc() returns (int, int)
     return (1 2)
   end p
-err: 'UnexpectedSyntax { got: IntegerLiteral(2), want: CommaOrRightParen }'
+err: |
+  unexpected token 2, expected comma or right paren at line 2, columns 13-14

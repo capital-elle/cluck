@@ -8,7 +8,5 @@ src: |
   start_up = proc()
       n = real$r2i(9223372036854775808.0)
   end start_up
-err: |-
-  ConstantEvaluation(
-      "real$r2i signals overflow",
-  )
+err: |
+  constant evaluation failed: real$r2i signals overflow at line 3, columns 9-40

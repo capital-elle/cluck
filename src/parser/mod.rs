@@ -236,7 +236,8 @@ fn parse_parenthesized_list<T>(
 mod tests {
     use crate::assert_pretty_snapshot;
     use crate::testing::utils::{
-        for_each_fixture, for_each_fixture_with_extension, parse_str, try_parse_equate_file_str,
+        diagnostic, for_each_fixture, for_each_fixture_with_extension, parse_str,
+        try_parse_equate_file_str, try_parse_located_equate_file_str, try_parse_located_str,
         try_parse_str,
     };
 
@@ -263,11 +264,11 @@ mod tests {
     fn test_bad_parses() {
         for_each_fixture(file!(), "test_inputs/bad_inputs", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
-            let module = try_parse_str(&src_txt);
-            assert!(module.is_err());
             let r = TestData {
                 src: src_txt.to_owned(),
-                err: format!("{:?}", module.unwrap_err()),
+                err: diagnostic(
+                    try_parse_located_str(&src_txt).expect_err("fixture should fail to parse"),
+                ),
             };
             assert_pretty_snapshot!(r);
         })
@@ -305,7 +306,10 @@ mod tests {
             let src_txt = std::fs::read_to_string(path).unwrap();
             let r = TestData {
                 src: src_txt.to_owned(),
-                err: format!("{:?}", try_parse_equate_file_str(&src_txt).unwrap_err()),
+                err: diagnostic(
+                    try_parse_located_equate_file_str(&src_txt)
+                        .expect_err("fixture should fail to parse"),
+                ),
             };
             assert_pretty_snapshot!(r);
         })

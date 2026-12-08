@@ -10,8 +10,5 @@ src: |
       c: array[int] := a + b
       return (0)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Array(Int)",
-      name: "add",
-  }
+err: |
+  type Array(Int) has no operation 'add' at line 4, columns 22-27

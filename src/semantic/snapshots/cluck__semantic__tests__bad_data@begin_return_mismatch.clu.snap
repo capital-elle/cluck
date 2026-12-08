@@ -9,8 +9,5 @@ src: |
       return(true)
     end
   end start_up
-err: |-
-  TypeMismatch(
-      "Bool",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Bool at line 3, columns 12-16

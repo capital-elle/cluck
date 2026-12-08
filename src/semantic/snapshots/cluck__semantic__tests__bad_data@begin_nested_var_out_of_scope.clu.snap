@@ -12,7 +12,5 @@ src: |
       inner := 2
     end
   end start_up
-err: |-
-  UndefinedSymbol(
-      "inner",
-  )
+err: |
+  undefined symbol 'inner' at line 6, columns 5-10

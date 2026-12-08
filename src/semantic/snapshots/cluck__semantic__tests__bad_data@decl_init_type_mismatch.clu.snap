@@ -11,8 +11,5 @@ src: |
   start_up = proc()
       x: int, ok: int := lookup(1)
   end start_up
-err: |-
-  TypeMismatch(
-      "Bool",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Bool at line 6, columns 5-6

@@ -10,7 +10,5 @@ src: |
           n: int := 1
       end
   end start_up
-err: |-
-  DuplicateSymbol(
-      "n",
-  )
+err: |
+  duplicate symbol 'n' at line 4, columns 9-10

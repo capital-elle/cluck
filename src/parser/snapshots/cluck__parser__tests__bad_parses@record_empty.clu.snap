@@ -7,4 +7,5 @@ src: |
   start_up = proc()
       p: record[]
   end start_up
-err: 'UnexpectedToken { got: RBracket, want: Identifier }'
+err: |
+  unexpected token ], expected identifier at line 2, columns 15-16

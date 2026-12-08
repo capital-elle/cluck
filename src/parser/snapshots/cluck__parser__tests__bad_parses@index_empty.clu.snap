@@ -7,4 +7,5 @@ src: |
   start_up = proc()
     x: int := xs[]
   end start_up
-err: 'UnexpectedSyntax { got: RBracket, want: Expression }'
+err: |
+  unexpected token ], expected expression at line 2, columns 16-17

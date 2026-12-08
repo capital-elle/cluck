@@ -9,8 +9,5 @@ src: |
       array[int]$store(a, 1, 'x')
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Char",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Char at line 3, columns 28-31

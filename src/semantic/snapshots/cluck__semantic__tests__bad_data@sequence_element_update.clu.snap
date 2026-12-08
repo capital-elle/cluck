@@ -9,8 +9,5 @@ src: |
       s[1] := 2
       return (0)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Sequence(Int)",
-      name: "store",
-  }
+err: |
+  type Sequence(Int) has no operation 'store' at line 3, columns 5-6

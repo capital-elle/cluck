@@ -10,7 +10,5 @@ src: |
           limit = x
       end
   end start_up
-err: |-
-  NonConstantEquate(
-      "'x'",
-  )
+err: |
+  'x' cannot be used in a constant expression at line 4, columns 17-18

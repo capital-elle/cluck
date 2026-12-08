@@ -7,8 +7,5 @@ src: |
   update = proc(s: string)
       s[1] := 'a'
   end update
-err: |-
-  UnknownOperation {
-      typ: "String",
-      name: "store",
-  }
+err: |
+  type String has no operation 'store' at line 2, columns 5-6

@@ -8,7 +8,5 @@ src: |
       limit = 10
       limit = 11
   end start_up
-err: |-
-  DuplicateSymbol(
-      "limit",
-  )
+err: |
+  duplicate symbol 'limit' at line 3, columns 5-15

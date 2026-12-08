@@ -7,8 +7,5 @@ src: |
   start_up = proc() returns (bool)
       return (null$equal(nil, true))
   end start_up
-err: |-
-  TypeMismatch(
-      "Bool",
-      "Null",
-  )
+err: |
+  type mismatch: expected Null, got Bool at line 2, columns 29-33

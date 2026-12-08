@@ -8,7 +8,5 @@ src: |
       f: int := 1
       return (f)
   end f
-err: |-
-  DuplicateSymbol(
-      "f",
-  )
+err: |
+  duplicate symbol 'f' at line 2, columns 5-6

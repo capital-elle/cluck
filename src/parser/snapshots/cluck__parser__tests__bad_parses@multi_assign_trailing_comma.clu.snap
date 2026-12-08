@@ -7,4 +7,5 @@ src: |
   start_up = proc()
     a, b := c,
   end start_up
-err: 'UnexpectedSyntax { got: End, want: Expression }'
+err: |
+  unexpected token end, expected expression at line 3, columns 1-4

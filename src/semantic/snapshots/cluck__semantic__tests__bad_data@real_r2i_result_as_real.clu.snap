@@ -8,8 +8,5 @@ src: |
       r: real := real$r2i(2.5)
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Real",
-  )
+err: |
+  type mismatch: expected Real, got Int at line 2, columns 5-6

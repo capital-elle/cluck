@@ -9,7 +9,5 @@ src: |
   start_up = proc()
       o: stream := stream$primary_output()
   end start_up
-err: |-
-  NotAType(
-      "stream",
-  )
+err: |
+  'stream' is not a type at line 4, columns 5-6

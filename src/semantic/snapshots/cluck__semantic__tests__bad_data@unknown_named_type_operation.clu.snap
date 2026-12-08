@@ -8,7 +8,5 @@ src: |
       widget$create()
       return (0)
   end start_up
-err: |-
-  UndefinedSymbol(
-      "widget",
-  )
+err: |
+  undefined symbol 'widget' at line 2, columns 5-11
