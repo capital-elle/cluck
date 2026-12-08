@@ -89,9 +89,30 @@ res: |-
                                                       Int,
                                                   ),
                                                   exp: Primary(
-                                                      SequenceConstructor {
-                                                          elem_type: Int,
-                                                          vals: [
+                                                      ChainedCall {
+                                                          op: ResolvedOp(
+                                                              sequence$constructor_addh,
+                                                              Sequence(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          first: TypedExpression {
+                                                              typ: Sequence(
+                                                                  Int,
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          sequence$new,
+                                                                          Sequence(
+                                                                              Int,
+                                                                          ),
+                                                                      ),
+                                                                      args: [],
+                                                                  },
+                                                              ),
+                                                          },
+                                                          rest: [
                                                               TypedExpression {
                                                                   typ: Int,
                                                                   exp: Primary(
@@ -148,9 +169,14 @@ res: |-
                                       String,
                                   ),
                                   exp: Primary(
-                                      SequenceConstructor {
-                                          elem_type: String,
-                                          vals: [],
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$new,
+                                              Sequence(
+                                                  String,
+                                              ),
+                                          ),
+                                          args: [],
                                       },
                                   ),
                               },
@@ -169,19 +195,65 @@ res: |-
                                       ),
                                   ),
                                   exp: Primary(
-                                      SequenceConstructor {
-                                          elem_type: Sequence(
-                                              Char,
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              sequence$constructor_addh,
+                                              Sequence(
+                                                  Sequence(
+                                                      Char,
+                                                  ),
+                                              ),
                                           ),
-                                          vals: [
+                                          first: TypedExpression {
+                                              typ: Sequence(
+                                                  Sequence(
+                                                      Char,
+                                                  ),
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          sequence$new,
+                                                          Sequence(
+                                                              Sequence(
+                                                                  Char,
+                                                              ),
+                                                          ),
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
                                               TypedExpression {
                                                   typ: Sequence(
                                                       Char,
                                                   ),
                                                   exp: Primary(
-                                                      SequenceConstructor {
-                                                          elem_type: Char,
-                                                          vals: [
+                                                      ChainedCall {
+                                                          op: ResolvedOp(
+                                                              sequence$constructor_addh,
+                                                              Sequence(
+                                                                  Char,
+                                                              ),
+                                                          ),
+                                                          first: TypedExpression {
+                                                              typ: Sequence(
+                                                                  Char,
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          sequence$new,
+                                                                          Sequence(
+                                                                              Char,
+                                                                          ),
+                                                                      ),
+                                                                      args: [],
+                                                                  },
+                                                              ),
+                                                          },
+                                                          rest: [
                                                               TypedExpression {
                                                                   typ: Char,
                                                                   exp: Primary(
@@ -213,11 +285,36 @@ res: |-
                                       ),
                                   ),
                                   exp: Primary(
-                                      SequenceConstructor {
-                                          elem_type: Array(
-                                              Int,
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              sequence$constructor_addh,
+                                              Sequence(
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
                                           ),
-                                          vals: [
+                                          first: TypedExpression {
+                                              typ: Sequence(
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          sequence$new,
+                                                          Sequence(
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
                                               TypedExpression {
                                                   typ: Array(
                                                       Int,
