@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/iter_instead_of_proc.clu
+---
+src: |
+  count = iter(n: int) yields (int)
+  end count
+err: |
+  unexpected token iter, expected proc at line 1, columns 9-13

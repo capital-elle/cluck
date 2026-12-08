@@ -235,6 +235,7 @@ fn parse_parenthesized_list<T>(
 #[cfg(test)]
 mod tests {
     use crate::assert_pretty_snapshot;
+    use crate::parser::ast;
     use crate::testing::utils::{
         diagnostic, for_each_fixture, for_each_fixture_with_extension, parse_str,
         try_parse_equate_file_str, try_parse_located_equate_file_str, try_parse_located_str,
@@ -258,6 +259,15 @@ mod tests {
     #[test]
     fn invalid_initializer_returns_parse_error() {
         assert!(try_parse_str("start_up = proc()\n  value: int := )\nend start_up").is_err());
+    }
+
+    #[test]
+    fn parenthesized_equate_span_includes_closing_paren() {
+        let ast = try_parse_located_str("start_up = proc()\n  limit = (10);\nend start_up\n")
+            .expect("source should parse");
+        let ast::TopLevelItem::Procedure(proc) = &ast.components[0].node;
+        let span = proc.body.equates[0].span.expect("equate span");
+        assert_eq!(span.to_string(), "line 2, columns 3-15");
     }
 
     #[test]
