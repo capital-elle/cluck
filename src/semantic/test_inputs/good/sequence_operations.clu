@@ -1,0 +1,15 @@
+qi = sequence[int]
+
+start_up = proc() returns (int)
+    s: qi := qi$new()
+    s := qi$addh(qi$e2s(2), 3)
+    s := qi$addl(s, 1)
+    s := qi$replace(s, 2, qi$fetch(s, 1))
+    s := qi$remh(qi$reml(s)) || qi$subseq(s, 2, 5)
+    f: qi := qi$fill(3, s[1])
+    if qi$empty(f) then return (qi$bottom(s)) end
+    letters: sequence[char] := sequence[char]$a2s(array[char]$['a', 'b'])
+    a: array[char] := sequence[char]$s2a(letters)
+    nested: sequence[array[int]] := sequence[array[int]]$e2s(array[int]$new())
+    return (qi$size(s) + qi$top(f) + sequence[array[int]]$top(nested)[1])
+end start_up
