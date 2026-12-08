@@ -1,0 +1,6 @@
+start_up = proc () returns (int)
+    q = sequence[int]$[10, 20]
+    r = sequence[int]$addh(q, 30)
+    n = sequence[int]$size(r)
+    return (r[3] + n)
+end start_up
