@@ -359,6 +359,9 @@ impl TypeSpec {
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
             ast::TypeSpec::Array(inner) => TypeSpec::Array(Arc::new(Self::resolve(inner, named)?)),
+            ast::TypeSpec::Sequence(_) => {
+                return Err(SemanticError::Unsupported("sequence types".to_owned()))
+            }
             ast::TypeSpec::Record(fields) => TypeSpec::Record(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Struct(fields) => TypeSpec::Struct(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Named(name) => named(name)?,
