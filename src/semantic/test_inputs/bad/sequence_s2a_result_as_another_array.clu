@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    a: array[char] := sequence[int]$s2a(sequence[int]$new())
+    return (0)
+end start_up

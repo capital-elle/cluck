@@ -1,0 +1,770 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/sequence_operations.clu
+---
+src: |
+  qi = sequence[int]
+
+  start_up = proc() returns (int)
+      s: qi := qi$new()
+      s := qi$addh(qi$e2s(2), 3)
+      s := qi$addl(s, 1)
+      s := qi$replace(s, 2, qi$fetch(s, 1))
+      s := qi$remh(qi$reml(s)) || qi$subseq(s, 2, 5)
+      f: qi := qi$fill(3, s[1])
+      if qi$empty(f) then return (qi$bottom(s)) end
+      letters: sequence[char] := sequence[char]$a2s(array[char]$['a', 'b'])
+      a: array[char] := sequence[char]$s2a(letters)
+      nested: sequence[array[int]] := sequence[array[int]]$e2s(array[int]$new())
+      return (qi$size(s) + qi$top(f) + sequence[array[int]]$top(nested)[1])
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "s",
+                              typ: Sequence(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$new,
+                                              Sequence(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "s",
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$addh,
+                                              Sequence(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              sequence$e2s,
+                                                              Sequence(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          2,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          3,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "s",
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$addl,
+                                              Sequence(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "s",
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$replace,
+                                              Sequence(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "s",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              sequence$fetch,
+                                                              Sequence(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Sequence(
+                                                                      Int,
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "s",
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$concat,
+                                              Sequence(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              sequence$remh,
+                                                              Sequence(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Sequence(
+                                                                      Int,
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              sequence$reml,
+                                                                              Sequence(
+                                                                                  Int,
+                                                                              ),
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Sequence(
+                                                                                      Int,
+                                                                                  ),
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "s",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              sequence$subseq,
+                                                              Sequence(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Sequence(
+                                                                      Int,
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          2,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          5,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "f",
+                              typ: Sequence(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$fill,
+                                              Sequence(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          3,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              sequence$fetch,
+                                                              Sequence(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Sequence(
+                                                                      Int,
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$empty,
+                                              Sequence(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "f",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              sequence$bottom,
+                                                              Sequence(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Sequence(
+                                                                      Int,
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          InitializeVariable {
+                              name: "letters",
+                              typ: Sequence(
+                                  Char,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Char,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$a2s,
+                                              Sequence(
+                                                  Char,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Char,
+                                                  ),
+                                                  exp: Primary(
+                                                      ChainedCall {
+                                                          op: ResolvedOp(
+                                                              array$constructor_addh,
+                                                              Array(
+                                                                  Char,
+                                                              ),
+                                                          ),
+                                                          first: TypedExpression {
+                                                              typ: Array(
+                                                                  Char,
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          array$create,
+                                                                          Array(
+                                                                              Char,
+                                                                          ),
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      1,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                          rest: [
+                                                              TypedExpression {
+                                                                  typ: Char,
+                                                                  exp: Primary(
+                                                                      CharLiteral(
+                                                                          'a',
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Char,
+                                                                  exp: Primary(
+                                                                      CharLiteral(
+                                                                          'b',
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "a",
+                              typ: Array(
+                                  Char,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Char,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$s2a,
+                                              Sequence(
+                                                  Char,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Char,
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "letters",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "nested",
+                              typ: Sequence(
+                                  Array(
+                                      Int,
+                                  ),
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Array(
+                                          Int,
+                                      ),
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$e2s,
+                                              Sequence(
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              array$new,
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$add,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  int$add,
+                                                                  Int,
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          BuiltinCall {
+                                                                              op: ResolvedOp(
+                                                                                  sequence$size,
+                                                                                  Sequence(
+                                                                                      Int,
+                                                                                  ),
+                                                                              ),
+                                                                              args: [
+                                                                                  TypedExpression {
+                                                                                      typ: Sequence(
+                                                                                          Int,
+                                                                                      ),
+                                                                                      exp: Primary(
+                                                                                          Identifier(
+                                                                                              "s",
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                      ),
+                                                                  },
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          BuiltinCall {
+                                                                              op: ResolvedOp(
+                                                                                  sequence$top,
+                                                                                  Sequence(
+                                                                                      Int,
+                                                                                  ),
+                                                                              ),
+                                                                              args: [
+                                                                                  TypedExpression {
+                                                                                      typ: Sequence(
+                                                                                          Int,
+                                                                                      ),
+                                                                                      exp: Primary(
+                                                                                          Identifier(
+                                                                                              "f",
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  array$fetch,
+                                                                  Array(
+                                                                      Int,
+                                                                  ),
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Array(
+                                                                          Int,
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          BuiltinCall {
+                                                                              op: ResolvedOp(
+                                                                                  sequence$top,
+                                                                                  Sequence(
+                                                                                      Array(
+                                                                                          Int,
+                                                                                      ),
+                                                                                  ),
+                                                                              ),
+                                                                              args: [
+                                                                                  TypedExpression {
+                                                                                      typ: Sequence(
+                                                                                          Array(
+                                                                                              Int,
+                                                                                          ),
+                                                                                      ),
+                                                                                      exp: Primary(
+                                                                                          Identifier(
+                                                                                              "nested",
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                      ),
+                                                                  },
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              1,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

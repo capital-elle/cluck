@@ -60,28 +60,6 @@ size_t position_of(const cluck::RuntimeArray *array, int64_t index, const char *
     return static_cast<size_t>(offset);
 }
 
-// A result goes at the start of its slot in its own width, so a one-byte
-// element is one byte, as the outcome convention requires.
-void read_element(clu_slot *out, const cluck::RuntimeArray *array, size_t position)
-{
-    const auto *storage = static_cast<const uint8_t *>(array->elements);
-    if (array->elem_size == 1) {
-        out[0].b = storage[position];
-    } else {
-        std::memcpy(&out[0], storage + position * sizeof(uint64_t), sizeof(uint64_t));
-    }
-}
-
-void write_element(cluck::RuntimeArray *array, size_t position, uint64_t element)
-{
-    auto *storage = static_cast<uint8_t *>(array->elements);
-    if (array->elem_size == 1) {
-        storage[position] = static_cast<uint8_t>(element);
-    } else {
-        std::memcpy(storage + position * sizeof(element), &element, sizeof(element));
-    }
-}
-
 void move_elements(cluck::RuntimeArray *array, size_t to, size_t from, size_t count)
 {
     if (count == 0) {
@@ -147,6 +125,56 @@ uint32_t new_empty_array(clu_slot *out, int64_t low, int64_t elem_size)
 }
 } // namespace
 
+// A result goes at the start of its slot in its own width, so a one-byte
+// element is one byte, as the outcome convention requires.
+void cluck::read_element(clu_slot *out, const RuntimeArray *array, size_t position)
+{
+    const auto *storage = static_cast<const uint8_t *>(array->elements);
+    if (array->elem_size == 1) {
+        out[0].b = storage[position];
+    } else {
+        std::memcpy(&out[0], storage + position * sizeof(uint64_t), sizeof(uint64_t));
+    }
+}
+
+void cluck::write_element(RuntimeArray *array, size_t position, uint64_t element)
+{
+    auto *storage = static_cast<uint8_t *>(array->elements);
+    if (array->elem_size == 1) {
+        storage[position] = static_cast<uint8_t>(element);
+    } else {
+        std::memcpy(storage + position * sizeof(element), &element, sizeof(element));
+    }
+}
+
+uint32_t cluck::new_array(clu_slot *out, int64_t low, uint64_t size, int64_t elem_size)
+{
+    check_elem_size(elem_size);
+    if (size > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) {
+        return cluck::fail_size_overflow(out);
+    }
+    if (high_bound_overflows(low, static_cast<int64_t>(size))) {
+        return cluck::fail_high_bound_overflow(out);
+    }
+    if (size > max_capacity(elem_size)) {
+        return cluck::fail_out_of_memory(out);
+    }
+    const uint32_t created = new_empty_array(out, low, elem_size);
+    if (created != CLU_RT_NORMAL || size == 0) {
+        return created;
+    }
+    const auto count = static_cast<size_t>(size);
+    void *elements = cluck::new_elements(elem_size, count);
+    if (elements == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    auto *array = static_cast<cluck::RuntimeArray *>(out[0].p);
+    array->elements = elements;
+    array->size = static_cast<int64_t>(size);
+    array->capacity = count;
+    return CLU_RT_NORMAL;
+}
+
 // These plain C symbols are private compiler/runtime calls, not for native
 // code. The compiler passes an explicit signed low bound (default 1), and
 // element words contain opaque bits: eight bytes for ints, binary64 reals and
@@ -209,33 +237,20 @@ extern "C" uint32_t CLU_RT_array_fill(clu_slot *out, int64_t low, int64_t size, 
     if (size < 0) {
         array_failure("fill: negative_size");
     }
-    if (high_bound_overflows(low, size)) {
-        return cluck::fail_high_bound_overflow(out);
-    }
-    if (static_cast<uint64_t>(size) > max_capacity(elem_size)) {
-        return cluck::fail_out_of_memory(out);
-    }
-    const uint32_t created = new_empty_array(out, low, elem_size);
+    const uint32_t created = cluck::new_array(out, low, static_cast<uint64_t>(size), elem_size);
     if (created != CLU_RT_NORMAL || size == 0) {
         return created;
     }
+    auto *array = static_cast<cluck::RuntimeArray *>(out[0].p);
     const auto count = static_cast<size_t>(size);
-    void *elements = cluck::new_elements(elem_size, count);
-    if (elements == nullptr) {
-        return cluck::fail_out_of_memory(out);
-    }
     if (elem_size == 1) {
-        std::memset(elements, static_cast<uint8_t>(element), count);
+        std::memset(array->elements, static_cast<uint8_t>(element), count);
     } else {
-        auto *words = static_cast<uint8_t *>(elements);
+        auto *words = static_cast<uint8_t *>(array->elements);
         for (size_t i = 0; i < count; ++i) {
             std::memcpy(words + i * sizeof(element), &element, sizeof(element));
         }
     }
-    auto *array = static_cast<cluck::RuntimeArray *>(out[0].p);
-    array->elements = elements;
-    array->size = size;
-    array->capacity = count;
     return CLU_RT_NORMAL;
 }
 
@@ -262,7 +277,7 @@ extern "C" uint32_t CLU_RT_array_addh(clu_slot *out, void *handle, uint64_t elem
     if (reserved != CLU_RT_NORMAL) {
         return reserved;
     }
-    write_element(array, static_cast<size_t>(array->size), element);
+    cluck::write_element(array, static_cast<size_t>(array->size), element);
     ++array->size;
     return CLU_RT_NORMAL;
 }
@@ -280,7 +295,7 @@ extern "C" uint32_t CLU_RT_array_addl(clu_slot *out, void *handle, uint64_t elem
         return reserved;
     }
     move_elements(array, 1, 0, static_cast<size_t>(array->size));
-    write_element(array, 0, element);
+    cluck::write_element(array, 0, element);
     ++array->size;
     --array->low;
     return CLU_RT_NORMAL;
@@ -298,7 +313,7 @@ extern "C" uint32_t CLU_RT_array_remh(clu_slot *out, void *handle)
         return cluck::fail_high_bound_overflow(out);
     }
     const auto last = static_cast<size_t>(array->size - 1);
-    read_element(out, array, last);
+    cluck::read_element(out, array, last);
     clear_elements(array, last, 1);
     --array->size;
     return CLU_RT_NORMAL;
@@ -313,7 +328,7 @@ extern "C" uint32_t CLU_RT_array_reml(clu_slot *out, void *handle)
     if (array->low == std::numeric_limits<int64_t>::max()) {
         return cluck::fail_low_bound_overflow(out);
     }
-    read_element(out, array, 0);
+    cluck::read_element(out, array, 0);
     const auto rest = static_cast<size_t>(array->size - 1);
     move_elements(array, 0, 1, rest);
     clear_elements(array, rest, 1);
@@ -364,14 +379,14 @@ extern "C" uint32_t CLU_RT_array_trim(clu_slot *out, void *handle, int64_t low, 
 extern "C" uint32_t CLU_RT_array_fetch(clu_slot *out, void *handle, int64_t index)
 {
     const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
-    read_element(out, array, position_of(array, index, "fetch: bounds"));
+    cluck::read_element(out, array, position_of(array, index, "fetch: bounds"));
     return CLU_RT_NORMAL;
 }
 
 extern "C" uint32_t CLU_RT_array_store(clu_slot *, void *handle, int64_t index, uint64_t element)
 {
     auto *array = static_cast<cluck::RuntimeArray *>(handle);
-    write_element(array, position_of(array, index, "store: bounds"), element);
+    cluck::write_element(array, position_of(array, index, "store: bounds"), element);
     return CLU_RT_NORMAL;
 }
 
@@ -381,7 +396,7 @@ extern "C" uint32_t CLU_RT_array_bottom(clu_slot *out, void *handle)
     if (array->size == 0) {
         array_failure("bottom: bounds");
     }
-    read_element(out, array, 0);
+    cluck::read_element(out, array, 0);
     return CLU_RT_NORMAL;
 }
 
@@ -391,7 +406,7 @@ extern "C" uint32_t CLU_RT_array_top(clu_slot *out, void *handle)
     if (array->size == 0) {
         array_failure("top: bounds");
     }
-    read_element(out, array, static_cast<size_t>(array->size - 1));
+    cluck::read_element(out, array, static_cast<size_t>(array->size - 1));
     return CLU_RT_NORMAL;
 }
 

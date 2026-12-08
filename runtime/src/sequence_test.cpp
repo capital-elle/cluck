@@ -2,11 +2,14 @@
 #include "sequence.h"
 #include "test_gc.h"
 #include "test_ops.h"
+#include "test_strings.h"
 
 #include <gtest/gtest.h>
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
+#include <vector>
 
 namespace
 {
@@ -23,6 +26,49 @@ void *constructor_addh(void *sequence, uint64_t element)
            })
         .p;
 }
+
+cluck::RuntimeArray *result(clu_slot slot)
+{
+    return static_cast<cluck::RuntimeArray *>(slot.p);
+}
+
+cluck::RuntimeArray *words(std::initializer_list<uint64_t> values)
+{
+    cluck::RuntimeArray *sequence = sequence_new(8);
+    for (uint64_t value : values) {
+        constructor_addh(sequence, value);
+    }
+    return sequence;
+}
+
+std::vector<uint64_t> words_of(const cluck::RuntimeArray *sequence)
+{
+    EXPECT_EQ(sequence->low, 1);
+    EXPECT_EQ(sequence->elem_size, 8);
+    std::vector<uint64_t> values(static_cast<size_t>(sequence->size));
+    if (!values.empty()) {
+        std::memcpy(values.data(), sequence->elements, values.size() * sizeof(uint64_t));
+    }
+    return values;
+}
+
+std::vector<uint8_t> bytes_of(const cluck::RuntimeArray *sequence)
+{
+    EXPECT_EQ(sequence->low, 1);
+    EXPECT_EQ(sequence->elem_size, 1);
+    const auto *bytes = static_cast<const uint8_t *>(sequence->elements);
+    return {bytes, bytes + sequence->size};
+}
+
+template <typename Call> const void *failure_of(Call call)
+{
+    clu_slot out[1] = {};
+    EXPECT_EQ(call(out), CLU_RT_FAILURE);
+    return out[0].p;
+}
+
+using Words = std::vector<uint64_t>;
+using Bytes = std::vector<uint8_t>;
 } // namespace
 
 TEST(SequenceRuntimeTest, NewIsEmptyWithLowBoundOne)
@@ -56,4 +102,152 @@ TEST(SequenceRuntimeTest, ConstructorAddhAppendsInOrderAndGivesBackTheSequence)
     EXPECT_EQ(stored[0], 'a');
     EXPECT_EQ(stored[1], 0xFF);
     EXPECT_EQ(cluck::test::gc_kind(bytes->elements), cluck::test::GcKind::PointerFree);
+}
+
+TEST(SequenceRuntimeTest, FillAndE2sMakeSequencesWithLowBoundOne)
+{
+    using cluck::test::normal;
+    auto *filled =
+        result(normal([](clu_slot *out) { return CLU_RT_sequence_fill(out, 3, 0x1FF, 1); }));
+    EXPECT_EQ(bytes_of(filled), (Bytes{0xFF, 0xFF, 0xFF}));
+    EXPECT_EQ(cluck::test::gc_kind(filled->elements), cluck::test::GcKind::PointerFree);
+
+    auto *single = result(normal([](clu_slot *out) { return CLU_RT_sequence_e2s(out, 42, 8); }));
+    EXPECT_EQ(words_of(single), (Words{42}));
+    EXPECT_EQ(cluck::test::gc_kind(single->elements), cluck::test::GcKind::Scanned);
+}
+
+TEST(SequenceRuntimeTest, SizeAndEmpty)
+{
+    using cluck::test::normal;
+    for (auto *sequence : {words({}), words({5, 6})}) {
+        EXPECT_EQ(normal([&](clu_slot *out) { return CLU_RT_sequence_size(out, sequence); }).i,
+                  sequence->size);
+        EXPECT_EQ(cluck::test::normal_bool(
+                      [&](clu_slot *out) { return CLU_RT_sequence_empty(out, sequence); }),
+                  sequence->size == 0);
+    }
+}
+
+TEST(SequenceRuntimeTest, FetchBottomAndTopReadElementsInTheirOwnWidth)
+{
+    using cluck::test::normal;
+    cluck::RuntimeArray *sequence = words({4, 5, 6});
+    EXPECT_EQ(normal([&](clu_slot *out) { return CLU_RT_sequence_fetch(out, sequence, 2); }).i, 5);
+    EXPECT_EQ(normal([&](clu_slot *out) { return CLU_RT_sequence_bottom(out, sequence); }).i, 4);
+    EXPECT_EQ(normal([&](clu_slot *out) { return CLU_RT_sequence_top(out, sequence); }).i, 6);
+
+    cluck::RuntimeArray *letters = sequence_new(1);
+    constructor_addh(letters, 'x');
+    EXPECT_EQ(normal([&](clu_slot *out) { return CLU_RT_sequence_fetch(out, letters, 1); }).b, 'x');
+}
+
+// Every operation that makes a sequence from another leaves the original as
+// it was.
+TEST(SequenceRuntimeTest, DerivedSequencesAreNewAndLeaveTheOriginalUnchanged)
+{
+    using cluck::test::normal;
+    cluck::RuntimeArray *original = words({1, 2, 3});
+    const auto derive = [&](auto call) {
+        cluck::RuntimeArray *derived = result(normal(call));
+        EXPECT_NE(derived, original);
+        EXPECT_EQ(words_of(original), (Words{1, 2, 3}));
+        return words_of(derived);
+    };
+    EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_replace(out, original, 2, 9); }),
+              (Words{1, 9, 3}));
+    EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_addh(out, original, 4); }),
+              (Words{1, 2, 3, 4}));
+    EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_addl(out, original, 0); }),
+              (Words{0, 1, 2, 3}));
+    EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_remh(out, original); }),
+              (Words{1, 2}));
+    EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_reml(out, original); }),
+              (Words{2, 3}));
+    EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_subseq(out, original, 2, 1); }),
+              (Words{2}));
+    EXPECT_EQ(
+        derive([&](clu_slot *out) { return CLU_RT_sequence_concat(out, original, original); }),
+        (Words{1, 2, 3, 1, 2, 3}));
+}
+
+TEST(SequenceRuntimeTest, OneByteElementsStayOneByte)
+{
+    using cluck::test::normal;
+    cluck::RuntimeArray *letters = sequence_new(1);
+    constructor_addh(letters, 'b');
+    auto *added =
+        result(normal([&](clu_slot *out) { return CLU_RT_sequence_addl(out, letters, 'a'); }));
+    auto *joined =
+        result(normal([&](clu_slot *out) { return CLU_RT_sequence_concat(out, added, letters); }));
+    auto *replaced =
+        result(normal([&](clu_slot *out) { return CLU_RT_sequence_replace(out, joined, 3, 'c'); }));
+    EXPECT_EQ(bytes_of(replaced), (Bytes{'a', 'b', 'c'}));
+    EXPECT_EQ(cluck::test::gc_kind(replaced->elements), cluck::test::GcKind::PointerFree);
+}
+
+TEST(SequenceRuntimeTest, SubseqTakesAtMostWhatIsThere)
+{
+    using cluck::test::normal;
+    cluck::RuntimeArray *sequence = words({1, 2, 3});
+    const auto subseq = [&](int64_t index, int64_t count) {
+        return words_of(result(normal(
+            [&](clu_slot *out) { return CLU_RT_sequence_subseq(out, sequence, index, count); })));
+    };
+    EXPECT_EQ(subseq(2, 10), (Words{2, 3}));
+    EXPECT_EQ(subseq(1, 0), Words{});
+    EXPECT_EQ(subseq(4, 1), Words{});
+}
+
+TEST(SequenceRuntimeTest, ArrayConversionsCopyWithLowBoundOne)
+{
+    using cluck::test::normal;
+    auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_create(-5, 8));
+    cluck::test::array_addh(array, 7);
+    cluck::test::array_addh(array, 8);
+
+    auto *sequence = result(normal([&](clu_slot *out) { return CLU_RT_sequence_a2s(out, array); }));
+    cluck::test::array_store(array, -5, 0);
+    EXPECT_EQ(words_of(sequence), (Words{7, 8}));
+
+    auto *back = result(normal([&](clu_slot *out) { return CLU_RT_sequence_s2a(out, sequence); }));
+    EXPECT_NE(back, sequence);
+    cluck::test::array_addh(back, 9);
+    EXPECT_EQ(words_of(back), (Words{7, 8, 9}));
+    EXPECT_EQ(words_of(sequence), (Words{7, 8}));
+}
+
+// Synthetic private headers exercise otherwise unreachable sizes.
+TEST(SequenceRuntimeTest, GrowingPastTheLargestSizeSignalsFailure)
+{
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    cluck::RuntimeArray largest{1, max, 0, 8, nullptr};
+    cluck::RuntimeArray *one = words({1});
+    for (const void *message :
+         {failure_of([&](clu_slot *out) { return CLU_RT_sequence_addh(out, &largest, 0); }),
+          failure_of([&](clu_slot *out) { return CLU_RT_sequence_addl(out, &largest, 0); }),
+          failure_of([&](clu_slot *out) { return CLU_RT_sequence_concat(out, &largest, one); })}) {
+        EXPECT_EQ(cluck::test::text_of(message), "size overflow");
+    }
+}
+
+TEST(SequenceRuntimeDeathTest, IndexesOutsideTheSequenceAbort)
+{
+    cluck::RuntimeArray *sequence = words({1, 2});
+    cluck::RuntimeArray *empty = sequence_new(8);
+    clu_slot out[1] = {};
+    for (int64_t index : {int64_t{0}, int64_t{3}}) {
+        EXPECT_DEATH(CLU_RT_sequence_fetch(out, sequence, index),
+                     "sequence runtime: fetch: bounds");
+        EXPECT_DEATH(CLU_RT_sequence_replace(out, sequence, index, 0), "replace: bounds");
+    }
+    for (int64_t index : {int64_t{0}, int64_t{4}}) {
+        EXPECT_DEATH(CLU_RT_sequence_subseq(out, sequence, index, 1), "subseq: bounds");
+    }
+    EXPECT_DEATH(CLU_RT_sequence_subseq(out, sequence, 1, -1), "subseq: negative_size");
+    EXPECT_DEATH(CLU_RT_sequence_fill(out, -1, 0, 8), "sequence runtime: fill: negative_size");
+    EXPECT_DEATH(CLU_RT_sequence_bottom(out, empty), "bottom: bounds");
+    EXPECT_DEATH(CLU_RT_sequence_top(out, empty), "top: bounds");
+    EXPECT_DEATH(CLU_RT_sequence_remh(out, empty), "remh: bounds");
+    EXPECT_DEATH(CLU_RT_sequence_reml(out, empty), "reml: bounds");
 }
