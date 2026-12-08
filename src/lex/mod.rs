@@ -188,6 +188,15 @@ mod tests {
         }
     }
 
+    // Later stages compare names as plain strings, so this is the only place case is folded.
+    #[test]
+    fn identifiers_are_case_insensitive() {
+        assert_eq!(
+            lex_src_or_die("Total TOTAL total"),
+            vec![Token::Identifier("total".to_owned()); 3]
+        );
+    }
+
     #[test]
     fn test_lex_files() {
         for_each_fixture(file!(), "test_inputs/good", |path| {

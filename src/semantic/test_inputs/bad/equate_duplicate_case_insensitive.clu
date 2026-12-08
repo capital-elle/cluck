@@ -1,4 +1,0 @@
-start_up = proc()
-    limit = 10
-    LIMIT = 11
-end start_up
