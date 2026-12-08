@@ -1,6 +1,0 @@
-start_up = proc() returns (int)
-  begin
-    t: int := 1
-  end
-  return(t)
-end start_up

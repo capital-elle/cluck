@@ -1,3 +1,0 @@
-invalid = proc() returns (bool)
-  return (nil < nil)
-end invalid

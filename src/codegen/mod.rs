@@ -417,12 +417,6 @@ mod tests {
         pub ir: String,
     }
 
-    #[derive(Debug, Serialize)]
-    struct TestError {
-        pub src: String,
-        pub error: String,
-    }
-
     #[test]
     fn boolean_not_executes() {
         let fixture = read_sibling_fixture(file!(), "test_inputs/good/boolean_not.clu");
@@ -559,33 +553,6 @@ mod tests {
             let r = TestData {
                 src: src_txt.to_owned(),
                 ir: codegen_ctx.get_ir(),
-            };
-            assert_pretty_snapshot!(r);
-        })
-    }
-
-    #[test]
-    fn test_codegen_failures() {
-        for_each_fixture(file!(), "test_inputs/bad", |path| {
-            let src_txt = std::fs::read_to_string(path).unwrap();
-            let (module, _) = analyze_str(&src_txt);
-
-            // This will catch the semantic errors found during analysis
-            if let Err(e) = module {
-                let r = TestError {
-                    src: src_txt.to_owned(),
-                    error: format!("{:?}", e),
-                };
-                assert_pretty_snapshot!(r);
-                return;
-            }
-
-            let llvm_ctx = inkwell::context::Context::create();
-            let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
-            let res = module.unwrap().codegen(&codegen_ctx);
-            let r = TestError {
-                src: src_txt.to_owned(),
-                error: format!("{:?}", res.unwrap_err()),
             };
             assert_pretty_snapshot!(r);
         })

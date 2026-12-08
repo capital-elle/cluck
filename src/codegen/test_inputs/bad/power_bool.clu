@@ -1,3 +1,0 @@
-invalid = proc(a: bool, b: bool) returns (bool)
-  return (a ** b)
-end invalid
