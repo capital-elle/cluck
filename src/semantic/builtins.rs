@@ -12,8 +12,9 @@
 //!
 //! A runtime function is named `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
 //! `array$create`. The uppercase letters guarantee that no CLU proc can define the same symbol,
-//! because the lexer lowercases every identifier. The array constructor's append has no CLU name,
-//! and uses `CLU_RT_array_constructor_addh`.
+//! because the lexer lowercases every identifier. The array and sequence constructors' appends
+//! have no CLU name, and use `CLU_RT_array_constructor_addh` and
+//! `CLU_RT_sequence_constructor_addh`.
 //!
 //! ## Calling convention
 //!
@@ -30,8 +31,8 @@
 //! ```
 //!
 //! A result is written at the start of its slot: `int` as an `int64_t`, `real` a `double`, `bool`,
-//! `null` and `char` a `uint8_t`, and `string`, `array[t]`, `record[...]`, `struct[...]` and
-//! `stream` a pointer. An allocation
+//! `null` and `char` a `uint8_t`, and `string`, `array[t]`, `sequence[t]`, `record[...]`,
+//! `struct[...]` and `stream` a pointer. An allocation
 //! failure signals `failure("out of memory")`, and an array operation that would make `Low`,
 //! `High` or `Size` an illegal int signals `failure("low bound overflow")`,
 //! `failure("high bound overflow")` or `failure("size overflow")`, and leaves the array unchanged.
@@ -41,11 +42,11 @@
 //! ## Value encoding
 //!
 //! An argument is passed as the LLVM type of its CLU type: `int` is an `int64_t`, `real` a
-//! `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string`, `array[t]` and `stream`
-//! a pointer. One runtime function serves every instance of a parameterised type, so an argument of
-//! the parameter type `t` is a 64-bit word instead. Operations that need to know how big `t` is
-//! take `elem_size` after their own arguments. `elem_size` is the number of low-order bytes of the
-//! word that hold the value:
+//! `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string`, `array[t]`,
+//! `sequence[t]` and `stream` a pointer. One runtime function serves every instance of a
+//! parameterised type, so an argument of the parameter type `t` is a 64-bit word instead.
+//! Operations that need to know how big `t` is take `elem_size` after their own arguments.
+//! `elem_size` is the number of low-order bytes of the word that hold the value:
 //!
 //! | CLU type        | `elem_size` | word                                |
 //! |-----------------|-------------|-------------------------------------|
@@ -56,6 +57,7 @@
 //! | `null`          | 1           | zero-extended, and carries no value |
 //! | `string`        | 8           | the pointer, as an integer          |
 //! | `array[T]`      | 8           | the pointer, as an integer          |
+//! | `sequence[T]`   | 8           | the pointer, as an integer          |
 //! | `record[...]`   | 8           | the pointer, as an integer          |
 //! | `struct[...]`   | 8           | the pointer, as an integer          |
 //! | `stream`        | 8           | the pointer, as an integer          |
@@ -122,6 +124,12 @@
 //! uint32_t CLU_RT_array_reml(clu_slot *out, void *array);
 //! uint32_t CLU_RT_array_set_low(clu_slot *out, void *array, int64_t low);
 //! uint32_t CLU_RT_array_trim(clu_slot *out, void *array, int64_t low, int64_t size);
+//!
+//! /* sequence$new: an empty sequence. A sequence has an array's layout, with a low bound of 1.
+//!    The sequence constructor's append adds element after the last element in place, and gives
+//!    back sequence, which only the constructor can see yet. */
+//! uint32_t CLU_RT_sequence_new(clu_slot *out, int64_t elem_size);
+//! uint32_t CLU_RT_sequence_constructor_addh(clu_slot *out, void *sequence, uint64_t element);
 //!
 //! /* int$parse and int$unparse. */
 //! uint32_t CLU_RT_int_parse(clu_slot *out, const void *string);
@@ -279,7 +287,7 @@ pub enum OpType {
     CharArray,
     /// The type the operation belongs to, such as `array[t]` for `array$create`.
     Owner,
-    /// The element type `t` of an `array[t]` operation.
+    /// The element type `t` of an `array[t]` or `sequence[t]` operation.
     Elem,
     /// The selected component's type of a `record[...]` or `struct[...]` selector operation.
     Component,
@@ -538,6 +546,35 @@ pub static CONSTRUCTOR_ADDH: Operation = Operation {
     signals: &[],
     implementation: Implementation::Runtime(RuntimeFn {
         symbol: "CLU_RT_array_constructor_addh",
+        elem_size: false,
+    }),
+};
+
+/// The empty sequence that a sequence constructor appends to (CLU §10.6.2). The constructor is the
+/// only user so far, so `lookup` can't find it.
+pub static SEQUENCE_NEW: Operation = Operation {
+    owner: BuiltinType::Sequence,
+    name: "new",
+    args: &[],
+    returns: &[OpType::Owner],
+    signals: &[],
+    implementation: Implementation::Runtime(RuntimeFn {
+        symbol: "CLU_RT_sequence_new",
+        elem_size: true,
+    }),
+};
+
+/// Appends an element to a sequence that a constructor is building, and returns it. Sequences are
+/// immutable, so this is only safe before anything else can see the sequence, and `lookup` can't
+/// find it.
+pub static SEQUENCE_CONSTRUCTOR_ADDH: Operation = Operation {
+    owner: BuiltinType::Sequence,
+    name: "constructor_addh",
+    args: &[OpType::Owner, OpType::Elem],
+    returns: &[OpType::Owner],
+    signals: &[],
+    implementation: Implementation::Runtime(RuntimeFn {
+        symbol: "CLU_RT_sequence_constructor_addh",
         elem_size: false,
     }),
 };
@@ -1121,7 +1158,9 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
         (OpType::String, _) => Some(TypeSpec::String),
         (OpType::CharArray, _) => Some(TypeSpec::Array(Arc::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),
-        (OpType::Elem, TypeSpec::Array(elem)) => Some(elem.as_ref().clone()),
+        (OpType::Elem, TypeSpec::Array(elem) | TypeSpec::Sequence(elem)) => {
+            Some(elem.as_ref().clone())
+        }
         (OpType::Elem, _) => None,
         (OpType::Component, _) => component.cloned(),
     }
@@ -1230,6 +1269,18 @@ mod tests {
         let addh = ResolvedOp::new(&CONSTRUCTOR_ADDH, array(TypeSpec::Char)).unwrap();
         assert_eq!(addh.args(), [array(TypeSpec::Char), TypeSpec::Char]);
         assert_eq!(addh.returns(), [array(TypeSpec::Char)]);
+    }
+
+    #[test]
+    fn lookup_cannot_find_the_sequence_constructor_operations() {
+        let sequence = TypeSpec::Sequence(Arc::new(TypeSpec::Char));
+        assert_eq!(lookup(&sequence, SEQUENCE_NEW.name), None);
+        assert_eq!(lookup(&sequence, SEQUENCE_CONSTRUCTOR_ADDH.name), None);
+
+        let addh = ResolvedOp::new(&SEQUENCE_CONSTRUCTOR_ADDH, sequence.clone()).unwrap();
+        assert_eq!(addh.args(), [sequence.clone(), TypeSpec::Char]);
+        assert_eq!(addh.returns(), std::slice::from_ref(&sequence));
+        assert_eq!(ResolvedOp::new(&SEQUENCE_NEW, array(TypeSpec::Char)), None);
     }
 
     #[test]
