@@ -1,0 +1,29 @@
+point = record[y, x: int]
+holder = struct[pt: point, xs: array[int]]
+outer = record[inner: holder, pt: point, set_x: string, flag: bool]
+
+make_point = proc() returns (point)
+    return (point${x: 1, y: 2})
+end make_point
+
+update = proc(p: point, ps: array[point], o: outer, h: holder)
+    p.x := 10
+    p.Y := p.x + 1
+    o.pt.x := -p.y
+    o.inner.pt.y := 3
+    o.inner.xs[1] := 4
+    h.pt.x := 5
+    ps[1].x := 6
+    make_point().x := 7
+    point${x: 1, y: 2}.y := 8
+    o.set_x := "hi"
+    o.flag := p.x > 0 cand p.y > 0
+    o.inner.xs.low := 5
+    if o.flag then
+        while p.x > 0 do
+            begin
+                p.x := p.x - 1
+            end
+        end
+    end
+end update

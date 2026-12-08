@@ -436,9 +436,11 @@ impl<'lib> Analyzer<'lib> {
                 index,
                 value,
             } => self.process_element_update(target, index, value),
-            ast::Statement::FieldUpdate { .. } => {
-                Err(SemanticError::Unsupported("field update".to_owned()))
-            }
+            ast::Statement::FieldUpdate {
+                target,
+                name,
+                value,
+            } => self.process_field_update(target, name, value),
             ast::Statement::MultiAssign { names, exps } => self.process_multi_assign(names, exps),
             ast::Statement::MultiAssignInvocation {
                 names,
@@ -550,6 +552,23 @@ impl<'lib> Analyzer<'lib> {
         Ok(Statement::BuiltinCall {
             op,
             args: vec![target, index, value],
+        })
+    }
+
+    fn process_field_update(
+        &mut self,
+        target: &ast::Primary,
+        name: &str,
+        value: &ast::SpannedExpression,
+    ) -> Result<Statement, SemanticError> {
+        let target = self.process_primary(target)?;
+        let op = resolve_component_set(&target.typ, name)?;
+        check_argument_count(&op, 2, op.args().len())?;
+        check_expression_type(&target.typ, &op.args()[0])?;
+        let value = self.process_expression_of_type(value, &op.args()[1])?;
+        Ok(Statement::BuiltinCall {
+            op,
+            args: vec![target, value],
         })
     }
 
@@ -1209,6 +1228,25 @@ pub(super) fn resolve_component_get(
     let op_name = format!("get_{name}");
     builtins::lookup(owner, &op_name).ok_or_else(|| match owner {
         TypeSpec::Record(_) | TypeSpec::Struct(_) => SemanticError::UnknownField {
+            typ: owner.to_string(),
+            name: name.to_owned(),
+        },
+        _ => SemanticError::UnknownOperation {
+            typ: owner.to_string(),
+            name: op_name,
+        },
+    })
+}
+
+/// Resolve the `set_<name>` operation for a component update `<primary>.<name> := <expression>`
+/// (CLU §11.2.2).
+///
+/// Reports `UnknownField` for a `record` missing selector `name`, and `UnknownOperation` for any
+/// other type (including immutable `struct`s) lacking a `set_<name>` operation.
+fn resolve_component_set(owner: &TypeSpec, name: &str) -> Result<ResolvedOp, SemanticError> {
+    let op_name = format!("set_{name}");
+    builtins::lookup(owner, &op_name).ok_or_else(|| match owner {
+        TypeSpec::Record(_) => SemanticError::UnknownField {
             typ: owner.to_string(),
             name: name.to_owned(),
         },

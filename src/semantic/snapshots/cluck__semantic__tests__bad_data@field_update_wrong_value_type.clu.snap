@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_update_wrong_value_type.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc(p: point)
+      p.x := true
+  end start_up
+err: |-
+  TypeMismatch(
+      "Bool",
+      "Int",
+  )

@@ -1,0 +1,5 @@
+point = struct[x, y: int]
+
+start_up = proc(s: point)
+    s.x := 10
+end start_up
