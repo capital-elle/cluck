@@ -20,126 +20,40 @@ fn an_array_bound_overflow_is_a_failure_after_the_programs_output() {
 }
 
 #[test]
-fn fetching_outside_the_bounds_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             a: array[int] := array[int]$fill(1, 2, 0)
-             i: int := array[int]$fetch(a, 3)
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("fetch: bounds"), "{stderr}");
-    assert!(!output.status.success());
-}
-
-#[test]
-fn storing_outside_the_bounds_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             a: array[int] := array[int]$fill(1, 2, 0)
-             a[3] := 42
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("store: bounds"), "{stderr}");
-    assert!(!output.status.success());
-}
-
-#[test]
-fn fill_with_a_negative_size_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             n: int := 2 - 3
-             a: array[int] := array[int]$fill(1, n, 0)
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("fill: negative_size"), "{stderr}");
-    assert!(!output.status.success());
-}
-
-#[test]
-fn removing_from_an_empty_array_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             a: array[int] := array[int]$[7]
-             i: int := array[int]$remh(a)
-             i := array[int]$remh(a)
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("remh: bounds"), "{stderr}");
-    assert!(!output.status.success());
-}
-
-#[test]
-fn the_exponent_of_zero_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             e: int := real$exponent(0.0)
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("exponent: undefined"), "{stderr}");
-    assert!(!output.status.success());
-}
-
-#[test]
-fn fetching_a_string_outside_its_bounds_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             s: string := \"abc\"
-             c: char := s[4]
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("fetch: bounds"), "{stderr}");
-    assert!(!output.status.success());
-}
-
-#[test]
-fn rest_outside_bounds_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             s: string := string$rest(\"ab\", 4)
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("rest: bounds"), "{stderr}");
-    assert!(!output.status.success());
-}
-
-#[test]
-fn substr_outside_bounds_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             s: string := string$substr(\"ab\", 0, 1)
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("substr: bounds"), "{stderr}");
-    assert!(!output.status.success());
-}
-
-#[test]
-fn substr_with_negative_size_stops_the_program() {
-    let output = common::build_and_run(
-        "start_up = proc () returns (int)
-             s: string := string$substr(\"ab\", 1, -1)
-             return (0)
-         end start_up\n",
-    );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("substr: negative_size"), "{stderr}");
-    assert!(!output.status.success());
+fn a_signal_from_the_runtime_stops_the_program() {
+    for (statements, signal) in [
+        (
+            "a: array[int] := array[int]$fill(1, 2, 0)\n i: int := array[int]$fetch(a, 3)",
+            "fetch: bounds",
+        ),
+        (
+            "a: array[int] := array[int]$fill(1, 2, 0)\n a[3] := 42",
+            "store: bounds",
+        ),
+        (
+            "n: int := 2 - 3\n a: array[int] := array[int]$fill(1, n, 0)",
+            "fill: negative_size",
+        ),
+        (
+            "a: array[int] := array[int]$[7]\n i: int := array[int]$remh(a)\n i := array[int]$remh(a)",
+            "remh: bounds",
+        ),
+        ("e: int := real$exponent(0.0)", "exponent: undefined"),
+        ("s: string := \"abc\"\n c: char := s[4]", "fetch: bounds"),
+        ("s: string := string$rest(\"ab\", 4)", "rest: bounds"),
+        ("s: string := string$substr(\"ab\", 0, 1)", "substr: bounds"),
+        (
+            "s: string := string$substr(\"ab\", 1, -1)",
+            "substr: negative_size",
+        ),
+    ] {
+        let output = common::build_and_run(&format!(
+            "start_up = proc () returns (int)\n {statements}\n return (0)\nend start_up\n"
+        ));
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(signal), "{statements}: {stderr}");
+        assert!(!output.status.success(), "{statements}");
+    }
 }
 
 #[test]
