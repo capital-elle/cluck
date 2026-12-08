@@ -1273,3 +1273,216 @@ fn field_read_propagates_failure_from_receiver() {
     );
     assert_eq!(output.status.code(), Some(1));
 }
+
+#[test]
+fn field_writes_update_every_component_type_and_share_record_identity() {
+    let (stdout, code) = build_and_run(
+        "pair = record[y, x: int]
+         meta = struct[label: string]
+         bag = record[
+             z: string,
+             y: real,
+             out: stream,
+             ch: char,
+             empty: null,
+             flag: bool,
+             x: int,
+             xs: array[int],
+             pt: pair,
+             info: meta,
+             set_x: int
+         ]
+
+         bump_x = proc (p: record[x, y: int], delta: int)
+             p.x := p.x + delta
+         end bump_x
+
+         bool_text = proc (b: bool) returns (string)
+             if b then
+                 return (\"true\")
+             end
+             return (\"false\")
+         end bool_text
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             p: pair := pair${y: 2, x: 1}
+             alias: pair := p
+             b: bag := bag${
+                 x: 10,
+                 flag: true,
+                 empty: nil,
+                 ch: 'A',
+                 out: out,
+                 y: 1.5,
+                 z: \"before\",
+                 xs: array[int]$[1, 2],
+                 pt: p,
+                 info: meta${label: \"old\"},
+                 set_x: 5
+             }
+
+             b.X := -42
+             bag$set_y(b, 3.25)
+             b.z := \"after\"
+             b.flag := false
+             b.ch := 'Z'
+             b.empty := nil
+             b.out := out
+             b.xs := array[int]$[9, 8, 7]
+             b.info := meta${label: \"new\"}
+             b.set_x := 77
+             b.pt := pair${x: 100, y: 200}
+
+             % Mutating through an alias and a helper procedure shares the same record object.
+             p.x := 50
+             bump_x(alias, 7)
+
+             stream$putl(b.out, int$unparse(b.x) || \":\" || real$unparse(b.y) || \":\" || b.z)
+             stream$putl(b.out, bool_text(b.flag) || \":\" || string$c2s(b.ch) || \":\" || bool_text(b.empty = nil))
+             stream$putl(b.out, int$unparse(b.xs[3]) || \":\" || b.info.label || \":\" || int$unparse(b.set_x))
+             stream$putl(b.out, int$unparse(b.pt.x) || \",\" || int$unparse(b.pt.y))
+             stream$putl(b.out, int$unparse(alias.x) || \",\" || int$unparse(p.y))
+
+             % Flipping bool back to true verifies the byte slot stays clean across overwrites.
+             b.flag := true
+             stream$putl(b.out, bool_text(b.flag))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "-42:3.25:after\nfalse:Z:true\n7:new:77\n100,200\n57,2\ntrue\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn field_writes_preserve_left_to_right_order_and_chain_with_reads_and_indexing() {
+    let (stdout, code) = build_and_run(
+        "point = record[y, x: int]
+         holder = struct[pt: point, xs: array[int]]
+         outer = record[inner: holder, flag: bool]
+
+         pick_point = proc (tag: string, p: point) returns (point)
+             stream$putl(stream$primary_output(), \"lhs:\" || tag)
+             return (p)
+         end pick_point
+
+         log_int = proc (tag: string, n: int) returns (int)
+             stream$putl(stream$primary_output(), \"rhs:\" || tag)
+             return (n)
+         end log_int
+
+         log_bool = proc (tag: string, v: bool) returns (bool)
+             stream$putl(stream$primary_output(), \"bool:\" || tag)
+             return (v)
+         end log_bool
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             p: point := point${x: 1, y: 2}
+             h: holder := holder${pt: p, xs: array[int]$[10, 20, 30]}
+             o: outer := outer${inner: h, flag: false}
+
+             % Target is evaluated before RHS, once each.
+             pick_point(\"first\", p).x := log_int(\"second\", 42)
+             stream$putl(out, \"px=\" || int$unparse(p.x))
+
+             % Chained write through a struct into its mutable record component.
+             o.inner.pt.y := o.inner.pt.x + 8
+             stream$putl(out, \"py=\" || int$unparse(p.y))
+
+             % Non-record component update: `a.low := 5` desugars to `array[int]$set_low(a, 5)`.
+             o.inner.xs.low := 5
+             stream$putl(out, \"xs5=\" || int$unparse(o.inner.xs[5]) || \",xs7=\" || int$unparse(o.inner.xs[7]))
+
+             % Short-circuit RHS skips its second operand.
+             o.flag := false cand log_bool(\"skip_cand\", true)
+             if o.flag then
+                 stream$putl(out, \"bad_cand\")
+             end
+             o.flag := true cor log_bool(\"skip_cor\", false)
+             if o.flag then
+                 stream$putl(out, \"cor_ok\")
+             end
+
+             % Indexed record updates inside a loop.
+             ps: array[point] := array[point]$[point${x: 0, y: 1}, point${x: 0, y: 2}, point${x: 0, y: 3}]
+             i: int := 1
+             while i <= 3 do
+                 ps[i].x := ps[i].y * 10
+                 i := i + 1
+             end
+             stream$putl(out, \"sum=\" || int$unparse(ps[1].x + ps[2].x + ps[3].x))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "lhs:first\nrhs:second\npx=42\npy=50\nxs5=10,xs7=30\ncor_ok\nsum=60\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn field_write_propagates_failure_from_receiver_without_evaluating_rhs() {
+    let output = common::build_and_run(
+        "point = record[x, y: int]
+
+         fail_point = proc () returns (point)
+             stream$putl(stream$primary_output(), \"receiver_failed\")
+         end fail_point
+
+         rhs_value = proc () returns (int)
+             stream$putl(stream$primary_output(), \"rhs_should_not_run\")
+             return (99)
+         end rhs_value
+
+         start_up = proc () returns (int)
+             fail_point().x := rhs_value()
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "receiver_failed\n"
+    );
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        "failure: no return values\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn field_write_propagates_failure_from_rhs_after_evaluating_receiver() {
+    let output = common::build_and_run(
+        "point = record[x, y: int]
+
+         pick_point = proc (p: point) returns (point)
+             stream$putl(stream$primary_output(), \"receiver_ran\")
+             return (p)
+         end pick_point
+
+         fail_int = proc () returns (int)
+             stream$putl(stream$primary_output(), \"rhs_failed\")
+         end fail_int
+
+         start_up = proc () returns (int)
+             p: point := point${x: 1, y: 2}
+             pick_point(p).x := fail_int()
+             stream$putl(stream$primary_output(), \"after_fail_should_not_run\")
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "receiver_ran\nrhs_failed\n"
+    );
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        "failure: no return values\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
