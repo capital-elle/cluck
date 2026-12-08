@@ -316,7 +316,7 @@ fn runtime_function<'ctx>(
 
 fn element_type(op: &ResolvedOp) -> Result<&TypeSpec, CodeGenError> {
     match op.owner() {
-        TypeSpec::Array(elem) => Ok(elem),
+        TypeSpec::Array(elem) | TypeSpec::Sequence(elem) => Ok(elem),
         owner => Err(CodeGenError::BuildFailed(format!(
             "{op} needs an element size, but {owner} has no element type",
         ))),
