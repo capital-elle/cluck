@@ -1,3 +1,0 @@
-start_up = proc()
-    p: record[x: int y: int]
-end start_up

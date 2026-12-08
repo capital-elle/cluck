@@ -1,3 +1,0 @@
-p = proc() returns (int)
-  return (1,)
-end p

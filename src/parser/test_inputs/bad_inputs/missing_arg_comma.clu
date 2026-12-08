@@ -1,3 +1,0 @@
-start_up = proc()
-  f(1 2)
-end start_up

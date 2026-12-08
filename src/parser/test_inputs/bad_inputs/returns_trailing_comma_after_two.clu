@@ -1,2 +1,0 @@
-p = proc() returns (int, bool,)
-end p
