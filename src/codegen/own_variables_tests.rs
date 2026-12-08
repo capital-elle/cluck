@@ -3,28 +3,8 @@
 //!
 //! Each test starts a new JIT, so its own variables start out uninitialized.
 
-use inkwell::context::Context;
-use inkwell::execution_engine::ExecutionEngine;
-
-use super::{proc_symbol, CodeGen, CodeGenContext};
-use crate::back_end::setup_target;
-use crate::testing::utils::{analyze_str, jit_engine, proc0, proc1, string_bytes, TEST_SLOTS};
-
-/// Compile `src`, JIT it, and hand the engine to `run`.
-fn with_engine(src: &str, run: impl FnOnce(&ExecutionEngine)) {
-    let llvm_ctx = Context::create();
-    let codegen_ctx = CodeGenContext::new(&llvm_ctx, "clu_module", &setup_target());
-    let (module, _) = analyze_str(src);
-    module
-        .expect("source should analyze")
-        .codegen(&codegen_ctx)
-        .expect("source should compile");
-    codegen_ctx
-        .module
-        .verify()
-        .expect("generated module should verify");
-    run(&jit_engine(&codegen_ctx.module));
-}
+use super::proc_symbol;
+use crate::testing::utils::{proc0, proc1, string_bytes, with_jit, TEST_SLOTS};
 
 #[test]
 fn own_variables_keep_their_values_and_initialize_once() {
@@ -41,7 +21,7 @@ counter = proc (step: int) returns (int)
     n := n + step
     return (n * 1000 + calls * 100 + q * 10 + r)
 end counter";
-    with_engine(src, |engine| {
+    with_jit(src, |engine| {
         // SAFETY: counter takes one CLU int (i64) and returns one.
         let counter = unsafe { proc1::<i64>(engine, "counter") };
         // The first call initializes n to 5, and q, r to divmod(5, 3). Later calls with a
@@ -63,7 +43,7 @@ depth = proc (k: int) returns (int)
     end
     return (calls)
 end depth";
-    with_engine(src, |engine| {
+    with_jit(src, |engine| {
         // SAFETY: depth takes one CLU int (i64) and returns one.
         let depth = unsafe { proc1::<i64>(engine, "depth") };
         assert_eq!(depth(3), 4);
@@ -91,7 +71,7 @@ setup = proc () returns (int)
     calls := calls + 1
     return (p(true) + 4 + calls)
 end setup";
-    with_engine(src, |engine| {
+    with_jit(src, |engine| {
         // SAFETY: p takes one CLU bool (i1, passed as a byte) and returns one int.
         let p = unsafe { proc1::<bool>(engine, "p") };
         assert_eq!(p(false), 56);
@@ -116,7 +96,7 @@ p = proc () returns (int)
     own b: int := fails_first()
     return (a)
 end p";
-    with_engine(src, |engine| {
+    with_jit(src, |engine| {
         // SAFETY: p takes no arguments and returns one int, so its buffer needs one slot.
         let p = unsafe {
             engine

@@ -12,7 +12,9 @@ use inkwell::execution_engine::ExecutionEngine;
 
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
-use crate::testing::utils::{analyze_str, jit_engine, proc1, proc2, read_sibling_fixture};
+use crate::testing::utils::{
+    analyze_str, jit_engine, proc0, proc1, proc2, read_sibling_fixture, with_jit,
+};
 
 const FIXTURE: &str = "test_inputs/good/real_operations.clu";
 const OPERATORS_FIXTURE: &str = "test_inputs/good/real_operators.clu";
@@ -420,5 +422,39 @@ fn abort_case_child() {
             binary(engine, name)(*a, *b);
         }
         _ => panic!("{case} has {} arguments", args.len()),
+    });
+}
+
+#[test]
+fn negation_flips_the_sign_of_every_real() {
+    let fixture = read_sibling_fixture(file!(), "test_inputs/good/real_negation.clu");
+    with_jit(&fixture, |engine| {
+        // SAFETY: each proc in real_negation.clu takes zero or one CLU real (f64) and returns one.
+        unsafe {
+            let real = |name| {
+                let function = proc1::<f64>(engine, name);
+                move |x| f64::from_bits(function(x))
+            };
+            let neg = real("neg");
+            let literal = proc0(engine, "literal");
+            let inv_square = real("inv_square");
+            let double_neg = real("double_neg");
+
+            assert_eq!(neg(1.5), -1.5);
+            assert_eq!(neg(-3.25), 3.25);
+            assert_eq!(neg(0.0).to_bits(), (-0.0_f64).to_bits());
+            assert_eq!(neg(-0.0).to_bits(), 0.0_f64.to_bits());
+            assert_eq!(neg(f64::MAX), f64::MIN);
+            assert_eq!(neg(f64::MIN), f64::MAX);
+            assert_eq!(
+                neg(f64::from_bits(1)).to_bits(),
+                (-f64::from_bits(1)).to_bits()
+            );
+            assert_eq!(neg(f64::INFINITY), f64::NEG_INFINITY);
+            assert_eq!(f64::from_bits(literal()), -2.0);
+            assert_eq!(inv_square(2.0), 0.25);
+            assert_eq!(inv_square(-4.0), 0.0625);
+            assert_eq!(double_neg(2.5), 2.5);
+        }
     });
 }

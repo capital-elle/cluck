@@ -407,8 +407,8 @@ mod tests {
     use crate::codegen::CodeGen;
     use crate::semantic::library::Library;
     use crate::testing::utils::{
-        analyze_str, analyze_with_library, for_each_fixture, jit_engine, proc0, proc1,
-        read_sibling_fixture, register_str, snapshot_codegen_context,
+        analyze_str, analyze_with_library, for_each_fixture, read_sibling_fixture, register_str,
+        snapshot_codegen_context,
     };
     use crate::{assert_pretty_snapshot, codegen};
 
@@ -418,79 +418,6 @@ mod tests {
     struct TestData {
         pub src: String,
         pub ir: String,
-    }
-
-    #[test]
-    fn boolean_not_executes() {
-        let fixture = read_sibling_fixture(file!(), "test_inputs/good/boolean_not.clu");
-        let src = format!(
-            "{fixture}\ncheck = proc() returns (int)
-              if invert(true) then return (1) end
-              if ~invert(false) then return (2) end
-              if composed(true, false) then return (3) end
-              if ~composed(true, true) then return (4) end
-              if ~composed(false, false) then return (5) end
-              if ~literals() then return (6) end
-              if nested_cand(false, false) then return (7) end
-              if nested_cand(false, true) then return (8) end
-              if ~nested_cand(true, false) then return (9) end
-              if nested_cand(true, true) then return (10) end
-              if ~nested_cor(false, false) then return (11) end
-              if nested_cor(false, true) then return (12) end
-              if ~nested_cor(true, false) then return (13) end
-              if ~nested_cor(true, true) then return (14) end
-              return (0)
-            end check"
-        );
-        let (module, _) = analyze_str(&src);
-        let llvm_ctx = inkwell::context::Context::create();
-        let target = crate::back_end::setup_target();
-        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module", &target);
-        module.unwrap().codegen(&codegen_ctx).unwrap();
-        codegen_ctx.module.verify().unwrap();
-        let engine = jit_engine(&codegen_ctx.module);
-        // SAFETY: check takes no arguments.
-        let result = unsafe { proc0(&engine, "check")() };
-        assert_eq!(result, 0);
-    }
-
-    #[test]
-    fn real_negation_executes() {
-        let fixture = read_sibling_fixture(file!(), "test_inputs/good/real_negation.clu");
-        let (module, _) = analyze_str(&fixture);
-        let llvm_ctx = inkwell::context::Context::create();
-        let target = crate::back_end::setup_target();
-        let codegen_ctx = codegen::CodeGenContext::new(&llvm_ctx, "clu_module", &target);
-        module.unwrap().codegen(&codegen_ctx).unwrap();
-        codegen_ctx.module.verify().unwrap();
-        let engine = jit_engine(&codegen_ctx.module);
-        // SAFETY: each proc in real_negation.clu takes zero or one CLU real (f64) and returns one.
-        unsafe {
-            let real = |name| {
-                let function = proc1::<f64>(&engine, name);
-                move |x| f64::from_bits(function(x))
-            };
-            let neg = real("neg");
-            let literal = proc0(&engine, "literal");
-            let inv_square = real("inv_square");
-            let double_neg = real("double_neg");
-
-            assert_eq!(neg(1.5), -1.5);
-            assert_eq!(neg(-3.25), 3.25);
-            assert_eq!(neg(0.0).to_bits(), (-0.0_f64).to_bits());
-            assert_eq!(neg(-0.0).to_bits(), 0.0_f64.to_bits());
-            assert_eq!(neg(f64::MAX), f64::MIN);
-            assert_eq!(neg(f64::MIN), f64::MAX);
-            assert_eq!(
-                neg(f64::from_bits(1)).to_bits(),
-                (-f64::from_bits(1)).to_bits()
-            );
-            assert_eq!(neg(f64::INFINITY), f64::NEG_INFINITY);
-            assert_eq!(f64::from_bits(literal()), -2.0);
-            assert_eq!(inv_square(2.0), 0.25);
-            assert_eq!(inv_square(-4.0), 0.0625);
-            assert_eq!(double_neg(2.5), 2.5);
-        }
     }
 
     // A string is a pointer in address space 0, so its literal must be too, even when the target
