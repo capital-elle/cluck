@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/redeclared_variable.clu
+---
+src: |
+  start_up = proc() returns (int)
+    foo: int := 42
+    foo: int := 9
+    return (foo)
+  end start_up
+err: |
+  duplicate symbol 'foo' at line 3, columns 3-6

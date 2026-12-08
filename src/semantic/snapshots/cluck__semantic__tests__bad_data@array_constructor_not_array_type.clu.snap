@@ -8,8 +8,5 @@ src: |
       foo: int := int$[1, 2]
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Array or Sequence",
-  )
+err: |
+  type mismatch: expected Array or Sequence, got Int at line 2, columns 17-27

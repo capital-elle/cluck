@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       a = false & (1 / 0 = 0)
   end start_up
-err: |-
-  ConstantEvaluation(
-      "int$div signals zero_divide",
-  )
+err: |
+  constant evaluation failed: int$div signals zero_divide at line 2, columns 18-23

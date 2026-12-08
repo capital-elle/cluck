@@ -8,9 +8,5 @@ equ: |
 src: |
   start_up = proc()
   end start_up
-res: |-
-  Semantic(
-      UndefinedSymbol(
-          "missing",
-      ),
-  )
+res: |
+  undefined symbol 'missing' at line 1, columns 9-16

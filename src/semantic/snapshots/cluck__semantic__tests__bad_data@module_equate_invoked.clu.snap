@@ -8,7 +8,5 @@ src: |
   start_up = proc()
       helper()
   end start_up
-err: |-
-  NotCallable(
-      "helper",
-  )
+err: |
+  'helper' is not a procedure at line 3, columns 5-11

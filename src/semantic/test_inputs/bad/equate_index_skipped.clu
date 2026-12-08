@@ -1,3 +1,0 @@
-start_up = proc()
-    n = false cand (int$div(1, 0)[1] = 0)
-end start_up

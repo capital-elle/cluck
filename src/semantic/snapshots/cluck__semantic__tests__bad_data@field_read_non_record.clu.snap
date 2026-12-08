@@ -7,8 +7,5 @@ src: |
   start_up = proc(n: int) returns (int)
       return (n.x)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Int",
-      name: "get_x",
-  }
+err: |
+  type Int has no operation 'get_x' at line 2, columns 13-16

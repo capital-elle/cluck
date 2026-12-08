@@ -12,8 +12,5 @@ src: |
       x: null := nothing()
       return (0)
   end p
-err: |-
-  CallNotSingleValued {
-      name: "nothing",
-      results: 0,
-  }
+err: |
+  'nothing' returns 0 values, but a call used as an expression must return exactly one at line 6, columns 16-25

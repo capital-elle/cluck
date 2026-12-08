@@ -9,8 +9,5 @@ src: |
       s: string := stream$primary_output()
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Stream",
-      "String",
-  )
+err: |
+  type mismatch: expected String, got Stream at line 3, columns 5-6

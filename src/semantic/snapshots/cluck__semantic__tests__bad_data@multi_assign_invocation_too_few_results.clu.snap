@@ -12,8 +12,5 @@ src: |
       q, r, s: int
       q, r, s := divmod(7, 2)
   end start_up
-err: |-
-  AssignmentCountMismatch {
-      expected: 3,
-      got: 2,
-  }
+err: |
+  wrong number of values in assignment: expected 3, got 2 at line 7, columns 5-6

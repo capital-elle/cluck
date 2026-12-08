@@ -8,8 +8,5 @@ src: |
       s: sequence[int] := sequence[int]$[1] || sequence[char]$['a']
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Sequence(Char)",
-      "Sequence(Int)",
-  )
+err: |
+  type mismatch: expected Sequence(Int), got Sequence(Char) at line 2, columns 46-66

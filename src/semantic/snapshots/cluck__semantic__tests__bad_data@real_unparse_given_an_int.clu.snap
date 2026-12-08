@@ -9,8 +9,5 @@ src: |
       s: string := real$unparse(1)
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Real",
-  )
+err: |
+  type mismatch: expected Real, got Int at line 3, columns 31-32

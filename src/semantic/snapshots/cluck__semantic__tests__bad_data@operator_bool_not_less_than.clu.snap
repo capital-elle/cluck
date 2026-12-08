@@ -9,8 +9,5 @@ src: |
       b: bool := false
       return (a ~< b)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Bool",
-      name: "lt",
-  }
+err: |
+  type Bool has no operation 'lt' at line 4, columns 13-19

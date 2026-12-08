@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       out = stream$primary_output()
   end start_up
-err: |-
-  NonConstantEquate(
-      "'stream$primary_output'",
-  )
+err: |
+  'stream$primary_output' cannot be used in a constant expression at line 2, columns 11-34

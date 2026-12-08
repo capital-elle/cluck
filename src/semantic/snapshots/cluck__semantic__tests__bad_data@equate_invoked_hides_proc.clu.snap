@@ -11,7 +11,5 @@ src: |
       f = 1
       f()
   end start_up
-err: |-
-  NotCallable(
-      "f",
-  )
+err: |
+  'f' is not a procedure at line 6, columns 5-6

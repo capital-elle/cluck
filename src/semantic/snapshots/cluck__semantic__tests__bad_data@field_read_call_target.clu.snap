@@ -9,7 +9,5 @@ src: |
   start_up = proc(p: point) returns (int)
       return (p.x(1))
   end start_up
-err: |-
-  Unsupported(
-      "invocation of a non-identifier target",
-  )
+err: |
+  unsupported: invocation of a non-identifier target at line 4, columns 13-19

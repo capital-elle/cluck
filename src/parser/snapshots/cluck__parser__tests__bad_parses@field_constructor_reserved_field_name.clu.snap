@@ -7,4 +7,5 @@ src: |
   start_up = proc()
       p: point := point${int: 1}
   end start_up
-err: 'UnexpectedToken { got: Int, want: Identifier }'
+err: |
+  unexpected token int, expected identifier at line 2, columns 24-27

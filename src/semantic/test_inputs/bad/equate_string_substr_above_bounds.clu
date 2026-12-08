@@ -1,4 +1,0 @@
-start_up = proc() returns (int)
-    s = string$substr("ab", 4, 0)
-    return (0)
-end start_up

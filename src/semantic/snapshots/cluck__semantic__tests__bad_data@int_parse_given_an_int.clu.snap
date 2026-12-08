@@ -7,8 +7,5 @@ src: |
   start_up = proc() returns (int)
       return (int$parse(7))
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "String",
-  )
+err: |
+  type mismatch: expected String, got Int at line 2, columns 23-24

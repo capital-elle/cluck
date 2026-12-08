@@ -7,4 +7,5 @@ src: |
   p = proc() returns (int)
     return ()
   end p
-err: 'UnexpectedSyntax { got: RParen, want: Expression }'
+err: |
+  unexpected token ), expected expression at line 2, columns 11-12

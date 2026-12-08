@@ -8,4 +8,5 @@ src: |
       s: sequence int
       return (0)
   end start_up
-err: 'UnexpectedToken { got: Int, want: LBracket }'
+err: |
+  unexpected token int, expected [ at line 2, columns 17-20

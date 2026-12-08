@@ -11,7 +11,5 @@ src: |
   start_up = proc()
       a: int, a: bool := lookup(1)
   end start_up
-err: |-
-  DuplicateSymbol(
-      "a",
-  )
+err: |
+  duplicate symbol 'a' at line 6, columns 5-6

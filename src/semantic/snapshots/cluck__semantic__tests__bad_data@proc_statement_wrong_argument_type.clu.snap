@@ -11,8 +11,5 @@ src: |
   start_up = proc()
       accept(array[bool]$[true])
   end start_up
-err: |-
-  TypeMismatch(
-      "Array(Bool)",
-      "Array(Int)",
-  )
+err: |
+  type mismatch: expected Array(Int), got Array(Bool) at line 6, columns 12-30

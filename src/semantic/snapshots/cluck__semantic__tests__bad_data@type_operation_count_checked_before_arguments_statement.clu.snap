@@ -8,9 +8,5 @@ src: |
       array[int]$create(missing, 0)
       return (0)
   end start_up
-err: |-
-  ArgumentCountMismatch {
-      name: "array$create",
-      expected: 1,
-      got: 2,
-  }
+err: |
+  'array$create' takes 1 arguments, but was given 2 at line 2, columns 5-10

@@ -9,7 +9,5 @@ src: |
   start_up = proc(p: point)
       v = point$get_x(p)
   end start_up
-err: |-
-  NonConstantEquate(
-      "'record$get_x'",
-  )
+err: |
+  'record$get_x' cannot be used in a constant expression at line 4, columns 9-23

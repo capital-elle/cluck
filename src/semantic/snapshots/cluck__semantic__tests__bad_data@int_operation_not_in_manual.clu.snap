@@ -8,8 +8,5 @@ src: |
   start_up = proc() returns (int)
       return (int$abs(-1))
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Int",
-      name: "abs",
-  }
+err: |
+  type Int has no operation 'abs' at line 3, columns 13-24

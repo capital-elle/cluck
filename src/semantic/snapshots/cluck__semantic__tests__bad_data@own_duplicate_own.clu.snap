@@ -8,7 +8,5 @@ src: |
       own n: int := 0
       own N: bool
   end start_up
-err: |-
-  DuplicateSymbol(
-      "n",
-  )
+err: |
+  duplicate symbol 'n' at line 3, columns 5-8

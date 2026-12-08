@@ -1,3 +1,0 @@
-start_up = proc()
-    limit = int$parse("abc")
-end start_up

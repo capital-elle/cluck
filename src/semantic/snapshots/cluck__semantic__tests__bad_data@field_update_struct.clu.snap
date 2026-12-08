@@ -9,8 +9,5 @@ src: |
   start_up = proc(s: point)
       s.x := 10
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Struct({x: Int, y: Int})",
-      name: "set_x",
-  }
+err: |
+  type Struct({x: Int, y: Int}) has no operation 'set_x' at line 4, columns 5-6

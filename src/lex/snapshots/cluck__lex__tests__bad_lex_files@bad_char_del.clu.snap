@@ -1,7 +1,0 @@
----
-source: src/lex/mod.rs
-expression: s
-input_file: src/lex/test_inputs/bad/bad_char_del.clu
----
-src: "start_up = proc() returns (int)\n  ch : char := '\x7F'\n  return (0)\nend start_up\n"
-err: InvalidToken

@@ -8,8 +8,5 @@ src: |
       a: array[int] := string$s2ac("x")
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Array(Char)",
-      "Array(Int)",
-  )
+err: |
+  type mismatch: expected Array(Int), got Array(Char) at line 2, columns 5-6

@@ -11,7 +11,5 @@ src: |
   start_up = proc()
     v : int := f()()
   end start_up
-err: |-
-  Unsupported(
-      "invocation of a non-identifier target",
-  )
+err: |
+  unsupported: invocation of a non-identifier target at line 6, columns 14-19

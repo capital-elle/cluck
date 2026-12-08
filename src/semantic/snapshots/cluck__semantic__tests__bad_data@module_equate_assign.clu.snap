@@ -8,7 +8,5 @@ src: |
   start_up = proc()
       limit := 11
   end start_up
-err: |-
-  AssignToConstant(
-      "limit",
-  )
+err: |
+  cannot assign to constant 'limit' at line 3, columns 5-10

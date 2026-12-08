@@ -9,7 +9,9 @@ use inkwell::execution_engine::ExecutionEngine;
 
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
-use crate::testing::utils::{analyze_str, jit_engine, proc0, proc1, proc2, read_sibling_fixture};
+use crate::testing::utils::{
+    analyze_str, jit_engine, proc0, proc1, proc2, read_sibling_fixture, with_jit,
+};
 
 const BOOL_FIXTURE: &str = "test_inputs/good/bool_operations.clu";
 const CHAR_FIXTURE: &str = "test_inputs/good/char_operations.clu";
@@ -399,5 +401,34 @@ fn abort_case_child() {
         // SAFETY: every abort and no-abort test proc takes one CLU int (i64).
         let proc = unsafe { proc1::<i64>(engine, name) };
         proc(*arg);
+    });
+}
+
+#[test]
+fn not_inverts_bools_alone_and_inside_cand_and_cor() {
+    let fixture = read_sibling_fixture(file!(), "test_inputs/good/boolean_not.clu");
+    let src = format!(
+        "{fixture}\ncheck = proc() returns (int)
+          if invert(true) then return (1) end
+          if ~invert(false) then return (2) end
+          if composed(true, false) then return (3) end
+          if ~composed(true, true) then return (4) end
+          if ~composed(false, false) then return (5) end
+          if ~literals() then return (6) end
+          if nested_cand(false, false) then return (7) end
+          if nested_cand(false, true) then return (8) end
+          if ~nested_cand(true, false) then return (9) end
+          if nested_cand(true, true) then return (10) end
+          if ~nested_cor(false, false) then return (11) end
+          if nested_cor(false, true) then return (12) end
+          if ~nested_cor(true, false) then return (13) end
+          if ~nested_cor(true, true) then return (14) end
+          return (0)
+        end check"
+    );
+    with_jit(&src, |engine| {
+        // SAFETY: check takes no arguments.
+        let result = unsafe { proc0(engine, "check")() };
+        assert_eq!(result, 0);
     });
 }

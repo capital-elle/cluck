@@ -9,7 +9,5 @@ src: |
           f: int
       end
   end f
-err: |-
-  DuplicateSymbol(
-      "f",
-  )
+err: |
+  duplicate symbol 'f' at line 3, columns 9-10

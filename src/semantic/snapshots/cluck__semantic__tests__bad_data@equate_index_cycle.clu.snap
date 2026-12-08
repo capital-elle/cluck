@@ -8,7 +8,5 @@ src: |
       n = false cand (text[n] = 'a')
       text = "abc"
   end start_up
-err: |-
-  CyclicEquate(
-      "n",
-  )
+err: |
+  equate 'n' depends on itself at line 2, columns 26-27

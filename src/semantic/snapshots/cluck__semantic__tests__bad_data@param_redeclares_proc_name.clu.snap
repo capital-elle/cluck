@@ -7,7 +7,5 @@ src: |
   f = proc(f: int) returns (int)
       return (f)
   end f
-err: |-
-  DuplicateSymbol(
-      "f",
-  )
+err: |
+  duplicate symbol 'f' at line 1, columns 1-2

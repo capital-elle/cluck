@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       limit = array[int]$create(1)
   end start_up
-err: |-
-  NonConstantEquate(
-      "'array$create'",
-  )
+err: |
+  'array$create' cannot be used in a constant expression at line 2, columns 13-33

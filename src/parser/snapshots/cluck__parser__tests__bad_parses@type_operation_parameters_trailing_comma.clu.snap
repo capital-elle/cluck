@@ -8,4 +8,5 @@ src: |
       n: int := int$add[int,](1, 2)
       return (n)
   end start_up
-err: 'UnexpectedSyntax { got: RBracket, want: Constant }'
+err: |
+  unexpected token ], expected constant at line 2, columns 27-28

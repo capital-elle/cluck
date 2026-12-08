@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       missing.x := 10
   end start_up
-err: |-
-  UndefinedSymbol(
-      "missing",
-  )
+err: |
+  undefined symbol 'missing' at line 2, columns 5-12

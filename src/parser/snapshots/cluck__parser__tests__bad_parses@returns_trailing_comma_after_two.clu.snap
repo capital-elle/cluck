@@ -1,9 +1,0 @@
----
-source: src/parser/mod.rs
-expression: s
-input_file: src/parser/test_inputs/bad_inputs/returns_trailing_comma_after_two.clu
----
-src: |
-  p = proc() returns (int, bool,)
-  end p
-err: 'ExpectedTypeSpecifier { got: RParen }'

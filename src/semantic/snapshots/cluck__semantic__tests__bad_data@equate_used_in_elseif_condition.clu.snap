@@ -10,7 +10,5 @@ src: |
       elseif limit = 10 then
       end
   end start_up
-err: |-
-  UndefinedSymbol(
-      "limit",
-  )
+err: |
+  undefined symbol 'limit' at line 4, columns 12-17

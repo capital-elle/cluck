@@ -8,9 +8,5 @@ src: |
       a: array[int] := array[int]$new(1)
       return (0)
   end start_up
-err: |-
-  ArgumentCountMismatch {
-      name: "array$new",
-      expected: 0,
-      got: 1,
-  }
+err: |
+  'array$new' takes 0 arguments, but was given 1 at line 2, columns 22-39

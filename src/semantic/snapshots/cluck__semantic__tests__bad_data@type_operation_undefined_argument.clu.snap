@@ -8,7 +8,5 @@ src: |
       a: array[int] := array[int]$create(missing)
       return (0)
   end start_up
-err: |-
-  UndefinedSymbol(
-      "missing",
-  )
+err: |
+  undefined symbol 'missing' at line 2, columns 40-47

@@ -8,8 +8,5 @@ src: |
   start_up = proc() returns (real)
       return (real$add(1, 2.0))
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Real",
-  )
+err: |
+  type mismatch: expected Real, got Int at line 3, columns 22-23

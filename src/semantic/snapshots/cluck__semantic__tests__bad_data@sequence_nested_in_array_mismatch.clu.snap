@@ -8,8 +8,5 @@ src: |
       a: array[sequence[int]] := array[array[int]]$[]
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Array(Array(Int))",
-      "Array(Sequence(Int))",
-  )
+err: |
+  type mismatch: expected Array(Sequence(Int)), got Array(Array(Int)) at line 2, columns 5-6

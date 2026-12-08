@@ -7,8 +7,5 @@ src: |
   start_up = proc(r: record[x: int]) returns (record[x: int, y: int])
       return (r)
   end start_up
-err: |-
-  TypeMismatch(
-      "Record({x: Int})",
-      "Record({x: Int, y: Int})",
-  )
+err: |
+  type mismatch: expected Record({x: Int, y: Int}), got Record({x: Int}) at line 2, columns 13-14

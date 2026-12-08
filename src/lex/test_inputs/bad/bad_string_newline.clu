@@ -1,5 +1,0 @@
-start_up = proc() returns (int)
-  str : string := "line one
-line two"
-  return (0)
-end start_up

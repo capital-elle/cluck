@@ -11,7 +11,5 @@ src: |
     end
     x := t
   end start_up
-err: |-
-  UndefinedSymbol(
-      "t",
-  )
+err: |
+  undefined symbol 't' at line 6, columns 8-9

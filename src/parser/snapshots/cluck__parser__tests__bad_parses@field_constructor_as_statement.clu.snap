@@ -7,4 +7,5 @@ src: |
   start_up = proc()
       point${x: 1, y: 2}
   end start_up
-err: ParseFailed("expected an invocation, element update, or field update")
+err: |
+  parse failed: expected an invocation, element update, or field update at line 2, columns 5-10

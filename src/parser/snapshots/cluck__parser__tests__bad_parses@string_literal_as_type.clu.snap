@@ -7,4 +7,5 @@ src: |
   start_up = proc(s : "\303\251\n") returns (int)
     return (0)
   end start_up
-err: 'ExpectedTypeSpecifier { got: StringLiteral("\303\251\n") }'
+err: |
+  unexpected token "\303\251\n", expected type specifier at line 1, columns 21-33

@@ -11,9 +11,5 @@ src: |
   start_up = proc()
       accept(1)
   end start_up
-err: |-
-  ArgumentCountMismatch {
-      name: "accept",
-      expected: 2,
-      got: 1,
-  }
+err: |
+  'accept' takes 2 arguments, but was given 1 at line 6, columns 5-11

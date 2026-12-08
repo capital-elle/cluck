@@ -1,3 +1,0 @@
-invalid = proc(a: char, b: char) returns (char)
-  return (a + b)
-end invalid

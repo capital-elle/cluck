@@ -8,8 +8,5 @@ src: |
   start_up = proc() returns (real)
       return (real$abs(-1.0))
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Real",
-      name: "abs",
-  }
+err: |
+  type Real has no operation 'abs' at line 3, columns 13-27

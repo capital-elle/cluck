@@ -1,3 +1,0 @@
-start_up = proc()
-    c = char$i2c(256)
-end start_up

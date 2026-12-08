@@ -8,8 +8,5 @@ src: |
       q, r: int
       q, r := int$add(7, 2)
   end start_up
-err: |-
-  AssignmentCountMismatch {
-      expected: 2,
-      got: 1,
-  }
+err: |
+  wrong number of values in assignment: expected 2, got 1 at line 3, columns 5-6

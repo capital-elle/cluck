@@ -10,7 +10,7 @@
 #include <limits>
 #include <utility>
 
-TEST(ArrayTest, array_construct)
+TEST(ArrayConstructTest, CopiesTheElementsAndSetsTheBounds)
 {
     uint8_t data[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     Array arr = __Array_construct(0, data, 10, sizeof(uint8_t));
@@ -23,7 +23,7 @@ TEST(ArrayTest, array_construct)
     ASSERT_EQ(data_ptr[9], 10);
 }
 
-TEST(ArrayTest, ConstructedStorageKindFollowsElementWidth)
+TEST(ArrayConstructTest, StorageKindFollowsElementWidth)
 {
     using cluck::test::GcKind;
     using cluck::test::gc_kind;
@@ -33,7 +33,7 @@ TEST(ArrayTest, ConstructedStorageKindFollowsElementWidth)
     EXPECT_EQ(gc_kind(__Array_construct(0, words, 2, sizeof(void *)).data), GcKind::Scanned);
 }
 
-TEST(ArrayDeathTest, ConstructByteCountOverflowAborts)
+TEST(ArrayConstructDeathTest, ByteCountOverflowAborts)
 {
     uint64_t word = 0;
     const size_t len = std::numeric_limits<size_t>::max() / sizeof(word) + 1;

@@ -8,7 +8,5 @@ src: |
 
   start_up = proc()
   end start_up
-err: |-
-  CyclicEquate(
-      "node",
-  )
+err: |
+  equate 'node' depends on itself at line 1, columns 1-36

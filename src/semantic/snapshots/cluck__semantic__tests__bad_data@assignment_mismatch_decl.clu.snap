@@ -9,8 +9,5 @@ src: |
     foo := 5.50
     return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Real",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Real at line 3, columns 3-6

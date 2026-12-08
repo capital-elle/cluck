@@ -13,8 +13,5 @@ src: |
       r: bool
       q, r := divmod(7, 2)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Bool",
-  )
+err: |
+  type mismatch: expected Bool, got Int at line 8, columns 5-6

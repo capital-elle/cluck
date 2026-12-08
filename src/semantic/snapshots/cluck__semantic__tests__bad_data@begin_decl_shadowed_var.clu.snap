@@ -12,7 +12,5 @@ src: |
       end
     end
   end start_up
-err: |-
-  DuplicateSymbol(
-      "x",
-  )
+err: |
+  duplicate symbol 'x' at line 5, columns 7-8

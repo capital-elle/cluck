@@ -7,7 +7,5 @@ src: |
   p = proc(x: int)
       limit = x + 1
   end p
-err: |-
-  NonConstantEquate(
-      "'x'",
-  )
+err: |
+  'x' cannot be used in a constant expression at line 2, columns 13-14

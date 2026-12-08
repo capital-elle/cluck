@@ -7,8 +7,5 @@ src: |
   start_up = proc() returns (int)
       return (1 & 2)
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Int",
-      name: "and",
-  }
+err: |
+  type Int has no operation 'and' at line 2, columns 13-18

@@ -10,8 +10,5 @@ src: |
       baz: real := 2.1 * foo
       return (baz)
   end start_up
-err: |-
-  TypeMismatch(
-      "Real",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Real at line 5, columns 13-16

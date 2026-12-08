@@ -9,8 +9,5 @@ src: |
   start_up = proc(p: point) returns (int)
       return (point$get_z(p))
   end start_up
-err: |-
-  UnknownOperation {
-      typ: "Record({x: Int, y: Int})",
-      name: "get_z",
-  }
+err: |
+  type Record({x: Int, y: Int}) has no operation 'get_z' at line 4, columns 13-27

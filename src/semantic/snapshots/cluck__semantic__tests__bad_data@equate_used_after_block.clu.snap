@@ -10,7 +10,5 @@ src: |
       end
       x: int := limit
   end start_up
-err: |-
-  UndefinedSymbol(
-      "limit",
-  )
+err: |
+  undefined symbol 'limit' at line 5, columns 15-20

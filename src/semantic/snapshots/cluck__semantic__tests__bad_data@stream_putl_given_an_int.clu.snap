@@ -8,8 +8,5 @@ src: |
       stream$putl(stream$primary_output(), 42)
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "String",
-  )
+err: |
+  type mismatch: expected String, got Int at line 2, columns 42-44

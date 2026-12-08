@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       x: int := stream
   end start_up
-err: |-
-  NotAValue(
-      "stream",
-  )
+err: |
+  'stream' is a type, not a value at line 2, columns 15-21

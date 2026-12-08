@@ -1,4 +1,0 @@
-start_up = proc() returns (int)
-  ch : char := '\800'
-  return (0)
-end start_up

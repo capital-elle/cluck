@@ -12,7 +12,5 @@ src: |
     end
     j := 0
   end start_up
-err: |-
-  UndefinedSymbol(
-      "j",
-  )
+err: |
+  undefined symbol 'j' at line 7, columns 3-4

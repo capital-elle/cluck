@@ -9,7 +9,5 @@ src: |
   start_up = proc()
       x: int := ai
   end start_up
-err: |-
-  NotAValue(
-      "ai",
-  )
+err: |
+  'ai' is a type, not a value at line 4, columns 15-17

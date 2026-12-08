@@ -1,4 +1,0 @@
-start_up = proc() returns (int)
-  foo: int := 42
-  return (bar)
-end start_up

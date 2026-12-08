@@ -7,7 +7,5 @@ src: |
   limit = 10
   LIMIT = (11)
   start_up = proc() end start_up
-err: |-
-  DuplicateSymbol(
-      "limit",
-  )
+err: |
+  duplicate symbol 'limit' at line 2, columns 1-13

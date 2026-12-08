@@ -8,4 +8,5 @@ src: |
       s: sequence[int] := sequence[int]$[1: 2, 3]
       return (0)
   end start_up
-err: SequenceLowBound
+err: |
+  a sequence constructor takes no low bound at line 2, columns 40-41

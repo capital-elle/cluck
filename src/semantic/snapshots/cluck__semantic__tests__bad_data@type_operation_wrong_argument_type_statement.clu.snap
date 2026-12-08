@@ -8,8 +8,5 @@ src: |
       array[int]$create("one")
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "String",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got String at line 2, columns 23-28

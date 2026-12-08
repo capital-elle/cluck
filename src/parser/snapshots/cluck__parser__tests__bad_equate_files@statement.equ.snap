@@ -5,4 +5,5 @@ input_file: src/parser/test_inputs/equate_files/bad/statement.equ
 ---
 src: |
   max_size := 100
-err: 'UnexpectedSyntax { got: Identifier("max_size"), want: Equate }'
+err: |
+  unexpected token max_size, expected equate at line 1, columns 1-9

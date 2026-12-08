@@ -1,4 +1,0 @@
-start_up = proc() returns (int)
-  str : string := "ok\018"
-  return (0)
-end start_up

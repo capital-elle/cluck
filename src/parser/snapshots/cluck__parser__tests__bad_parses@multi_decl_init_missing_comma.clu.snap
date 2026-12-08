@@ -7,4 +7,5 @@ src: |
   start_up = proc()
     a: int, b c: bool := f()
   end start_up
-err: 'UnexpectedSyntax { got: Identifier("c"), want: CommaOrColon }'
+err: |
+  unexpected token c, expected comma or colon at line 2, columns 13-14

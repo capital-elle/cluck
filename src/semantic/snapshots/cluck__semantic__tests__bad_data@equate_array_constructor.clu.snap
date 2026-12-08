@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       limit = array[int]$[1, 2]
   end start_up
-err: |-
-  NonConstantEquate(
-      "array or sequence constructor",
-  )
+err: |
+  array or sequence constructor cannot be used in a constant expression at line 2, columns 13-30

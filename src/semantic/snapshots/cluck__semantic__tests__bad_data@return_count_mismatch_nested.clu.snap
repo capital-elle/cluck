@@ -13,8 +13,5 @@ src: |
     end
     return (n, 0)
   end p
-err: |-
-  ReturnCountMismatch {
-      expected: 2,
-      got: 1,
-  }
+err: |
+  wrong number of return values: expected 2, got 1 at line 4, columns 7-13

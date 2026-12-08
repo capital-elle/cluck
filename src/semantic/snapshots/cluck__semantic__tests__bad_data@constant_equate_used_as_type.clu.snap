@@ -9,7 +9,5 @@ src: |
   start_up = proc()
       x: limit := 3
   end start_up
-err: |-
-  NotAType(
-      "limit",
-  )
+err: |
+  'limit' is not a type at line 4, columns 5-6

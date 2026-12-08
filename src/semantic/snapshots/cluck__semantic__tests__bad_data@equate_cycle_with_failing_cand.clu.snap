@@ -8,7 +8,5 @@ src: |
       a = false cand b
       b = (1 / 0 = 0) & a
   end start_up
-err: |-
-  CyclicEquate(
-      "a",
-  )
+err: |
+  equate 'a' depends on itself at line 3, columns 23-24

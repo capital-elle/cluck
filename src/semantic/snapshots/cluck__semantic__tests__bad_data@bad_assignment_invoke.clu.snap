@@ -17,8 +17,5 @@ src: |
       bar: null := my_fun()
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Null",
-  )
+err: |
+  type mismatch: expected Null, got Int at line 11, columns 5-8

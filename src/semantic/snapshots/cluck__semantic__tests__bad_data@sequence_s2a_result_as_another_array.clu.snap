@@ -8,8 +8,5 @@ src: |
       a: array[char] := sequence[int]$s2a(sequence[int]$new())
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Array(Int)",
-      "Array(Char)",
-  )
+err: |
+  type mismatch: expected Array(Char), got Array(Int) at line 2, columns 5-6

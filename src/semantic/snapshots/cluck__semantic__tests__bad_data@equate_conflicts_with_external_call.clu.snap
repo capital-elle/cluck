@@ -13,7 +13,5 @@ src: |
           helper = 1
       end
   end start_up
-err: |-
-  DuplicateSymbol(
-      "helper",
-  )
+err: |
+  duplicate symbol 'helper' at line 7, columns 9-19

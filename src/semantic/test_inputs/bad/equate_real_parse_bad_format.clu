@@ -1,3 +1,0 @@
-start_up = proc()
-    a = real$parse("1.5e")
-end start_up

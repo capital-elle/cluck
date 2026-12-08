@@ -8,4 +8,5 @@ src: |
       x: int := 0
       own n: int := 0
   end start_up
-err: ParseFailed("own variables must appear after the equates at the start of a routine body")
+err: |
+  parse failed: own variables must appear after the equates at the start of a routine body at line 3, columns 5-8

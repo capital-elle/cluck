@@ -10,4 +10,5 @@ src: |
       i := i + 1
     end
   end start_up
-err: 'UnexpectedToken { got: Identifier("i"), want: Do }'
+err: |
+  unexpected token i, expected do at line 4, columns 5-6

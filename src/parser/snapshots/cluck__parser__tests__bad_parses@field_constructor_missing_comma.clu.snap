@@ -7,4 +7,5 @@ src: |
   start_up = proc()
       p: point := point${x: 1 y: 2}
   end start_up
-err: 'UnexpectedSyntax { got: Identifier("y"), want: CommaOrRightBrace }'
+err: |
+  unexpected token y, expected comma or right brace at line 2, columns 29-30

@@ -1,3 +1,0 @@
-start_up = proc()
-    c = string$fetch("abc", 0)
-end start_up

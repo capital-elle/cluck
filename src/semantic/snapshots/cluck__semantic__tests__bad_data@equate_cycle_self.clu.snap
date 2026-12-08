@@ -7,7 +7,5 @@ src: |
   start_up = proc()
       a = a
   end start_up
-err: |-
-  CyclicEquate(
-      "a",
-  )
+err: |
+  equate 'a' depends on itself at line 2, columns 9-10

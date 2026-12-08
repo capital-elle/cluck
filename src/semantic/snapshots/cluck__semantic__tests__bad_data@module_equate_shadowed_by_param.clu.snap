@@ -6,7 +6,5 @@ input_file: src/semantic/test_inputs/bad/module_equate_shadowed_by_param.clu
 src: |
   limit = 10
   start_up = proc(LIMIT: int) end start_up
-err: |-
-  DuplicateSymbol(
-      "limit",
-  )
+err: |
+  duplicate symbol 'limit' at line 2, columns 1-9

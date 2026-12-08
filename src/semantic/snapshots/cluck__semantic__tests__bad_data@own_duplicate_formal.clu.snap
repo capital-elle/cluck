@@ -7,7 +7,5 @@ src: |
   counter = proc (n: int)
       own n: int := 0
   end counter
-err: |-
-  DuplicateSymbol(
-      "n",
-  )
+err: |
+  duplicate symbol 'n' at line 2, columns 5-8

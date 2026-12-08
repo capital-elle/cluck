@@ -6,7 +6,5 @@ input_file: src/semantic/test_inputs/bad/param_redeclares_proc_name_unused.clu
 src: |
   f = proc(f: int)
   end f
-err: |-
-  DuplicateSymbol(
-      "f",
-  )
+err: |
+  duplicate symbol 'f' at line 1, columns 1-2

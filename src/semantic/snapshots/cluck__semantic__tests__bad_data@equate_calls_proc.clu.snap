@@ -11,7 +11,5 @@ src: |
   start_up = proc()
       limit = one()
   end start_up
-err: |-
-  NonConstantEquate(
-      "'one'",
-  )
+err: |
+  'one' cannot be used in a constant expression at line 6, columns 13-18

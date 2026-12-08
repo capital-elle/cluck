@@ -9,7 +9,5 @@ src: |
 
   broken = proc(x: nosuch)
   end broken
-err: |-
-  UndefinedSymbol(
-      "nosuch",
-  )
+err: |
+  undefined symbol 'nosuch' at line 4, columns 1-7

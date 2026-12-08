@@ -9,7 +9,5 @@ src: |
       y: widget
       return (x)
   end start_up
-err: |-
-  UndefinedSymbol(
-      "widget",
-  )
+err: |
+  undefined symbol 'widget' at line 3, columns 5-6

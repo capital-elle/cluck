@@ -11,8 +11,5 @@ src: |
   start_up = proc() returns (int)
       return (choose(true, false))
   end start_up
-err: |-
-  TypeMismatch(
-      "Bool",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Bool at line 6, columns 26-31

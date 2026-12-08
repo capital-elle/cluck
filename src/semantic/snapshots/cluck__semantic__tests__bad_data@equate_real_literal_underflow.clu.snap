@@ -7,4 +7,5 @@ src: |
   start_up = proc()
       limit = 1.0e-310
   end start_up
-err: RealLiteralUnderflow
+err: |
+  real literal underflows at line 2, columns 13-21

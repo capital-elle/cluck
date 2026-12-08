@@ -1,4 +1,0 @@
-start_up = proc() returns (int)
-  str : string := "a	b"
-  return (0)
-end start_up

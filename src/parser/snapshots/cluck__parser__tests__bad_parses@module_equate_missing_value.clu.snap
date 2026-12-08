@@ -6,4 +6,5 @@ input_file: src/parser/test_inputs/bad_inputs/module_equate_missing_value.clu
 src: |
   max_size = ;
   foo = proc() end foo
-err: 'UnexpectedSyntax { got: Semicolon, want: Expression }'
+err: |
+  unexpected token ;, expected expression at line 1, columns 12-13

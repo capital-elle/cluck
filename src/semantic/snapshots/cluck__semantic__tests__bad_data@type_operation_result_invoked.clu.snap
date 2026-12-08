@@ -8,7 +8,5 @@ src: |
       a: array[int] := array[int]$create(1)(2)
       return (0)
   end start_up
-err: |-
-  Unsupported(
-      "invocation of a non-identifier target",
-  )
+err: |
+  unsupported: invocation of a non-identifier target at line 2, columns 22-45

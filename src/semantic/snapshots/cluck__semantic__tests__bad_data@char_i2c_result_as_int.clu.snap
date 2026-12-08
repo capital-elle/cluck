@@ -8,8 +8,5 @@ src: |
       n: int := char$i2c(65)
       return (0)
   end start_up
-err: |-
-  TypeMismatch(
-      "Char",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Char at line 2, columns 5-6

@@ -1,4 +1,0 @@
-% 2^63 is one more than the greatest int.
-start_up = proc()
-    n = real$r2i(9223372036854775808.0)
-end start_up

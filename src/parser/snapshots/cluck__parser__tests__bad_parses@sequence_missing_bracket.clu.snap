@@ -8,4 +8,5 @@ src: |
       s: sequence[int
       return (0)
   end start_up
-err: 'UnexpectedToken { got: Return, want: RBracket }'
+err: |
+  unexpected token return, expected ] at line 3, columns 5-11

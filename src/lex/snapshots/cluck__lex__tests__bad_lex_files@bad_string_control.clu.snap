@@ -1,7 +1,0 @@
----
-source: src/lex/mod.rs
-expression: s
-input_file: src/lex/test_inputs/bad/bad_string_control.clu
----
-src: "start_up = proc() returns (int)\n  str : string := \"a\x01b\"\n  return (0)\nend start_up\n"
-err: InvalidToken

@@ -10,8 +10,5 @@ src: |
       i := i - 1
     end
   end start_up
-err: |-
-  TypeMismatch(
-      "Int",
-      "Bool",
-  )
+err: |
+  type mismatch: expected Bool, got Int at line 3, columns 3-8

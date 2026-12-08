@@ -7,8 +7,5 @@ src: |
   update = proc(xs: array[int])
       xs[1] := true
   end update
-err: |-
-  TypeMismatch(
-      "Bool",
-      "Int",
-  )
+err: |
+  type mismatch: expected Int, got Bool at line 2, columns 14-18
