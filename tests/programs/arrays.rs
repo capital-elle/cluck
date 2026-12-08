@@ -1,0 +1,258 @@
+//! Arrays and sequences.
+
+use super::build_and_run;
+
+#[test]
+fn created_arrays_hold_their_filled_elements() {
+    let (stdout, code) = build_and_run(
+        "show = proc (out: stream, a: array[char])
+             stream$puts(out, \"[\")
+             stream$puts(out, string$ac2s(a))
+             stream$putl(out, \"]\")
+         end show
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             show(out, array[char]$fill(-1, 3, 'x'))
+             show(out, array[char]$fill(1, 0, 'x'))
+             show(out, array[char]$new())
+             show(out, array[char]$create(5))
+             show(out, array[char]$predict(1, 100))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "[xxx]\n[]\n[]\n[]\n[]\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn stored_elements_of_each_type_are_fetched_back() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+
+             ints: array[int] := array[int]$fill(-1, 3, 0)
+             array[int]$store(ints, 0, -42)
+             stream$puts(out, int$unparse(array[int]$bottom(ints)))
+             stream$puts(out, \" \")
+             stream$puts(out, int$unparse(array[int]$fetch(ints, 0)))
+             stream$puts(out, \" \")
+             stream$putl(out, int$unparse(array[int]$top(ints)))
+
+             reals: array[real] := array[real]$fill(1, 2, 0.5)
+             array[real]$store(reals, 2, 2.25)
+             stream$puts(out, real$unparse(array[real]$bottom(reals)))
+             stream$puts(out, \" \")
+             stream$putl(out, real$unparse(array[real]$top(reals)))
+
+             bools: array[bool] := array[bool]$fill(1, 2, false)
+             array[bool]$store(bools, 2, true)
+             if array[bool]$bottom(bools) then
+                 stream$putl(out, \"bottom is true\")
+             end
+             if array[bool]$fetch(bools, 2) then
+                 stream$putl(out, \"stored true\")
+             end
+
+             chars: array[char] := string$s2ac(\"cat\")
+             array[char]$store(chars, 1, array[char]$top(chars))
+             stream$putl(out, string$ac2s(chars))
+
+             strings: array[string] := array[string]$fill(1, 2, \"x\")
+             array[string]$store(strings, 1, \"first\")
+             stream$putl(out, array[string]$fetch(strings, 1))
+
+             nested: array[array[char]] := array[array[char]]$fill(1, 1, chars)
+             array[char]$store(array[array[char]]$top(nested), 2, 'o')
+             stream$putl(out, string$ac2s(chars))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "0 -42 0\n.5 2.25\nstored true\ntat\nfirst\ntot\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn index_reads_evaluate_the_target_before_the_index() {
+    let (stdout, code) = build_and_run(
+        "make_array = proc(out: stream) returns (array[int])
+             stream$putl(out, \"target\")
+             return (array[int]$[-2: 5, 42, 6])
+         end make_array
+
+         pick_index = proc(out: stream) returns (int)
+             stream$putl(out, \"index\")
+             return (-1)
+         end pick_index
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             xs: array[int] := array[int]$[2: 7, 9]
+             m: array[array[int]] := array[array[int]]$[4: xs]
+             stream$putl(out, int$unparse(xs[2]))
+             stream$putl(out, int$unparse(m[4][3]))
+             stream$putl(out, int$unparse(make_array(out)[pick_index(out)]))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "7\n9\ntarget\nindex\n42\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn index_updates_evaluate_target_index_and_value_once_in_order() {
+    let (stdout, code) = build_and_run(
+        "pick_target = proc(out: stream, m: array[array[int]]) returns (array[int])
+             stream$putl(out, \"target\")
+             return (m[4])
+         end pick_target
+
+         pick_index = proc(out: stream) returns (int)
+             stream$putl(out, \"index\")
+             return (1)
+         end pick_index
+
+         pick_value = proc(out: stream) returns (int)
+             stream$putl(out, \"value\")
+             return (73)
+         end pick_value
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             xs: array[int] := array[int]$[7, 9]
+             m: array[array[int]] := array[array[int]]$[4: xs]
+             flags: array[bool] := array[bool]$fill(1, 8, true)
+
+             xs[1] := 42
+             stream$putl(out, int$unparse(xs[1]))
+
+             m[4][2] := 55
+             stream$putl(out, int$unparse(m[4][2]))
+             stream$putl(out, int$unparse(xs[2]))
+
+             pick_target(out, m)[pick_index(out)] := pick_value(out)
+             stream$putl(out, int$unparse(xs[1]))
+
+             flags[1] := false
+             if ~flags[1] & flags[2] then
+                 stream$putl(out, \"bool stored\")
+             end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "42\n55\n55\ntarget\nindex\nvalue\n73\nbool stored\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn arrays_grow_and_shrink_at_both_ends() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+
+             word: array[char] := array[char]$['b', 'c']
+             alias: array[char] := word
+             array[char]$addh(alias, 'd')
+             array[char]$addl(alias, 'a')
+             stream$putl(out, string$ac2s(word))
+             array[char]$trim(alias, 1, 2)
+             stream$putl(out, string$ac2s(word))
+
+             nums: array[int] := array[int]$[10, 20, 30]
+             array[int]$addl(nums, 0)
+             stream$puts(out, int$unparse(nums[0]))
+             stream$puts(out, \" \")
+             stream$putl(out, int$unparse(nums[1]))
+             stream$putl(out, int$unparse(array[int]$reml(nums)))
+             stream$putl(out, int$unparse(array[int]$remh(nums)))
+             stream$putl(out, int$unparse(nums[2]))
+             array[int]$set_low(nums, -5)
+             stream$putl(out, int$unparse(nums[-5]))
+             array[int]$trim(nums, -4, 5)
+             stream$putl(out, int$unparse(array[int]$bottom(nums)))
+
+             names: array[string] := array[string]$new()
+             array[string]$addh(names, \"first\")
+             array[string]$addl(names, \"zeroth\")
+             stream$putl(out, array[string]$remh(names))
+             stream$putl(out, array[string]$reml(names))
+
+             big: array[int] := array[int]$new()
+             i: int := 1
+             while i <= 1000 do
+                 array[int]$addh(big, i)
+                 i := i + 1
+             end
+             stream$putl(out, int$unparse(array[int]$top(big)))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "abcd\nbc\n0 10\n0\n30\n20\n10\n20\nfirst\nzeroth\n1000\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn sequence_constructor_elements_are_evaluated_once_from_left_to_right() {
+    let (stdout, code) = build_and_run(
+        "note = proc(out: stream, label: string, value: int) returns (int)
+             stream$putl(out, label)
+             return (value)
+         end note
+
+         pass_along = proc(s: sequence[int]) returns (sequence[int])
+             return (s)
+         end pass_along
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             s: sequence[int] := pass_along(sequence[int]$[note(out, \"first\", 1),
+                                                           note(out, \"second\", 2)])
+             nested: sequence[sequence[int]] := sequence[sequence[int]]$[
+                 sequence[int]$[note(out, \"inner\", 3)], s, sequence[int]$[]]
+             letters: sequence[char] := sequence[char]$['a', 'b']
+             stream$putl(out, \"done\")
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "first\nsecond\ninner\ndone\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn sequence_operations_make_new_sequences_and_leave_the_original_unchanged() {
+    let (stdout, code) = build_and_run(
+        "show = proc(out: stream, s: sequence[char])
+             stream$putl(out, string$ac2s(sequence[char]$s2a(s)))
+         end show
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             s: sequence[char] := sequence[char]$['b', 'c']
+             t: sequence[char] := sequence[char]$addh(s, 'd')
+             show(out, s)
+             show(out, t)
+             show(out, sequence[char]$addl(s, 'a') || sequence[char]$e2s('!'))
+             show(out, sequence[char]$replace(t, 2, s[1]))
+             show(out, sequence[char]$remh(sequence[char]$reml(t)))
+             show(out, sequence[char]$subseq(t, 2, 9))
+             stream$putl(out, int$unparse(sequence[char]$size(t)))
+
+             a: array[string] := array[string]$[0: \"x\", \"y\"]
+             names: sequence[string] := sequence[string]$a2s(a)
+             a[0] := \"changed\"
+             stream$putl(out, sequence[string]$bottom(names) || sequence[string]$top(names))
+             if sequence[string]$empty(sequence[string]$new()) then
+                 stream$putl(out, \"empty\")
+             end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "bc\nbcd\nabc!\nbbd\nc\ncd\n3\nxy\nempty\n");
+    assert_eq!(code, Some(0));
+}

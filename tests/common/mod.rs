@@ -1,3 +1,6 @@
+// Each test binary that includes this module uses only some of it.
+#![allow(dead_code)]
+
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
