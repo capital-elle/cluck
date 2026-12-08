@@ -152,6 +152,12 @@ pub enum Statement {
         index: SpannedExpression,
         value: SpannedExpression,
     },
+    /// `primary.name := value`: updates one component of a value (CLU §11.2.2).
+    FieldUpdate {
+        target: Primary,
+        name: String,
+        value: SpannedExpression,
+    },
     /// `idn, ... := exp, ...`: assigns multiple expressions to variables.
     MultiAssign {
         names: Vec<String>,

@@ -1,0 +1,15 @@
+start_up = proc()
+  p.x := 10
+  p.X := 20;
+  a.b.c := e
+  ps[1].x := 3
+  f(x).y := -g(y).z + 2
+  point${x: 1, y: 2}.x := 3
+  record[x: int]${x: 1}.x := 2
+  "abc".x := 1
+  if true then
+    r.inner[i].flag := ~r.done
+  else
+    return
+  end
+end start_up

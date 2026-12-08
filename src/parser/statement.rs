@@ -154,6 +154,14 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
                 value: parse_expression(ts)?,
             }
         }
+        ast::Primary::FieldSelection { target, name } => {
+            ts.expect_next(&Token::Assign)?;
+            ast::Statement::FieldUpdate {
+                target: *target,
+                name,
+                value: parse_expression(ts)?,
+            }
+        }
         ast::Primary::Nil
         | ast::Primary::BoolLiteral(_)
         | ast::Primary::IntLiteral(_)
@@ -162,10 +170,9 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
         | ast::Primary::StringLiteral(_)
         | ast::Primary::TypeOperation { .. }
         | ast::Primary::ArrayConstructor { .. }
-        | ast::Primary::FieldConstructor { .. }
-        | ast::Primary::FieldSelection { .. } => {
+        | ast::Primary::FieldConstructor { .. } => {
             return Err(ParseError::ParseFailed(
-                "expected an invocation or an element update".to_owned(),
+                "expected an invocation, element update, or field update".to_owned(),
             ));
         }
     };

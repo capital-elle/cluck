@@ -7,4 +7,4 @@ src: |
   p = proc() returns (int)
     return 1
   end p
-err: ParseFailed("expected an invocation or an element update")
+err: ParseFailed("expected an invocation, element update, or field update")

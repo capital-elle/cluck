@@ -436,6 +436,9 @@ impl<'lib> Analyzer<'lib> {
                 index,
                 value,
             } => self.process_element_update(target, index, value),
+            ast::Statement::FieldUpdate { .. } => {
+                Err(SemanticError::Unsupported("field update".to_owned()))
+            }
             ast::Statement::MultiAssign { names, exps } => self.process_multi_assign(names, exps),
             ast::Statement::MultiAssignInvocation {
                 names,
