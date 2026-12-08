@@ -109,6 +109,7 @@ pub enum TypeSpec {
     Char,
     String,
     Array(Box<TypeSpec>),
+    Sequence(Box<TypeSpec>),
     Record(Vec<FieldSpec>),
     Struct(Vec<FieldSpec>),
     /// A type named by an identifier rather than a reserved word, such as `stream`.

@@ -170,6 +170,7 @@ pub enum TypeSpec {
     Char,
     String,
     Array(Arc<TypeSpec>),
+    Sequence(Arc<TypeSpec>),
     Record(Arc<Fields>),
     Struct(Arc<Fields>),
     /// The library's text stream type (Appendix III).
@@ -192,6 +193,11 @@ impl PartialEq for TypeSpec {
             TypeSpec::Array(a) => matches!(
                 other,
                 TypeSpec::Array(b)
+                    if Arc::ptr_eq(a, b) || types_eq_worklist(vec![(a.as_ref(), b.as_ref())])
+            ),
+            TypeSpec::Sequence(a) => matches!(
+                other,
+                TypeSpec::Sequence(b)
                     if Arc::ptr_eq(a, b) || types_eq_worklist(vec![(a.as_ref(), b.as_ref())])
             ),
             TypeSpec::Record(a) => matches!(
@@ -247,7 +253,7 @@ fn push_arc_fields<'a>(
 // Share subtrees across grouped fields and type equates via Arc, so structural equality
 // memoizes visited Arc pairs to stay linear in DAG node count rather than tree-unrolling them.
 fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> bool {
-    let mut seen_arrays = HashSet::new();
+    let mut seen_elems = HashSet::new();
     let mut seen_fields = HashSet::new();
     while let Some((lhs, rhs)) = worklist.pop() {
         if std::ptr::eq(lhs, rhs) {
@@ -261,9 +267,10 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             TypeSpec::Char => matches!(rhs, TypeSpec::Char),
             TypeSpec::String => matches!(rhs, TypeSpec::String),
             TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
-            TypeSpec::Array(a) => match rhs {
-                TypeSpec::Array(b) => {
-                    if !Arc::ptr_eq(a, b) && seen_arrays.insert(unordered_addrs(a, b)) {
+            TypeSpec::Array(a) | TypeSpec::Sequence(a) => match (lhs, rhs) {
+                (TypeSpec::Array(_), TypeSpec::Array(b))
+                | (TypeSpec::Sequence(_), TypeSpec::Sequence(b)) => {
+                    if !Arc::ptr_eq(a, b) && seen_elems.insert(unordered_addrs(a, b)) {
                         worklist.push((a.as_ref(), b.as_ref()));
                     }
                     true
@@ -315,6 +322,11 @@ fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> f
             fmt_type(inner, f, budget)?;
             f.write_str(")")
         }
+        TypeSpec::Sequence(inner) => {
+            f.write_str("Sequence(")?;
+            fmt_type(inner, f, budget)?;
+            f.write_str(")")
+        }
         TypeSpec::Record(fields) => {
             f.write_str("Record(")?;
             fmt_fields(fields, f, budget)?;
@@ -359,6 +371,9 @@ impl TypeSpec {
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
             ast::TypeSpec::Array(inner) => TypeSpec::Array(Arc::new(Self::resolve(inner, named)?)),
+            ast::TypeSpec::Sequence(inner) => {
+                TypeSpec::Sequence(Arc::new(Self::resolve(inner, named)?))
+            }
             ast::TypeSpec::Record(fields) => TypeSpec::Record(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Struct(fields) => TypeSpec::Struct(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Named(name) => named(name)?,
@@ -543,6 +558,12 @@ pub enum Primary {
     ArrayConstructor {
         elem_type: TypeSpec,
         low_bound: Option<Box<TypedExpression>>,
+        vals: Vec<TypedExpression>,
+    },
+    /// `sequence[elem_type]$[vals]`. Desugaring replaces this with built-in calls, so it never
+    /// reaches code generation.
+    SequenceConstructor {
+        elem_type: TypeSpec,
         vals: Vec<TypedExpression>,
     },
     /// `typ${ name, ... : expr, ... }` for a record or struct type (CLU §10.6.3, §10.6.4).

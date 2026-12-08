@@ -1,0 +1,432 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/sequence_constructor.clu
+---
+src: |
+  ints = sequence[int]
+
+  pass_along = proc(s: ints) returns (sequence[int])
+      return (s)
+  end pass_along
+
+  start_up = proc() returns (int)
+      s: sequence[int] := pass_along(ints$[1, 2 + 3])
+      empty: sequence[string] := sequence[string]$[]
+      nested: sequence[sequence[char]] := sequence[sequence[char]]$[sequence[char]$['a']]
+      arrays: sequence[array[int]] := sequence[array[int]]$[array[int]$[0: 7]]
+      return (0)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pass_along",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Sequence(
+                              Int,
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Sequence(
+                          Int,
+                      ),
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Sequence(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "s",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "s",
+                              typ: Sequence(
+                                  Int,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Int,
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "pass_along",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      ChainedCall {
+                                                          op: ResolvedOp(
+                                                              sequence$constructor_addh,
+                                                              Sequence(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          first: TypedExpression {
+                                                              typ: Sequence(
+                                                                  Int,
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          sequence$new,
+                                                                          Sequence(
+                                                                              Int,
+                                                                          ),
+                                                                      ),
+                                                                      args: [],
+                                                                  },
+                                                              ),
+                                                          },
+                                                          rest: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              int$add,
+                                                                              Int,
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      IntLiteral(
+                                                                                          2,
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      IntLiteral(
+                                                                                          3,
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "empty",
+                              typ: Sequence(
+                                  String,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      String,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              sequence$new,
+                                              Sequence(
+                                                  String,
+                                              ),
+                                          ),
+                                          args: [],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "nested",
+                              typ: Sequence(
+                                  Sequence(
+                                      Char,
+                                  ),
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Sequence(
+                                          Char,
+                                      ),
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              sequence$constructor_addh,
+                                              Sequence(
+                                                  Sequence(
+                                                      Char,
+                                                  ),
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Sequence(
+                                                  Sequence(
+                                                      Char,
+                                                  ),
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          sequence$new,
+                                                          Sequence(
+                                                              Sequence(
+                                                                  Char,
+                                                              ),
+                                                          ),
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Char,
+                                                  ),
+                                                  exp: Primary(
+                                                      ChainedCall {
+                                                          op: ResolvedOp(
+                                                              sequence$constructor_addh,
+                                                              Sequence(
+                                                                  Char,
+                                                              ),
+                                                          ),
+                                                          first: TypedExpression {
+                                                              typ: Sequence(
+                                                                  Char,
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          sequence$new,
+                                                                          Sequence(
+                                                                              Char,
+                                                                          ),
+                                                                      ),
+                                                                      args: [],
+                                                                  },
+                                                              ),
+                                                          },
+                                                          rest: [
+                                                              TypedExpression {
+                                                                  typ: Char,
+                                                                  exp: Primary(
+                                                                      CharLiteral(
+                                                                          'a',
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "arrays",
+                              typ: Sequence(
+                                  Array(
+                                      Int,
+                                  ),
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Array(
+                                          Int,
+                                      ),
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              sequence$constructor_addh,
+                                              Sequence(
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Sequence(
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          sequence$new,
+                                                          Sequence(
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      ChainedCall {
+                                                          op: ResolvedOp(
+                                                              array$constructor_addh,
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          first: TypedExpression {
+                                                              typ: Array(
+                                                                  Int,
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          array$create,
+                                                                          Array(
+                                                                              Int,
+                                                                          ),
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      0,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                          rest: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          7,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "pass_along",
+          Proc {
+              name: "pass_along",
+              args: [
+                  Sequence(
+                      Int,
+                  ),
+              ],
+              returns: [
+                  Sequence(
+                      Int,
+                  ),
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "pass_along",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

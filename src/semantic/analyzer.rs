@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
+use std::sync::Arc;
 
 use crate::lex::{CluReal, SourceSpan};
 use crate::parser::ast;
@@ -882,8 +883,9 @@ impl<'lib> Analyzer<'lib> {
         typed_builtin_call(op, vec![target, index])
     }
 
-    /// Check an array constructor. The type must name an array type, the low bound must be an
-    /// int, and every element must have the array's element type.
+    /// Check an array or sequence constructor (CLU §10.6.1, §10.6.2). The type must name an
+    /// array or sequence type, and every element must have its element type. An array's low
+    /// bound must be an int, and a sequence takes none.
     fn process_array_constructor(
         &mut self,
         typ: &ast::TypeSpec,
@@ -891,11 +893,17 @@ impl<'lib> Analyzer<'lib> {
         vals: &[ast::SpannedExpression],
     ) -> Result<TypedExpression, SemanticError> {
         let resolved = self.process_typespec(typ)?;
-        let TypeSpec::Array(elem_type) = resolved else {
-            return Err(SemanticError::TypeMismatch(
-                resolved.to_string(),
-                "Array".to_string(),
-            ));
+        let elem_type = match resolved {
+            TypeSpec::Array(elem_type) => elem_type,
+            TypeSpec::Sequence(elem_type) => {
+                return self.process_sequence_constructor(elem_type, low_bound, vals)
+            }
+            _ => {
+                return Err(SemanticError::TypeMismatch(
+                    resolved.to_string(),
+                    "Array or Sequence".to_string(),
+                ))
+            }
         };
         let low_bound = low_bound
             .map(|low| self.process_expression_of_type(low, &TypeSpec::Int))
@@ -911,6 +919,29 @@ impl<'lib> Analyzer<'lib> {
             exp: Expression::Primary(Primary::ArrayConstructor {
                 elem_type: elem_type_val,
                 low_bound,
+                vals,
+            }),
+        })
+    }
+
+    fn process_sequence_constructor(
+        &mut self,
+        elem_type: Arc<TypeSpec>,
+        low_bound: Option<&ast::SpannedExpression>,
+        vals: &[ast::SpannedExpression],
+    ) -> Result<TypedExpression, SemanticError> {
+        if let Some(low) = low_bound {
+            return Err(SemanticError::SequenceLowBound.at(low.span));
+        }
+        let vals = vals
+            .iter()
+            .map(|val| self.process_expression_of_type(val, &elem_type))
+            .collect::<Result<_, _>>()?;
+        let elem_type_val = elem_type.as_ref().clone();
+        Ok(TypedExpression {
+            typ: TypeSpec::Sequence(elem_type),
+            exp: Expression::Primary(Primary::SequenceConstructor {
+                elem_type: elem_type_val,
                 vals,
             }),
         })
@@ -1716,7 +1747,15 @@ mod tests {
         let mut lib = Library::new();
         lib.process_module("deep_mixed", &parsed).unwrap();
         let analyzed = Analyzer::new("deep_mixed", &lib).analyze(&parsed).unwrap();
-        assert!(!format!("{analyzed:?}").contains("BinaryExp"));
+        // Derived Debug recurses once per nesting level, which analysis doesn't, so format the
+        // tree on a stack big enough for it rather than the test thread's.
+        let debug = std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || format!("{analyzed:?}"))
+            .unwrap()
+            .join()
+            .unwrap();
+        assert!(!debug.contains("BinaryExp"));
 
         // Deep chain rooted at an int in a procedure body reports UnknownOperation without aborting.
         let mut proc_err_src = String::from("start_up = proc(n: int) returns (int)\n    return (n");

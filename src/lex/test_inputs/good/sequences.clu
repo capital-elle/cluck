@@ -1,0 +1,2 @@
+sequence SEQUENCE Sequence sequences sequence_id sequence1
+s: sequence[int] := sequence[int]$[1, 2, 3]

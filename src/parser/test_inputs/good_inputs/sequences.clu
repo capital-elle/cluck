@@ -1,0 +1,11 @@
+first = proc(s: sequence[int]) returns (sequence[int])
+   return (s)
+end first
+
+start_up = proc() returns (int)
+   s: sequence[int] := sequence[int]$[1, 2, 3]
+   empty: sequence[string] := sequence[string]$[]
+   nested: sequence[array[int]] := sequence[array[int]]$[array[int]$[4]]
+   bounded: sequence[int] := sequence[int]$[0: 1]
+   return (0)
+end start_up

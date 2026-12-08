@@ -1,0 +1,4 @@
+start_up = proc() returns (int)
+    s: sequence[int] := sequence[int]$[1: 2, 3]
+    return (0)
+end start_up

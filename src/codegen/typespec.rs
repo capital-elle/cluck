@@ -22,6 +22,7 @@ impl LLVMTypes for sem_tree::TypeSpec {
             TypeSpec::Char => context.context.i8_type().into(),
             TypeSpec::String => context.context.ptr_type(AddressSpace::default()).into(),
             TypeSpec::Array(..)
+            | TypeSpec::Sequence(..)
             | TypeSpec::Record(..)
             | TypeSpec::Struct(..)
             | TypeSpec::Stream => context.context.ptr_type(AddressSpace::default()).into(),

@@ -143,6 +143,9 @@ impl BufferSizer<'_, '_> {
             Primary::ArrayConstructor { .. } => Err(CodeGenError::BuildFailed(
                 "array constructor reached codegen without being desugared".to_owned(),
             )),
+            Primary::SequenceConstructor { .. } => Err(CodeGenError::BuildFailed(
+                "sequence constructor reached codegen without being desugared".to_owned(),
+            )),
             Primary::FieldConstructor { typ, fields } => {
                 if !matches!(typ, TypeSpec::Record(_) | TypeSpec::Struct(_)) {
                     return Err(CodeGenError::BuildFailed(

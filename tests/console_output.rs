@@ -682,6 +682,33 @@ fn arrays_grow_and_shrink_at_both_ends() {
 }
 
 #[test]
+fn sequence_constructor_elements_are_evaluated_once_from_left_to_right() {
+    let (stdout, code) = build_and_run(
+        "note = proc(out: stream, label: string, value: int) returns (int)
+             stream$putl(out, label)
+             return (value)
+         end note
+
+         pass_along = proc(s: sequence[int]) returns (sequence[int])
+             return (s)
+         end pass_along
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             s: sequence[int] := pass_along(sequence[int]$[note(out, \"first\", 1),
+                                                           note(out, \"second\", 2)])
+             nested: sequence[sequence[int]] := sequence[sequence[int]]$[
+                 sequence[int]$[note(out, \"inner\", 3)], s, sequence[int]$[]]
+             letters: sequence[char] := sequence[char]$['a', 'b']
+             stream$putl(out, \"done\")
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "first\nsecond\ninner\ndone\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
 fn removing_from_an_empty_array_stops_the_program() {
     let output = common::build_and_run(
         "start_up = proc () returns (int)

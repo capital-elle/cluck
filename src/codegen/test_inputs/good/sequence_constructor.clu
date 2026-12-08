@@ -1,0 +1,15 @@
+build = proc() returns (sequence[int])
+    return (sequence[int]$[10, 20])
+end build
+
+letters = proc() returns (sequence[char])
+    return (sequence[char]$['a', 'b'])
+end letters
+
+empty = proc() returns (sequence[string])
+    return (sequence[string]$[])
+end empty
+
+nested = proc() returns (sequence[sequence[int]])
+    return (sequence[sequence[int]]$[build(), sequence[int]$[]])
+end nested

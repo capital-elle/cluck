@@ -1,0 +1,190 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/sequences.clu
+---
+src: |
+  first = proc(s: sequence[int]) returns (sequence[int])
+     return (s)
+  end first
+
+  start_up = proc() returns (int)
+     s: sequence[int] := sequence[int]$[1, 2, 3]
+     empty: sequence[string] := sequence[string]$[]
+     nested: sequence[array[int]] := sequence[array[int]]$[array[int]$[4]]
+     bounded: sequence[int] := sequence[int]$[0: 1]
+     return (0)
+  end start_up
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "first",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Sequence(
+                              Int,
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Sequence(
+                          Int,
+                      ),
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "s",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "s",
+                              typ: Sequence(
+                                  Int,
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Sequence(
+                                          Int,
+                                      ),
+                                      low_bound: None,
+                                      vals: [
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                          Primary(
+                                              IntLiteral(
+                                                  3,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "empty",
+                              typ: Sequence(
+                                  String,
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Sequence(
+                                          String,
+                                      ),
+                                      low_bound: None,
+                                      vals: [],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "nested",
+                              typ: Sequence(
+                                  Array(
+                                      Int,
+                                  ),
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Sequence(
+                                          Array(
+                                              Int,
+                                          ),
+                                      ),
+                                      low_bound: None,
+                                      vals: [
+                                          Primary(
+                                              ArrayConstructor {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  low_bound: None,
+                                                  vals: [
+                                                      Primary(
+                                                          IntLiteral(
+                                                              4,
+                                                          ),
+                                                      ),
+                                                  ],
+                                              },
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          InitializeVariable {
+                              name: "bounded",
+                              typ: Sequence(
+                                  Int,
+                              ),
+                              exp: Primary(
+                                  ArrayConstructor {
+                                      typ: Sequence(
+                                          Int,
+                                      ),
+                                      low_bound: Some(
+                                          Primary(
+                                              IntLiteral(
+                                                  0,
+                                              ),
+                                          ),
+                                      ),
+                                      vals: [
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

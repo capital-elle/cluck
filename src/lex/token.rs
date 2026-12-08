@@ -21,6 +21,7 @@ pub enum TokenKind {
     Char,
     String,
     Array,
+    Sequence,
     Record,
     Struct,
     Proc,
@@ -95,6 +96,7 @@ impl TokenKind {
             TokenKind::Char => "char",
             TokenKind::String => "string",
             TokenKind::Array => "array",
+            TokenKind::Sequence => "sequence",
             TokenKind::Record => "record",
             TokenKind::Struct => "struct",
             TokenKind::Proc => "proc",
@@ -221,6 +223,8 @@ pub enum Token {
     String,
     #[regex("(?i)array")]
     Array,
+    #[regex("(?i)sequence")]
+    Sequence,
     #[regex("(?i)record")]
     Record,
     #[regex("(?i)struct")]
@@ -424,6 +428,7 @@ impl Token {
             Token::Char => TokenKind::Char,
             Token::String => TokenKind::String,
             Token::Array => TokenKind::Array,
+            Token::Sequence => TokenKind::Sequence,
             Token::Record => TokenKind::Record,
             Token::Struct => TokenKind::Struct,
             Token::Proc => TokenKind::Proc,

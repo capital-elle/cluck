@@ -17,6 +17,7 @@ pub(super) fn is_type_keyword(token: &Token) -> bool {
             | Token::Char
             | Token::String
             | Token::Array
+            | Token::Sequence
             | Token::Record
             | Token::Struct
     )
@@ -36,18 +37,22 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Null => Ok(TypeSpec::Null),
         Token::Char => Ok(TypeSpec::Char),
         Token::String => Ok(TypeSpec::String),
-        Token::Array => {
-            ts.expect_next(&Token::LBracket)?;
-            let typ = parse_typespec(ts)?;
-            ts.expect_next(&Token::RBracket)?;
-            Ok(TypeSpec::Array(Box::new(typ)))
-        }
+        Token::Array => parse_element_type(ts).map(TypeSpec::Array),
+        Token::Sequence => parse_element_type(ts).map(TypeSpec::Sequence),
         Token::Record => parse_field_spec_list(ts).map(TypeSpec::Record),
         Token::Struct => parse_field_spec_list(ts).map(TypeSpec::Struct),
         Token::Identifier(name) => Ok(TypeSpec::Named(name)),
         _ => Err(ParseError::ExpectedTypeSpecifier { got: tok }),
     };
     result.map_err(|error| error.at(span))
+}
+
+/// Parse `[ type_spec ]`, shared by `array` and `sequence` type specs.
+fn parse_element_type(ts: &mut TokenStream) -> Result<Box<TypeSpec>, ParseError> {
+    ts.expect_next(&Token::LBracket)?;
+    let typ = parse_typespec(ts)?;
+    ts.expect_next(&Token::RBracket)?;
+    Ok(Box::new(typ))
 }
 
 /// Parse `[ field_spec, ... ]`, shared by `record`, `struct`, `oneof`, and `variant` type specs.

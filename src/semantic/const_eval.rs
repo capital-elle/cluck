@@ -244,7 +244,9 @@ fn collect_type_references(
                 found.push((i, span));
             }
         }
-        ast::TypeSpec::Array(inner) => collect_type_references(inner, span, index, found),
+        ast::TypeSpec::Array(inner) | ast::TypeSpec::Sequence(inner) => {
+            collect_type_references(inner, span, index, found)
+        }
         ast::TypeSpec::Record(fields) | ast::TypeSpec::Struct(fields) => {
             for field in fields {
                 collect_type_references(&field.typ, span, index, found);
@@ -477,7 +479,7 @@ impl Evaluator<'_, '_> {
             }
             ast::Primary::ArrayConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
-                    "array constructor".to_owned(),
+                    "array or sequence constructor".to_owned(),
                 ))
             }
             ast::Primary::FieldConstructor { .. } => {

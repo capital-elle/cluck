@@ -4,13 +4,18 @@
 //! - Array constructors: `array[T]$[low: a, b]` becomes
 //!   `constructor_addh(constructor_addh(array[T]$create(low), a), b)`, held as one flat
 //!   `Primary::ChainedCall` so that a long constructor doesn't build a deep tree.
+//! - Sequence constructors: `sequence[T]$[a, b]` becomes the same chain, starting from
+//!   `sequence[T]$new()` and appending with the sequence constructor's own append.
 //! - Prefix and infix operators (CLU §10.7): `a + b` becomes `T$add(a, b)`, `-a` becomes
 //!   `T$minus(a)`, and negated comparisons such as `a ~< b` become `bool$not(T$lt(a, b))`.
 //!   `cand` and `cor` stay as `Expression::BinaryExp` because they are short-circuit control flow.
 
 use std::sync::Arc;
 
-use super::builtins::{self, Operation, ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH};
+use super::builtins::{
+    self, Operation, ResolvedOp, ARRAY_CREATE, CONSTRUCTOR_ADDH, SEQUENCE_CONSTRUCTOR_ADDH,
+    SEQUENCE_NEW,
+};
 use super::sem_tree::{
     Body, Expression, FieldInit, Module, OwnVar, Primary, Procedure, RoutineBody, Statement,
     TopLevelItem, TypeSpec, TypedExpression,
@@ -256,6 +261,9 @@ fn desugar_primary(primary: Primary) -> Primary {
             low_bound,
             vals,
         } => desugar_array_constructor(elem_type, low_bound, vals),
+        Primary::SequenceConstructor { elem_type, vals } => {
+            desugar_sequence_constructor(elem_type, vals)
+        }
         Primary::FieldConstructor { typ, fields } => Primary::FieldConstructor {
             typ,
             fields: fields
@@ -339,25 +347,44 @@ fn desugar_array_constructor(
     };
     let array_type = TypeSpec::Array(Arc::new(elem_type));
     let create = Primary::BuiltinCall {
-        op: array_op(&ARRAY_CREATE, &array_type),
+        op: owner_op(&ARRAY_CREATE, &array_type),
         args: vec![low],
     };
+    chain_appends(create, &CONSTRUCTOR_ADDH, array_type, vals)
+}
+
+fn desugar_sequence_constructor(elem_type: TypeSpec, vals: Vec<TypedExpression>) -> Primary {
+    let sequence_type = TypeSpec::Sequence(Arc::new(elem_type));
+    let new = Primary::BuiltinCall {
+        op: owner_op(&SEQUENCE_NEW, &sequence_type),
+        args: vec![],
+    };
+    chain_appends(new, &SEQUENCE_CONSTRUCTOR_ADDH, sequence_type, vals)
+}
+
+/// Append each of `vals` to the empty `start` with `append`, as one flat chain.
+fn chain_appends(
+    start: Primary,
+    append: &'static Operation,
+    owner: TypeSpec,
+    vals: Vec<TypedExpression>,
+) -> Primary {
     if vals.is_empty() {
-        return create;
+        return start;
     }
     let rest = desugar_expressions(vals);
     Primary::ChainedCall {
-        op: array_op(&CONSTRUCTOR_ADDH, &array_type),
+        op: owner_op(append, &owner),
         first: Box::new(TypedExpression {
-            typ: array_type,
-            exp: Expression::Primary(create),
+            typ: owner,
+            exp: Expression::Primary(start),
         }),
         rest,
     }
 }
 
-fn array_op(op: &'static Operation, array_type: &TypeSpec) -> ResolvedOp {
-    ResolvedOp::new(op, array_type.clone()).expect("array operations apply to every array type")
+fn owner_op(op: &'static Operation, owner: &TypeSpec) -> ResolvedOp {
+    ResolvedOp::new(op, owner.clone()).expect("constructor operations apply to every element type")
 }
 
 fn int_literal(value: i64) -> TypedExpression {
@@ -394,7 +421,7 @@ mod tests {
         TypedExpression {
             typ: typ.clone(),
             exp: Expression::Primary(Primary::BuiltinCall {
-                op: array_op(&ARRAY_CREATE, typ),
+                op: owner_op(&ARRAY_CREATE, typ),
                 args: vec![int_literal(low)],
             }),
         }
@@ -412,7 +439,7 @@ mod tests {
         let chain = TypedExpression {
             typ: typ.clone(),
             exp: Expression::Primary(Primary::ChainedCall {
-                op: array_op(&CONSTRUCTOR_ADDH, &typ),
+                op: owner_op(&CONSTRUCTOR_ADDH, &typ),
                 first: Box::new(create(&typ, 5)),
                 rest: vec![int_literal(10), int_literal(20)],
             }),

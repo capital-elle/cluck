@@ -11,5 +11,5 @@ src: |
 err: |-
   TypeMismatch(
       "Int",
-      "Array",
+      "Array or Sequence",
   )
