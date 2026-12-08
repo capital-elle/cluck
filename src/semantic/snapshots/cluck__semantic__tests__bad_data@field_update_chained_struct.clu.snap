@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_update_chained_struct.clu
+---
+src: |
+  inner = struct[x: int]
+  outer = record[inner: inner]
+
+  start_up = proc(o: outer)
+      o.inner.x := 10
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Struct({x: Int})",
+      name: "set_x",
+  }

@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_set_on_struct.clu
+---
+src: |
+  point = struct[x, y: int]
+
+  start_up = proc(s: point)
+      point$set_x(s, 10)
+  end start_up
+err: |-
+  UnknownOperation {
+      typ: "Struct({x: Int, y: Int})",
+      name: "set_x",
+  }

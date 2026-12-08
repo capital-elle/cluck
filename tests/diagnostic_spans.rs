@@ -736,3 +736,28 @@ fn field_read_errors_point_at_the_offending_expression() {
         assert_eq!(error.to_string(), expected, "{name}");
     }
 }
+
+#[test]
+fn field_update_errors_point_at_the_offending_statement_or_value() {
+    for (name, expected) in [
+        (
+            "field_update_struct",
+            "type Struct({x: Int, y: Int}) has no operation 'set_x' at line 4, columns 5-6",
+        ),
+        (
+            "field_update_unknown_field",
+            "type Record({x: Int, y: Int}) has no field 'z' at line 4, columns 5-6",
+        ),
+        (
+            "field_update_wrong_value_type",
+            "type mismatch: expected Int, got Bool at line 4, columns 12-16",
+        ),
+        (
+            "field_update_non_record",
+            "type Int has no operation 'set_x' at line 2, columns 5-6",
+        ),
+    ] {
+        let error = semantic_error(&format!("src/semantic/test_inputs/bad/{name}.clu"));
+        assert_eq!(error.to_string(), expected, "{name}");
+    }
+}

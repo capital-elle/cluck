@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_set_used_as_expression.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc(p: point) returns (int)
+      return (point$set_x(p, 10))
+  end start_up
+err: |-
+  CallNotSingleValued {
+      name: "record$set_x",
+      results: 0,
+  }

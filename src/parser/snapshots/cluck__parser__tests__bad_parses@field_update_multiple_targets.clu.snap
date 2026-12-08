@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/field_update_multiple_targets.clu
+---
+src: |
+  start_up = proc()
+    p.x, b := 1, 2
+  end start_up
+err: 'UnexpectedToken { got: Comma, want: Assign }'

@@ -1,0 +1,6 @@
+inner = struct[x: int]
+outer = record[inner: inner]
+
+start_up = proc(o: outer)
+    o.inner.x := 10
+end start_up

@@ -107,6 +107,24 @@ mod tests {
         assert_eq!(read("o.inner.x"), read("inner$get_x(outer$get_inner(o))"));
     }
 
+    #[test]
+    fn field_update_and_explicit_set_produce_the_same_semantic_tree() {
+        let update = |statement| {
+            let src = format!(
+                "point = record[y, x: int]\n\
+                 outer = record[pt: point, tag: bool]\n\
+                 update = proc(o: outer)\n\
+                     {statement}\n\
+                 end update"
+            );
+            analyze_str(&src).0.unwrap()
+        };
+        assert_eq!(
+            update("o.pt.x := o.pt.y + 1"),
+            update("point$set_x(outer$get_pt(o), int$add(point$get_y(outer$get_pt(o)), 1))")
+        );
+    }
+
     #[derive(Debug, Serialize)]
     struct EquateFileData {
         pub equ: String,

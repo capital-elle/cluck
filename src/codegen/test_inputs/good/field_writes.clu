@@ -1,0 +1,20 @@
+point = record[y, x: int]
+bag = record[name: string, empty: null, score: real, count: int, grade: char, active: bool]
+
+set_point = proc(p: point, x, y: int)
+    p.x := x
+    point$set_y(p, y)
+end set_point
+
+write_bag = proc(b: bag, active: bool, grade: char, count: int, empty: null, score: real, name: string)
+    b.active := active
+    b.grade := grade
+    b.count := count
+    b.empty := empty
+    b.score := score
+    b.name := name
+end write_bag
+
+indexed_write = proc(ps: array[point], v: int)
+    ps[1].x := v
+end indexed_write

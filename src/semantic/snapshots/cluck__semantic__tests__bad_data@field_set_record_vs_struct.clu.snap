@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/field_set_record_vs_struct.clu
+---
+src: |
+  rec_point = record[x, y: int]
+  struct_point = struct[x, y: int]
+
+  start_up = proc(s: struct_point)
+      rec_point$set_x(s, 10)
+  end start_up
+err: |-
+  TypeMismatch(
+      "Struct({x: Int, y: Int})",
+      "Record({x: Int, y: Int})",
+  )

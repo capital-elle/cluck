@@ -1,0 +1,10 @@
+point = record[y, x: int]
+bag = record[flag: bool, set_x: string]
+
+write_fields = proc(p: point, b: bag)
+    point$set_x(p, 10)
+    point$SET_Y(p, 20)
+    record[x, y: int]$set_x(p, 30)
+    bag$set_flag(b, true)
+    bag$set_set_x(b, "ok")
+end write_fields

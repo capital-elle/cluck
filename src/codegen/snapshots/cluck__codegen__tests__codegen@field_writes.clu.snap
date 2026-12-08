@@ -1,0 +1,127 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/field_writes.clu
+---
+src: |
+  point = record[y, x: int]
+  bag = record[name: string, empty: null, score: real, count: int, grade: char, active: bool]
+
+  set_point = proc(p: point, x, y: int)
+      p.x := x
+      point$set_y(p, y)
+  end set_point
+
+  write_bag = proc(b: bag, active: bool, grade: char, count: int, empty: null, score: real, name: string)
+      b.active := active
+      b.grade := grade
+      b.count := count
+      b.empty := empty
+      b.score := score
+      b.name := name
+  end write_bag
+
+  indexed_write = proc(ps: array[point], v: int)
+      ps[1].x := v
+  end indexed_write
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_set_point(ptr %out, ptr %p, i64 %x, i64 %y) {
+  entry:
+    %p1 = alloca ptr, align 8
+    store ptr %p, ptr %p1, align 8
+    %x2 = alloca i64, align 8
+    store i64 %x, ptr %x2, align 8
+    %y3 = alloca i64, align 8
+    store i64 %y, ptr %y3, align 8
+    %p4 = load ptr, ptr %p1, align 8
+    %x5 = load i64, ptr %x2, align 8
+    store i64 %x5, ptr %p4, align 8
+    %p6 = load ptr, ptr %p1, align 8
+    %y7 = load i64, ptr %y3, align 8
+    %slot = getelementptr inbounds i64, ptr %p6, i64 1
+    store i64 %y7, ptr %slot, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_write_bag(ptr %out, ptr %b, i1 %active, i8 %grade, i64 %count, i1 %empty, double %score, ptr %name) {
+  entry:
+    %b1 = alloca ptr, align 8
+    store ptr %b, ptr %b1, align 8
+    %active2 = alloca i1, align 1
+    store i1 %active, ptr %active2, align 1
+    %grade3 = alloca i8, align 1
+    store i8 %grade, ptr %grade3, align 1
+    %count4 = alloca i64, align 8
+    store i64 %count, ptr %count4, align 8
+    %empty5 = alloca i1, align 1
+    store i1 %empty, ptr %empty5, align 1
+    %score6 = alloca double, align 8
+    store double %score, ptr %score6, align 8
+    %name7 = alloca ptr, align 8
+    store ptr %name, ptr %name7, align 8
+    %b8 = load ptr, ptr %b1, align 8
+    %active9 = load i1, ptr %active2, align 1
+    %byte = zext i1 %active9 to i8
+    store i8 %byte, ptr %b8, align 1
+    %b10 = load ptr, ptr %b1, align 8
+    %grade11 = load i8, ptr %grade3, align 1
+    %slot = getelementptr inbounds i64, ptr %b10, i64 3
+    store i8 %grade11, ptr %slot, align 1
+    %b12 = load ptr, ptr %b1, align 8
+    %count13 = load i64, ptr %count4, align 8
+    %slot14 = getelementptr inbounds i64, ptr %b12, i64 1
+    store i64 %count13, ptr %slot14, align 8
+    %b15 = load ptr, ptr %b1, align 8
+    %empty16 = load i1, ptr %empty5, align 1
+    %slot17 = getelementptr inbounds i64, ptr %b15, i64 2
+    %byte18 = zext i1 %empty16 to i8
+    store i8 %byte18, ptr %slot17, align 1
+    %b19 = load ptr, ptr %b1, align 8
+    %score20 = load double, ptr %score6, align 8
+    %slot21 = getelementptr inbounds i64, ptr %b19, i64 5
+    store double %score20, ptr %slot21, align 8
+    %b22 = load ptr, ptr %b1, align 8
+    %name23 = load ptr, ptr %name7, align 8
+    %slot24 = getelementptr inbounds i64, ptr %b22, i64 4
+    store ptr %name23, ptr %slot24, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_indexed_write(ptr %out, ptr %ps, i64 %v) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %ps1 = alloca ptr, align 8
+    store ptr %ps, ptr %ps1, align 8
+    %v2 = alloca i64, align 8
+    store i64 %v, ptr %v2, align 8
+    %ps3 = load ptr, ptr %ps1, align 8
+    %status = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %ps3, i64 1)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %v4 = load i64, ptr %v2, align 8
+    store i64 %v4, ptr %result, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_array_fetch(ptr, ptr, i64)
+
+  declare void @CLU_RT_bad_status(i32)

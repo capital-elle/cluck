@@ -16,7 +16,9 @@ use super::record::emit_component_op;
 use super::typespec::LLVMTypes;
 use super::{to_call_arg, CodeGen, CodeGenContext};
 use crate::parser::ast;
-use crate::semantic::builtins::{Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn};
+use crate::semantic::builtins::{
+    ComponentOp, Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn,
+};
 use crate::semantic::sem_tree::{Expression, Primary, TypeSpec, TypedExpression};
 
 /// Generate a call to a built-in operation, evaluating the arguments in order.
@@ -44,8 +46,8 @@ pub fn codegen_builtin_call<'ctx>(
             break;
         }
     }
-    if let Some(first) = cur_args.first() {
-        check_component_receiver(cur_op, first, context)?;
+    if let [first, rest @ ..] = cur_args {
+        check_component_args(cur_op, first, rest, context)?;
     }
     let vals = cur_args
         .iter()
@@ -53,7 +55,7 @@ pub fn codegen_builtin_call<'ctx>(
         .collect::<Result<Vec<_>, _>>()?;
     let mut result = emit_builtin(cur_op, &vals, context)?;
     while let Some((outer_op, first, rest)) = chain.pop() {
-        check_component_receiver(outer_op, first, context)?;
+        check_component_args(outer_op, first, rest, context)?;
         let mut outer_vals = Vec::with_capacity(1 + rest.len());
         outer_vals.push(result);
         for arg in rest {
@@ -64,20 +66,18 @@ pub fn codegen_builtin_call<'ctx>(
     Ok(result)
 }
 
-/// Ensure a component operation's receiver matches `op.owner()` in both its `TypedExpression`
-/// annotation and the actual semantic type produced by its expression, since distinct record and
-/// struct layouts all lower to opaque LLVM pointers.
-fn check_component_receiver(
+/// Ensure a component operation's arguments match its semantic signature in both their
+/// `TypedExpression` annotations and the actual semantic types produced by their expressions,
+/// since distinct record and struct layouts all lower to opaque LLVM pointers.
+fn check_component_args(
     op: &ResolvedOp,
     receiver: &TypedExpression,
+    rest: &[TypedExpression],
     context: &CodeGenContext<'_>,
 ) -> Result<(), CodeGenError> {
-    if !matches!(
-        op.op().implementation,
-        Implementation::Inline(InlineOp::Component(_))
-    ) {
+    let Implementation::Inline(InlineOp::Component(component_op)) = op.op().implementation else {
         return Ok(());
-    }
+    };
     if &receiver.typ != op.owner() {
         return Err(CodeGenError::BuildFailed(format!(
             "{op} receiver has type {}, expected {}",
@@ -91,6 +91,31 @@ fn check_component_receiver(
             "{op} receiver expression produces {actual}, expected {}",
             op.owner()
         )));
+    }
+    if matches!(component_op, ComponentOp::Set) {
+        let [value] = rest else {
+            return Err(CodeGenError::BuildFailed(format!(
+                "{op} takes 2 arguments, but was given {}",
+                1 + rest.len()
+            )));
+        };
+        let [_, expected] = op.args() else {
+            return Err(CodeGenError::BuildFailed(format!(
+                "{op} signature must take 2 arguments"
+            )));
+        };
+        if &value.typ != expected {
+            return Err(CodeGenError::BuildFailed(format!(
+                "{op} value has type {}, expected {expected}",
+                value.typ
+            )));
+        }
+        let actual_value = actual_expression_type(&value.exp, context)?;
+        if &actual_value != expected {
+            return Err(CodeGenError::BuildFailed(format!(
+                "{op} value expression produces {actual_value}, expected {expected}"
+            )));
+        }
     }
     Ok(())
 }
@@ -113,7 +138,7 @@ fn actual_expression_type(
                     return match context.proc_results(target)?.as_slice() {
                         [result] => Ok(result.clone()),
                         _ => Err(CodeGenError::BuildFailed(
-                            "call used as component receiver does not return a single value"
+                            "call used as component argument does not return a single value"
                                 .to_owned(),
                         )),
                     };
@@ -156,6 +181,14 @@ pub fn codegen_builtin_chain<'ctx>(
     rest: &[TypedExpression],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    if matches!(
+        op.op().implementation,
+        Implementation::Inline(InlineOp::Component(_))
+    ) {
+        return Err(CodeGenError::BuildFailed(format!(
+            "{op} cannot be used in a chained built-in call"
+        )));
+    }
     let mut result = first.codegen(context)?;
     for arg in rest {
         let arg = arg.codegen(context)?;
