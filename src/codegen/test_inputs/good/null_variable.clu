@@ -1,4 +1,0 @@
-start_up = proc() returns (int)
-    foo: null := nil
-    return (0)
-end start_up

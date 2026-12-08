@@ -1,6 +1,0 @@
-start_up = proc() returns (int)
-    foo: real := 1.25
-    bar: real := foo * 2.5
-    baz: real := 2.5 * foo
-    return (0)
-end start_up
