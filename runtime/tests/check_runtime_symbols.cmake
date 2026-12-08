@@ -13,7 +13,11 @@ foreach(symbol
     CLU_RT_int_parse CLU_RT_int_unparse
     CLU_RT_real_parse CLU_RT_real_unparse CLU_RT_real_exponent CLU_RT_real_mantissa
     CLU_RT_record_constructor_new CLU_RT_struct_constructor_new
-    CLU_RT_sequence_new CLU_RT_sequence_constructor_addh
+    CLU_RT_sequence_new CLU_RT_sequence_constructor_addh CLU_RT_sequence_fill CLU_RT_sequence_e2s
+    CLU_RT_sequence_size CLU_RT_sequence_empty CLU_RT_sequence_fetch CLU_RT_sequence_bottom
+    CLU_RT_sequence_top CLU_RT_sequence_replace
+    CLU_RT_sequence_addh CLU_RT_sequence_addl CLU_RT_sequence_remh CLU_RT_sequence_reml
+    CLU_RT_sequence_concat CLU_RT_sequence_subseq CLU_RT_sequence_a2s CLU_RT_sequence_s2a
     CLU_RT_stream_primary_output CLU_RT_stream_puts CLU_RT_stream_putl
     CLU_RT_string_size CLU_RT_string_empty CLU_RT_string_fetch
     CLU_RT_string_indexc CLU_RT_string_indexs

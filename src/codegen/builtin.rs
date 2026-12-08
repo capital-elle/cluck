@@ -255,6 +255,7 @@ fn emit_runtime_call<'ctx>(
             | OpType::Char
             | OpType::String
             | OpType::CharArray
+            | OpType::ElemArray
             | OpType::Owner => to_call_arg(val),
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -293,6 +294,7 @@ fn runtime_function<'ctx>(
                 | OpType::Char
                 | OpType::String
                 | OpType::CharArray
+                | OpType::ElemArray
                 | OpType::Owner => typ.to_basic_type(context),
             })
         })

@@ -33,8 +33,8 @@
 //! A result is written at the start of its slot: `int` as an `int64_t`, `real` a `double`, `bool`,
 //! `null` and `char` a `uint8_t`, and `string`, `array[t]`, `sequence[t]`, `record[...]`,
 //! `struct[...]` and `stream` a pointer. An allocation
-//! failure signals `failure("out of memory")`, and an array operation that would make `Low`,
-//! `High` or `Size` an illegal int signals `failure("low bound overflow")`,
+//! failure signals `failure("out of memory")`, and an array or sequence operation that would make
+//! `Low`, `High` or `Size` an illegal int signals `failure("low bound overflow")`,
 //! `failure("high bound overflow")` or `failure("size overflow")`, and leaves the array unchanged.
 //! The other conditions that the manual says signal, such as `int$parse`'s `bad_format`, still
 //! abort the program until those signals exist.
@@ -127,9 +127,37 @@
 //!
 //! /* sequence$new: an empty sequence. A sequence has an array's layout, with a low bound of 1.
 //!    The sequence constructor's append adds element after the last element in place, and gives
-//!    back sequence, which only the constructor can see yet. */
+//!    back sequence, which only the constructor can see yet. sequence$fill gives size copies of
+//!    element, and sequence$e2s a sequence of just element. */
 //! uint32_t CLU_RT_sequence_new(clu_slot *out, int64_t elem_size);
 //! uint32_t CLU_RT_sequence_constructor_addh(clu_slot *out, void *sequence, uint64_t element);
+//! uint32_t CLU_RT_sequence_fill(clu_slot *out, int64_t size, uint64_t element,
+//!                               int64_t elem_size);
+//! uint32_t CLU_RT_sequence_e2s(clu_slot *out, uint64_t element, int64_t elem_size);
+//!
+//! /* sequence$fetch gives the element at index, and sequence$bottom and top the first and last. */
+//! uint32_t CLU_RT_sequence_size(clu_slot *out, const void *sequence);
+//! uint32_t CLU_RT_sequence_empty(clu_slot *out, const void *sequence);
+//! uint32_t CLU_RT_sequence_fetch(clu_slot *out, const void *sequence, int64_t index);
+//! uint32_t CLU_RT_sequence_bottom(clu_slot *out, const void *sequence);
+//! uint32_t CLU_RT_sequence_top(clu_slot *out, const void *sequence);
+//!
+//! /* Each of these gives a new sequence and leaves its arguments unchanged. replace gives
+//!    sequence with element at index. addh and addl add element after the last element or
+//!    before the first, and remh and reml leave out the last or first. subseq gives at most count
+//!    elements, starting at index, which may be one past the last. a2s gives a sequence of the
+//!    array's elements, and s2a a new array with low bound 1. */
+//! uint32_t CLU_RT_sequence_replace(clu_slot *out, const void *sequence, int64_t index,
+//!                                  uint64_t element);
+//! uint32_t CLU_RT_sequence_addh(clu_slot *out, const void *sequence, uint64_t element);
+//! uint32_t CLU_RT_sequence_addl(clu_slot *out, const void *sequence, uint64_t element);
+//! uint32_t CLU_RT_sequence_remh(clu_slot *out, const void *sequence);
+//! uint32_t CLU_RT_sequence_reml(clu_slot *out, const void *sequence);
+//! uint32_t CLU_RT_sequence_concat(clu_slot *out, const void *first, const void *second);
+//! uint32_t CLU_RT_sequence_subseq(clu_slot *out, const void *sequence, int64_t index,
+//!                                 int64_t count);
+//! uint32_t CLU_RT_sequence_a2s(clu_slot *out, const void *array);
+//! uint32_t CLU_RT_sequence_s2a(clu_slot *out, const void *sequence);
 //!
 //! /* int$parse and int$unparse. */
 //! uint32_t CLU_RT_int_parse(clu_slot *out, const void *string);
@@ -285,6 +313,8 @@ pub enum OpType {
     String,
     /// `array[char]`, whatever type the operation belongs to.
     CharArray,
+    /// `array[t]`, for the element type `t` of a `sequence[t]` operation.
+    ElemArray,
     /// The type the operation belongs to, such as `array[t]` for `array$create`.
     Owner,
     /// The element type `t` of an `array[t]` or `sequence[t]` operation.
@@ -550,19 +580,94 @@ pub static CONSTRUCTOR_ADDH: Operation = Operation {
     }),
 };
 
-/// The empty sequence that a sequence constructor appends to (CLU §10.6.2). The constructor is the
-/// only user so far, so `lookup` can't find it.
-pub static SEQUENCE_NEW: Operation = Operation {
-    owner: BuiltinType::Sequence,
-    name: "new",
-    args: &[],
-    returns: &[OpType::Owner],
-    signals: &[],
-    implementation: Implementation::Runtime(RuntimeFn {
-        symbol: "CLU_RT_sequence_new",
-        elem_size: true,
-    }),
-};
+/// The empty sequence, which a sequence constructor also appends to (CLU §10.6.2).
+pub static SEQUENCE_NEW: Operation = sized_sequence_op("new", &[], &[], "CLU_RT_sequence_new");
+
+const fn sequence_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    runtime_op(BuiltinType::Sequence, name, args, returns, signals, symbol)
+}
+
+/// The sequence operations that are given the size of `t`, because they have no sequence to read
+/// it from.
+const fn sized_sequence_op(
+    name: &'static str,
+    args: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    Operation {
+        implementation: Implementation::Runtime(RuntimeFn {
+            symbol,
+            elem_size: true,
+        }),
+        ..sequence_op(name, args, OWNER, signals, symbol)
+    }
+}
+
+const OWNER: &[OpType] = &[OpType::Owner];
+const OWNERS: &[OpType] = &[OpType::Owner, OpType::Owner];
+
+// equal, similar, copy and fill_copy must call t's operations, so they wait for type parameters,
+// as array's do.
+static SEQUENCE_OPS: &[Operation] = &[
+    sized_sequence_op(
+        "fill",
+        &[OpType::Int, OpType::Elem],
+        &["negative_size"],
+        "CLU_RT_sequence_fill",
+    ),
+    sized_sequence_op("e2s", ELEM, &[], "CLU_RT_sequence_e2s"),
+    sequence_op("size", OWNER, INT, &[], "CLU_RT_sequence_size"),
+    sequence_op("empty", OWNER, BOOL, &[], "CLU_RT_sequence_empty"),
+    sequence_op(
+        "fetch",
+        &[OpType::Owner, OpType::Int],
+        ELEM,
+        BOUNDS,
+        "CLU_RT_sequence_fetch",
+    ),
+    sequence_op("bottom", OWNER, ELEM, BOUNDS, "CLU_RT_sequence_bottom"),
+    sequence_op("top", OWNER, ELEM, BOUNDS, "CLU_RT_sequence_top"),
+    sequence_op(
+        "replace",
+        &[OpType::Owner, OpType::Int, OpType::Elem],
+        OWNER,
+        BOUNDS,
+        "CLU_RT_sequence_replace",
+    ),
+    sequence_op("addh", OWNER_AND_ELEM, OWNER, &[], "CLU_RT_sequence_addh"),
+    sequence_op("addl", OWNER_AND_ELEM, OWNER, &[], "CLU_RT_sequence_addl"),
+    sequence_op("remh", OWNER, OWNER, BOUNDS, "CLU_RT_sequence_remh"),
+    sequence_op("reml", OWNER, OWNER, BOUNDS, "CLU_RT_sequence_reml"),
+    sequence_op("concat", OWNERS, OWNER, &[], "CLU_RT_sequence_concat"),
+    sequence_op(
+        "subseq",
+        &[OpType::Owner, OpType::Int, OpType::Int],
+        OWNER,
+        &["bounds", "negative_size"],
+        "CLU_RT_sequence_subseq",
+    ),
+    sequence_op(
+        "a2s",
+        &[OpType::ElemArray],
+        OWNER,
+        &[],
+        "CLU_RT_sequence_a2s",
+    ),
+    sequence_op(
+        "s2a",
+        OWNER,
+        &[OpType::ElemArray],
+        &[],
+        "CLU_RT_sequence_s2a",
+    ),
+];
 
 /// Appends an element to a sequence that a constructor is building, and returns it. Sequences are
 /// immutable, so this is only safe before anything else can see the sequence, and `lookup` can't
@@ -1024,6 +1129,8 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(CONVERSION_OPS)
         .chain(STRING_OPS)
         .chain(STREAM_OPS)
+        .chain(std::iter::once(&SEQUENCE_NEW))
+        .chain(SEQUENCE_OPS)
 }
 
 /// An operation applied to a specific owner type, with that type's parameters substituted into
@@ -1162,6 +1269,8 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
             Some(elem.as_ref().clone())
         }
         (OpType::Elem, _) => None,
+        (OpType::ElemArray, TypeSpec::Sequence(elem)) => Some(TypeSpec::Array(Arc::clone(elem))),
+        (OpType::ElemArray, _) => None,
         (OpType::Component, _) => component.cloned(),
     }
 }
@@ -1272,9 +1381,8 @@ mod tests {
     }
 
     #[test]
-    fn lookup_cannot_find_the_sequence_constructor_operations() {
+    fn lookup_cannot_find_the_sequence_constructor_append() {
         let sequence = TypeSpec::Sequence(Arc::new(TypeSpec::Char));
-        assert_eq!(lookup(&sequence, SEQUENCE_NEW.name), None);
         assert_eq!(lookup(&sequence, SEQUENCE_CONSTRUCTOR_ADDH.name), None);
 
         let addh = ResolvedOp::new(&SEQUENCE_CONSTRUCTOR_ADDH, sequence.clone()).unwrap();
