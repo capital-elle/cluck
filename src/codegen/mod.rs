@@ -376,6 +376,9 @@ pub trait CodeGen<'ctx> {
 mod array_constructor_tests;
 
 #[cfg(test)]
+mod control_flow_tests;
+
+#[cfg(test)]
 mod main_shim_tests;
 
 #[cfg(test)]

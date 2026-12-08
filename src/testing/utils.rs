@@ -214,6 +214,21 @@ pub fn jit_engine<'ctx>(module: &Module<'ctx>) -> ExecutionEngine<'ctx> {
     engine
 }
 
+/// Compile `src` for the host, JIT it, and hand the engine to `run`.
+pub fn with_jit(src: &str, run: impl FnOnce(&ExecutionEngine)) {
+    let llvm_ctx = Context::create();
+    let codegen_ctx =
+        CodeGenContext::new(&llvm_ctx, "clu_module", &crate::back_end::setup_target());
+    let (module, _) = analyze_str(src);
+    crate::codegen::CodeGen::codegen(&module.expect("source should analyze"), &codegen_ctx)
+        .expect("source should compile");
+    codegen_ctx
+        .module
+        .verify()
+        .expect("generated module should verify");
+    run(&jit_engine(&codegen_ctx.module));
+}
+
 /// The number of slots in the outcome buffer that tests pass to compiled routines.
 pub const TEST_SLOTS: usize = 16;
 
