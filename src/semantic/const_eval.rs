@@ -199,8 +199,9 @@ fn dependency_order(
 
 /// Collect the references to equates of the group, in source order. This includes skipped
 /// `cand` and `cor` operands, the target and index of an element selection, the target of a
-/// component selection, and the type of a `T$op`. Invoked names and constructors are left out,
-/// since evaluation rejects them without looking up any equate.
+/// component selection, the type of a `T$op`, and the type, low bound and elements of an array
+/// or sequence constructor. Invoked names and record constructors are left out, since evaluation
+/// rejects them without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &HashMap<&str, usize>,
@@ -237,6 +238,15 @@ fn collect_references(
                     }
                     ast::Primary::TypeOperation { typ, .. } => {
                         collect_type_references(typ, exp.span, index, found);
+                    }
+                    ast::Primary::ArrayConstructor {
+                        typ,
+                        low_bound,
+                        vals,
+                    } => {
+                        collect_type_references(typ, exp.span, index, found);
+                        work.extend(vals.iter().rev());
+                        work.extend(low_bound.as_deref());
                     }
                     _ => {}
                 }
@@ -497,11 +507,11 @@ impl Evaluator<'_, '_> {
             ast::Primary::Index { .. } | ast::Primary::FieldSelection { .. } => {
                 unreachable!("suffixes are peeled before primary_root")
             }
-            ast::Primary::ArrayConstructor { .. } => {
-                return Err(SemanticError::NonConstantEquate(
-                    "array or sequence constructor".to_owned(),
-                ))
-            }
+            ast::Primary::ArrayConstructor {
+                typ,
+                low_bound,
+                vals,
+            } => return self.sequence_constructor(typ, low_bound.as_deref(), vals, mode),
             ast::Primary::FieldConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
                     "record or struct constructor".to_owned(),
@@ -519,6 +529,47 @@ impl Evaluator<'_, '_> {
             }
         };
         Ok(Outcome::Value(value))
+    }
+
+    /// A sequence constructor is a constant when its elements are (CLU §10.6.2); an array
+    /// constructor never is, since arrays are mutable.
+    fn sequence_constructor(
+        &mut self,
+        typ: &ast::TypeSpec,
+        low_bound: Option<&ast::SpannedExpression>,
+        vals: &[ast::SpannedExpression],
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        let elem_type = match self.typespec(typ)? {
+            TypeSpec::Sequence(elem_type) => elem_type,
+            TypeSpec::Array(_) => {
+                return Err(SemanticError::NonConstantEquate(
+                    "array constructor".to_owned(),
+                ))
+            }
+            other => {
+                return Err(SemanticError::TypeMismatch(
+                    other.to_string(),
+                    "Array or Sequence".to_string(),
+                ))
+            }
+        };
+        if let Some(low) = low_bound {
+            return Err(SemanticError::SequenceLowBound.at(low.span));
+        }
+        let mut elems = Vec::with_capacity(vals.len());
+        for val in vals {
+            let outcome = self.expression(val, mode)?;
+            analyzer::check_expression_type(&outcome.typ(), &elem_type)
+                .map_err(|error| error.at(val.span))?;
+            if let Outcome::Value(value) = outcome {
+                elems.push(value);
+            }
+        }
+        match mode {
+            Mode::Check => Ok(Outcome::Checked(TypeSpec::Sequence(elem_type))),
+            Mode::Evaluate => new_sequence(&elem_type, elems).map(Outcome::Value),
+        }
     }
 
     fn identifier(&mut self, name: &str) -> Result<ConstValue, SemanticError> {

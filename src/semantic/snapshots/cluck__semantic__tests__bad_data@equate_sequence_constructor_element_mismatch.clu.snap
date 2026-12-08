@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_sequence_constructor_element_mismatch.clu
+---
+src: |
+  start_up = proc()
+      q = sequence[int]$[1, 'a']
+  end start_up
+err: |
+  type mismatch: expected Int, got Char at line 2, columns 27-30
