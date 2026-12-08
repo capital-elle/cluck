@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_sequence_nested_too_large.clu
+---
+src: |
+  start_up = proc()
+      q = sequence[sequence[int]]$fill(300, sequence[int]$fill(300, 0))
+  end start_up
+err: |
+  constant evaluation failed: a constant sequence holds at most 65536 elements at line 2, columns 9-70

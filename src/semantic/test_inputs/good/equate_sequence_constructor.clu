@@ -1,0 +1,19 @@
+% Sequence constructors in equates support empty, nested, and forward-referenced elements.
+start_up = proc() returns (int)
+    pair = sequence[int]$[1, 2]
+    empty = sequence[int]$[]
+    nested = sequence[sequence[int]]$[sequence[int]$[1], sequence[int]$[]]
+    forward_seq = sequence[int]$[first_elem, second_elem]
+    first_elem = 10
+    second_elem = first_elem + 5
+
+    n_pair = sequence[int]$size(pair)
+    n_empty = sequence[int]$size(empty)
+    v_fetch = sequence[int]$fetch(forward_seq, 2)
+    v_nested = nested[1][1]
+    skipped = false cand sequence[int]$empty(sequence[int]$[1 / 0])
+
+    s: sequence[int] := forward_seq
+    ns: sequence[sequence[int]] := nested
+    return (n_pair + n_empty + v_fetch + v_nested)
+end start_up

@@ -1,0 +1,4 @@
+start_up = proc()
+    a = sequence[int]$[b]
+    b = sequence[int]$size(a)
+end start_up

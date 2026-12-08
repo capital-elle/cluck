@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_sequence_constructor_cycle.clu
+---
+src: |
+  start_up = proc()
+      a = sequence[int]$[b]
+      b = sequence[int]$size(a)
+  end start_up
+err: |
+  equate 'a' depends on itself at line 3, columns 28-29

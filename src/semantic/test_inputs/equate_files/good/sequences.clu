@@ -1,0 +1,8 @@
+% File equates hold sequences that module and routine equates fold further.
+largest = sequence[int]$top(primes)
+
+start_up = proc() returns (int)
+    more = sequence[int]$addh(primes, 7)
+    s: sequence[int] := more
+    return (prime_count + largest + s[4])
+end start_up

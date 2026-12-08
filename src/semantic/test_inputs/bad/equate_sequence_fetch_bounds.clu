@@ -1,0 +1,4 @@
+start_up = proc()
+    q = sequence[int]$addh(sequence[int]$e2s(1), 2)
+    x = q[3]
+end start_up

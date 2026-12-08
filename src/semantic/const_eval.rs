@@ -6,6 +6,7 @@
 //! compile-time error here.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::lex::{CluChar, CluString, SourceSpan};
 use crate::parser::ast;
@@ -15,7 +16,7 @@ use super::builtins::{
     self, BoolOp, BuiltinType, CharOp, Implementation, InlineOp, IntOp, NullOp, RealOp, ResolvedOp,
 };
 use super::error::SemanticError;
-use super::sem_tree::{Primary, TypeSpec};
+use super::sem_tree::{Expression, Primary, TypeSpec, TypedExpression};
 
 /// The value of a constant expression.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +27,12 @@ pub enum ConstValue {
     Real(f64),
     Char(CluChar),
     String(CluString),
+    /// The type is kept so that an empty sequence still has one. Elements are shared, since
+    /// every reference to an equate copies its value.
+    Sequence {
+        elem_type: TypeSpec,
+        elems: Arc<[ConstValue]>,
+    },
 }
 
 impl ConstValue {
@@ -37,6 +44,9 @@ impl ConstValue {
             ConstValue::Real(_) => TypeSpec::Real,
             ConstValue::Char(_) => TypeSpec::Char,
             ConstValue::String(_) => TypeSpec::String,
+            ConstValue::Sequence { elem_type, .. } => {
+                TypeSpec::Sequence(Arc::new(elem_type.clone()))
+            }
         }
     }
 
@@ -48,6 +58,16 @@ impl ConstValue {
             ConstValue::Real(r) => Primary::RealLiteral(*r),
             ConstValue::Char(c) => Primary::CharLiteral(*c),
             ConstValue::String(s) => Primary::StringLiteral(s.clone()),
+            ConstValue::Sequence { elem_type, elems } => Primary::SequenceConstructor {
+                elem_type: elem_type.clone(),
+                vals: elems
+                    .iter()
+                    .map(|elem| TypedExpression {
+                        typ: elem_type.clone(),
+                        exp: Expression::Primary(elem.to_primary()),
+                    })
+                    .collect(),
+            },
         }
     }
 }
@@ -69,6 +89,7 @@ pub fn is_constant_type(typ: &TypeSpec) -> bool {
             | TypeSpec::Real
             | TypeSpec::Char
             | TypeSpec::String
+            | TypeSpec::Sequence(_)
     )
 }
 
@@ -179,8 +200,9 @@ fn dependency_order(
 
 /// Collect the references to equates of the group, in source order. This includes skipped
 /// `cand` and `cor` operands, the target and index of an element selection, the target of a
-/// component selection, and the type of a `T$op`. Invoked names and constructors are left out,
-/// since evaluation rejects them without looking up any equate.
+/// component selection, the type of a `T$op`, and the type, low bound and elements of an array
+/// or sequence constructor. Invoked names and record constructors are left out, since evaluation
+/// rejects them without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &HashMap<&str, usize>,
@@ -217,6 +239,15 @@ fn collect_references(
                     }
                     ast::Primary::TypeOperation { typ, .. } => {
                         collect_type_references(typ, exp.span, index, found);
+                    }
+                    ast::Primary::ArrayConstructor {
+                        typ,
+                        low_bound,
+                        vals,
+                    } => {
+                        collect_type_references(typ, exp.span, index, found);
+                        work.extend(vals.iter().rev());
+                        work.extend(low_bound.as_deref());
                     }
                     _ => {}
                 }
@@ -477,11 +508,11 @@ impl Evaluator<'_, '_> {
             ast::Primary::Index { .. } | ast::Primary::FieldSelection { .. } => {
                 unreachable!("suffixes are peeled before primary_root")
             }
-            ast::Primary::ArrayConstructor { .. } => {
-                return Err(SemanticError::NonConstantEquate(
-                    "array or sequence constructor".to_owned(),
-                ))
-            }
+            ast::Primary::ArrayConstructor {
+                typ,
+                low_bound,
+                vals,
+            } => return self.sequence_constructor(typ, low_bound.as_deref(), vals, mode),
             ast::Primary::FieldConstructor { .. } => {
                 return Err(SemanticError::NonConstantEquate(
                     "record or struct constructor".to_owned(),
@@ -499,6 +530,53 @@ impl Evaluator<'_, '_> {
             }
         };
         Ok(Outcome::Value(value))
+    }
+
+    /// A sequence constructor is a constant when its elements are (CLU §10.6.2); an array
+    /// constructor never is, since arrays are mutable.
+    fn sequence_constructor(
+        &mut self,
+        typ: &ast::TypeSpec,
+        low_bound: Option<&ast::SpannedExpression>,
+        vals: &[ast::SpannedExpression],
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        let elem_type = match self.typespec(typ)? {
+            TypeSpec::Sequence(elem_type) => elem_type,
+            TypeSpec::Array(_) => {
+                return Err(SemanticError::NonConstantEquate(
+                    "array constructor".to_owned(),
+                ))
+            }
+            other => {
+                return Err(SemanticError::TypeMismatch(
+                    other.to_string(),
+                    "Array or Sequence".to_string(),
+                ))
+            }
+        };
+        if let Some(low) = low_bound {
+            return Err(SemanticError::SequenceLowBound.at(low.span));
+        }
+        let mut elems = Vec::with_capacity(vals.len());
+        let mut total = 0;
+        for val in vals {
+            let outcome = self.expression(val, mode)?;
+            analyzer::check_expression_type(&outcome.typ(), &elem_type)
+                .map_err(|error| error.at(val.span))?;
+            if let Outcome::Value(value) = outcome {
+                // Checked per element, so repeating a large equate can't pile up copies first.
+                total += nested_elements(&value) + 1;
+                if total > MAX_CONSTANT_SEQUENCE_ELEMENTS {
+                    return Err(sequence_too_large());
+                }
+                elems.push(value);
+            }
+        }
+        match mode {
+            Mode::Check => Ok(Outcome::Checked(TypeSpec::Sequence(elem_type))),
+            Mode::Evaluate => new_sequence(&elem_type, elems).map(Outcome::Value),
+        }
     }
 
     fn identifier(&mut self, name: &str) -> Result<ConstValue, SemanticError> {
@@ -745,10 +823,134 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         (BuiltinType::Real, "exponent", [Real(r)]) => Ok(Int(standard_form(*r)?.1)),
         (BuiltinType::Real, "mantissa", [Real(r)]) if *r == 0.0 => Ok(Real(0.0)),
         (BuiltinType::Real, "mantissa", [Real(r)]) => Ok(Real(standard_form(*r)?.0)),
+        (BuiltinType::Sequence, _, _) => apply_sequence(op, values),
         _ => Err(SemanticError::Unsupported(format!(
             "constant evaluation of '{op}'"
         ))),
     }
+}
+
+/// The most elements, counting those of nested sequences, that a constant sequence may hold.
+/// Every use of an equate rebuilds its sequence one element at a time, so without a limit a
+/// short equate such as `sequence[int]$fill(1000000000, 0)` would exhaust the compiler's memory
+/// and emit a call per element at each use.
+const MAX_CONSTANT_SEQUENCE_ELEMENTS: usize = 65_536;
+
+/// Apply a sequence operation, as libcluck's sequence.cpp does.
+fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ConstValue::{Bool, Int, Sequence};
+    let TypeSpec::Sequence(elem_type) = op.owner() else {
+        return Err(SemanticError::InvalidState);
+    };
+    let make = |elems: Vec<ConstValue>| new_sequence(elem_type, elems);
+    match (op.op().name, values) {
+        ("new", []) => make(vec![]),
+        ("fill", [Int(size), elem]) => {
+            if *size < 0 {
+                return Err(signal("sequence$fill", "negative_size"));
+            }
+            let total = u64::try_from(nested_elements(elem) + 1)
+                .ok()
+                .and_then(|each| each.checked_mul(*size as u64));
+            match total {
+                Some(total) if total <= MAX_CONSTANT_SEQUENCE_ELEMENTS as u64 => {
+                    make(vec![elem.clone(); *size as usize])
+                }
+                _ => Err(sequence_too_large()),
+            }
+        }
+        ("e2s", [elem]) => make(vec![elem.clone()]),
+        ("size", [Sequence { elems, .. }]) => byte_count(elems.len()).map(Int),
+        ("empty", [Sequence { elems, .. }]) => Ok(Bool(elems.is_empty())),
+        ("fetch", [Sequence { elems, .. }, Int(index)]) => {
+            let position = sequence_position(elems, *index, "sequence$fetch")?;
+            Ok(elems[position].clone())
+        }
+        ("bottom", [Sequence { elems, .. }]) => elems
+            .first()
+            .cloned()
+            .ok_or_else(|| signal("sequence$bottom", "bounds")),
+        ("top", [Sequence { elems, .. }]) => elems
+            .last()
+            .cloned()
+            .ok_or_else(|| signal("sequence$top", "bounds")),
+        ("replace", [Sequence { elems, .. }, Int(index), elem]) => {
+            let position = sequence_position(elems, *index, "sequence$replace")?;
+            let mut replaced = elems.to_vec();
+            replaced[position] = elem.clone();
+            make(replaced)
+        }
+        ("addh", [Sequence { elems, .. }, elem]) => {
+            make(elems.iter().chain([elem]).cloned().collect())
+        }
+        ("addl", [Sequence { elems, .. }, elem]) => {
+            make([elem].into_iter().chain(elems.iter()).cloned().collect())
+        }
+        ("remh", [Sequence { elems, .. }]) => match elems.split_last() {
+            Some((_, rest)) => make(rest.to_vec()),
+            None => Err(signal("sequence$remh", "bounds")),
+        },
+        ("reml", [Sequence { elems, .. }]) => match elems.split_first() {
+            Some((_, rest)) => make(rest.to_vec()),
+            None => Err(signal("sequence$reml", "bounds")),
+        },
+        ("concat", [Sequence { elems: first, .. }, Sequence { elems: second, .. }]) => {
+            make([&first[..], &second[..]].concat())
+        }
+        // The start is checked before the count, and the count is clamped to what's left.
+        ("subseq", [Sequence { elems, .. }, Int(index), Int(count)]) => {
+            let start = usize::try_from(*index)
+                .ok()
+                .and_then(|index| index.checked_sub(1))
+                .filter(|&start| start <= elems.len())
+                .ok_or_else(|| signal("sequence$subseq", "bounds"))?;
+            if *count < 0 {
+                return Err(signal("sequence$subseq", "negative_size"));
+            }
+            let available = elems.len() - start;
+            let len = (*count as u64).min(available as u64) as usize;
+            make(elems[start..start + len].to_vec())
+        }
+        _ => Err(SemanticError::Unsupported(format!(
+            "constant evaluation of '{op}'"
+        ))),
+    }
+}
+
+fn new_sequence(elem_type: &TypeSpec, elems: Vec<ConstValue>) -> Result<ConstValue, SemanticError> {
+    let total: usize = elems.iter().map(|elem| nested_elements(elem) + 1).sum();
+    if total > MAX_CONSTANT_SEQUENCE_ELEMENTS {
+        return Err(sequence_too_large());
+    }
+    Ok(ConstValue::Sequence {
+        elem_type: elem_type.clone(),
+        elems: elems.into(),
+    })
+}
+
+/// The elements of a sequence, counting those of nested sequences, or 0 for any other value.
+fn nested_elements(value: &ConstValue) -> usize {
+    match value {
+        ConstValue::Sequence { elems, .. } => {
+            elems.iter().map(|elem| nested_elements(elem) + 1).sum()
+        }
+        _ => 0,
+    }
+}
+
+fn sequence_too_large() -> SemanticError {
+    SemanticError::ConstantEvaluation(format!(
+        "a constant sequence holds at most {MAX_CONSTANT_SEQUENCE_ELEMENTS} elements"
+    ))
+}
+
+/// Where the element at a 1-based index is, or a `bounds` signal from `op`.
+fn sequence_position(elems: &[ConstValue], index: i64, op: &str) -> Result<usize, SemanticError> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| index.checked_sub(1))
+        .filter(|&position| position < elems.len())
+        .ok_or_else(|| signal(op, "bounds"))
 }
 
 /// Split a nonzero real into the mantissa and exponent of its standard form, as libcluck does:
@@ -1351,6 +1553,52 @@ mod tests {
                 r#"string$substr("ab", 3, -1)"#,
                 "string$substr signals negative_size",
             ),
+            ("sequence[int]$e2s(1)[2]", "sequence$fetch signals bounds"),
+            (
+                "sequence[int]$fetch(sequence[int]$e2s(1), 0)",
+                "sequence$fetch signals bounds",
+            ),
+            (
+                "sequence[int]$bottom(sequence[int]$new())",
+                "sequence$bottom signals bounds",
+            ),
+            (
+                "sequence[int]$top(sequence[int]$new())",
+                "sequence$top signals bounds",
+            ),
+            (
+                "sequence[int]$remh(sequence[int]$new())",
+                "sequence$remh signals bounds",
+            ),
+            (
+                "sequence[int]$reml(sequence[int]$new())",
+                "sequence$reml signals bounds",
+            ),
+            (
+                "sequence[int]$replace(sequence[int]$e2s(1), 2, 0)",
+                "sequence$replace signals bounds",
+            ),
+            (
+                "sequence[int]$fill(-1, 0)",
+                "sequence$fill signals negative_size",
+            ),
+            (
+                "sequence[int]$subseq(sequence[int]$e2s(1), 3, 0)",
+                "sequence$subseq signals bounds",
+            ),
+            (
+                "sequence[int]$subseq(sequence[int]$e2s(1), -9223372036854775807 - 1, 0)",
+                "sequence$subseq signals bounds",
+            ),
+            // The start is checked before the size.
+            (
+                "sequence[int]$subseq(sequence[int]$e2s(1), 0, -1)",
+                "sequence$subseq signals bounds",
+            ),
+            (
+                "sequence[int]$subseq(sequence[int]$e2s(1), 2, -1)",
+                "sequence$subseq signals negative_size",
+            ),
         ];
         for (expression, signal) in cases {
             let src = format!("start_up = proc()\n    e = {expression}\nend start_up");
@@ -1360,6 +1608,39 @@ mod tests {
             assert_eq!(
                 error.to_string(),
                 format!("constant evaluation failed: {signal}"),
+                "{expression}"
+            );
+        }
+    }
+
+    #[test]
+    fn constant_sequences_are_limited_in_their_total_elements() {
+        let fits = [
+            "sequence[int]$fill(65536, 0)",
+            "sequence[sequence[int]]$fill(255, sequence[int]$fill(256, 0))",
+        ];
+        let too_large = [
+            "sequence[int]$fill(65537, 0)",
+            "sequence[int]$fill(9223372036854775807, 0)",
+            "sequence[sequence[int]]$fill(300, sequence[int]$fill(300, 0))",
+            "sequence[int]$addh(sequence[int]$fill(65536, 0), 1)",
+            "sequence[int]$fill(65536, 0) || sequence[int]$e2s(1)",
+            "sequence[sequence[int]]$[sequence[int]$fill(65536, 0), sequence[int]$new()]",
+        ];
+        let analyze = |expression: &str| {
+            analyze_str(&format!(
+                "start_up = proc()\n    e = {expression}\nend start_up"
+            ))
+            .0
+        };
+        for expression in fits {
+            assert!(analyze(expression).is_ok(), "{expression}");
+        }
+        for expression in too_large {
+            let error = analyze(expression).expect_err(expression);
+            assert_eq!(
+                error.to_string(),
+                "constant evaluation failed: a constant sequence holds at most 65536 elements",
                 "{expression}"
             );
         }
@@ -1387,6 +1668,25 @@ mod tests {
             bad_format.to_string(),
             "constant evaluation failed: int$parse signals bad_format"
         );
+    }
+
+    #[test]
+    fn sequence_aliases_share_their_elements() {
+        let module = parse_str(
+            "a = sequence[int]$fill(65536, 0)\nb = a\nc = b\nstart_up = proc()\nend start_up",
+        );
+        let lib = Library::new();
+        let analyzer = Analyzer::new("test", &lib);
+        let values = evaluate_equates(&analyzer, &module.equates).unwrap();
+        let elems: Vec<_> = values
+            .iter()
+            .map(|(_, value)| match value {
+                EquateValue::Constant(ConstValue::Sequence { elems, .. }) => Arc::clone(elems),
+                other => panic!("expected a sequence, got {other:?}"),
+            })
+            .collect();
+        assert!(Arc::ptr_eq(&elems[0], &elems[1]));
+        assert!(Arc::ptr_eq(&elems[0], &elems[2]));
     }
 
     #[test]

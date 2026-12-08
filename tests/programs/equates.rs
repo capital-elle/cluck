@@ -317,3 +317,37 @@ fn equates_parse_and_unparse_reals_as_the_runtime_does() {
     );
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn sequence_equates_are_folded_at_compile_time() {
+    let (stdout, code) = build_and_run(
+        "count = proc (s: sequence[int]) returns (int)
+             return (sequence[int]$size(s))
+         end count
+
+         start_up = proc () returns (int)
+             empty_seq = sequence[int]$new()
+             base = sequence[int]$[10, 20, 30]
+             grown = sequence[int]$addh(base, 40)
+             slice = sequence[int]$subseq(grown, 2, 2)
+             nested = sequence[sequence[int]]$[sequence[int]$[1, 2], grown]
+             base_size = sequence[int]$size(base)
+             base_elem = base[2]
+             grown_top = sequence[int]$top(grown)
+             slice_size = sequence[int]$size(slice)
+             nested_elem = nested[2][3]
+             empty_size = sequence[int]$size(empty_seq)
+             out: stream := stream$primary_output()
+             stream$putl(out, int$unparse(base_size))
+             stream$putl(out, int$unparse(base_elem))
+             stream$putl(out, int$unparse(grown_top))
+             stream$putl(out, int$unparse(slice_size))
+             stream$putl(out, int$unparse(nested_elem))
+             stream$putl(out, int$unparse(empty_size))
+             stream$putl(out, int$unparse(count(grown)))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "3\n20\n40\n2\n30\n0\n4\n");
+    assert_eq!(code, Some(0));
+}

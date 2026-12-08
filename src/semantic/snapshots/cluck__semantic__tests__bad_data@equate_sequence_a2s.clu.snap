@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_sequence_a2s.clu
+---
+src: |
+  start_up = proc()
+      q = sequence[int]$a2s(array[int]$[1])
+  end start_up
+err: |
+  'sequence$a2s' cannot be used in a constant expression at line 2, columns 9-42

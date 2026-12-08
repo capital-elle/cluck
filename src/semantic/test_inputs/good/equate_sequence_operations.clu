@@ -1,0 +1,37 @@
+% Sequence operations in equates fold constant sequences and support type equates.
+start_up = proc() returns (int)
+    qi = sequence[int]
+    q = qi$addh(base, 30)
+    base = qi$addh(qi$e2s(10), 20)
+
+    empty_seq = sequence[int]$new()
+    empty_arr_seq = sequence[array[int]]$new()
+    n_empty = sequence[int]$size(empty_seq)
+    b_empty = sequence[int]$empty(empty_seq)
+
+    single = qi$e2s(5)
+    filled = qi$fill(3, 7)
+    added_l = qi$addl(q, 5)
+    replaced = qi$replace(added_l, 2, 99)
+    trimmed = qi$remh(qi$reml(replaced))
+    joined = trimmed || qi$subseq(q, 2, 2)
+    concat_res = qi$concat(single, filled)
+
+    n_size = qi$size(joined)
+    b_nonempty = qi$empty(q)
+    elem_fetch = qi$fetch(q, 1)
+    elem_idx = q[2]
+    elem_bot = qi$bottom(joined)
+    elem_top = qi$top(concat_res)
+
+    nested = sequence[sequence[int]]$addh(sequence[sequence[int]]$e2s(empty_seq), q)
+    nested_elem = nested[2][1]
+    skip_cand = false cand sequence[int]$empty(q)
+
+    x: int := q[1]
+    s: sequence[int] := q
+    ea: sequence[array[int]] := empty_arr_seq
+    ns: sequence[sequence[int]] := nested
+    b: bool := b_empty & ~b_nonempty & ~skip_cand
+    return (x + n_empty + n_size + elem_fetch + elem_idx + elem_bot + elem_top + nested_elem)
+end start_up
