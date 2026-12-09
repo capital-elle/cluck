@@ -1,0 +1,7 @@
+p = proc ()
+  x: int := f()
+    EXCEPT WHEN empty: x := 0
+           when bad_index (i: int): x := i
+    end
+  whenever, exception: int := 0
+end p

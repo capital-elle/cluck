@@ -1,0 +1,84 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/except_statement.clu
+---
+src: |
+  p = proc ()
+    x: int := f()
+      EXCEPT WHEN empty: x := 0
+             when bad_index (i: int): x := i
+      end
+    whenever, exception: int := 0
+  end p
+tokens: |-
+  [
+      Identifier(
+          "p",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Identifier(
+          "x",
+      ),
+      Colon,
+      Int,
+      Assign,
+      Identifier(
+          "f",
+      ),
+      LParen,
+      RParen,
+      Except,
+      When,
+      Identifier(
+          "empty",
+      ),
+      Colon,
+      Identifier(
+          "x",
+      ),
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      When,
+      Identifier(
+          "bad_index",
+      ),
+      LParen,
+      Identifier(
+          "i",
+      ),
+      Colon,
+      Int,
+      RParen,
+      Colon,
+      Identifier(
+          "x",
+      ),
+      Assign,
+      Identifier(
+          "i",
+      ),
+      End,
+      Identifier(
+          "whenever",
+      ),
+      Comma,
+      Identifier(
+          "exception",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      End,
+      Identifier(
+          "p",
+      ),
+  ]

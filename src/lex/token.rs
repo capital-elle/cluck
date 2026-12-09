@@ -29,6 +29,8 @@ pub enum TokenKind {
     Returns,
     Signal,
     Signals,
+    Except,
+    When,
     Own,
     LParen,
     RParen,
@@ -106,6 +108,8 @@ impl TokenKind {
             TokenKind::Returns => "returns",
             TokenKind::Signal => "signal",
             TokenKind::Signals => "signals",
+            TokenKind::Except => "except",
+            TokenKind::When => "when",
             TokenKind::Own => "own",
             TokenKind::LParen => "(",
             TokenKind::RParen => ")",
@@ -244,6 +248,10 @@ pub enum Token {
     Signal,
     #[regex("(?i)signals")]
     Signals,
+    #[regex("(?i)except")]
+    Except,
+    #[regex("(?i)when")]
+    When,
     #[regex("(?i)own")]
     Own,
 
@@ -444,6 +452,8 @@ impl Token {
             Token::Returns => TokenKind::Returns,
             Token::Signal => TokenKind::Signal,
             Token::Signals => TokenKind::Signals,
+            Token::Except => TokenKind::Except,
+            Token::When => TokenKind::When,
             Token::Own => TokenKind::Own,
             Token::LParen => TokenKind::LParen,
             Token::RParen => TokenKind::RParen,
