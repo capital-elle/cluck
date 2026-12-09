@@ -32,6 +32,7 @@ pub enum TokenKind {
     Except,
     When,
     Others,
+    Resignal,
     Own,
     LParen,
     RParen,
@@ -112,6 +113,7 @@ impl TokenKind {
             TokenKind::Except => "except",
             TokenKind::When => "when",
             TokenKind::Others => "others",
+            TokenKind::Resignal => "resignal",
             TokenKind::Own => "own",
             TokenKind::LParen => "(",
             TokenKind::RParen => ")",
@@ -256,6 +258,8 @@ pub enum Token {
     When,
     #[regex("(?i)others")]
     Others,
+    #[regex("(?i)resignal")]
+    Resignal,
     #[regex("(?i)own")]
     Own,
 
@@ -459,6 +463,7 @@ impl Token {
             Token::Except => TokenKind::Except,
             Token::When => TokenKind::When,
             Token::Others => TokenKind::Others,
+            Token::Resignal => TokenKind::Resignal,
             Token::Own => TokenKind::Own,
             Token::LParen => TokenKind::LParen,
             Token::RParen => TokenKind::RParen,
