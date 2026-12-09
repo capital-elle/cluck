@@ -21,6 +21,7 @@ res: |-
                   name: "fill",
                   arg_list: [],
                   returns: [],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
@@ -53,6 +54,7 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [

@@ -129,6 +129,11 @@ pub enum TypeSpec {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Return(Vec<SpannedExpression>),
+    /// `signal name [ ( expression, ... ) ]` (CLU §12.1).
+    Signal {
+        name: String,
+        values: Vec<SpannedExpression>,
+    },
     InitializeVariable {
         name: String,
         typ: TypeSpec,

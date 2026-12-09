@@ -52,6 +52,9 @@ pub struct Analyzer<'lib> {
     lib: &'lib Library,
     /// Return types of the procedure currently being analyzed, used to validate `return`.
     cur_returns: Option<&'lib [TypeSpec]>,
+    /// Exceptions of the procedure currently being analyzed, sorted by name, used to validate
+    /// `signal`.
+    cur_signals: Option<&'lib [ExceptionSpec]>,
     scope_list: Vec<HashMap<String, Binding>>,
     invocations: BTreeSet<String>,
     /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
@@ -73,6 +76,7 @@ impl<'lib> Analyzer<'lib> {
             module_name: name.to_owned(),
             lib,
             cur_returns: None,
+            cur_signals: None,
             scope_list: vec![HashMap::new()],
             invocations: BTreeSet::new(),
             loop_depth: 0,
@@ -277,20 +281,25 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<TopLevelItem, SemanticError> {
         match ast {
             ast::TopLevelItem::Procedure(p) => {
-                let Abstraction::Proc { returns, .. } = self
+                let Abstraction::Proc {
+                    returns, signals, ..
+                } = self
                     .lib
                     .get_proc(&p.name)
                     .map_err(|_| SemanticError::UndefinedSymbol(p.name.clone()))?;
                 let prev_returns = self.cur_returns.replace(returns);
+                let prev_signals = self.cur_signals.replace(signals);
                 let result = self.in_procedure(p, |analyzer, heading| {
                     Ok(Procedure {
                         name: p.name.clone(),
                         arg_list: heading.args,
                         returns: heading.returns,
+                        signals: signals.clone(),
                         body: analyzer.process_routine_body(&p.body)?,
                     })
                 });
                 self.cur_returns = prev_returns;
+                self.cur_signals = prev_signals;
                 Ok(TopLevelItem::Procedure(result?))
             }
         }
@@ -302,7 +311,12 @@ impl<'lib> Analyzer<'lib> {
             if self.lib.get_definition_module(name) == Some(self.module_name.as_str()) {
                 continue;
             }
-            let Abstraction::Proc { args, returns, .. } = self
+            let Abstraction::Proc {
+                args,
+                returns,
+                signals,
+                ..
+            } = self
                 .lib
                 .get_proc(name)
                 .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
@@ -310,6 +324,7 @@ impl<'lib> Analyzer<'lib> {
                 name: name.clone(),
                 args: args.clone(),
                 returns: returns.clone(),
+                signals: signals.clone(),
             });
         }
         Ok(protos)
@@ -451,6 +466,7 @@ impl<'lib> Analyzer<'lib> {
     fn process_statement(&mut self, ast: &ast::Statement) -> Result<Statement, SemanticError> {
         match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
+            ast::Statement::Signal { name, values } => self.process_signal(name, values),
             ast::Statement::InitializeVariable { name, typ, exp } => {
                 self.process_initialize_variable(name, typ, exp)
             }
@@ -513,6 +529,44 @@ impl<'lib> Analyzer<'lib> {
             .map(|(exp, want)| self.process_expression_of_type(exp, want))
             .collect::<Result<_, _>>()?;
         Ok(Statement::Return(expressions))
+    }
+
+    /// `signal name(values)` names one of the routine's exceptions, with values of its types, or
+    /// `failure` with one string (§12.1).
+    fn process_signal(
+        &mut self,
+        name: &str,
+        values: &[ast::SpannedExpression],
+    ) -> Result<Statement, SemanticError> {
+        let Some(signals) = self.cur_signals else {
+            return Err(SemanticError::InvalidState);
+        };
+        let failure_types = [TypeSpec::String];
+        let types = if name == "failure" {
+            &failure_types[..]
+        } else {
+            &signals
+                .iter()
+                .find(|exception| exception.name == name)
+                .ok_or_else(|| SemanticError::UndeclaredSignal(name.to_owned()))?
+                .types
+        };
+        if values.len() != types.len() {
+            return Err(SemanticError::SignalCountMismatch {
+                name: name.to_owned(),
+                expected: types.len(),
+                got: values.len(),
+            });
+        }
+        let values = values
+            .iter()
+            .zip(types)
+            .map(|(exp, want)| self.process_expression_of_type(exp, want))
+            .collect::<Result<_, _>>()?;
+        Ok(Statement::Signal {
+            name: name.to_owned(),
+            values,
+        })
     }
 
     fn process_initialize_variable(

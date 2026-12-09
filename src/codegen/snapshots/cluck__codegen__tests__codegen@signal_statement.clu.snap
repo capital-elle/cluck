@@ -1,0 +1,143 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/signal_statement.clu
+---
+src: |
+  signaller = proc (i: int) returns (int) signals (zero, negative(int), pair(bool, string))
+      if i < 0 then signal negative(-i)
+      elseif i > 0 then return (i)
+      elseif i = 0 then signal zero
+      end
+      signal pair(i > 1, "two")
+  end signaller
+
+  classify = proc (i: int) returns (int)
+      return (signaller(i))
+  end classify
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"two" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: negative" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [25 x i8] } { i64 25, [25 x i8] c"unhandled exception: pair" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [25 x i8] } { i64 25, [25 x i8] c"unhandled exception: zero" }, align 8
+
+  define i32 @CLU_proc_signaller(ptr %out, i64 %i) {
+  entry:
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    %lt = icmp slt i64 %i2, 0
+    %ifcond = icmp ne i1 %lt, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    %i3 = load i64, ptr %i1, align 8
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %i3)
+    %minus.result = extractvalue { i64, i1 } %minus, 0
+    %minus.overflowed = extractvalue { i64, i1 } %minus, 1
+    br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
+
+  else:                                             ; preds = %entry
+    %i4 = load i64, ptr %i1, align 8
+    %gt = icmp sgt i64 %i4, 0
+    %ifcond5 = icmp ne i1 %gt, false
+    br i1 %ifcond5, label %then6, label %else7
+
+  ifcont:                                           ; preds = %ifcont8
+    %i15 = load i64, ptr %i1, align 8
+    %gt16 = icmp sgt i64 %i15, 1
+    %byte = zext i1 %gt16 to i8
+    store i8 %byte, ptr %out, align 1
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store ptr @str.0, ptr %slot, align 8
+    ret i32 3
+
+  minus.overflow:                                   ; preds = %then
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok:                                ; preds = %then
+    store i64 %minus.result, ptr %out, align 8
+    ret i32 2
+
+  then6:                                            ; preds = %else
+    %i9 = load i64, ptr %i1, align 8
+    store i64 %i9, ptr %out, align 8
+    ret i32 0
+
+  else7:                                            ; preds = %else
+    %i10 = load i64, ptr %i1, align 8
+    %equal = icmp eq i64 %i10, 0
+    %ifcond11 = icmp ne i1 %equal, false
+    br i1 %ifcond11, label %then12, label %else13
+
+  ifcont8:                                          ; preds = %ifcont14
+    br label %ifcont
+
+  then12:                                           ; preds = %else7
+    ret i32 4
+
+  else13:                                           ; preds = %else7
+    br label %ifcont14
+
+  ifcont14:                                         ; preds = %else13
+    br label %ifcont8
+  }
+
+  define i32 @CLU_proc_classify(ptr %out, i64 %i) {
+  entry:
+    %buffer = alloca [2 x i64], align 8
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    %status = call i32 @CLU_proc_signaller(ptr %buffer, i64 %i2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.unhandled.negative
+      i32 3, label %call.unhandled.pair
+      i32 4, label %call.unhandled.zero
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.unhandled.negative:                          ; preds = %entry
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.pair:                              ; preds = %entry
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.zero:                              ; preds = %entry
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  declare void @CLU_RT_bad_status(i32)
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

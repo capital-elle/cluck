@@ -122,7 +122,7 @@ fn actual_expression_type(
                 Primary::StringLiteral(_) => return Ok(TypeSpec::String),
                 Primary::Identifier(name) => return context.symbol_type(name),
                 Primary::Invocation { target, .. } => {
-                    return match context.proc_results(target)?.as_slice() {
+                    return match context.proc_signature(target)?.returns.as_slice() {
                         [result] => Ok(result.clone()),
                         _ => Err(CodeGenError::BuildFailed(
                             "call used as component argument does not return a single value"
@@ -250,7 +250,8 @@ fn emit_runtime_call<'ctx>(
         let size = element_size(element_type(op)?);
         call_args.push(context.context.i64_type().const_int(size, false).into());
     }
-    let buffer = call_routine(function, &call_args, context)?;
+    // libcluck doesn't return an operation's declared signals yet. It still aborts on them.
+    let buffer = call_routine(function, &call_args, &[], context)?;
     Ok(match result {
         Some(result) => load_slot(buffer, 0, result, "result", context)?.as_any_value_enum(),
         // An operation without results is only ever a statement, which ignores this.
@@ -402,6 +403,7 @@ mod tests {
                 name: "build".to_owned(),
                 arg_list: vec![],
                 returns: vec![exp.typ.clone()],
+                signals: vec![],
                 body: RoutineBody {
                     own_vars: vec![],
                     statements: vec![Statement::Return(vec![exp])],

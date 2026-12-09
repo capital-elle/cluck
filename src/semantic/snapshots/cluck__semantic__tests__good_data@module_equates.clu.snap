@@ -33,6 +33,7 @@ res: |-
                           Int,
                       ),
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
@@ -154,6 +155,7 @@ res: |-
                       String,
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [

@@ -24,6 +24,8 @@ pub struct Prototype {
     pub name: String,
     pub args: Vec<TypeSpec>,
     pub returns: Vec<TypeSpec>,
+    /// Sorted by name.
+    pub signals: Vec<ExceptionSpec>,
 }
 
 /// One exception a routine can signal, with the types of the values it carries.
@@ -39,13 +41,16 @@ pub enum TopLevelItem {
     Procedure(Procedure),
 }
 
-/// This represents a Procedure definition. It has a name, an optional argument list and a return
-/// list, along with its body. This does not yet model type parameters or exceptions.
+/// This represents a Procedure definition. It has a name, an optional argument list, a return
+/// list and the exceptions it signals, along with its body. This does not yet model type
+/// parameters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Procedure {
     pub name: String,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
+    /// Sorted by name.
+    pub signals: Vec<ExceptionSpec>,
     pub body: RoutineBody,
 }
 
@@ -427,6 +432,11 @@ impl TypeSpec {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Return(Vec<TypedExpression>),
+    /// `signal name(values)`: ends the routine and raises `name` in its caller (§12.1).
+    Signal {
+        name: String,
+        values: Vec<TypedExpression>,
+    },
     InitializeVariable {
         name: String,
         typ: TypeSpec,
@@ -588,7 +598,10 @@ impl Statement {
     /// same body runs. `break` and `continue` count: they leave the block, though not the routine.
     pub fn terminates(&self) -> bool {
         match self {
-            Statement::Return(_) | Statement::Break | Statement::Continue => true,
+            Statement::Return(_)
+            | Statement::Signal { .. }
+            | Statement::Break
+            | Statement::Continue => true,
             Statement::If { then, else_, .. } => {
                 // An if statement terminates only if both branches exist and both terminate
                 then.terminates() && else_.as_ref().is_some_and(|e| e.terminates())
@@ -625,6 +638,11 @@ mod tests {
         }])
         .terminates());
         assert!(block(vec![Statement::Return(vec![])]).terminates());
+        assert!(block(vec![Statement::Signal {
+            name: "e".to_owned(),
+            values: vec![],
+        }])
+        .terminates());
         assert!(block(vec![Statement::Break]).terminates());
         assert!(block(vec![Statement::Continue]).terminates());
         assert!(block(vec![block(vec![block(vec![Statement::Return(vec![])])])]).terminates());

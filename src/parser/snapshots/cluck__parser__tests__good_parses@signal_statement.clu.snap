@@ -1,0 +1,211 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/signal_statement.clu
+---
+src: |
+  signaller = proc (i: int) returns (int) signals (zero, negative(int), pair(int, string))
+    if i < 0 then signal negative(-i)
+    elseif i > 0 then return (i)
+    elseif i = 0 then signal zero
+    else signal failure("unreachable statement executed!")
+    end
+    signal pair(i + 1, "two");
+    return (0)
+  end signaller
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "signaller",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "i",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "zero",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "negative",
+                          types: [
+                              Int,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "pair",
+                          types: [
+                              Int,
+                              String,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          If {
+                              condition: BinaryExp {
+                                  op: LessThan,
+                                  left: Primary(
+                                      Identifier(
+                                          "i",
+                                      ),
+                                  ),
+                                  right: Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  equates: [],
+                                  statements: [
+                                      Signal {
+                                          name: "negative",
+                                          values: [
+                                              UnaryExp {
+                                                  op: Negate,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      equates: [],
+                                      statements: [
+                                          If {
+                                              condition: BinaryExp {
+                                                  op: GreaterThan,
+                                                  left: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                                  right: Primary(
+                                                      IntLiteral(
+                                                          0,
+                                                      ),
+                                                  ),
+                                              },
+                                              then: Body {
+                                                  equates: [],
+                                                  statements: [
+                                                      Return(
+                                                          [
+                                                              Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                          ],
+                                                      ),
+                                                  ],
+                                              },
+                                              else_: Some(
+                                                  Body {
+                                                      equates: [],
+                                                      statements: [
+                                                          If {
+                                                              condition: BinaryExp {
+                                                                  op: Equals,
+                                                                  left: Primary(
+                                                                      Identifier(
+                                                                          "i",
+                                                                      ),
+                                                                  ),
+                                                                  right: Primary(
+                                                                      IntLiteral(
+                                                                          0,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              then: Body {
+                                                                  equates: [],
+                                                                  statements: [
+                                                                      Signal {
+                                                                          name: "zero",
+                                                                          values: [],
+                                                                      },
+                                                                  ],
+                                                              },
+                                                              else_: Some(
+                                                                  Body {
+                                                                      equates: [],
+                                                                      statements: [
+                                                                          Signal {
+                                                                              name: "failure",
+                                                                              values: [
+                                                                                  Primary(
+                                                                                      StringLiteral(
+                                                                                          "unreachable statement executed!",
+                                                                                      ),
+                                                                                  ),
+                                                                              ],
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          Signal {
+                              name: "pair",
+                              values: [
+                                  BinaryExp {
+                                      op: Add,
+                                      left: Primary(
+                                          Identifier(
+                                              "i",
+                                          ),
+                                      ),
+                                      right: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  Primary(
+                                      StringLiteral(
+                                          "two",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

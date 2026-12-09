@@ -1,0 +1,3 @@
+p = proc ()
+    signal failure(3)
+end p

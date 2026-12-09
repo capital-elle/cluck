@@ -21,6 +21,7 @@ res: |-
                           ),
                       ),
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [

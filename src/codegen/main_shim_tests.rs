@@ -401,6 +401,7 @@ fn emit_main_shim_errors_when_startup_function_not_in_module() {
         name: "start_up".to_owned(),
         arg_list: vec![],
         returns: vec![TypeSpec::Int],
+        signals: vec![],
         body: sem_tree::RoutineBody {
             own_vars: vec![],
             statements: vec![],
@@ -430,4 +431,32 @@ fn the_shim_checks_the_signature_start_up_was_emitted_with() {
         CodeGenError::MultiResultStartUp(2)
     );
     assert!(codegen_ctx.module.get_function("main").is_none());
+}
+
+#[test]
+fn main_buffer_covers_start_up_signal_values() {
+    let src = "start_up = proc () signals (pair(int, int))\n  signal pair(1, 2)\nend start_up\n";
+    let llvm_ctx = Context::create();
+    let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+    compile_with_shim(src, &codegen_ctx).expect("shim emission should succeed");
+    let ir = codegen_ctx.get_ir();
+    // main's buffer is the only %out that is allocated rather than passed in.
+    assert!(ir.contains("%out = alloca [2 x i64]"), "{ir}");
+}
+
+#[test]
+fn a_declared_signal_from_start_up_is_reported_as_unhandled() {
+    let cases = [
+        ("true", b"unhandled exception: pair".as_slice()),
+        ("false", b"unhandled exception: zero".as_slice()),
+    ];
+    for (flag, expected) in cases {
+        let src = format!(
+            "flag = proc () returns (bool)\n  return ({flag})\nend flag\n\
+             start_up = proc () signals (zero, pair(int, int))\n  \
+               if flag() then signal pair(1, 2) else signal zero end\n\
+             end start_up\n"
+        );
+        assert_eq!(uncaught_failure_of(&src), expected, "flag = {flag}");
+    }
 }

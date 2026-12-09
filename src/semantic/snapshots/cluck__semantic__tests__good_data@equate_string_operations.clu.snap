@@ -65,6 +65,7 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [

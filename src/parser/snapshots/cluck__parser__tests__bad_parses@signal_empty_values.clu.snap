@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/signal_empty_values.clu
+---
+src: |
+  p = proc () signals (e)
+    signal e()
+  end p
+err: |
+  unexpected token ), expected expression at line 2, columns 12-13

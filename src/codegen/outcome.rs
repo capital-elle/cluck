@@ -9,19 +9,21 @@ use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum, FunctionValue, Poi
 use inkwell::AddressSpace;
 
 use super::error::CodeGenError;
-use super::expression::UNDESUGARED_OPERATOR_ERROR;
+use super::expression::{codegen_string_literal, UNDESUGARED_OPERATOR_ERROR};
 use super::typespec::LLVMTypes;
 use super::CodeGenContext;
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
-    Body, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
+    Body, ExceptionSpec, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
 };
 
 /// The routine returned normally.
 pub(super) const NORMAL: u64 = 0;
 /// The routine signalled `failure`, and slot 0 holds the message.
 pub(super) const FAILURE: u64 = 1;
+/// The routine signalled the first of its declared exceptions in name order. The rest follow.
+pub(super) const FIRST_SIGNAL: u64 = 2;
 
 /// The number of slots a routine's buffer needs for the calls in its body, or 0 if it makes none.
 ///
@@ -49,11 +51,10 @@ struct BufferSizer<'a, 'ctx> {
 }
 
 impl BufferSizer<'_, '_> {
-    /// Every call needs a slot for `failure`'s message, and one for each of the callee's results.
-    fn call(&mut self, results: usize) -> Result<(), CodeGenError> {
-        let results = u32::try_from(results)
-            .map_err(|_| CodeGenError::BuildFailed("too many results".to_owned()))?;
-        self.slots = self.slots.max(results).max(1);
+    /// Every call needs a slot for `failure`'s message, and one for each of the callee's results
+    /// or for each value of whichever of its exceptions carries the most.
+    fn call(&mut self, values: usize) -> Result<(), CodeGenError> {
+        self.slots = self.slots.max(slots_for(values)?);
         Ok(())
     }
 
@@ -75,7 +76,9 @@ impl BufferSizer<'_, '_> {
 
     fn statement(&mut self, statement: &Statement) -> Result<(), CodeGenError> {
         match statement {
-            Statement::Return(exps) => self.expressions(exps),
+            Statement::Return(exps) | Statement::Signal { values: exps, .. } => {
+                self.expressions(exps)
+            }
             Statement::InitializeVariable { exp, .. } | Statement::Assign { exp, .. } => {
                 self.expression(exp)
             }
@@ -205,10 +208,17 @@ impl BufferSizer<'_, '_> {
         target: &Primary,
         args: &[TypedExpression],
     ) -> Result<(), CodeGenError> {
-        let results = self.context.proc_results(target)?.len();
-        self.call(results)?;
+        let signature = self.context.proc_signature(target)?;
+        self.call(signature.returns.len().max(signature.max_signal_values()))?;
         self.expressions(args)
     }
+}
+
+/// The slots that a call passing back `values` values needs, counting `failure`'s message.
+pub(super) fn slots_for(values: usize) -> Result<u32, CodeGenError> {
+    let values = u32::try_from(values)
+        .map_err(|_| CodeGenError::BuildFailed("too many values in an outcome".to_owned()))?;
+    Ok(values.max(1))
 }
 
 /// The address of slot `index` in a buffer or record/struct object.
@@ -299,6 +309,17 @@ pub(super) fn routine_type<'ctx>(
     context.context.i32_type().fn_type(&params, false)
 }
 
+/// The constant message of the `failure` that an unhandled exception `name` becomes.
+pub(super) fn unhandled_message<'ctx>(
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> BasicValueEnum<'ctx> {
+    let message = format!("unhandled exception: {name}");
+    codegen_string_literal(message.as_bytes(), context)
+        .into_pointer_value()
+        .into()
+}
+
 /// The `%out` buffer that the current routine's caller passed in.
 pub(super) fn caller_buffer<'ctx>(
     context: &CodeGenContext<'ctx>,
@@ -321,11 +342,13 @@ pub(super) fn return_status(status: u64, context: &CodeGenContext<'_>) -> Result
 /// its status. The builder continues in the block for a normal return, where the results are in
 /// the buffer, which this returns.
 ///
-/// Signals and handlers don't exist yet, so the only other status is `failure`, which the
-/// routine's implicit handler passes to its own caller unchanged.
+/// `signals` are the callee's exceptions, sorted by name. There are no `except` handlers yet, so
+/// every exception reaches the routine's implicit handler (§12.2). It passes `failure` to its own
+/// caller unchanged, and turns each of `signals` into `failure("unhandled exception: <name>")`.
 pub(super) fn call_routine<'ctx>(
     function: FunctionValue<'ctx>,
     args: &[BasicMetadataValueEnum<'ctx>],
+    signals: &[ExceptionSpec],
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
     let buffer = context.outcome_buffer()?;
@@ -347,16 +370,34 @@ pub(super) fn call_routine<'ctx>(
     let bad_status_bb = context
         .context
         .append_basic_block(current, "call.bad_status");
+    let unhandled_bbs = signals
+        .iter()
+        .map(|exception| {
+            let label = format!("call.unhandled.{}", exception.name);
+            context.context.append_basic_block(current, &label)
+        })
+        .collect::<Vec<_>>();
     let ok_bb = context.context.append_basic_block(current, "call.ok");
     let i32_type = context.context.i32_type();
-    context.builder.build_switch(
-        status,
-        bad_status_bb,
-        &[
-            (i32_type.const_int(NORMAL, false), ok_bb),
-            (i32_type.const_int(FAILURE, false), failure_bb),
-        ],
-    )?;
+    let mut cases = vec![
+        (i32_type.const_int(NORMAL, false), ok_bb),
+        (i32_type.const_int(FAILURE, false), failure_bb),
+    ];
+    cases.extend(
+        (FIRST_SIGNAL..)
+            .zip(&unhandled_bbs)
+            .map(|(status, &block)| (i32_type.const_int(status, false), block)),
+    );
+    context
+        .builder
+        .build_switch(status, bad_status_bb, &cases)?;
+
+    for (exception, &block) in signals.iter().zip(&unhandled_bbs) {
+        context.builder.position_at_end(block);
+        let message = unhandled_message(&exception.name, context);
+        store_slot(out, 0, message, &TypeSpec::String, context)?;
+        return_status(FAILURE, context)?;
+    }
 
     context.builder.position_at_end(failure_bb);
     let message = load_slot(buffer, 0, &TypeSpec::String, "message", context)?;

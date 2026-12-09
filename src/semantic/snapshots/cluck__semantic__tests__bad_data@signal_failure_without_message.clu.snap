@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signal_failure_without_message.clu
+---
+src: |
+  p = proc ()
+      signal failure
+  end p
+err: |
+  wrong number of values for signal 'failure': expected 1, got 0 at line 2, columns 5-11

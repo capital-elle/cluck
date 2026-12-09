@@ -68,7 +68,7 @@ pub(super) fn emit_helper_call<'ctx>(
         .iter()
         .map(|&arg| to_call_arg(arg))
         .collect::<Result<Vec<_>, _>>()?;
-    let buffer = call_routine(function, &call_args, context)?;
+    let buffer = call_routine(function, &call_args, &[], context)?;
     Ok(load_slot(buffer, 0, result_type, "result", context)?.as_any_value_enum())
 }
 

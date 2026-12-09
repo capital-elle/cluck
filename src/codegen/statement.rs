@@ -2,7 +2,7 @@
 
 use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
-use super::outcome::{caller_buffer, return_status, store_slot, NORMAL};
+use super::outcome::{caller_buffer, return_status, store_slot, FAILURE, FIRST_SIGNAL, NORMAL};
 use super::typespec::LLVMTypes;
 use super::{codegen_call, CodeGen, CodeGenContext, LoopTargets};
 use crate::semantic::sem_tree::{Body, Statement, TypeSpec, TypedExpression};
@@ -34,6 +34,7 @@ impl Statement {
     pub(super) fn codegen(&self, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
         match self {
             Statement::Return(exps) => codegen_return(exps, context),
+            Statement::Signal { name, values } => codegen_signal(name, values, context),
             Statement::Decl { vars, typ } => {
                 for name in vars {
                     declare(name, typ, context)?;
@@ -104,13 +105,50 @@ fn codegen_return<'ctx>(
     exps: &[TypedExpression],
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
-    // Every result is evaluated before any slot is written.
+    pass_back(exps, NORMAL, context)
+}
+
+/// `signal name(values)` passes the values back like a `return` does, with the status for `name`
+/// instead of the normal status.
+fn codegen_signal<'ctx>(
+    name: &str,
+    values: &[TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let (status, types) = if name == "failure" {
+        (FAILURE, vec![TypeSpec::String])
+    } else {
+        let signals = context.routine_signals.borrow();
+        let (index, exception) = signals
+            .iter()
+            .enumerate()
+            .find(|(_, exception)| exception.name == name)
+            .ok_or_else(|| CodeGenError::BuildFailed(format!("undeclared signal '{name}'")))?;
+        (FIRST_SIGNAL + index as u64, exception.types.clone())
+    };
+    // The caller reads the declared values from its buffer, which is sized for them, so a
+    // malformed tree must not store others.
+    if !values.iter().map(|value| &value.typ).eq(&types) {
+        return Err(CodeGenError::BuildFailed(format!(
+            "signal '{name}' values don't match its declared types"
+        )));
+    }
+    pass_back(values, status, context)
+}
+
+/// Store the values of `exps` in the caller's buffer and return `status`. Every value is
+/// evaluated before any slot is written, so one that fails leaves no partial outcome.
+fn pass_back<'ctx>(
+    exps: &[TypedExpression],
+    status: u64,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
     let values = evaluate_all(exps, context)?;
     let out = caller_buffer(context)?;
     for (index, (value, exp)) in (0u32..).zip(values.into_iter().zip(exps)) {
         store_slot(out, index, value, &exp.typ, context)?;
     }
-    return_status(NORMAL, context)
+    return_status(status, context)
 }
 
 fn codegen_multi_assign<'ctx>(

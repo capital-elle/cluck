@@ -28,6 +28,7 @@ res: |-
                       Int,
                       Bool,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
@@ -60,6 +61,7 @@ res: |-
                   name: "nothing",
                   arg_list: [],
                   returns: [],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
@@ -77,6 +79,7 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
