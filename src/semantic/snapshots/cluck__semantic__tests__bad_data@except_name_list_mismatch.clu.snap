@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/except_name_list_mismatch.clu
+---
+src: |
+  f = proc () signals (a(int), b(string))
+  end f
+
+  p = proc ()
+      f() except when a, b (x: int): end
+  end p
+err: |
+  handler for 'b' expects (Int) but 'b' carries (String) at line 5, columns 16-20

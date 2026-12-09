@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/except_duplicate_handler.clu
+---
+src: |
+  f = proc () signals (e)
+  end f
+
+  p = proc ()
+      f() except
+          when e:
+          when e:
+      end
+  end p
+err: |
+  duplicate handler for 'e' at line 7, columns 9-13

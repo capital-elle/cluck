@@ -1,0 +1,78 @@
+signaller = proc (i: int) returns (int) signals (zero, negative(int))
+    if i < 0 then signal negative(-i)
+    elseif i > 0 then return (i)
+    else signal zero
+    end
+end signaller
+
+raise_int = proc () signals (e(int))
+    signal e(1)
+end raise_int
+
+raise_str = proc () signals (e(string))
+    signal e("ok")
+end raise_str
+
+raise_ab = proc (flag: bool) signals (a(int), b(int))
+    if flag then signal a(1)
+    else signal b(2)
+    end
+end raise_ab
+
+start_up = proc () returns (int)
+    n: int := signaller(-5)
+        except
+            when negative (m: int):
+                n := m
+            when zero:
+                n := 0
+        end
+    n := n + 1
+
+    begin
+        raise_int()
+            except when e (x: int):
+                n := x
+            end
+        raise_str()
+    end except when e (s: string):
+        n := string$size(s)
+    end
+
+    begin
+        raise_int()
+            except when e (x: int):
+                raise_str()
+            end
+    end except when e (s: string):
+        n := string$size(s)
+    end
+
+    n := n + 1
+        except when failure (s: string):
+            n := string$size(s)
+        end
+
+    stream$putl(stream$primary_output(), "hi")
+        except when not_possible (s: string):
+            n := string$size(s)
+        end
+
+    raise_ab(true)
+        except when a, b (x: int):
+            n := x
+        end
+
+    n := 1
+        except when never (x: int):
+            n := x
+        end
+
+    raise_int()
+        except when e (x: t):
+            t = int
+            n := x
+        end
+
+    return (n)
+end start_up

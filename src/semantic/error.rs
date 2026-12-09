@@ -16,6 +16,16 @@ pub enum SemanticError {
     DuplicateException(String),
     /// A signals clause lists `failure`, which every routine can signal without listing (§13.1).
     FailureInSignals,
+    /// Two `when` handlers of one `except` statement (or one handler's name list) name the same
+    /// exception (§12.2).
+    DuplicateHandler(String),
+    /// A `when` handler's declared variables do not match the values carried by an exception it
+    /// catches (§12.2).
+    HandlerTypeMismatch {
+        name: String,
+        expected: String,
+        got: String,
+    },
     TypeMismatch(String, String),
     /// A `return` statement gives a different number of values than the routine's `returns`
     /// clause declares.
@@ -111,6 +121,17 @@ impl fmt::Display for SemanticError {
             SemanticError::FailureInSignals => {
                 write!(f, "'failure' is implicit and can't be listed in a signals clause")
             }
+            SemanticError::DuplicateHandler(name) => {
+                write!(f, "duplicate handler for '{name}'")
+            }
+            SemanticError::HandlerTypeMismatch {
+                name,
+                expected,
+                got,
+            } => write!(
+                f,
+                "handler for '{name}' expects ({expected}) but '{name}' carries ({got})"
+            ),
             SemanticError::TypeMismatch(got, want) => {
                 write!(f, "type mismatch: expected {want}, got {got}")
             }

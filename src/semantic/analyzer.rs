@@ -16,7 +16,7 @@ use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
     Body, Decl, ExceptionSpec, Expression, FieldInit, Module, OwnVar, Primary, Procedure,
-    Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression,
+    Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 
 /// A symbol bound in a lexical scope.
@@ -60,6 +60,9 @@ pub struct Analyzer<'lib> {
     /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
     /// one.
     loop_depth: usize,
+    /// Enclosing `except` statements whose attached statements are currently being analyzed,
+    /// innermost last.
+    handler_frames: Vec<HandlerFrame>,
     /// Names the current routine refers to in the library: the procedures it calls and the
     /// file equates it uses. CLU §8.1 forbids a routine from also using any of them as a local
     /// name. Lookups record file equates, and they only borrow the analyzer, so this is a
@@ -67,6 +70,17 @@ pub struct Analyzer<'lib> {
     proc_external_refs: RefCell<HashSet<String>>,
     /// Names the current routine binds locally, in any of its scopes.
     proc_local_names: HashSet<String>,
+}
+
+#[derive(Debug)]
+struct HandlerFrame {
+    handlers: Vec<HandlerEntry>,
+}
+
+#[derive(Debug)]
+struct HandlerEntry {
+    names: Vec<String>,
+    caught: Vec<(String, Vec<TypeSpec>)>,
 }
 
 impl<'lib> Analyzer<'lib> {
@@ -80,6 +94,7 @@ impl<'lib> Analyzer<'lib> {
             scope_list: vec![HashMap::new()],
             invocations: BTreeSet::new(),
             loop_depth: 0,
+            handler_frames: Vec::new(),
             proc_external_refs: RefCell::new(HashSet::new()),
             proc_local_names: HashSet::new(),
         }
@@ -94,6 +109,62 @@ impl<'lib> Analyzer<'lib> {
         let result = analyze(self);
         self.scope_list.pop();
         result
+    }
+
+    /// Push a handler frame while analyzing the statement an `except` attaches to, popping it
+    /// even when analysis fails.
+    fn with_handler_frame<T>(
+        &mut self,
+        handlers: &[ast::Spanned<ast::WhenHandler>],
+        analyze: impl FnOnce(&mut Self) -> Result<T, SemanticError>,
+    ) -> Result<(T, HandlerFrame), SemanticError> {
+        let frame = HandlerFrame {
+            handlers: handlers
+                .iter()
+                .map(|handler| HandlerEntry {
+                    names: handler.node.names.clone(),
+                    caught: Vec::new(),
+                })
+                .collect(),
+        };
+        self.handler_frames.push(frame);
+        let result = analyze(self);
+        let frame = self
+            .handler_frames
+            .pop()
+            .expect("handler frame stack is balanced");
+        Ok((result?, frame))
+    }
+
+    /// Record an exception raised inside the innermost statement with a `when` handler for `name`.
+    fn raise(&mut self, name: &str, types: &[TypeSpec]) {
+        for frame in self.handler_frames.iter_mut().rev() {
+            if let Some(entry) = frame
+                .handlers
+                .iter_mut()
+                .find(|entry| entry.names.iter().any(|n| n == name))
+            {
+                if !entry
+                    .caught
+                    .iter()
+                    .any(|(caught_name, caught_types)| caught_name == name && caught_types == types)
+                {
+                    entry.caught.push((name.to_owned(), types.to_vec()));
+                }
+                return;
+            }
+        }
+    }
+
+    fn raise_failure(&mut self) {
+        self.raise("failure", &[TypeSpec::String]);
+    }
+
+    fn raise_op(&mut self, op: &ResolvedOp) {
+        self.raise_failure();
+        for (name, types) in op.signals() {
+            self.raise(name, types);
+        }
     }
 
     /// Get a mutable reference to the current scope.
@@ -467,9 +538,10 @@ impl<'lib> Analyzer<'lib> {
         match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
             ast::Statement::Signal { name, values } => self.process_signal(name, values),
-            ast::Statement::Except { .. } => {
-                Err(SemanticError::Unsupported("except statement".to_owned()))
-            }
+            ast::Statement::Except {
+                statement,
+                handlers,
+            } => self.process_except(statement, handlers),
             ast::Statement::InitializeVariable { name, typ, exp } => {
                 self.process_initialize_variable(name, typ, exp)
             }
@@ -572,6 +644,64 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
+    fn process_except(
+        &mut self,
+        statement: &ast::SpannedStatement,
+        handlers: &[ast::Spanned<ast::WhenHandler>],
+    ) -> Result<Statement, SemanticError> {
+        // The attached statement is not a scoping unit (§8.1), so declarations in it remain
+        // visible in the handlers and after the `except` statement.
+        let (statement, frame) = self.with_handler_frame(handlers, |analyzer| {
+            analyzer
+                .process_statement(&statement.node)
+                .map_err(|error| error.at(statement.span))
+        })?;
+        check_duplicate_handlers(handlers)?;
+        let mut resolved_handlers = Vec::with_capacity(handlers.len());
+        for (handler, entry) in handlers.iter().zip(frame.handlers) {
+            resolved_handlers.push(
+                self.process_when_handler(&handler.node, &entry.caught)
+                    .map_err(|error| error.at(handler.span))?,
+            );
+        }
+        Ok(Statement::Except {
+            statement: Box::new(statement),
+            handlers: resolved_handlers,
+        })
+    }
+
+    fn process_when_handler(
+        &mut self,
+        handler: &ast::WhenHandler,
+        caught: &[(String, Vec<TypeSpec>)],
+    ) -> Result<WhenHandler, SemanticError> {
+        self.with_scope(|analyzer| {
+            // Follow `process_heading` so handler body equates are visible in the handler's
+            // declaration types (§8.3) while handler variables cannot shadow or be used in equates.
+            for decl in &handler.decls {
+                for name in &decl.names {
+                    analyzer.bind_variable(name, TypeSpec::Null)?;
+                }
+            }
+            analyzer.process_equates(&handler.body.equates)?;
+            let mut vars = Vec::new();
+            for decl in &handler.decls {
+                let decl = analyzer.process_declaration(decl)?;
+                for name in &decl.names {
+                    analyzer.insert_variable_binding(name.clone(), decl.typ.clone());
+                    vars.push((name.clone(), decl.typ.clone()));
+                }
+            }
+            check_handler_types(&vars, caught)?;
+            let statements = analyzer.process_statements(&handler.body.statements)?;
+            Ok(WhenHandler {
+                names: handler.names.clone(),
+                vars,
+                body: Body { statements },
+            })
+        })
+    }
+
     fn process_initialize_variable(
         &mut self,
         name: &str,
@@ -631,6 +761,7 @@ impl<'lib> Analyzer<'lib> {
         check_expression_type(&target.typ, &op.args()[0])?;
         let index = self.process_expression_of_type(index, &op.args()[1])?;
         let value = self.process_expression_of_type(value, &op.args()[2])?;
+        self.raise_op(&op);
         Ok(Statement::BuiltinCall {
             op,
             args: vec![target, index, value],
@@ -648,6 +779,7 @@ impl<'lib> Analyzer<'lib> {
         check_argument_count(&op, 2, op.args().len())?;
         check_expression_type(&target.typ, &op.args()[0])?;
         let value = self.process_expression_of_type(value, &op.args()[1])?;
+        self.raise_op(&op);
         Ok(Statement::BuiltinCall {
             op,
             args: vec![target, value],
@@ -820,7 +952,7 @@ impl<'lib> Analyzer<'lib> {
         match ast {
             ast::Expression::UnaryExp { op, exp } => {
                 let operand = self.process_expression(exp)?;
-                let typ = check_unary_operator(*op, &operand.typ, exp.span)?;
+                let typ = self.check_unary_operator(*op, &operand.typ, exp.span)?;
                 Ok(TypedExpression {
                     typ,
                     exp: Expression::UnaryExp {
@@ -843,10 +975,11 @@ impl<'lib> Analyzer<'lib> {
                     });
                 };
                 let left_exp = self.process_expression(left)?;
-                let (right_want, op_result) = check_binary_left(target, &left_exp.typ, left.span)?;
+                let (right_want, op_result) =
+                    self.check_binary_left(target, &left_exp.typ, left.span)?;
                 let right_exp = self.process_expression_of_type(right, &right_want)?;
                 let typ = if target.negated {
-                    check_unary_operator(ast::UnaryOp::Not, &op_result, None)?
+                    self.check_unary_operator(ast::UnaryOp::Not, &op_result, None)?
                 } else {
                     op_result
                 };
@@ -886,7 +1019,7 @@ impl<'lib> Analyzer<'lib> {
         for suffix in suffixes.into_iter().rev() {
             current = match suffix {
                 PrimarySuffix::Index(index) => self.apply_index_suffix(current, index)?,
-                PrimarySuffix::Field(name) => apply_field_suffix(current, name)?,
+                PrimarySuffix::Field(name) => self.apply_field_suffix(current, name)?,
             };
         }
         Ok(current)
@@ -917,7 +1050,12 @@ impl<'lib> Analyzer<'lib> {
                     Ok(typed(typ.clone(), Primary::Identifier(name.clone())))
                 }
                 Some(Binding::Constant { typ, value }) => {
-                    Ok(typed(typ.clone(), value.to_primary()))
+                    let is_sequence = matches!(value, ConstValue::Sequence { .. });
+                    let expr = typed(typ.clone(), value.to_primary());
+                    if is_sequence {
+                        self.raise_failure();
+                    }
+                    Ok(expr)
                 }
                 Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.clone())),
                 None if name == "stream" => Err(SemanticError::NotAValue(name.clone())),
@@ -961,6 +1099,7 @@ impl<'lib> Analyzer<'lib> {
         check_argument_count(&op, 2, op.args().len())?;
         check_expression_type(&target.typ, &op.args()[0])?;
         let index = self.process_expression_of_type(index, &op.args()[1])?;
+        self.raise_op(&op);
         typed_builtin_call(op, vec![target, index])
     }
 
@@ -995,6 +1134,7 @@ impl<'lib> Analyzer<'lib> {
             .map(|val| self.process_expression_of_type(val, &elem_type))
             .collect::<Result<_, _>>()?;
         let elem_type_val = elem_type.as_ref().clone();
+        self.raise_failure();
         Ok(TypedExpression {
             typ: TypeSpec::Array(elem_type),
             exp: Expression::Primary(Primary::ArrayConstructor {
@@ -1019,6 +1159,7 @@ impl<'lib> Analyzer<'lib> {
             .map(|val| self.process_expression_of_type(val, &elem_type))
             .collect::<Result<_, _>>()?;
         let elem_type_val = elem_type.as_ref().clone();
+        self.raise_failure();
         Ok(TypedExpression {
             typ: TypeSpec::Sequence(elem_type),
             exp: Expression::Primary(Primary::SequenceConstructor {
@@ -1084,6 +1225,7 @@ impl<'lib> Analyzer<'lib> {
             }
             resolved_fields.push(FieldInit { indices, value });
         }
+        self.raise_failure();
         Ok(TypedExpression {
             typ: resolved.clone(),
             exp: Expression::Primary(Primary::FieldConstructor {
@@ -1153,6 +1295,7 @@ impl<'lib> Analyzer<'lib> {
         let Abstraction::Proc {
             args: formals,
             returns,
+            signals,
             ..
         } = self
             .lib
@@ -1166,6 +1309,10 @@ impl<'lib> Analyzer<'lib> {
         }
         let args = self.process_call_arguments(name, args, formals)?;
         self.invocations.insert(name.clone());
+        self.raise_failure();
+        for signal in signals {
+            self.raise(&signal.name, &signal.types);
+        }
         Ok(Call::Proc {
             name: name.clone(),
             args,
@@ -1183,6 +1330,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Call<'lib>, SemanticError> {
         let op = self.resolve_type_operation(typ, name, parameters)?;
         let args = self.process_call_arguments(&op, args, op.args())?;
+        self.raise_op(&op);
         Ok(Call::Builtin { op, args })
     }
 
@@ -1244,6 +1392,92 @@ impl<'lib> Analyzer<'lib> {
             typ: self.process_typespec(&ast.typ)?,
         })
     }
+    fn apply_field_suffix(
+        &mut self,
+        target: TypedExpression,
+        name: &str,
+    ) -> Result<TypedExpression, SemanticError> {
+        let op = resolve_component_get(&target.typ, name)?;
+        check_argument_count(&op, 1, op.args().len())?;
+        check_expression_type(&target.typ, &op.args()[0])?;
+        self.raise_op(&op);
+        typed_builtin_call(op, vec![target])
+    }
+
+    // Kept out of `process_expression_node` so `ResolvedOp` doesn't bloat its recursive stack frame.
+    #[inline(never)]
+    fn check_unary_operator(
+        &mut self,
+        op: ast::UnaryOp,
+        operand_typ: &TypeSpec,
+        span: Option<SourceSpan>,
+    ) -> Result<TypeSpec, SemanticError> {
+        let resolved = resolve_operation(operand_typ, builtins::unary_operation(op), &[])?;
+        check_argument_count(&resolved, 1, resolved.args().len())?;
+        check_expression_type(operand_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
+        let result_typ = single_result(&resolved, resolved.returns())?.clone();
+        self.raise_op(&resolved);
+        Ok(result_typ)
+    }
+
+    /// Resolve an infix operator from its left operand's type, returning `(right_want, op_result)`.
+    #[inline(never)]
+    fn check_binary_left(
+        &mut self,
+        target: builtins::BinaryOpTarget,
+        left_typ: &TypeSpec,
+        span: Option<SourceSpan>,
+    ) -> Result<(TypeSpec, TypeSpec), SemanticError> {
+        let resolved = resolve_operation(left_typ, target.name, &[])?;
+        check_argument_count(&resolved, 2, resolved.args().len())?;
+        check_expression_type(left_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
+        let result_typ = single_result(&resolved, resolved.returns())?.clone();
+        self.raise_op(&resolved);
+        Ok((resolved.args()[1].clone(), result_typ))
+    }
+}
+
+fn check_duplicate_handlers(
+    handlers: &[ast::Spanned<ast::WhenHandler>],
+) -> Result<(), SemanticError> {
+    let mut seen = HashSet::new();
+    for handler in handlers {
+        for name in &handler.node.names {
+            if !seen.insert(name.as_str()) {
+                return Err(SemanticError::DuplicateHandler(name.clone()).at(handler.span));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_handler_types(
+    vars: &[(String, TypeSpec)],
+    caught: &[(String, Vec<TypeSpec>)],
+) -> Result<(), SemanticError> {
+    for (name, types) in caught {
+        let matches = vars.len() == types.len()
+            && vars
+                .iter()
+                .zip(types)
+                .all(|((_, var_typ), exc_typ)| var_typ == exc_typ);
+        if !matches {
+            return Err(SemanticError::HandlerTypeMismatch {
+                name: name.clone(),
+                expected: format_type_list(vars.iter().map(|(_, typ)| typ)),
+                got: format_type_list(types),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn format_type_list<'a>(types: impl IntoIterator<Item = &'a TypeSpec>) -> String {
+    types
+        .into_iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// A peeled postfix operation on an AST primary, processed iteratively so deep chains don't
@@ -1251,16 +1485,6 @@ impl<'lib> Analyzer<'lib> {
 enum PrimarySuffix<'a> {
     Index(&'a ast::SpannedExpression),
     Field(&'a str),
-}
-
-fn apply_field_suffix(
-    target: TypedExpression,
-    name: &str,
-) -> Result<TypedExpression, SemanticError> {
-    let op = resolve_component_get(&target.typ, name)?;
-    check_argument_count(&op, 1, op.args().len())?;
-    check_expression_type(&target.typ, &op.args()[0])?;
-    typed_builtin_call(op, vec![target])
 }
 
 /// A resolved and argument-checked call, ready to be wrapped as an expression, statement, or
@@ -1371,31 +1595,6 @@ fn resolve_component_set(owner: &TypeSpec, name: &str) -> Result<ResolvedOp, Sem
     })
 }
 
-// Kept out of `process_expression_node` so `ResolvedOp` doesn't bloat its recursive stack frame.
-fn check_unary_operator(
-    op: ast::UnaryOp,
-    operand_typ: &TypeSpec,
-    span: Option<SourceSpan>,
-) -> Result<TypeSpec, SemanticError> {
-    let resolved = resolve_operation(operand_typ, builtins::unary_operation(op), &[])?;
-    check_argument_count(&resolved, 1, resolved.args().len())?;
-    check_expression_type(operand_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
-    Ok(single_result(&resolved, resolved.returns())?.clone())
-}
-
-/// Resolve an infix operator from its left operand's type, returning `(right_want, op_result)`.
-fn check_binary_left(
-    target: builtins::BinaryOpTarget,
-    left_typ: &TypeSpec,
-    span: Option<SourceSpan>,
-) -> Result<(TypeSpec, TypeSpec), SemanticError> {
-    let resolved = resolve_operation(left_typ, target.name, &[])?;
-    check_argument_count(&resolved, 2, resolved.args().len())?;
-    check_expression_type(left_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
-    let result_typ = single_result(&resolved, resolved.returns())?.clone();
-    Ok((resolved.args()[1].clone(), result_typ))
-}
-
 pub(super) fn single_result(
     name: impl fmt::Display,
     returns: &[TypeSpec],
@@ -1498,6 +1697,12 @@ mod tests {
             SemanticError::ConstantEvaluation("int$div signals zero_divide".to_owned());
         let cyclic = SemanticError::CyclicEquate("limit".to_owned());
         let duplicate_limit = SemanticError::DuplicateSymbol("limit".to_owned());
+        let duplicate_handler = SemanticError::DuplicateHandler("e".to_owned());
+        let handler_mismatch = SemanticError::HandlerTypeMismatch {
+            name: "zero_divide".to_owned(),
+            expected: "Int".to_owned(),
+            got: String::new(),
+        };
         for (body, expected) in [
             ("while true do while true do missing := 1 end end", &missing),
             ("while true do if true then missing := 1 end end", &missing),
@@ -1514,6 +1719,23 @@ mod tests {
             ("while true do limit = 1 / 0 end", &zero_divide),
             ("if true then limit = 1 else limit = limit end", &cyclic),
             ("begin limit = 1 begin limit = 2 end end", &duplicate_limit),
+            (
+                "begin missing := 1 end except when e (hv: int): end",
+                &missing,
+            ),
+            (
+                "begin block_local: int := 0 end except when e (hv: int): missing := 1 end",
+                &missing,
+            ),
+            (
+                "begin end except when e (hv: int): limit = 1 / 0 end",
+                &zero_divide,
+            ),
+            ("begin end except when e: when e: end", &duplicate_handler),
+            (
+                "begin x: int := 1 / 0 end except when zero_divide (hv: int): end",
+                &handler_mismatch,
+            ),
         ] {
             let failed = parse_str(&format!(
                 "start_up = proc(arg: int) local: int := 0 {body} end start_up"
@@ -1526,12 +1748,14 @@ mod tests {
 
             assert_eq!(&analyzer.analyze(&failed).unwrap_err(), expected);
             assert_eq!(analyzer.loop_depth, 0);
+            assert!(analyzer.handler_frames.is_empty());
             assert_eq!(analyzer.scope_list.len(), 1);
             assert!(!analyzer.in_scope("arg"));
             assert!(!analyzer.in_scope("local"));
             assert!(!analyzer.in_scope("block_local"));
             assert!(!analyzer.in_scope("first"));
             assert!(!analyzer.in_scope("limit"));
+            assert!(!analyzer.in_scope("hv"));
             assert_eq!(
                 analyzer.lookup("existing"),
                 Some(&Binding::Variable(TypeSpec::Bool))
@@ -1545,10 +1769,12 @@ mod tests {
                     SemanticError::OutsideLoop(keyword.to_owned())
                 );
                 assert_eq!(analyzer.scope_list.len(), 1);
+                assert!(analyzer.handler_frames.is_empty());
             }
             analyzer.analyze(&valid).unwrap();
             analyzer.analyze(&valid).unwrap();
             assert_eq!(analyzer.scope_list.len(), 1);
+            assert!(analyzer.handler_frames.is_empty());
         }
     }
 
@@ -1925,5 +2151,98 @@ mod tests {
 
         assert_eq!(a.lookup("one"), None);
         assert_eq!(a.scope_list.len(), 1);
+    }
+
+    #[test]
+    fn except_raise_sites() {
+        let check = |src: &str, expected: Result<(), SemanticError>| {
+            let parsed = parse_str(src);
+            let mut lib = Library::new();
+            lib.process_module("test", &parsed).unwrap();
+            let got = Analyzer::new("test", &lib).analyze(&parsed).map(|_| ());
+            assert_eq!(got, expected, "source:\n{src}");
+        };
+
+        let failure_mismatch = || {
+            Err(SemanticError::HandlerTypeMismatch {
+                name: "failure".to_owned(),
+                expected: "Int".to_owned(),
+                got: "String".to_owned(),
+            })
+        };
+        let bounds_mismatch = || {
+            Err(SemanticError::HandlerTypeMismatch {
+                name: "bounds".to_owned(),
+                expected: "Int".to_owned(),
+                got: String::new(),
+            })
+        };
+
+        // Constructors raise `failure(string)`.
+        check(
+            "p = proc() a: array[int] := array[int]$[1] except when failure (n: int): end end p",
+            failure_mismatch(),
+        );
+        check(
+            "p = proc() s: sequence[int] := sequence[int]$[1] except when failure (n: int): end end p",
+            failure_mismatch(),
+        );
+        check(
+            "p = proc() r: record[x: int] := record[x: int]$ {x: 1} except when failure (n: int): end end p",
+            failure_mismatch(),
+        );
+        check(
+            "p = proc() r: struct[x: int] := struct[x: int]$ {x: 1} except when failure (n: int): end end p",
+            failure_mismatch(),
+        );
+
+        // Non-sequence constants and bare `cand`/`cor` raise nothing.
+        check(
+            "c = 1 p = proc() x: int := c except when failure (n: int): end end p",
+            Ok(()),
+        );
+        check(
+            "p = proc() b: bool := true cand false except when failure (n: int): end end p",
+            Ok(()),
+        );
+        check(
+            "p = proc() b: bool := true cor false except when failure (n: int): end end p",
+            Ok(()),
+        );
+
+        // Index fetch/store, field get/set, unary ops, and negated comparisons raise `failure`
+        // (and their own signals).
+        check(
+            "p = proc(a: array[int]) x: int := a[1] except when bounds (z: int): end end p",
+            bounds_mismatch(),
+        );
+        check(
+            "p = proc(a: array[int]) x: int := a[1] except when failure (z: int): end end p",
+            failure_mismatch(),
+        );
+        check(
+            "p = proc(a: array[int]) a[1] := 2 except when bounds (z: int): end end p",
+            bounds_mismatch(),
+        );
+        check(
+            "p = proc(a: array[int]) a[1] := 2 except when failure (z: int): end end p",
+            failure_mismatch(),
+        );
+        check(
+            "p = proc(r: record[x: int]) y: int := r.x except when failure (z: int): end end p",
+            failure_mismatch(),
+        );
+        check(
+            "p = proc(r: record[x: int]) r.x := 1 except when failure (z: int): end end p",
+            failure_mismatch(),
+        );
+        check(
+            "p = proc(a: int) b: bool := a ~= 0 except when failure (z: int): end end p",
+            failure_mismatch(),
+        );
+        check(
+            "p = proc(b: bool) c: bool := ~b except when failure (z: int): end end p",
+            failure_mismatch(),
+        );
     }
 }

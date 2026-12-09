@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/except_wrong_count.clu
+---
+src: |
+  % Manual §12.2: int$div signals zero_divide with no values.
+  p = proc (y: int)
+      x: int := 3 / y
+          except when zero_divide (z: int): return end
+  end p
+err: |
+  handler for 'zero_divide' expects (Int) but 'zero_divide' carries () at line 4, columns 16-20

@@ -1353,6 +1353,21 @@ impl ResolvedOp {
     pub fn returns(&self) -> &[TypeSpec] {
         &self.returns
     }
+
+    /// The exceptions this operation declares (not including `failure`), with the types of the
+    /// values each carries.
+    pub fn signals(&self) -> impl Iterator<Item = (&'static str, &'static [TypeSpec])> {
+        self.op.signals.iter().map(|&name| {
+            // In Appendix II/III, `not_possible(string)` on stream operations is the only
+            // built-in signal that carries values.
+            let types: &'static [TypeSpec] = if name == "not_possible" {
+                &[TypeSpec::String]
+            } else {
+                &[]
+            };
+            (name, types)
+        })
+    }
 }
 
 impl fmt::Display for ResolvedOp {

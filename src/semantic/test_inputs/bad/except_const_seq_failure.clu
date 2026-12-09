@@ -1,0 +1,6 @@
+c = sequence[int]$[1]
+
+p = proc ()
+    x: sequence[int] := c
+        except when failure (n: int): end
+end p

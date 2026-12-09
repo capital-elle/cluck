@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/except_var_reuses_in_scope.clu
+---
+src: |
+  f = proc () signals (e(int))
+  end f
+
+  p = proc ()
+      x: int := 0
+      f() except when e (x: int): end
+  end p
+err: |
+  duplicate symbol 'x' at line 6, columns 16-20

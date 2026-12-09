@@ -79,6 +79,7 @@ impl BufferSizer<'_, '_> {
             Statement::Return(exps) | Statement::Signal { values: exps, .. } => {
                 self.expressions(exps)
             }
+            Statement::Except { .. } => Err(CodeGenError::Unimplemented),
             Statement::InitializeVariable { exp, .. } | Statement::Assign { exp, .. } => {
                 self.expression(exp)
             }

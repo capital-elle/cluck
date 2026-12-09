@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/except_wrong_type.clu
+---
+src: |
+  f = proc () signals (e(string))
+  end f
+
+  p = proc ()
+      f() except when e (x: int): end
+  end p
+err: |
+  handler for 'e' expects (Int) but 'e' carries (String) at line 5, columns 16-20

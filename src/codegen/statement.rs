@@ -35,6 +35,7 @@ impl Statement {
         match self {
             Statement::Return(exps) => codegen_return(exps, context),
             Statement::Signal { name, values } => codegen_signal(name, values, context),
+            Statement::Except { .. } => Err(CodeGenError::Unimplemented),
             Statement::Decl { vars, typ } => {
                 for name in vars {
                     declare(name, typ, context)?;
