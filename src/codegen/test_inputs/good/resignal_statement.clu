@@ -1,0 +1,7 @@
+callee = proc () signals (pair(int, string))
+    signal pair(42, "hi")
+end callee
+
+caller = proc () signals (pair(int, string))
+    callee() resignal pair
+end caller
