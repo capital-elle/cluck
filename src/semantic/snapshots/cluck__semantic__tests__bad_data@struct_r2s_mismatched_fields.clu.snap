@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/struct_r2s_mismatched_fields.clu
+---
+src: |
+  start_up = proc(r: record[x, y: int]) returns (struct[x: int])
+      return (struct[x: int]$r2s(r))
+  end start_up
+err: |
+  type mismatch: expected Record({x: Int}), got Record({x: Int, y: Int}) at line 2, columns 32-33

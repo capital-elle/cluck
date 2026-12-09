@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/record_replace_operation.clu
+---
+src: |
+  point = record[x, y: int]
+
+  start_up = proc(p: point) returns (point)
+      return (point$replace_x(p, 1))
+  end start_up
+err: |
+  type Record({x: Int, y: Int}) has no operation 'replace_x' at line 4, columns 13-34

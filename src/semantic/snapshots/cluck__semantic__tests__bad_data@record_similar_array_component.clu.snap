@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/record_similar_array_component.clu
+---
+src: |
+  % Valid CLU once array$equal and array$similar exist (Appendix II.7); until then the where clause fails.
+  start_up = proc(a, b: record[n: int, xs: array[int]]) returns (bool)
+      return (record[n: int, xs: array[int]]$similar(a, b))
+  end start_up
+err: |
+  type Record({n: Int, xs: Array(Int)}) has no operation 'similar' at line 3, columns 13-57

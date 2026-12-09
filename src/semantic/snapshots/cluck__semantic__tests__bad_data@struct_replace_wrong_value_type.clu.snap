@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/struct_replace_wrong_value_type.clu
+---
+src: |
+  label = struct[text: string, size: int]
+
+  start_up = proc(s: label) returns (label)
+      return (label$replace_size(s, "big"))
+  end start_up
+err: |
+  type mismatch: expected Int, got String at line 4, columns 35-40

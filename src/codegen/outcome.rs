@@ -162,7 +162,8 @@ impl BufferSizer<'_, '_> {
         }
     }
 
-    /// An operation that code generation emits inline doesn't use the convention.
+    /// An operation that code generation emits inline doesn't use the convention, but runtime
+    /// functions and record and struct helpers do.
     ///
     /// Peels receiver-first built-in call chains iteratively to stay stack-safe on deep chains.
     fn builtin<'a>(
@@ -172,7 +173,10 @@ impl BufferSizer<'_, '_> {
     ) -> Result<(), CodeGenError> {
         let mut rest_stack = Vec::new();
         loop {
-            if matches!(op.op().implementation, Implementation::Runtime(_)) {
+            if matches!(
+                op.op().implementation,
+                Implementation::Runtime(_) | Implementation::Helper(_)
+            ) {
                 self.call(op.returns().len())?;
             }
             if let [first, rest @ ..] = args {

@@ -1,0 +1,20 @@
+point = record[y, x: int]
+label = struct[text: string, size: int]
+box = record[pt: point, tag: label, count: int]
+bag = struct[tag: label, pt: point, flag: bool]
+
+cmp_box = proc(a, b: box) returns (bool)
+    return (box$similar(a, b) cand box$similar(b, a) cand box$similar1(a, b))
+end cmp_box
+
+copy_box = proc(b: box) returns (box)
+    return (box$copy(b))
+end copy_box
+
+cmp_bag = proc(a, b: bag) returns (bool)
+    return (a = b cand bag$equal(b, a) cand bag$similar(a, b))
+end cmp_bag
+
+copy_bag = proc(b: bag) returns (bag)
+    return (bag$copy(b))
+end copy_bag

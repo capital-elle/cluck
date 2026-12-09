@@ -1,0 +1,4 @@
+% Valid CLU once array$equal and array$similar exist (Appendix II.7); until then the where clause fails.
+start_up = proc(a, b: record[n: int, xs: array[int]]) returns (bool)
+    return (record[n: int, xs: array[int]]$similar(a, b))
+end start_up

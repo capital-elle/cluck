@@ -4,8 +4,8 @@ expression: s
 input_file: src/semantic/test_inputs/bad/struct_operation_unknown.clu
 ---
 src: |
-  start_up = proc(a, b: struct[x: int]) returns (bool)
-      return (struct[x: int]$equal(a, b))
+  start_up = proc(a: struct[x: int]) returns (struct[x: int])
+      return (struct[x: int]$copy1(a))
   end start_up
 err: |
-  type Struct({x: Int}) has no operation 'equal' at line 2, columns 13-39
+  type Struct({x: Int}) has no operation 'copy1' at line 2, columns 13-36

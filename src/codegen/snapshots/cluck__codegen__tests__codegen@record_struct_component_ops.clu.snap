@@ -1,0 +1,841 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/record_struct_component_ops.clu
+---
+src: |
+  point = record[y, x: int]
+  label = struct[text: string, size: int]
+  box = record[pt: point, tag: label, count: int]
+  bag = struct[tag: label, pt: point, flag: bool]
+
+  cmp_box = proc(a, b: box) returns (bool)
+      return (box$similar(a, b) cand box$similar(b, a) cand box$similar1(a, b))
+  end cmp_box
+
+  copy_box = proc(b: box) returns (box)
+      return (box$copy(b))
+  end copy_box
+
+  cmp_bag = proc(a, b: bag) returns (bool)
+      return (a = b cand bag$equal(b, a) cand bag$similar(a, b))
+  end cmp_bag
+
+  copy_bag = proc(b: bag) returns (bag)
+      return (bag$copy(b))
+  end copy_bag
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_cmp_box(ptr %out, ptr %a, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %b2 = alloca ptr, align 8
+    store ptr %b, ptr %b2, align 8
+    %a3 = load ptr, ptr %a1, align 8
+    %b4 = load ptr, ptr %b2, align 8
+    %status = call i32 @CLU_helper_record_similar.2(ptr %buffer, ptr %a3, ptr %b4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    br i1 %flag, label %true, label %false
+
+  true:                                             ; preds = %call.ok
+    %b5 = load ptr, ptr %b2, align 8
+    %a6 = load ptr, ptr %a1, align 8
+    %status7 = call i32 @CLU_helper_record_similar.2(ptr %buffer, ptr %b5, ptr %a6)
+    switch i32 %status7, label %call.bad_status9 [
+      i32 0, label %call.ok10
+      i32 1, label %call.failure8
+    ]
+
+  false:                                            ; preds = %call.ok
+    br label %merge
+
+  merge:                                            ; preds = %false, %call.ok10
+    %and_res = phi i1 [ %flag13, %call.ok10 ], [ false, %false ]
+    br i1 %and_res, label %true14, label %false15
+
+  call.failure8:                                    ; preds = %true
+    %message11 = load ptr, ptr %buffer, align 8
+    store ptr %message11, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status9:                                 ; preds = %true
+    call void @CLU_RT_bad_status(i32 %status7)
+    unreachable
+
+  call.ok10:                                        ; preds = %true
+    %byte12 = load i8, ptr %buffer, align 1
+    %flag13 = icmp ne i8 %byte12, 0
+    br label %merge
+
+  true14:                                           ; preds = %merge
+    %a17 = load ptr, ptr %a1, align 8
+    %b18 = load ptr, ptr %b2, align 8
+    %status19 = call i32 @CLU_helper_record_similar1.4(ptr %buffer, ptr %a17, ptr %b18)
+    switch i32 %status19, label %call.bad_status21 [
+      i32 0, label %call.ok22
+      i32 1, label %call.failure20
+    ]
+
+  false15:                                          ; preds = %merge
+    br label %merge16
+
+  merge16:                                          ; preds = %false15, %call.ok22
+    %and_res26 = phi i1 [ %flag25, %call.ok22 ], [ false, %false15 ]
+    %byte27 = zext i1 %and_res26 to i8
+    store i8 %byte27, ptr %out, align 1
+    ret i32 0
+
+  call.failure20:                                   ; preds = %true14
+    %message23 = load ptr, ptr %buffer, align 8
+    store ptr %message23, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status21:                                ; preds = %true14
+    call void @CLU_RT_bad_status(i32 %status19)
+    unreachable
+
+  call.ok22:                                        ; preds = %true14
+    %byte24 = load i8, ptr %buffer, align 1
+    %flag25 = icmp ne i8 %byte24, 0
+    br label %merge16
+  }
+
+  define i32 @CLU_proc_copy_box(ptr %out, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %b1 = alloca ptr, align 8
+    store ptr %b, ptr %b1, align 8
+    %b2 = load ptr, ptr %b1, align 8
+    %status = call i32 @CLU_helper_record_copy.7(ptr %buffer, ptr %b2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_cmp_bag(ptr %out, ptr %a, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %b2 = alloca ptr, align 8
+    store ptr %b, ptr %b2, align 8
+    %a3 = load ptr, ptr %a1, align 8
+    %b4 = load ptr, ptr %b2, align 8
+    %status = call i32 @CLU_helper_struct_equal.8(ptr %buffer, ptr %a3, ptr %b4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    br i1 %flag, label %true, label %false
+
+  true:                                             ; preds = %call.ok
+    %b5 = load ptr, ptr %b2, align 8
+    %a6 = load ptr, ptr %a1, align 8
+    %status7 = call i32 @CLU_helper_struct_equal.8(ptr %buffer, ptr %b5, ptr %a6)
+    switch i32 %status7, label %call.bad_status9 [
+      i32 0, label %call.ok10
+      i32 1, label %call.failure8
+    ]
+
+  false:                                            ; preds = %call.ok
+    br label %merge
+
+  merge:                                            ; preds = %false, %call.ok10
+    %and_res = phi i1 [ %flag13, %call.ok10 ], [ false, %false ]
+    br i1 %and_res, label %true14, label %false15
+
+  call.failure8:                                    ; preds = %true
+    %message11 = load ptr, ptr %buffer, align 8
+    store ptr %message11, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status9:                                 ; preds = %true
+    call void @CLU_RT_bad_status(i32 %status7)
+    unreachable
+
+  call.ok10:                                        ; preds = %true
+    %byte12 = load i8, ptr %buffer, align 1
+    %flag13 = icmp ne i8 %byte12, 0
+    br label %merge
+
+  true14:                                           ; preds = %merge
+    %a17 = load ptr, ptr %a1, align 8
+    %b18 = load ptr, ptr %b2, align 8
+    %status19 = call i32 @CLU_helper_struct_similar.9(ptr %buffer, ptr %a17, ptr %b18)
+    switch i32 %status19, label %call.bad_status21 [
+      i32 0, label %call.ok22
+      i32 1, label %call.failure20
+    ]
+
+  false15:                                          ; preds = %merge
+    br label %merge16
+
+  merge16:                                          ; preds = %false15, %call.ok22
+    %and_res26 = phi i1 [ %flag25, %call.ok22 ], [ false, %false15 ]
+    %byte27 = zext i1 %and_res26 to i8
+    store i8 %byte27, ptr %out, align 1
+    ret i32 0
+
+  call.failure20:                                   ; preds = %true14
+    %message23 = load ptr, ptr %buffer, align 8
+    store ptr %message23, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status21:                                ; preds = %true14
+    call void @CLU_RT_bad_status(i32 %status19)
+    unreachable
+
+  call.ok22:                                        ; preds = %true14
+    %byte24 = load i8, ptr %buffer, align 1
+    %flag25 = icmp ne i8 %byte24, 0
+    br label %merge16
+  }
+
+  define i32 @CLU_proc_copy_bag(ptr %out, ptr %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %b1 = alloca ptr, align 8
+    store ptr %b, ptr %b1, align 8
+    %b2 = load ptr, ptr %b1, align 8
+    %status = call i32 @CLU_helper_struct_copy.10(ptr %buffer, ptr %b2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_struct_similar.0(ptr %out, ptr %arg1, ptr %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %size = load i64, ptr %arg1, align 8
+    %size1 = load i64, ptr %arg2, align 8
+    %equal = icmp eq i64 %size, %size1
+    br i1 %equal, label %next, label %false
+
+  next:                                             ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %text = load ptr, ptr %slot, align 8
+    %slot2 = getelementptr inbounds i64, ptr %arg2, i64 1
+    %text3 = load ptr, ptr %slot2, align 8
+    %status = call i32 @CLU_RT_string_equal(ptr %buffer, ptr %text, ptr %text3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %next
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %next
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %next
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    br i1 %flag, label %next4, label %false
+
+  next4:                                            ; preds = %call.ok
+    store i8 1, ptr %out, align 1
+    ret i32 0
+
+  false:                                            ; preds = %call.ok, %entry
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_string_equal(ptr, ptr, ptr)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @CLU_helper_record_similar.1(ptr %out, ptr %arg1, ptr %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %x = load i64, ptr %arg1, align 8
+    %x1 = load i64, ptr %arg2, align 8
+    %equal = icmp eq i64 %x, %x1
+    br i1 %equal, label %next, label %false
+
+  next:                                             ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %y = load i64, ptr %slot, align 8
+    %slot2 = getelementptr inbounds i64, ptr %arg2, i64 1
+    %y3 = load i64, ptr %slot2, align 8
+    %equal4 = icmp eq i64 %y, %y3
+    br i1 %equal4, label %next5, label %false
+
+  next5:                                            ; preds = %next
+    store i8 1, ptr %out, align 1
+    ret i32 0
+
+  false:                                            ; preds = %next, %entry
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_record_similar.2(ptr %out, ptr %arg1, ptr %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %count = load i64, ptr %arg1, align 8
+    %count1 = load i64, ptr %arg2, align 8
+    %equal = icmp eq i64 %count, %count1
+    br i1 %equal, label %next, label %false
+
+  next:                                             ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %pt = load ptr, ptr %slot, align 8
+    %slot2 = getelementptr inbounds i64, ptr %arg2, i64 1
+    %pt3 = load ptr, ptr %slot2, align 8
+    %status = call i32 @CLU_helper_record_similar.1(ptr %buffer, ptr %pt, ptr %pt3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %next
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %next
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %next
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    br i1 %flag, label %next4, label %false
+
+  next4:                                            ; preds = %call.ok
+    %slot5 = getelementptr inbounds i64, ptr %arg1, i64 2
+    %tag = load ptr, ptr %slot5, align 8
+    %slot6 = getelementptr inbounds i64, ptr %arg2, i64 2
+    %tag7 = load ptr, ptr %slot6, align 8
+    %status8 = call i32 @CLU_helper_struct_similar.0(ptr %buffer, ptr %tag, ptr %tag7)
+    switch i32 %status8, label %call.bad_status10 [
+      i32 0, label %call.ok11
+      i32 1, label %call.failure9
+    ]
+
+  call.failure9:                                    ; preds = %next4
+    %message12 = load ptr, ptr %buffer, align 8
+    store ptr %message12, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status10:                                ; preds = %next4
+    call void @CLU_RT_bad_status(i32 %status8)
+    unreachable
+
+  call.ok11:                                        ; preds = %next4
+    %byte13 = load i8, ptr %buffer, align 1
+    %flag14 = icmp ne i8 %byte13, 0
+    br i1 %flag14, label %next15, label %false
+
+  next15:                                           ; preds = %call.ok11
+    store i8 1, ptr %out, align 1
+    ret i32 0
+
+  false:                                            ; preds = %call.ok11, %call.ok, %entry
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_struct_equal.3(ptr %out, ptr %arg1, ptr %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %size = load i64, ptr %arg1, align 8
+    %size1 = load i64, ptr %arg2, align 8
+    %equal = icmp eq i64 %size, %size1
+    br i1 %equal, label %next, label %false
+
+  next:                                             ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %text = load ptr, ptr %slot, align 8
+    %slot2 = getelementptr inbounds i64, ptr %arg2, i64 1
+    %text3 = load ptr, ptr %slot2, align 8
+    %status = call i32 @CLU_RT_string_equal(ptr %buffer, ptr %text, ptr %text3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %next
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %next
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %next
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    br i1 %flag, label %next4, label %false
+
+  next4:                                            ; preds = %call.ok
+    store i8 1, ptr %out, align 1
+    ret i32 0
+
+  false:                                            ; preds = %call.ok, %entry
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_record_similar1.4(ptr %out, ptr %arg1, ptr %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %count = load i64, ptr %arg1, align 8
+    %count1 = load i64, ptr %arg2, align 8
+    %equal = icmp eq i64 %count, %count1
+    br i1 %equal, label %next, label %false
+
+  next:                                             ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %pt = load ptr, ptr %slot, align 8
+    %slot2 = getelementptr inbounds i64, ptr %arg2, i64 1
+    %pt3 = load ptr, ptr %slot2, align 8
+    %same = icmp eq ptr %pt, %pt3
+    br i1 %same, label %next4, label %false
+
+  next4:                                            ; preds = %next
+    %slot5 = getelementptr inbounds i64, ptr %arg1, i64 2
+    %tag = load ptr, ptr %slot5, align 8
+    %slot6 = getelementptr inbounds i64, ptr %arg2, i64 2
+    %tag7 = load ptr, ptr %slot6, align 8
+    %status = call i32 @CLU_helper_struct_equal.3(ptr %buffer, ptr %tag, ptr %tag7)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %next4
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %next4
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %next4
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    br i1 %flag, label %next8, label %false
+
+  next8:                                            ; preds = %call.ok
+    store i8 1, ptr %out, align 1
+    ret i32 0
+
+  false:                                            ; preds = %call.ok, %next, %entry
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_struct_copy.5(ptr %out, ptr %arg1) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_struct_constructor_new(ptr %buffer, i64 2, i1 false)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %size = load i64, ptr %arg1, align 8
+    store i64 %size, ptr %result, align 8
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %text = load ptr, ptr %slot, align 8
+    %status1 = call i32 @CLU_RT_string_copy(ptr %buffer, ptr %text)
+    switch i32 %status1, label %call.bad_status3 [
+      i32 0, label %call.ok4
+      i32 1, label %call.failure2
+    ]
+
+  call.failure2:                                    ; preds = %call.ok
+    %message5 = load ptr, ptr %buffer, align 8
+    store ptr %message5, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status3:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status1)
+    unreachable
+
+  call.ok4:                                         ; preds = %call.ok
+    %result6 = load ptr, ptr %buffer, align 8
+    %slot7 = getelementptr inbounds i64, ptr %result, i64 1
+    store ptr %result6, ptr %slot7, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_struct_constructor_new(ptr, i64, i1 zeroext)
+
+  declare i32 @CLU_RT_string_copy(ptr, ptr)
+
+  define private i32 @CLU_helper_record_copy.6(ptr %out, ptr %arg1) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 2, i1 true)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %x = load i64, ptr %arg1, align 8
+    store i64 %x, ptr %result, align 8
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %y = load i64, ptr %slot, align 8
+    %slot1 = getelementptr inbounds i64, ptr %result, i64 1
+    store i64 %y, ptr %slot1, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_record_constructor_new(ptr, i64, i1 zeroext)
+
+  define private i32 @CLU_helper_record_copy.7(ptr %out, ptr %arg1) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 3, i1 false)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %count = load i64, ptr %arg1, align 8
+    store i64 %count, ptr %result, align 8
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %pt = load ptr, ptr %slot, align 8
+    %status1 = call i32 @CLU_helper_record_copy.6(ptr %buffer, ptr %pt)
+    switch i32 %status1, label %call.bad_status3 [
+      i32 0, label %call.ok4
+      i32 1, label %call.failure2
+    ]
+
+  call.failure2:                                    ; preds = %call.ok
+    %message5 = load ptr, ptr %buffer, align 8
+    store ptr %message5, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status3:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status1)
+    unreachable
+
+  call.ok4:                                         ; preds = %call.ok
+    %result6 = load ptr, ptr %buffer, align 8
+    %slot7 = getelementptr inbounds i64, ptr %result, i64 1
+    store ptr %result6, ptr %slot7, align 8
+    %slot8 = getelementptr inbounds i64, ptr %arg1, i64 2
+    %tag = load ptr, ptr %slot8, align 8
+    %status9 = call i32 @CLU_helper_struct_copy.5(ptr %buffer, ptr %tag)
+    switch i32 %status9, label %call.bad_status11 [
+      i32 0, label %call.ok12
+      i32 1, label %call.failure10
+    ]
+
+  call.failure10:                                   ; preds = %call.ok4
+    %message13 = load ptr, ptr %buffer, align 8
+    store ptr %message13, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status11:                                ; preds = %call.ok4
+    call void @CLU_RT_bad_status(i32 %status9)
+    unreachable
+
+  call.ok12:                                        ; preds = %call.ok4
+    %result14 = load ptr, ptr %buffer, align 8
+    %slot15 = getelementptr inbounds i64, ptr %result, i64 2
+    store ptr %result14, ptr %slot15, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_struct_equal.8(ptr %out, ptr %arg1, ptr %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %byte = load i8, ptr %arg1, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte1 = load i8, ptr %arg2, align 1
+    %flag2 = icmp ne i8 %byte1, 0
+    %equal = icmp eq i1 %flag, %flag2
+    br i1 %equal, label %next, label %false
+
+  next:                                             ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %pt = load ptr, ptr %slot, align 8
+    %slot3 = getelementptr inbounds i64, ptr %arg2, i64 1
+    %pt4 = load ptr, ptr %slot3, align 8
+    %same = icmp eq ptr %pt, %pt4
+    br i1 %same, label %next5, label %false
+
+  next5:                                            ; preds = %next
+    %slot6 = getelementptr inbounds i64, ptr %arg1, i64 2
+    %tag = load ptr, ptr %slot6, align 8
+    %slot7 = getelementptr inbounds i64, ptr %arg2, i64 2
+    %tag8 = load ptr, ptr %slot7, align 8
+    %status = call i32 @CLU_helper_struct_equal.3(ptr %buffer, ptr %tag, ptr %tag8)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %next5
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %next5
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %next5
+    %byte9 = load i8, ptr %buffer, align 1
+    %flag10 = icmp ne i8 %byte9, 0
+    br i1 %flag10, label %next11, label %false
+
+  next11:                                           ; preds = %call.ok
+    store i8 1, ptr %out, align 1
+    ret i32 0
+
+  false:                                            ; preds = %call.ok, %next, %entry
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_struct_similar.9(ptr %out, ptr %arg1, ptr %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %byte = load i8, ptr %arg1, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte1 = load i8, ptr %arg2, align 1
+    %flag2 = icmp ne i8 %byte1, 0
+    %equal = icmp eq i1 %flag, %flag2
+    br i1 %equal, label %next, label %false
+
+  next:                                             ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %pt = load ptr, ptr %slot, align 8
+    %slot3 = getelementptr inbounds i64, ptr %arg2, i64 1
+    %pt4 = load ptr, ptr %slot3, align 8
+    %status = call i32 @CLU_helper_record_similar.1(ptr %buffer, ptr %pt, ptr %pt4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %next
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %next
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %next
+    %byte5 = load i8, ptr %buffer, align 1
+    %flag6 = icmp ne i8 %byte5, 0
+    br i1 %flag6, label %next7, label %false
+
+  next7:                                            ; preds = %call.ok
+    %slot8 = getelementptr inbounds i64, ptr %arg1, i64 2
+    %tag = load ptr, ptr %slot8, align 8
+    %slot9 = getelementptr inbounds i64, ptr %arg2, i64 2
+    %tag10 = load ptr, ptr %slot9, align 8
+    %status11 = call i32 @CLU_helper_struct_similar.0(ptr %buffer, ptr %tag, ptr %tag10)
+    switch i32 %status11, label %call.bad_status13 [
+      i32 0, label %call.ok14
+      i32 1, label %call.failure12
+    ]
+
+  call.failure12:                                   ; preds = %next7
+    %message15 = load ptr, ptr %buffer, align 8
+    store ptr %message15, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status13:                                ; preds = %next7
+    call void @CLU_RT_bad_status(i32 %status11)
+    unreachable
+
+  call.ok14:                                        ; preds = %next7
+    %byte16 = load i8, ptr %buffer, align 1
+    %flag17 = icmp ne i8 %byte16, 0
+    br i1 %flag17, label %next18, label %false
+
+  next18:                                           ; preds = %call.ok14
+    store i8 1, ptr %out, align 1
+    ret i32 0
+
+  false:                                            ; preds = %call.ok14, %call.ok, %entry
+    store i8 0, ptr %out, align 1
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_struct_copy.10(ptr %out, ptr %arg1) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_struct_constructor_new(ptr %buffer, i64 3, i1 false)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %byte = load i8, ptr %arg1, align 1
+    %flag = icmp ne i8 %byte, 0
+    %byte1 = zext i1 %flag to i8
+    store i8 %byte1, ptr %result, align 1
+    %slot = getelementptr inbounds i64, ptr %arg1, i64 1
+    %pt = load ptr, ptr %slot, align 8
+    %status2 = call i32 @CLU_helper_record_copy.6(ptr %buffer, ptr %pt)
+    switch i32 %status2, label %call.bad_status4 [
+      i32 0, label %call.ok5
+      i32 1, label %call.failure3
+    ]
+
+  call.failure3:                                    ; preds = %call.ok
+    %message6 = load ptr, ptr %buffer, align 8
+    store ptr %message6, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status4:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status2)
+    unreachable
+
+  call.ok5:                                         ; preds = %call.ok
+    %result7 = load ptr, ptr %buffer, align 8
+    %slot8 = getelementptr inbounds i64, ptr %result, i64 1
+    store ptr %result7, ptr %slot8, align 8
+    %slot9 = getelementptr inbounds i64, ptr %arg1, i64 2
+    %tag = load ptr, ptr %slot9, align 8
+    %status10 = call i32 @CLU_helper_struct_copy.5(ptr %buffer, ptr %tag)
+    switch i32 %status10, label %call.bad_status12 [
+      i32 0, label %call.ok13
+      i32 1, label %call.failure11
+    ]
+
+  call.failure11:                                   ; preds = %call.ok5
+    %message14 = load ptr, ptr %buffer, align 8
+    store ptr %message14, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status12:                                ; preds = %call.ok5
+    call void @CLU_RT_bad_status(i32 %status10)
+    unreachable
+
+  call.ok13:                                        ; preds = %call.ok5
+    %result15 = load ptr, ptr %buffer, align 8
+    %slot16 = getelementptr inbounds i64, ptr %result, i64 2
+    store ptr %result15, ptr %slot16, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
