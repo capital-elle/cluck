@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/exit_empty_values.clu
+---
+src: |
+  p = proc ()
+    exit e()
+  end p
+err: |
+  unexpected token ), expected expression at line 2, columns 10-11

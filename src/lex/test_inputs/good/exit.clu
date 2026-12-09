@@ -1,0 +1,6 @@
+p = proc ()
+  exit e
+  exit found(x, 1)
+  EXIT_count: int := 0
+  EXIT e
+end p

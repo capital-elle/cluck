@@ -1,0 +1,56 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/exit.clu
+---
+src: |
+  p = proc ()
+    exit e
+    exit found(x, 1)
+    EXIT_count: int := 0
+    EXIT e
+  end p
+tokens: |-
+  [
+      Identifier(
+          "p",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Exit,
+      Identifier(
+          "e",
+      ),
+      Exit,
+      Identifier(
+          "found",
+      ),
+      LParen,
+      Identifier(
+          "x",
+      ),
+      Comma,
+      IntegerLiteral(
+          1,
+      ),
+      RParen,
+      Identifier(
+          "exit_count",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      Exit,
+      Identifier(
+          "e",
+      ),
+      End,
+      Identifier(
+          "p",
+      ),
+  ]

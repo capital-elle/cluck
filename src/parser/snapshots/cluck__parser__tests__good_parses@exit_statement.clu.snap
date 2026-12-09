@@ -1,0 +1,244 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/exit_statement.clu
+---
+src: |
+  p = proc (limit: int) returns (int)
+    begin
+      i: int := 0
+      while i < limit do
+        if i = 0 then
+          exit zero
+        elseif i > 10 then
+          exit pair(i, "limit")
+        end
+        i := i + 1
+      end
+    end except
+      when zero:
+        return (0)
+      when pair(n: int, label: string):
+        return (n)
+    end
+    return (limit)
+  end p
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "p",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "limit",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Except {
+                              statement: Block(
+                                  Body {
+                                      equates: [],
+                                      statements: [
+                                          InitializeVariable {
+                                              name: "i",
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      0,
+                                                  ),
+                                              ),
+                                          },
+                                          While {
+                                              condition: BinaryExp {
+                                                  op: LessThan,
+                                                  left: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                                  right: Primary(
+                                                      Identifier(
+                                                          "limit",
+                                                      ),
+                                                  ),
+                                              },
+                                              body: Body {
+                                                  equates: [],
+                                                  statements: [
+                                                      If {
+                                                          condition: BinaryExp {
+                                                              op: Equals,
+                                                              left: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                              right: Primary(
+                                                                  IntLiteral(
+                                                                      0,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          then: Body {
+                                                              equates: [],
+                                                              statements: [
+                                                                  Exit {
+                                                                      name: "zero",
+                                                                      values: [],
+                                                                  },
+                                                              ],
+                                                          },
+                                                          else_: Some(
+                                                              Body {
+                                                                  equates: [],
+                                                                  statements: [
+                                                                      If {
+                                                                          condition: BinaryExp {
+                                                                              op: GreaterThan,
+                                                                              left: Primary(
+                                                                                  Identifier(
+                                                                                      "i",
+                                                                                  ),
+                                                                              ),
+                                                                              right: Primary(
+                                                                                  IntLiteral(
+                                                                                      10,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                          then: Body {
+                                                                              equates: [],
+                                                                              statements: [
+                                                                                  Exit {
+                                                                                      name: "pair",
+                                                                                      values: [
+                                                                                          Primary(
+                                                                                              Identifier(
+                                                                                                  "i",
+                                                                                              ),
+                                                                                          ),
+                                                                                          Primary(
+                                                                                              StringLiteral(
+                                                                                                  "limit",
+                                                                                              ),
+                                                                                          ),
+                                                                                      ],
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                          else_: None,
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                      Assign {
+                                                          name: "i",
+                                                          exp: BinaryExp {
+                                                              op: Add,
+                                                              left: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                              right: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      },
+                                                  ],
+                                              },
+                                          },
+                                      ],
+                                  },
+                              ),
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "zero",
+                                      ],
+                                      args: Decls(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Return(
+                                                  [
+                                                      Primary(
+                                                          IntLiteral(
+                                                              0,
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ],
+                                      },
+                                  },
+                                  WhenHandler {
+                                      names: [
+                                          "pair",
+                                      ],
+                                      args: Decls(
+                                          [
+                                              Decl {
+                                                  names: [
+                                                      "n",
+                                                  ],
+                                                  typ: Int,
+                                              },
+                                              Decl {
+                                                  names: [
+                                                      "label",
+                                                  ],
+                                                  typ: String,
+                                              },
+                                          ],
+                                      ),
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Return(
+                                                  [
+                                                      Primary(
+                                                          Identifier(
+                                                              "n",
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "limit",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

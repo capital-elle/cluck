@@ -21,6 +21,9 @@ pub enum SemanticError {
     DuplicateHandler(String),
     /// A `resignal` clause lists the same exception name more than once (§12.3).
     DuplicateResignal(String),
+    /// An `exit` has no enclosing explicit `when` handler for that name, or its closest handler
+    /// is `others`, `resignal`, or `(*)` (§12.4).
+    ExitNotHandled(String),
     /// A `when` handler's declared variables do not match the values carried by an exception it
     /// catches (§12.2).
     HandlerTypeMismatch {
@@ -128,6 +131,12 @@ impl fmt::Display for SemanticError {
             }
             SemanticError::DuplicateResignal(name) => {
                 write!(f, "'{name}' is listed more than once in resignal")
+            }
+            SemanticError::ExitNotHandled(name) => {
+                write!(
+                    f,
+                    "exit '{name}' has no enclosing explicit 'when {name}' handler"
+                )
             }
             SemanticError::HandlerTypeMismatch {
                 name,

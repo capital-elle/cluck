@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/exit_to_star_handler.clu
+---
+src: |
+  p = proc ()
+      begin
+          exit e
+      end except
+          when e (*):
+      end
+  end p
+err: |
+  exit 'e' has no enclosing explicit 'when e' handler at line 3, columns 9-13

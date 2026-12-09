@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/exit_to_others.clu
+---
+src: |
+  p = proc ()
+      begin
+          begin
+              exit e(1)
+          end except
+              others:
+          end
+      end except
+          when e (n: int):
+      end
+  end p
+err: |
+  exit 'e' has no enclosing explicit 'when e' handler at line 4, columns 13-17

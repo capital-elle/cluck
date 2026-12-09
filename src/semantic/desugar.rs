@@ -67,6 +67,10 @@ fn desugar_statement(statement: Statement) -> Statement {
             name,
             values: desugar_expressions(values),
         },
+        Statement::Exit { name, values } => Statement::Exit {
+            name,
+            values: desugar_expressions(values),
+        },
         Statement::Except {
             statement,
             handlers,

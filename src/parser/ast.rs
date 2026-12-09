@@ -134,6 +134,11 @@ pub enum Statement {
         name: String,
         values: Vec<SpannedExpression>,
     },
+    /// `exit name [ ( expression, ... ) ]` (CLU §12.4).
+    Exit {
+        name: String,
+        values: Vec<SpannedExpression>,
+    },
     /// `statement except { when_handler } [ others_handler ] end` (CLU §12.2).
     Except {
         statement: Box<SpannedStatement>,

@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/exit_wrong_count.clu
+---
+src: |
+  p = proc ()
+      begin
+          exit e(1)
+      end except
+          when e (a, b: int):
+      end
+  end p
+err: |
+  handler for 'e' expects (Int, Int) but 'e' carries (Int) at line 5, columns 9-13

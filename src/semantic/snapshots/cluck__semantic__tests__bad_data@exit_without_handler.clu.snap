@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/exit_without_handler.clu
+---
+src: |
+  p = proc ()
+      exit missing(1)
+  end p
+err: |
+  exit 'missing' has no enclosing explicit 'when missing' handler at line 2, columns 5-9

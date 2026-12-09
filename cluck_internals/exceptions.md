@@ -353,18 +353,17 @@ The manual says an `exit` can't go to the implicit handler of a `resignal` or to
 `failure` handler (§12.4). It doesn't say whether an `exit` skips past those, or past an `others`
 handler, to reach an explicit `when` further out. This design takes the strict reading. The
 closest handler for the name must be an explicit `when`, or the `exit` is a compile error. A
-strict rule can be loosened later without breaking existing programs. The `exit` work should
-confirm this.
+strict rule can be loosened later without breaking existing programs.
 
 §12.4 also gives the handler form an `exit` needs as `when name, ... [(decl, ...)]`, which leaves
 out `when name (*)`. The manual doesn't say whether that omission is deliberate. The strict
-reading rejects an `exit` whose closest handler is a `(*)` handler. The `exit` work should settle
-this question too.
+reading rejects an `exit` whose closest handler is a `(*)` handler, even an `exit` with no
+values.
 
 An `exit failure(s)` can target an explicit `when failure (s: string)` handler in the same
 routine, and it carries one `string`. §12.4 only forbids exits to the implicit `failure` handler.
-The `exit` work decides whether an `exit failure` with a value that isn't a string is legal when
-no other `failure` can reach that handler.
+Because `failure` always carries one `string`, an `exit failure` must carry exactly one
+`string`, even when nothing else could reach a handler that declares other types.
 
 ### `resignal` and own variables
 

@@ -82,7 +82,20 @@ struct HandlerFrame {
 #[derive(Debug)]
 struct HandlerEntry {
     names: Vec<String>,
+    accepts_exit: bool,
     caught: Vec<(String, Vec<TypeSpec>)>,
+}
+
+impl HandlerEntry {
+    fn record_caught(&mut self, name: &str, types: &[TypeSpec]) {
+        if !self
+            .caught
+            .iter()
+            .any(|(caught_name, caught_types)| caught_name == name && caught_types == types)
+        {
+            self.caught.push((name.to_owned(), types.to_vec()));
+        }
+    }
 }
 
 impl<'lib> Analyzer<'lib> {
@@ -117,15 +130,16 @@ impl<'lib> Analyzer<'lib> {
     /// popping it even when analysis fails.
     fn with_handler_frame<T>(
         &mut self,
-        name_lists: impl IntoIterator<Item = Vec<String>>,
+        entries: impl IntoIterator<Item = (Vec<String>, bool)>,
         has_others: bool,
         analyze: impl FnOnce(&mut Self) -> Result<T, SemanticError>,
     ) -> Result<(T, HandlerFrame), SemanticError> {
         let frame = HandlerFrame {
-            handlers: name_lists
+            handlers: entries
                 .into_iter()
-                .map(|names| HandlerEntry {
+                .map(|(names, accepts_exit)| HandlerEntry {
                     names,
+                    accepts_exit,
                     caught: Vec::new(),
                 })
                 .collect(),
@@ -140,27 +154,45 @@ impl<'lib> Analyzer<'lib> {
         Ok((result?, frame))
     }
 
-    /// Record an exception raised inside the innermost statement with a matching handler.
-    fn raise(&mut self, name: &str, types: &[TypeSpec]) {
+    /// Find the closest `when` entry for `name`, stopping if an enclosing `others` catches it
+    /// first.
+    fn find_handler(&mut self, name: &str) -> Option<&mut HandlerEntry> {
         for frame in self.handler_frames.iter_mut().rev() {
             if let Some(entry) = frame
                 .handlers
                 .iter_mut()
                 .find(|entry| entry.names.iter().any(|n| n == name))
             {
-                if !entry
-                    .caught
-                    .iter()
-                    .any(|(caught_name, caught_types)| caught_name == name && caught_types == types)
-                {
-                    entry.caught.push((name.to_owned(), types.to_vec()));
-                }
-                return;
+                return Some(entry);
             }
             if frame.has_others {
-                return;
+                return None;
             }
         }
+        None
+    }
+
+    /// Record an exception raised inside the innermost statement with a matching handler.
+    fn raise(&mut self, name: &str, types: &[TypeSpec]) {
+        if let Some(entry) = self.find_handler(name) {
+            entry.record_caught(name, types);
+        }
+    }
+
+    /// Validate an `exit` against its closest enclosing handler and record the carried types on it
+    /// (§12.4).
+    fn exit_target(&mut self, name: &str, types: &[TypeSpec]) -> Result<(), SemanticError> {
+        let Some(entry) = self.find_handler(name).filter(|entry| entry.accepts_exit) else {
+            return Err(SemanticError::ExitNotHandled(name.to_owned()));
+        };
+        if name == "failure" && types != [TypeSpec::String] {
+            return Err(SemanticError::TypeMismatch(
+                format_type_list(types),
+                TypeSpec::String.to_string(),
+            ));
+        }
+        entry.record_caught(name, types);
+        Ok(())
     }
 
     fn raise_failure(&mut self) {
@@ -545,6 +577,7 @@ impl<'lib> Analyzer<'lib> {
         match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
             ast::Statement::Signal { name, values } => self.process_signal(name, values),
+            ast::Statement::Exit { name, values } => self.process_exit(name, values),
             ast::Statement::Except {
                 statement,
                 handlers,
@@ -646,6 +679,25 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
+    /// `exit name(values)` raises `name` directly to the closest enclosing explicit `when` handler
+    /// (§12.4).
+    fn process_exit(
+        &mut self,
+        name: &str,
+        values: &[ast::SpannedExpression],
+    ) -> Result<Statement, SemanticError> {
+        let values = values
+            .iter()
+            .map(|exp| self.process_expression(exp))
+            .collect::<Result<Vec<_>, _>>()?;
+        let types: Vec<_> = values.iter().map(|value| value.typ.clone()).collect();
+        self.exit_target(name, &types)?;
+        Ok(Statement::Exit {
+            name: name.to_owned(),
+            values,
+        })
+    }
+
     /// Lower `statement resignal name, ...` into an `except` statement with one `when` handler
     /// per name (§12.3).
     fn process_resignal(
@@ -668,7 +720,7 @@ impl<'lib> Analyzer<'lib> {
         }
 
         let (statement, frame) = self.with_handler_frame(
-            names.node.iter().cloned().map(|name| vec![name]),
+            names.node.iter().cloned().map(|name| (vec![name], false)),
             false,
             |analyzer| {
                 analyzer
@@ -715,7 +767,10 @@ impl<'lib> Analyzer<'lib> {
         // The attached statement is not a scoping unit (§8.1), so declarations in it remain
         // visible in the handlers and after the `except` statement.
         let (statement, frame) = self.with_handler_frame(
-            handlers.iter().map(|handler| handler.node.names.clone()),
+            handlers.iter().map(|handler| {
+                let accepts_exit = matches!(handler.node.args, ast::HandlerArgs::Decls(_));
+                (handler.node.names.clone(), accepts_exit)
+            }),
             others.is_some(),
             |analyzer| {
                 analyzer
@@ -1819,6 +1874,7 @@ mod tests {
         let cyclic = SemanticError::CyclicEquate("limit".to_owned());
         let duplicate_limit = SemanticError::DuplicateSymbol("limit".to_owned());
         let duplicate_handler = SemanticError::DuplicateHandler("e".to_owned());
+        let exit_not_handled = SemanticError::ExitNotHandled("e".to_owned());
         let handler_mismatch = SemanticError::HandlerTypeMismatch {
             name: "zero_divide".to_owned(),
             expected: "Int".to_owned(),
@@ -1858,6 +1914,11 @@ mod tests {
                 &handler_mismatch,
             ),
             ("begin missing := 1 end resignal failure", &missing),
+            (
+                "begin exit e(missing) end except when e (hv: int): end",
+                &missing,
+            ),
+            ("begin exit e(1) end except others: end", &exit_not_handled),
         ] {
             let failed = parse_str(&format!(
                 "start_up = proc(arg: int) local: int := 0 {body} end start_up"
