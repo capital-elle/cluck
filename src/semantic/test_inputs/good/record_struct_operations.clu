@@ -1,0 +1,32 @@
+point = record[x, y: int]
+label = struct[text: string, size: int]
+boxed = record[corner: point, name: label]
+pair = struct[left: label, right: point]
+
+record_ops = proc(p, q: point, b: boxed) returns (bool)
+    same: bool := point$equal(p, q)
+    differ: bool := p ~= q
+    alike: bool := point$similar(p, q)
+    alike1: bool := point$similar1(p, q)
+    deep: bool := boxed$similar(b, boxed$copy(b))
+    shallow: bool := boxed$similar1(b, boxed$copy1(b))
+    return (same cand differ cand alike cand alike1 cand deep cand shallow)
+end record_ops
+
+struct_ops = proc(s, t: label, r: pair) returns (label)
+    same: bool := label$equal(s, t)
+    eq: bool := s = t
+    alike: bool := label$similar(s, t)
+    copied: pair := pair$copy(r)
+    nested: bool := pair$equal(r, copied) cand pair$similar(r, copied)
+    bigger: label := label$replace_size(s, s.size + 1)
+    renamed: struct[size: int, text: string] := struct[text: string, size: int]$replace_text(bigger, "new")
+    mutable: record[size: int, text: string] := label$s2r(renamed)
+    mutable.size := 0
+    return (label$r2s(mutable))
+end struct_ops
+
+% record$equal has no where clause, so a struct of records with array fields still has equal.
+holder_equal = proc(a, b: struct[r: record[xs: array[int]]]) returns (bool)
+    return (a = b)
+end holder_equal

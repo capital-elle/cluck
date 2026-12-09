@@ -222,6 +222,9 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Component(component_op)) => {
             emit_component_op(op, component_op, args, context)
         }
+        Implementation::Inline(InlineOp::Identity) | Implementation::Helper(_) => {
+            Err(CodeGenError::Unimplemented)
+        }
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
@@ -256,7 +259,8 @@ fn emit_runtime_call<'ctx>(
             | OpType::String
             | OpType::CharArray
             | OpType::ElemArray
-            | OpType::Owner => to_call_arg(val),
+            | OpType::Owner
+            | OpType::OwnerRecord => to_call_arg(val),
         })
         .collect::<Result<Vec<_>, _>>()?;
     if runtime.elem_size {
@@ -295,7 +299,8 @@ fn runtime_function<'ctx>(
                 | OpType::String
                 | OpType::CharArray
                 | OpType::ElemArray
-                | OpType::Owner => typ.to_basic_type(context),
+                | OpType::Owner
+                | OpType::OwnerRecord => typ.to_basic_type(context),
             })
         })
         .collect::<Result<Vec<_>, CodeGenError>>()?;

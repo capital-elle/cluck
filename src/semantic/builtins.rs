@@ -245,6 +245,7 @@
 //! Every call to a compiled CLU routine or a runtime function calls `CLU_RT_bad_status` for a
 //! status other than normal return or `failure`.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
@@ -253,7 +254,7 @@ use crate::parser::ast;
 
 /// The built-in types that operations belong to. A parameterised type has one entry for every
 /// parameter, so `array[int]` and `array[bool]` share `Array`'s operations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BuiltinType {
     Null,
     Bool,
@@ -321,6 +322,8 @@ pub enum OpType {
     Elem,
     /// The selected component's type of a `record[...]` or `struct[...]` selector operation.
     Component,
+    /// The `record[...]` with the same fields as the `struct[...]` the operation belongs to.
+    OwnerRecord,
 }
 
 /// One built-in operation, as the reference manual's Appendix II defines it.
@@ -353,6 +356,9 @@ pub enum Implementation {
     Inline(InlineOp),
     /// Code generation calls a function in libcluck.
     Runtime(RuntimeFn),
+    /// Code generation emits a private function for each record or struct type the operation is
+    /// applied to, because what it does depends on the type's fields.
+    Helper(HelperOp),
 }
 
 /// The operations that code generation emits inline.
@@ -364,6 +370,8 @@ pub enum InlineOp {
     Real(RealOp),
     Char(CharOp),
     Component(ComponentOp),
+    /// Whether two objects of a mutable type are the same object.
+    Identity,
 }
 
 /// Operations on a single selected component of a `record` or `struct`.
@@ -371,6 +379,31 @@ pub enum InlineOp {
 pub enum ComponentOp {
     Get,
     Set,
+}
+
+/// The record and struct operations that code generation emits as helper functions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HelperOp {
+    /// Compares corresponding components in canonical order with the named operation of each
+    /// component's type, and stops at the first false.
+    Compare(&'static str),
+    /// A new object of the result type, holding the same components.
+    ShallowCopy,
+    /// A new object holding each component's type's `copy` of that component.
+    Copy,
+    /// A new struct, with the selected component replaced.
+    Replace,
+}
+
+impl HelperOp {
+    /// The operation every component's type must have, from the manual's `where` clause.
+    pub fn component_op(self) -> Option<&'static str> {
+        match self {
+            HelperOp::Compare(name) => Some(name),
+            HelperOp::Copy => Some("copy"),
+            HelperOp::ShallowCopy | HelperOp::Replace => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -744,9 +777,102 @@ pub static RECORD_SET: Operation = Operation {
     implementation: Implementation::Inline(InlineOp::Component(ComponentOp::Set)),
 };
 
+/// Gives a new struct with one named component replaced (`struct$replace_<name>`, Appendix II.10).
+pub static STRUCT_REPLACE: Operation = Operation {
+    owner: BuiltinType::Struct,
+    name: "replace_",
+    args: &[OpType::Owner, OpType::Component],
+    returns: OWNER,
+    signals: &[],
+    implementation: Implementation::Helper(HelperOp::Replace),
+};
+
 /// Operations whose CLU name is a fixed prefix followed by a field selector, such as `get_x` or
 /// `set_x`.
-static SELECTOR_OPS: &[&Operation] = &[&RECORD_GET, &STRUCT_GET, &RECORD_SET];
+static SELECTOR_OPS: &[&Operation] = &[&RECORD_GET, &STRUCT_GET, &RECORD_SET, &STRUCT_REPLACE];
+
+const fn helper_op(
+    owner: BuiltinType,
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    op: HelperOp,
+) -> Operation {
+    Operation {
+        owner,
+        name,
+        args,
+        returns,
+        signals: &[],
+        implementation: Implementation::Helper(op),
+    }
+}
+
+// The manual's record$equal is identity, but struct$equal compares components.
+static RECORD_OPS: &[Operation] = &[
+    Operation {
+        owner: BuiltinType::Record,
+        name: "equal",
+        args: OWNERS,
+        returns: BOOL,
+        signals: &[],
+        implementation: Implementation::Inline(InlineOp::Identity),
+    },
+    helper_op(
+        BuiltinType::Record,
+        "similar",
+        OWNERS,
+        BOOL,
+        HelperOp::Compare("similar"),
+    ),
+    helper_op(
+        BuiltinType::Record,
+        "similar1",
+        OWNERS,
+        BOOL,
+        HelperOp::Compare("equal"),
+    ),
+    helper_op(
+        BuiltinType::Record,
+        "copy1",
+        OWNER,
+        OWNER,
+        HelperOp::ShallowCopy,
+    ),
+    helper_op(BuiltinType::Record, "copy", OWNER, OWNER, HelperOp::Copy),
+];
+
+static STRUCT_OPS: &[Operation] = &[
+    helper_op(
+        BuiltinType::Struct,
+        "s2r",
+        OWNER,
+        &[OpType::OwnerRecord],
+        HelperOp::ShallowCopy,
+    ),
+    helper_op(
+        BuiltinType::Struct,
+        "r2s",
+        &[OpType::OwnerRecord],
+        OWNER,
+        HelperOp::ShallowCopy,
+    ),
+    helper_op(
+        BuiltinType::Struct,
+        "equal",
+        OWNERS,
+        BOOL,
+        HelperOp::Compare("equal"),
+    ),
+    helper_op(
+        BuiltinType::Struct,
+        "similar",
+        OWNERS,
+        BOOL,
+        HelperOp::Compare("similar"),
+    ),
+    helper_op(BuiltinType::Struct, "copy", OWNER, OWNER, HelperOp::Copy),
+];
 
 fn is_selector_op(op: &'static Operation) -> bool {
     SELECTOR_OPS
@@ -1131,6 +1257,8 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(STREAM_OPS)
         .chain(std::iter::once(&SEQUENCE_NEW))
         .chain(SEQUENCE_OPS)
+        .chain(RECORD_OPS)
+        .chain(STRUCT_OPS)
 }
 
 /// An operation applied to a specific owner type, with that type's parameters substituted into
@@ -1140,22 +1268,24 @@ pub struct ResolvedOp {
     op: &'static Operation,
     owner: TypeSpec,
     /// Canonical field index in `owner`'s `Fields` for selector-parameterized operations such as
-    /// `record$get_<name>`, `struct$get_<name>`, and `record$set_<name>`.
+    /// `record$get_<name>`, `struct$get_<name>`, `record$set_<name>` and `struct$replace_<name>`.
     selector: Option<usize>,
     args: Vec<TypeSpec>,
     returns: Vec<TypeSpec>,
 }
 
 impl ResolvedOp {
-    /// Apply `op` to `owner`, or return `None` if `op` doesn't belong to that type or requires a
-    /// field selector.
+    /// Apply `op` to `owner`, or return `None` if `op` doesn't belong to that type, requires a
+    /// field selector, or needs an operation that one of the owner's components lacks.
     pub fn new(op: &'static Operation, owner: TypeSpec) -> Option<ResolvedOp> {
         if is_selector_op(op)
             || matches!(
                 op.implementation,
                 Implementation::Inline(InlineOp::Component(_))
+                    | Implementation::Helper(HelperOp::Replace)
             )
             || BuiltinType::of(&owner) != op.owner
+            || !satisfies_where_clause(op, &owner)
         {
             return None;
         }
@@ -1174,7 +1304,7 @@ impl ResolvedOp {
         })
     }
 
-    /// Apply a selector-parameterized `op` (such as `RECORD_GET`, `STRUCT_GET`, or `RECORD_SET`)
+    /// Apply a selector-parameterized `op` (such as `RECORD_GET` or `STRUCT_REPLACE`)
     /// to canonical field `selector` of `owner`.
     pub fn selecting(
         op: &'static Operation,
@@ -1272,13 +1402,17 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
         (OpType::ElemArray, TypeSpec::Sequence(elem)) => Some(TypeSpec::Array(Arc::clone(elem))),
         (OpType::ElemArray, _) => None,
         (OpType::Component, _) => component.cloned(),
+        (OpType::OwnerRecord, TypeSpec::Struct(fields)) => {
+            Some(TypeSpec::Record(Arc::clone(fields)))
+        }
+        (OpType::OwnerRecord, _) => None,
     }
 }
 
 /// Find the operation `owner$name`.
 pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
     let owner_type = BuiltinType::of(owner);
-    if let Some(op) = table().find(|op| op.owner == owner_type && op.name == name) {
+    if let Some(op) = find_in_table(owner_type, name) {
         return ResolvedOp::new(op, owner.clone());
     }
     let (TypeSpec::Record(fields) | TypeSpec::Struct(fields)) = owner else {
@@ -1297,6 +1431,55 @@ pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
         }
     }
     None
+}
+
+/// Whether every component of `owner` has the operation that `op`'s `where` clause requires. A
+/// record or struct component has it only when all of its own components have what that
+/// operation requires in turn.
+///
+/// Equates can share one field list between many fields, so a type's tree can be exponentially
+/// bigger than its source. This visits each field list once for each required operation.
+fn satisfies_where_clause(op: &Operation, owner: &TypeSpec) -> bool {
+    let mut visited = HashSet::new();
+    let mut worklist = vec![(op, owner)];
+    while let Some((op, owner)) = worklist.pop() {
+        let Some(required) = required_component_op(op) else {
+            continue;
+        };
+        let (TypeSpec::Record(fields) | TypeSpec::Struct(fields)) = owner else {
+            return false;
+        };
+        if !visited.insert((op.owner, Arc::as_ptr(fields), required)) {
+            continue;
+        }
+        for field in fields.iter() {
+            match &field.typ {
+                TypeSpec::Record(_) | TypeSpec::Struct(_) => {
+                    match find_in_table(BuiltinType::of(&field.typ), required) {
+                        Some(component_op) => worklist.push((component_op, &field.typ)),
+                        None => return false,
+                    }
+                }
+                typ => {
+                    if lookup(typ, required).is_none() {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
+fn required_component_op(op: &Operation) -> Option<&'static str> {
+    match op.implementation {
+        Implementation::Helper(helper) => helper.component_op(),
+        Implementation::Inline(_) | Implementation::Runtime(_) => None,
+    }
+}
+
+fn find_in_table(owner: BuiltinType, name: &str) -> Option<&'static Operation> {
+    table().find(|op| op.owner == owner && op.name == name)
 }
 
 /// The type operation an infix operator expands to (CLU §10.7).
@@ -1560,6 +1743,40 @@ mod tests {
         };
         assert_eq!(ResolvedOp::new(&CUSTOM_COMPONENT_OP, record.clone()), None);
         assert_eq!(ResolvedOp::selecting(&CUSTOM_COMPONENT_OP, record, 0), None);
+    }
+
+    #[test]
+    fn where_clauses_check_shared_field_lists_once() {
+        use crate::semantic::sem_tree::{Field, Fields};
+
+        // Each level has two fields of the level below, so the tree has 2^64 leaves.
+        let mut record = TypeSpec::Int;
+        let mut structure = TypeSpec::Int;
+        for _ in 0..64 {
+            let pair = |typ: &TypeSpec| {
+                Arc::new(
+                    Fields::new(vec![
+                        Field {
+                            name: "a".to_owned(),
+                            typ: typ.clone(),
+                        },
+                        Field {
+                            name: "b".to_owned(),
+                            typ: typ.clone(),
+                        },
+                    ])
+                    .unwrap(),
+                )
+            };
+            record = TypeSpec::Record(pair(&record));
+            structure = TypeSpec::Struct(pair(&structure));
+        }
+        for name in ["similar", "similar1", "copy"] {
+            assert!(lookup(&record, name).is_some(), "record${name}");
+        }
+        for name in ["equal", "similar", "copy"] {
+            assert!(lookup(&structure, name).is_some(), "struct${name}");
+        }
     }
 
     #[test]

@@ -1,0 +1,5 @@
+point = record[x, y: int]
+
+start_up = proc(p: point) returns (point)
+    return (point$replace_x(p, 1))
+end start_up

@@ -1,0 +1,5 @@
+label = struct[text: string, size: int]
+
+start_up = proc(s: label) returns (label)
+    return (label$replace_size(s, "big"))
+end start_up

@@ -1,0 +1,3 @@
+start_up = proc(r: record[x, y: int]) returns (struct[x: int])
+    return (struct[x: int]$r2s(r))
+end start_up
