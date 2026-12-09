@@ -19,18 +19,33 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatem
         return Ok(None);
     };
     let span = statement.span;
-    while ts.eat_if(&Token::Except) {
-        let ExceptHandlers { handlers, others } =
-            parse_except_handlers(ts).map_err(|error| error.at(span))?;
-        ts.skip_semi();
-        statement = ast::Spanned::new(
-            ast::Statement::Except {
-                statement: Box::new(statement),
-                handlers,
-                others,
-            },
-            span,
-        );
+    loop {
+        if ts.eat_if(&Token::Except) {
+            let ExceptHandlers { handlers, others } =
+                parse_except_handlers(ts).map_err(|error| error.at(span))?;
+            ts.skip_semi();
+            statement = ast::Spanned::new(
+                ast::Statement::Except {
+                    statement: Box::new(statement),
+                    handlers,
+                    others,
+                },
+                span,
+            );
+        } else if ts.eat_if(&Token::Resignal) {
+            let names_span = ts.previous_span();
+            let names = parse_name_list(ts).map_err(|error| error.at(span))?;
+            ts.skip_semi();
+            statement = ast::Spanned::new(
+                ast::Statement::Resignal {
+                    statement: Box::new(statement),
+                    names: ast::Spanned::new(names, names_span),
+                },
+                span,
+            );
+        } else {
+            break;
+        }
     }
     Ok(Some(statement))
 }
@@ -193,14 +208,20 @@ fn parse_except_handlers(ts: &mut TokenStream) -> Result<ExceptHandlers, ParseEr
     Ok(ExceptHandlers { handlers, others })
 }
 
-/// Parse `when name, ... [ "(" decl, ... ")" | "(" "*" ")" ] ":" body`.
-fn parse_when_handler(ts: &mut TokenStream) -> Result<ast::Spanned<ast::WhenHandler>, ParseError> {
-    let span = ts.current_span();
-    ts.expect_next(&Token::When)?;
+/// Parse `name, ...`.
+fn parse_name_list(ts: &mut TokenStream) -> Result<Vec<String>, ParseError> {
     let mut names = vec![parse_identifier(ts)?];
     while ts.eat_if(&Token::Comma) {
         names.push(parse_identifier(ts)?);
     }
+    Ok(names)
+}
+
+/// Parse `when name, ... [ "(" decl, ... ")" | "(" "*" ")" ] ":" body`.
+fn parse_when_handler(ts: &mut TokenStream) -> Result<ast::Spanned<ast::WhenHandler>, ParseError> {
+    let span = ts.current_span();
+    ts.expect_next(&Token::When)?;
+    let names = parse_name_list(ts)?;
     let args = if ts.eat_if(&Token::LParen) {
         if ts.eat_if(&Token::Mul) {
             ts.expect_next(&Token::RParen)?;

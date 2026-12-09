@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/own_var_with_resignal.clu
+---
+src: |
+  p = proc ()
+    own x: int := f() resignal e
+  end p
+err: |
+  unexpected token resignal, expected end at line 2, columns 21-29

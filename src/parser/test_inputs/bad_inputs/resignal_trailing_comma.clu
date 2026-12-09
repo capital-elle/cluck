@@ -1,0 +1,3 @@
+p = proc ()
+  f() resignal e,
+end p

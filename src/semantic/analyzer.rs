@@ -550,6 +550,9 @@ impl<'lib> Analyzer<'lib> {
                 handlers,
                 others,
             } => self.process_except(statement, handlers, others.as_ref()),
+            ast::Statement::Resignal { .. } => {
+                Err(SemanticError::Unsupported("resignal statement".to_owned()))
+            }
             ast::Statement::InitializeVariable { name, typ, exp } => {
                 self.process_initialize_variable(name, typ, exp)
             }
