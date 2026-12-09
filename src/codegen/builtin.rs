@@ -13,11 +13,12 @@ use super::null_ops::emit_null_op;
 use super::outcome::{call_routine, load_slot, routine_type};
 use super::real_ops::emit_real_op;
 use super::record::emit_component_op;
+use super::record_ops::{emit_helper_call, emit_identity};
 use super::typespec::LLVMTypes;
 use super::{to_call_arg, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::builtins::{
-    ComponentOp, Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn,
+    BuiltinType, Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn,
 };
 use crate::semantic::sem_tree::{Expression, Primary, TypeSpec, TypedExpression};
 
@@ -66,7 +67,7 @@ pub fn codegen_builtin_call<'ctx>(
     Ok(result)
 }
 
-/// Ensure a component operation's arguments match its semantic signature in both their
+/// Ensure a record or struct operation's arguments match its semantic signature in both their
 /// `TypedExpression` annotations and the actual semantic types produced by their expressions,
 /// since distinct record and struct layouts all lower to opaque LLVM pointers.
 fn check_component_args(
@@ -75,49 +76,35 @@ fn check_component_args(
     rest: &[TypedExpression],
     context: &CodeGenContext<'_>,
 ) -> Result<(), CodeGenError> {
-    let Implementation::Inline(InlineOp::Component(component_op)) = op.op().implementation else {
+    if !is_record_or_struct_op(op) {
         return Ok(());
-    };
-    if &receiver.typ != op.owner() {
+    }
+    if 1 + rest.len() != op.args().len() {
         return Err(CodeGenError::BuildFailed(format!(
-            "{op} receiver has type {}, expected {}",
-            receiver.typ,
-            op.owner()
+            "{op} takes {} arguments, but was given {}",
+            op.args().len(),
+            1 + rest.len()
         )));
     }
-    let actual = actual_expression_type(&receiver.exp, context)?;
-    if &actual != op.owner() {
-        return Err(CodeGenError::BuildFailed(format!(
-            "{op} receiver expression produces {actual}, expected {}",
-            op.owner()
-        )));
-    }
-    if matches!(component_op, ComponentOp::Set) {
-        let [value] = rest else {
+    for (arg, expected) in std::iter::once(receiver).chain(rest).zip(op.args()) {
+        if &arg.typ != expected {
             return Err(CodeGenError::BuildFailed(format!(
-                "{op} takes 2 arguments, but was given {}",
-                1 + rest.len()
-            )));
-        };
-        let [_, expected] = op.args() else {
-            return Err(CodeGenError::BuildFailed(format!(
-                "{op} signature must take 2 arguments"
-            )));
-        };
-        if &value.typ != expected {
-            return Err(CodeGenError::BuildFailed(format!(
-                "{op} value has type {}, expected {expected}",
-                value.typ
+                "{op} argument has type {}, expected {expected}",
+                arg.typ
             )));
         }
-        let actual_value = actual_expression_type(&value.exp, context)?;
-        if &actual_value != expected {
+        let actual = actual_expression_type(&arg.exp, context)?;
+        if &actual != expected {
             return Err(CodeGenError::BuildFailed(format!(
-                "{op} value expression produces {actual_value}, expected {expected}"
+                "{op} argument expression produces {actual}, expected {expected}"
             )));
         }
     }
     Ok(())
+}
+
+fn is_record_or_struct_op(op: &ResolvedOp) -> bool {
+    matches!(op.op().owner, BuiltinType::Record | BuiltinType::Struct)
 }
 
 fn actual_expression_type(
@@ -184,10 +171,7 @@ pub fn codegen_builtin_chain<'ctx>(
     rest: &[TypedExpression],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    if matches!(
-        op.op().implementation,
-        Implementation::Inline(InlineOp::Component(_))
-    ) {
+    if is_record_or_struct_op(op) {
         return Err(CodeGenError::BuildFailed(format!(
             "{op} cannot be used in a chained built-in call"
         )));
@@ -222,9 +206,8 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Component(component_op)) => {
             emit_component_op(op, component_op, args, context)
         }
-        Implementation::Inline(InlineOp::Identity) | Implementation::Helper(_) => {
-            Err(CodeGenError::Unimplemented)
-        }
+        Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
+        Implementation::Helper(helper) => emit_helper_call(op, helper, args, context),
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }

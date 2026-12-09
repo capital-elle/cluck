@@ -1,0 +1,20 @@
+point = record[x, y: int]
+label = struct[text: string, size: int, big: bool]
+
+same = proc(p, q: point) returns (bool)
+    return (p = q cand point$equal(p, p))
+end same
+
+shallow = proc(p: point) returns (point)
+    return (point$copy1(point$copy1(p)))
+end shallow
+
+grow = proc(s: label) returns (label)
+    return (label$replace_big(label$replace_size(s, s.size + 1), true))
+end grow
+
+round_trip = proc(s: label) returns (label)
+    r: record[big: bool, size: int, text: string] := label$s2r(s)
+    r.size := 0
+    return (label$r2s(r))
+end round_trip

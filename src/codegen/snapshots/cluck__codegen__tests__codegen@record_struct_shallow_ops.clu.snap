@@ -1,0 +1,357 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/record_struct_shallow_ops.clu
+---
+src: |
+  point = record[x, y: int]
+  label = struct[text: string, size: int, big: bool]
+
+  same = proc(p, q: point) returns (bool)
+      return (p = q cand point$equal(p, p))
+  end same
+
+  shallow = proc(p: point) returns (point)
+      return (point$copy1(point$copy1(p)))
+  end shallow
+
+  grow = proc(s: label) returns (label)
+      return (label$replace_big(label$replace_size(s, s.size + 1), true))
+  end grow
+
+  round_trip = proc(s: label) returns (label)
+      r: record[big: bool, size: int, text: string] := label$s2r(s)
+      r.size := 0
+      return (label$r2s(r))
+  end round_trip
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_same(ptr %out, ptr %p, ptr %q) {
+  entry:
+    %p1 = alloca ptr, align 8
+    store ptr %p, ptr %p1, align 8
+    %q2 = alloca ptr, align 8
+    store ptr %q, ptr %q2, align 8
+    %p3 = load ptr, ptr %p1, align 8
+    %q4 = load ptr, ptr %q2, align 8
+    %same = icmp eq ptr %p3, %q4
+    br i1 %same, label %true, label %false
+
+  true:                                             ; preds = %entry
+    %p5 = load ptr, ptr %p1, align 8
+    %p6 = load ptr, ptr %p1, align 8
+    %same7 = icmp eq ptr %p5, %p6
+    br label %merge
+
+  false:                                            ; preds = %entry
+    br label %merge
+
+  merge:                                            ; preds = %false, %true
+    %and_res = phi i1 [ %same7, %true ], [ false, %false ]
+    %byte = zext i1 %and_res to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_shallow(ptr %out, ptr %p) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %p1 = alloca ptr, align 8
+    store ptr %p, ptr %p1, align 8
+    %p2 = load ptr, ptr %p1, align 8
+    %status = call i32 @CLU_helper_record_copy1.0(ptr %buffer, ptr %p2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    %status3 = call i32 @CLU_helper_record_copy1.0(ptr %buffer, ptr %result)
+    switch i32 %status3, label %call.bad_status5 [
+      i32 0, label %call.ok6
+      i32 1, label %call.failure4
+    ]
+
+  call.failure4:                                    ; preds = %call.ok
+    %message7 = load ptr, ptr %buffer, align 8
+    store ptr %message7, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status5:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status3)
+    unreachable
+
+  call.ok6:                                         ; preds = %call.ok
+    %result8 = load ptr, ptr %buffer, align 8
+    store ptr %result8, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_grow(ptr %out, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %s2 = load ptr, ptr %s1, align 8
+    %s3 = load ptr, ptr %s1, align 8
+    %slot = getelementptr inbounds i64, ptr %s3, i64 1
+    %size = load i64, ptr %slot, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %size, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %entry
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %entry
+    %status = call i32 @CLU_helper_struct_replace_size.1(ptr %buffer, ptr %s2, i64 %add.result)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %add.overflow.ok
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %add.overflow.ok
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %add.overflow.ok
+    %result = load ptr, ptr %buffer, align 8
+    %status4 = call i32 @CLU_helper_struct_replace_big.2(ptr %buffer, ptr %result, i1 true)
+    switch i32 %status4, label %call.bad_status6 [
+      i32 0, label %call.ok7
+      i32 1, label %call.failure5
+    ]
+
+  call.failure5:                                    ; preds = %call.ok
+    %message8 = load ptr, ptr %buffer, align 8
+    store ptr %message8, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status6:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status4)
+    unreachable
+
+  call.ok7:                                         ; preds = %call.ok
+    %result9 = load ptr, ptr %buffer, align 8
+    store ptr %result9, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_round_trip(ptr %out, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %r = alloca ptr, align 8
+    %s2 = load ptr, ptr %s1, align 8
+    %status = call i32 @CLU_helper_struct_s2r.3(ptr %buffer, ptr %s2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %r, align 8
+    %r3 = load ptr, ptr %r, align 8
+    %slot = getelementptr inbounds i64, ptr %r3, i64 1
+    store i64 0, ptr %slot, align 8
+    %r4 = load ptr, ptr %r, align 8
+    %status5 = call i32 @CLU_helper_struct_r2s.4(ptr %buffer, ptr %r4)
+    switch i32 %status5, label %call.bad_status7 [
+      i32 0, label %call.ok8
+      i32 1, label %call.failure6
+    ]
+
+  call.failure6:                                    ; preds = %call.ok
+    %message9 = load ptr, ptr %buffer, align 8
+    store ptr %message9, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status7:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status5)
+    unreachable
+
+  call.ok8:                                         ; preds = %call.ok
+    %result10 = load ptr, ptr %buffer, align 8
+    store ptr %result10, ptr %out, align 8
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_record_copy1.0(ptr %out, ptr %arg1) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 2, i1 true)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    call void @llvm.memcpy.p0.p0.i64(ptr align 8 %result, ptr align 8 %arg1, i64 16, i1 false)
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_record_constructor_new(ptr, i64, i1 zeroext)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nofree nounwind willreturn memory(argmem: readwrite)
+  declare void @llvm.memcpy.p0.p0.i64(ptr noalias writeonly captures(none), ptr noalias readonly captures(none), i64, i1 immarg) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #1
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #2
+
+  define private i32 @CLU_helper_struct_replace_size.1(ptr %out, ptr %arg1, i64 %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_struct_constructor_new(ptr %buffer, i64 3, i1 false)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    call void @llvm.memcpy.p0.p0.i64(ptr align 8 %result, ptr align 8 %arg1, i64 24, i1 false)
+    %slot = getelementptr inbounds i64, ptr %result, i64 1
+    store i64 %arg2, ptr %slot, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_struct_constructor_new(ptr, i64, i1 zeroext)
+
+  define private i32 @CLU_helper_struct_replace_big.2(ptr %out, ptr %arg1, i1 %arg2) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_struct_constructor_new(ptr %buffer, i64 3, i1 false)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    call void @llvm.memcpy.p0.p0.i64(ptr align 8 %result, ptr align 8 %arg1, i64 24, i1 false)
+    %byte = zext i1 %arg2 to i8
+    store i8 %byte, ptr %result, align 1
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_struct_s2r.3(ptr %out, ptr %arg1) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 3, i1 false)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    call void @llvm.memcpy.p0.p0.i64(ptr align 8 %result, ptr align 8 %arg1, i64 24, i1 false)
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define private i32 @CLU_helper_struct_r2s.4(ptr %out, ptr %arg1) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_RT_struct_constructor_new(ptr %buffer, i64 3, i1 false)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    call void @llvm.memcpy.p0.p0.i64(ptr align 8 %result, ptr align 8 %arg1, i64 24, i1 false)
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  attributes #0 = { nocallback nofree nounwind willreturn memory(argmem: readwrite) }
+  attributes #1 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #2 = { cold noreturn nounwind memory(inaccessiblemem: write) }

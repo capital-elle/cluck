@@ -457,3 +457,75 @@ fn field_write_propagates_failure_from_rhs_after_evaluating_receiver() {
     );
     assert_eq!(output.status.code(), Some(1));
 }
+
+#[test]
+fn record_equal_is_identity_and_copy1_is_a_shallow_copy() {
+    let (stdout, code) = build_and_run(
+        "point = record[x, y: int]
+         boxed = record[corner: point, name: string]
+
+         show = proc (tag: string, b: bool)
+             if b then
+                 stream$putl(stream$primary_output(), tag || \": yes\")
+             else
+                 stream$putl(stream$primary_output(), tag || \": no\")
+             end
+         end show
+
+         start_up = proc () returns (int)
+             p: point := point${x: 1, y: 2}
+             q: point := p
+             c: point := point$copy1(p)
+             show(\"alias\", p = q)
+             show(\"copy\", p = c)
+             show(\"not copy\", p ~= c)
+             c.x := 10
+             show(\"original kept\", p.x = 1)
+             b: boxed := boxed${corner: p, name: \"b\"}
+             d: boxed := boxed$copy1(b)
+             d.corner.y := 20
+             show(\"corner shared\", b.corner.y = 20)
+             d.name := \"d\"
+             show(\"name kept\", b.name = \"b\")
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "alias: yes\ncopy: no\nnot copy: yes\noriginal kept: yes\ncorner shared: yes\n\
+         name kept: yes\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn struct_replace_s2r_and_r2s_make_new_objects() {
+    let (stdout, code) = build_and_run(
+        "label = struct[text: string, size: int, big: bool]
+
+         show = proc (s: label)
+             line: string := s.text || \" \" || int$unparse(s.size)
+             if s.big then
+                 line := line || \" big\"
+             end
+             stream$putl(stream$primary_output(), line)
+         end show
+
+         start_up = proc () returns (int)
+             s: label := label${text: \"a\", size: 1, big: false}
+             t: label := label$replace_big(label$replace_size(s, 5), true)
+             show(s)
+             show(t)
+             r: record[big: bool, size: int, text: string] := label$s2r(t)
+             r.text := \"b\"
+             show(t)
+             u: label := label$r2s(r)
+             r.size := 9
+             show(u)
+             show(label$r2s(r))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "a 1\na 5 big\na 5 big\nb 5 big\nb 9 big\n");
+    assert_eq!(code, Some(0));
+}

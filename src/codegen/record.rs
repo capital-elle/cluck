@@ -161,28 +161,13 @@ pub(super) fn codegen_field_constructor<'ctx>(
     fields: &[FieldInit],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let (spec_fields, alloc_op) = match typ {
-        TypeSpec::Record(fields) => (fields, &RECORD_CONSTRUCTOR_NEW),
-        TypeSpec::Struct(fields) => (fields, &STRUCT_CONSTRUCTOR_NEW),
-        _ => {
-            return Err(CodeGenError::BuildFailed(
-                "field constructor target must be a record or struct".to_owned(),
-            ));
-        }
+    let (TypeSpec::Record(spec_fields) | TypeSpec::Struct(spec_fields)) = typ else {
+        return Err(CodeGenError::BuildFailed(
+            "field constructor target must be a record or struct".to_owned(),
+        ));
     };
     let field_slice = spec_fields.as_slice();
-    if field_slice.is_empty() {
-        return Err(CodeGenError::BuildFailed(
-            "record or struct type has no fields".to_owned(),
-        ));
-    }
-    let field_count_u32 = u32::try_from(field_slice.len())
-        .map_err(|_| CodeGenError::BuildFailed("too many record or struct fields".to_owned()))?;
     validate_field_coverage(field_slice, fields)?;
-
-    let resolved_alloc = ResolvedOp::new(alloc_op, typ.clone()).ok_or_else(|| {
-        CodeGenError::BuildFailed("constructor allocator did not match target type".to_owned())
-    })?;
 
     // CLU §§10.6.3–10.6.4: grouped field names evaluate their initializer once per name in
     // left-to-right source order before creating the object, matching `create(arg1, ..., argn)`.
@@ -208,18 +193,7 @@ pub(super) fn codegen_field_constructor<'ctx>(
         }
     }
 
-    let count_val = context
-        .context
-        .i64_type()
-        .const_int(u64::from(field_count_u32), false)
-        .as_any_value_enum();
-    let pointer_free_val = context
-        .context
-        .bool_type()
-        .const_int(u64::from(is_pointer_free(spec_fields)), false)
-        .as_any_value_enum();
-    let object = emit_builtin(&resolved_alloc, &[count_val, pointer_free_val], context)?
-        .into_pointer_value();
+    let object = allocate(typ, context)?;
 
     for (index, value) in evaluated {
         store_field(
@@ -232,6 +206,47 @@ pub(super) fn codegen_field_constructor<'ctx>(
     }
 
     Ok(object.as_any_value_enum())
+}
+
+/// Allocate a zeroed record or struct of type `typ` through libcluck, with the GC kind its fields
+/// need.
+pub(super) fn allocate<'ctx>(
+    typ: &TypeSpec,
+    context: &CodeGenContext<'ctx>,
+) -> Result<PointerValue<'ctx>, CodeGenError> {
+    let (fields, alloc_op) = match typ {
+        TypeSpec::Record(fields) => (fields, &RECORD_CONSTRUCTOR_NEW),
+        TypeSpec::Struct(fields) => (fields, &STRUCT_CONSTRUCTOR_NEW),
+        _ => {
+            return Err(CodeGenError::BuildFailed(format!(
+                "cannot allocate {typ} as a record or struct"
+            )));
+        }
+    };
+    if fields.as_slice().is_empty() {
+        return Err(CodeGenError::BuildFailed(
+            "record or struct type has no fields".to_owned(),
+        ));
+    }
+    let field_count = u64::try_from(fields.as_slice().len())
+        .map_err(|_| CodeGenError::BuildFailed("too many record or struct fields".to_owned()))?;
+    let resolved_alloc = ResolvedOp::new(alloc_op, typ.clone()).ok_or_else(|| {
+        CodeGenError::BuildFailed("constructor allocator did not match target type".to_owned())
+    })?;
+    let count_val = context
+        .context
+        .i64_type()
+        .const_int(field_count, false)
+        .as_any_value_enum();
+    let pointer_free_val = context
+        .context
+        .bool_type()
+        .const_int(u64::from(is_pointer_free(fields)), false)
+        .as_any_value_enum();
+    Ok(
+        emit_builtin(&resolved_alloc, &[count_val, pointer_free_val], context)?
+            .into_pointer_value(),
+    )
 }
 
 fn validate_field_coverage(

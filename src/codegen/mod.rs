@@ -14,6 +14,7 @@ use inkwell::values::{
     AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, FunctionValue, PointerValue,
 };
 
+use crate::semantic::builtins::ResolvedOp;
 use crate::semantic::sem_tree;
 
 use self::typespec::LLVMTypes;
@@ -31,6 +32,7 @@ mod null_ops;
 mod outcome;
 mod real_ops;
 mod record;
+mod record_ops;
 mod routine;
 mod statement;
 mod typespec;
@@ -129,6 +131,8 @@ pub struct CodeGenContext<'ctx> {
     procs: RefCell<HashMap<String, Vec<sem_tree::TypeSpec>>>,
     /// The outcome buffer that calls in the routine being emitted share, if it makes any.
     outcome_buffer: Cell<Option<PointerValue<'ctx>>>,
+    /// The helper function emitted for each record or struct operation the module uses.
+    helpers: RefCell<Vec<(ResolvedOp, FunctionValue<'ctx>)>>,
 
     ctr: Cell<usize>,
 }
@@ -162,6 +166,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             loops: RefCell::new(vec![]),
             procs: RefCell::new(HashMap::new()),
             outcome_buffer: Cell::new(None),
+            helpers: RefCell::new(vec![]),
             ctr: Cell::new(0),
         }
     }
@@ -280,6 +285,61 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.outcome_buffer.get().ok_or_else(|| {
             CodeGenError::BuildFailed("a call was emitted outside a sized routine".to_owned())
         })
+    }
+
+    /// The helper function already emitted for `op`, if any.
+    fn helper(&self, op: &ResolvedOp) -> Option<FunctionValue<'ctx>> {
+        self.helpers
+            .borrow()
+            .iter()
+            .find(|(emitted, _)| emitted == op)
+            .map(|&(_, function)| function)
+    }
+
+    /// Emit the body of helper `function` for `op` with `body`, in the middle of emitting another
+    /// routine. The helper's calls share a one-slot outcome buffer, since every operation a
+    /// helper calls has at most one result.
+    ///
+    /// The builder and outcome buffer are restored whether or not `body` succeeds, and a helper
+    /// that fails is deleted, so the module stays valid and a later use can't call it.
+    fn emit_helper(
+        &self,
+        op: &ResolvedOp,
+        function: FunctionValue<'ctx>,
+        body: impl FnOnce() -> Result<(), CodeGenError>,
+    ) -> Result<(), CodeGenError> {
+        let saved_block = self.builder.get_insert_block();
+        let saved_buffer = self.outcome_buffer.get();
+        let result = (|| {
+            let entry = self.context.append_basic_block(function, "entry");
+            self.builder.position_at_end(entry);
+            let buffer_type = self.context.i64_type().array_type(1);
+            self.outcome_buffer
+                .set(Some(self.builder.build_alloca(buffer_type, "buffer")?));
+            body()?;
+            if function.verify(true) {
+                Ok(())
+            } else {
+                Err(CodeGenError::VerificationFailed)
+            }
+        })();
+        self.outcome_buffer.set(saved_buffer);
+        match saved_block {
+            Some(block) => self.builder.position_at_end(block),
+            None => self.builder.clear_insertion_position(),
+        }
+        match result {
+            Ok(()) => {
+                self.helpers.borrow_mut().push((op.clone(), function));
+                Ok(())
+            }
+            Err(error) => {
+                // SAFETY: nothing refers to the helper yet, since its callers are emitted after
+                // it and it was never added to `helpers`.
+                unsafe { function.delete() };
+                Err(error)
+            }
+        }
     }
 
     /// Find a libcluck function's declaration in the module, declaring it on first use.
