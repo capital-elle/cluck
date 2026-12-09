@@ -541,7 +541,8 @@ impl<'lib> Analyzer<'lib> {
             ast::Statement::Except {
                 statement,
                 handlers,
-            } => self.process_except(statement, handlers),
+                others,
+            } => self.process_except(statement, handlers, others.as_ref()),
             ast::Statement::InitializeVariable { name, typ, exp } => {
                 self.process_initialize_variable(name, typ, exp)
             }
@@ -648,7 +649,11 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         statement: &ast::SpannedStatement,
         handlers: &[ast::Spanned<ast::WhenHandler>],
+        others: Option<&ast::Spanned<ast::OthersHandler>>,
     ) -> Result<Statement, SemanticError> {
+        if let Some(others) = others {
+            return Err(SemanticError::Unsupported("others handler".to_owned()).at(others.span));
+        }
         // The attached statement is not a scoping unit (§8.1), so declarations in it remain
         // visible in the handlers and after the `except` statement.
         let (statement, frame) = self.with_handler_frame(handlers, |analyzer| {
@@ -675,17 +680,25 @@ impl<'lib> Analyzer<'lib> {
         handler: &ast::WhenHandler,
         caught: &[(String, Vec<TypeSpec>)],
     ) -> Result<WhenHandler, SemanticError> {
+        let decls = match &handler.args {
+            ast::HandlerArgs::Decls(decls) => decls,
+            ast::HandlerArgs::Ignored => {
+                return Err(SemanticError::Unsupported(
+                    "(*) handler arguments".to_owned(),
+                ));
+            }
+        };
         self.with_scope(|analyzer| {
             // Follow `process_heading` so handler body equates are visible in the handler's
             // declaration types (§8.3) while handler variables cannot shadow or be used in equates.
-            for decl in &handler.decls {
+            for decl in decls {
                 for name in &decl.names {
                     analyzer.bind_variable(name, TypeSpec::Null)?;
                 }
             }
             analyzer.process_equates(&handler.body.equates)?;
             let mut vars = Vec::new();
-            for decl in &handler.decls {
+            for decl in decls {
                 let decl = analyzer.process_declaration(decl)?;
                 for name in &decl.names {
                     analyzer.insert_variable_binding(name.clone(), decl.typ.clone());

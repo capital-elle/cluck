@@ -1,0 +1,13 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/except_others_multiple_vars.clu
+---
+src: |
+  p = proc ()
+    f() except
+      others (a, b: string): return
+    end
+  end p
+err: |
+  unexpected token ,, expected : at line 3, columns 14-15

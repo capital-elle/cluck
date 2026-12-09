@@ -8,9 +8,9 @@ use super::{
     body::parse_body,
     cover,
     expression::{parse_expression, try_parse_primary},
-    parse_parenthesized_list,
+    parse_comma_list, parse_parenthesized_list,
     typespec::{parse_identifier, parse_typed_names, parse_typespec},
-    ParseError, SyntaxExpectation,
+    ListDelimiter, ParseError, SyntaxExpectation,
 };
 
 /// Parse a single statement from the token stream, returning `None` at end of block.
@@ -20,12 +20,14 @@ pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatem
     };
     let span = statement.span;
     while ts.eat_if(&Token::Except) {
-        let handlers = parse_when_handlers(ts).map_err(|error| error.at(span))?;
+        let ExceptHandlers { handlers, others } =
+            parse_except_handlers(ts).map_err(|error| error.at(span))?;
         ts.skip_semi();
         statement = ast::Spanned::new(
             ast::Statement::Except {
                 statement: Box::new(statement),
                 handlers,
+                others,
             },
             span,
         );
@@ -171,19 +173,27 @@ fn parse_body_then_end(ts: &mut TokenStream) -> Result<ast::Body, ParseError> {
     Ok(body)
 }
 
-/// After `except`: `{ when_handler } "end"`.
-fn parse_when_handlers(
-    ts: &mut TokenStream,
-) -> Result<Vec<ast::Spanned<ast::WhenHandler>>, ParseError> {
+struct ExceptHandlers {
+    handlers: Vec<ast::Spanned<ast::WhenHandler>>,
+    others: Option<ast::Spanned<ast::OthersHandler>>,
+}
+
+/// After `except`: `{ when_handler } [ others_handler ] "end"`.
+fn parse_except_handlers(ts: &mut TokenStream) -> Result<ExceptHandlers, ParseError> {
     let mut handlers = vec![];
     while ts.is_next(&Token::When) {
         handlers.push(parse_when_handler(ts)?);
     }
+    let others = if ts.is_next(&Token::Others) {
+        Some(parse_others_handler(ts)?)
+    } else {
+        None
+    };
     ts.expect_next(&Token::End)?;
-    Ok(handlers)
+    Ok(ExceptHandlers { handlers, others })
 }
 
-/// Parse `when name, ... [ "(" decl, ... ")" ] ":" body`.
+/// Parse `when name, ... [ "(" decl, ... ")" | "(" "*" ")" ] ":" body`.
 fn parse_when_handler(ts: &mut TokenStream) -> Result<ast::Spanned<ast::WhenHandler>, ParseError> {
     let span = ts.current_span();
     ts.expect_next(&Token::When)?;
@@ -191,17 +201,42 @@ fn parse_when_handler(ts: &mut TokenStream) -> Result<ast::Spanned<ast::WhenHand
     while ts.eat_if(&Token::Comma) {
         names.push(parse_identifier(ts)?);
     }
-    let decls = if ts.is_next(&Token::LParen) {
-        parse_parenthesized_list(ts, parse_decl)?
+    let args = if ts.eat_if(&Token::LParen) {
+        if ts.eat_if(&Token::Mul) {
+            ts.expect_next(&Token::RParen)?;
+            ast::HandlerArgs::Ignored
+        } else {
+            ast::HandlerArgs::Decls(parse_comma_list(ts, ListDelimiter::Paren, parse_decl)?)
+        }
     } else {
-        vec![]
+        ast::HandlerArgs::Decls(vec![])
     };
     ts.expect_next(&Token::Colon)?;
     let body = parse_body(ts)?;
     Ok(ast::Spanned::new(
-        ast::WhenHandler { names, decls, body },
+        ast::WhenHandler { names, args, body },
         span,
     ))
+}
+
+/// Parse `others [ "(" idn ":" type_spec ")" ] ":" body`.
+fn parse_others_handler(
+    ts: &mut TokenStream,
+) -> Result<ast::Spanned<ast::OthersHandler>, ParseError> {
+    let span = ts.current_span();
+    ts.expect_next(&Token::Others)?;
+    let var = if ts.eat_if(&Token::LParen) {
+        let name = parse_identifier(ts)?;
+        ts.expect_next(&Token::Colon)?;
+        let typ = parse_typespec(ts)?;
+        ts.expect_next(&Token::RParen)?;
+        Some((name, typ))
+    } else {
+        None
+    };
+    ts.expect_next(&Token::Colon)?;
+    let body = parse_body(ts)?;
+    Ok(ast::Spanned::new(ast::OthersHandler { var, body }, span))
 }
 
 /// Dispatch a simple statement by the outermost form of its leading primary.

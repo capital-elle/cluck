@@ -1,0 +1,14 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/except_others_before_when.clu
+---
+src: |
+  p = proc ()
+    f() except
+      others: return
+      when e: return
+    end
+  end p
+err: |
+  unexpected token when, expected end at line 4, columns 5-9

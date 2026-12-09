@@ -1,0 +1,6 @@
+p = proc ()
+  f() except
+    others: return
+    when e: return
+  end
+end p

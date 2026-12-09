@@ -1,0 +1,28 @@
+p = proc () returns (int)
+  x: int := 0
+  f()
+    except
+      when a, b (*):
+        x := 1
+      others (why: string):
+        x := 2
+    end
+  f()
+    except
+      when c (*):
+        x := 3
+      others:
+        x := 4
+    end
+  f()
+    except
+      others:
+        x := 5
+    end
+  f()
+    except
+      others (why: string):
+        x := 6
+    end
+  return (x)
+end p
