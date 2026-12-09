@@ -545,6 +545,9 @@ impl<'lib> Analyzer<'lib> {
         match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
             ast::Statement::Signal { name, values } => self.process_signal(name, values),
+            ast::Statement::Exit { .. } => {
+                Err(SemanticError::Unsupported("exit statement".to_owned()))
+            }
             ast::Statement::Except {
                 statement,
                 handlers,

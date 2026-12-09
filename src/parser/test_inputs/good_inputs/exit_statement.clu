@@ -1,0 +1,19 @@
+p = proc (limit: int) returns (int)
+  begin
+    i: int := 0
+    while i < limit do
+      if i = 0 then
+        exit zero
+      elseif i > 10 then
+        exit pair(i, "limit")
+      end
+      i := i + 1
+    end
+  end except
+    when zero:
+      return (0)
+    when pair(n: int, label: string):
+      return (n)
+  end
+  return (limit)
+end p

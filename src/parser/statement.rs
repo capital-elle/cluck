@@ -80,6 +80,13 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
                 values: parse_opt_expression_tuple(ts)?,
             }
         }
+        Token::Exit => {
+            ts.advance();
+            ast::Statement::Exit {
+                name: parse_identifier(ts)?,
+                values: parse_opt_expression_tuple(ts)?,
+            }
+        }
         Token::If => {
             ts.advance();
             parse_if(ts)?
