@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/resignal_undeclared.clu
+---
+src: |
+  callee = proc () signals (e)
+      signal e
+  end callee
+
+  caller = proc ()
+      callee() resignal e
+  end caller
+err: |
+  'e' is not in the routine's signals clause at line 6, columns 14-22

@@ -1,0 +1,7 @@
+callee = proc () signals (e(string))
+    signal e("wrong")
+end callee
+
+caller = proc () signals (e(int))
+    callee() resignal e
+end caller

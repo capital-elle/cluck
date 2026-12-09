@@ -140,6 +140,11 @@ pub enum Statement {
         handlers: Vec<Spanned<WhenHandler>>,
         others: Option<Spanned<OthersHandler>>,
     },
+    /// `statement resignal name, ...` (CLU §12.3).
+    Resignal {
+        statement: Box<SpannedStatement>,
+        names: Spanned<Vec<String>>,
+    },
     InitializeVariable {
         name: String,
         typ: TypeSpec,

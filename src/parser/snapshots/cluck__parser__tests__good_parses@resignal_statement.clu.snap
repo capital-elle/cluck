@@ -1,0 +1,155 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/resignal_statement.clu
+---
+src: |
+  p = proc () signals (e, a, b)
+    f() resignal e
+    f() resignal a, b, failure
+    x: int := f() resignal e
+    f() resignal a except when b: end
+    f() except when a: end resignal b
+    f() resignal e;
+  end p
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "p",
+                  arg_list: [],
+                  returns: [],
+                  signals: [
+                      ExceptionSpec {
+                          name: "e",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "a",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "b",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Resignal {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "f",
+                                  ),
+                                  args: [],
+                              },
+                              names: [
+                                  "e",
+                              ],
+                          },
+                          Resignal {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "f",
+                                  ),
+                                  args: [],
+                              },
+                              names: [
+                                  "a",
+                                  "b",
+                                  "failure",
+                              ],
+                          },
+                          Resignal {
+                              statement: InitializeVariable {
+                                  name: "x",
+                                  typ: Int,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "f",
+                                          ),
+                                          args: [],
+                                      },
+                                  ),
+                              },
+                              names: [
+                                  "e",
+                              ],
+                          },
+                          Except {
+                              statement: Resignal {
+                                  statement: Invocation {
+                                      target: Identifier(
+                                          "f",
+                                      ),
+                                      args: [],
+                                  },
+                                  names: [
+                                      "a",
+                                  ],
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "b",
+                                      ],
+                                      args: Decls(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          equates: [],
+                                          statements: [],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          Resignal {
+                              statement: Except {
+                                  statement: Invocation {
+                                      target: Identifier(
+                                          "f",
+                                      ),
+                                      args: [],
+                                  },
+                                  handlers: [
+                                      WhenHandler {
+                                          names: [
+                                              "a",
+                                          ],
+                                          args: Decls(
+                                              [],
+                                          ),
+                                          body: Body {
+                                              equates: [],
+                                              statements: [],
+                                          },
+                                      },
+                                  ],
+                                  others: None,
+                              },
+                              names: [
+                                  "b",
+                              ],
+                          },
+                          Resignal {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "f",
+                                  ),
+                                  args: [],
+                              },
+                              names: [
+                                  "e",
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

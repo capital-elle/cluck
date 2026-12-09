@@ -1,0 +1,3 @@
+p = proc ()
+  own x: int := f() resignal e
+end p

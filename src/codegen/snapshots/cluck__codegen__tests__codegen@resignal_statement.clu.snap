@@ -1,0 +1,74 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/resignal_statement.clu
+---
+src: |
+  callee = proc () signals (pair(int, string))
+      signal pair(42, "hi")
+  end callee
+
+  caller = proc () signals (pair(int, string))
+      callee() resignal pair
+  end caller
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"hi" }, align 8
+
+  define i32 @CLU_proc_callee(ptr %out) {
+  entry:
+    store i64 42, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store ptr @str.0, ptr %slot, align 8
+    ret i32 2
+  }
+
+  define i32 @CLU_proc_caller(ptr %out) {
+  entry:
+    %buffer = alloca [2 x i64], align 8
+    %resignal.0 = alloca i64, align 8
+    %resignal.1 = alloca ptr, align 8
+    %status = call i32 @CLU_proc_callee(ptr %buffer)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.pair
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.pair:                                        ; preds = %entry
+    %signal_value = load i64, ptr %buffer, align 8
+    store i64 %signal_value, ptr %resignal.0, align 8
+    %slot = getelementptr inbounds i64, ptr %buffer, i64 1
+    %signal_value1 = load ptr, ptr %slot, align 8
+    store ptr %signal_value1, ptr %resignal.1, align 8
+    br label %when.pair
+
+  call.ok:                                          ; preds = %entry
+    br label %after_except
+
+  when.pair:                                        ; preds = %call.pair
+    %resignal.02 = load i64, ptr %resignal.0, align 8
+    %resignal.13 = load ptr, ptr %resignal.1, align 8
+    store i64 %resignal.02, ptr %out, align 8
+    %slot4 = getelementptr inbounds i64, ptr %out, i64 1
+    store ptr %resignal.13, ptr %slot4, align 8
+    ret i32 2
+
+  after_except:                                     ; preds = %call.ok
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)

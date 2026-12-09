@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/resignal_wrong_type.clu
+---
+src: |
+  callee = proc () signals (e(string))
+      signal e("wrong")
+  end callee
+
+  caller = proc () signals (e(int))
+      callee() resignal e
+  end caller
+err: |
+  handler for 'e' expects (Int) but 'e' carries (String) at line 6, columns 14-22

@@ -1,0 +1,5 @@
+p = proc () signals (e)
+  f() resignal e, failure
+  RESIGNAL_count: int := 0
+  RESIGNAL e
+end p

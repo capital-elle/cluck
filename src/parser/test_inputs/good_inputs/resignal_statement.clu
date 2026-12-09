@@ -1,0 +1,8 @@
+p = proc () signals (e, a, b)
+  f() resignal e
+  f() resignal a, b, failure
+  x: int := f() resignal e
+  f() resignal a except when b: end
+  f() except when a: end resignal b
+  f() resignal e;
+end p

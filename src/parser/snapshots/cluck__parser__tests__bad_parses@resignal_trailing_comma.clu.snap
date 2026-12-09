@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/resignal_trailing_comma.clu
+---
+src: |
+  p = proc ()
+    f() resignal e,
+  end p
+err: |
+  unexpected token end, expected identifier at line 3, columns 1-4

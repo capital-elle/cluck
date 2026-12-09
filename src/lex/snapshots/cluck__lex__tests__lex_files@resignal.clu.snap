@@ -1,0 +1,57 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/resignal.clu
+---
+src: |
+  p = proc () signals (e)
+    f() resignal e, failure
+    RESIGNAL_count: int := 0
+    RESIGNAL e
+  end p
+tokens: |-
+  [
+      Identifier(
+          "p",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Signals,
+      LParen,
+      Identifier(
+          "e",
+      ),
+      RParen,
+      Identifier(
+          "f",
+      ),
+      LParen,
+      RParen,
+      Resignal,
+      Identifier(
+          "e",
+      ),
+      Comma,
+      Identifier(
+          "failure",
+      ),
+      Identifier(
+          "resignal_count",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      Resignal,
+      Identifier(
+          "e",
+      ),
+      End,
+      Identifier(
+          "p",
+      ),
+  ]

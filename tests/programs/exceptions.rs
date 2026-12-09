@@ -148,3 +148,51 @@ fn non_terminating_others_reaches_after_except_when_attached_returns() {
     assert_eq!(code, Some(0));
     assert_eq!(stdout, "direct\nerr:42:ok\n");
 }
+
+#[test]
+fn resignal_forwards_listed_exceptions_and_leaves_unlisted_to_outer_handler() {
+    let (stdout, code) = build_and_run(
+        "callee = proc (mode: int) returns (string) signals (alpha, beta(int, string))
+             if mode = 1 then
+                 signal beta(42, \"hi\")
+             elseif mode = 2 then
+                 signal failure(\"boom\")
+             elseif mode = 3 then
+                 signal alpha
+             end
+             return (\"ok\")
+         end callee
+
+         middle = proc (mode: int) returns (string) signals (beta(int, string))
+             out: string := \"init\"
+             begin
+                 out := callee(mode) resignal beta, failure
+             end except others (name: string):
+                 out := \"outer:\" || name
+             end
+             return (out)
+         end middle
+
+         run_case = proc (mode: int)
+             po: stream := stream$primary_output()
+             res: string := middle(mode)
+                 except
+                     when beta (n: int, s: string):
+                         res := \"beta:\" || int$unparse(n) || \":\" || s
+                     when failure (msg: string):
+                         res := \"failure:\" || msg
+                 end
+             stream$putl(po, res)
+         end run_case
+
+         start_up = proc () returns (int)
+             run_case(0)
+             run_case(1)
+             run_case(2)
+             run_case(3)
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(code, Some(0));
+    assert_eq!(stdout, "ok\nbeta:42:hi\nfailure:boom\nouter:alpha\n");
+}
