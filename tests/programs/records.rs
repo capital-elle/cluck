@@ -479,10 +479,12 @@ fn record_equal_is_identity_and_copy1_is_a_shallow_copy() {
              show(\"alias\", p = q)
              show(\"copy\", p = c)
              show(\"not copy\", p ~= c)
+             show(\"copied\", c.x = 1 cand c.y = 2)
              c.x := 10
              show(\"original kept\", p.x = 1)
              b: boxed := boxed${corner: p, name: \"b\"}
              d: boxed := boxed$copy1(b)
+             show(\"name copied\", d.name = \"b\")
              d.corner.y := 20
              show(\"corner shared\", b.corner.y = 20)
              d.name := \"d\"
@@ -492,8 +494,8 @@ fn record_equal_is_identity_and_copy1_is_a_shallow_copy() {
     );
     assert_eq!(
         stdout,
-        "alias: yes\ncopy: no\nnot copy: yes\noriginal kept: yes\ncorner shared: yes\n\
-         name kept: yes\n"
+        "alias: yes\ncopy: no\nnot copy: yes\ncopied: yes\noriginal kept: yes\n\
+         name copied: yes\ncorner shared: yes\nname kept: yes\n"
     );
     assert_eq!(code, Some(0));
 }
