@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signals_lists_failure.clu
+---
+src: |
+  pop = proc() returns (int) signals (empty, FAILURE(string))
+      return (0)
+  end pop
+err: |
+  'failure' is implicit and can't be listed in a signals clause at line 1, columns 1-4

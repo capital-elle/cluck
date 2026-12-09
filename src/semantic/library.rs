@@ -83,6 +83,8 @@ impl Library {
     /// Register a native proc and its defining module together, so every abstraction in `lib`
     /// is guaranteed to have a matching entry in `definitions` — callers (e.g.
     /// `get_definition_module`) can rely on that invariant instead of handling a missing module.
+    /// `signals` must already be checked: distinct names, and none of them `failure` (§13.1).
+    /// `process_module` checks them while it resolves the signatures.
     pub fn add_native_proc(
         &mut self,
         name: &str,
@@ -305,6 +307,29 @@ mod tests {
             panic!("registering should fail");
         };
         assert_eq!(error.to_string(), "duplicate symbol 'helper'");
+    }
+
+    #[test]
+    fn registering_checks_the_signals_clause_without_analysis() {
+        let mut library = Library::new();
+        for (src, expected) in [
+            (
+                "p = proc() signals (e, e)\nend p\n",
+                "duplicate exception 'e' in signals clause",
+            ),
+            (
+                "p = proc() signals (failure(string))\nend p\n",
+                "'failure' is implicit and can't be listed in a signals clause",
+            ),
+        ] {
+            let module = crate::testing::utils::parse_str(src);
+            let Err(LibraryError::Semantic(error)) = library.process_module("module", &module)
+            else {
+                panic!("registering {src:?} should fail");
+            };
+            assert_eq!(error.to_string(), expected);
+            assert_eq!(library, Library::new());
+        }
     }
 
     #[test]

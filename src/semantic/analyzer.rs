@@ -382,8 +382,15 @@ impl<'lib> Analyzer<'lib> {
             .iter()
             .map(|typ| self.process_typespec(typ))
             .collect::<Result<_, _>>()?;
+        let mut names = HashSet::new();
         let mut signals = Vec::with_capacity(ast.signals.len());
         for exception in &ast.signals {
+            if exception.name == "failure" {
+                return Err(SemanticError::FailureInSignals);
+            }
+            if !names.insert(exception.name.as_str()) {
+                return Err(SemanticError::DuplicateException(exception.name.clone()));
+            }
             let types = exception
                 .types
                 .iter()
