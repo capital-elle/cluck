@@ -5,7 +5,7 @@ use crate::lex::{Token, TokenStream};
 use super::{
     ast::{self, Body, RoutineBody},
     equate::parse_equate_list,
-    statement::parse_statement,
+    statement::{parse_basic_statement, parse_statement},
     ParseError,
 };
 
@@ -64,7 +64,7 @@ fn parse_own_var(ts: &mut TokenStream) -> Result<ast::SpannedStatement, ParseErr
     ) {
         return Err(not_a_declaration());
     }
-    let declaration = parse_statement(ts)?.map(|statement| statement.node);
+    let declaration = parse_basic_statement(ts)?.map(|statement| statement.node);
     match declaration {
         Some(
             node @ (ast::Statement::Decl { .. }

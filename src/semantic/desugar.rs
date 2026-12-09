@@ -18,7 +18,7 @@ use super::builtins::{
 };
 use super::sem_tree::{
     Body, Expression, FieldInit, Module, OwnVar, Primary, Procedure, RoutineBody, Statement,
-    TopLevelItem, TypeSpec, TypedExpression,
+    TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 use crate::parser::ast;
 
@@ -66,6 +66,20 @@ fn desugar_statement(statement: Statement) -> Statement {
         Statement::Signal { name, values } => Statement::Signal {
             name,
             values: desugar_expressions(values),
+        },
+        Statement::Except {
+            statement,
+            handlers,
+        } => Statement::Except {
+            statement: Box::new(desugar_statement(*statement)),
+            handlers: handlers
+                .into_iter()
+                .map(|handler| WhenHandler {
+                    names: handler.names,
+                    vars: handler.vars,
+                    body: desugar_body(handler.body),
+                })
+                .collect(),
         },
         Statement::InitializeVariable { name, typ, exp } => Statement::InitializeVariable {
             name,
@@ -732,5 +746,35 @@ mod tests {
             },
         });
         assert_eq!(desugar_module(wrong_result_type.clone()), wrong_result_type);
+    }
+
+    #[test]
+    fn except_statement_and_handlers_are_desugared() {
+        let module = analyze(
+            "f = proc(a: array[int], x: int) returns (int)
+                 x := a[1] + (-x)
+                     except
+                         when bounds:
+                             return (1 + 2)
+                         when overflow:
+                             a[1] := array[int]$[3][1]
+                     end
+                 return (x)
+             end f",
+        );
+
+        let tree = format!("{module:#?}");
+        assert!(
+            !tree.contains("UnaryExp"),
+            "unexpected UnaryExp left in tree: {tree}"
+        );
+        assert!(
+            !tree.contains("BinaryExp"),
+            "unexpected BinaryExp left in tree: {tree}"
+        );
+        assert!(
+            !tree.contains("ArrayConstructor"),
+            "unexpected ArrayConstructor left in tree: {tree}"
+        );
     }
 }

@@ -1,0 +1,6 @@
+f = proc ()
+end f
+
+p = proc ()
+    f() except when failure (n: int): end
+end p

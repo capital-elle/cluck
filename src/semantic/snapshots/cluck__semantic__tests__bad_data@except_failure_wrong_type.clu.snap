@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/except_failure_wrong_type.clu
+---
+src: |
+  f = proc ()
+  end f
+
+  p = proc ()
+      f() except when failure (n: int): end
+  end p
+err: |
+  handler for 'failure' expects (Int) but 'failure' carries (String) at line 5, columns 16-20

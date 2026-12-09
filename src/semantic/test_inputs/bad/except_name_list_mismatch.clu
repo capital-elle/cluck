@@ -1,0 +1,6 @@
+f = proc () signals (a(int), b(string))
+end f
+
+p = proc ()
+    f() except when a, b (x: int): end
+end p

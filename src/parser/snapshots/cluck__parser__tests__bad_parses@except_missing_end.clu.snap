@@ -1,0 +1,12 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/except_missing_end.clu
+---
+src: |
+  p = proc ()
+    f() except
+      when e: return
+  end p
+err: |
+  unexpected end of file at line 4, columns 5-6

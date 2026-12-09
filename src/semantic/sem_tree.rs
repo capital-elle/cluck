@@ -437,6 +437,11 @@ pub enum Statement {
         name: String,
         values: Vec<TypedExpression>,
     },
+    /// `statement except { when ... } end` (§12.2).
+    Except {
+        statement: Box<Statement>,
+        handlers: Vec<WhenHandler>,
+    },
     InitializeVariable {
         name: String,
         typ: TypeSpec,
@@ -501,6 +506,14 @@ pub enum Statement {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {
     pub statements: Vec<Statement>,
+}
+
+/// One `when name, ... [ ( decl, ... ) ] : body` branch of an `except` statement (§12.2).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WhenHandler {
+    pub names: Vec<String>,
+    pub vars: Vec<(String, TypeSpec)>,
+    pub body: Body,
 }
 
 /// Typed expressions are expressions that have a type associated with them.  This is extra information that is
@@ -608,6 +621,10 @@ impl Statement {
             }
             // A block runs its body inline, so it terminates whenever its body does.
             Statement::Block(body) => body.terminates(),
+            Statement::Except {
+                statement,
+                handlers,
+            } => statement.terminates() && handlers.iter().all(|handler| handler.body.terminates()),
             _ => false,
         }
     }
@@ -621,7 +638,9 @@ impl Body {
 
 #[cfg(test)]
 mod tests {
-    use super::{Body, Expression, Field, Fields, Primary, Statement, TypeSpec, TypedExpression};
+    use super::{
+        Body, Expression, Field, Fields, Primary, Statement, TypeSpec, TypedExpression, WhenHandler,
+    };
     use crate::parser::ast;
     use crate::semantic::error::SemanticError;
 
@@ -688,6 +707,46 @@ mod tests {
             },
         };
         assert!(!block(vec![loop_with_break]).terminates());
+    }
+
+    #[test]
+    fn except_terminates_only_when_statement_and_all_handlers_do() {
+        let ret = Statement::Return(vec![]);
+        let noop = Statement::Decl {
+            vars: vec!["x".to_owned()],
+            typ: TypeSpec::Int,
+        };
+        let handler = |body: Body| WhenHandler {
+            names: vec!["e".to_owned()],
+            vars: vec![],
+            body,
+        };
+
+        assert!(Statement::Except {
+            statement: Box::new(ret.clone()),
+            handlers: vec![],
+        }
+        .terminates());
+        assert!(Statement::Except {
+            statement: Box::new(ret.clone()),
+            handlers: vec![handler(returning_block()), handler(returning_block())],
+        }
+        .terminates());
+        assert!(!Statement::Except {
+            statement: Box::new(noop.clone()),
+            handlers: vec![handler(returning_block())],
+        }
+        .terminates());
+        assert!(!Statement::Except {
+            statement: Box::new(ret),
+            handlers: vec![
+                handler(returning_block()),
+                handler(Body {
+                    statements: vec![noop],
+                }),
+            ],
+        }
+        .terminates());
     }
 
     #[test]
