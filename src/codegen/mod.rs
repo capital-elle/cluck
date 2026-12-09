@@ -52,7 +52,8 @@ fn codegen_call<'ctx>(
         _ => return Err(CodeGenError::UnsupportedType),
     };
     let func = lookup_function(func_name, context)?;
-    let results = context.proc_signature(target)?.returns;
+    let signature = context.proc_signature(target)?;
+    let results = signature.returns;
     if let Some(expected) = expected_results {
         if results.len() != expected {
             return Err(CodeGenError::BuildFailed(format!(
@@ -66,7 +67,7 @@ fn codegen_call<'ctx>(
         .map(|arg| to_call_arg(arg.codegen(context)?))
         .collect::<Result<Vec<_>, _>>()?;
 
-    let buffer = outcome::call_routine(func, &arg_vals, context)?;
+    let buffer = outcome::call_routine(func, &arg_vals, &signature.signals, context)?;
     if expected_results.is_none() {
         return Ok(Vec::new());
     }

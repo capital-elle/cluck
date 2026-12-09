@@ -208,6 +208,15 @@ end caller",
         caller_ir.contains("alloca [2 x i64]"),
         "expected 2-slot buffer in caller:\n{caller_ir}"
     );
+    // The caller's switch handles the external callee's signals, not just failure.
+    assert!(
+        caller_ir.contains("label %call.unhandled.pair"),
+        "{caller_ir}"
+    );
+    assert!(
+        caller_ir.contains("label %call.unhandled.zero"),
+        "{caller_ir}"
+    );
 }
 
 #[test]
@@ -231,4 +240,60 @@ fn a_signal_value_of_the_wrong_type_is_rejected() {
             "signal 'failure' values don't match its declared types".to_owned()
         )
     );
+}
+
+#[test]
+fn the_implicit_handler_turns_declared_signals_into_failure() {
+    let src = "\
+signaller = proc (i: int) returns (int) signals (zero, negative(int))
+    if i < 0 then signal negative(-i)
+    elseif i > 0 then return (i)
+    elseif i = 0 then signal zero
+    end
+end signaller
+
+classify = proc (i: int) returns (int) signals (zero)
+    return (signaller(i) + 1)
+end classify
+
+fail_deep = proc () returns (int)
+    signal failure(\"deep\")
+end fail_deep
+
+forward_failure = proc () returns (int)
+    return (fail_deep() + 1)
+end forward_failure";
+
+    with_jit(src, |engine| {
+        // SAFETY: both procedures exist with these signatures, and every buffer has TEST_SLOTS
+        // slots. The JIT stays alive while the messages are read.
+        unsafe {
+            let classify = engine
+                .get_function::<unsafe extern "C" fn(*mut u64, i64) -> u32>(&proc_symbol(
+                    "classify",
+                ))
+                .expect("classify should exist");
+            // classify declares zero too, but declaring a name doesn't pass it on (§12.2).
+            for (i, message) in [
+                (-5, &b"unhandled exception: negative"[..]),
+                (0, b"unhandled exception: zero"),
+            ] {
+                let mut slots = [UNWRITTEN; TEST_SLOTS];
+                assert_eq!(classify.call(slots.as_mut_ptr(), i), 1, "i = {i}");
+                assert_eq!(string_bytes(slots[0]), message, "i = {i}");
+            }
+            let mut slots = [UNWRITTEN; TEST_SLOTS];
+            assert_eq!(classify.call(slots.as_mut_ptr(), 7), 0);
+            assert_eq!(slots[0], 8);
+
+            let forward_failure = engine
+                .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&proc_symbol(
+                    "forward_failure",
+                ))
+                .expect("forward_failure should exist");
+            let mut slots = [UNWRITTEN; TEST_SLOTS];
+            assert_eq!(forward_failure.call(slots.as_mut_ptr()), 1);
+            assert_eq!(string_bytes(slots[0]), b"deep");
+        }
+    });
 }

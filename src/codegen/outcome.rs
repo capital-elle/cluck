@@ -9,13 +9,13 @@ use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum, FunctionValue, Poi
 use inkwell::AddressSpace;
 
 use super::error::CodeGenError;
-use super::expression::UNDESUGARED_OPERATOR_ERROR;
+use super::expression::{codegen_string_literal, UNDESUGARED_OPERATOR_ERROR};
 use super::typespec::LLVMTypes;
 use super::CodeGenContext;
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
-    Body, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
+    Body, ExceptionSpec, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
 };
 
 /// The routine returned normally.
@@ -309,6 +309,17 @@ pub(super) fn routine_type<'ctx>(
     context.context.i32_type().fn_type(&params, false)
 }
 
+/// The constant message of the `failure` that an unhandled exception `name` becomes.
+pub(super) fn unhandled_message<'ctx>(
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> BasicValueEnum<'ctx> {
+    let message = format!("unhandled exception: {name}");
+    codegen_string_literal(message.as_bytes(), context)
+        .into_pointer_value()
+        .into()
+}
+
 /// The `%out` buffer that the current routine's caller passed in.
 pub(super) fn caller_buffer<'ctx>(
     context: &CodeGenContext<'ctx>,
@@ -331,11 +342,13 @@ pub(super) fn return_status(status: u64, context: &CodeGenContext<'_>) -> Result
 /// its status. The builder continues in the block for a normal return, where the results are in
 /// the buffer, which this returns.
 ///
-/// Signals and handlers don't exist yet, so the only other status is `failure`, which the
-/// routine's implicit handler passes to its own caller unchanged.
+/// `signals` are the callee's exceptions, sorted by name. There are no `except` handlers yet, so
+/// every exception reaches the routine's implicit handler (§12.2). It passes `failure` to its own
+/// caller unchanged, and turns each of `signals` into `failure("unhandled exception: <name>")`.
 pub(super) fn call_routine<'ctx>(
     function: FunctionValue<'ctx>,
     args: &[BasicMetadataValueEnum<'ctx>],
+    signals: &[ExceptionSpec],
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
     let buffer = context.outcome_buffer()?;
@@ -357,16 +370,34 @@ pub(super) fn call_routine<'ctx>(
     let bad_status_bb = context
         .context
         .append_basic_block(current, "call.bad_status");
+    let unhandled_bbs = signals
+        .iter()
+        .map(|exception| {
+            let label = format!("call.unhandled.{}", exception.name);
+            context.context.append_basic_block(current, &label)
+        })
+        .collect::<Vec<_>>();
     let ok_bb = context.context.append_basic_block(current, "call.ok");
     let i32_type = context.context.i32_type();
-    context.builder.build_switch(
-        status,
-        bad_status_bb,
-        &[
-            (i32_type.const_int(NORMAL, false), ok_bb),
-            (i32_type.const_int(FAILURE, false), failure_bb),
-        ],
-    )?;
+    let mut cases = vec![
+        (i32_type.const_int(NORMAL, false), ok_bb),
+        (i32_type.const_int(FAILURE, false), failure_bb),
+    ];
+    cases.extend(
+        (FIRST_SIGNAL..)
+            .zip(&unhandled_bbs)
+            .map(|(status, &block)| (i32_type.const_int(status, false), block)),
+    );
+    context
+        .builder
+        .build_switch(status, bad_status_bb, &cases)?;
+
+    for (exception, &block) in signals.iter().zip(&unhandled_bbs) {
+        context.builder.position_at_end(block);
+        let message = unhandled_message(&exception.name, context);
+        store_slot(out, 0, message, &TypeSpec::String, context)?;
+        return_status(FAILURE, context)?;
+    }
 
     context.builder.position_at_end(failure_bb);
     let message = load_slot(buffer, 0, &TypeSpec::String, "message", context)?;

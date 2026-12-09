@@ -250,7 +250,8 @@ fn emit_runtime_call<'ctx>(
         let size = element_size(element_type(op)?);
         call_args.push(context.context.i64_type().const_int(size, false).into());
     }
-    let buffer = call_routine(function, &call_args, context)?;
+    // libcluck doesn't return an operation's declared signals yet. It still aborts on them.
+    let buffer = call_routine(function, &call_args, &[], context)?;
     Ok(match result {
         Some(result) => load_slot(buffer, 0, result, "result", context)?.as_any_value_enum(),
         // An operation without results is only ever a statement, which ignores this.

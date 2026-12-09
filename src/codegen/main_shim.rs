@@ -15,6 +15,8 @@ impl CodeGenContext<'_> {
     ///   failed stdout. The status is `start_up`'s `int` truncated to C `int` (`i32`), matching
     ///   standard narrowing conversion, or 0 if it has no result.
     /// - `failure` passes the message to `CLU_RT_uncaught_failure`.
+    /// - Each of `start_up`'s own exceptions passes `"unhandled exception: <name>"` to
+    ///   `CLU_RT_uncaught_failure`, as a routine's implicit handler would (§12.2).
     ///
     /// `main` returns what those return, rather than calling `exit`, so tests can run it in a JIT.
     pub fn emit_main_shim(&self, start_up: &sem_tree::Procedure) -> Result<(), CodeGenError> {
@@ -61,6 +63,14 @@ impl CodeGenContext<'_> {
         let normal_block = self.context.append_basic_block(main_function, "normal");
         let failure_block = self.context.append_basic_block(main_function, "failure");
         let bad_status_block = self.context.append_basic_block(main_function, "bad_status");
+        let unhandled_blocks = signature
+            .signals
+            .iter()
+            .map(|exception| {
+                let label = format!("unhandled.{}", exception.name);
+                self.context.append_basic_block(main_function, &label)
+            })
+            .collect::<Vec<_>>();
 
         self.builder.position_at_end(entry_block);
         let slots = outcome::slots_for(signature.max_signal_values())?;
@@ -75,14 +85,17 @@ impl CodeGenContext<'_> {
             .basic()
             .ok_or_else(|| CodeGenError::LLVMError("start_up did not return a status.".to_owned()))?
             .into_int_value();
-        self.builder.build_switch(
-            status,
-            bad_status_block,
-            &[
-                (i32_type.const_int(outcome::NORMAL, false), normal_block),
-                (i32_type.const_int(outcome::FAILURE, false), failure_block),
-            ],
-        )?;
+        let mut cases = vec![
+            (i32_type.const_int(outcome::NORMAL, false), normal_block),
+            (i32_type.const_int(outcome::FAILURE, false), failure_block),
+        ];
+        cases.extend(
+            (outcome::FIRST_SIGNAL..)
+                .zip(&unhandled_blocks)
+                .map(|(status, &block)| (i32_type.const_int(status, false), block)),
+        );
+        self.builder
+            .build_switch(status, bad_status_block, &cases)?;
 
         self.builder.position_at_end(normal_block);
         let exit_status = if returns_int {
@@ -106,6 +119,16 @@ impl CodeGenContext<'_> {
             .build_call(uncaught_failure, &[message.into()], "failed")?;
         self.builder
             .build_return(Some(&failed.try_as_basic_value().basic().unwrap()))?;
+
+        for (exception, &block) in signature.signals.iter().zip(&unhandled_blocks) {
+            self.builder.position_at_end(block);
+            let message = outcome::unhandled_message(&exception.name, self);
+            let failed = self
+                .builder
+                .build_call(uncaught_failure, &[message.into()], "failed")?;
+            self.builder
+                .build_return(Some(&failed.try_as_basic_value().basic().unwrap()))?;
+        }
 
         self.builder.position_at_end(bad_status_block);
         self.builder.build_call(bad_status, &[status.into()], "")?;

@@ -443,3 +443,20 @@ fn main_buffer_covers_start_up_signal_values() {
     // main's buffer is the only %out that is allocated rather than passed in.
     assert!(ir.contains("%out = alloca [2 x i64]"), "{ir}");
 }
+
+#[test]
+fn a_declared_signal_from_start_up_is_reported_as_unhandled() {
+    let cases = [
+        ("true", b"unhandled exception: pair".as_slice()),
+        ("false", b"unhandled exception: zero".as_slice()),
+    ];
+    for (flag, expected) in cases {
+        let src = format!(
+            "flag = proc () returns (bool)\n  return ({flag})\nend flag\n\
+             start_up = proc () signals (zero, pair(int, int))\n  \
+               if flag() then signal pair(1, 2) else signal zero end\n\
+             end start_up\n"
+        );
+        assert_eq!(uncaught_failure_of(&src), expected, "flag = {flag}");
+    }
+}

@@ -22,6 +22,9 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"two" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: negative" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [25 x i8] } { i64 25, [25 x i8] c"unhandled exception: pair" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [25 x i8] } { i64 25, [25 x i8] c"unhandled exception: zero" }, align 8
 
   define i32 @CLU_proc_signaller(ptr %out, i64 %i) {
   entry:
@@ -96,6 +99,9 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.negative
+      i32 3, label %call.unhandled.pair
+      i32 4, label %call.unhandled.zero
     ]
 
   call.failure:                                     ; preds = %entry
@@ -106,6 +112,18 @@ ir: |
   call.bad_status:                                  ; preds = %entry
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
+
+  call.unhandled.negative:                          ; preds = %entry
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.pair:                              ; preds = %entry
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.zero:                              ; preds = %entry
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
 
   call.ok:                                          ; preds = %entry
     %result = load i64, ptr %buffer, align 8
