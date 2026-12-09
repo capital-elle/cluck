@@ -132,7 +132,7 @@ pub struct CodeGenContext<'ctx> {
     /// The outcome buffer that calls in the routine being emitted share, if it makes any.
     outcome_buffer: Cell<Option<PointerValue<'ctx>>>,
     /// The helper function emitted for each record or struct operation the module uses.
-    helpers: RefCell<Vec<(ResolvedOp, FunctionValue<'ctx>)>>,
+    helpers: RefCell<HashMap<record_ops::HelperKey, (ResolvedOp, FunctionValue<'ctx>)>>,
 
     ctr: Cell<usize>,
 }
@@ -166,7 +166,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             loops: RefCell::new(vec![]),
             procs: RefCell::new(HashMap::new()),
             outcome_buffer: Cell::new(None),
-            helpers: RefCell::new(vec![]),
+            helpers: RefCell::new(HashMap::new()),
             ctr: Cell::new(0),
         }
     }
@@ -291,8 +291,7 @@ impl<'ctx> CodeGenContext<'ctx> {
     fn helper(&self, op: &ResolvedOp) -> Option<FunctionValue<'ctx>> {
         self.helpers
             .borrow()
-            .iter()
-            .find(|(emitted, _)| emitted == op)
+            .get(&record_ops::helper_key(op))
             .map(|&(_, function)| function)
     }
 
@@ -330,7 +329,9 @@ impl<'ctx> CodeGenContext<'ctx> {
         }
         match result {
             Ok(()) => {
-                self.helpers.borrow_mut().push((op.clone(), function));
+                self.helpers
+                    .borrow_mut()
+                    .insert(record_ops::helper_key(op), (op.clone(), function));
                 Ok(())
             }
             Err(error) => {

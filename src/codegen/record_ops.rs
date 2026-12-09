@@ -4,18 +4,21 @@
 //! time the module uses it for a type, because what it does depends on the type's fields. A
 //! helper follows the routine convention, so its callers handle `failure` like any other call.
 
+use std::collections::HashSet;
+
 use inkwell::module::Linkage;
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, FunctionValue, PointerValue};
 use inkwell::IntPredicate;
 
+use super::builtin::emit_builtin;
 use super::error::CodeGenError;
 use super::outcome::{call_routine, caller_buffer, load_slot, return_status, routine_type};
 use super::outcome::{store_slot, NORMAL};
-use super::record::{allocate, store_field};
+use super::record::{allocate, load_field, store_field};
 use super::typespec::LLVMTypes;
 use super::{to_call_arg, CodeGenContext};
-use crate::semantic::builtins::{HelperOp, ResolvedOp};
+use crate::semantic::builtins::{lookup, HelperOp, Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{Fields, TypeSpec};
 
 /// `record$equal`: whether both arguments are the same record.
@@ -41,7 +44,6 @@ pub(super) fn emit_identity<'ctx>(
 /// Call the helper function for `op`, emitting it first if the module doesn't have it yet.
 pub(super) fn emit_helper_call<'ctx>(
     op: &ResolvedOp,
-    helper: HelperOp,
     args: &[AnyValueEnum<'ctx>],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
@@ -61,7 +63,7 @@ pub(super) fn emit_helper_call<'ctx>(
             )));
         }
     }
-    let function = helper_function(op, helper, context)?;
+    let function = helper_function(op, context)?;
     let call_args = args
         .iter()
         .map(|&arg| to_call_arg(arg))
@@ -70,14 +72,87 @@ pub(super) fn emit_helper_call<'ctx>(
     Ok(load_slot(buffer, 0, result_type, "result", context)?.as_any_value_enum())
 }
 
+/// Identifies a helper by its operation, the owner's field list and the selector. Types are
+/// shared `Arc`s, so this is cheap where comparing whole types would walk deeply nested ones.
+/// The cache keeps the `ResolvedOp`, so no field list in a key can be freed and reused.
+pub(super) type HelperKey = (usize, usize, Option<usize>);
+
+pub(super) fn helper_key(op: &ResolvedOp) -> HelperKey {
+    let fields = match op.owner() {
+        TypeSpec::Record(fields) | TypeSpec::Struct(fields) => std::sync::Arc::as_ptr(fields),
+        _ => std::ptr::null(),
+    };
+    (
+        std::ptr::from_ref(op.op()) as usize,
+        fields as usize,
+        op.selector(),
+    )
+}
+
+/// The helper function for `op`, emitting it first if the module doesn't have it yet.
+///
+/// The helpers it calls for its components are emitted before it, innermost first, so emitting
+/// one helper never recurses into emitting another, however deeply the types nest.
 fn helper_function<'ctx>(
     op: &ResolvedOp,
-    helper: HelperOp,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
     if let Some(function) = context.helper(op) {
         return Ok(function);
     }
+    for pending in helpers_innermost_first(op, context) {
+        emit_new_helper(&pending, context)?;
+    }
+    context
+        .helper(op)
+        .ok_or_else(|| CodeGenError::BuildFailed(format!("{op} helper was not emitted")))
+}
+
+/// `op` and the helpers it needs that the module doesn't have yet, each after the ones it calls.
+fn helpers_innermost_first(op: &ResolvedOp, context: &CodeGenContext<'_>) -> Vec<ResolvedOp> {
+    let mut order = Vec::new();
+    let mut seen = HashSet::new();
+    let mut stack = vec![(op.clone(), false)];
+    while let Some((op, expanded)) = stack.pop() {
+        if expanded {
+            order.push(op);
+            continue;
+        }
+        // Types can't be recursive, so an operation seen before has already been ordered.
+        if context.helper(&op).is_some() || !seen.insert(helper_key(&op)) {
+            continue;
+        }
+        let components = component_helpers(&op);
+        stack.push((op, true));
+        stack.extend(components.into_iter().map(|component| (component, false)));
+    }
+    order
+}
+
+/// The helper operations that `op`'s helper calls directly on its components.
+fn component_helpers(op: &ResolvedOp) -> Vec<ResolvedOp> {
+    let Implementation::Helper(helper) = op.op().implementation else {
+        return Vec::new();
+    };
+    let (Some(name), TypeSpec::Record(fields) | TypeSpec::Struct(fields)) =
+        (helper.component_op(), op.owner())
+    else {
+        return Vec::new();
+    };
+    fields
+        .iter()
+        .filter_map(|field| lookup(&field.typ, name))
+        .filter(|component| matches!(component.op().implementation, Implementation::Helper(_)))
+        .collect()
+}
+
+fn emit_new_helper<'ctx>(
+    op: &ResolvedOp,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let Implementation::Helper(helper) = op.op().implementation else {
+        return Err(CodeGenError::BuildFailed(format!("{op} is not a helper")));
+    };
     let params: Vec<BasicTypeEnum> = op
         .args()
         .iter()
@@ -96,8 +171,7 @@ fn helper_function<'ctx>(
     }
     context.emit_helper(op, function, || {
         emit_helper_body(op, helper, function, context)
-    })?;
-    Ok(function)
+    })
 }
 
 fn emit_helper_body<'ctx>(
@@ -113,9 +187,10 @@ fn emit_helper_body<'ctx>(
     };
     // Parameter 0 is the outcome buffer.
     let params: Vec<BasicValueEnum> = function.get_param_iter().skip(1).collect();
-    let result: BasicValueEnum = match (helper, params.as_slice()) {
+    match (helper, params.as_slice()) {
         (HelperOp::ShallowCopy, &[object]) => {
-            shallow_copy(pointer_arg(op, object.into())?, result_type, context)?.into()
+            let copy = shallow_copy(pointer_arg(op, object.into())?, result_type, context)?;
+            return_helper_value(copy.into(), result_type, context)
         }
         (HelperOp::Replace, &[object, value]) => {
             let index = op.selector().ok_or_else(|| {
@@ -132,16 +207,130 @@ fn emit_helper_body<'ctx>(
             })?;
             let copy = shallow_copy(pointer_arg(op, object.into())?, op.owner(), context)?;
             store_field(copy, index, value, &field.typ, context)?;
-            copy.into()
+            return_helper_value(copy.into(), result_type, context)
         }
-        (HelperOp::Compare(_) | HelperOp::Copy, _) => return Err(CodeGenError::Unimplemented),
-        (HelperOp::ShallowCopy | HelperOp::Replace, _) => {
+        (HelperOp::Compare(name), &[left, right]) => {
+            emit_compare(op, name, left, right, result_type, function, context)
+        }
+        (HelperOp::Copy, &[object]) => emit_copy(op, object, result_type, context),
+        _ => Err(CodeGenError::BuildFailed(format!(
+            "{op} has the wrong number of arguments"
+        ))),
+    }
+}
+
+fn emit_compare<'ctx>(
+    op: &ResolvedOp,
+    component_op_name: &str,
+    left: BasicValueEnum<'ctx>,
+    right: BasicValueEnum<'ctx>,
+    result_type: &TypeSpec,
+    function: FunctionValue<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    if *result_type != TypeSpec::Bool {
+        return Err(CodeGenError::BuildFailed(format!(
+            "{op} must return bool, found {result_type}"
+        )));
+    }
+    let left = pointer_arg(op, left.into())?;
+    let right = pointer_arg(op, right.into())?;
+    let fields = fields_of(op.owner())?;
+    let bool_type = context.context.bool_type();
+    let false_block = context.context.append_basic_block(function, "false");
+    for (index, field) in fields.as_slice().iter().enumerate() {
+        let comp_op = lookup(&field.typ, component_op_name).ok_or_else(|| {
+            CodeGenError::BuildFailed(format!(
+                "{} has no {component_op_name} operation",
+                field.typ
+            ))
+        })?;
+        if comp_op.returns() != [TypeSpec::Bool] {
             return Err(CodeGenError::BuildFailed(format!(
-                "{op} has the wrong number of arguments"
+                "{comp_op} must return a single bool"
             )));
         }
-    };
-    store_slot(caller_buffer(context)?, 0, result, result_type, context)?;
+        let index = u32::try_from(index).map_err(|_| {
+            CodeGenError::BuildFailed("too many record or struct fields".to_owned())
+        })?;
+        let left_val = load_field(left, index, &field.typ, &field.name, context)?;
+        let right_val = load_field(right, index, &field.typ, &field.name, context)?;
+        let equal = emit_builtin(&comp_op, &[left_val.into(), right_val.into()], context)?;
+        let AnyValueEnum::IntValue(equal) = equal else {
+            return Err(CodeGenError::BuildFailed(format!(
+                "{comp_op} did not produce a bool value"
+            )));
+        };
+        if equal.get_type() != bool_type {
+            return Err(CodeGenError::BuildFailed(format!(
+                "{comp_op} produced LLVM type {:?}, expected i1",
+                equal.get_type()
+            )));
+        }
+        let next_block = context.context.append_basic_block(function, "next");
+        context
+            .builder
+            .build_conditional_branch(equal, next_block, false_block)?;
+        context.builder.position_at_end(next_block);
+    }
+    return_helper_value(bool_type.const_int(1, false).into(), result_type, context)?;
+
+    // Keep the short-circuit false block at the end of the function after any component calls.
+    if let Some(last_bb) = function.get_last_basic_block() {
+        if last_bb != false_block {
+            false_block.move_after(last_bb).map_err(|()| {
+                CodeGenError::BuildFailed("failed to reorder false block".to_owned())
+            })?;
+        }
+    }
+    context.builder.position_at_end(false_block);
+    return_helper_value(bool_type.const_zero().into(), result_type, context)
+}
+
+fn emit_copy<'ctx>(
+    op: &ResolvedOp,
+    object: BasicValueEnum<'ctx>,
+    result_type: &TypeSpec,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    if result_type != op.owner() {
+        return Err(CodeGenError::BuildFailed(format!(
+            "{op} must return {}, found {result_type}",
+            op.owner()
+        )));
+    }
+    let object = pointer_arg(op, object.into())?;
+    let fields = fields_of(op.owner())?;
+    let copy = allocate(op.owner(), context)?;
+    for (index, field) in fields.as_slice().iter().enumerate() {
+        let copy_op = lookup(&field.typ, "copy").ok_or_else(|| {
+            CodeGenError::BuildFailed(format!("{} has no copy operation", field.typ))
+        })?;
+        if copy_op.returns() != std::slice::from_ref(&field.typ) {
+            return Err(CodeGenError::BuildFailed(format!(
+                "{copy_op} must return a single {}",
+                field.typ
+            )));
+        }
+        let index = u32::try_from(index).map_err(|_| {
+            CodeGenError::BuildFailed("too many record or struct fields".to_owned())
+        })?;
+        let value = load_field(object, index, &field.typ, &field.name, context)?;
+        let copied = emit_builtin(&copy_op, &[value.into()], context)?;
+        let copied = BasicValueEnum::try_from(copied).map_err(|_| {
+            CodeGenError::BuildFailed(format!("{copy_op} did not produce a basic LLVM value"))
+        })?;
+        store_field(copy, index, copied, &field.typ, context)?;
+    }
+    return_helper_value(copy.into(), result_type, context)
+}
+
+fn return_helper_value<'ctx>(
+    result: BasicValueEnum<'ctx>,
+    typ: &TypeSpec,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    store_slot(caller_buffer(context)?, 0, result, typ, context)?;
     return_status(NORMAL, context)
 }
 
@@ -179,5 +368,45 @@ fn pointer_arg<'ctx>(
         _ => Err(CodeGenError::BuildFailed(format!(
             "{op} argument did not produce a pointer value"
         ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use inkwell::context::Context;
+
+    use crate::codegen::CodeGen;
+    use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+
+    #[test]
+    fn deeply_nested_types_emit_helpers_without_recursing() {
+        // Emitting one helper per nesting level recursively needs several KiB of stack per
+        // level, so this small stack overflows long before 200 levels unless emission iterates.
+        std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(|| compile_nested(200))
+            .expect("thread should start")
+            .join()
+            .expect("deeply nested helpers should compile");
+    }
+
+    fn compile_nested(depth: usize) {
+        let mut src = "r0 = record[n: int]\ns0 = struct[n: int]\n".to_owned();
+        for i in 1..=depth {
+            let below = i - 1;
+            src.push_str(&format!("r{i} = record[inner: r{below}, n: int]\n"));
+            src.push_str(&format!("s{i} = struct[inner: s{below}, n: int]\n"));
+        }
+        src.push_str(&format!(
+            "deep = proc(r: r{depth}, s: s{depth}) returns (bool)
+                 return (r{depth}$similar(r{depth}$copy(r), r) cand s = s{depth}$copy(s))
+             end deep\n"
+        ));
+        let (module, _) = analyze_str(&src);
+        let module = module.expect("source should analyze");
+        let llvm = Context::create();
+        let ctx = snapshot_codegen_context(&llvm, "clu_module");
+        module.codegen(&ctx).expect("source should compile");
+        ctx.module.verify().expect("module should verify");
     }
 }

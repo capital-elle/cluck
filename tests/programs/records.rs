@@ -529,3 +529,177 @@ fn struct_replace_s2r_and_r2s_make_new_objects() {
     assert_eq!(stdout, "a 1\na 5 big\na 5 big\nb 5 big\nb 9 big\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn record_similar_recurses_while_similar1_uses_component_equal() {
+    let (stdout, code) = build_and_run(
+        "inner = record[x: int]
+         outer = record[tag: string, cell: inner]
+
+         show = proc (tag: string, b: bool)
+             if b then
+                 stream$putl(stream$primary_output(), tag || \": yes\")
+             else
+                 stream$putl(stream$primary_output(), tag || \": no\")
+             end
+         end show
+
+         start_up = proc () returns (int)
+             i1: inner := inner${x: 1}
+             i2: inner := inner${x: 1}
+             a: outer := outer${tag: \"ok\", cell: i1}
+             b: outer := outer${tag: \"ok\", cell: i2}
+             c: outer := outer${tag: \"ok\", cell: i1}
+             d: outer := outer${tag: \"no\", cell: i1}
+             show(\"distinct inner similar\", outer$similar(a, b))
+             show(\"distinct inner similar1\", outer$similar1(a, b))
+             show(\"same inner similar\", outer$similar(a, c))
+             show(\"same inner similar1\", outer$similar1(a, c))
+             show(\"diff tag similar\", outer$similar(a, d))
+             show(\"diff tag similar1\", outer$similar1(a, d))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "distinct inner similar: yes\ndistinct inner similar1: no\nsame inner similar: yes\n\
+         same inner similar1: yes\ndiff tag similar: no\ndiff tag similar1: no\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn struct_equal_and_similar_compare_components_and_record_identity() {
+    let (stdout, code) = build_and_run(
+        "point = record[y, x: int]
+         pair = struct[a, b: int]
+         box = struct[pt: point, n: int]
+
+         show = proc (tag: string, b: bool)
+             if b then
+                 stream$putl(stream$primary_output(), tag || \": yes\")
+             else
+                 stream$putl(stream$primary_output(), tag || \": no\")
+             end
+         end show
+
+         start_up = proc () returns (int)
+             s1: pair := pair${a: 1, b: 2}
+             s2: pair := pair${a: 1, b: 2}
+             s3: pair := pair${a: 1, b: 3}
+             show(\"pair =\", s1 = s2)
+             show(\"pair equal\", pair$equal(s1, s2))
+             show(\"pair ~=\", s1 ~= s3)
+
+             p1: point := point${x: 1, y: 2}
+             p2: point := point${x: 1, y: 2}
+             b1: box := box${pt: p1, n: 3}
+             b2: box := box${pt: p2, n: 3}
+             b3: box := box${pt: p1, n: 3}
+             show(\"distinct record =\", b1 = b2)
+             show(\"distinct record ~=\", b1 ~= b2)
+             show(\"distinct record similar\", box$similar(b1, b2))
+             show(\"same record =\", b1 = b3)
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "pair =: yes\npair equal: yes\npair ~=: yes\ndistinct record =: no\n\
+         distinct record ~=: yes\ndistinct record similar: yes\nsame record =: yes\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn record_and_struct_copy_are_component_wise_while_copy1_is_shallow() {
+    let (stdout, code) = build_and_run(
+        "inner = record[x: int]
+         outer = record[cell: inner, n: int]
+         holder = struct[cell: inner, n: int]
+
+         show = proc (tag: string, b: bool)
+             if b then
+                 stream$putl(stream$primary_output(), tag || \": yes\")
+             else
+                 stream$putl(stream$primary_output(), tag || \": no\")
+             end
+         end show
+
+         start_up = proc () returns (int)
+             orig: outer := outer${cell: inner${x: 10}, n: 1}
+             shallow: outer := outer$copy1(orig)
+             deep: outer := outer$copy(orig)
+             deep.cell.x := 99
+             show(\"deep keeps orig\", orig.cell.x = 10)
+             show(\"deep mutated\", deep.cell.x = 99)
+             shallow.cell.x := 20
+             show(\"copy1 shares orig\", orig.cell.x = 20)
+             show(\"deep still isolated\", deep.cell.x = 99)
+
+             s: holder := holder${cell: inner${x: 5}, n: 2}
+             sc: holder := holder$copy(s)
+             show(\"struct copy not =\", s ~= sc)
+             show(\"struct copy similar\", holder$similar(s, sc))
+             sc.cell.x := 77
+             show(\"struct copy keeps orig\", s.cell.x = 5)
+             show(\"struct copy mutated\", sc.cell.x = 77)
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "deep keeps orig: yes\ndeep mutated: yes\ncopy1 shares orig: yes\n\
+         deep still isolated: yes\nstruct copy not =: yes\nstruct copy similar: yes\n\
+         struct copy keeps orig: yes\nstruct copy mutated: yes\n"
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn record_and_struct_compare_string_components_by_value() {
+    let (stdout, code) = build_and_run(
+        "rec = record[name: string, n: int]
+         st = struct[n: int, name: string]
+
+         join = proc (a, b: string) returns (string)
+             return (a || b)
+         end join
+
+         show = proc (tag: string, b: bool)
+             if b then
+                 stream$putl(stream$primary_output(), tag || \": yes\")
+             else
+                 stream$putl(stream$primary_output(), tag || \": no\")
+             end
+         end show
+
+         start_up = proc () returns (int)
+             s1: string := join(\"ab\", \"cd\")
+             s2: string := join(\"a\", \"bcd\")
+             s3: string := join(\"ab\", \"ce\")
+             r1: rec := rec${name: s1, n: 1}
+             r2: rec := rec${name: s2, n: 1}
+             r3: rec := rec${name: s3, n: 1}
+             show(\"rec =\", r1 = r2)
+             show(\"rec similar\", rec$similar(r1, r2))
+             show(\"rec similar1\", rec$similar1(r1, r2))
+             show(\"rec diff similar\", rec$similar(r1, r3))
+
+             t1: st := st${n: 1, name: s1}
+             t2: st := st${n: 1, name: s2}
+             t3: st := st${n: 1, name: s3}
+             show(\"st =\", t1 = t2)
+             show(\"st similar\", st$similar(t1, t2))
+             show(\"st diff =\", t1 = t3)
+             show(\"st diff similar\", st$similar(t1, t3))
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(
+        stdout,
+        "rec =: no\nrec similar: yes\nrec similar1: yes\nrec diff similar: no\n\
+         st =: yes\nst similar: yes\nst diff =: no\nst diff similar: no\n"
+    );
+    assert_eq!(code, Some(0));
+}

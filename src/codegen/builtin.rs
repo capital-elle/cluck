@@ -207,7 +207,7 @@ pub fn emit_builtin<'ctx>(
             emit_component_op(op, component_op, args, context)
         }
         Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
-        Implementation::Helper(helper) => emit_helper_call(op, helper, args, context),
+        Implementation::Helper(_) => emit_helper_call(op, args, context),
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
