@@ -1,0 +1,3 @@
+pop = proc() returns (int) signals (empty, bad_index(int), Empty)
+    return (0)
+end pop

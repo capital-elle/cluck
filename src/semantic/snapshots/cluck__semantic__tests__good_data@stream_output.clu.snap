@@ -238,6 +238,7 @@ lib: |-
               returns: [
                   Stream,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -249,6 +250,7 @@ lib: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),

@@ -119,6 +119,7 @@ lib: |-
               name: "nothing",
               args: [],
               returns: [],
+              signals: [],
               convention: Native,
           },
       ),
@@ -131,6 +132,7 @@ lib: |-
                   Int,
                   Bool,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -142,6 +144,7 @@ lib: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),

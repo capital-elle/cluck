@@ -1,6 +1,5 @@
 ---
 source: src/semantic/mod.rs
-assertion_line: 48
 expression: s
 input_file: src/semantic/test_inputs/good/index_string.clu
 ---
@@ -80,6 +79,7 @@ lib: |-
               returns: [
                   Char,
               ],
+              signals: [],
               convention: Native,
           },
       ),

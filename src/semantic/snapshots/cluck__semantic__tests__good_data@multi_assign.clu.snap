@@ -296,6 +296,7 @@ lib: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -305,6 +306,7 @@ lib: |-
               name: "start_up",
               args: [],
               returns: [],
+              signals: [],
               convention: Native,
           },
       ),

@@ -8,7 +8,7 @@ use super::{
     body::parse_routine_body,
     equate::parse_module_equate_list,
     parse_parenthesized_list,
-    typespec::parse_typespec,
+    typespec::{parse_identifier, parse_typespec},
     ParseError, SyntaxExpectation,
 };
 
@@ -52,6 +52,11 @@ fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::TopLevelItem, P
     } else {
         Vec::new()
     };
+    let signals = if ts.eat_if(&Token::Signals) {
+        parse_parenthesized_list(ts, parse_exception_spec)?
+    } else {
+        Vec::new()
+    };
     ts.skip_semi();
 
     let body = parse_routine_body(ts)?;
@@ -79,8 +84,20 @@ fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::TopLevelItem, P
         name,
         arg_list: args,
         returns,
+        signals,
         body,
     }))
+}
+
+/// Parse one `name [ ( type_spec, ... ) ]` entry of a signals clause.
+fn parse_exception_spec(ts: &mut TokenStream) -> Result<ast::ExceptionSpec, ParseError> {
+    let name = parse_identifier(ts)?;
+    let types = if ts.peek() == Some(&Token::LParen) {
+        parse_parenthesized_list(ts, parse_typespec)?
+    } else {
+        Vec::new()
+    };
+    Ok(ast::ExceptionSpec { name, types })
 }
 
 /// Parse a procedure's argument list, handling multi-name declarations.

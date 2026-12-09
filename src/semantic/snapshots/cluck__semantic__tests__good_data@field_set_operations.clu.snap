@@ -246,6 +246,7 @@ lib: |-
                   ),
               ],
               returns: [],
+              signals: [],
               convention: Native,
           },
       ),

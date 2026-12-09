@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/signals_empty_list.clu
+---
+src: |
+  p = proc() signals ()
+  end p
+err: |
+  unexpected token ), expected identifier at line 1, columns 21-22

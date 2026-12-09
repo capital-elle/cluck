@@ -300,6 +300,7 @@ lib: |-
                   String,
                   Bool,
               ],
+              signals: [],
               convention: Native,
           },
       ),

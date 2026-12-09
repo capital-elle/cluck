@@ -22,6 +22,7 @@ res: |-
                   name: "f",
                   arg_list: [],
                   returns: [],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],

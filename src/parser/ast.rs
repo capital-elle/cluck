@@ -54,14 +54,22 @@ pub enum TopLevelItem {
     Procedure(Procedure),
 }
 
-/// This represents a Procedure definition.  It has a name, an optional argument list and a return
-/// list, along with its body.  This does not yet model type parameters or exceptions.
+/// This represents a Procedure definition.  It has a name, an optional argument list, a return
+/// list and a signals list, along with its body.  This does not yet model type parameters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Procedure {
     pub name: String,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
+    pub signals: Vec<ExceptionSpec>,
     pub body: RoutineBody,
+}
+
+/// One `name [ ( type_spec, ... ) ]` entry in a signals clause, in source order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExceptionSpec {
+    pub name: String,
+    pub types: Vec<TypeSpec>,
 }
 
 /// A Decl is variable declaration phrase.  In CLU this may include 1 or more identifiers that map

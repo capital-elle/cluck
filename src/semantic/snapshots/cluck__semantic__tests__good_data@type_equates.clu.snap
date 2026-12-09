@@ -405,6 +405,7 @@ lib: |-
                       ),
                   ),
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -424,6 +425,7 @@ lib: |-
                       ),
                   ),
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -435,6 +437,7 @@ lib: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),

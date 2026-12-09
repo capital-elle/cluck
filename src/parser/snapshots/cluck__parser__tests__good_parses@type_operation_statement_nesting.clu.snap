@@ -35,6 +35,7 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],

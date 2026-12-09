@@ -1,0 +1,9 @@
+pop = proc (s: int) returns (int) signals (empty, bad_index(int))
+  return (s)
+end pop
+
+no_results = proc () signals (oops)
+end no_results
+
+lookup = proc (key: string) signals (not_found(string, int), overflow);
+end lookup

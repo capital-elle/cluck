@@ -1,0 +1,2 @@
+p = proc() signals (e) returns (int)
+end p

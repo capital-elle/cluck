@@ -1,0 +1,3 @@
+pop = proc (s: int) returns (int) Signals (empty, bad_index(int))
+  return (s)
+end pop

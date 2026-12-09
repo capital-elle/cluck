@@ -130,6 +130,7 @@ lib: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -143,6 +144,7 @@ lib: |-
               returns: [
                   String,
               ],
+              signals: [],
               convention: Native,
           },
       ),

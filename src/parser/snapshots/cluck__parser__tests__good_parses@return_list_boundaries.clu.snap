@@ -27,6 +27,7 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],
@@ -52,6 +53,7 @@ res: |-
                       Int,
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],
@@ -93,6 +95,7 @@ res: |-
                   name: "bare_then_call",
                   arg_list: [],
                   returns: [],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],

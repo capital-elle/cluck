@@ -1,0 +1,51 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/signals_clause.clu
+---
+src: |
+  pop = proc (s: int) returns (int) Signals (empty, bad_index(int))
+    return (s)
+  end pop
+tokens: |-
+  [
+      Identifier(
+          "pop",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      Identifier(
+          "s",
+      ),
+      Colon,
+      Int,
+      RParen,
+      Returns,
+      LParen,
+      Int,
+      RParen,
+      Signals,
+      LParen,
+      Identifier(
+          "empty",
+      ),
+      Comma,
+      Identifier(
+          "bad_index",
+      ),
+      LParen,
+      Int,
+      RParen,
+      RParen,
+      Return,
+      LParen,
+      Identifier(
+          "s",
+      ),
+      RParen,
+      End,
+      Identifier(
+          "pop",
+      ),
+  ]

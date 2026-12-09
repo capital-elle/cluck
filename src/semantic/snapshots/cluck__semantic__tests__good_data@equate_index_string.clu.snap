@@ -1,6 +1,5 @@
 ---
 source: src/semantic/mod.rs
-assertion_line: 48
 expression: s
 input_file: src/semantic/test_inputs/good/equate_index_string.clu
 ---
@@ -34,6 +33,7 @@ lib: |-
               name: "start_up",
               args: [],
               returns: [],
+              signals: [],
               convention: Native,
           },
       ),

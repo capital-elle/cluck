@@ -7,7 +7,7 @@ use crate::parser::ast;
 
 use super::analyzer::{Analyzer, Binding};
 use super::error::SemanticError;
-use super::sem_tree::TypeSpec;
+use super::sem_tree::{ExceptionSpec, TypeSpec};
 
 /// The calling convention used by an abstraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,6 +24,8 @@ pub enum Abstraction {
         name: String,
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
+        /// Sorted by name.
+        signals: Vec<ExceptionSpec>,
         convention: Convention,
     },
 }
@@ -81,22 +83,29 @@ impl Library {
     /// Register a native proc and its defining module together, so every abstraction in `lib`
     /// is guaranteed to have a matching entry in `definitions` — callers (e.g.
     /// `get_definition_module`) can rely on that invariant instead of handling a missing module.
+    /// `signals` must already be checked: distinct names, and none of them `failure` (§13.1).
+    /// `process_module` checks them while it resolves the signatures.
     pub fn add_native_proc(
         &mut self,
         name: &str,
         mod_name: &str,
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
+        mut signals: Vec<ExceptionSpec>,
     ) -> Result<(), LibraryError> {
         if self.lib.contains_key(name) || self.equates.contains_key(name) {
             return Err(LibraryError::DuplicateName(name.to_owned()));
         }
+        // Declared signals get status numbers in name order (cluck_internals/exceptions.md), so
+        // the order in the signals clause, which doesn't matter in CLU (§7.14), is dropped here.
+        signals.sort_by(|a, b| a.name.cmp(&b.name));
         self.lib.insert(
             name.to_owned(),
             Abstraction::Proc {
                 name: name.to_owned(),
                 args,
                 returns,
+                signals,
                 convention: Convention::Native,
             },
         );
@@ -169,7 +178,13 @@ impl Library {
             Analyzer::resolve_signatures(module, self).map_err(LibraryError::Semantic)?;
         for (item, signature) in module.components.iter().zip(signatures) {
             let ast::TopLevelItem::Procedure(procedure) = &item.node;
-            self.add_native_proc(&procedure.name, mod_name, signature.args, signature.returns)?;
+            self.add_native_proc(
+                &procedure.name,
+                mod_name,
+                signature.args,
+                signature.returns,
+                signature.signals,
+            )?;
         }
         Ok(())
     }
@@ -197,6 +212,7 @@ mod tests {
                 name: name.to_owned(),
                 arg_list,
                 returns: Vec::new(),
+                signals: Vec::new(),
                 body: RoutineBody {
                     equates: Vec::new(),
                     own_vars: Vec::new(),
@@ -211,7 +227,13 @@ mod tests {
     fn existing_name_leaves_library_unchanged() {
         let mut library = Library::new();
         library
-            .add_native_proc("existing", "original", vec![TypeSpec::Bool], Vec::new())
+            .add_native_proc(
+                "existing",
+                "original",
+                vec![TypeSpec::Bool],
+                Vec::new(),
+                Vec::new(),
+            )
             .unwrap();
         let before = library.clone();
         let module = Module {
@@ -288,6 +310,29 @@ mod tests {
     }
 
     #[test]
+    fn registering_checks_the_signals_clause_without_analysis() {
+        let mut library = Library::new();
+        for (src, expected) in [
+            (
+                "p = proc() signals (e, e)\nend p\n",
+                "duplicate exception 'e' in signals clause",
+            ),
+            (
+                "p = proc() signals (failure(string))\nend p\n",
+                "'failure' is implicit and can't be listed in a signals clause",
+            ),
+        ] {
+            let module = crate::testing::utils::parse_str(src);
+            let Err(LibraryError::Semantic(error)) = library.process_module("module", &module)
+            else {
+                panic!("registering {src:?} should fail");
+            };
+            assert_eq!(error.to_string(), expected);
+            assert_eq!(library, Library::new());
+        }
+    }
+
+    #[test]
     fn multi_name_declaration_expands_to_one_argument_per_name() {
         let mut library = Library::new();
         let module = Module {
@@ -309,6 +354,7 @@ mod tests {
                 name: "proc".to_owned(),
                 args: vec![TypeSpec::Int, TypeSpec::Int],
                 returns: Vec::new(),
+                signals: Vec::new(),
                 convention: Convention::Native,
             })
         );
@@ -350,11 +396,11 @@ mod tests {
         register_equate_file_str(&mut library, "helper = 1").unwrap();
 
         assert_eq!(
-            library.add_native_proc("helper", "module", Vec::new(), Vec::new()),
+            library.add_native_proc("helper", "module", Vec::new(), Vec::new(), Vec::new()),
             Err(LibraryError::DuplicateName("helper".to_owned()))
         );
         library
-            .add_native_proc("other", "module", Vec::new(), Vec::new())
+            .add_native_proc("other", "module", Vec::new(), Vec::new(), Vec::new())
             .unwrap();
         assert_eq!(
             register_equate_file_str(&mut library, "late = 3"),

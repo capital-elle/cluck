@@ -74,6 +74,7 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [
                           Equate {
@@ -105,6 +106,7 @@ res: |-
                   returns: [
                       Bool,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],

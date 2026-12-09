@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signals_duplicate_exception.clu
+---
+src: |
+  pop = proc() returns (int) signals (empty, bad_index(int), Empty)
+      return (0)
+  end pop
+err: |
+  duplicate exception 'empty' in signals clause at line 1, columns 1-4
