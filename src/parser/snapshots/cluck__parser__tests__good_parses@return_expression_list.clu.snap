@@ -42,6 +42,7 @@ res: |-
                       Int,
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],
@@ -96,6 +97,7 @@ res: |-
                       Bool,
                       String,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],
@@ -182,6 +184,7 @@ res: |-
                       Int,
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],
@@ -237,6 +240,7 @@ res: |-
                   name: "stop",
                   arg_list: [],
                   returns: [],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],

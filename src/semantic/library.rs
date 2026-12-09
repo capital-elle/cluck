@@ -197,6 +197,7 @@ mod tests {
                 name: name.to_owned(),
                 arg_list,
                 returns: Vec::new(),
+                signals: Vec::new(),
                 body: RoutineBody {
                     equates: Vec::new(),
                     own_vars: Vec::new(),

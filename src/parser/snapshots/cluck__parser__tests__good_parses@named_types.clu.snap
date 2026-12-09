@@ -40,6 +40,7 @@ res: |-
                           "stream",
                       ),
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],

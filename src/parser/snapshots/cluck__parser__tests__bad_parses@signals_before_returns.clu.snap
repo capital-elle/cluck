@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/signals_before_returns.clu
+---
+src: |
+  p = proc() signals (e) returns (int)
+  end p
+err: |
+  unexpected token returns, expected end at line 1, columns 24-31

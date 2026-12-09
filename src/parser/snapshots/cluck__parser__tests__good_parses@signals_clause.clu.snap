@@ -1,0 +1,114 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/signals_clause.clu
+---
+src: |
+  pop = proc (s: int) returns (int) signals (empty, bad_index(int))
+    return (s)
+  end pop
+
+  no_results = proc () signals (oops)
+  end no_results
+
+  lookup = proc (key: string) signals (not_found(string, int), overflow);
+  end lookup
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pop",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "empty",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "bad_index",
+                          types: [
+                              Int,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "s",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "no_results",
+                  arg_list: [],
+                  returns: [],
+                  signals: [
+                      ExceptionSpec {
+                          name: "oops",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "lookup",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "key",
+                          ],
+                          typ: String,
+                      },
+                  ],
+                  returns: [],
+                  signals: [
+                      ExceptionSpec {
+                          name: "not_found",
+                          types: [
+                              String,
+                              Int,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "overflow",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+  }

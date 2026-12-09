@@ -124,6 +124,7 @@ res: |-
                           ],
                       ),
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [
                           Equate {

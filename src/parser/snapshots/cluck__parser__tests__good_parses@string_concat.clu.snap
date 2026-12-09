@@ -30,6 +30,7 @@ res: |-
                   returns: [
                       Bool,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       equates: [],
                       own_vars: [],

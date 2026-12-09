@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/signals_empty_types.clu
+---
+src: |
+  p = proc() signals (bad())
+  end p
+err: |
+  unexpected token ), expected type specifier at line 1, columns 25-26
