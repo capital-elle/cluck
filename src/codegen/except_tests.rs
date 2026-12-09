@@ -158,6 +158,41 @@ end handle_both";
 }
 
 #[test]
+fn when_handler_receives_every_value_of_a_multi_value_signal() {
+    let src = "\
+raise3 = proc (flag: bool) signals (e(bool, int, string))
+    signal e(flag, -7, \"hi\")
+end raise3
+
+catch3 = proc (flag: bool) returns (bool, int, string)
+    raise3(flag)
+        except when e (b: bool, n: int, s: string):
+            return (b, n, s)
+        end
+    return (false, 0, \"none\")
+end catch3";
+
+    with_jit(src, |engine| {
+        // SAFETY: `catch3` takes one `bool` (`i1`) after `%out` and writes 3 slots.
+        let catch3 = unsafe {
+            engine
+                .get_function::<unsafe extern "C" fn(*mut u64, bool) -> u32>(&proc_symbol("catch3"))
+                .expect("catch3 should exist")
+        };
+        for flag in [true, false] {
+            let mut slots = [u64::MAX; TEST_SLOTS];
+            // SAFETY: `slots` has `TEST_SLOTS` 8-byte slots, sufficient for `catch3`.
+            let status = unsafe { catch3.call(slots.as_mut_ptr(), flag) };
+            assert_eq!(status, 0);
+            assert_eq!(slots[0] & 0xff, u64::from(flag), "flag = {flag}");
+            assert_eq!(slots[1] as i64, -7);
+            // SAFETY: the JIT is alive and slot 2 holds the caught string.
+            assert_eq!(unsafe { string_bytes(slots[2]) }, b"hi");
+        }
+    });
+}
+
+#[test]
 fn execution_and_attached_declarations_continue_after_except() {
     let src = "\
 signaller = proc (i: int) returns (int) signals (zero, negative(int))
