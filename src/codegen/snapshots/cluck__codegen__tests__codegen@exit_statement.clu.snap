@@ -1,0 +1,109 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/exit_statement.clu
+---
+src: |
+  find_match = proc (limit: int, target: int) returns (int)
+      i: int := 0
+      begin
+          while i < limit do
+              if i = target then
+                  exit found(i)
+              end
+              i := i + 1
+          end
+      end except
+          when found (v: int):
+              return (v)
+      end
+      return (-1)
+  end find_match
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  define i32 @CLU_proc_find_match(ptr %out, i64 %limit, i64 %target) {
+  entry:
+    %limit1 = alloca i64, align 8
+    store i64 %limit, ptr %limit1, align 8
+    %target2 = alloca i64, align 8
+    store i64 %target, ptr %target2, align 8
+    %i = alloca i64, align 8
+    store i64 0, ptr %i, align 8
+    %v = alloca i64, align 8
+    br label %whilecond
+
+  whilecond:                                        ; preds = %add.overflow.ok, %entry
+    %i3 = load i64, ptr %i, align 8
+    %limit4 = load i64, ptr %limit1, align 8
+    %lt = icmp slt i64 %i3, %limit4
+    %whilecond5 = icmp ne i1 %lt, false
+    br i1 %whilecond5, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    %i6 = load i64, ptr %i, align 8
+    %target7 = load i64, ptr %target2, align 8
+    %equal = icmp eq i64 %i6, %target7
+    %ifcond = icmp ne i1 %equal, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %whilebody
+    %i8 = load i64, ptr %i, align 8
+    store i64 %i8, ptr %v, align 8
+    br label %when.found
+
+  else:                                             ; preds = %whilebody
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %i9 = load i64, ptr %i, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i9, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %ifcont
+    call void @llvm.trap()
+    unreachable
+
+  add.overflow.ok:                                  ; preds = %ifcont
+    store i64 %add.result, ptr %i, align 8
+    br label %whilecond
+
+  whileexit:                                        ; preds = %whilecond
+    br label %after_except
+
+  when.found:                                       ; preds = %then
+    %v10 = load i64, ptr %v, align 8
+    store i64 %v10, ptr %out, align 8
+    ret i32 0
+
+  after_except:                                     ; preds = %whileexit
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 1)
+    %minus.result = extractvalue { i64, i1 } %minus, 0
+    %minus.overflowed = extractvalue { i64, i1 } %minus, 1
+    br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
+
+  minus.overflow:                                   ; preds = %after_except
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok:                                ; preds = %after_except
+    store i64 %minus.result, ptr %out, align 8
+    ret i32 0
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

@@ -40,7 +40,7 @@ impl Statement {
         match self {
             Statement::Return(exps) => codegen_return(exps, context),
             Statement::Signal { name, values } => codegen_signal(name, values, context),
-            Statement::Exit { .. } => Err(CodeGenError::Unimplemented),
+            Statement::Exit { name, values } => codegen_exit(name, values, context),
             Statement::Except {
                 statement,
                 handlers,
@@ -145,6 +145,40 @@ fn codegen_signal<'ctx>(
         )));
     }
     pass_back(values, status, context)
+}
+
+/// `exit name(values)` evaluates its expressions left to right, stores them directly into the
+/// target `when` handler's variables, and branches to its body (§12.4).
+fn codegen_exit<'ctx>(
+    name: &str,
+    values: &[TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let evaluated = evaluate_all(values, context)?;
+    let target = context
+        .resolve_handler(name)
+        .ok_or_else(|| CodeGenError::BuildFailed(format!("exit '{name}' has no target handler")))?;
+    let HandlerBinding::Values(vars) = &target.binding else {
+        return Err(CodeGenError::BuildFailed(format!(
+            "exit '{name}' target handler does not accept exit"
+        )));
+    };
+    if !values
+        .iter()
+        .map(|value| &value.typ)
+        .eq(vars.iter().map(|(_, typ)| typ))
+    {
+        return Err(CodeGenError::BuildFailed(format!(
+            "exit '{name}' values don't match its target handler's types"
+        )));
+    }
+    for ((var_ptr, _), value) in vars.iter().zip(evaluated) {
+        context.builder.build_store(*var_ptr, value)?;
+    }
+    context
+        .builder
+        .build_unconditional_branch(target.body_block)?;
+    Ok(())
 }
 
 /// Store the values of `exps` in the caller's buffer and return `status`. Every value is

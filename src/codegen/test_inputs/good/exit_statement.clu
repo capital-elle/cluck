@@ -1,0 +1,15 @@
+find_match = proc (limit: int, target: int) returns (int)
+    i: int := 0
+    begin
+        while i < limit do
+            if i = target then
+                exit found(i)
+            end
+            i := i + 1
+        end
+    end except
+        when found (v: int):
+            return (v)
+    end
+    return (-1)
+end find_match

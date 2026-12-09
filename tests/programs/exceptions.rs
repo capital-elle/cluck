@@ -196,3 +196,122 @@ fn resignal_forwards_listed_exceptions_and_leaves_unlisted_to_outer_handler() {
     assert_eq!(code, Some(0));
     assert_eq!(stdout, "ok\nbeta:42:hi\nfailure:boom\nouter:alpha\n");
 }
+
+#[test]
+fn exit_from_search_loop_and_zero_value_exit() {
+    let (stdout, code) = build_and_run(
+        "search = proc (limit: int, target: int)
+             po: stream := stream$primary_output()
+             res: string := \"none\"
+             i: int := 0
+             begin
+                 while i < limit do
+                     if i = target then
+                         exit found(i)
+                     end
+                     i := i + 1
+                 end
+             end except
+                 when found (v: int):
+                     res := \"found:\" || int$unparse(v)
+             end
+             stream$putl(po, res)
+         end search
+
+         run_done = proc ()
+             po: stream := stream$primary_output()
+             begin
+                 exit done
+             end except
+                 when done:
+                     stream$putl(po, \"done\")
+             end
+             stream$putl(po, \"after done\")
+         end run_done
+
+         start_up = proc () returns (int)
+             search(5, 3)
+             search(5, 9)
+             run_done()
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(code, Some(0));
+    assert_eq!(stdout, "found:3\nnone\ndone\nafter done\n");
+}
+
+#[test]
+fn exit_composition_outer_handler_name_list_and_failure() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             po: stream := stream$primary_output()
+             begin
+                 begin
+                     exit trigger
+                 end except
+                     when trigger:
+                         exit tag(\"from inner handler\")
+                     when tag (s: string):
+                         stream$putl(po, \"wrong inner: \" || s)
+                 end
+             end except
+                 when tag (s: string):
+                     stream$putl(po, \"outer: \" || s)
+             end
+
+             begin
+                 exit b(2)
+             end except
+                 when a, b (n: int):
+                     stream$putl(po, \"ab:\" || int$unparse(n))
+             end
+
+             begin
+                 exit failure(\"x\")
+             end except
+                 when failure (s: string):
+                     stream$putl(po, s)
+             end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(code, Some(0));
+    assert_eq!(stdout, "outer: from inner handler\nab:2\nx\n");
+}
+
+#[test]
+fn exit_evaluates_values_left_to_right_and_handles_exceptions_in_values() {
+    let (stdout, code) = build_and_run(
+        "f = proc (n: int) returns (int)
+             po: stream := stream$primary_output()
+             stream$putl(po, \"eval:\" || int$unparse(n))
+             return (n)
+         end f
+
+         g = proc () returns (int) signals (oops)
+             signal oops
+         end g
+
+         start_up = proc () returns (int)
+             po: stream := stream$primary_output()
+             begin
+                 exit pair(f(1), f(2))
+             end except
+                 when pair (a: int, b: int):
+                     stream$putl(po, \"pair:\" || int$unparse(a) || \",\" || int$unparse(b))
+             end
+
+             begin
+                 exit found(g())
+             end except
+                 when oops:
+                     stream$putl(po, \"oops\")
+                 when found (v: int):
+                     stream$putl(po, \"found:\" || int$unparse(v))
+             end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(code, Some(0));
+    assert_eq!(stdout, "eval:1\neval:2\npair:1,2\noops\n");
+}
