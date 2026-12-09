@@ -5,8 +5,8 @@ use inkwell::context::Context;
 
 use super::{proc_symbol, CodeGen, CodeGenError};
 use crate::semantic::sem_tree::{
-    Body, Expression, HandlerArgs, Primary, Statement, TopLevelItem, TypeSpec, TypedExpression,
-    WhenHandler,
+    Body, Expression, HandlerArgs, OthersHandler, Primary, Statement, TopLevelItem, TypeSpec,
+    TypedExpression, WhenHandler,
 };
 use crate::testing::utils::{
     analyze_str, proc1, snapshot_codegen_context, string_bytes, with_jit, TEST_SLOTS,
@@ -404,7 +404,7 @@ fn failed_except_restores_handler_stack_and_scopes() {
             names: vec!["e".to_owned()],
             args: HandlerArgs::Vars(vec![("hv".to_owned(), TypeSpec::Int)]),
             body: Body {
-                statements: vec![assign_missing],
+                statements: vec![assign_missing.clone()],
             },
         }],
         others: None,
@@ -416,4 +416,55 @@ fn failed_except_restores_handler_stack_and_scopes() {
     assert!(context.handlers.borrow().is_empty());
     assert_eq!(context.scopes.borrow().len(), 1);
     assert!(context.get_symbol("hv").is_none());
+
+    let failing_others = Statement::Except {
+        statement: Box::new(Statement::Decl {
+            vars: vec!["ok2".to_owned()],
+            typ: TypeSpec::Int,
+        }),
+        handlers: vec![],
+        others: Some(OthersHandler {
+            var: Some("ov".to_owned()),
+            body: Body {
+                statements: vec![assign_missing.clone()],
+            },
+        }),
+    };
+    assert_eq!(
+        failing_others.codegen(&context).unwrap_err(),
+        CodeGenError::SymbolNotFoundInScope("missing".to_owned())
+    );
+    assert!(context.handlers.borrow().is_empty());
+    assert_eq!(context.scopes.borrow().len(), 1);
+    assert!(context.get_symbol("ov").is_none());
+}
+
+#[test]
+fn bare_others_catches_declared_signals_and_failure() {
+    let src = "\
+callee = proc (mode: int) returns (int) signals (e(int))
+    if mode = 0 then
+        signal e(9)
+    elseif mode = 1 then
+        signal failure(\"boom\")
+    end
+    return (mode)
+end callee
+
+catch_any = proc (mode: int) returns (int)
+    n: int := callee(mode)
+        except
+            others:
+                n := -1
+        end
+    return (n)
+end catch_any";
+
+    with_jit(src, |engine| {
+        // SAFETY: `catch_any` takes one `int` and returns one `int`.
+        let catch_any = unsafe { proc1::<i64>(engine, "catch_any") };
+        assert_eq!(catch_any(0) as i64, -1);
+        assert_eq!(catch_any(1) as i64, -1);
+        assert_eq!(catch_any(5) as i64, 5);
+    });
 }

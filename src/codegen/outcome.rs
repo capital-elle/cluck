@@ -11,12 +11,11 @@ use inkwell::AddressSpace;
 use super::error::CodeGenError;
 use super::expression::{codegen_string_literal, UNDESUGARED_OPERATOR_ERROR};
 use super::typespec::LLVMTypes;
-use super::{CodeGenContext, WhenTarget};
+use super::{CodeGenContext, HandlerBinding, HandlerTarget};
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
-    Body, ExceptionSpec, Expression, HandlerArgs, Primary, RoutineBody, Statement, TypeSpec,
-    TypedExpression,
+    Body, ExceptionSpec, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
 };
 
 /// The routine returned normally.
@@ -85,16 +84,12 @@ impl BufferSizer<'_, '_> {
                 handlers,
                 others,
             } => {
-                if others.is_some()
-                    || handlers
-                        .iter()
-                        .any(|handler| matches!(handler.args, HandlerArgs::Ignored))
-                {
-                    return Err(CodeGenError::Unimplemented);
-                }
                 self.statement(statement)?;
                 for handler in handlers {
                     self.body(&handler.body)?;
+                }
+                if let Some(others) = others {
+                    self.body(&others.body)?;
                 }
                 Ok(())
             }
@@ -357,13 +352,17 @@ pub(super) fn return_status(status: u64, context: &CodeGenContext<'_>) -> Result
     Ok(())
 }
 
-/// Verify that a `when` handler's variables match the exception's value types.
+/// Verify that a `when` handler's bound variables match the exception's value types.
+/// `(*)` and `others` handlers ignore carried values and do not require matching types.
 fn check_handler_types(
     name: &str,
     exception_types: &[TypeSpec],
-    handler: &WhenTarget<'_>,
+    handler: &HandlerTarget<'_>,
 ) -> Result<(), CodeGenError> {
-    if !handler.vars.iter().map(|(_, typ)| typ).eq(exception_types) {
+    let HandlerBinding::Values(vars) = &handler.binding else {
+        return Ok(());
+    };
+    if !vars.iter().map(|(_, typ)| typ).eq(exception_types) {
         return Err(CodeGenError::BuildFailed(format!(
             "when handler for '{name}' vars don't match exception types"
         )));
@@ -371,16 +370,27 @@ fn check_handler_types(
     Ok(())
 }
 
-/// Emit a landing block that loads an exception's values from `buffer` into `handler`'s variables
-/// and branches to the handler body.
+/// Emit a landing block that binds an exception's payload (values or name) and branches to the
+/// handler body.
 fn emit_handler_landing<'ctx>(
     buffer: PointerValue<'ctx>,
-    handler: &WhenTarget<'ctx>,
+    exception_name: &str,
+    handler: &HandlerTarget<'ctx>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
-    for (slot_index, (var_ptr, var_typ)) in (0u32..).zip(&handler.vars) {
-        let value = load_slot(buffer, slot_index, var_typ, "signal_value", context)?;
-        context.builder.build_store(*var_ptr, value)?;
+    match &handler.binding {
+        HandlerBinding::Values(vars) => {
+            for (slot_index, (var_ptr, var_typ)) in (0u32..).zip(vars) {
+                let value = load_slot(buffer, slot_index, var_typ, "signal_value", context)?;
+                context.builder.build_store(*var_ptr, value)?;
+            }
+        }
+        HandlerBinding::Name(var_ptr) => {
+            let name_literal =
+                codegen_string_literal(exception_name.as_bytes(), context).into_pointer_value();
+            context.builder.build_store(*var_ptr, name_literal)?;
+        }
+        HandlerBinding::Ignore => {}
     }
     context
         .builder
@@ -466,7 +476,7 @@ pub(super) fn call_routine<'ctx>(
     for ((exception, handler), &block) in signals.iter().zip(&signal_handlers).zip(&signal_bbs) {
         context.builder.position_at_end(block);
         if let Some(handler) = handler {
-            emit_handler_landing(buffer, handler, context)?;
+            emit_handler_landing(buffer, &exception.name, handler, context)?;
         } else {
             let message = unhandled_message(&exception.name, context);
             store_slot(
@@ -482,7 +492,7 @@ pub(super) fn call_routine<'ctx>(
 
     context.builder.position_at_end(failure_bb);
     if let Some(ref handler) = failure_handler {
-        emit_handler_landing(buffer, handler, context)?;
+        emit_handler_landing(buffer, "failure", handler, context)?;
     } else {
         let message = load_slot(buffer, 0, &TypeSpec::String, "message", context)?;
         store_slot(

@@ -1,0 +1,29 @@
+callee = proc (mode: int) returns (int) signals (empty, pair(int, string))
+    if mode = 0 then
+        signal empty
+    elseif mode = 1 then
+        signal pair(42, "hi")
+    elseif mode = 2 then
+        signal failure("boom")
+    end
+    return (mode)
+end callee
+
+handle_star = proc (mode: int) returns (int)
+    n: int := callee(mode)
+        except
+            when empty, pair (*):
+                n := -1
+        end
+    return (n)
+end handle_star
+
+handle_others = proc (mode: int) returns (string)
+    out: string := "ok"
+    dummy: int := callee(mode)
+        except
+            others (s: string):
+                out := s
+        end
+    return (out)
+end handle_others
