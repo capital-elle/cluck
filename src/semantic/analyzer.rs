@@ -451,6 +451,9 @@ impl<'lib> Analyzer<'lib> {
     fn process_statement(&mut self, ast: &ast::Statement) -> Result<Statement, SemanticError> {
         match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
+            ast::Statement::Signal { .. } => {
+                Err(SemanticError::Unsupported("signal statement".to_owned()))
+            }
             ast::Statement::InitializeVariable { name, typ, exp } => {
                 self.process_initialize_variable(name, typ, exp)
             }

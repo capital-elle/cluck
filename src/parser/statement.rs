@@ -9,7 +9,7 @@ use super::{
     cover,
     expression::{parse_expression, try_parse_primary},
     parse_parenthesized_list,
-    typespec::{parse_typed_names, parse_typespec},
+    typespec::{parse_identifier, parse_typed_names, parse_typespec},
     ParseError, SyntaxExpectation,
 };
 
@@ -32,6 +32,13 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
         Token::Return => {
             ts.advance();
             parse_return(ts)?
+        }
+        Token::Signal => {
+            ts.advance();
+            ast::Statement::Signal {
+                name: parse_identifier(ts)?,
+                values: parse_opt_expression_tuple(ts)?,
+            }
         }
         Token::If => {
             ts.advance();
@@ -66,12 +73,18 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
 
 /// After `return`: optional `( expression, ... )`.
 fn parse_return(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
-    let exprs = if ts.is_next(&Token::LParen) {
-        parse_parenthesized_list(ts, parse_expression)?
+    Ok(ast::Statement::Return(parse_opt_expression_tuple(ts)?))
+}
+
+/// An optional `( expression, ... )`, as `return` and `signal` take.
+fn parse_opt_expression_tuple(
+    ts: &mut TokenStream,
+) -> Result<Vec<ast::SpannedExpression>, ParseError> {
+    if ts.is_next(&Token::LParen) {
+        parse_parenthesized_list(ts, parse_expression)
     } else {
-        vec![]
-    };
-    Ok(ast::Statement::Return(exprs))
+        Ok(vec![])
+    }
 }
 
 /// After `if`: `condition "then" body { "elseif" condition "then" body } [ "else" body ] "end"`.
