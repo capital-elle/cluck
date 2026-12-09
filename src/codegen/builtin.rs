@@ -402,6 +402,7 @@ mod tests {
                 name: "build".to_owned(),
                 arg_list: vec![],
                 returns: vec![exp.typ.clone()],
+                signals: vec![],
                 body: RoutineBody {
                     own_vars: vec![],
                     statements: vec![Statement::Return(vec![exp])],

@@ -30,6 +30,25 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "negative",
+                          types: [
+                              Int,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "pair",
+                          types: [
+                              Bool,
+                              String,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "zero",
+                          types: [],
+                      },
+                  ],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [

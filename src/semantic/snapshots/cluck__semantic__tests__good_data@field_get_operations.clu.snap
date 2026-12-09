@@ -50,6 +50,7 @@ res: |-
                       String,
                       Bool,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [

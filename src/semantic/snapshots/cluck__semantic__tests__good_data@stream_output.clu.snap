@@ -41,6 +41,7 @@ res: |-
                   returns: [
                       Stream,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
@@ -115,6 +116,7 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [

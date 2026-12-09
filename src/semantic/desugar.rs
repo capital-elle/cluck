@@ -681,6 +681,7 @@ mod tests {
                 name: "f".to_owned(),
                 arg_list: vec![],
                 returns: vec![expr.typ.clone()],
+                signals: vec![],
                 body: RoutineBody {
                     own_vars: vec![],
                     statements: vec![Statement::Return(vec![expr])],

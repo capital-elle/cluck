@@ -294,6 +294,7 @@ impl<'lib> Analyzer<'lib> {
                         name: p.name.clone(),
                         arg_list: heading.args,
                         returns: heading.returns,
+                        signals: signals.clone(),
                         body: analyzer.process_routine_body(&p.body)?,
                     })
                 });
@@ -310,7 +311,12 @@ impl<'lib> Analyzer<'lib> {
             if self.lib.get_definition_module(name) == Some(self.module_name.as_str()) {
                 continue;
             }
-            let Abstraction::Proc { args, returns, .. } = self
+            let Abstraction::Proc {
+                args,
+                returns,
+                signals,
+                ..
+            } = self
                 .lib
                 .get_proc(name)
                 .map_err(|_| SemanticError::UndefinedSymbol(name.clone()))?;
@@ -318,6 +324,7 @@ impl<'lib> Analyzer<'lib> {
                 name: name.clone(),
                 args: args.clone(),
                 returns: returns.clone(),
+                signals: signals.clone(),
             });
         }
         Ok(protos)

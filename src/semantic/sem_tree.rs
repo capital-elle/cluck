@@ -24,6 +24,8 @@ pub struct Prototype {
     pub name: String,
     pub args: Vec<TypeSpec>,
     pub returns: Vec<TypeSpec>,
+    /// Sorted by name.
+    pub signals: Vec<ExceptionSpec>,
 }
 
 /// One exception a routine can signal, with the types of the values it carries.
@@ -39,13 +41,16 @@ pub enum TopLevelItem {
     Procedure(Procedure),
 }
 
-/// This represents a Procedure definition. It has a name, an optional argument list and a return
-/// list, along with its body. This does not yet model type parameters or exceptions.
+/// This represents a Procedure definition. It has a name, an optional argument list, a return
+/// list and the exceptions it signals, along with its body. This does not yet model type
+/// parameters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Procedure {
     pub name: String,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
+    /// Sorted by name.
+    pub signals: Vec<ExceptionSpec>,
     pub body: RoutineBody,
 }
 

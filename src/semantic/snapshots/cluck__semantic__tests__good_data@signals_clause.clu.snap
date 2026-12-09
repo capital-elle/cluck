@@ -26,6 +26,23 @@ res: |-
                   returns: [
                       Int,
                   ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad_index",
+                          types: [
+                              Int,
+                              String,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "empty",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "overflow",
+                          types: [],
+                      },
+                  ],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [

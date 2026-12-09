@@ -74,6 +74,7 @@ res: |-
                           },
                       ),
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
@@ -122,6 +123,7 @@ res: |-
                           },
                       ),
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
@@ -180,6 +182,7 @@ res: |-
                           },
                       ),
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [],
                       statements: [
@@ -244,6 +247,7 @@ res: |-
                           },
                       ),
                   ],
+                  signals: [],
                   body: RoutineBody {
                       own_vars: [
                           OwnVar {
