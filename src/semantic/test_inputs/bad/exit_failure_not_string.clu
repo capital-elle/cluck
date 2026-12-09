@@ -1,0 +1,7 @@
+p = proc ()
+    begin
+        exit failure(3)
+    end except
+        when failure (n: int):
+    end
+end p

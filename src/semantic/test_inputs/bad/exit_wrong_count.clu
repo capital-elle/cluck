@@ -1,0 +1,7 @@
+p = proc ()
+    begin
+        exit e(1)
+    end except
+        when e (a, b: int):
+    end
+end p

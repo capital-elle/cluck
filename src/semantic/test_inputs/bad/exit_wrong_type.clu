@@ -1,0 +1,7 @@
+p = proc ()
+    begin
+        exit e("bad")
+    end except
+        when e (n: int):
+    end
+end p

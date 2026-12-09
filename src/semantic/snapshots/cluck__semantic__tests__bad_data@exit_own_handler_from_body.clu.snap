@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/exit_own_handler_from_body.clu
+---
+src: |
+  p = proc ()
+      begin
+      end except
+          when e (n: int):
+              exit e(n)
+      end
+  end p
+err: |
+  exit 'e' has no enclosing explicit 'when e' handler at line 5, columns 13-17

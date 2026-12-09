@@ -437,6 +437,11 @@ pub enum Statement {
         name: String,
         values: Vec<TypedExpression>,
     },
+    /// `exit name(values)`: transfers control to the closest enclosing `when name` handler (§12.4).
+    Exit {
+        name: String,
+        values: Vec<TypedExpression>,
+    },
     /// `statement except { when ... } [ others ... ] end` (§12.2).
     Except {
         statement: Box<Statement>,
@@ -629,6 +634,7 @@ impl Statement {
         match self {
             Statement::Return(_)
             | Statement::Signal { .. }
+            | Statement::Exit { .. }
             | Statement::Break
             | Statement::Continue => true,
             Statement::If { then, else_, .. } => {
@@ -680,6 +686,11 @@ mod tests {
         .terminates());
         assert!(block(vec![Statement::Return(vec![])]).terminates());
         assert!(block(vec![Statement::Signal {
+            name: "e".to_owned(),
+            values: vec![],
+        }])
+        .terminates());
+        assert!(block(vec![Statement::Exit {
             name: "e".to_owned(),
             values: vec![],
         }])

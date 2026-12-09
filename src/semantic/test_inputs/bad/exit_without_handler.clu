@@ -1,0 +1,3 @@
+p = proc ()
+    exit missing(1)
+end p

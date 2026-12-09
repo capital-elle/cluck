@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/exit_failure_not_string.clu
+---
+src: |
+  p = proc ()
+      begin
+          exit failure(3)
+      end except
+          when failure (n: int):
+      end
+  end p
+err: |
+  type mismatch: expected String, got Int at line 3, columns 9-13

@@ -40,6 +40,7 @@ impl Statement {
         match self {
             Statement::Return(exps) => codegen_return(exps, context),
             Statement::Signal { name, values } => codegen_signal(name, values, context),
+            Statement::Exit { .. } => Err(CodeGenError::Unimplemented),
             Statement::Except {
                 statement,
                 handlers,

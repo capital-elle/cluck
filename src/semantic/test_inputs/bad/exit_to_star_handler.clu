@@ -1,0 +1,7 @@
+p = proc ()
+    begin
+        exit e
+    end except
+        when e (*):
+    end
+end p

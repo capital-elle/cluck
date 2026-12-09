@@ -1,0 +1,64 @@
+find_first = proc (limit: int) returns (int)
+    x: int := 0
+    begin
+        while x < limit do
+            if x = 3 then
+                exit found(x)
+            end
+            x := x + 1
+        end
+        exit done
+    end except
+        when found (v: int):
+            return (v)
+        when done:
+            return (-1)
+    end
+end find_first
+
+shared_handler = proc () returns (int)
+    begin
+        exit b(1)
+    end except
+        when a, b (n: int):
+            return (n)
+    end
+end shared_handler
+
+skips_unrelated = proc () returns (int)
+    begin
+        begin
+            exit target(7)
+        end except
+            when other:
+                return (0)
+        end
+    end except
+        when target (n: int):
+            return (n)
+    end
+end skips_unrelated
+
+exit_failure = proc () returns (int)
+    begin
+        exit failure("x")
+    end except
+        when failure (s: string):
+            return (string$size(s))
+    end
+end exit_failure
+
+exit_from_handler = proc () returns (int)
+    begin
+        begin
+            exit outer("ok")
+        end except
+            when outer (s: string):
+                exit outer(string$size(s))
+        end
+    end except
+        when outer (n: int):
+            return (n)
+    end
+    return (0)
+end exit_from_handler
