@@ -4,11 +4,11 @@ use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
 use super::outcome::{caller_buffer, return_status, store_slot, FAILURE, FIRST_SIGNAL, NORMAL};
 use super::typespec::LLVMTypes;
-use super::{codegen_call, CodeGen, CodeGenContext, LoopTargets};
-use crate::semantic::sem_tree::{Body, Statement, TypeSpec, TypedExpression};
+use super::{codegen_call, CodeGen, CodeGenContext, HandlerFrame, LoopTargets, WhenTarget};
+use crate::semantic::sem_tree::{Body, Statement, TypeSpec, TypedExpression, WhenHandler};
 
 use inkwell::basic_block::BasicBlock;
-use inkwell::values::{BasicValueEnum, IntValue, PointerValue};
+use inkwell::values::{BasicValueEnum, FunctionValue, IntValue, PointerValue};
 
 /// Emits each statement in order into the current basic block.
 ///
@@ -35,7 +35,10 @@ impl Statement {
         match self {
             Statement::Return(exps) => codegen_return(exps, context),
             Statement::Signal { name, values } => codegen_signal(name, values, context),
-            Statement::Except { .. } => Err(CodeGenError::Unimplemented),
+            Statement::Except {
+                statement,
+                handlers,
+            } => codegen_except(statement, handlers, context),
             Statement::Decl { vars, typ } => {
                 for name in vars {
                     declare(name, typ, context)?;
@@ -201,14 +204,85 @@ fn codegen_while<'ctx>(
 
     // Blocks emitted for the body (e.g. nested loops) were appended after `exit_bb`. Move it
     // back to the end so the blocks are laid out in source order.
+    move_block_to_end(function, exit_bb)?;
+    context.builder.position_at_end(exit_bb);
+    Ok(())
+}
+
+fn codegen_except<'ctx>(
+    statement: &Statement,
+    handlers: &[WhenHandler],
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let function = context.current_function()?;
+
+    let mut targets = Vec::with_capacity(handlers.len());
+    for handler in handlers {
+        let vars = handler
+            .vars
+            .iter()
+            .map(|(name, typ)| {
+                let ptr = context.build_entry_alloca(typ.to_basic_type(context), name)?;
+                Ok((ptr, typ.clone()))
+            })
+            .collect::<Result<Vec<_>, CodeGenError>>()?;
+        let label = format!("when.{}", handler.names.join("_"));
+        targets.push(WhenTarget {
+            names: handler.names.clone(),
+            vars,
+            body_block: context.context.append_basic_block(function, &label),
+        });
+    }
+
+    let after_bb = context.context.append_basic_block(function, "after_except");
+
+    // The attached statement is not a scoping unit (§8.1), so declarations in it stay visible
+    // in the handlers and after the `except` statement.
+    let frame = HandlerFrame {
+        handlers: targets.clone(),
+    };
+    context.with_handlers(frame, || statement.codegen(context))?;
+
+    let mut reaches_after = !statement.terminates();
+    if reaches_after {
+        context.builder.build_unconditional_branch(after_bb)?;
+    }
+
+    for (handler, target) in handlers.iter().zip(targets) {
+        move_block_to_end(function, target.body_block)?;
+        context.builder.position_at_end(target.body_block);
+        context.with_scope(|| {
+            for ((name, _), (ptr, typ)) in handler.vars.iter().zip(&target.vars) {
+                context.add_symbol(name, *ptr, typ)?;
+            }
+            handler.body.codegen(context)
+        })?;
+        if !handler.body.terminates() {
+            context.builder.build_unconditional_branch(after_bb)?;
+            reaches_after = true;
+        }
+    }
+
+    move_block_to_end(function, after_bb)?;
+    context.builder.position_at_end(after_bb);
+    if !reaches_after {
+        context.builder.build_unreachable()?;
+    }
+    Ok(())
+}
+
+/// Move `block` to the end of `function` so nested control-flow blocks appear in source order.
+fn move_block_to_end<'ctx>(
+    function: FunctionValue<'ctx>,
+    block: BasicBlock<'ctx>,
+) -> Result<(), CodeGenError> {
     if let Some(last_bb) = function.get_last_basic_block() {
-        if last_bb != exit_bb {
-            exit_bb.move_after(last_bb).map_err(|()| {
-                CodeGenError::BuildFailed("failed to reorder while exit block".to_owned())
+        if last_bb != block {
+            block.move_after(last_bb).map_err(|()| {
+                CodeGenError::BuildFailed("failed to reorder basic block".to_owned())
             })?;
         }
     }
-    context.builder.position_at_end(exit_bb);
     Ok(())
 }
 

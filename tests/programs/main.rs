@@ -6,6 +6,7 @@ mod common;
 mod arrays;
 mod equates;
 mod evaluation;
+mod exceptions;
 mod failures;
 mod output;
 mod own_variables;

@@ -1,0 +1,21 @@
+signaller = proc (i: int) returns (int) signals (zero, negative(int))
+    if i < 0 then
+        signal negative(-i)
+    elseif i > 0 then
+        return (i)
+    else
+        signal zero
+    end
+end signaller
+
+classify = proc (i: int) returns (int)
+    n: int
+    n := signaller(i)
+        except
+            when negative (m: int):
+                n := m
+            when zero:
+                n := 0
+        end
+    return (n)
+end classify

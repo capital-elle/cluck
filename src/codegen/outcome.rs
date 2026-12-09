@@ -11,7 +11,7 @@ use inkwell::AddressSpace;
 use super::error::CodeGenError;
 use super::expression::{codegen_string_literal, UNDESUGARED_OPERATOR_ERROR};
 use super::typespec::LLVMTypes;
-use super::CodeGenContext;
+use super::{CodeGenContext, WhenTarget};
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
@@ -79,7 +79,16 @@ impl BufferSizer<'_, '_> {
             Statement::Return(exps) | Statement::Signal { values: exps, .. } => {
                 self.expressions(exps)
             }
-            Statement::Except { .. } => Err(CodeGenError::Unimplemented),
+            Statement::Except {
+                statement,
+                handlers,
+            } => {
+                self.statement(statement)?;
+                for handler in handlers {
+                    self.body(&handler.body)?;
+                }
+                Ok(())
+            }
             Statement::InitializeVariable { exp, .. } | Statement::Assign { exp, .. } => {
                 self.expression(exp)
             }
@@ -339,13 +348,46 @@ pub(super) fn return_status(status: u64, context: &CodeGenContext<'_>) -> Result
     Ok(())
 }
 
+/// Verify that a `when` handler's variables match the exception's value types.
+fn check_handler_types(
+    name: &str,
+    exception_types: &[TypeSpec],
+    handler: &WhenTarget<'_>,
+) -> Result<(), CodeGenError> {
+    if !handler.vars.iter().map(|(_, typ)| typ).eq(exception_types) {
+        return Err(CodeGenError::BuildFailed(format!(
+            "when handler for '{name}' vars don't match exception types"
+        )));
+    }
+    Ok(())
+}
+
+/// Emit a landing block that loads an exception's values from `buffer` into `handler`'s variables
+/// and branches to the handler body.
+fn emit_handler_landing<'ctx>(
+    buffer: PointerValue<'ctx>,
+    handler: &WhenTarget<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    for (slot_index, (var_ptr, var_typ)) in (0u32..).zip(&handler.vars) {
+        let value = load_slot(buffer, slot_index, var_typ, "signal_value", context)?;
+        context.builder.build_store(*var_ptr, value)?;
+    }
+    context
+        .builder
+        .build_unconditional_branch(handler.body_block)?;
+    Ok(())
+}
+
 /// Call a routine under the convention, passing the current routine's buffer, and dispatch on
 /// its status. The builder continues in the block for a normal return, where the results are in
 /// the buffer, which this returns.
 ///
-/// `signals` are the callee's exceptions, sorted by name. There are no `except` handlers yet, so
-/// every exception reaches the routine's implicit handler (§12.2). It passes `failure` to its own
-/// caller unchanged, and turns each of `signals` into `failure("unhandled exception: <name>")`.
+/// `signals` are the callee's exceptions, sorted by name. Each exception (including `failure`)
+/// resolves against the enclosing `except` handlers from innermost to outermost; any exception with
+/// no matching `when` handler reaches the routine's implicit handler (§12.2), which passes
+/// `failure` to its caller unchanged and turns each declared signal into
+/// `failure("unhandled exception: <name>")`.
 pub(super) fn call_routine<'ctx>(
     function: FunctionValue<'ctx>,
     args: &[BasicMetadataValueEnum<'ctx>],
@@ -353,7 +395,21 @@ pub(super) fn call_routine<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
     let buffer = context.outcome_buffer()?;
-    let out = caller_buffer(context)?;
+    let failure_handler = context.resolve_handler("failure");
+    if let Some(ref handler) = failure_handler {
+        check_handler_types("failure", &[TypeSpec::String], handler)?;
+    }
+    let signal_handlers = signals
+        .iter()
+        .map(|exception| {
+            let handler = context.resolve_handler(&exception.name);
+            if let Some(ref handler) = handler {
+                check_handler_types(&exception.name, &exception.types, handler)?;
+            }
+            Ok(handler)
+        })
+        .collect::<Result<Vec<_>, CodeGenError>>()?;
+
     let bad_status_function = context.bad_status_function()?;
     let current = context.current_function()?;
 
@@ -371,10 +427,15 @@ pub(super) fn call_routine<'ctx>(
     let bad_status_bb = context
         .context
         .append_basic_block(current, "call.bad_status");
-    let unhandled_bbs = signals
+    let signal_bbs = signals
         .iter()
-        .map(|exception| {
-            let label = format!("call.unhandled.{}", exception.name);
+        .zip(&signal_handlers)
+        .map(|(exception, handler)| {
+            let label = if handler.is_some() {
+                format!("call.{}", exception.name)
+            } else {
+                format!("call.unhandled.{}", exception.name)
+            };
             context.context.append_basic_block(current, &label)
         })
         .collect::<Vec<_>>();
@@ -386,24 +447,44 @@ pub(super) fn call_routine<'ctx>(
     ];
     cases.extend(
         (FIRST_SIGNAL..)
-            .zip(&unhandled_bbs)
+            .zip(&signal_bbs)
             .map(|(status, &block)| (i32_type.const_int(status, false), block)),
     );
     context
         .builder
         .build_switch(status, bad_status_bb, &cases)?;
 
-    for (exception, &block) in signals.iter().zip(&unhandled_bbs) {
+    for ((exception, handler), &block) in signals.iter().zip(&signal_handlers).zip(&signal_bbs) {
         context.builder.position_at_end(block);
-        let message = unhandled_message(&exception.name, context);
-        store_slot(out, 0, message, &TypeSpec::String, context)?;
-        return_status(FAILURE, context)?;
+        if let Some(handler) = handler {
+            emit_handler_landing(buffer, handler, context)?;
+        } else {
+            let message = unhandled_message(&exception.name, context);
+            store_slot(
+                caller_buffer(context)?,
+                0,
+                message,
+                &TypeSpec::String,
+                context,
+            )?;
+            return_status(FAILURE, context)?;
+        }
     }
 
     context.builder.position_at_end(failure_bb);
-    let message = load_slot(buffer, 0, &TypeSpec::String, "message", context)?;
-    store_slot(out, 0, message, &TypeSpec::String, context)?;
-    return_status(FAILURE, context)?;
+    if let Some(ref handler) = failure_handler {
+        emit_handler_landing(buffer, handler, context)?;
+    } else {
+        let message = load_slot(buffer, 0, &TypeSpec::String, "message", context)?;
+        store_slot(
+            caller_buffer(context)?,
+            0,
+            message,
+            &TypeSpec::String,
+            context,
+        )?;
+        return_status(FAILURE, context)?;
+    }
 
     context.builder.position_at_end(bad_status_bb);
     context

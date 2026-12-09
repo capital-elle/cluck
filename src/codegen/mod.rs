@@ -140,6 +140,20 @@ pub struct LoopTargets<'ctx> {
     pub break_block: BasicBlock<'ctx>,
 }
 
+/// A `when` handler's target block, matched names, and variable allocas.
+#[derive(Debug, Clone)]
+pub(super) struct WhenTarget<'ctx> {
+    pub(super) names: Vec<String>,
+    pub(super) vars: Vec<(PointerValue<'ctx>, sem_tree::TypeSpec)>,
+    pub(super) body_block: BasicBlock<'ctx>,
+}
+
+/// The `when` handlers attached to one enclosing `except` statement.
+#[derive(Debug, Clone)]
+pub(super) struct HandlerFrame<'ctx> {
+    pub(super) handlers: Vec<WhenTarget<'ctx>>,
+}
+
 #[derive(Debug)]
 pub struct CodeGenContext<'ctx> {
     pub context: &'ctx Context,
@@ -148,6 +162,8 @@ pub struct CodeGenContext<'ctx> {
     scopes: RefCell<Vec<HashMap<String, Symbol<'ctx>>>>,
     /// The loops enclosing the code being emitted, innermost last.
     loops: RefCell<Vec<LoopTargets<'ctx>>>,
+    /// The `except` statements enclosing the code being emitted, innermost last.
+    handlers: RefCell<Vec<HandlerFrame<'ctx>>>,
     /// The signature of every CLU procedure declared in the module, by CLU name.
     procs: RefCell<HashMap<String, ProcSignature>>,
     /// The outcome buffer that calls in the routine being emitted share, if it makes any.
@@ -187,6 +203,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             module,
             scopes: RefCell::new(vec![HashMap::new()]),
             loops: RefCell::new(vec![]),
+            handlers: RefCell::new(vec![]),
             procs: RefCell::new(HashMap::new()),
             outcome_buffer: Cell::new(None),
             routine_signals: RefCell::new(Vec::new()),
@@ -280,6 +297,30 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.loops.borrow().last().copied()
     }
 
+    /// Emit `body` inside an `except` statement's handler frame, popping it whether or not
+    /// `body` succeeds.
+    pub(super) fn with_handlers<T>(
+        &self,
+        frame: HandlerFrame<'ctx>,
+        body: impl FnOnce() -> Result<T, CodeGenError>,
+    ) -> Result<T, CodeGenError> {
+        self.handlers.borrow_mut().push(frame);
+        let result = body();
+        self.handlers.borrow_mut().pop();
+        result
+    }
+
+    /// Find the innermost enclosing `when` handler for `name`, if any.
+    pub(super) fn resolve_handler(&self, name: &str) -> Option<WhenTarget<'ctx>> {
+        self.handlers.borrow().iter().rev().find_map(|frame| {
+            frame
+                .handlers
+                .iter()
+                .find(|handler| handler.names.iter().any(|n| n == name))
+                .cloned()
+        })
+    }
+
     /// Record the signature of a CLU procedure that the module declares.
     fn register_proc(&self, name: &str, signature: ProcSignature) {
         self.procs.borrow_mut().insert(name.to_owned(), signature);
@@ -328,6 +369,7 @@ impl<'ctx> CodeGenContext<'ctx> {
     ) -> Result<(), CodeGenError> {
         let saved_block = self.builder.get_insert_block();
         let saved_buffer = self.outcome_buffer.get();
+        let saved_handlers = self.handlers.take();
         let result = (|| {
             let entry = self.context.append_basic_block(function, "entry");
             self.builder.position_at_end(entry);
@@ -341,6 +383,7 @@ impl<'ctx> CodeGenContext<'ctx> {
                 Err(CodeGenError::VerificationFailed)
             }
         })();
+        self.handlers.replace(saved_handlers);
         self.outcome_buffer.set(saved_buffer);
         match saved_block {
             Some(block) => self.builder.position_at_end(block),
@@ -457,6 +500,9 @@ mod array_constructor_tests;
 
 #[cfg(test)]
 mod control_flow_tests;
+
+#[cfg(test)]
+mod except_tests;
 
 #[cfg(test)]
 mod main_shim_tests;
