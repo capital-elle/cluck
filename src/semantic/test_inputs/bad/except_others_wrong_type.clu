@@ -1,0 +1,6 @@
+f = proc () signals (e)
+end f
+
+p = proc ()
+    f() except others (s: int): end
+end p

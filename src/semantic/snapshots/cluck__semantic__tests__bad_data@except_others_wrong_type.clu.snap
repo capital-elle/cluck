@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/except_others_wrong_type.clu
+---
+src: |
+  f = proc () signals (e)
+  end f
+
+  p = proc ()
+      f() except others (s: int): end
+  end p
+err: |
+  type mismatch: expected String, got Int at line 5, columns 16-22

@@ -5,7 +5,9 @@ use super::error::CodeGenError;
 use super::outcome::{caller_buffer, return_status, store_slot, FAILURE, FIRST_SIGNAL, NORMAL};
 use super::typespec::LLVMTypes;
 use super::{codegen_call, CodeGen, CodeGenContext, HandlerFrame, LoopTargets, WhenTarget};
-use crate::semantic::sem_tree::{Body, Statement, TypeSpec, TypedExpression, WhenHandler};
+use crate::semantic::sem_tree::{
+    Body, HandlerArgs, OthersHandler, Statement, TypeSpec, TypedExpression, WhenHandler,
+};
 
 use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicValueEnum, FunctionValue, IntValue, PointerValue};
@@ -38,7 +40,8 @@ impl Statement {
             Statement::Except {
                 statement,
                 handlers,
-            } => codegen_except(statement, handlers, context),
+                others,
+            } => codegen_except(statement, handlers, others.as_ref(), context),
             Statement::Decl { vars, typ } => {
                 for name in vars {
                     declare(name, typ, context)?;
@@ -212,14 +215,20 @@ fn codegen_while<'ctx>(
 fn codegen_except<'ctx>(
     statement: &Statement,
     handlers: &[WhenHandler],
+    others: Option<&OthersHandler>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
+    if others.is_some() {
+        return Err(CodeGenError::Unimplemented);
+    }
     let function = context.current_function()?;
 
     let mut targets = Vec::with_capacity(handlers.len());
     for handler in handlers {
-        let vars = handler
-            .vars
+        let HandlerArgs::Vars(handler_vars) = &handler.args else {
+            return Err(CodeGenError::Unimplemented);
+        };
+        let vars = handler_vars
             .iter()
             .map(|(name, typ)| {
                 let ptr = context.build_entry_alloca(typ.to_basic_type(context), name)?;
@@ -249,10 +258,13 @@ fn codegen_except<'ctx>(
     }
 
     for (handler, target) in handlers.iter().zip(targets) {
+        let HandlerArgs::Vars(handler_vars) = &handler.args else {
+            unreachable!("ignored handlers rejected above");
+        };
         move_block_to_end(function, target.body_block)?;
         context.builder.position_at_end(target.body_block);
         context.with_scope(|| {
-            for ((name, _), (ptr, typ)) in handler.vars.iter().zip(&target.vars) {
+            for ((name, _), (ptr, typ)) in handler_vars.iter().zip(&target.vars) {
                 context.add_symbol(name, *ptr, typ)?;
             }
             handler.body.codegen(context)

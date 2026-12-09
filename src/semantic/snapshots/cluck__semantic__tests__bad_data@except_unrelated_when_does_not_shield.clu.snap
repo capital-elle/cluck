@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/except_unrelated_when_does_not_shield.clu
+---
+src: |
+  f = proc () signals (e)
+  end f
+
+  p = proc ()
+      begin
+          f() except when other: end
+      end except when e (x: int): end
+  end p
+err: |
+  handler for 'e' expects (Int) but 'e' carries () at line 7, columns 16-20

@@ -1,0 +1,702 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/others_handler.clu
+---
+src: |
+  raise_empty = proc () signals (e)
+      signal e
+  end raise_empty
+
+  raise_int = proc () signals (e(int))
+      signal e(1)
+  end raise_int
+
+  raise_pair = proc (flag: bool) signals (a(int, bool), b(string))
+      if flag then signal a(1, true) else signal b("ok") end
+  end raise_pair
+
+  start_up = proc () returns (int)
+      n: int := 0
+
+      raise_empty()
+          except
+              others:
+                  n := 1
+          end
+
+      raise_int()
+          except
+              others (why: string):
+                  n := string$size(why)
+          end
+
+      raise_int()
+          except
+              others (why: str):
+                  str = string
+                  n := string$size(why)
+          end
+
+      raise_pair(true)
+          except
+              when a, b (*):
+                  n := 2
+          end
+
+      begin
+          raise_empty()
+              except
+                  others:
+                      n := 3
+              end
+      end except
+          when e (x: int):
+              n := x
+      end
+
+      a: array[int] := array[int]$[1, 2]
+          except
+              others (why: string):
+                  a := array[int]$[]
+                  n := string$size(why)
+          end
+
+      return (n)
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "raise_empty",
+                  arg_list: [],
+                  returns: [],
+                  signals: [
+                      ExceptionSpec {
+                          name: "e",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Signal {
+                              name: "e",
+                              values: [],
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "raise_int",
+                  arg_list: [],
+                  returns: [],
+                  signals: [
+                      ExceptionSpec {
+                          name: "e",
+                          types: [
+                              Int,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Signal {
+                              name: "e",
+                              values: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "raise_pair",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "flag",
+                          ],
+                          typ: Bool,
+                      },
+                  ],
+                  returns: [],
+                  signals: [
+                      ExceptionSpec {
+                          name: "a",
+                          types: [
+                              Int,
+                              Bool,
+                          ],
+                      },
+                      ExceptionSpec {
+                          name: "b",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      Identifier(
+                                          "flag",
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Signal {
+                                          name: "a",
+                                          values: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          Signal {
+                                              name: "b",
+                                              values: [
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          StringLiteral(
+                                                              "ok",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "n",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          0,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "raise_empty",
+                                  ),
+                                  args: [],
+                              },
+                              handlers: [],
+                              others: Some(
+                                  OthersHandler {
+                                      var: None,
+                                      body: Body {
+                                          statements: [
+                                              Assign {
+                                                  name: "n",
+                                                  exp: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ),
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "raise_int",
+                                  ),
+                                  args: [],
+                              },
+                              handlers: [],
+                              others: Some(
+                                  OthersHandler {
+                                      var: Some(
+                                          "why",
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Assign {
+                                                  name: "n",
+                                                  exp: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  string$size,
+                                                                  String,
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: String,
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "why",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ),
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "raise_int",
+                                  ),
+                                  args: [],
+                              },
+                              handlers: [],
+                              others: Some(
+                                  OthersHandler {
+                                      var: Some(
+                                          "why",
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Assign {
+                                                  name: "n",
+                                                  exp: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  string$size,
+                                                                  String,
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: String,
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "why",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ),
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "raise_pair",
+                                  ),
+                                  args: [
+                                      TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BoolLiteral(
+                                                  true,
+                                              ),
+                                          ),
+                                      },
+                                  ],
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      args: Ignored,
+                                      body: Body {
+                                          statements: [
+                                              Assign {
+                                                  name: "n",
+                                                  exp: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              2,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          Except {
+                              statement: Block(
+                                  Body {
+                                      statements: [
+                                          Except {
+                                              statement: Invocation {
+                                                  target: Identifier(
+                                                      "raise_empty",
+                                                  ),
+                                                  args: [],
+                                              },
+                                              handlers: [],
+                                              others: Some(
+                                                  OthersHandler {
+                                                      var: None,
+                                                      body: Body {
+                                                          statements: [
+                                                              Assign {
+                                                                  name: "n",
+                                                                  exp: TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              3,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              },
+                                                          ],
+                                                      },
+                                                  },
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "e",
+                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "x",
+                                                  Int,
+                                              ),
+                                          ],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Assign {
+                                                  name: "n",
+                                                  exp: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "x",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          Except {
+                              statement: InitializeVariable {
+                                  name: "a",
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: TypedExpression {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          ChainedCall {
+                                              op: ResolvedOp(
+                                                  array$constructor_addh,
+                                                  Array(
+                                                      Int,
+                                                  ),
+                                              ),
+                                              first: TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              array$create,
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              rest: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              2,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              },
+                              handlers: [],
+                              others: Some(
+                                  OthersHandler {
+                                      var: Some(
+                                          "why",
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Assign {
+                                                  name: "a",
+                                                  exp: TypedExpression {
+                                                      typ: Array(
+                                                          Int,
+                                                      ),
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  array$create,
+                                                                  Array(
+                                                                      Int,
+                                                                  ),
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              1,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              },
+                                              Assign {
+                                                  name: "n",
+                                                  exp: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  string$size,
+                                                                  String,
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: String,
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "why",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ),
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "n",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "raise_empty",
+          Proc {
+              name: "raise_empty",
+              args: [],
+              returns: [],
+              signals: [
+                  ExceptionSpec {
+                      name: "e",
+                      types: [],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "raise_int",
+          Proc {
+              name: "raise_int",
+              args: [],
+              returns: [],
+              signals: [
+                  ExceptionSpec {
+                      name: "e",
+                      types: [
+                          Int,
+                      ],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "raise_pair",
+          Proc {
+              name: "raise_pair",
+              args: [
+                  Bool,
+              ],
+              returns: [],
+              signals: [
+                  ExceptionSpec {
+                      name: "a",
+                      types: [
+                          Int,
+                          Bool,
+                      ],
+                  },
+                  ExceptionSpec {
+                      name: "b",
+                      types: [
+                          String,
+                      ],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "raise_empty",
+          "test_module",
+      ),
+      (
+          "raise_int",
+          "test_module",
+      ),
+      (
+          "raise_pair",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

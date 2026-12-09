@@ -15,7 +15,8 @@ use super::{CodeGenContext, WhenTarget};
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
-    Body, ExceptionSpec, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
+    Body, ExceptionSpec, Expression, HandlerArgs, Primary, RoutineBody, Statement, TypeSpec,
+    TypedExpression,
 };
 
 /// The routine returned normally.
@@ -82,7 +83,15 @@ impl BufferSizer<'_, '_> {
             Statement::Except {
                 statement,
                 handlers,
+                others,
             } => {
+                if others.is_some()
+                    || handlers
+                        .iter()
+                        .any(|handler| matches!(handler.args, HandlerArgs::Ignored))
+                {
+                    return Err(CodeGenError::Unimplemented);
+                }
                 self.statement(statement)?;
                 for handler in handlers {
                     self.body(&handler.body)?;

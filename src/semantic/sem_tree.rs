@@ -437,10 +437,11 @@ pub enum Statement {
         name: String,
         values: Vec<TypedExpression>,
     },
-    /// `statement except { when ... } end` (§12.2).
+    /// `statement except { when ... } [ others ... ] end` (§12.2).
     Except {
         statement: Box<Statement>,
         handlers: Vec<WhenHandler>,
+        others: Option<OthersHandler>,
     },
     InitializeVariable {
         name: String,
@@ -508,11 +509,26 @@ pub struct Body {
     pub statements: Vec<Statement>,
 }
 
-/// One `when name, ... [ ( decl, ... ) ] : body` branch of an `except` statement (§12.2).
+/// Arguments bound by a `when` handler: typed variables, or `(*)` discarding carried values
+/// (§12.2).
+#[derive(Debug, Clone, PartialEq)]
+pub enum HandlerArgs {
+    Vars(Vec<(String, TypeSpec)>),
+    Ignored,
+}
+
+/// One `when name, ... [ ( decl, ... ) | (*) ] : body` branch of an `except` statement (§12.2).
 #[derive(Debug, Clone, PartialEq)]
 pub struct WhenHandler {
     pub names: Vec<String>,
-    pub vars: Vec<(String, TypeSpec)>,
+    pub args: HandlerArgs,
+    pub body: Body,
+}
+
+/// Optional `others [ ( idn : type_spec ) ] : body` branch of an `except` statement (§12.2).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OthersHandler {
+    pub var: Option<String>,
     pub body: Body,
 }
 
@@ -624,7 +640,12 @@ impl Statement {
             Statement::Except {
                 statement,
                 handlers,
-            } => statement.terminates() && handlers.iter().all(|handler| handler.body.terminates()),
+                others,
+            } => {
+                statement.terminates()
+                    && handlers.iter().all(|handler| handler.body.terminates())
+                    && others.as_ref().is_none_or(|o| o.body.terminates())
+            }
             _ => false,
         }
     }
@@ -639,7 +660,8 @@ impl Body {
 #[cfg(test)]
 mod tests {
     use super::{
-        Body, Expression, Field, Fields, Primary, Statement, TypeSpec, TypedExpression, WhenHandler,
+        Body, Expression, Field, Fields, HandlerArgs, OthersHandler, Primary, Statement, TypeSpec,
+        TypedExpression, WhenHandler,
     };
     use crate::parser::ast;
     use crate::semantic::error::SemanticError;
@@ -718,33 +740,57 @@ mod tests {
         };
         let handler = |body: Body| WhenHandler {
             names: vec!["e".to_owned()],
-            vars: vec![],
+            args: HandlerArgs::Vars(vec![]),
             body,
         };
 
         assert!(Statement::Except {
             statement: Box::new(ret.clone()),
             handlers: vec![],
+            others: None,
         }
         .terminates());
         assert!(Statement::Except {
             statement: Box::new(ret.clone()),
             handlers: vec![handler(returning_block()), handler(returning_block())],
+            others: None,
+        }
+        .terminates());
+        assert!(Statement::Except {
+            statement: Box::new(ret.clone()),
+            handlers: vec![handler(returning_block())],
+            others: Some(OthersHandler {
+                var: None,
+                body: returning_block(),
+            }),
         }
         .terminates());
         assert!(!Statement::Except {
             statement: Box::new(noop.clone()),
             handlers: vec![handler(returning_block())],
+            others: None,
+        }
+        .terminates());
+        assert!(!Statement::Except {
+            statement: Box::new(ret.clone()),
+            handlers: vec![
+                handler(returning_block()),
+                handler(Body {
+                    statements: vec![noop.clone()],
+                }),
+            ],
+            others: None,
         }
         .terminates());
         assert!(!Statement::Except {
             statement: Box::new(ret),
-            handlers: vec![
-                handler(returning_block()),
-                handler(Body {
+            handlers: vec![handler(returning_block())],
+            others: Some(OthersHandler {
+                var: None,
+                body: Body {
                     statements: vec![noop],
-                }),
-            ],
+                },
+            }),
         }
         .terminates());
     }

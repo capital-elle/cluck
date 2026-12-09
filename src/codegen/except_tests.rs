@@ -5,7 +5,8 @@ use inkwell::context::Context;
 
 use super::{proc_symbol, CodeGen, CodeGenError};
 use crate::semantic::sem_tree::{
-    Body, Expression, Primary, Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    Body, Expression, HandlerArgs, Primary, Statement, TopLevelItem, TypeSpec, TypedExpression,
+    WhenHandler,
 };
 use crate::testing::utils::{
     analyze_str, proc1, snapshot_codegen_context, string_bytes, with_jit, TEST_SLOTS,
@@ -344,7 +345,10 @@ end caller";
     let Statement::Except { handlers, .. } = &mut caller.body.statements[0] else {
         panic!("caller should contain an except statement");
     };
-    handlers[0].vars[0].1 = TypeSpec::String;
+    let HandlerArgs::Vars(vars) = &mut handlers[0].args else {
+        panic!("expected Vars handler");
+    };
+    vars[0].1 = TypeSpec::String;
 
     let llvm_ctx = Context::create();
     let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
@@ -378,9 +382,10 @@ fn failed_except_restores_handler_stack_and_scopes() {
         statement: Box::new(assign_missing.clone()),
         handlers: vec![WhenHandler {
             names: vec!["e".to_owned()],
-            vars: vec![("hv".to_owned(), TypeSpec::Int)],
+            args: HandlerArgs::Vars(vec![("hv".to_owned(), TypeSpec::Int)]),
             body: Body { statements: vec![] },
         }],
+        others: None,
     };
     assert_eq!(
         failing_stmt.codegen(&context).unwrap_err(),
@@ -397,11 +402,12 @@ fn failed_except_restores_handler_stack_and_scopes() {
         }),
         handlers: vec![WhenHandler {
             names: vec!["e".to_owned()],
-            vars: vec![("hv".to_owned(), TypeSpec::Int)],
+            args: HandlerArgs::Vars(vec![("hv".to_owned(), TypeSpec::Int)]),
             body: Body {
                 statements: vec![assign_missing],
             },
         }],
+        others: None,
     };
     assert_eq!(
         failing_handler.codegen(&context).unwrap_err(),

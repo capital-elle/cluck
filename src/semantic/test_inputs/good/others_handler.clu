@@ -1,0 +1,60 @@
+raise_empty = proc () signals (e)
+    signal e
+end raise_empty
+
+raise_int = proc () signals (e(int))
+    signal e(1)
+end raise_int
+
+raise_pair = proc (flag: bool) signals (a(int, bool), b(string))
+    if flag then signal a(1, true) else signal b("ok") end
+end raise_pair
+
+start_up = proc () returns (int)
+    n: int := 0
+
+    raise_empty()
+        except
+            others:
+                n := 1
+        end
+
+    raise_int()
+        except
+            others (why: string):
+                n := string$size(why)
+        end
+
+    raise_int()
+        except
+            others (why: str):
+                str = string
+                n := string$size(why)
+        end
+
+    raise_pair(true)
+        except
+            when a, b (*):
+                n := 2
+        end
+
+    begin
+        raise_empty()
+            except
+                others:
+                    n := 3
+            end
+    end except
+        when e (x: int):
+            n := x
+    end
+
+    a: array[int] := array[int]$[1, 2]
+        except
+            others (why: string):
+                a := array[int]$[]
+                n := string$size(why)
+        end
+
+    return (n)
+end start_up
