@@ -122,7 +122,7 @@ fn actual_expression_type(
                 Primary::StringLiteral(_) => return Ok(TypeSpec::String),
                 Primary::Identifier(name) => return context.symbol_type(name),
                 Primary::Invocation { target, .. } => {
-                    return match context.proc_results(target)?.as_slice() {
+                    return match context.proc_signature(target)?.returns.as_slice() {
                         [result] => Ok(result.clone()),
                         _ => Err(CodeGenError::BuildFailed(
                             "call used as component argument does not return a single value"

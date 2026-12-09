@@ -52,7 +52,7 @@ fn codegen_call<'ctx>(
         _ => return Err(CodeGenError::UnsupportedType),
     };
     let func = lookup_function(func_name, context)?;
-    let results = context.proc_results(target)?;
+    let results = context.proc_signature(target)?.returns;
     if let Some(expected) = expected_results {
         if results.len() != expected {
             return Err(CodeGenError::BuildFailed(format!(
@@ -110,6 +110,26 @@ struct Symbol<'ctx> {
     typ: sem_tree::TypeSpec,
 }
 
+/// What a call site needs to know about a CLU procedure beyond its LLVM type, which is the same
+/// for every routine with the same arguments.
+#[derive(Debug, Clone, PartialEq)]
+struct ProcSignature {
+    returns: Vec<sem_tree::TypeSpec>,
+    /// Sorted by name.
+    signals: Vec<sem_tree::ExceptionSpec>,
+}
+
+impl ProcSignature {
+    /// The most values any one of the procedure's exceptions carries.
+    fn max_signal_values(&self) -> usize {
+        self.signals
+            .iter()
+            .map(|exception| exception.types.len())
+            .max()
+            .unwrap_or(0)
+    }
+}
+
 /// The blocks that `break` and `continue` branch to inside one enclosing loop.
 #[derive(Debug, Clone, Copy)]
 pub struct LoopTargets<'ctx> {
@@ -127,10 +147,12 @@ pub struct CodeGenContext<'ctx> {
     scopes: RefCell<Vec<HashMap<String, Symbol<'ctx>>>>,
     /// The loops enclosing the code being emitted, innermost last.
     loops: RefCell<Vec<LoopTargets<'ctx>>>,
-    /// The result types of every CLU procedure declared in the module, by CLU name.
-    procs: RefCell<HashMap<String, Vec<sem_tree::TypeSpec>>>,
+    /// The signature of every CLU procedure declared in the module, by CLU name.
+    procs: RefCell<HashMap<String, ProcSignature>>,
     /// The outcome buffer that calls in the routine being emitted share, if it makes any.
     outcome_buffer: Cell<Option<PointerValue<'ctx>>>,
+    /// The exceptions of the routine being emitted, sorted by name, which number its statuses.
+    routine_signals: RefCell<Vec<sem_tree::ExceptionSpec>>,
     /// The helper function emitted for each record or struct operation the module uses.
     helpers: RefCell<HashMap<record_ops::HelperKey, (ResolvedOp, FunctionValue<'ctx>)>>,
 
@@ -166,6 +188,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             loops: RefCell::new(vec![]),
             procs: RefCell::new(HashMap::new()),
             outcome_buffer: Cell::new(None),
+            routine_signals: RefCell::new(Vec::new()),
             helpers: RefCell::new(HashMap::new()),
             ctr: Cell::new(0),
         }
@@ -256,27 +279,22 @@ impl<'ctx> CodeGenContext<'ctx> {
         self.loops.borrow().last().copied()
     }
 
-    /// Record the result types of a CLU procedure that the module declares.
-    fn register_proc(&self, name: &str, returns: &[sem_tree::TypeSpec]) {
-        self.procs
-            .borrow_mut()
-            .insert(name.to_owned(), returns.to_vec());
+    /// Record the signature of a CLU procedure that the module declares.
+    fn register_proc(&self, name: &str, signature: ProcSignature) {
+        self.procs.borrow_mut().insert(name.to_owned(), signature);
     }
 
-    /// The result types recorded when the module declared the procedure `name`.
-    fn recorded_results(&self, name: &str) -> Option<Vec<sem_tree::TypeSpec>> {
+    /// The signature recorded when the module declared the procedure `name`.
+    fn recorded_signature(&self, name: &str) -> Option<ProcSignature> {
         self.procs.borrow().get(name).cloned()
     }
 
-    /// The result types of the procedure that a call targets.
-    fn proc_results(
-        &self,
-        target: &sem_tree::Primary,
-    ) -> Result<Vec<sem_tree::TypeSpec>, CodeGenError> {
+    /// The signature of the procedure that a call targets.
+    fn proc_signature(&self, target: &sem_tree::Primary) -> Result<ProcSignature, CodeGenError> {
         let sem_tree::Primary::Identifier(name) = target else {
             return Err(CodeGenError::UnsupportedType);
         };
-        self.recorded_results(name)
+        self.recorded_signature(name)
             .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
     }
 
@@ -456,6 +474,9 @@ mod int_ops_tests;
 
 #[cfg(test)]
 mod power_tests;
+
+#[cfg(test)]
+mod signal_tests;
 
 #[cfg(all(test, unix))]
 mod real_ops_tests;

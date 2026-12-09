@@ -456,7 +456,9 @@ fn a_conflicting_declaration_is_rejected_without_changing_the_signature() {
         crate::codegen::CodeGenError::SymbolAlreadyDefined("pair".to_owned())
     );
     assert_eq!(
-        codegen_ctx.recorded_results("pair"),
+        codegen_ctx
+            .recorded_signature("pair")
+            .map(|signature| signature.returns),
         Some(vec![crate::semantic::sem_tree::TypeSpec::Int; 2])
     );
 }

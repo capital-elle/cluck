@@ -10,13 +10,19 @@ use super::outcome::{
     buffer_slots, caller_buffer, return_status, routine_type, store_slot, FAILURE, NORMAL,
 };
 use super::typespec::LLVMTypes;
-use super::{proc_symbol, CodeGen, CodeGenContext};
+use super::{proc_symbol, CodeGen, CodeGenContext, ProcSignature};
 use crate::semantic::sem_tree;
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         for proto in &self.external_prototypes {
-            declare_function(&proto.name, &proto.args, &proto.returns, context)?;
+            declare_function(
+                &proto.name,
+                &proto.args,
+                &proto.returns,
+                &proto.signals,
+                context,
+            )?;
         }
         // Pre-declare every locally-defined procedure so that a call to one which appears
         // later in the file (a forward reference) can still find its declaration; each
@@ -52,8 +58,10 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
                 .outcome_buffer
                 .set(Some(context.builder.build_alloca(buffer_type, "buffer")?));
         }
+        context.routine_signals.replace(self.signals.clone());
         let body_result = context.with_scope(|| self.codegen_body(fn_val, context));
         context.outcome_buffer.set(None);
+        context.routine_signals.take();
         body_result?;
 
         if !fn_val.verify(true) {
@@ -119,7 +127,7 @@ fn declare_procedure<'ctx>(
         .module
         .get_function(&proc_symbol(&proc.name))
         .is_some();
-    let fn_val = declare_function(&proc.name, arg_types, &proc.returns, context)?;
+    let fn_val = declare_function(&proc.name, arg_types, &proc.returns, &proc.signals, context)?;
     if declared {
         return Ok(fn_val);
     }
@@ -140,13 +148,19 @@ fn declare_procedure<'ctx>(
 }
 
 /// Declare a CLU procedure, or find its existing declaration. A declaration with a different
-/// signature is an error, since every call site sizes its buffer from the recorded results.
+/// signature is an error, since every call site sizes its buffer and numbers the statuses from
+/// the recorded signature.
 fn declare_function<'ctx, 'typ>(
     name: &str,
     args: impl IntoIterator<Item = &'typ sem_tree::TypeSpec>,
     returns: &[sem_tree::TypeSpec],
+    signals: &[sem_tree::ExceptionSpec],
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    let signature = ProcSignature {
+        returns: returns.to_vec(),
+        signals: signals.to_vec(),
+    };
     let llvm_args = args
         .into_iter()
         .map(|arg| arg.to_basic_type(context))
@@ -154,13 +168,12 @@ fn declare_function<'ctx, 'typ>(
     let fn_type = routine_type(&llvm_args, context);
     let symbol = proc_symbol(name);
     if let Some(existing) = context.module.get_function(&symbol) {
-        let recorded = context.recorded_results(name);
-        if existing.get_type() == fn_type && recorded.as_deref() == Some(returns) {
+        if existing.get_type() == fn_type && context.recorded_signature(name) == Some(signature) {
             return Ok(existing);
         }
         return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
     }
-    context.register_proc(name, returns);
+    context.register_proc(name, signature);
     Ok(context
         .module
         .add_function(&symbol, fn_type, Some(Linkage::External)))

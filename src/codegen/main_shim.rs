@@ -18,21 +18,21 @@ impl CodeGenContext<'_> {
     ///
     /// `main` returns what those return, rather than calling `exit`, so tests can run it in a JIT.
     pub fn emit_main_shim(&self, start_up: &sem_tree::Procedure) -> Result<(), CodeGenError> {
-        // Check the signature that start_up was emitted with before main reads its one slot.
+        // Check the signature that start_up was emitted with before main sizes its buffer.
         let not_found = || CodeGenError::SymbolNotFoundInScope(start_up.name.clone());
         let start_up_function = self
             .module
             .get_function(&proc_symbol(&start_up.name))
             .ok_or_else(not_found)?;
-        let returns = self
-            .recorded_results(&start_up.name)
+        let signature = self
+            .recorded_signature(&start_up.name)
             .ok_or_else(not_found)?;
         // The first parameter is the outcome buffer.
         let arg_count = start_up_function.count_params().saturating_sub(1) as usize;
         if arg_count > 0 {
             return Err(CodeGenError::StartUpTakesArguments(arg_count));
         }
-        let returns_int = match returns.as_slice() {
+        let returns_int = match signature.returns.as_slice() {
             [] => false,
             [sem_tree::TypeSpec::Int] => true,
             [other] => return Err(CodeGenError::NonIntStartUpReturn(other.clone())),
@@ -63,10 +63,10 @@ impl CodeGenContext<'_> {
         let bad_status_block = self.context.append_basic_block(main_function, "bad_status");
 
         self.builder.position_at_end(entry_block);
-        // One slot holds either the int result or failure's message.
+        let slots = outcome::slots_for(signature.max_signal_values())?;
         let buffer = self
             .builder
-            .build_alloca(self.context.i64_type().array_type(1), "out")?;
+            .build_alloca(self.context.i64_type().array_type(slots), "out")?;
         self.builder.build_call(runtime_init, &[], "")?;
         let status = self
             .builder

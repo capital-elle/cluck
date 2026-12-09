@@ -22,6 +22,8 @@ use crate::semantic::sem_tree::{
 pub(super) const NORMAL: u64 = 0;
 /// The routine signalled `failure`, and slot 0 holds the message.
 pub(super) const FAILURE: u64 = 1;
+/// The routine signalled the first of its declared exceptions in name order. The rest follow.
+pub(super) const FIRST_SIGNAL: u64 = 2;
 
 /// The number of slots a routine's buffer needs for the calls in its body, or 0 if it makes none.
 ///
@@ -49,11 +51,10 @@ struct BufferSizer<'a, 'ctx> {
 }
 
 impl BufferSizer<'_, '_> {
-    /// Every call needs a slot for `failure`'s message, and one for each of the callee's results.
-    fn call(&mut self, results: usize) -> Result<(), CodeGenError> {
-        let results = u32::try_from(results)
-            .map_err(|_| CodeGenError::BuildFailed("too many results".to_owned()))?;
-        self.slots = self.slots.max(results).max(1);
+    /// Every call needs a slot for `failure`'s message, and one for each of the callee's results
+    /// or for each value of whichever of its exceptions carries the most.
+    fn call(&mut self, values: usize) -> Result<(), CodeGenError> {
+        self.slots = self.slots.max(slots_for(values)?);
         Ok(())
     }
 
@@ -207,10 +208,17 @@ impl BufferSizer<'_, '_> {
         target: &Primary,
         args: &[TypedExpression],
     ) -> Result<(), CodeGenError> {
-        let results = self.context.proc_results(target)?.len();
-        self.call(results)?;
+        let signature = self.context.proc_signature(target)?;
+        self.call(signature.returns.len().max(signature.max_signal_values()))?;
         self.expressions(args)
     }
+}
+
+/// The slots that a call passing back `values` values needs, counting `failure`'s message.
+pub(super) fn slots_for(values: usize) -> Result<u32, CodeGenError> {
+    let values = u32::try_from(values)
+        .map_err(|_| CodeGenError::BuildFailed("too many values in an outcome".to_owned()))?;
+    Ok(values.max(1))
 }
 
 /// The address of slot `index` in a buffer or record/struct object.

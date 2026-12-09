@@ -432,3 +432,14 @@ fn the_shim_checks_the_signature_start_up_was_emitted_with() {
     );
     assert!(codegen_ctx.module.get_function("main").is_none());
 }
+
+#[test]
+fn main_buffer_covers_start_up_signal_values() {
+    let src = "start_up = proc () signals (pair(int, int))\n  signal pair(1, 2)\nend start_up\n";
+    let llvm_ctx = Context::create();
+    let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+    compile_with_shim(src, &codegen_ctx).expect("shim emission should succeed");
+    let ir = codegen_ctx.get_ir();
+    // main's buffer is the only %out that is allocated rather than passed in.
+    assert!(ir.contains("%out = alloca [2 x i64]"), "{ir}");
+}
