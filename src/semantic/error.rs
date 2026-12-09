@@ -23,6 +23,15 @@ pub enum SemanticError {
         expected: usize,
         got: usize,
     },
+    /// A `signal` names an exception that is neither in the routine's signals clause nor
+    /// `failure` (§12.1).
+    UndeclaredSignal(String),
+    /// A `signal` gives a different number of values than its exception carries (§12.1).
+    SignalCountMismatch {
+        name: String,
+        expected: usize,
+        got: usize,
+    },
     /// A multiple assignment has a different number of target variables than right-hand values.
     AssignmentCountMismatch {
         expected: usize,
@@ -111,6 +120,17 @@ impl fmt::Display for SemanticError {
                     "wrong number of return values: expected {expected}, got {got}"
                 )
             }
+            SemanticError::UndeclaredSignal(name) => {
+                write!(f, "'{name}' is not in the routine's signals clause")
+            }
+            SemanticError::SignalCountMismatch {
+                name,
+                expected,
+                got,
+            } => write!(
+                f,
+                "wrong number of values for signal '{name}': expected {expected}, got {got}"
+            ),
             SemanticError::AssignmentCountMismatch { expected, got } => {
                 write!(
                     f,

@@ -1,0 +1,303 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/signal_statement.clu
+---
+src: |
+  % The manual's signaller (§12.1), plus an exception with values of two types.
+  signaller = proc (i: int) returns (int) signals (zero, negative(int), pair(bool, string))
+      if i < 0 then signal negative(-i)
+      elseif i > 0 then return (i)
+      elseif i = 0 then signal Zero
+      else signal failure("unreachable statement executed!")
+      end
+      signal pair(i > 1, "two")
+  end signaller
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "signaller",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "i",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$lt,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          0,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Signal {
+                                          name: "negative",
+                                          values: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$minus,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "i",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          If {
+                                              condition: TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$gt,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "i",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          0,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              then: Body {
+                                                  statements: [
+                                                      Return(
+                                                          [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "i",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      ),
+                                                  ],
+                                              },
+                                              else_: Some(
+                                                  Body {
+                                                      statements: [
+                                                          If {
+                                                              condition: TypedExpression {
+                                                                  typ: Bool,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              int$equal,
+                                                                              Int,
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "i",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      IntLiteral(
+                                                                                          0,
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                              then: Body {
+                                                                  statements: [
+                                                                      Signal {
+                                                                          name: "zero",
+                                                                          values: [],
+                                                                      },
+                                                                  ],
+                                                              },
+                                                              else_: Some(
+                                                                  Body {
+                                                                      statements: [
+                                                                          Signal {
+                                                                              name: "failure",
+                                                                              values: [
+                                                                                  TypedExpression {
+                                                                                      typ: String,
+                                                                                      exp: Primary(
+                                                                                          StringLiteral(
+                                                                                              "unreachable statement executed!",
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          Signal {
+                              name: "pair",
+                              values: [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$gt,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          StringLiteral(
+                                              "two",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "signaller",
+          Proc {
+              name: "signaller",
+              args: [
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "negative",
+                      types: [
+                          Int,
+                      ],
+                  },
+                  ExceptionSpec {
+                      name: "pair",
+                      types: [
+                          Bool,
+                          String,
+                      ],
+                  },
+                  ExceptionSpec {
+                      name: "zero",
+                      types: [],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "signaller",
+          "test_module",
+      ),
+  ]

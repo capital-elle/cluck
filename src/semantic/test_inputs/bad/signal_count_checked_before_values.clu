@@ -1,0 +1,3 @@
+p = proc () signals (pair(int, int))
+    signal pair(1, missing, 3)
+end p

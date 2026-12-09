@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signal_value_type_mismatch.clu
+---
+src: |
+  p = proc () signals (pair(int, string))
+      signal pair(1, 2)
+  end p
+err: |
+  type mismatch: expected String, got Int at line 2, columns 20-21

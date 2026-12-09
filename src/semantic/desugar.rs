@@ -63,6 +63,10 @@ fn desugar_routine_body(body: RoutineBody) -> RoutineBody {
 fn desugar_statement(statement: Statement) -> Statement {
     match statement {
         Statement::Return(exprs) => Statement::Return(desugar_expressions(exprs)),
+        Statement::Signal { name, values } => Statement::Signal {
+            name,
+            values: desugar_expressions(values),
+        },
         Statement::InitializeVariable { name, typ, exp } => Statement::InitializeVariable {
             name,
             typ,

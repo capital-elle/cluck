@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signal_undeclared.clu
+---
+src: |
+  p = proc () signals (empty)
+      signal full
+  end p
+err: |
+  'full' is not in the routine's signals clause at line 2, columns 5-11

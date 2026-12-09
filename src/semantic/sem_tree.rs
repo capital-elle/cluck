@@ -427,6 +427,11 @@ impl TypeSpec {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Return(Vec<TypedExpression>),
+    /// `signal name(values)`: ends the routine and raises `name` in its caller (§12.1).
+    Signal {
+        name: String,
+        values: Vec<TypedExpression>,
+    },
     InitializeVariable {
         name: String,
         typ: TypeSpec,
@@ -588,7 +593,10 @@ impl Statement {
     /// same body runs. `break` and `continue` count: they leave the block, though not the routine.
     pub fn terminates(&self) -> bool {
         match self {
-            Statement::Return(_) | Statement::Break | Statement::Continue => true,
+            Statement::Return(_)
+            | Statement::Signal { .. }
+            | Statement::Break
+            | Statement::Continue => true,
             Statement::If { then, else_, .. } => {
                 // An if statement terminates only if both branches exist and both terminate
                 then.terminates() && else_.as_ref().is_some_and(|e| e.terminates())
@@ -625,6 +633,11 @@ mod tests {
         }])
         .terminates());
         assert!(block(vec![Statement::Return(vec![])]).terminates());
+        assert!(block(vec![Statement::Signal {
+            name: "e".to_owned(),
+            values: vec![],
+        }])
+        .terminates());
         assert!(block(vec![Statement::Break]).terminates());
         assert!(block(vec![Statement::Continue]).terminates());
         assert!(block(vec![block(vec![block(vec![Statement::Return(vec![])])])]).terminates());

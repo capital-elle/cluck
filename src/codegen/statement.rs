@@ -34,6 +34,7 @@ impl Statement {
     pub(super) fn codegen(&self, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
         match self {
             Statement::Return(exps) => codegen_return(exps, context),
+            Statement::Signal { .. } => Err(CodeGenError::Unimplemented),
             Statement::Decl { vars, typ } => {
                 for name in vars {
                     declare(name, typ, context)?;

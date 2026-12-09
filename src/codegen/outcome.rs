@@ -75,7 +75,9 @@ impl BufferSizer<'_, '_> {
 
     fn statement(&mut self, statement: &Statement) -> Result<(), CodeGenError> {
         match statement {
-            Statement::Return(exps) => self.expressions(exps),
+            Statement::Return(exps) | Statement::Signal { values: exps, .. } => {
+                self.expressions(exps)
+            }
             Statement::InitializeVariable { exp, .. } | Statement::Assign { exp, .. } => {
                 self.expression(exp)
             }
