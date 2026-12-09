@@ -7,7 +7,7 @@ use crate::parser::ast;
 
 use super::analyzer::{Analyzer, Binding};
 use super::error::SemanticError;
-use super::sem_tree::TypeSpec;
+use super::sem_tree::{ExceptionSpec, TypeSpec};
 
 /// The calling convention used by an abstraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,6 +24,8 @@ pub enum Abstraction {
         name: String,
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
+        /// Sorted by name.
+        signals: Vec<ExceptionSpec>,
         convention: Convention,
     },
 }
@@ -87,16 +89,21 @@ impl Library {
         mod_name: &str,
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
+        mut signals: Vec<ExceptionSpec>,
     ) -> Result<(), LibraryError> {
         if self.lib.contains_key(name) || self.equates.contains_key(name) {
             return Err(LibraryError::DuplicateName(name.to_owned()));
         }
+        // Declared signals get status numbers in name order (cluck_internals/exceptions.md), so
+        // the order in the signals clause, which doesn't matter in CLU (§7.14), is dropped here.
+        signals.sort_by(|a, b| a.name.cmp(&b.name));
         self.lib.insert(
             name.to_owned(),
             Abstraction::Proc {
                 name: name.to_owned(),
                 args,
                 returns,
+                signals,
                 convention: Convention::Native,
             },
         );
@@ -169,7 +176,13 @@ impl Library {
             Analyzer::resolve_signatures(module, self).map_err(LibraryError::Semantic)?;
         for (item, signature) in module.components.iter().zip(signatures) {
             let ast::TopLevelItem::Procedure(procedure) = &item.node;
-            self.add_native_proc(&procedure.name, mod_name, signature.args, signature.returns)?;
+            self.add_native_proc(
+                &procedure.name,
+                mod_name,
+                signature.args,
+                signature.returns,
+                signature.signals,
+            )?;
         }
         Ok(())
     }
@@ -212,7 +225,13 @@ mod tests {
     fn existing_name_leaves_library_unchanged() {
         let mut library = Library::new();
         library
-            .add_native_proc("existing", "original", vec![TypeSpec::Bool], Vec::new())
+            .add_native_proc(
+                "existing",
+                "original",
+                vec![TypeSpec::Bool],
+                Vec::new(),
+                Vec::new(),
+            )
             .unwrap();
         let before = library.clone();
         let module = Module {
@@ -310,6 +329,7 @@ mod tests {
                 name: "proc".to_owned(),
                 args: vec![TypeSpec::Int, TypeSpec::Int],
                 returns: Vec::new(),
+                signals: Vec::new(),
                 convention: Convention::Native,
             })
         );
@@ -351,11 +371,11 @@ mod tests {
         register_equate_file_str(&mut library, "helper = 1").unwrap();
 
         assert_eq!(
-            library.add_native_proc("helper", "module", Vec::new(), Vec::new()),
+            library.add_native_proc("helper", "module", Vec::new(), Vec::new(), Vec::new()),
             Err(LibraryError::DuplicateName("helper".to_owned()))
         );
         library
-            .add_native_proc("other", "module", Vec::new(), Vec::new())
+            .add_native_proc("other", "module", Vec::new(), Vec::new(), Vec::new())
             .unwrap();
         assert_eq!(
             register_equate_file_str(&mut library, "late = 3"),

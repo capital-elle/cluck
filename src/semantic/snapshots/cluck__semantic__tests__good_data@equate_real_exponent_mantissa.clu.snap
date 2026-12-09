@@ -230,6 +230,7 @@ lib: |-
               name: "start_up",
               args: [],
               returns: [],
+              signals: [],
               convention: Native,
           },
       ),

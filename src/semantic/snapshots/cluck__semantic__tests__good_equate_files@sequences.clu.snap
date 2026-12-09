@@ -1,6 +1,5 @@
 ---
 source: src/semantic/mod.rs
-assertion_line: 165
 expression: s
 input_file: src/semantic/test_inputs/equate_files/good/sequences.clu
 ---
@@ -196,6 +195,7 @@ res: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),

@@ -64,6 +64,7 @@ lib: |-
                       Int,
                   ),
               ],
+              signals: [],
               convention: Native,
           },
       ),

@@ -1456,6 +1456,7 @@ lib: |-
               returns: [
                   Bool,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -1496,6 +1497,7 @@ lib: |-
               returns: [
                   Bool,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -1541,6 +1543,7 @@ lib: |-
                       },
                   ),
               ],
+              signals: [],
               convention: Native,
           },
       ),

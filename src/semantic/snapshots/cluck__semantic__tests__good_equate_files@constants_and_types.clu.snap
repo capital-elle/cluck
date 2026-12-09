@@ -230,6 +230,7 @@ res: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -245,6 +246,7 @@ res: |-
                       Int,
                   ),
               ],
+              signals: [],
               convention: Native,
           },
       ),

@@ -1,0 +1,5 @@
+% Signals are recorded in name order, and their types resolve in the procedure's own scope.
+pop = proc (empty: int) returns (int) signals (overflow, empty, bad_index(index, string))
+    index = int
+    return (empty)
+end pop

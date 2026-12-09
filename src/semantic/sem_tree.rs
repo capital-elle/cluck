@@ -26,6 +26,13 @@ pub struct Prototype {
     pub returns: Vec<TypeSpec>,
 }
 
+/// One exception a routine can signal, with the types of the values it carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExceptionSpec {
+    pub name: String,
+    pub types: Vec<TypeSpec>,
+}
+
 /// A top-level definition in a CLU module.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {

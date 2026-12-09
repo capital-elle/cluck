@@ -1,6 +1,5 @@
 ---
 source: src/semantic/mod.rs
-assertion_line: 49
 expression: s
 input_file: src/semantic/test_inputs/good/equate_sequence_operations.clu
 ---
@@ -608,6 +607,7 @@ lib: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),

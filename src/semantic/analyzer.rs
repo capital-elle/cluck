@@ -15,8 +15,8 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Body, Decl, Expression, FieldInit, Module, OwnVar, Primary, Procedure, Prototype, RoutineBody,
-    Statement, TopLevelItem, TypeSpec, TypedExpression,
+    Body, Decl, ExceptionSpec, Expression, FieldInit, Module, OwnVar, Primary, Procedure,
+    Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression,
 };
 
 /// A symbol bound in a lexical scope.
@@ -219,6 +219,7 @@ impl<'lib> Analyzer<'lib> {
                             .flat_map(|decl| decl.params().map(|(_, typ)| typ.clone()))
                             .collect(),
                         returns: heading.returns,
+                        signals: heading.signals,
                     })
                 })
                 .map_err(|error| error.at(item.span))?;
@@ -381,7 +382,23 @@ impl<'lib> Analyzer<'lib> {
             .iter()
             .map(|typ| self.process_typespec(typ))
             .collect::<Result<_, _>>()?;
-        Ok(Heading { args, returns })
+        let mut signals = Vec::with_capacity(ast.signals.len());
+        for exception in &ast.signals {
+            let types = exception
+                .types
+                .iter()
+                .map(|typ| self.process_typespec(typ))
+                .collect::<Result<_, _>>()?;
+            signals.push(ExceptionSpec {
+                name: exception.name.clone(),
+                types,
+            });
+        }
+        Ok(Heading {
+            args,
+            returns,
+            signals,
+        })
     }
 
     /// Analyze a routine body's own variables and statements in the heading's scope (CLU §8.1).
@@ -1216,17 +1233,19 @@ impl Call<'_> {
     }
 }
 
-/// A procedure's formal declarations and result types, resolved in its scope.
+/// A procedure's formal declarations, result types and exceptions, resolved in its scope.
 struct Heading {
     args: Vec<Decl>,
     returns: Vec<TypeSpec>,
+    signals: Vec<ExceptionSpec>,
 }
 
-/// The resolved argument and result types of a procedure.
+/// The resolved argument types, result types and exceptions of a procedure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signature {
     pub args: Vec<TypeSpec>,
     pub returns: Vec<TypeSpec>,
+    pub signals: Vec<ExceptionSpec>,
 }
 
 /// Find the built-in operation `name` of the resolved type `owner`.

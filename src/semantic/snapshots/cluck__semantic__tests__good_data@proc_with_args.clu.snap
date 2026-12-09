@@ -200,6 +200,7 @@ lib: |-
               returns: [
                   Bool,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -211,6 +212,7 @@ lib: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),

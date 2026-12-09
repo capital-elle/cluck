@@ -93,6 +93,7 @@ lib: |-
               returns: [
                   Int,
               ],
+              signals: [],
               convention: Native,
           },
       ),
@@ -104,6 +105,7 @@ lib: |-
               returns: [
                   Null,
               ],
+              signals: [],
               convention: Native,
           },
       ),

@@ -1,0 +1,89 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/signals_clause.clu
+---
+src: |
+  % Signals are recorded in name order, and their types resolve in the procedure's own scope.
+  pop = proc (empty: int) returns (int) signals (overflow, empty, bad_index(index, string))
+      index = int
+      return (empty)
+  end pop
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pop",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "empty",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "empty",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "pop",
+          Proc {
+              name: "pop",
+              args: [
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "bad_index",
+                      types: [
+                          Int,
+                          String,
+                      ],
+                  },
+                  ExceptionSpec {
+                      name: "empty",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "overflow",
+                      types: [],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "pop",
+          "test_module",
+      ),
+  ]
