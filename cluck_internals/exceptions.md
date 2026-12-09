@@ -368,15 +368,12 @@ no other `failure` can reach that handler.
 
 ### `resignal` and own variables
 
-`resignal` desugars into an `except` statement. Because semantic analysis runs before desugaring,
-it can still reject an `exit` aimed at a `resignal`, and it checks the values a `resignal` catches
-before the handlers exist. The handler variables that desugaring adds need names that no CLU
-identifier can spell, such as names with an uppercase letter, because CLU forbids redefining a
-name in a nested scope (§8.1).
-
-Because the desugaring pass has no access to the routine's signature, semantic analysis stores the
-resolved value types of each resignalled name, including `failure(string)`, on the `resignal` node
-in the semantic tree.
+`resignal` is lowered directly into an `except` statement during semantic analysis (which has the
+routine's signature), so there is no `resignal` node in the semantic tree. Semantic analysis checks
+the values a `resignal` catches before building the handlers, and a future `exit` check can still
+reject an `exit` aimed at a `resignal` by marking resignal frames in the analyzer's handler frames.
+The handler variables it adds are named `resignal.<i>`, which no CLU identifier can spell, because
+CLU forbids redefining a name in a nested scope (§8.1).
 
 An exception raised during an own variable's initialization goes directly to the routine's
 implicit handler (§13.5). The manual doesn't say whether the next call retries that

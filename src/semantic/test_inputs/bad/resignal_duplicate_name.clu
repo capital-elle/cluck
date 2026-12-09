@@ -1,0 +1,7 @@
+callee = proc () signals (e)
+    signal e
+end callee
+
+caller = proc () signals (e)
+    callee() resignal e, e
+end caller

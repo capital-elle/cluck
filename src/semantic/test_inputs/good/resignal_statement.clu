@@ -1,0 +1,44 @@
+raise_none = proc () signals (alpha)
+    signal alpha
+end raise_none
+
+raise_beta = proc () signals (beta(int, string))
+    signal beta(42, "hi")
+end raise_beta
+
+raise_e_int = proc () returns (int) signals (e(int))
+    signal e(1)
+end raise_e_int
+
+raise_e_str = proc () signals (e(string))
+    signal e("ok")
+end raise_e_str
+
+raise_ab = proc (flag: bool) signals (a, b)
+    if flag then signal a else signal b end
+end raise_ab
+
+use_resignal = proc () returns (int) signals (alpha, beta(int, string), e(int), a, b)
+    raise_none() resignal alpha
+    raise_beta() resignal beta
+    x: int := raise_e_int() resignal e
+    y: int := x + 1 resignal failure
+
+    raise_ab(true)
+        resignal a
+        except when b: y := 0
+        end
+
+    raise_ab(false)
+        except when a: y := 0
+        end resignal b
+
+    begin
+        discard: int := raise_e_int() resignal e
+        raise_e_str()
+    end except when e (s: string):
+        y := string$size(s)
+    end
+
+    return (raise_e_int()) resignal e
+end use_resignal

@@ -113,19 +113,19 @@ impl<'lib> Analyzer<'lib> {
         result
     }
 
-    /// Push a handler frame while analyzing the statement an `except` attaches to, popping it
-    /// even when analysis fails.
+    /// Push a handler frame while analyzing the statement an `except` or `resignal` attaches to,
+    /// popping it even when analysis fails.
     fn with_handler_frame<T>(
         &mut self,
-        handlers: &[ast::Spanned<ast::WhenHandler>],
+        name_lists: impl IntoIterator<Item = Vec<String>>,
         has_others: bool,
         analyze: impl FnOnce(&mut Self) -> Result<T, SemanticError>,
     ) -> Result<(T, HandlerFrame), SemanticError> {
         let frame = HandlerFrame {
-            handlers: handlers
-                .iter()
-                .map(|handler| HandlerEntry {
-                    names: handler.node.names.clone(),
+            handlers: name_lists
+                .into_iter()
+                .map(|names| HandlerEntry {
+                    names,
                     caught: Vec::new(),
                 })
                 .collect(),
@@ -550,8 +550,8 @@ impl<'lib> Analyzer<'lib> {
                 handlers,
                 others,
             } => self.process_except(statement, handlers, others.as_ref()),
-            ast::Statement::Resignal { .. } => {
-                Err(SemanticError::Unsupported("resignal statement".to_owned()))
+            ast::Statement::Resignal { statement, names } => {
+                self.process_resignal(statement, names)
             }
             ast::Statement::InitializeVariable { name, typ, exp } => {
                 self.process_initialize_variable(name, typ, exp)
@@ -627,16 +627,7 @@ impl<'lib> Analyzer<'lib> {
         let Some(signals) = self.cur_signals else {
             return Err(SemanticError::InvalidState);
         };
-        let failure_types = [TypeSpec::String];
-        let types = if name == "failure" {
-            &failure_types[..]
-        } else {
-            &signals
-                .iter()
-                .find(|exception| exception.name == name)
-                .ok_or_else(|| SemanticError::UndeclaredSignal(name.to_owned()))?
-                .types
-        };
+        let types = resolve_signal_types(signals, name)?;
         if values.len() != types.len() {
             return Err(SemanticError::SignalCountMismatch {
                 name: name.to_owned(),
@@ -655,6 +646,66 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
+    /// Lower `statement resignal name, ...` into an `except` statement with one `when` handler
+    /// per name (§12.3).
+    fn process_resignal(
+        &mut self,
+        statement: &ast::SpannedStatement,
+        names: &ast::Spanned<Vec<String>>,
+    ) -> Result<Statement, SemanticError> {
+        let Some(signals) = self.cur_signals else {
+            return Err(SemanticError::InvalidState);
+        };
+        let mut seen = HashSet::with_capacity(names.node.len());
+        let mut resolved = Vec::with_capacity(names.node.len());
+        for name in &names.node {
+            if !seen.insert(name.as_str()) {
+                return Err(SemanticError::DuplicateResignal(name.clone()).at(names.span));
+            }
+            let types =
+                resolve_signal_types(signals, name).map_err(|error| error.at(names.span))?;
+            resolved.push((name.clone(), types));
+        }
+
+        let (statement, frame) = self.with_handler_frame(
+            names.node.iter().cloned().map(|name| vec![name]),
+            false,
+            |analyzer| {
+                analyzer
+                    .process_statement(&statement.node)
+                    .map_err(|error| error.at(statement.span))
+            },
+        )?;
+
+        let mut handlers = Vec::with_capacity(resolved.len());
+        for ((name, types), entry) in resolved.into_iter().zip(frame.handlers) {
+            check_handler_types(types, &entry.caught).map_err(|error| error.at(names.span))?;
+            let mut vars = Vec::with_capacity(types.len());
+            let mut values = Vec::with_capacity(types.len());
+            for (index, typ) in types.iter().enumerate() {
+                let var_name = format!("resignal.{index}");
+                vars.push((var_name.clone(), typ.clone()));
+                values.push(TypedExpression {
+                    typ: typ.clone(),
+                    exp: Expression::Primary(Primary::Identifier(var_name)),
+                });
+            }
+            handlers.push(WhenHandler {
+                names: vec![name.clone()],
+                args: HandlerArgs::Vars(vars),
+                body: Body {
+                    statements: vec![Statement::Signal { name, values }],
+                },
+            });
+        }
+
+        Ok(Statement::Except {
+            statement: Box::new(statement),
+            handlers,
+            others: None,
+        })
+    }
+
     fn process_except(
         &mut self,
         statement: &ast::SpannedStatement,
@@ -663,12 +714,15 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Statement, SemanticError> {
         // The attached statement is not a scoping unit (§8.1), so declarations in it remain
         // visible in the handlers and after the `except` statement.
-        let (statement, frame) =
-            self.with_handler_frame(handlers, others.is_some(), |analyzer| {
+        let (statement, frame) = self.with_handler_frame(
+            handlers.iter().map(|handler| handler.node.names.clone()),
+            others.is_some(),
+            |analyzer| {
                 analyzer
                     .process_statement(&statement.node)
                     .map_err(|error| error.at(statement.span))
-            })?;
+            },
+        )?;
         check_duplicate_handlers(handlers)?;
         let mut resolved_handlers = Vec::with_capacity(handlers.len());
         for (handler, entry) in handlers.iter().zip(frame.handlers) {
@@ -715,7 +769,8 @@ impl<'lib> Analyzer<'lib> {
                             vars.push((name.clone(), decl.typ.clone()));
                         }
                     }
-                    check_handler_types(&vars, caught)?;
+                    let expected: Vec<_> = vars.iter().map(|(_, typ)| typ.clone()).collect();
+                    check_handler_types(&expected, caught)?;
                     HandlerArgs::Vars(vars)
                 }
                 ast::HandlerArgs::Ignored => {
@@ -1493,6 +1548,21 @@ impl<'lib> Analyzer<'lib> {
     }
 }
 
+fn resolve_signal_types<'a>(
+    signals: &'a [ExceptionSpec],
+    name: &str,
+) -> Result<&'a [TypeSpec], SemanticError> {
+    const FAILURE_TYPES: &[TypeSpec] = &[TypeSpec::String];
+    if name == "failure" {
+        return Ok(FAILURE_TYPES);
+    }
+    signals
+        .iter()
+        .find(|exception| exception.name == name)
+        .map(|exception| exception.types.as_slice())
+        .ok_or_else(|| SemanticError::UndeclaredSignal(name.to_owned()))
+}
+
 fn check_duplicate_handlers(
     handlers: &[ast::Spanned<ast::WhenHandler>],
 ) -> Result<(), SemanticError> {
@@ -1508,19 +1578,14 @@ fn check_duplicate_handlers(
 }
 
 fn check_handler_types(
-    vars: &[(String, TypeSpec)],
+    expected: &[TypeSpec],
     caught: &[(String, Vec<TypeSpec>)],
 ) -> Result<(), SemanticError> {
     for (name, types) in caught {
-        let matches = vars.len() == types.len()
-            && vars
-                .iter()
-                .zip(types)
-                .all(|((_, var_typ), exc_typ)| var_typ == exc_typ);
-        if !matches {
+        if expected != types.as_slice() {
             return Err(SemanticError::HandlerTypeMismatch {
                 name: name.clone(),
-                expected: format_type_list(vars.iter().map(|(_, typ)| typ)),
+                expected: format_type_list(expected),
                 got: format_type_list(types),
             });
         }
@@ -1792,6 +1857,7 @@ mod tests {
                 "begin x: int := 1 / 0 end except when zero_divide (hv: int): end",
                 &handler_mismatch,
             ),
+            ("begin missing := 1 end resignal failure", &missing),
         ] {
             let failed = parse_str(&format!(
                 "start_up = proc(arg: int) local: int := 0 {body} end start_up"
