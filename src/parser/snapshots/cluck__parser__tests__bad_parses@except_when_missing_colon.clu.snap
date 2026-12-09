@@ -1,0 +1,13 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/except_when_missing_colon.clu
+---
+src: |
+  p = proc ()
+    f() except
+      when e return
+    end
+  end p
+err: |
+  unexpected token return, expected : at line 3, columns 12-18

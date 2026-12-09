@@ -134,6 +134,11 @@ pub enum Statement {
         name: String,
         values: Vec<SpannedExpression>,
     },
+    /// `statement except { when name, ... [ ( decl, ... ) ] : body } end` (CLU §12.2).
+    Except {
+        statement: Box<SpannedStatement>,
+        handlers: Vec<Spanned<WhenHandler>>,
+    },
     InitializeVariable {
         name: String,
         typ: TypeSpec,
@@ -194,6 +199,14 @@ pub enum Statement {
         target: Primary,
         args: Vec<SpannedExpression>,
     },
+}
+
+/// One `when name, ... [ ( decl, ... ) ] : body` branch of an `except` statement (CLU §12.2).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WhenHandler {
+    pub names: Vec<String>,
+    pub decls: Vec<Decl>,
+    pub body: Body,
 }
 
 /// The unary operator is an operator that takes a single operand.  In CLU, this is the negation or not operator.

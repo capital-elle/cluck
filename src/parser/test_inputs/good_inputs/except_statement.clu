@@ -1,0 +1,29 @@
+p = proc () returns (int)
+  x: int := 0
+  x := f()
+    except
+      when one (n: int):
+        x := n
+      when a, b (x: int, s: string):
+        y: int := x + 1
+        return (y)
+      when zero:
+        x := 0
+    end
+  x := f();
+    except
+      when single (n: int):
+        return (n)
+    end
+  begin
+    x := g()
+  end except
+    when boom:
+      x := -1
+  end except
+    when outer:
+      x := -2
+  end
+  f() except end;
+  return (x)
+end p

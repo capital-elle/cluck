@@ -15,6 +15,29 @@ use super::{
 
 /// Parse a single statement from the token stream, returning `None` at end of block.
 pub fn parse_statement(ts: &mut TokenStream) -> Result<Option<ast::SpannedStatement>, ParseError> {
+    let Some(mut statement) = parse_basic_statement(ts)? else {
+        return Ok(None);
+    };
+    let span = statement.span;
+    while ts.eat_if(&Token::Except) {
+        let handlers = parse_when_handlers(ts).map_err(|error| error.at(span))?;
+        ts.skip_semi();
+        statement = ast::Spanned::new(
+            ast::Statement::Except {
+                statement: Box::new(statement),
+                handlers,
+            },
+            span,
+        );
+    }
+    Ok(Some(statement))
+}
+
+/// Parse a statement without any `except` suffix. An own variable is one of these, since it
+/// can't have handlers attached.
+pub(super) fn parse_basic_statement(
+    ts: &mut TokenStream,
+) -> Result<Option<ast::SpannedStatement>, ParseError> {
     let span = ts.current_span();
     let statement = parse_statement_inner(ts).map_err(|error| error.at(span))?;
     if statement.is_some() {
@@ -146,6 +169,39 @@ fn parse_body_then_end(ts: &mut TokenStream) -> Result<ast::Body, ParseError> {
     let body = parse_body(ts)?;
     ts.expect_next(&Token::End)?;
     Ok(body)
+}
+
+/// After `except`: `{ when_handler } "end"`.
+fn parse_when_handlers(
+    ts: &mut TokenStream,
+) -> Result<Vec<ast::Spanned<ast::WhenHandler>>, ParseError> {
+    let mut handlers = vec![];
+    while ts.is_next(&Token::When) {
+        handlers.push(parse_when_handler(ts)?);
+    }
+    ts.expect_next(&Token::End)?;
+    Ok(handlers)
+}
+
+/// Parse `when name, ... [ "(" decl, ... ")" ] ":" body`.
+fn parse_when_handler(ts: &mut TokenStream) -> Result<ast::Spanned<ast::WhenHandler>, ParseError> {
+    let span = ts.current_span();
+    ts.expect_next(&Token::When)?;
+    let mut names = vec![parse_identifier(ts)?];
+    while ts.eat_if(&Token::Comma) {
+        names.push(parse_identifier(ts)?);
+    }
+    let decls = if ts.is_next(&Token::LParen) {
+        parse_parenthesized_list(ts, parse_decl)?
+    } else {
+        vec![]
+    };
+    ts.expect_next(&Token::Colon)?;
+    let body = parse_body(ts)?;
+    Ok(ast::Spanned::new(
+        ast::WhenHandler { names, decls, body },
+        span,
+    ))
 }
 
 /// Dispatch a simple statement by the outermost form of its leading primary.

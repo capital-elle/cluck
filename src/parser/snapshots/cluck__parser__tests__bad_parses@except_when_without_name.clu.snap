@@ -1,0 +1,13 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/except_when_without_name.clu
+---
+src: |
+  p = proc ()
+    f() except
+      when : return
+    end
+  end p
+err: |
+  unexpected token :, expected identifier at line 3, columns 10-11

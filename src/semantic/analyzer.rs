@@ -467,6 +467,9 @@ impl<'lib> Analyzer<'lib> {
         match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
             ast::Statement::Signal { name, values } => self.process_signal(name, values),
+            ast::Statement::Except { .. } => {
+                Err(SemanticError::Unsupported("except statement".to_owned()))
+            }
             ast::Statement::InitializeVariable { name, typ, exp } => {
                 self.process_initialize_variable(name, typ, exp)
             }
