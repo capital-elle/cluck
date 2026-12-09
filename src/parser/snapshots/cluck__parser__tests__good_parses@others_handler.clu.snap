@@ -1,0 +1,233 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/others_handler.clu
+---
+src: |
+  p = proc () returns (int)
+    x: int := 0
+    f()
+      except
+        when a, b (*):
+          x := 1
+        others (why: string):
+          x := 2
+      end
+    f()
+      except
+        when c (*):
+          x := 3
+        others:
+          x := 4
+      end
+    f()
+      except
+        others:
+          x := 5
+      end
+    f()
+      except
+        others (why: string):
+          x := 6
+      end
+    return (x)
+  end p
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "p",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "x",
+                              typ: Int,
+                              exp: Primary(
+                                  IntLiteral(
+                                      0,
+                                  ),
+                              ),
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "f",
+                                  ),
+                                  args: [],
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      args: Ignored,
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Assign {
+                                                  name: "x",
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: Some(
+                                  OthersHandler {
+                                      var: Some(
+                                          (
+                                              "why",
+                                              String,
+                                          ),
+                                      ),
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Assign {
+                                                  name: "x",
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ),
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "f",
+                                  ),
+                                  args: [],
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "c",
+                                      ],
+                                      args: Ignored,
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Assign {
+                                                  name: "x",
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          3,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: Some(
+                                  OthersHandler {
+                                      var: None,
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Assign {
+                                                  name: "x",
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          4,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ),
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "f",
+                                  ),
+                                  args: [],
+                              },
+                              handlers: [],
+                              others: Some(
+                                  OthersHandler {
+                                      var: None,
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Assign {
+                                                  name: "x",
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          5,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ),
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Identifier(
+                                      "f",
+                                  ),
+                                  args: [],
+                              },
+                              handlers: [],
+                              others: Some(
+                                  OthersHandler {
+                                      var: Some(
+                                          (
+                                              "why",
+                                              String,
+                                          ),
+                                      ),
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Assign {
+                                                  name: "x",
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          6,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ),
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "x",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

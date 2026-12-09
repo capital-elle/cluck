@@ -4,8 +4,13 @@ use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
 use super::outcome::{caller_buffer, return_status, store_slot, FAILURE, FIRST_SIGNAL, NORMAL};
 use super::typespec::LLVMTypes;
-use super::{codegen_call, CodeGen, CodeGenContext, HandlerFrame, LoopTargets, WhenTarget};
-use crate::semantic::sem_tree::{Body, Statement, TypeSpec, TypedExpression, WhenHandler};
+use super::{
+    codegen_call, CodeGen, CodeGenContext, HandlerBinding, HandlerFrame, HandlerTarget,
+    LoopTargets, WhenTarget,
+};
+use crate::semantic::sem_tree::{
+    Body, HandlerArgs, OthersHandler, Statement, TypeSpec, TypedExpression, WhenHandler,
+};
 
 use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicValueEnum, FunctionValue, IntValue, PointerValue};
@@ -38,7 +43,8 @@ impl Statement {
             Statement::Except {
                 statement,
                 handlers,
-            } => codegen_except(statement, handlers, context),
+                others,
+            } => codegen_except(statement, handlers, others.as_ref(), context),
             Statement::Decl { vars, typ } => {
                 for name in vars {
                     declare(name, typ, context)?;
@@ -209,37 +215,84 @@ fn codegen_while<'ctx>(
     Ok(())
 }
 
+struct HandlerBody<'a, 'ctx> {
+    body_block: BasicBlock<'ctx>,
+    bound_vars: Vec<(&'a str, PointerValue<'ctx>, &'a TypeSpec)>,
+    body: &'a Body,
+}
+
 fn codegen_except<'ctx>(
     statement: &Statement,
     handlers: &[WhenHandler],
+    others: Option<&OthersHandler>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
     let function = context.current_function()?;
 
+    let mut body_plans = Vec::with_capacity(handlers.len() + usize::from(others.is_some()));
     let mut targets = Vec::with_capacity(handlers.len());
     for handler in handlers {
-        let vars = handler
-            .vars
-            .iter()
-            .map(|(name, typ)| {
-                let ptr = context.build_entry_alloca(typ.to_basic_type(context), name)?;
-                Ok((ptr, typ.clone()))
-            })
-            .collect::<Result<Vec<_>, CodeGenError>>()?;
+        let mut bound_vars = Vec::new();
+        let binding = match &handler.args {
+            HandlerArgs::Vars(handler_vars) => {
+                let mut vars = Vec::with_capacity(handler_vars.len());
+                for (name, typ) in handler_vars {
+                    let ptr = context.build_entry_alloca(typ.to_basic_type(context), name)?;
+                    bound_vars.push((name.as_str(), ptr, typ));
+                    vars.push((ptr, typ.clone()));
+                }
+                HandlerBinding::Values(vars)
+            }
+            HandlerArgs::Ignored => HandlerBinding::Ignore,
+        };
         let label = format!("when.{}", handler.names.join("_"));
+        let body_block = context.context.append_basic_block(function, &label);
         targets.push(WhenTarget {
             names: handler.names.clone(),
-            vars,
-            body_block: context.context.append_basic_block(function, &label),
+            target: HandlerTarget {
+                binding,
+                body_block,
+            },
+        });
+        body_plans.push(HandlerBody {
+            body_block,
+            bound_vars,
+            body: &handler.body,
         });
     }
+
+    let others_target = others
+        .map(|handler| -> Result<HandlerTarget<'ctx>, CodeGenError> {
+            let mut bound_vars = Vec::new();
+            let binding = match &handler.var {
+                Some(name) => {
+                    let ptr = context
+                        .build_entry_alloca(TypeSpec::String.to_basic_type(context), name)?;
+                    bound_vars.push((name.as_str(), ptr, &TypeSpec::String));
+                    HandlerBinding::Name(ptr)
+                }
+                None => HandlerBinding::Ignore,
+            };
+            let body_block = context.context.append_basic_block(function, "others");
+            body_plans.push(HandlerBody {
+                body_block,
+                bound_vars,
+                body: &handler.body,
+            });
+            Ok(HandlerTarget {
+                binding,
+                body_block,
+            })
+        })
+        .transpose()?;
 
     let after_bb = context.context.append_basic_block(function, "after_except");
 
     // The attached statement is not a scoping unit (§8.1), so declarations in it stay visible
     // in the handlers and after the `except` statement.
     let frame = HandlerFrame {
-        handlers: targets.clone(),
+        handlers: targets,
+        others: others_target,
     };
     context.with_handlers(frame, || statement.codegen(context))?;
 
@@ -248,16 +301,16 @@ fn codegen_except<'ctx>(
         context.builder.build_unconditional_branch(after_bb)?;
     }
 
-    for (handler, target) in handlers.iter().zip(targets) {
-        move_block_to_end(function, target.body_block)?;
-        context.builder.position_at_end(target.body_block);
+    for plan in body_plans {
+        move_block_to_end(function, plan.body_block)?;
+        context.builder.position_at_end(plan.body_block);
         context.with_scope(|| {
-            for ((name, _), (ptr, typ)) in handler.vars.iter().zip(&target.vars) {
+            for (name, ptr, typ) in &plan.bound_vars {
                 context.add_symbol(name, *ptr, typ)?;
             }
-            handler.body.codegen(context)
+            plan.body.codegen(context)
         })?;
-        if !handler.body.terminates() {
+        if !plan.body.terminates() {
             context.builder.build_unconditional_branch(after_bb)?;
             reaches_after = true;
         }

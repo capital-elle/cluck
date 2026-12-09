@@ -17,8 +17,8 @@ use super::builtins::{
     SEQUENCE_NEW,
 };
 use super::sem_tree::{
-    Body, Expression, FieldInit, Module, OwnVar, Primary, Procedure, RoutineBody, Statement,
-    TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    Body, Expression, FieldInit, Module, OthersHandler, OwnVar, Primary, Procedure, RoutineBody,
+    Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 use crate::parser::ast;
 
@@ -70,16 +70,21 @@ fn desugar_statement(statement: Statement) -> Statement {
         Statement::Except {
             statement,
             handlers,
+            others,
         } => Statement::Except {
             statement: Box::new(desugar_statement(*statement)),
             handlers: handlers
                 .into_iter()
                 .map(|handler| WhenHandler {
                     names: handler.names,
-                    vars: handler.vars,
+                    args: handler.args,
                     body: desugar_body(handler.body),
                 })
                 .collect(),
+            others: others.map(|others| OthersHandler {
+                var: others.var,
+                body: desugar_body(others.body),
+            }),
         },
         Statement::InitializeVariable { name, typ, exp } => Statement::InitializeVariable {
             name,

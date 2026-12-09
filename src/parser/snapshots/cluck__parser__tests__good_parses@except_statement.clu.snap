@@ -75,14 +75,16 @@ res: |-
                                       names: [
                                           "one",
                                       ],
-                                      decls: [
-                                          Decl {
-                                              names: [
-                                                  "n",
-                                              ],
-                                              typ: Int,
-                                          },
-                                      ],
+                                      args: Decls(
+                                          [
+                                              Decl {
+                                                  names: [
+                                                      "n",
+                                                  ],
+                                                  typ: Int,
+                                              },
+                                          ],
+                                      ),
                                       body: Body {
                                           equates: [],
                                           statements: [
@@ -102,20 +104,22 @@ res: |-
                                           "a",
                                           "b",
                                       ],
-                                      decls: [
-                                          Decl {
-                                              names: [
-                                                  "x",
-                                              ],
-                                              typ: Int,
-                                          },
-                                          Decl {
-                                              names: [
-                                                  "s",
-                                              ],
-                                              typ: String,
-                                          },
-                                      ],
+                                      args: Decls(
+                                          [
+                                              Decl {
+                                                  names: [
+                                                      "x",
+                                                  ],
+                                                  typ: Int,
+                                              },
+                                              Decl {
+                                                  names: [
+                                                      "s",
+                                                  ],
+                                                  typ: String,
+                                              },
+                                          ],
+                                      ),
                                       body: Body {
                                           equates: [],
                                           statements: [
@@ -152,7 +156,9 @@ res: |-
                                       names: [
                                           "zero",
                                       ],
-                                      decls: [],
+                                      args: Decls(
+                                          [],
+                                      ),
                                       body: Body {
                                           equates: [],
                                           statements: [
@@ -168,6 +174,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: Assign {
@@ -186,14 +193,16 @@ res: |-
                                       names: [
                                           "single",
                                       ],
-                                      decls: [
-                                          Decl {
-                                              names: [
-                                                  "n",
-                                              ],
-                                              typ: Int,
-                                          },
-                                      ],
+                                      args: Decls(
+                                          [
+                                              Decl {
+                                                  names: [
+                                                      "n",
+                                                  ],
+                                                  typ: Int,
+                                              },
+                                          ],
+                                      ),
                                       body: Body {
                                           equates: [],
                                           statements: [
@@ -210,6 +219,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: Except {
@@ -236,7 +246,9 @@ res: |-
                                           names: [
                                               "boom",
                                           ],
-                                          decls: [],
+                                          args: Decls(
+                                              [],
+                                          ),
                                           body: Body {
                                               equates: [],
                                               statements: [
@@ -255,13 +267,16 @@ res: |-
                                           },
                                       },
                                   ],
+                                  others: None,
                               },
                               handlers: [
                                   WhenHandler {
                                       names: [
                                           "outer",
                                       ],
-                                      decls: [],
+                                      args: Decls(
+                                          [],
+                                      ),
                                       body: Body {
                                           equates: [],
                                           statements: [
@@ -280,6 +295,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: Invocation {
@@ -289,6 +305,7 @@ res: |-
                                   args: [],
                               },
                               handlers: [],
+                              others: None,
                           },
                           Return(
                               [

@@ -134,10 +134,11 @@ pub enum Statement {
         name: String,
         values: Vec<SpannedExpression>,
     },
-    /// `statement except { when name, ... [ ( decl, ... ) ] : body } end` (CLU §12.2).
+    /// `statement except { when_handler } [ others_handler ] end` (CLU §12.2).
     Except {
         statement: Box<SpannedStatement>,
         handlers: Vec<Spanned<WhenHandler>>,
+        others: Option<Spanned<OthersHandler>>,
     },
     InitializeVariable {
         name: String,
@@ -201,11 +202,27 @@ pub enum Statement {
     },
 }
 
-/// One `when name, ... [ ( decl, ... ) ] : body` branch of an `except` statement (CLU §12.2).
+/// Arguments accepted by a `when` handler: typed declarations, or `(*)` to discard any values
+/// (CLU §12.2).
+#[derive(Debug, Clone, PartialEq)]
+pub enum HandlerArgs {
+    Decls(Vec<Decl>),
+    Ignored,
+}
+
+/// One `when name, ... [ ( decl, ... ) | (*) ] : body` branch of an `except` statement
+/// (CLU §12.2).
 #[derive(Debug, Clone, PartialEq)]
 pub struct WhenHandler {
     pub names: Vec<String>,
-    pub decls: Vec<Decl>,
+    pub args: HandlerArgs,
+    pub body: Body,
+}
+
+/// Optional `others [ ( idn : type_spec ) ] : body` branch of an `except` statement (CLU §12.2).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OthersHandler {
+    pub var: Option<(String, TypeSpec)>,
     pub body: Body,
 }
 

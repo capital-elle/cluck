@@ -1,0 +1,213 @@
+---
+source: src/codegen/mod.rs
+assertion_line: 633
+expression: s
+input_file: src/codegen/test_inputs/good/others_handler.clu
+---
+src: |
+  callee = proc (mode: int) returns (int) signals (empty, pair(int, string))
+      if mode = 0 then
+          signal empty
+      elseif mode = 1 then
+          signal pair(42, "hi")
+      elseif mode = 2 then
+          signal failure("boom")
+      end
+      return (mode)
+  end callee
+
+  handle_star = proc (mode: int) returns (int)
+      n: int := callee(mode)
+          except
+              when empty, pair (*):
+                  n := -1
+          end
+      return (n)
+  end handle_star
+
+  handle_others = proc (mode: int) returns (string)
+      out: string := "ok"
+      dummy: int := callee(mode)
+          except
+              others (s: string):
+                  out := s
+          end
+      return (out)
+  end handle_others
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"hi" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"boom" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"ok" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"empty" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"pair" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"failure" }, align 8
+
+  define i32 @CLU_proc_callee(ptr %out, i64 %mode) {
+  entry:
+    %mode1 = alloca i64, align 8
+    store i64 %mode, ptr %mode1, align 8
+    %mode2 = load i64, ptr %mode1, align 8
+    %equal = icmp eq i64 %mode2, 0
+    %ifcond = icmp ne i1 %equal, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    ret i32 2
+
+  else:                                             ; preds = %entry
+    %mode3 = load i64, ptr %mode1, align 8
+    %equal4 = icmp eq i64 %mode3, 1
+    %ifcond5 = icmp ne i1 %equal4, false
+    br i1 %ifcond5, label %then6, label %else7
+
+  ifcont:                                           ; preds = %ifcont8
+    %mode15 = load i64, ptr %mode1, align 8
+    store i64 %mode15, ptr %out, align 8
+    ret i32 0
+
+  then6:                                            ; preds = %else
+    store i64 42, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store ptr @str.0, ptr %slot, align 8
+    ret i32 3
+
+  else7:                                            ; preds = %else
+    %mode9 = load i64, ptr %mode1, align 8
+    %equal10 = icmp eq i64 %mode9, 2
+    %ifcond11 = icmp ne i1 %equal10, false
+    br i1 %ifcond11, label %then12, label %else13
+
+  ifcont8:                                          ; preds = %ifcont14
+    br label %ifcont
+
+  then12:                                           ; preds = %else7
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  else13:                                           ; preds = %else7
+    br label %ifcont14
+
+  ifcont14:                                         ; preds = %else13
+    br label %ifcont8
+  }
+
+  define i32 @CLU_proc_handle_star(ptr %out, i64 %mode) {
+  entry:
+    %buffer = alloca [2 x i64], align 8
+    %mode1 = alloca i64, align 8
+    store i64 %mode, ptr %mode1, align 8
+    %n = alloca i64, align 8
+    %mode2 = load i64, ptr %mode1, align 8
+    %status = call i32 @CLU_proc_callee(ptr %buffer, i64 %mode2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.empty
+      i32 3, label %call.pair
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.empty:                                       ; preds = %entry
+    br label %when.empty_pair
+
+  call.pair:                                        ; preds = %entry
+    br label %when.empty_pair
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %n, align 8
+    br label %after_except
+
+  when.empty_pair:                                  ; preds = %call.pair, %call.empty
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 1)
+    %minus.result = extractvalue { i64, i1 } %minus, 0
+    %minus.overflowed = extractvalue { i64, i1 } %minus, 1
+    br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
+
+  minus.overflow:                                   ; preds = %when.empty_pair
+    call void @llvm.trap()
+    unreachable
+
+  minus.overflow.ok:                                ; preds = %when.empty_pair
+    store i64 %minus.result, ptr %n, align 8
+    br label %after_except
+
+  after_except:                                     ; preds = %minus.overflow.ok, %call.ok
+    %n3 = load i64, ptr %n, align 8
+    store i64 %n3, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_handle_others(ptr %out, i64 %mode) {
+  entry:
+    %buffer = alloca [2 x i64], align 8
+    %mode1 = alloca i64, align 8
+    store i64 %mode, ptr %mode1, align 8
+    %out2 = alloca ptr, align 8
+    store ptr @str.2, ptr %out2, align 8
+    %s = alloca ptr, align 8
+    %dummy = alloca i64, align 8
+    %mode3 = load i64, ptr %mode1, align 8
+    %status = call i32 @CLU_proc_callee(ptr %buffer, i64 %mode3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.empty
+      i32 3, label %call.pair
+    ]
+
+  call.failure:                                     ; preds = %entry
+    store ptr @str.5, ptr %s, align 8
+    br label %others
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.empty:                                       ; preds = %entry
+    store ptr @str.3, ptr %s, align 8
+    br label %others
+
+  call.pair:                                        ; preds = %entry
+    store ptr @str.4, ptr %s, align 8
+    br label %others
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %dummy, align 8
+    br label %after_except
+
+  others:                                           ; preds = %call.failure, %call.pair, %call.empty
+    %s4 = load ptr, ptr %s, align 8
+    store ptr %s4, ptr %out2, align 8
+    br label %after_except
+
+  after_except:                                     ; preds = %others, %call.ok
+    %out5 = load ptr, ptr %out2, align 8
+    store ptr %out5, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
+  declare void @llvm.trap() #1
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

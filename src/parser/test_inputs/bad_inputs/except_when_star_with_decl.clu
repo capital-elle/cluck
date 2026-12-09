@@ -1,0 +1,5 @@
+p = proc ()
+  f() except
+    when e (*, x: int): return
+  end
+end p

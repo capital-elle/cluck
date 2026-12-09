@@ -441,12 +441,14 @@ res: |-
                                       names: [
                                           "negative",
                                       ],
-                                      vars: [
-                                          (
-                                              "m",
-                                              Int,
-                                          ),
-                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "m",
+                                                  Int,
+                                              ),
+                                          ],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -467,7 +469,9 @@ res: |-
                                       names: [
                                           "zero",
                                       ],
-                                      vars: [],
+                                      args: Vars(
+                                          [],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -485,6 +489,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Assign {
                               name: "n",
@@ -534,12 +539,14 @@ res: |-
                                                       names: [
                                                           "e",
                                                       ],
-                                                      vars: [
-                                                          (
-                                                              "x",
-                                                              Int,
-                                                          ),
-                                                      ],
+                                                      args: Vars(
+                                                          [
+                                                              (
+                                                                  "x",
+                                                                  Int,
+                                                              ),
+                                                          ],
+                                                      ),
                                                       body: Body {
                                                           statements: [
                                                               Assign {
@@ -557,6 +564,7 @@ res: |-
                                                       },
                                                   },
                                               ],
+                                              others: None,
                                           },
                                           Invocation {
                                               target: Identifier(
@@ -572,12 +580,14 @@ res: |-
                                       names: [
                                           "e",
                                       ],
-                                      vars: [
-                                          (
-                                              "s",
-                                              String,
-                                          ),
-                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "s",
+                                                  String,
+                                              ),
+                                          ],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -608,6 +618,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: Block(
@@ -625,12 +636,14 @@ res: |-
                                                       names: [
                                                           "e",
                                                       ],
-                                                      vars: [
-                                                          (
-                                                              "x",
-                                                              Int,
-                                                          ),
-                                                      ],
+                                                      args: Vars(
+                                                          [
+                                                              (
+                                                                  "x",
+                                                                  Int,
+                                                              ),
+                                                          ],
+                                                      ),
                                                       body: Body {
                                                           statements: [
                                                               Invocation {
@@ -643,6 +656,7 @@ res: |-
                                                       },
                                                   },
                                               ],
+                                              others: None,
                                           },
                                       ],
                                   },
@@ -652,12 +666,14 @@ res: |-
                                       names: [
                                           "e",
                                       ],
-                                      vars: [
-                                          (
-                                              "s",
-                                              String,
-                                          ),
-                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "s",
+                                                  String,
+                                              ),
+                                          ],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -688,6 +704,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: Assign {
@@ -727,12 +744,14 @@ res: |-
                                       names: [
                                           "failure",
                                       ],
-                                      vars: [
-                                          (
-                                              "s",
-                                              String,
-                                          ),
-                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "s",
+                                                  String,
+                                              ),
+                                          ],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -763,6 +782,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: BuiltinCall {
@@ -798,12 +818,14 @@ res: |-
                                       names: [
                                           "not_possible",
                                       ],
-                                      vars: [
-                                          (
-                                              "s",
-                                              String,
-                                          ),
-                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "s",
+                                                  String,
+                                              ),
+                                          ],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -834,6 +856,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: Invocation {
@@ -857,12 +880,14 @@ res: |-
                                           "a",
                                           "b",
                                       ],
-                                      vars: [
-                                          (
-                                              "x",
-                                              Int,
-                                          ),
-                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "x",
+                                                  Int,
+                                              ),
+                                          ],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -880,6 +905,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: Assign {
@@ -898,12 +924,14 @@ res: |-
                                       names: [
                                           "never",
                                       ],
-                                      vars: [
-                                          (
-                                              "x",
-                                              Int,
-                                          ),
-                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "x",
+                                                  Int,
+                                              ),
+                                          ],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -921,6 +949,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Except {
                               statement: Invocation {
@@ -934,12 +963,14 @@ res: |-
                                       names: [
                                           "e",
                                       ],
-                                      vars: [
-                                          (
-                                              "x",
-                                              Int,
-                                          ),
-                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "x",
+                                                  Int,
+                                              ),
+                                          ],
+                                      ),
                                       body: Body {
                                           statements: [
                                               Assign {
@@ -957,6 +988,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Return(
                               [

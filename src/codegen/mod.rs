@@ -140,18 +140,33 @@ pub struct LoopTargets<'ctx> {
     pub break_block: BasicBlock<'ctx>,
 }
 
-/// A `when` handler's target block, matched names, and variable allocas.
+/// How a handler binds an exception's payload before branching to its body.
 #[derive(Debug, Clone)]
-pub(super) struct WhenTarget<'ctx> {
-    pub(super) names: Vec<String>,
-    pub(super) vars: Vec<(PointerValue<'ctx>, sem_tree::TypeSpec)>,
+pub(super) enum HandlerBinding<'ctx> {
+    Values(Vec<(PointerValue<'ctx>, sem_tree::TypeSpec)>),
+    Name(PointerValue<'ctx>),
+    Ignore,
+}
+
+/// A `when` or `others` handler's target block and variable binding.
+#[derive(Debug, Clone)]
+pub(super) struct HandlerTarget<'ctx> {
+    pub(super) binding: HandlerBinding<'ctx>,
     pub(super) body_block: BasicBlock<'ctx>,
 }
 
-/// The `when` handlers attached to one enclosing `except` statement.
+/// A `when` handler's matched names and target.
+#[derive(Debug, Clone)]
+pub(super) struct WhenTarget<'ctx> {
+    pub(super) names: Vec<String>,
+    pub(super) target: HandlerTarget<'ctx>,
+}
+
+/// The `when` and `others` handlers attached to one enclosing `except` statement.
 #[derive(Debug, Clone)]
 pub(super) struct HandlerFrame<'ctx> {
     pub(super) handlers: Vec<WhenTarget<'ctx>>,
+    pub(super) others: Option<HandlerTarget<'ctx>>,
 }
 
 #[derive(Debug)]
@@ -310,14 +325,16 @@ impl<'ctx> CodeGenContext<'ctx> {
         result
     }
 
-    /// Find the innermost enclosing `when` handler for `name`, if any.
-    pub(super) fn resolve_handler(&self, name: &str) -> Option<WhenTarget<'ctx>> {
+    /// Find the innermost enclosing handler for `name`, if any. Within a frame, a `when` naming
+    /// `name` wins over `others`.
+    pub(super) fn resolve_handler(&self, name: &str) -> Option<HandlerTarget<'ctx>> {
         self.handlers.borrow().iter().rev().find_map(|frame| {
             frame
                 .handlers
                 .iter()
                 .find(|handler| handler.names.iter().any(|n| n == name))
-                .cloned()
+                .map(|handler| handler.target.clone())
+                .or_else(|| frame.others.clone())
         })
     }
 

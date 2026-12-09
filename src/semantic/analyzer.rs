@@ -15,8 +15,9 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, Library};
 use super::sem_tree::{
-    Body, Decl, ExceptionSpec, Expression, FieldInit, Module, OwnVar, Primary, Procedure,
-    Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    Body, Decl, ExceptionSpec, Expression, FieldInit, HandlerArgs, Module, OthersHandler, OwnVar,
+    Primary, Procedure, Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression,
+    WhenHandler,
 };
 
 /// A symbol bound in a lexical scope.
@@ -75,6 +76,7 @@ pub struct Analyzer<'lib> {
 #[derive(Debug)]
 struct HandlerFrame {
     handlers: Vec<HandlerEntry>,
+    has_others: bool,
 }
 
 #[derive(Debug)]
@@ -116,6 +118,7 @@ impl<'lib> Analyzer<'lib> {
     fn with_handler_frame<T>(
         &mut self,
         handlers: &[ast::Spanned<ast::WhenHandler>],
+        has_others: bool,
         analyze: impl FnOnce(&mut Self) -> Result<T, SemanticError>,
     ) -> Result<(T, HandlerFrame), SemanticError> {
         let frame = HandlerFrame {
@@ -126,6 +129,7 @@ impl<'lib> Analyzer<'lib> {
                     caught: Vec::new(),
                 })
                 .collect(),
+            has_others,
         };
         self.handler_frames.push(frame);
         let result = analyze(self);
@@ -136,7 +140,7 @@ impl<'lib> Analyzer<'lib> {
         Ok((result?, frame))
     }
 
-    /// Record an exception raised inside the innermost statement with a `when` handler for `name`.
+    /// Record an exception raised inside the innermost statement with a matching handler.
     fn raise(&mut self, name: &str, types: &[TypeSpec]) {
         for frame in self.handler_frames.iter_mut().rev() {
             if let Some(entry) = frame
@@ -151,6 +155,9 @@ impl<'lib> Analyzer<'lib> {
                 {
                     entry.caught.push((name.to_owned(), types.to_vec()));
                 }
+                return;
+            }
+            if frame.has_others {
                 return;
             }
         }
@@ -541,7 +548,8 @@ impl<'lib> Analyzer<'lib> {
             ast::Statement::Except {
                 statement,
                 handlers,
-            } => self.process_except(statement, handlers),
+                others,
+            } => self.process_except(statement, handlers, others.as_ref()),
             ast::Statement::InitializeVariable { name, typ, exp } => {
                 self.process_initialize_variable(name, typ, exp)
             }
@@ -648,14 +656,16 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         statement: &ast::SpannedStatement,
         handlers: &[ast::Spanned<ast::WhenHandler>],
+        others: Option<&ast::Spanned<ast::OthersHandler>>,
     ) -> Result<Statement, SemanticError> {
         // The attached statement is not a scoping unit (§8.1), so declarations in it remain
         // visible in the handlers and after the `except` statement.
-        let (statement, frame) = self.with_handler_frame(handlers, |analyzer| {
-            analyzer
-                .process_statement(&statement.node)
-                .map_err(|error| error.at(statement.span))
-        })?;
+        let (statement, frame) =
+            self.with_handler_frame(handlers, others.is_some(), |analyzer| {
+                analyzer
+                    .process_statement(&statement.node)
+                    .map_err(|error| error.at(statement.span))
+            })?;
         check_duplicate_handlers(handlers)?;
         let mut resolved_handlers = Vec::with_capacity(handlers.len());
         for (handler, entry) in handlers.iter().zip(frame.handlers) {
@@ -664,9 +674,16 @@ impl<'lib> Analyzer<'lib> {
                     .map_err(|error| error.at(handler.span))?,
             );
         }
+        let others = others
+            .map(|others| {
+                self.process_others_handler(&others.node)
+                    .map_err(|error| error.at(others.span))
+            })
+            .transpose()?;
         Ok(Statement::Except {
             statement: Box::new(statement),
             handlers: resolved_handlers,
+            others,
         })
     }
 
@@ -675,28 +692,64 @@ impl<'lib> Analyzer<'lib> {
         handler: &ast::WhenHandler,
         caught: &[(String, Vec<TypeSpec>)],
     ) -> Result<WhenHandler, SemanticError> {
-        self.with_scope(|analyzer| {
-            // Follow `process_heading` so handler body equates are visible in the handler's
-            // declaration types (§8.3) while handler variables cannot shadow or be used in equates.
-            for decl in &handler.decls {
-                for name in &decl.names {
-                    analyzer.bind_variable(name, TypeSpec::Null)?;
+        let (args, body) = self.with_scope(|analyzer| {
+            let args = match &handler.args {
+                ast::HandlerArgs::Decls(decls) => {
+                    // Follow `process_heading` so handler body equates are visible in the
+                    // handler's declaration types (§8.3) while handler variables cannot shadow or
+                    // be used in equates.
+                    for decl in decls {
+                        for name in &decl.names {
+                            analyzer.bind_variable(name, TypeSpec::Null)?;
+                        }
+                    }
+                    analyzer.process_equates(&handler.body.equates)?;
+                    let mut vars = Vec::new();
+                    for decl in decls {
+                        let decl = analyzer.process_declaration(decl)?;
+                        for name in &decl.names {
+                            analyzer.insert_variable_binding(name.clone(), decl.typ.clone());
+                            vars.push((name.clone(), decl.typ.clone()));
+                        }
+                    }
+                    check_handler_types(&vars, caught)?;
+                    HandlerArgs::Vars(vars)
                 }
+                ast::HandlerArgs::Ignored => {
+                    analyzer.process_equates(&handler.body.equates)?;
+                    HandlerArgs::Ignored
+                }
+            };
+            let statements = analyzer.process_statements(&handler.body.statements)?;
+            Ok((args, Body { statements }))
+        })?;
+        Ok(WhenHandler {
+            names: handler.names.clone(),
+            args,
+            body,
+        })
+    }
+
+    fn process_others_handler(
+        &mut self,
+        handler: &ast::OthersHandler,
+    ) -> Result<OthersHandler, SemanticError> {
+        self.with_scope(|analyzer| {
+            if let Some((name, _)) = &handler.var {
+                analyzer.bind_variable(name, TypeSpec::Null)?;
             }
             analyzer.process_equates(&handler.body.equates)?;
-            let mut vars = Vec::new();
-            for decl in &handler.decls {
-                let decl = analyzer.process_declaration(decl)?;
-                for name in &decl.names {
-                    analyzer.insert_variable_binding(name.clone(), decl.typ.clone());
-                    vars.push((name.clone(), decl.typ.clone()));
-                }
-            }
-            check_handler_types(&vars, caught)?;
+            let var = if let Some((name, typ)) = &handler.var {
+                let typ = analyzer.process_typespec(typ)?;
+                check_expression_type(&typ, &TypeSpec::String)?;
+                analyzer.insert_variable_binding(name.clone(), typ);
+                Some(name.clone())
+            } else {
+                None
+            };
             let statements = analyzer.process_statements(&handler.body.statements)?;
-            Ok(WhenHandler {
-                names: handler.names.clone(),
-                vars,
+            Ok(OthersHandler {
+                var,
                 body: Body { statements },
             })
         })

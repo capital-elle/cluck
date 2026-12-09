@@ -1,0 +1,13 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/except_when_star_with_decl.clu
+---
+src: |
+  p = proc ()
+    f() except
+      when e (*, x: int): return
+    end
+  end p
+err: |
+  unexpected token ,, expected ) at line 3, columns 14-15

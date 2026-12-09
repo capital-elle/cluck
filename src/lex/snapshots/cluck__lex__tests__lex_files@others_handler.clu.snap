@@ -1,0 +1,80 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/others_handler.clu
+---
+src: |
+  p = proc ()
+    x: int := f()
+      except when bad_index (*): x := 0
+             OTHERS (why: string): x := 1
+      end
+    others_count: int := 0
+  end p
+tokens: |-
+  [
+      Identifier(
+          "p",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Identifier(
+          "x",
+      ),
+      Colon,
+      Int,
+      Assign,
+      Identifier(
+          "f",
+      ),
+      LParen,
+      RParen,
+      Except,
+      When,
+      Identifier(
+          "bad_index",
+      ),
+      LParen,
+      Mul,
+      RParen,
+      Colon,
+      Identifier(
+          "x",
+      ),
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      Others,
+      LParen,
+      Identifier(
+          "why",
+      ),
+      Colon,
+      String,
+      RParen,
+      Colon,
+      Identifier(
+          "x",
+      ),
+      Assign,
+      IntegerLiteral(
+          1,
+      ),
+      End,
+      Identifier(
+          "others_count",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      End,
+      Identifier(
+          "p",
+      ),
+  ]

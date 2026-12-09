@@ -1,0 +1,7 @@
+p = proc ()
+  x: int := f()
+    except when bad_index (*): x := 0
+           OTHERS (why: string): x := 1
+    end
+  others_count: int := 0
+end p

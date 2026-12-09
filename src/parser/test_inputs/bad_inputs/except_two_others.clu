@@ -1,0 +1,6 @@
+p = proc ()
+  f() except
+    others: return
+    others (s: string): return
+  end
+end p
