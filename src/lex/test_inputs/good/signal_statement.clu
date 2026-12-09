@@ -1,0 +1,5 @@
+p = proc (i: int) signals (signalled(int))
+  SIGNAL signalled(i)
+  signal failure("x")
+  signalling: int := 0
+end p

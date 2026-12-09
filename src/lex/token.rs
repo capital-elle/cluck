@@ -27,6 +27,7 @@ pub enum TokenKind {
     Proc,
     Return,
     Returns,
+    Signal,
     Signals,
     Own,
     LParen,
@@ -103,6 +104,7 @@ impl TokenKind {
             TokenKind::Proc => "proc",
             TokenKind::Return => "return",
             TokenKind::Returns => "returns",
+            TokenKind::Signal => "signal",
             TokenKind::Signals => "signals",
             TokenKind::Own => "own",
             TokenKind::LParen => "(",
@@ -238,6 +240,8 @@ pub enum Token {
     Return,
     #[regex("(?i)returns")]
     Returns,
+    #[regex("(?i)signal")]
+    Signal,
     #[regex("(?i)signals")]
     Signals,
     #[regex("(?i)own")]
@@ -438,6 +442,7 @@ impl Token {
             Token::Proc => TokenKind::Proc,
             Token::Return => TokenKind::Return,
             Token::Returns => TokenKind::Returns,
+            Token::Signal => TokenKind::Signal,
             Token::Signals => TokenKind::Signals,
             Token::Own => TokenKind::Own,
             Token::LParen => TokenKind::LParen,

@@ -1,0 +1,66 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/signal_statement.clu
+---
+src: |
+  p = proc (i: int) signals (signalled(int))
+    SIGNAL signalled(i)
+    signal failure("x")
+    signalling: int := 0
+  end p
+tokens: |-
+  [
+      Identifier(
+          "p",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      Identifier(
+          "i",
+      ),
+      Colon,
+      Int,
+      RParen,
+      Signals,
+      LParen,
+      Identifier(
+          "signalled",
+      ),
+      LParen,
+      Int,
+      RParen,
+      RParen,
+      Signal,
+      Identifier(
+          "signalled",
+      ),
+      LParen,
+      Identifier(
+          "i",
+      ),
+      RParen,
+      Signal,
+      Identifier(
+          "failure",
+      ),
+      LParen,
+      StringLiteral(
+          "x",
+      ),
+      RParen,
+      Identifier(
+          "signalling",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      End,
+      Identifier(
+          "p",
+      ),
+  ]
