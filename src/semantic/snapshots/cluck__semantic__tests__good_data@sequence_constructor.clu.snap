@@ -31,6 +31,7 @@ res: |-
                           typ: Sequence(
                               Int,
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

@@ -124,6 +124,7 @@ res: |-
                               "n",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

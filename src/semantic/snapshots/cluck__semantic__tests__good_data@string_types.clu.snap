@@ -26,6 +26,7 @@ res: |-
                               "str",
                           ],
                           typ: String,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

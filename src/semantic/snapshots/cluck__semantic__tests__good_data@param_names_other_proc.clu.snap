@@ -26,6 +26,7 @@ res: |-
                               "x",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -141,6 +142,7 @@ res: |-
                               "f",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

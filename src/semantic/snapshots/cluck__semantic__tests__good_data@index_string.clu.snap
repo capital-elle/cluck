@@ -19,6 +19,7 @@ res: |-
                               "s",
                           ],
                           typ: String,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

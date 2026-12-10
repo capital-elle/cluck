@@ -33,6 +33,7 @@ res: |-
                               "b",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -118,6 +119,7 @@ res: |-
                               "k",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

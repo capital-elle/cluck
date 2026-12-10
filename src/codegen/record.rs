@@ -754,6 +754,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["r".to_owned()],
                     typ: small.clone(),
+                    abstract_typ: None,
                 }],
                 TypedExpression {
                     typ: TypeSpec::Int,
@@ -772,6 +773,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["r".to_owned()],
                     typ: small.clone(),
+                    abstract_typ: None,
                 }],
                 TypedExpression {
                     typ: TypeSpec::Int,
@@ -837,6 +839,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["w".to_owned()],
                     typ: wrapper.clone(),
+                    abstract_typ: None,
                 }],
                 TypedExpression {
                     typ: TypeSpec::Int,
@@ -861,6 +864,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["r".to_owned()],
                     typ: TypeSpec::Record(fields(&[("x", TypeSpec::Int)])),
+                    abstract_typ: None,
                 }],
                 TypedExpression {
                     typ: TypeSpec::Int,
@@ -946,6 +950,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["r".to_owned()],
                     typ: small.clone(),
+                    abstract_typ: None,
                 }],
                 Statement::BuiltinCall {
                     op: set_y.clone(),
@@ -963,6 +968,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["r".to_owned()],
                     typ: flagged.clone(),
+                    abstract_typ: None,
                 }],
                 Statement::BuiltinCall {
                     op: set_flag.clone(),
@@ -984,6 +990,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["r".to_owned()],
                     typ: flagged.clone(),
+                    abstract_typ: None,
                 }],
                 Statement::BuiltinCall {
                     op: set_flag.clone(),
@@ -1004,6 +1011,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["r".to_owned()],
                     typ: flagged.clone(),
+                    abstract_typ: None,
                 }],
                 Statement::BuiltinCall {
                     op: set_flag,
@@ -1025,10 +1033,12 @@ mod tests {
                     Decl {
                         names: vec!["r".to_owned()],
                         typ: small.clone(),
+                        abstract_typ: None,
                     },
                     Decl {
                         names: vec!["z".to_owned()],
                         typ: TypeSpec::Int,
+                        abstract_typ: None,
                     },
                 ],
                 Statement::Assign {
@@ -1051,6 +1061,7 @@ mod tests {
                 vec![Decl {
                     names: vec!["r".to_owned()],
                     typ: small.clone(),
+                    abstract_typ: None,
                 }],
                 Statement::BuiltinCall {
                     op: set_x,

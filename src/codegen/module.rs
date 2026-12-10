@@ -118,6 +118,9 @@ fn declare_procedure<'ctx>(
     proc: &sem_tree::Procedure,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    if proc.arg_list.iter().any(|decl| decl.abstract_typ.is_some()) {
+        return Err(CodeGenError::Unimplemented);
+    }
     let arg_types = proc
         .arg_list
         .iter()

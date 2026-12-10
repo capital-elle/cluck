@@ -24,6 +24,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 left,
                 right,
             } => codegen_short_circuit(context, left, right, op),
+            sem_tree::Expression::Up(_) => Err(CodeGenError::Unimplemented),
             sem_tree::Expression::UnaryExp { .. } | sem_tree::Expression::BinaryExp { .. } => Err(
                 CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
             ),

@@ -2,7 +2,7 @@
 //! The analyzer also collects external procedure prototypes and applies desugaring.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -57,8 +57,10 @@ pub struct Analyzer<'lib> {
     /// `signal`.
     cur_signals: Option<&'lib [ExceptionSpec]>,
     scope_list: Vec<HashMap<String, Binding>>,
-    /// The name and routines of the cluster being analyzed, if any.
-    cur_cluster: Option<(String, &'lib BTreeMap<String, ClusterRoutine>)>,
+    /// The cluster whose headings or routines are being analyzed, if any.
+    cur_cluster: Option<CurrentCluster>,
+    /// Which of the current routine's results and exception values its heading declares `cvt`.
+    cur_cvt: CvtResults,
     invocations: BTreeSet<Callee>,
     /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
     /// one.
@@ -113,6 +115,7 @@ impl<'lib> Analyzer<'lib> {
             cur_signals: None,
             scope_list: vec![HashMap::new()],
             cur_cluster: None,
+            cur_cvt: CvtResults::default(),
             invocations: BTreeSet::new(),
             loop_depth: 0,
             handler_frames: Vec::new(),
@@ -453,8 +456,7 @@ impl<'lib> Analyzer<'lib> {
         let Some(routines) = self.lib.cluster(&cluster.name) else {
             return Err(SemanticError::UndefinedSymbol(cluster.name.clone()));
         };
-        let outer_cluster = self.cur_cluster.replace((cluster.name.clone(), routines));
-        let result = self.in_cluster(cluster, |analyzer| {
+        self.in_cluster(cluster, |analyzer| {
             cluster
                 .routines
                 .iter()
@@ -474,9 +476,7 @@ impl<'lib> Analyzer<'lib> {
                         .map_err(|error| error.at(routine.span))
                 })
                 .collect()
-        });
-        self.cur_cluster = outer_cluster;
-        result
+        })
     }
 
     /// Analyze routine `ast` into a procedure called `name`, whose resolved results and signals
@@ -491,12 +491,15 @@ impl<'lib> Analyzer<'lib> {
         let prev_returns = self.cur_returns.replace(returns);
         let prev_signals = self.cur_signals.replace(signals);
         let result = self.in_routine_scope(ast, |analyzer, heading| {
+            let prev_cvt = std::mem::replace(&mut analyzer.cur_cvt, heading.cvt);
+            let body = analyzer.process_routine_body(&ast.body);
+            analyzer.cur_cvt = prev_cvt;
             Ok(Procedure {
                 name,
                 arg_list: heading.args,
                 returns: heading.returns,
                 signals: signals.to_vec(),
-                body: analyzer.process_routine_body(&ast.body)?,
+                body: body?,
             })
         });
         self.cur_returns = prev_returns;
@@ -561,7 +564,8 @@ impl<'lib> Analyzer<'lib> {
     }
 
     /// Run `analyze` in the scope of cluster `cluster`, as one module. The cluster's name and the
-    /// names of its routines are local to the cluster, throughout its body (CLU §13, §13.3).
+    /// names of its routines are local to the cluster, throughout its body, and so is `rep`
+    /// (CLU §13, §13.3).
     fn in_cluster<T>(
         &mut self,
         cluster: &ast::Cluster,
@@ -569,10 +573,11 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<T, SemanticError> {
         self.in_module_unit(|analyzer| {
             analyzer.with_scope(|analyzer| {
-                let typ = TypeSpec::Cluster(Arc::new(cluster.name.clone()));
-                analyzer
-                    .cur_scope()
-                    .insert(cluster.name.clone(), Binding::Type(typ));
+                let name = Arc::new(cluster.name.clone());
+                analyzer.cur_scope().insert(
+                    cluster.name.clone(),
+                    Binding::Type(TypeSpec::Cluster(name.clone())),
+                );
                 for routine in &cluster.routines {
                     let name = &routine.node.name;
                     analyzer
@@ -583,7 +588,13 @@ impl<'lib> Analyzer<'lib> {
                         .cur_scope()
                         .insert(name.clone(), Binding::Procedure);
                 }
-                analyze(analyzer)
+                let rep = analyzer
+                    .process_typespec(&cluster.rep.node)
+                    .map_err(|error| error.at(cluster.rep.span))?;
+                let outer = analyzer.cur_cluster.replace(CurrentCluster { name, rep });
+                let result = analyze(analyzer);
+                analyzer.cur_cluster = outer;
+                result
             })
         })
     }
@@ -653,17 +664,23 @@ impl<'lib> Analyzer<'lib> {
         self.process_equates(&ast.body.equates)?;
         let mut args = Vec::with_capacity(ast.arg_list.len());
         for decl in &ast.arg_list {
-            let decl = self.process_declaration(decl)?;
+            let (typ, abstract_typ) = self.heading_type(&decl.typ)?;
             for name in &decl.names {
-                self.insert_variable_binding(name.clone(), decl.typ.clone());
+                self.insert_variable_binding(name.clone(), typ.clone());
             }
-            args.push(decl);
+            args.push(Decl {
+                names: decl.names.clone(),
+                typ,
+                abstract_typ,
+            });
         }
-        let returns = ast
-            .returns
-            .iter()
-            .map(|typ| self.process_typespec(typ))
-            .collect::<Result<_, _>>()?;
+        let mut cvt = CvtResults::default();
+        let mut returns = Vec::with_capacity(ast.returns.len());
+        for typ in &ast.returns {
+            let (typ, abstract_typ) = self.heading_type(typ)?;
+            cvt.returns.push(abstract_typ.is_some());
+            returns.push(abstract_typ.unwrap_or(typ));
+        }
         let mut names = HashSet::new();
         let mut signals = Vec::with_capacity(ast.signals.len());
         for exception in &ast.signals {
@@ -673,11 +690,14 @@ impl<'lib> Analyzer<'lib> {
             if !names.insert(exception.name.as_str()) {
                 return Err(SemanticError::DuplicateException(exception.name.clone()));
             }
-            let types = exception
-                .types
-                .iter()
-                .map(|typ| self.process_typespec(typ))
-                .collect::<Result<_, _>>()?;
+            let mut types = Vec::with_capacity(exception.types.len());
+            let mut cvt_values = Vec::with_capacity(exception.types.len());
+            for typ in &exception.types {
+                let (typ, abstract_typ) = self.heading_type(typ)?;
+                cvt_values.push(abstract_typ.is_some());
+                types.push(abstract_typ.unwrap_or(typ));
+            }
+            cvt.signals.insert(exception.name.clone(), cvt_values);
             signals.push(ExceptionSpec {
                 name: exception.name.clone(),
                 types,
@@ -687,7 +707,24 @@ impl<'lib> Analyzer<'lib> {
             args,
             returns,
             signals,
+            cvt,
         })
+    }
+
+    /// Resolve a type in a routine's heading. In a cluster, a whole `cvt` type is the cluster's
+    /// rep to the routine's body, and the cluster's type, returned second, to its callers
+    /// (CLU §13.3).
+    fn heading_type(
+        &self,
+        ast: &ast::TypeSpec,
+    ) -> Result<(TypeSpec, Option<TypeSpec>), SemanticError> {
+        match (ast, &self.cur_cluster) {
+            (ast::TypeSpec::Cvt, Some(cluster)) => Ok((
+                cluster.rep.clone(),
+                Some(TypeSpec::Cluster(cluster.name.clone())),
+            )),
+            _ => Ok((self.process_typespec(ast)?, None)),
+        }
     }
 
     /// Analyze a routine body's own variables and statements in the heading's scope (CLU §8.1).
@@ -799,12 +836,37 @@ impl<'lib> Analyzer<'lib> {
                 got: exprs.len(),
             });
         }
+        let cvt = self.cur_cvt.returns.clone();
         let expressions = exprs
             .iter()
             .zip(returns)
-            .map(|(exp, want)| self.process_expression_of_type(exp, want))
+            .zip(cvt)
+            .map(|((exp, want), cvt)| self.process_result(exp, want, cvt))
             .collect::<Result<_, _>>()?;
         Ok(Statement::Return(expressions))
+    }
+
+    /// Process a value the routine returns or signals, whose callers receive it as type `want`.
+    /// A value in a `cvt` position has the cluster's rep, and is viewed as `want` on its way out
+    /// (CLU §13.3).
+    fn process_result(
+        &mut self,
+        exp: &ast::SpannedExpression,
+        want: &TypeSpec,
+        cvt: bool,
+    ) -> Result<TypedExpression, SemanticError> {
+        let inside = self.inside_type(want, cvt)?;
+        let value = self.process_expression_of_type(exp, &inside)?;
+        Ok(up_if_cvt(value, want, cvt))
+    }
+
+    /// The type the routine's body sees for a result or exception value that callers see as
+    /// `outside`: the cluster's rep when the heading declares it `cvt` (CLU §13.3).
+    fn inside_type(&self, outside: &TypeSpec, cvt: bool) -> Result<TypeSpec, SemanticError> {
+        if !cvt {
+            return Ok(outside.clone());
+        }
+        self.cur_rep().cloned().ok_or(SemanticError::InvalidState)
     }
 
     /// `signal name(values)` names one of the routine's exceptions, with values of its types, or
@@ -825,10 +887,15 @@ impl<'lib> Analyzer<'lib> {
                 got: values.len(),
             });
         }
+        // `failure` isn't in the heading, and its value is never `cvt`.
+        let cvt = self.cur_cvt.signals.get(name).cloned().unwrap_or_default();
         let values = values
             .iter()
             .zip(types)
-            .map(|(exp, want)| self.process_expression_of_type(exp, want))
+            .enumerate()
+            .map(|(i, (exp, want))| {
+                self.process_result(exp, want, cvt.get(i).copied().unwrap_or(false))
+            })
             .collect::<Result<_, _>>()?;
         Ok(Statement::Signal {
             name: name.to_owned(),
@@ -873,7 +940,18 @@ impl<'lib> Analyzer<'lib> {
             }
             let types =
                 resolve_signal_types(signals, name).map_err(|error| error.at(names.span))?;
-            resolved.push((name.clone(), types));
+            // The implicit handler declares the heading's types, so a `cvt` value is the rep
+            // inside the routine and is converted again as it is signalled (§12.3, §13.3).
+            let cvt = self.cur_cvt.signals.get(name).cloned().unwrap_or_default();
+            let cvt: Vec<bool> = (0..types.len())
+                .map(|i| cvt.get(i).copied().unwrap_or(false))
+                .collect();
+            let inside = types
+                .iter()
+                .zip(&cvt)
+                .map(|(typ, &cvt)| self.inside_type(typ, cvt))
+                .collect::<Result<Vec<_>, _>>()?;
+            resolved.push((name.clone(), types, inside, cvt));
         }
 
         let (statement, frame) = self.with_handler_frame(
@@ -887,17 +965,18 @@ impl<'lib> Analyzer<'lib> {
         )?;
 
         let mut handlers = Vec::with_capacity(resolved.len());
-        for ((name, types), entry) in resolved.into_iter().zip(frame.handlers) {
-            check_handler_types(types, &entry.caught).map_err(|error| error.at(names.span))?;
+        for ((name, types, inside, cvt), entry) in resolved.into_iter().zip(frame.handlers) {
+            check_handler_types(&inside, &entry.caught).map_err(|error| error.at(names.span))?;
             let mut vars = Vec::with_capacity(types.len());
             let mut values = Vec::with_capacity(types.len());
-            for (index, typ) in types.iter().enumerate() {
+            for (index, ((typ, inside), cvt)) in types.iter().zip(inside).zip(cvt).enumerate() {
                 let var_name = format!("resignal.{index}");
-                vars.push((var_name.clone(), typ.clone()));
-                values.push(TypedExpression {
-                    typ: typ.clone(),
+                vars.push((var_name.clone(), inside.clone()));
+                let value = TypedExpression {
+                    typ: inside,
                     exp: Expression::Primary(Primary::Identifier(var_name)),
-                });
+                };
+                values.push(up_if_cvt(value, typ, cvt));
             }
             handlers.push(WhenHandler {
                 names: vec![name.clone()],
@@ -1622,9 +1701,10 @@ impl<'lib> Analyzer<'lib> {
         }
         let is_external = binding.is_none();
         if !is_external {
-            if let Some((cluster, routines)) = &self.cur_cluster {
-                if let Some(routine) = routines.get(name) {
-                    let cluster = cluster.clone();
+            if let Some(cluster) = &self.cur_cluster {
+                let cluster = cluster.name.clone();
+                let lib = self.lib;
+                if let Some(routine) = lib.cluster(&cluster).and_then(|r| r.get(name)) {
                     return self.process_cluster_call(&cluster, name, routine, args);
                 }
             }
@@ -1745,7 +1825,12 @@ impl<'lib> Analyzer<'lib> {
 
     /// Resolve a type spec in the current scope.
     fn process_typespec(&self, ast: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
-        TypeSpec::resolve(ast, &|name| self.named_type(name))
+        TypeSpec::resolve(ast, self.cur_rep(), &|name| self.named_type(name))
+    }
+
+    /// The rep of the cluster being analyzed, if any.
+    pub(super) fn cur_rep(&self) -> Option<&TypeSpec> {
+        self.cur_cluster.as_ref().map(|cluster| &cluster.rep)
     }
 
     /// Resolve a name used as a type spec. A cluster in another module names that cluster's
@@ -1778,6 +1863,7 @@ impl<'lib> Analyzer<'lib> {
         Ok(Decl {
             names: ast.names.clone(),
             typ: self.process_typespec(&ast.typ)?,
+            abstract_typ: None,
         })
     }
     fn apply_field_suffix(
@@ -1971,11 +2057,39 @@ enum TypeOperation<'lib> {
     },
 }
 
-/// A procedure's formal declarations, result types and exceptions, resolved in its scope.
+/// View `value`, of a `cvt` position's rep, as the cluster's type `outside` (CLU §13.3).
+fn up_if_cvt(value: TypedExpression, outside: &TypeSpec, cvt: bool) -> TypedExpression {
+    if !cvt {
+        return value;
+    }
+    TypedExpression {
+        typ: outside.clone(),
+        exp: Expression::Up(Box::new(value)),
+    }
+}
+
+/// A cluster being analyzed: the name of the type it defines, and its rep (CLU §13.3).
+#[derive(Debug)]
+struct CurrentCluster {
+    name: Arc<String>,
+    rep: TypeSpec,
+}
+
+/// Which of a routine's results, and which values of each of its exceptions, its heading
+/// declares `cvt` (CLU §13.3).
+#[derive(Debug, Default)]
+struct CvtResults {
+    returns: Vec<bool>,
+    signals: HashMap<String, Vec<bool>>,
+}
+
+/// A procedure's formal declarations, result types and exceptions, resolved in its scope. The
+/// results and exceptions have the types the procedure's callers see.
 struct Heading {
     args: Vec<Decl>,
     returns: Vec<TypeSpec>,
     signals: Vec<ExceptionSpec>,
+    cvt: CvtResults,
 }
 
 impl Heading {
@@ -1984,7 +2098,7 @@ impl Heading {
             args: self
                 .args
                 .iter()
-                .flat_map(|decl| decl.params().map(|(_, typ)| typ.clone()))
+                .flat_map(|decl| decl.names.iter().map(|_| decl.outside_typ().clone()))
                 .collect(),
             returns: self.returns,
             signals: self.signals,

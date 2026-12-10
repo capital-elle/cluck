@@ -1,0 +1,4 @@
+% cvt is only meaningful in the heading of a cluster's routine (CLU 13.3).
+same = proc (n: cvt) returns (cvt)
+    return (n)
+end same

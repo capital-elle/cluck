@@ -30,6 +30,7 @@ res: |-
                               "b",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -37,6 +38,7 @@ res: |-
                               "negate",
                           ],
                           typ: Bool,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -160,6 +162,7 @@ res: |-
                               "b",
                           ],
                           typ: Bool,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

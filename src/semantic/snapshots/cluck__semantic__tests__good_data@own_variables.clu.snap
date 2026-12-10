@@ -29,12 +29,14 @@ res: |-
                               "a",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
                               "b",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -120,6 +122,7 @@ res: |-
                               "step",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

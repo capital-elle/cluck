@@ -21,6 +21,7 @@ res: |-
                               "empty",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

@@ -54,6 +54,7 @@ res: |-
                                   y: Int,
                               },
                           ),
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -75,6 +76,7 @@ res: |-
                                   ),
                               },
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -632,6 +634,7 @@ res: |-
                                   text: String,
                               },
                           ),
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -653,6 +656,7 @@ res: |-
                                   ),
                               },
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -1347,6 +1351,7 @@ res: |-
                                   ),
                               },
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

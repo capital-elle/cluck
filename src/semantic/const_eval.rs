@@ -342,7 +342,7 @@ impl Evaluator<'_, '_> {
     }
 
     fn typespec(&self, typ: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
-        TypeSpec::resolve(typ, &|name| self.named_type(name))
+        TypeSpec::resolve(typ, self.analyzer.cur_rep(), &|name| self.named_type(name))
     }
 
     /// Resolve a type name, looking in the group before the enclosing scopes.

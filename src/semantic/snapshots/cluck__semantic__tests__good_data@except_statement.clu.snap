@@ -94,6 +94,7 @@ res: |-
                               "i",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -317,6 +318,7 @@ res: |-
                               "flag",
                           ],
                           typ: Bool,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [],

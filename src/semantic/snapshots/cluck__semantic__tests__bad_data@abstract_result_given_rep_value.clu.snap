@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/abstract_result_given_rep_value.clu
+---
+src: |
+  % Inside the routine, a cvt argument has type rep, so returning it as the abstract type needs up
+  % (CLU 13.3).
+  counter = cluster is same
+      rep = int
+      same = proc (c: cvt) returns (counter)
+          return (c)
+      end same
+  end counter
+err: |
+  type mismatch: expected counter, got Int at line 6, columns 17-18

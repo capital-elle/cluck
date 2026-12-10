@@ -1,0 +1,4 @@
+% rep names a cluster's representation, so it only means something inside a cluster (CLU 13.3).
+start_up = proc ()
+    n: rep := 1
+end start_up

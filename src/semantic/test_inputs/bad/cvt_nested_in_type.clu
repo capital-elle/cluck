@@ -1,0 +1,7 @@
+% cvt may only be a whole argument, result or signal type, not part of one (CLU 13.3).
+counter = cluster is sum
+    rep = int
+    sum = proc (counters: array[cvt]) returns (int)
+        return (0)
+    end sum
+end counter
