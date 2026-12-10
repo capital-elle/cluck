@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/down_empty.clu
+---
+src: |
+  start_up = proc ()
+      x := down()
+  end start_up
+err: |
+  unexpected token ), expected expression at line 2, columns 15-16

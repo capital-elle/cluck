@@ -101,6 +101,10 @@ pub(super) fn try_parse_primary(
     let span = ts.current_span();
     let primary = if let Some(primary) = try_parse_type_primary(ts)? {
         primary
+    } else if ts.eat_if(&Token::Up) {
+        ast::Primary::Up(parse_conversion_operand(ts)?)
+    } else if ts.eat_if(&Token::Down) {
+        ast::Primary::Down(parse_conversion_operand(ts)?)
     } else {
         let primary = match ts.peek() {
             Some(Token::IntegerLiteral(i)) => ast::Primary::IntLiteral(*i),
@@ -119,6 +123,16 @@ pub(super) fn try_parse_primary(
     let primary = parse_suffixes(ts, primary)?;
     let span = cover([span, ts.previous_span()]);
     Ok(Some(ast::Spanned::new(primary, span)))
+}
+
+/// Parse the parenthesized operand of `up` or `down`.
+fn parse_conversion_operand(
+    ts: &mut TokenStream,
+) -> Result<Box<ast::SpannedExpression>, ParseError> {
+    ts.expect_next(&Token::LParen)?;
+    let operand = parse_expression(ts)?;
+    ts.expect_next(&Token::RParen)?;
+    Ok(Box::new(operand))
 }
 
 /// Parse call, element selection, and component selection suffixes on a primary.

@@ -533,6 +533,9 @@ impl Evaluator<'_, '_> {
                     "a type operation used as a value".to_owned(),
                 ));
             }
+            ast::Primary::Up(_) | ast::Primary::Down(_) => {
+                return Err(SemanticError::Unsupported("up and down".to_owned()))
+            }
         };
         Ok(Outcome::Value(value))
     }

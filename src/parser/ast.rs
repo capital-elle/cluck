@@ -419,6 +419,10 @@ pub enum Primary {
         name: String,
         parameters: Vec<Constant>,
     },
+    /// `up(e)`: views a value of a cluster's rep as the cluster's type (CLU §10.10).
+    Up(Box<SpannedExpression>),
+    /// `down(e)`: views a value of a cluster's type as its rep (CLU §10.10).
+    Down(Box<SpannedExpression>),
 }
 
 /// A type spec or a constant expression (CLU §8.3), such as an equate's value or an actual
