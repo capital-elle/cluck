@@ -1,0 +1,15 @@
+% get_re is one of complex's routines but not one of its operations, so a.re can't reach it.
+complex = cluster is create
+    rep = real
+    create = proc (re: real) returns (cvt)
+        return (re)
+    end create
+    get_re = proc (a: cvt) returns (real)
+        return (a)
+    end get_re
+end complex
+
+start_up = proc ()
+    a: complex := complex$create(1.0)
+    r: real := a.re
+end start_up

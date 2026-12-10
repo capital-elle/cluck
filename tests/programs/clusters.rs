@@ -164,3 +164,79 @@ fn up_and_down_view_one_object_as_the_rep_or_the_cluster() {
     assert_eq!(stdout, "7\n-2.5\n1.25\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn operator_index_and_component_syntax_call_the_clusters_operations() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("gaussian.clu"),
+        "gaussian = cluster is create, add, minus, equal, get_re, set_re, fetch, store
+             rep = record[re, im: int]
+             create = proc (re, im: int) returns (cvt)
+                 return (rep${re: re, im: im})
+             end create
+             add = proc (a, b: cvt) returns (cvt)
+                 return (rep${re: a.re + b.re, im: a.im + b.im})
+             end add
+             minus = proc (a: cvt) returns (cvt)
+                 return (rep${re: -a.re, im: -a.im})
+             end minus
+             equal = proc (a, b: cvt) returns (bool)
+                 return (a.re = b.re cand a.im = b.im)
+             end equal
+             get_re = proc (a: cvt) returns (int)
+                 return (a.re)
+             end get_re
+             set_re = proc (a: cvt, re: int)
+                 a.re := re
+             end set_re
+             fetch = proc (a: cvt, i: int) returns (int) signals (bounds)
+                 if i = 1 then
+                     return (a.re)
+                 elseif i = 2 then
+                     return (a.im)
+                 end
+                 signal bounds
+             end fetch
+             store = proc (a: cvt, i: int, x: int)
+                 if i = 1 then
+                     a.re := x
+                 else
+                     a.im := x
+                 end
+             end store
+         end gaussian\n",
+    )
+    .unwrap();
+    // The cluster is in another file, so its operations are external to main.clu.
+    fs::write(
+        dir.join("main.clu"),
+        "start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             a: gaussian := gaussian$create(1, 2)
+             b: gaussian := a + gaussian$create(10, 20)
+             stream$putl(out, int$unparse(b.re) || \" \" || int$unparse(b[2]))
+             c: gaussian := -b
+             stream$putl(out, int$unparse(c.re))
+             if a = gaussian$create(1, 2) cand a ~= b then
+                 stream$putl(out, \"equal\")
+             end
+             a.re := 5
+             a[2] := 6
+             stream$putl(out, int$unparse(a[1]) || \" \" || int$unparse(a[2]))
+             n: int := a[3]
+                 except when bounds: n := -1
+                 end
+             stream$putl(out, int$unparse(n))
+             return (0)
+         end start_up\n",
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu", "gaussian.clu"], &[]))
+        .output()
+        .expect("compiled program should execute");
+    let (stdout, code) = stdout_and_exit_code(output);
+    assert_eq!(stdout, "11 22\n-11\nequal\n5 6\n-1\n");
+    assert_eq!(code, Some(0));
+}

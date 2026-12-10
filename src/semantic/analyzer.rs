@@ -1197,16 +1197,13 @@ impl<'lib> Analyzer<'lib> {
         value: &ast::SpannedExpression,
     ) -> Result<Statement, SemanticError> {
         let target = self.process_primary(target)?;
-        let op = resolve_operation(&target.typ, "store", &[])?;
+        let op = self.resolve_type_operation(target.typ.clone(), "store", &[])?;
         check_argument_count(&op, 3, op.args().len())?;
         check_expression_type(&target.typ, &op.args()[0])?;
         let index = self.process_expression_of_type(index, &op.args()[1])?;
         let value = self.process_expression_of_type(value, &op.args()[2])?;
-        self.raise_op(&op);
-        Ok(Statement::BuiltinCall {
-            op,
-            args: vec![target, index, value],
-        })
+        self.record_operation_call(&op);
+        Ok(op.into_call(vec![target, index, value]).into_statement())
     }
 
     fn process_field_update(
@@ -1216,15 +1213,17 @@ impl<'lib> Analyzer<'lib> {
         value: &ast::SpannedExpression,
     ) -> Result<Statement, SemanticError> {
         let target = self.process_primary(target)?;
-        let op = resolve_component_set(&target.typ, name)?;
+        let op = match &target.typ {
+            TypeSpec::Cluster(_) => {
+                self.resolve_type_operation(target.typ.clone(), &format!("set_{name}"), &[])?
+            }
+            typ => TypeOperation::Builtin(resolve_component_set(typ, name)?),
+        };
         check_argument_count(&op, 2, op.args().len())?;
         check_expression_type(&target.typ, &op.args()[0])?;
         let value = self.process_expression_of_type(value, &op.args()[1])?;
-        self.raise_op(&op);
-        Ok(Statement::BuiltinCall {
-            op,
-            args: vec![target, value],
-        })
+        self.record_operation_call(&op);
+        Ok(op.into_call(vec![target, value]).into_statement())
     }
 
     fn process_multi_assign(
@@ -1346,13 +1345,7 @@ impl<'lib> Analyzer<'lib> {
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
     ) -> Result<Statement, SemanticError> {
-        Ok(match self.process_call(target, args)? {
-            Call::Builtin { op, args } => Statement::BuiltinCall { op, args },
-            Call::Proc { name, args, .. } => Statement::Invocation {
-                target: Primary::Identifier(name),
-                args,
-            },
-        })
+        Ok(self.process_call(target, args)?.into_statement())
     }
 
     fn process_statements(
@@ -1393,14 +1386,8 @@ impl<'lib> Analyzer<'lib> {
         match ast {
             ast::Expression::UnaryExp { op, exp } => {
                 let operand = self.process_expression(exp)?;
-                let typ = self.check_unary_operator(*op, &operand.typ, exp.span)?;
-                Ok(TypedExpression {
-                    typ,
-                    exp: Expression::UnaryExp {
-                        op: *op,
-                        exp: Box::new(operand),
-                    },
-                })
+                let (typ, callee) = self.check_unary_operator(*op, &operand.typ, exp.span)?;
+                Ok(unary_expression(*op, operand, typ, callee))
             }
             ast::Expression::BinaryExp { op, left, right } => {
                 let Some(target) = builtins::binary_operation(*op) else {
@@ -1416,11 +1403,22 @@ impl<'lib> Analyzer<'lib> {
                     });
                 };
                 let left_exp = self.process_expression(left)?;
-                let (right_want, op_result) =
+                let (right_want, op_result, callee) =
                     self.check_binary_left(target, &left_exp.typ, left.span)?;
                 let right_exp = self.process_expression_of_type(right, &right_want)?;
+                if let Some(callee) = callee {
+                    // `a ~= b` is `~(a = b)` (CLU §10.7), so `~` applies to what the call returns.
+                    let call = invocation(callee, vec![left_exp, right_exp], op_result);
+                    if !target.negated {
+                        return Ok(call);
+                    }
+                    let (typ, not_callee) =
+                        self.check_unary_operator(ast::UnaryOp::Not, &call.typ, None)?;
+                    return Ok(unary_expression(ast::UnaryOp::Not, call, typ, not_callee));
+                }
                 let typ = if target.negated {
                     self.check_unary_operator(ast::UnaryOp::Not, &op_result, None)?
+                        .0
                 } else {
                     op_result
                 };
@@ -1571,12 +1569,12 @@ impl<'lib> Analyzer<'lib> {
         target: TypedExpression,
         index: &ast::SpannedExpression,
     ) -> Result<TypedExpression, SemanticError> {
-        let op = resolve_operation(&target.typ, "fetch", &[])?;
+        let op = self.resolve_type_operation(target.typ.clone(), "fetch", &[])?;
         check_argument_count(&op, 2, op.args().len())?;
         check_expression_type(&target.typ, &op.args()[0])?;
         let index = self.process_expression_of_type(index, &op.args()[1])?;
-        self.raise_op(&op);
-        typed_builtin_call(op, vec![target, index])
+        self.record_operation_call(&op);
+        op.into_call(vec![target, index]).into_expression()
     }
 
     /// Check an array or sequence constructor (CLU §10.6.1, §10.6.2). The type must name an
@@ -1716,23 +1714,7 @@ impl<'lib> Analyzer<'lib> {
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
     ) -> Result<TypedExpression, SemanticError> {
-        match self.process_call(target, args)? {
-            Call::Builtin { op, args } => typed_builtin_call(op, args),
-            Call::Proc {
-                name,
-                args,
-                returns,
-            } => {
-                let result = single_result(&name, returns)?.clone();
-                Ok(TypedExpression {
-                    typ: result,
-                    exp: Expression::Primary(Primary::Invocation {
-                        target: Box::new(Primary::Identifier(name)),
-                        args,
-                    }),
-                })
-            }
-        }
+        self.process_call(target, args)?.into_expression()
     }
 
     /// Resolve a call target as either a built-in type operation or a procedure, and check its
@@ -1752,9 +1734,9 @@ impl<'lib> Analyzer<'lib> {
         };
         match self.resolve_type_operation(self.process_typespec(typ)?, name, parameters)? {
             TypeOperation::Builtin(op) => self.process_builtin_call(op, args),
-            TypeOperation::Cluster { cluster, routine } => {
-                self.process_cluster_call(&cluster, name, routine, args)
-            }
+            TypeOperation::Cluster {
+                cluster, routine, ..
+            } => self.process_cluster_call(&cluster, name, routine, args),
         }
     }
 
@@ -1837,19 +1819,35 @@ impl<'lib> Analyzer<'lib> {
         let qualified = format!("{cluster}${name}");
         let signature = &routine.signature;
         let args = self.process_call_arguments(&qualified, args, &signature.args)?;
-        self.invocations.insert(Callee {
-            abstraction: cluster.to_owned(),
-            operation: Some(name.to_owned()),
-        });
-        self.raise_failure();
-        for signal in &signature.signals {
-            self.raise(&signal.name, &signal.types);
-        }
+        self.record_cluster_call(cluster, name, routine);
         Ok(Call::Proc {
             name: qualified,
             args,
             returns: &signature.returns,
         })
+    }
+
+    fn record_cluster_call(&mut self, cluster: &str, name: &str, routine: &ClusterRoutine) {
+        self.invocations.insert(Callee {
+            abstraction: cluster.to_owned(),
+            operation: Some(name.to_owned()),
+        });
+        self.raise_failure();
+        for signal in &routine.signature.signals {
+            self.raise(&signal.name, &signal.types);
+        }
+    }
+
+    /// Record a call of `op` the way `process_call` records an explicit `T$name(...)`.
+    fn record_operation_call(&mut self, op: &TypeOperation) {
+        match op {
+            TypeOperation::Builtin(op) => self.raise_op(op),
+            TypeOperation::Cluster {
+                cluster,
+                name,
+                routine,
+            } => self.record_cluster_call(cluster, name, routine),
+        }
     }
 
     // Report the count mismatch before analyzing any argument, so it takes precedence over
@@ -1894,7 +1892,11 @@ impl<'lib> Analyzer<'lib> {
                 name: name.to_owned(),
             });
         }
-        Ok(TypeOperation::Cluster { cluster, routine })
+        Ok(TypeOperation::Cluster {
+            cluster,
+            name: name.to_owned(),
+            routine,
+        })
     }
 
     /// Resolve a type spec in the current scope.
@@ -1945,43 +1947,52 @@ impl<'lib> Analyzer<'lib> {
         target: TypedExpression,
         name: &str,
     ) -> Result<TypedExpression, SemanticError> {
-        let op = resolve_component_get(&target.typ, name)?;
+        let op = match &target.typ {
+            TypeSpec::Cluster(_) => {
+                self.resolve_type_operation(target.typ.clone(), &format!("get_{name}"), &[])?
+            }
+            typ => TypeOperation::Builtin(resolve_component_get(typ, name)?),
+        };
         check_argument_count(&op, 1, op.args().len())?;
         check_expression_type(&target.typ, &op.args()[0])?;
-        self.raise_op(&op);
-        typed_builtin_call(op, vec![target])
+        self.record_operation_call(&op);
+        op.into_call(vec![target]).into_expression()
     }
 
     // Kept out of `process_expression_node` so `ResolvedOp` doesn't bloat its recursive stack frame.
+    /// Resolve a prefix operator from its operand's type, returning `(op_result, callee)`, where
+    /// `callee` is the procedure that a cluster operation's call invokes.
     #[inline(never)]
     fn check_unary_operator(
         &mut self,
         op: ast::UnaryOp,
         operand_typ: &TypeSpec,
         span: Option<SourceSpan>,
-    ) -> Result<TypeSpec, SemanticError> {
-        let resolved = resolve_operation(operand_typ, builtins::unary_operation(op), &[])?;
+    ) -> Result<(TypeSpec, Option<String>), SemanticError> {
+        let resolved =
+            self.resolve_type_operation(operand_typ.clone(), builtins::unary_operation(op), &[])?;
         check_argument_count(&resolved, 1, resolved.args().len())?;
         check_expression_type(operand_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
         let result_typ = single_result(&resolved, resolved.returns())?.clone();
-        self.raise_op(&resolved);
-        Ok(result_typ)
+        self.record_operation_call(&resolved);
+        Ok((result_typ, resolved.callee()))
     }
 
-    /// Resolve an infix operator from its left operand's type, returning `(right_want, op_result)`.
+    /// Resolve an infix operator from its left operand's type, returning `(right_want, op_result,
+    /// callee)`, where `callee` is the procedure that a cluster operation's call invokes.
     #[inline(never)]
     fn check_binary_left(
         &mut self,
         target: builtins::BinaryOpTarget,
         left_typ: &TypeSpec,
         span: Option<SourceSpan>,
-    ) -> Result<(TypeSpec, TypeSpec), SemanticError> {
-        let resolved = resolve_operation(left_typ, target.name, &[])?;
+    ) -> Result<(TypeSpec, TypeSpec, Option<String>), SemanticError> {
+        let resolved = self.resolve_type_operation(left_typ.clone(), target.name, &[])?;
         check_argument_count(&resolved, 2, resolved.args().len())?;
         check_expression_type(left_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
         let result_typ = single_result(&resolved, resolved.returns())?.clone();
-        self.raise_op(&resolved);
-        Ok((resolved.args()[1].clone(), result_typ))
+        self.record_operation_call(&resolved);
+        Ok((resolved.args()[1].clone(), result_typ, resolved.callee()))
     }
 }
 
@@ -2089,6 +2100,30 @@ impl Call<'_> {
         }
     }
 
+    fn into_expression(self) -> Result<TypedExpression, SemanticError> {
+        match self {
+            Call::Builtin { op, args } => typed_builtin_call(op, args),
+            Call::Proc {
+                name,
+                args,
+                returns,
+            } => {
+                let typ = single_result(&name, returns)?.clone();
+                Ok(invocation(name, args, typ))
+            }
+        }
+    }
+
+    fn into_statement(self) -> Statement {
+        match self {
+            Call::Builtin { op, args } => Statement::BuiltinCall { op, args },
+            Call::Proc { name, args, .. } => Statement::Invocation {
+                target: Primary::Identifier(name),
+                args,
+            },
+        }
+    }
+
     fn into_multi_assign(self, names: Vec<String>) -> Statement {
         match self {
             Call::Builtin { op, args } => Statement::MultiAssignBuiltinCall { names, op, args },
@@ -2115,8 +2150,57 @@ enum TypeOperation<'lib> {
     Builtin(ResolvedOp),
     Cluster {
         cluster: Arc<String>,
+        name: String,
         routine: &'lib ClusterRoutine,
     },
+}
+
+impl<'lib> TypeOperation<'lib> {
+    fn args(&self) -> &[TypeSpec] {
+        match self {
+            TypeOperation::Builtin(op) => op.args(),
+            TypeOperation::Cluster { routine, .. } => &routine.signature.args,
+        }
+    }
+
+    fn returns(&self) -> &[TypeSpec] {
+        match self {
+            TypeOperation::Builtin(op) => op.returns(),
+            TypeOperation::Cluster { routine, .. } => &routine.signature.returns,
+        }
+    }
+
+    /// The procedure a call of a cluster operation invokes. Built-in operations have none.
+    fn callee(&self) -> Option<String> {
+        match self {
+            TypeOperation::Builtin(_) => None,
+            TypeOperation::Cluster { .. } => Some(self.to_string()),
+        }
+    }
+
+    fn into_call(self, args: Vec<TypedExpression>) -> Call<'lib> {
+        match self {
+            TypeOperation::Builtin(op) => Call::Builtin { op, args },
+            TypeOperation::Cluster {
+                cluster,
+                name,
+                routine,
+            } => Call::Proc {
+                name: format!("{cluster}${name}"),
+                args,
+                returns: &routine.signature.returns,
+            },
+        }
+    }
+}
+
+impl fmt::Display for TypeOperation<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TypeOperation::Builtin(op) => write!(f, "{op}"),
+            TypeOperation::Cluster { cluster, name, .. } => write!(f, "{cluster}${name}"),
+        }
+    }
 }
 
 /// View `value`, of a `cvt` position's rep, as the cluster's type `outside` (CLU §13.3).
@@ -2262,6 +2346,36 @@ pub(super) fn single_result(
         });
     };
     Ok(result)
+}
+
+/// A prefix operator applied to `operand`. A built-in operation stays an `Expression::UnaryExp` for
+/// the desugar pass, and a cluster operation becomes a call of `callee`.
+fn unary_expression(
+    op: ast::UnaryOp,
+    operand: TypedExpression,
+    typ: TypeSpec,
+    callee: Option<String>,
+) -> TypedExpression {
+    match callee {
+        Some(callee) => invocation(callee, vec![operand], typ),
+        None => TypedExpression {
+            typ,
+            exp: Expression::UnaryExp {
+                op,
+                exp: Box::new(operand),
+            },
+        },
+    }
+}
+
+fn invocation(name: String, args: Vec<TypedExpression>, typ: TypeSpec) -> TypedExpression {
+    TypedExpression {
+        typ,
+        exp: Expression::Primary(Primary::Invocation {
+            target: Box::new(Primary::Identifier(name)),
+            args,
+        }),
+    }
 }
 
 fn typed_builtin_call(
