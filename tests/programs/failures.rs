@@ -70,6 +70,59 @@ fn an_uncaught_failure_is_printed_after_the_programs_output() {
     assert_eq!(output.status.code(), Some(1));
 }
 
+// start_up's own zero handler must not run: an exception that leaves a routine is either failure
+// or was passed on by signal or resignal (§12.2).
+#[test]
+fn an_unhandled_exception_reaches_start_up_as_a_failure() {
+    for (callee, expected) in [
+        (
+            "inner = proc () returns (int) signals (zero)\n\
+                 signal zero\n\
+             end inner\n\
+             callee = proc () returns (int)\n\
+                 return (inner())\n\
+             end callee\n",
+            "failure: unhandled exception: zero\n",
+        ),
+        (
+            "inner = proc () returns (int) signals (zero)\n\
+                 signal zero\n\
+             end inner\n\
+             callee = proc () returns (int) signals (zero)\n\
+                 return (inner())\n\
+             end callee\n",
+            "failure: unhandled exception: zero\n",
+        ),
+        (
+            "inner = proc () returns (int)\n\
+                 signal failure(\"boom\")\n\
+             end inner\n\
+             callee = proc () returns (int)\n\
+                 return (inner())\n\
+             end callee\n",
+            "failure: boom\n",
+        ),
+    ] {
+        let output = common::build_and_run(&format!(
+            "{callee}\n\
+             start_up = proc () returns (int)\n\
+                 n: int := callee()\n\
+                     except when zero:\n\
+                         stream$putl(stream$primary_output(), \"caught\")\n\
+                     end\n\
+                 return (0)\n\
+             end start_up\n"
+        ));
+        assert_eq!(output.stdout, b"", "{callee}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            expected,
+            "{callee}"
+        );
+        assert_eq!(output.status.code(), Some(1), "{callee}");
+    }
+}
+
 // Writes to /dev/full always fail, so the output is lost when it is flushed at exit.
 #[cfg(target_os = "linux")]
 #[test]
