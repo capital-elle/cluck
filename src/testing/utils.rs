@@ -264,10 +264,17 @@ pub fn with_jit(src: &str, run: impl FnOnce(&ExecutionEngine)) {
 pub const TEST_SLOTS: usize = 16;
 
 /// Call a compiled routine through `call`, which is passed an outcome buffer of `TEST_SLOTS`
-/// slots, and return every slot once it has returned normally.
-pub fn slots_returned_by(call: impl FnOnce(*mut u64) -> u32) -> [u64; TEST_SLOTS] {
+/// slots, and return its status and every slot.
+pub fn call_with_slots(call: impl FnOnce(*mut u64) -> u32) -> (u32, [u64; TEST_SLOTS]) {
     let mut slots = [0; TEST_SLOTS];
     let status = call(slots.as_mut_ptr());
+    (status, slots)
+}
+
+/// Call a compiled routine through `call`, which is passed an outcome buffer of `TEST_SLOTS`
+/// slots, and return every slot once it has returned normally.
+pub fn slots_returned_by(call: impl FnOnce(*mut u64) -> u32) -> [u64; TEST_SLOTS] {
+    let (status, slots) = call_with_slots(call);
     assert_eq!(status, 0, "the routine should return normally");
     slots
 }
@@ -306,6 +313,22 @@ pub unsafe fn proc1<'a, A: Copy + 'a>(
     move |a| returned_by(|out| function.call(out, a))
 }
 
+/// Like `proc1`, returning the status and all outcome slots instead of asserting normal return.
+///
+/// # Safety
+///
+/// The procedure must take one argument whose LLVM type matches `A`, and write at most
+/// `TEST_SLOTS` slots.
+pub unsafe fn proc1_outcome<'a, A: Copy + 'a>(
+    engine: &'a ExecutionEngine,
+    name: &str,
+) -> impl Fn(A) -> (u32, [u64; TEST_SLOTS]) + 'a {
+    let function = engine
+        .get_function::<unsafe extern "C" fn(*mut u64, A) -> u32>(&proc_symbol(name))
+        .expect("the procedure should be defined");
+    move |a| call_with_slots(|out| function.call(out, a))
+}
+
 /// Like `proc0`, for a procedure with two arguments.
 ///
 /// # Safety
@@ -320,4 +343,20 @@ pub unsafe fn proc2<'a, A: Copy + 'a, B: Copy + 'a>(
         .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
         .expect("the procedure should be defined");
     move |a, b| returned_by(|out| function.call(out, a, b))
+}
+
+/// Like `proc2`, returning the status and all outcome slots instead of asserting normal return.
+///
+/// # Safety
+///
+/// The procedure must take two arguments whose LLVM types match `A` and `B`, and write at most
+/// `TEST_SLOTS` slots.
+pub unsafe fn proc2_outcome<'a, A: Copy + 'a, B: Copy + 'a>(
+    engine: &'a ExecutionEngine,
+    name: &str,
+) -> impl Fn(A, B) -> (u32, [u64; TEST_SLOTS]) + 'a {
+    let function = engine
+        .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
+        .expect("the procedure should be defined");
+    move |a, b| call_with_slots(|out| function.call(out, a, b))
 }

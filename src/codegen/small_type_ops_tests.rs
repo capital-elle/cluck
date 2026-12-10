@@ -1,8 +1,5 @@
 //! Run the bool, char, and null operations and operators, since IR snapshots alone cannot show
-//! unsigned char ordering or `char$i2c` aborts.
-
-use std::os::unix::process::ExitStatusExt;
-use std::process::Command;
+//! unsigned char ordering or `char$i2c` signals.
 
 use inkwell::context::Context;
 use inkwell::execution_engine::ExecutionEngine;
@@ -10,20 +7,14 @@ use inkwell::execution_engine::ExecutionEngine;
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::testing::utils::{
-    analyze_str, jit_engine, proc0, proc1, proc2, read_sibling_fixture, with_jit,
+    analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, read_sibling_fixture,
+    string_bytes, with_jit,
 };
 
 const BOOL_FIXTURE: &str = "test_inputs/good/bool_operations.clu";
 const CHAR_FIXTURE: &str = "test_inputs/good/char_operations.clu";
 const NULL_FIXTURE: &str = "test_inputs/good/null_operations.clu";
 const OPERATORS_FIXTURE: &str = "test_inputs/good/bool_char_null_operators.clu";
-const ABORT_CASE: &str = "CLUCK_SMALL_OPS_ABORT_CASE";
-
-// `ud2` raises SIGILL on x86-64; `brk`/`trap` raise SIGTRAP on AArch64 and PowerPC64.
-#[cfg(not(any(target_arch = "aarch64", target_arch = "powerpc64")))]
-const TRAP_SIGNAL: i32 = 4;
-#[cfg(any(target_arch = "aarch64", target_arch = "powerpc64"))]
-const TRAP_SIGNAL: i32 = 5;
 
 const CHAR_EDGES: [u8; 5] = [0, b'a', 127, 128, 255];
 
@@ -125,7 +116,7 @@ fn char_conversions_and_copy_handle_full_byte_range() {
             assert!(slot_bool(safe_roundtrip(i64::from(byte))));
         }
 
-        // Skipped char$i2c in cand does not abort on out-of-range inputs.
+        // Skipped char$i2c in cand does not signal on out-of-range inputs.
         assert!(!slot_bool(safe_roundtrip(-1)));
         assert!(!slot_bool(safe_roundtrip(256)));
     });
@@ -172,7 +163,7 @@ fn null_operations_return_expected_constants() {
     });
 }
 
-/// Parity and trap tests for bool, char, and null operators.
+/// Parity and signal tests for bool, char, and null operators.
 mod operators {
     use super::*;
 
@@ -241,7 +232,7 @@ mod operators {
         });
     }
 
-    pub(super) const ABORTS: &[(&str, &str, &str, i64)] = &[
+    pub(super) const SIGNALS: &[(&str, &str, &str, i64)] = &[
         (
             "op_bool_and_eager_trap",
             OPERATORS_FIXTURE,
@@ -274,7 +265,7 @@ mod operators {
         ),
     ];
 
-    pub(super) const NO_ABORTS: &[(&str, &str, &str, i64)] = &[
+    pub(super) const NO_SIGNALS: &[(&str, &str, &str, i64)] = &[
         (
             "op_bool_and_eager_ok",
             OPERATORS_FIXTURE,
@@ -302,7 +293,7 @@ mod operators {
     ];
 }
 
-const ABORTS: &[(&str, &str, &str, i64)] = &[
+const SIGNALS: &[(&str, &str, &str, i64)] = &[
     ("bool_and_eager_trap", BOOL_FIXTURE, "bool_and_eager", -1),
     ("bool_or_eager_trap", BOOL_FIXTURE, "bool_or_eager", 256),
     ("i2c_min", CHAR_FIXTURE, "char_i2c", i64::MIN),
@@ -332,7 +323,7 @@ const ABORTS: &[(&str, &str, &str, i64)] = &[
     ("null_copy_trap", NULL_FIXTURE, "null_copy_trap", 256),
 ];
 
-const NO_ABORTS: &[(&str, &str, &str, i64)] = &[
+const NO_SIGNALS: &[(&str, &str, &str, i64)] = &[
     ("bool_and_eager_ok", BOOL_FIXTURE, "bool_and_eager", 0),
     ("bool_or_eager_ok", BOOL_FIXTURE, "bool_or_eager", 255),
     ("i2c_0", CHAR_FIXTURE, "char_i2c", 0),
@@ -350,57 +341,52 @@ const NO_ABORTS: &[(&str, &str, &str, i64)] = &[
     ("null_copy_ok", NULL_FIXTURE, "null_copy_trap", 128),
 ];
 
-fn run_case(case: &str) -> (std::process::ExitStatus, String) {
-    let output = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "codegen::small_type_ops_tests::abort_case_child",
-            "--test-threads=1",
-        ])
-        .env(ABORT_CASE, case)
-        .output()
-        .unwrap();
-    let printed = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    (output.status, printed)
-}
-
 #[test]
-fn out_of_range_i2c_and_null_argument_traps_abort() {
-    for (case, ..) in ABORTS.iter().chain(operators::ABORTS) {
-        let (status, printed) = run_case(case);
-        assert_eq!(
-            status.signal(),
-            Some(TRAP_SIGNAL),
-            "{case} exited with {status}:\n{printed}"
-        );
-    }
-    for (case, ..) in NO_ABORTS.iter().chain(operators::NO_ABORTS) {
-        let (status, printed) = run_case(case);
-        assert!(status.success(), "{case} exited with {status}:\n{printed}");
+fn out_of_range_i2c_and_null_argument_signals() {
+    for fixture in [BOOL_FIXTURE, CHAR_FIXTURE, NULL_FIXTURE, OPERATORS_FIXTURE] {
+        with_fixture(fixture, |engine| {
+            for (case, case_fixture, name, arg) in SIGNALS.iter().chain(operators::SIGNALS) {
+                if *case_fixture != fixture {
+                    continue;
+                }
+                // SAFETY: every signal and no-signal test proc takes one CLU int (i64) and writes
+                // at most 1 slot.
+                let (status, slots) = unsafe { proc1_outcome::<i64>(engine, name)(*arg) };
+                assert_eq!(status, 1, "{case} should fail with unhandled illegal_char");
+                let message = unsafe { string_bytes(slots[0]) };
+                assert_eq!(message, b"unhandled exception: illegal_char", "{case}");
+            }
+            for (case, case_fixture, name, arg) in NO_SIGNALS.iter().chain(operators::NO_SIGNALS) {
+                if *case_fixture != fixture {
+                    continue;
+                }
+                // SAFETY: every signal and no-signal test proc takes one CLU int (i64) and writes
+                // at most 1 slot.
+                let (status, _) = unsafe { proc1_outcome::<i64>(engine, name)(*arg) };
+                assert_eq!(status, 0, "{case} should return normally");
+            }
+        });
     }
 }
 
-/// Run the case named by `ABORT_CASE`. Without it, as in a normal test run, this does nothing.
 #[test]
-fn abort_case_child() {
-    let Ok(case) = std::env::var(ABORT_CASE) else {
-        return;
-    };
-    let (_, fixture, name, arg) = ABORTS
-        .iter()
-        .chain(NO_ABORTS)
-        .chain(operators::ABORTS)
-        .chain(operators::NO_ABORTS)
-        .find(|(name, ..)| *name == case)
-        .unwrap_or_else(|| panic!("no case named {case}"));
-    with_fixture(fixture, |engine| {
-        // SAFETY: every abort and no-abort test proc takes one CLU int (i64).
-        let proc = unsafe { proc1::<i64>(engine, name) };
-        proc(*arg);
+fn caught_and_unhandled_char_signals() {
+    with_fixture("test_inputs/good/builtin_inline_signals.clu", |engine| {
+        // SAFETY: each proc takes one CLU int (i64) and writes at most 1 slot.
+        unsafe {
+            let safe_i2c = proc1::<i64>(engine, "safe_i2c");
+            assert_eq!(slot_byte(safe_i2c(65)), b'A');
+            assert_eq!(slot_byte(safe_i2c(-1)), b'?');
+            assert_eq!(slot_byte(safe_i2c(256)), b'?');
+
+            let unhandled_i2c = proc1_outcome::<i64>(engine, "unhandled_i2c");
+            let (status, slots) = unhandled_i2c(65);
+            assert_eq!(status, 0);
+            assert_eq!(slot_byte(slots[0]), b'A');
+            let (status, slots) = unhandled_i2c(256);
+            assert_eq!(status, 1);
+            assert_eq!(string_bytes(slots[0]), b"unhandled exception: illegal_char");
+        }
     });
 }
 

@@ -17,6 +17,11 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+
   define i32 @CLU_proc_identity(ptr %out, ptr %xs) {
   entry:
     %xs1 = alloca ptr, align 8
@@ -43,6 +48,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.bounds
     ]
 
   call.failure:                                     ; preds = %entry
@@ -54,85 +60,104 @@ ir: |
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
 
+  call.unhandled.bounds:                            ; preds = %entry
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
   call.ok:                                          ; preds = %entry
     %result = load i64, ptr %buffer, align 8
     %m7 = load ptr, ptr %m2, align 8
     %i8 = load i64, ptr %i3, align 8
     %status9 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %m7, i64 %i8)
     switch i32 %status9, label %call.bad_status11 [
-      i32 0, label %call.ok12
+      i32 0, label %call.ok13
       i32 1, label %call.failure10
+      i32 2, label %call.unhandled.bounds12
     ]
 
   call.failure10:                                   ; preds = %call.ok
-    %message13 = load ptr, ptr %buffer, align 8
-    store ptr %message13, ptr %out, align 8
+    %message14 = load ptr, ptr %buffer, align 8
+    store ptr %message14, ptr %out, align 8
     ret i32 1
 
   call.bad_status11:                                ; preds = %call.ok
     call void @CLU_RT_bad_status(i32 %status9)
     unreachable
 
-  call.ok12:                                        ; preds = %call.ok
-    %result14 = load ptr, ptr %buffer, align 8
-    %j15 = load i64, ptr %j4, align 8
-    %status16 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %result14, i64 %j15)
-    switch i32 %status16, label %call.bad_status18 [
-      i32 0, label %call.ok19
-      i32 1, label %call.failure17
-    ]
-
-  call.failure17:                                   ; preds = %call.ok12
-    %message20 = load ptr, ptr %buffer, align 8
-    store ptr %message20, ptr %out, align 8
+  call.unhandled.bounds12:                          ; preds = %call.ok
+    store ptr @str.1, ptr %out, align 8
     ret i32 1
 
-  call.bad_status18:                                ; preds = %call.ok12
-    call void @CLU_RT_bad_status(i32 %status16)
-    unreachable
-
-  call.ok19:                                        ; preds = %call.ok12
-    %result21 = load i64, ptr %buffer, align 8
-    %xs22 = load ptr, ptr %xs1, align 8
-    %status23 = call i32 @CLU_proc_identity(ptr %buffer, ptr %xs22)
-    switch i32 %status23, label %call.bad_status25 [
-      i32 0, label %call.ok26
-      i32 1, label %call.failure24
+  call.ok13:                                        ; preds = %call.ok
+    %result15 = load ptr, ptr %buffer, align 8
+    %j16 = load i64, ptr %j4, align 8
+    %status17 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %result15, i64 %j16)
+    switch i32 %status17, label %call.bad_status19 [
+      i32 0, label %call.ok21
+      i32 1, label %call.failure18
+      i32 2, label %call.unhandled.bounds20
     ]
 
-  call.failure24:                                   ; preds = %call.ok19
-    %message27 = load ptr, ptr %buffer, align 8
-    store ptr %message27, ptr %out, align 8
+  call.failure18:                                   ; preds = %call.ok13
+    %message22 = load ptr, ptr %buffer, align 8
+    store ptr %message22, ptr %out, align 8
     ret i32 1
 
-  call.bad_status25:                                ; preds = %call.ok19
-    call void @CLU_RT_bad_status(i32 %status23)
+  call.bad_status19:                                ; preds = %call.ok13
+    call void @CLU_RT_bad_status(i32 %status17)
     unreachable
 
-  call.ok26:                                        ; preds = %call.ok19
-    %result28 = load ptr, ptr %buffer, align 8
-    %status29 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %result28, i64 2)
-    switch i32 %status29, label %call.bad_status31 [
-      i32 0, label %call.ok32
-      i32 1, label %call.failure30
+  call.unhandled.bounds20:                          ; preds = %call.ok13
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
+  call.ok21:                                        ; preds = %call.ok13
+    %result23 = load i64, ptr %buffer, align 8
+    %xs24 = load ptr, ptr %xs1, align 8
+    %status25 = call i32 @CLU_proc_identity(ptr %buffer, ptr %xs24)
+    switch i32 %status25, label %call.bad_status27 [
+      i32 0, label %call.ok28
+      i32 1, label %call.failure26
     ]
 
-  call.failure30:                                   ; preds = %call.ok26
-    %message33 = load ptr, ptr %buffer, align 8
-    store ptr %message33, ptr %out, align 8
+  call.failure26:                                   ; preds = %call.ok21
+    %message29 = load ptr, ptr %buffer, align 8
+    store ptr %message29, ptr %out, align 8
     ret i32 1
 
-  call.bad_status31:                                ; preds = %call.ok26
-    call void @CLU_RT_bad_status(i32 %status29)
+  call.bad_status27:                                ; preds = %call.ok21
+    call void @CLU_RT_bad_status(i32 %status25)
     unreachable
 
-  call.ok32:                                        ; preds = %call.ok26
-    %result34 = load i64, ptr %buffer, align 8
+  call.ok28:                                        ; preds = %call.ok21
+    %result30 = load ptr, ptr %buffer, align 8
+    %status31 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %result30, i64 2)
+    switch i32 %status31, label %call.bad_status33 [
+      i32 0, label %call.ok35
+      i32 1, label %call.failure32
+      i32 2, label %call.unhandled.bounds34
+    ]
+
+  call.failure32:                                   ; preds = %call.ok28
+    %message36 = load ptr, ptr %buffer, align 8
+    store ptr %message36, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status33:                                ; preds = %call.ok28
+    call void @CLU_RT_bad_status(i32 %status31)
+    unreachable
+
+  call.unhandled.bounds34:                          ; preds = %call.ok28
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
+
+  call.ok35:                                        ; preds = %call.ok28
+    %result37 = load i64, ptr %buffer, align 8
     store i64 %result, ptr %out, align 8
     %slot = getelementptr inbounds i64, ptr %out, i64 1
-    store i64 %result21, ptr %slot, align 8
-    %slot35 = getelementptr inbounds i64, ptr %out, i64 2
-    store i64 %result34, ptr %slot35, align 8
+    store i64 %result23, ptr %slot, align 8
+    %slot38 = getelementptr inbounds i64, ptr %out, i64 2
+    store i64 %result37, ptr %slot38, align 8
     ret i32 0
   }
 

@@ -2,17 +2,12 @@
 #include "string_internal.h"
 
 #include <charconv>
-#include <cstdio>
-#include <cstdlib>
 #include <limits>
 
 namespace
 {
-[[noreturn]] void int_failure(const char *message)
-{
-    std::fprintf(stderr, "CLU int runtime: %s\n", message);
-    std::abort();
-}
+constexpr uint32_t parse_bad_format = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t parse_overflow = CLU_RT_FIRST_SIGNAL + 1;
 
 bool is_digit(uint8_t byte)
 {
@@ -35,11 +30,11 @@ extern "C" uint32_t CLU_RT_int_parse(clu_slot *out, const void *handle)
         start = 1;
     }
     if (start == size) {
-        int_failure("parse: bad_format");
+        return parse_bad_format;
     }
     for (size_t i = start; i < size; ++i) {
         if (!is_digit(bytes[i])) {
-            int_failure("parse: bad_format");
+            return parse_bad_format;
         }
     }
 
@@ -49,7 +44,7 @@ extern "C" uint32_t CLU_RT_int_parse(clu_slot *out, const void *handle)
     for (size_t i = start; i < size; ++i) {
         const uint64_t digit = bytes[i] - '0';
         if (magnitude > (limit - digit) / 10) {
-            int_failure("parse: overflow");
+            return parse_overflow;
         }
         magnitude = magnitude * 10 + digit;
     }

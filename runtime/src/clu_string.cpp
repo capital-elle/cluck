@@ -13,6 +13,11 @@
 
 namespace
 {
+constexpr uint32_t fetch_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t rest_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t substr_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t substr_negative_size = CLU_RT_FIRST_SIGNAL + 1;
+
 [[noreturn]] void string_failure(const char *message)
 {
     std::fprintf(stderr, "CLU string runtime: %s\n", message);
@@ -98,7 +103,7 @@ extern "C" uint32_t CLU_RT_string_fetch(clu_slot *out, const void *handle, int64
 {
     const auto *string = as_string(handle);
     if (index < 1 || index > string->size) {
-        string_failure("fetch: bounds");
+        return fetch_bounds;
     }
     out[0].b = cluck::string_bytes(string)[static_cast<size_t>(index - 1)];
     return CLU_RT_NORMAL;
@@ -225,7 +230,7 @@ extern "C" uint32_t CLU_RT_string_rest(clu_slot *out, const void *handle, int64_
 {
     const auto *src = as_string(handle);
     if (index < 1 || index - 1 > src->size) {
-        string_failure("rest: bounds");
+        return rest_bounds;
     }
     const auto offset = static_cast<size_t>(index - 1);
     const auto len = static_cast<size_t>(src->size) - offset;
@@ -244,10 +249,10 @@ extern "C" uint32_t CLU_RT_string_substr(clu_slot *out,
 {
     const auto *src = as_string(handle);
     if (index < 1 || index - 1 > src->size) {
-        string_failure("substr: bounds");
+        return substr_bounds;
     }
     if (count < 0) {
-        string_failure("substr: negative_size");
+        return substr_negative_size;
     }
     const auto offset = static_cast<uint64_t>(index - 1);
     const auto available = static_cast<uint64_t>(src->size) - offset;

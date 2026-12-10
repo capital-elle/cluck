@@ -20,7 +20,7 @@ use crate::parser::ast;
 use crate::semantic::builtins::{
     BuiltinType, Implementation, InlineOp, OpType, ResolvedOp, RuntimeFn,
 };
-use crate::semantic::sem_tree::{Expression, Primary, TypeSpec, TypedExpression};
+use crate::semantic::sem_tree::{ExceptionSpec, Expression, Primary, TypeSpec, TypedExpression};
 
 /// Generate a call to a built-in operation, evaluating the arguments in order.
 ///
@@ -250,8 +250,15 @@ fn emit_runtime_call<'ctx>(
         let size = element_size(element_type(op)?);
         call_args.push(context.context.i64_type().const_int(size, false).into());
     }
-    // libcluck doesn't return an operation's declared signals yet. It still aborts on them.
-    let buffer = call_routine(function, &call_args, &[], context)?;
+    let mut signals: Vec<ExceptionSpec> = op
+        .signals()
+        .map(|(name, types)| ExceptionSpec {
+            name: name.to_owned(),
+            types: types.to_vec(),
+        })
+        .collect();
+    signals.sort_by(|a, b| a.name.cmp(&b.name));
+    let buffer = call_routine(function, &call_args, &signals, context)?;
     Ok(match result {
         Some(result) => load_slot(buffer, 0, result, "result", context)?.as_any_value_enum(),
         // An operation without results is only ever a statement, which ignores this.

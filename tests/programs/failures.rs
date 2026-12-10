@@ -22,37 +22,38 @@ fn an_array_bound_overflow_is_a_failure_after_the_programs_output() {
 #[test]
 fn a_signal_from_the_runtime_stops_the_program() {
     for (statements, signal) in [
+        ("e: int := real$exponent(0.0)", "undefined"),
+        ("s: string := \"abc\"\n c: char := s[4]", "bounds"),
+        ("s: string := string$rest(\"ab\", 4)", "bounds"),
+        ("s: string := string$substr(\"ab\", 0, 1)", "bounds"),
+        ("s: string := string$substr(\"ab\", 1, -1)", "negative_size"),
         (
             "a: array[int] := array[int]$fill(1, 2, 0)\n i: int := array[int]$fetch(a, 3)",
-            "fetch: bounds",
+            "bounds",
         ),
         (
             "a: array[int] := array[int]$fill(1, 2, 0)\n a[3] := 42",
-            "store: bounds",
+            "bounds",
         ),
         (
             "n: int := 2 - 3\n a: array[int] := array[int]$fill(1, n, 0)",
-            "fill: negative_size",
+            "negative_size",
         ),
         (
             "a: array[int] := array[int]$[7]\n i: int := array[int]$remh(a)\n i := array[int]$remh(a)",
-            "remh: bounds",
-        ),
-        ("e: int := real$exponent(0.0)", "exponent: undefined"),
-        ("s: string := \"abc\"\n c: char := s[4]", "fetch: bounds"),
-        ("s: string := string$rest(\"ab\", 4)", "rest: bounds"),
-        ("s: string := string$substr(\"ab\", 0, 1)", "substr: bounds"),
-        (
-            "s: string := string$substr(\"ab\", 1, -1)",
-            "substr: negative_size",
+            "bounds",
         ),
     ] {
         let output = common::build_and_run(&format!(
             "start_up = proc () returns (int)\n {statements}\n return (0)\nend start_up\n"
         ));
         let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains(signal), "{statements}: {stderr}");
-        assert!(!output.status.success(), "{statements}");
+        assert_eq!(
+            stderr,
+            format!("failure: unhandled exception: {signal}\n"),
+            "{statements}"
+        );
+        assert_eq!(output.status.code(), Some(1), "{statements}");
     }
 }
 
@@ -121,6 +122,28 @@ fn an_unhandled_exception_reaches_start_up_as_a_failure() {
         );
         assert_eq!(output.status.code(), Some(1), "{callee}");
     }
+}
+
+#[test]
+fn an_unhandled_builtin_signal_reaches_start_up_as_a_failure() {
+    let output = common::build_and_run(
+        "p = proc (y: int) returns (int) signals (zero_divide)\n\
+             return (10 / y)\n\
+         end p\n\n\
+         start_up = proc () returns (int)\n\
+             n: int := p(0)\n\
+                 except when zero_divide:\n\
+                     stream$putl(stream$primary_output(), \"caught\")\n\
+                 end\n\
+             return (0)\n\
+         end start_up\n",
+    );
+    assert_eq!(output.stdout, b"");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "failure: unhandled exception: zero_divide\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
 }
 
 // Writes to /dev/full always fail, so the output is lost when it is flushed at exit.

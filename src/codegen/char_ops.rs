@@ -1,13 +1,10 @@
 //! Inline code for the `char` operations (Appendix II, section 5).
-//!
-//! Signals aren't implemented yet, so `i2c` aborts the program with `llvm.trap` when its argument
-//! is outside `0..=255`.
 
 use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 use inkwell::IntPredicate;
 
 use super::error::CodeGenError;
-use super::inkwell_utils::trap_if;
+use super::outcome::raise_if;
 use super::CodeGenContext;
 use crate::semantic::builtins::CharOp;
 
@@ -41,7 +38,7 @@ fn i2c<'ctx>(
         context.context.i64_type().const_int(u8::MAX.into(), false),
         "i2c.out_of_range",
     )?;
-    trap_if(context, out_of_range, "i2c.illegal_char")?;
+    raise_if(context, out_of_range, "illegal_char", "i2c.illegal_char")?;
     Ok(context
         .builder
         .build_int_truncate(value, context.context.i8_type(), "i2c")?)

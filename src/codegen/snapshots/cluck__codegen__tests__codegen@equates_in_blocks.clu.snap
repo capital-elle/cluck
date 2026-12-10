@@ -50,6 +50,8 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"two" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
   define i32 @CLU_proc_use(ptr %out, i64 %n) {
   entry:
@@ -155,8 +157,8 @@ ir: |
     br i1 %add.overflowed19, label %add.overflow20, label %add.overflow.ok21
 
   add.overflow:                                     ; preds = %whilecond
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %whilecond
     %lt = icmp slt i64 %i14, %add.result
@@ -164,8 +166,8 @@ ir: |
     br i1 %whilecond15, label %whilebody, label %whileexit
 
   add.overflow20:                                   ; preds = %whilebody
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok21:                                ; preds = %whilebody
     store i64 %add.result18, ptr %i, align 8
@@ -269,12 +271,8 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
-
   declare i32 @CLU_RT_array_create(ptr, i64, i64)
 
   declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

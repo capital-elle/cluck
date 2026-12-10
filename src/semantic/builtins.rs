@@ -26,18 +26,20 @@
 //! typedef union clu_slot { int64_t i; double r; uint8_t b; void *p; } clu_slot;
 //!
 //! /* 0: returned normally, and result k is in slot k.
-//!    1: signalled failure, and slot 0 holds the message string. */
+//!    1: signalled failure, and slot 0 holds the message string.
+//!    2..: signalled the declared exception at that index in name order, with
+//!         its values in slots 0.. */
 //! uint32_t CLU_RT_<type>_<operation>(clu_slot *out, <arguments>);
 //! ```
 //!
-//! A result is written at the start of its slot: `int` as an `int64_t`, `real` a `double`, `bool`,
-//! `null` and `char` a `uint8_t`, and `string`, `array[t]`, `sequence[t]`, `record[...]`,
-//! `struct[...]` and `stream` a pointer. An allocation
-//! failure signals `failure("out of memory")`, and an array or sequence operation that would make
-//! `Low`, `High` or `Size` an illegal int signals `failure("low bound overflow")`,
-//! `failure("high bound overflow")` or `failure("size overflow")`, and leaves the array unchanged.
-//! The other conditions that the manual says signal, such as `int$parse`'s `bad_format`, still
-//! abort the program until those signals exist.
+//! A result or signal value is written at the start of its slot: `int` as an `int64_t`, `real`
+//! a `double`, `bool`, `null` and `char` a `uint8_t`, and `string`, `array[t]`, `sequence[t]`,
+//! `record[...]`, `struct[...]` and `stream` a pointer. A runtime function returns its declared
+//! signals as statuses starting at 2 in sorted-by-name order of the operation's `signals` list,
+//! matching compiled CLU. An allocation failure signals `failure("out of memory")`, and an array or
+//! sequence operation that would make `Low`, `High` or `Size` an illegal int signals
+//! `failure("low bound overflow")`, `failure("high bound overflow")` or `failure("size overflow")`,
+//! and leaves the array unchanged.
 //!
 //! ## Value encoding
 //!

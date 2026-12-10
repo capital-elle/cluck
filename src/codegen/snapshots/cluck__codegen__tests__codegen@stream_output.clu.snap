@@ -25,7 +25,10 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"hello, " }, align 8
-  @str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"world" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"world" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
 
   define i32 @CLU_proc_greet(ptr %out, ptr %out1, ptr %name) {
   entry:
@@ -39,6 +42,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.not_possible
     ]
 
   call.failure:                                     ; preds = %entry
@@ -50,27 +54,36 @@ ir: |
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
 
+  call.unhandled.not_possible:                      ; preds = %entry
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
   call.ok:                                          ; preds = %entry
     %out5 = load ptr, ptr %out2, align 8
     %name6 = load ptr, ptr %name3, align 8
     %status7 = call i32 @CLU_RT_stream_putl(ptr %buffer, ptr %out5, ptr %name6)
     switch i32 %status7, label %call.bad_status9 [
-      i32 0, label %call.ok10
+      i32 0, label %call.ok11
       i32 1, label %call.failure8
+      i32 2, label %call.unhandled.not_possible10
     ]
 
   call.failure8:                                    ; preds = %call.ok
-    %message11 = load ptr, ptr %buffer, align 8
-    store ptr %message11, ptr %out, align 8
+    %message12 = load ptr, ptr %buffer, align 8
+    store ptr %message12, ptr %out, align 8
     ret i32 1
 
   call.bad_status9:                                 ; preds = %call.ok
     call void @CLU_RT_bad_status(i32 %status7)
     unreachable
 
-  call.ok10:                                        ; preds = %call.ok
-    %out12 = load ptr, ptr %out2, align 8
-    store ptr %out12, ptr %out, align 8
+  call.unhandled.not_possible10:                    ; preds = %call.ok
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
+  call.ok11:                                        ; preds = %call.ok
+    %out13 = load ptr, ptr %out2, align 8
+    store ptr %out13, ptr %out, align 8
     ret i32 0
   }
 
@@ -96,7 +109,7 @@ ir: |
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
-    %status2 = call i32 @CLU_proc_greet(ptr %buffer, ptr %result, ptr @str.1)
+    %status2 = call i32 @CLU_proc_greet(ptr %buffer, ptr %result, ptr @str.3)
     switch i32 %status2, label %call.bad_status4 [
       i32 0, label %call.ok5
       i32 1, label %call.failure3
@@ -152,6 +165,7 @@ ir: |
     switch i32 %status20, label %call.bad_status22 [
       i32 0, label %call.ok23
       i32 1, label %call.failure21
+      i32 2, label %call.unhandled.not_possible
     ]
 
   call.failure21:                                   ; preds = %call.ok17
@@ -162,6 +176,10 @@ ir: |
   call.bad_status22:                                ; preds = %call.ok17
     call void @CLU_RT_bad_status(i32 %status20)
     unreachable
+
+  call.unhandled.not_possible:                      ; preds = %call.ok17
+    store ptr @str.4, ptr %out, align 8
+    ret i32 1
 
   call.ok23:                                        ; preds = %call.ok17
     %status25 = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)

@@ -29,6 +29,11 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+
   define i32 @CLU_proc_empty_ints(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
@@ -93,6 +98,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.negative_size
     ]
 
   call.failure:                                     ; preds = %entry
@@ -103,6 +109,10 @@ ir: |
   call.bad_status:                                  ; preds = %entry
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
+
+  call.unhandled.negative_size:                     ; preds = %entry
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
@@ -121,6 +131,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.negative_size
     ]
 
   call.failure:                                     ; preds = %entry
@@ -131,6 +142,10 @@ ir: |
   call.bad_status:                                  ; preds = %entry
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
+
+  call.unhandled.negative_size:                     ; preds = %entry
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
@@ -149,8 +164,8 @@ ir: |
     br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
 
   minus.overflow:                                   ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   minus.overflow.ok:                                ; preds = %entry
     %s2 = load ptr, ptr %s1, align 8
@@ -159,6 +174,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.negative_size
     ]
 
   call.failure:                                     ; preds = %minus.overflow.ok
@@ -169,6 +185,10 @@ ir: |
   call.bad_status:                                  ; preds = %minus.overflow.ok
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
+
+  call.unhandled.negative_size:                     ; preds = %minus.overflow.ok
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
 
   call.ok:                                          ; preds = %minus.overflow.ok
     %result = load ptr, ptr %buffer, align 8
@@ -187,8 +207,4 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
-
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

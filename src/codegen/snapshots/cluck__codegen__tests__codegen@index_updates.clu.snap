@@ -19,6 +19,13 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+
   define i32 @CLU_proc_identity(ptr %out, ptr %xs) {
   entry:
     %xs1 = alloca ptr, align 8
@@ -48,6 +55,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.bounds
     ]
 
   call.failure:                                     ; preds = %entry
@@ -59,100 +67,119 @@ ir: |
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
 
+  call.unhandled.bounds:                            ; preds = %entry
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
   call.ok:                                          ; preds = %entry
     %m9 = load ptr, ptr %m2, align 8
     %i10 = load i64, ptr %i3, align 8
     %status11 = call i32 @CLU_RT_array_fetch(ptr %buffer, ptr %m9, i64 %i10)
     switch i32 %status11, label %call.bad_status13 [
-      i32 0, label %call.ok14
+      i32 0, label %call.ok15
       i32 1, label %call.failure12
+      i32 2, label %call.unhandled.bounds14
     ]
 
   call.failure12:                                   ; preds = %call.ok
-    %message15 = load ptr, ptr %buffer, align 8
-    store ptr %message15, ptr %out, align 8
+    %message16 = load ptr, ptr %buffer, align 8
+    store ptr %message16, ptr %out, align 8
     ret i32 1
 
   call.bad_status13:                                ; preds = %call.ok
     call void @CLU_RT_bad_status(i32 %status11)
     unreachable
 
-  call.ok14:                                        ; preds = %call.ok
+  call.unhandled.bounds14:                          ; preds = %call.ok
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  call.ok15:                                        ; preds = %call.ok
     %result = load ptr, ptr %buffer, align 8
-    %j16 = load i64, ptr %j4, align 8
-    %value17 = load i64, ptr %value5, align 8
-    %status18 = call i32 @CLU_RT_array_store(ptr %buffer, ptr %result, i64 %j16, i64 %value17)
-    switch i32 %status18, label %call.bad_status20 [
-      i32 0, label %call.ok21
-      i32 1, label %call.failure19
+    %j17 = load i64, ptr %j4, align 8
+    %value18 = load i64, ptr %value5, align 8
+    %status19 = call i32 @CLU_RT_array_store(ptr %buffer, ptr %result, i64 %j17, i64 %value18)
+    switch i32 %status19, label %call.bad_status21 [
+      i32 0, label %call.ok23
+      i32 1, label %call.failure20
+      i32 2, label %call.unhandled.bounds22
     ]
 
-  call.failure19:                                   ; preds = %call.ok14
-    %message22 = load ptr, ptr %buffer, align 8
-    store ptr %message22, ptr %out, align 8
+  call.failure20:                                   ; preds = %call.ok15
+    %message24 = load ptr, ptr %buffer, align 8
+    store ptr %message24, ptr %out, align 8
     ret i32 1
 
-  call.bad_status20:                                ; preds = %call.ok14
-    call void @CLU_RT_bad_status(i32 %status18)
+  call.bad_status21:                                ; preds = %call.ok15
+    call void @CLU_RT_bad_status(i32 %status19)
     unreachable
 
-  call.ok21:                                        ; preds = %call.ok14
-    %xs23 = load ptr, ptr %xs1, align 8
-    %status24 = call i32 @CLU_proc_identity(ptr %buffer, ptr %xs23)
-    switch i32 %status24, label %call.bad_status26 [
-      i32 0, label %call.ok27
-      i32 1, label %call.failure25
+  call.unhandled.bounds22:                          ; preds = %call.ok15
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
+  call.ok23:                                        ; preds = %call.ok15
+    %xs25 = load ptr, ptr %xs1, align 8
+    %status26 = call i32 @CLU_proc_identity(ptr %buffer, ptr %xs25)
+    switch i32 %status26, label %call.bad_status28 [
+      i32 0, label %call.ok29
+      i32 1, label %call.failure27
     ]
 
-  call.failure25:                                   ; preds = %call.ok21
-    %message28 = load ptr, ptr %buffer, align 8
-    store ptr %message28, ptr %out, align 8
+  call.failure27:                                   ; preds = %call.ok23
+    %message30 = load ptr, ptr %buffer, align 8
+    store ptr %message30, ptr %out, align 8
     ret i32 1
 
-  call.bad_status26:                                ; preds = %call.ok21
-    call void @CLU_RT_bad_status(i32 %status24)
+  call.bad_status28:                                ; preds = %call.ok23
+    call void @CLU_RT_bad_status(i32 %status26)
     unreachable
 
-  call.ok27:                                        ; preds = %call.ok21
-    %result29 = load ptr, ptr %buffer, align 8
-    %i30 = load i64, ptr %i3, align 8
-    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i30, i64 1)
+  call.ok29:                                        ; preds = %call.ok23
+    %result31 = load ptr, ptr %buffer, align 8
+    %i32 = load i64, ptr %i3, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i32, i64 1)
     %add.result = extractvalue { i64, i1 } %add, 0
     %add.overflowed = extractvalue { i64, i1 } %add, 1
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
-  add.overflow:                                     ; preds = %call.ok27
-    call void @llvm.trap()
-    unreachable
+  add.overflow:                                     ; preds = %call.ok29
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
 
-  add.overflow.ok:                                  ; preds = %call.ok27
-    %value31 = load i64, ptr %value5, align 8
-    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %value31)
+  add.overflow.ok:                                  ; preds = %call.ok29
+    %value33 = load i64, ptr %value5, align 8
+    %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %value33)
     %minus.result = extractvalue { i64, i1 } %minus, 0
     %minus.overflowed = extractvalue { i64, i1 } %minus, 1
     br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
 
   minus.overflow:                                   ; preds = %add.overflow.ok
-    call void @llvm.trap()
-    unreachable
-
-  minus.overflow.ok:                                ; preds = %add.overflow.ok
-    %status32 = call i32 @CLU_RT_array_store(ptr %buffer, ptr %result29, i64 %add.result, i64 %minus.result)
-    switch i32 %status32, label %call.bad_status34 [
-      i32 0, label %call.ok35
-      i32 1, label %call.failure33
-    ]
-
-  call.failure33:                                   ; preds = %minus.overflow.ok
-    %message36 = load ptr, ptr %buffer, align 8
-    store ptr %message36, ptr %out, align 8
+    store ptr @str.4, ptr %out, align 8
     ret i32 1
 
-  call.bad_status34:                                ; preds = %minus.overflow.ok
-    call void @CLU_RT_bad_status(i32 %status32)
+  minus.overflow.ok:                                ; preds = %add.overflow.ok
+    %status34 = call i32 @CLU_RT_array_store(ptr %buffer, ptr %result31, i64 %add.result, i64 %minus.result)
+    switch i32 %status34, label %call.bad_status36 [
+      i32 0, label %call.ok38
+      i32 1, label %call.failure35
+      i32 2, label %call.unhandled.bounds37
+    ]
+
+  call.failure35:                                   ; preds = %minus.overflow.ok
+    %message39 = load ptr, ptr %buffer, align 8
+    store ptr %message39, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status36:                                ; preds = %minus.overflow.ok
+    call void @CLU_RT_bad_status(i32 %status34)
     unreachable
 
-  call.ok35:                                        ; preds = %minus.overflow.ok
+  call.unhandled.bounds37:                          ; preds = %minus.overflow.ok
+    store ptr @str.5, ptr %out, align 8
+    ret i32 1
+
+  call.ok38:                                        ; preds = %minus.overflow.ok
     ret i32 0
   }
 
@@ -165,11 +192,7 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
-
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

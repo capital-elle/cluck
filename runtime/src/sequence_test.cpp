@@ -231,23 +231,32 @@ TEST(SequenceRuntimeTest, GrowingPastTheLargestSizeSignalsFailure)
     }
 }
 
-TEST(SequenceRuntimeDeathTest, IndexesOutsideTheSequenceAbort)
+TEST(SequenceRuntimeTest, InvalidArgsSignalDeclaredExceptions)
 {
     cluck::RuntimeArray *sequence = words({1, 2});
     cluck::RuntimeArray *empty = sequence_new(8);
     clu_slot out[1] = {};
-    for (int64_t index : {int64_t{0}, int64_t{3}}) {
-        EXPECT_DEATH(CLU_RT_sequence_fetch(out, sequence, index),
-                     "sequence runtime: fetch: bounds");
-        EXPECT_DEATH(CLU_RT_sequence_replace(out, sequence, index, 0), "replace: bounds");
+    for (int64_t index : {int64_t{0}, int64_t{3}, std::numeric_limits<int64_t>::min(),
+                          std::numeric_limits<int64_t>::max()}) {
+        EXPECT_EQ(CLU_RT_sequence_fetch(out, sequence, index), 2u);
+        EXPECT_EQ(CLU_RT_sequence_replace(out, sequence, index, 0), 2u);
     }
-    for (int64_t index : {int64_t{0}, int64_t{4}}) {
-        EXPECT_DEATH(CLU_RT_sequence_subseq(out, sequence, index, 1), "subseq: bounds");
+    for (int64_t index : {int64_t{0}, int64_t{4}, std::numeric_limits<int64_t>::min(),
+                          std::numeric_limits<int64_t>::max()}) {
+        EXPECT_EQ(CLU_RT_sequence_subseq(out, sequence, index, 1), 2u);
     }
-    EXPECT_DEATH(CLU_RT_sequence_subseq(out, sequence, 1, -1), "subseq: negative_size");
-    EXPECT_DEATH(CLU_RT_sequence_fill(out, -1, 0, 8), "sequence runtime: fill: negative_size");
-    EXPECT_DEATH(CLU_RT_sequence_bottom(out, empty), "bottom: bounds");
-    EXPECT_DEATH(CLU_RT_sequence_top(out, empty), "top: bounds");
-    EXPECT_DEATH(CLU_RT_sequence_remh(out, empty), "remh: bounds");
-    EXPECT_DEATH(CLU_RT_sequence_reml(out, empty), "reml: bounds");
+    EXPECT_EQ(CLU_RT_sequence_subseq(out, sequence, 1, -1), 3u);
+    EXPECT_EQ(CLU_RT_sequence_subseq(out, sequence, 1, std::numeric_limits<int64_t>::min()), 3u);
+    // Bounds is checked before negative_size.
+    EXPECT_EQ(CLU_RT_sequence_subseq(out, sequence, 0, -1), 2u);
+    EXPECT_EQ(CLU_RT_sequence_subseq(out, sequence, 4, -1), 2u);
+
+    EXPECT_EQ(CLU_RT_sequence_fill(out, -1, 0, 8), 2u);
+    EXPECT_EQ(CLU_RT_sequence_fill(out, std::numeric_limits<int64_t>::min(), 0, 8), 2u);
+    EXPECT_EQ(CLU_RT_sequence_bottom(out, empty), 2u);
+    EXPECT_EQ(CLU_RT_sequence_top(out, empty), 2u);
+    EXPECT_EQ(CLU_RT_sequence_remh(out, empty), 2u);
+    EXPECT_EQ(CLU_RT_sequence_reml(out, empty), 2u);
+    EXPECT_EQ(words_of(sequence), (Words{1, 2}));
+    EXPECT_EQ(words_of(empty), Words{});
 }

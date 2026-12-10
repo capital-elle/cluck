@@ -1,6 +1,5 @@
 ---
 source: src/codegen/mod.rs
-assertion_line: 487
 expression: s
 input_file: src/codegen/test_inputs/good/equate_sequences.clu
 ---
@@ -16,6 +15,9 @@ ir: |
   source_filename = "clu_module"
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
   define i32 @CLU_proc_start_up(ptr %out) {
   entry:
@@ -92,6 +94,7 @@ ir: |
     switch i32 %status19, label %call.bad_status21 [
       i32 0, label %call.ok22
       i32 1, label %call.failure20
+      i32 2, label %call.unhandled.bounds
     ]
 
   call.failure20:                                   ; preds = %call.ok16
@@ -103,6 +106,10 @@ ir: |
     call void @CLU_RT_bad_status(i32 %status19)
     unreachable
 
+  call.unhandled.bounds:                            ; preds = %call.ok16
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
   call.ok22:                                        ; preds = %call.ok16
     %result24 = load i64, ptr %buffer, align 8
     %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %result24, i64 3)
@@ -111,8 +118,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %call.ok22
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %call.ok22
     store i64 %add.result, ptr %out, align 8
@@ -130,8 +137,4 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
-
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

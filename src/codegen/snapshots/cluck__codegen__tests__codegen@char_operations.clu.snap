@@ -57,6 +57,10 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
+
   define i32 @CLU_proc_char_i2c(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
@@ -66,8 +70,8 @@ ir: |
     br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
 
   i2c.illegal_char:                                 ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   i2c.illegal_char.ok:                              ; preds = %entry
     %i2c = trunc i64 %i2 to i8
@@ -187,8 +191,8 @@ ir: |
     br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
 
   i2c.illegal_char:                                 ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   i2c.illegal_char.ok:                              ; preds = %entry
     %i2c = trunc i64 %i2 to i8
@@ -231,8 +235,8 @@ ir: |
     ret i32 0
 
   i2c.illegal_char:                                 ; preds = %true4
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   i2c.illegal_char.ok:                              ; preds = %true4
     %i2c = trunc i64 %i7 to i8
@@ -241,8 +245,3 @@ ir: |
     %equal = icmp eq i64 %c2i, %i8
     br label %merge6
   }
-
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #0
-
-  attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }

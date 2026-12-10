@@ -1,0 +1,44 @@
+safe_div = proc (x: int, y: int) returns (int)
+    return (x / y)
+        except when zero_divide:
+            return (0)
+        end
+end safe_div
+
+add_or_name = proc (x: int, y: int) returns (string)
+    n: int := x + y
+        except others (s: string):
+            return (s)
+        end
+    return ("ok")
+end add_or_name
+
+resignal_div = proc (x: int, y: int) returns (int) signals (zero_divide)
+    return (x / y) resignal zero_divide
+end resignal_div
+
+unhandled_div = proc (y: int) returns (int) signals (zero_divide)
+    return (10 / y)
+end unhandled_div
+
+safe_real_div = proc (x: real, y: real) returns (real)
+    return (x / y)
+        except when zero_divide:
+            return (0.0)
+        end
+end safe_real_div
+
+unhandled_real_pow = proc (x: real, y: real) returns (real)
+    return (x ** y)
+end unhandled_real_pow
+
+safe_i2c = proc (i: int) returns (char)
+    return (char$i2c(i))
+        except when illegal_char:
+            return ('?')
+        end
+end safe_i2c
+
+unhandled_i2c = proc (i: int) returns (char)
+    return (char$i2c(i))
+end unhandled_i2c

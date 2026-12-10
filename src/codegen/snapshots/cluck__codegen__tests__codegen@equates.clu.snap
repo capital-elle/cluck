@@ -56,8 +56,20 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @str.0 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"hi\00\FF" }, align 8
-  @str.1 = private unnamed_addr constant { i64, [20 x i8] } { i64 20, [20 x i8] c"-9223372036854775808" }, align 8
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.6 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.7 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.8 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.9 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.10 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.11 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"hi\00\FF" }, align 8
+  @str.12 = private unnamed_addr constant { i64, [20 x i8] } { i64 20, [20 x i8] c"-9223372036854775808" }, align 8
+  @str.13 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
   define i32 @CLU_proc_area(ptr %out, double %r) {
   entry:
@@ -72,8 +84,8 @@ ir: |
     br i1 %mul.is_infinite, label %mul.overflow, label %mul.overflow.ok
 
   mul.overflow:                                     ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   mul.overflow.ok:                                  ; preds = %entry
     %mul.is_max = fcmp oeq double %mul.magnitude, 0x7FEFFFFFFFFFFFFF
@@ -89,8 +101,8 @@ ir: |
     br i1 %mul.beyond_max, label %mul.past_max, label %mul.past_max.ok
 
   mul.past_max:                                     ; preds = %mul.at_max
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   mul.past_max.ok:                                  ; preds = %mul.at_max
     br label %mul.at_max.done
@@ -101,8 +113,8 @@ ir: |
     br i1 %mul.underflowed, label %mul.underflow, label %mul.underflow.ok
 
   mul.underflow:                                    ; preds = %mul.at_max.done
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   mul.underflow.ok:                                 ; preds = %mul.at_max.done
     %mul.is_min = fcmp oeq double %mul.magnitude, 0x10000000000000
@@ -117,8 +129,8 @@ ir: |
     br i1 %mul.below_min, label %mul.past_min, label %mul.past_min.ok
 
   mul.past_min:                                     ; preds = %mul.at_min
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
 
   mul.past_min.ok:                                  ; preds = %mul.at_min
     br label %mul.at_min.done
@@ -134,8 +146,8 @@ ir: |
     br i1 %mul.is_infinite11, label %mul.overflow12, label %mul.overflow.ok13
 
   mul.overflow12:                                   ; preds = %mul.at_min.done
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.4, ptr %out, align 8
+    ret i32 1
 
   mul.overflow.ok13:                                ; preds = %mul.at_min.done
     %mul.is_max14 = fcmp oeq double %mul.magnitude10, 0x7FEFFFFFFFFFFFFF
@@ -151,8 +163,8 @@ ir: |
     br i1 %mul.beyond_max21, label %mul.past_max22, label %mul.past_max.ok23
 
   mul.past_max22:                                   ; preds = %mul.at_max15
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.5, ptr %out, align 8
+    ret i32 1
 
   mul.past_max.ok23:                                ; preds = %mul.at_max15
     br label %mul.at_max.done24
@@ -163,8 +175,8 @@ ir: |
     br i1 %mul.underflowed26, label %mul.underflow27, label %mul.underflow.ok28
 
   mul.underflow27:                                  ; preds = %mul.at_max.done24
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.6, ptr %out, align 8
+    ret i32 1
 
   mul.underflow.ok28:                               ; preds = %mul.at_max.done24
     %mul.is_min29 = fcmp oeq double %mul.magnitude10, 0x10000000000000
@@ -179,8 +191,8 @@ ir: |
     br i1 %mul.below_min35, label %mul.past_min36, label %mul.past_min.ok37
 
   mul.past_min36:                                   ; preds = %mul.at_min30
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.7, ptr %out, align 8
+    ret i32 1
 
   mul.past_min.ok37:                                ; preds = %mul.at_min30
     br label %mul.at_min.done38
@@ -247,8 +259,8 @@ ir: |
     br i1 %add.is_infinite, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %call.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.8, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %call.ok
     %add.is_max = fcmp oeq double %add.magnitude, 0x7FEFFFFFFFFFFFFF
@@ -268,8 +280,8 @@ ir: |
     br i1 %add.beyond_max, label %add.past_max, label %add.past_max.ok
 
   add.past_max:                                     ; preds = %add.at_max
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.9, ptr %out, align 8
+    ret i32 1
 
   add.past_max.ok:                                  ; preds = %add.at_max
     br label %add.at_max.done
@@ -280,15 +292,15 @@ ir: |
     br i1 %add.underflowed, label %add.underflow, label %add.underflow.ok
 
   add.underflow:                                    ; preds = %add.at_max.done
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.10, ptr %out, align 8
+    ret i32 1
 
   add.underflow.ok:                                 ; preds = %add.at_max.done
     store double %add, ptr %r, align 8
     store i8 99, ptr %c, align 1
     store i8 -1, ptr %h, align 1
-    store ptr @str.0, ptr %s, align 8
-    store ptr @str.1, ptr %u, align 8
+    store ptr @str.11, ptr %s, align 8
+    store ptr @str.12, ptr %u, align 8
     store i64 -9223372036854775808, ptr %i, align 8
     %status1 = call i32 @CLU_proc_flags(ptr %buffer)
     switch i32 %status1, label %call.bad_status3 [
@@ -343,8 +355,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow17, label %add.overflow.ok18
 
   add.overflow17:                                   ; preds = %call.ok14
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.13, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok18:                                ; preds = %call.ok14
     store i64 %add.result, ptr %out, align 8
@@ -353,9 +365,6 @@ ir: |
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.fabs.f64(double) #0
-
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.fma.f64(double, double, double) #0
@@ -372,4 +381,3 @@ ir: |
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

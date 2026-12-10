@@ -26,11 +26,17 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @CLU_own_counter.n = internal global i64 0
   @CLU_own_counter.name = internal global ptr null
   @CLU_own_counter.q = internal global i64 0
   @CLU_own_counter.r = internal global i64 0
   @CLU_own_init_counter = internal global i1 false
+  @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @CLU_own_uninitialized_only.hits = internal global i64 0
 
   define i32 @CLU_proc_divmod(ptr %out, i64 %a, i64 %b) {
@@ -45,8 +51,8 @@ ir: |
     br i1 %div.is_zero, label %div.zero_divide, label %div.zero_divide.ok
 
   div.zero_divide:                                  ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   div.zero_divide.ok:                               ; preds = %entry
     %div.is_min = icmp eq i64 %a3, -9223372036854775808
@@ -55,8 +61,8 @@ ir: |
     br i1 %div.overflows, label %div.overflow, label %div.overflow.ok
 
   div.overflow:                                     ; preds = %div.zero_divide.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   div.overflow.ok:                                  ; preds = %div.zero_divide.ok
     %div.sdiv = sdiv i64 %a3, %b4
@@ -72,8 +78,8 @@ ir: |
     br i1 %mod.is_zero, label %mod.zero_divide, label %mod.zero_divide.ok
 
   mod.zero_divide:                                  ; preds = %div.overflow.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   mod.zero_divide.ok:                               ; preds = %div.overflow.ok
     %mod.by_minus_one = icmp eq i64 %b6, -1
@@ -136,8 +142,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %own.done
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %own.done
     store i64 %add.result, ptr @CLU_own_counter.n, align 8
@@ -149,8 +155,8 @@ ir: |
     br i1 %add.overflowed9, label %add.overflow10, label %add.overflow.ok11
 
   add.overflow10:                                   ; preds = %add.overflow.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.4, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok11:                                ; preds = %add.overflow.ok
     %r = load i64, ptr @CLU_own_counter.r, align 8
@@ -160,8 +166,8 @@ ir: |
     br i1 %add.overflowed14, label %add.overflow15, label %add.overflow.ok16
 
   add.overflow15:                                   ; preds = %add.overflow.ok11
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.5, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok16:                                ; preds = %add.overflow.ok11
     store i64 %add.result13, ptr %out, align 8
@@ -174,13 +180,9 @@ ir: |
     ret i32 0
   }
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #0
-
   declare void @CLU_RT_bad_status(i32)
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
-  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #1
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }
-  attributes #1 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

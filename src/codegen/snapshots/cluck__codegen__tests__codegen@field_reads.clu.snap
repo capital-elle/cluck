@@ -24,6 +24,9 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+
   define i32 @CLU_proc_sum_point(ptr %out, ptr %p) {
   entry:
     %p1 = alloca ptr, align 8
@@ -39,8 +42,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %entry
     store i64 %add.result, ptr %out, align 8
@@ -96,6 +99,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.bounds
     ]
 
   call.failure:                                     ; preds = %entry
@@ -107,6 +111,10 @@ ir: |
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
 
+  call.unhandled.bounds:                            ; preds = %entry
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
     %x = load i64, ptr %result, align 8
@@ -117,12 +125,8 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
-
   declare i32 @CLU_RT_array_fetch(ptr, ptr, i64)
 
   declare void @CLU_RT_bad_status(i32)
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

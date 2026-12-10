@@ -1,13 +1,11 @@
 //! Inline code for the `int` operations (Appendix II, section 3).
-//!
-//! Signals aren't implemented yet, so an operation that would signal aborts the program with
-//! `llvm.trap` instead.
 
 use inkwell::values::{AnyValue, AnyValueEnum, IntValue};
 use inkwell::IntPredicate;
 
 use super::error::CodeGenError;
-use super::inkwell_utils::{intrinsic_function, trap_function, trap_if};
+use super::inkwell_utils::intrinsic_function;
+use super::outcome::raise_if;
 use super::CodeGenContext;
 use crate::semantic::builtins::IntOp;
 
@@ -46,7 +44,7 @@ fn euclidean_div<'ctx>(
 ) -> Result<IntValue<'ctx>, CodeGenError> {
     let builder = &context.builder;
     let int_type = context.context.i64_type();
-    trap_if_zero(context, divisor, "div")?;
+    raise_if_zero(context, divisor, "div")?;
     // int_min div -1 is the one quotient that doesn't fit. LLVM leaves sdiv and srem undefined
     // for it, so the check must come before them.
     let is_min = builder.build_int_compare(
@@ -62,7 +60,7 @@ fn euclidean_div<'ctx>(
         "div.by_minus_one",
     )?;
     let overflows = builder.build_and(is_min, is_minus_one, "div.overflows")?;
-    trap_if(context, overflows, "div.overflow")?;
+    raise_if(context, overflows, "overflow", "div.overflow")?;
 
     let quotient = builder.build_int_signed_div(dividend, divisor, "div.sdiv")?;
     let remainder = builder.build_int_signed_rem(dividend, divisor, "div.srem")?;
@@ -91,7 +89,7 @@ fn euclidean_mod<'ctx>(
 ) -> Result<IntValue<'ctx>, CodeGenError> {
     let builder = &context.builder;
     let int_type = context.context.i64_type();
-    trap_if_zero(context, divisor, "mod")?;
+    raise_if_zero(context, divisor, "mod")?;
     // srem is undefined for int_min and -1. Dividing by 1 leaves the same remainder, zero.
     let is_minus_one = builder.build_int_compare(
         IntPredicate::EQ,
@@ -146,8 +144,7 @@ fn euclidean_mod<'ctx>(
 /// ```
 ///
 /// `power(0, 0)` is 1, as the manual requires. `int$power` signals `negative_exponent` for a
-/// negative exponent and `overflow` when the result doesn't fit. Signals aren't implemented yet,
-/// so both cases abort the program instead.
+/// negative exponent and `overflow` when the result doesn't fit.
 ///
 /// Only a multiplication whose product is used is checked for overflow. The last pass doesn't
 /// need the next square of `factor`, and that square can overflow when the result fits: for
@@ -165,8 +162,7 @@ fn power<'ctx>(
     let int_type = context.context.i64_type();
     let builder = &context.builder;
     let function = context.current_function()?;
-    // Look these up before adding any blocks, so a failure leaves the function unchanged.
-    trap_function(context)?;
+    // Look this up before adding any blocks, so a failure leaves the function unchanged.
     intrinsic_function(context, "llvm.smul.with.overflow", &[int_type.into()])?;
 
     let is_negative = builder.build_int_compare(
@@ -175,7 +171,12 @@ fn power<'ctx>(
         int_type.const_zero(),
         "pow.is_negative",
     )?;
-    trap_if(context, is_negative, "pow.negative_exponent")?;
+    raise_if(
+        context,
+        is_negative,
+        "negative_exponent",
+        "pow.negative_exponent",
+    )?;
     // The operands and the exponent check above end in blocks of their own, so the loop is
     // entered from wherever the builder is now, not from the block the expression started in.
     let entry_bb = context.current_block()?;
@@ -243,7 +244,7 @@ fn power<'ctx>(
         builder.build_and(more, square_overflowed, "pow.factor_overflowed")?,
         "pow.overflowed",
     )?;
-    trap_if(context, used_product_overflowed, "pow.overflow")?;
+    raise_if(context, used_product_overflowed, "overflow", "pow.overflow")?;
     let latch_bb = context.current_block()?;
     builder.build_unconditional_branch(loop_bb)?;
 
@@ -258,7 +259,7 @@ fn power<'ctx>(
     Ok(result_val)
 }
 
-fn trap_if_zero<'ctx>(
+fn raise_if_zero<'ctx>(
     context: &CodeGenContext<'ctx>,
     divisor: IntValue<'ctx>,
     name: &str,
@@ -269,7 +270,12 @@ fn trap_if_zero<'ctx>(
         zero(context),
         &format!("{name}.is_zero"),
     )?;
-    trap_if(context, is_zero, &format!("{name}.zero_divide"))
+    raise_if(
+        context,
+        is_zero,
+        "zero_divide",
+        &format!("{name}.zero_divide"),
+    )
 }
 
 fn is_negative<'ctx>(
@@ -304,7 +310,7 @@ fn compare<'ctx>(
         .build_int_compare(predicate, lhs, rhs, name)?)
 }
 
-/// Apply one of LLVM's `*.with.overflow` intrinsics, aborting if it overflows.
+/// Apply one of LLVM's `*.with.overflow` intrinsics, signalling `overflow` if it overflows.
 fn checked<'ctx>(
     context: &CodeGenContext<'ctx>,
     intrinsic: &str,
@@ -313,7 +319,7 @@ fn checked<'ctx>(
     name: &str,
 ) -> Result<IntValue<'ctx>, CodeGenError> {
     let (result, overflowed) = with_overflow(context, intrinsic, lhs, rhs, name)?;
-    trap_if(context, overflowed, &format!("{name}.overflow"))?;
+    raise_if(context, overflowed, "overflow", &format!("{name}.overflow"))?;
     Ok(result)
 }
 

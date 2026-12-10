@@ -17,7 +17,14 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"-7" }, align 8
+  @str.0 = private unnamed_addr constant { i64, [31 x i8] } { i64 31, [31 x i8] c"unhandled exception: bad_format" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"-7" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [31 x i8] } { i64 31, [31 x i8] c"unhandled exception: bad_format" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.6 = private unnamed_addr constant { i64, [31 x i8] } { i64 31, [31 x i8] c"unhandled exception: bad_format" }, align 8
+  @str.7 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
   define i32 @CLU_proc_start_up(ptr %out) {
   entry:
@@ -46,6 +53,9 @@ ir: |
     switch i32 %status1, label %call.bad_status3 [
       i32 0, label %call.ok4
       i32 1, label %call.failure2
+      i32 2, label %call.unhandled.bad_format
+      i32 3, label %call.unhandled.overflow
+      i32 4, label %call.unhandled.underflow
     ]
 
   call.failure2:                                    ; preds = %call.ok
@@ -57,10 +67,22 @@ ir: |
     call void @CLU_RT_bad_status(i32 %status1)
     unreachable
 
+  call.unhandled.bad_format:                        ; preds = %call.ok
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.overflow:                          ; preds = %call.ok
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.underflow:                         ; preds = %call.ok
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
   call.ok4:                                         ; preds = %call.ok
     %result6 = load double, ptr %buffer, align 8
     store double %result6, ptr %r, align 8
-    %status7 = call i32 @CLU_RT_string_s2ac(ptr %buffer, ptr @str.0)
+    %status7 = call i32 @CLU_RT_string_s2ac(ptr %buffer, ptr @str.3)
     switch i32 %status7, label %call.bad_status9 [
       i32 0, label %call.ok10
       i32 1, label %call.failure8
@@ -100,56 +122,76 @@ ir: |
     %s20 = load ptr, ptr %s, align 8
     %status21 = call i32 @CLU_RT_int_parse(ptr %buffer, ptr %s20)
     switch i32 %status21, label %call.bad_status23 [
-      i32 0, label %call.ok24
+      i32 0, label %call.ok26
       i32 1, label %call.failure22
+      i32 2, label %call.unhandled.bad_format24
+      i32 3, label %call.unhandled.overflow25
     ]
 
   call.failure22:                                   ; preds = %call.ok17
-    %message25 = load ptr, ptr %buffer, align 8
-    store ptr %message25, ptr %out, align 8
+    %message27 = load ptr, ptr %buffer, align 8
+    store ptr %message27, ptr %out, align 8
     ret i32 1
 
   call.bad_status23:                                ; preds = %call.ok17
     call void @CLU_RT_bad_status(i32 %status21)
     unreachable
 
-  call.ok24:                                        ; preds = %call.ok17
-    %result26 = load i64, ptr %buffer, align 8
-    %status27 = call i32 @CLU_RT_int_unparse(ptr %buffer, i64 %result26)
-    switch i32 %status27, label %call.bad_status29 [
-      i32 0, label %call.ok30
-      i32 1, label %call.failure28
-    ]
-
-  call.failure28:                                   ; preds = %call.ok24
-    %message31 = load ptr, ptr %buffer, align 8
-    store ptr %message31, ptr %out, align 8
+  call.unhandled.bad_format24:                      ; preds = %call.ok17
+    store ptr @str.4, ptr %out, align 8
     ret i32 1
 
-  call.bad_status29:                                ; preds = %call.ok24
-    call void @CLU_RT_bad_status(i32 %status27)
-    unreachable
-
-  call.ok30:                                        ; preds = %call.ok24
-    %result32 = load ptr, ptr %buffer, align 8
-    %status33 = call i32 @CLU_RT_int_parse(ptr %buffer, ptr %result32)
-    switch i32 %status33, label %call.bad_status35 [
-      i32 0, label %call.ok36
-      i32 1, label %call.failure34
-    ]
-
-  call.failure34:                                   ; preds = %call.ok30
-    %message37 = load ptr, ptr %buffer, align 8
-    store ptr %message37, ptr %out, align 8
+  call.unhandled.overflow25:                        ; preds = %call.ok17
+    store ptr @str.5, ptr %out, align 8
     ret i32 1
 
-  call.bad_status35:                                ; preds = %call.ok30
-    call void @CLU_RT_bad_status(i32 %status33)
+  call.ok26:                                        ; preds = %call.ok17
+    %result28 = load i64, ptr %buffer, align 8
+    %status29 = call i32 @CLU_RT_int_unparse(ptr %buffer, i64 %result28)
+    switch i32 %status29, label %call.bad_status31 [
+      i32 0, label %call.ok32
+      i32 1, label %call.failure30
+    ]
+
+  call.failure30:                                   ; preds = %call.ok26
+    %message33 = load ptr, ptr %buffer, align 8
+    store ptr %message33, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status31:                                ; preds = %call.ok26
+    call void @CLU_RT_bad_status(i32 %status29)
     unreachable
 
-  call.ok36:                                        ; preds = %call.ok30
-    %result38 = load i64, ptr %buffer, align 8
-    store i64 %result38, ptr %out, align 8
+  call.ok32:                                        ; preds = %call.ok26
+    %result34 = load ptr, ptr %buffer, align 8
+    %status35 = call i32 @CLU_RT_int_parse(ptr %buffer, ptr %result34)
+    switch i32 %status35, label %call.bad_status37 [
+      i32 0, label %call.ok40
+      i32 1, label %call.failure36
+      i32 2, label %call.unhandled.bad_format38
+      i32 3, label %call.unhandled.overflow39
+    ]
+
+  call.failure36:                                   ; preds = %call.ok32
+    %message41 = load ptr, ptr %buffer, align 8
+    store ptr %message41, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status37:                                ; preds = %call.ok32
+    call void @CLU_RT_bad_status(i32 %status35)
+    unreachable
+
+  call.unhandled.bad_format38:                      ; preds = %call.ok32
+    store ptr @str.6, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.overflow39:                        ; preds = %call.ok32
+    store ptr @str.7, ptr %out, align 8
+    ret i32 1
+
+  call.ok40:                                        ; preds = %call.ok32
+    %result42 = load i64, ptr %buffer, align 8
+    store i64 %result42, ptr %out, align 8
     ret i32 0
   }
 

@@ -1,16 +1,16 @@
 //! Inline code for the `real` operations (Appendix II, section 4).
 //!
-//! Signals aren't implemented yet, so an operation that would signal aborts the program with
-//! `llvm.trap` instead. Results are checked as constant evaluation checks them: an infinite
-//! result overflowed, and a zero or subnormal one underflowed unless the exact result is zero. A
-//! result that rounds onto `Real_Max` or `Real_Min` is checked again against its operands, except
-//! for `power`. Real is the normal doubles, so `Real_Min` is the least normal double.
+//! Results are checked as constant evaluation checks them: an infinite result overflowed, and a
+//! zero or subnormal one underflowed unless the exact result is zero. A result that rounds onto
+//! `Real_Max` or `Real_Min` is checked again against its operands, except for `power`. Real is the
+//! normal doubles, so `Real_Min` is the least normal double.
 
 use inkwell::values::{AnyValue, AnyValueEnum, FloatValue, IntValue};
 use inkwell::{FloatPredicate, IntPredicate};
 
 use super::error::CodeGenError;
-use super::inkwell_utils::{intrinsic_function, trap_if};
+use super::inkwell_utils::intrinsic_function;
+use super::outcome::raise_if;
 use super::CodeGenContext;
 use crate::semantic::builtins::RealOp;
 
@@ -88,7 +88,7 @@ fn div<'ctx>(
         real_const(context, 0.0),
         "div.by_zero",
     )?;
-    trap_if(context, by_zero, "div.zero_divide")?;
+    raise_if(context, by_zero, "zero_divide", "div.zero_divide")?;
     let nonzero = is_nonzero(context, dividend, "div.nonzero")?;
     let quotient = builder.build_float_div(dividend, divisor, "div")?;
     let exact = Exact::Quotient(dividend, divisor);
@@ -115,7 +115,7 @@ fn power<'ctx>(
     )?;
     let zero_divide =
         builder.build_and(base_is_zero, exponent_is_negative, "pow.divides_by_zero")?;
-    trap_if(context, zero_divide, "pow.zero_divide")?;
+    raise_if(context, zero_divide, "zero_divide", "pow.zero_divide")?;
 
     let base_is_negative =
         builder.build_float_compare(FloatPredicate::OLT, base, zero, "pow.base_negative")?;
@@ -127,7 +127,7 @@ fn power<'ctx>(
         "pow.exponent_fractional",
     )?;
     let complex = builder.build_and(base_is_negative, fractional, "pow.complex")?;
-    trap_if(context, complex, "pow.complex_result")?;
+    raise_if(context, complex, "complex_result", "pow.complex_result")?;
 
     // Only a zero base gives an exactly zero power.
     let nonzero = is_nonzero(context, base, "pow.nonzero")?;
@@ -175,7 +175,7 @@ fn r2i<'ctx>(
     to_int(context, rounded, "r2i")
 }
 
-/// Convert an integral real to an int, aborting if it's outside the int range.
+/// Convert an integral real to an int, signalling `overflow` if it's outside the int range.
 fn to_int<'ctx>(
     context: &CodeGenContext<'ctx>,
     integral: FloatValue<'ctx>,
@@ -201,7 +201,12 @@ fn to_int<'ctx>(
         &format!("{name}.in_range"),
     )?;
     let out_of_range = builder.build_not(in_range, &format!("{name}.out_of_range"))?;
-    trap_if(context, out_of_range, &format!("{name}.overflow"))?;
+    raise_if(
+        context,
+        out_of_range,
+        "overflow",
+        &format!("{name}.overflow"),
+    )?;
     Ok(builder.build_float_to_signed_int(integral, context.context.i64_type(), name)?)
 }
 
@@ -216,7 +221,8 @@ enum Exact<'ctx> {
     Unknown,
 }
 
-/// Abort if `result` overflowed, or if it underflowed when the exact result is `nonzero`.
+/// Signal `overflow` if `result` overflowed, or `underflow` if it underflowed when the exact
+/// result is `nonzero`.
 fn check_range<'ctx>(
     context: &CodeGenContext<'ctx>,
     result: FloatValue<'ctx>,
@@ -232,8 +238,18 @@ fn check_range<'ctx>(
         real_const(context, f64::INFINITY),
         &format!("{name}.is_infinite"),
     )?;
-    trap_if(context, overflowed, &format!("{name}.overflow"))?;
-    let at_max = |outside| trap_at_edge(context, magnitude, f64::MAX, outside, name, "max");
+    raise_if(context, overflowed, "overflow", &format!("{name}.overflow"))?;
+    let at_max = |outside| {
+        raise_at_edge(
+            context,
+            magnitude,
+            f64::MAX,
+            outside,
+            "overflow",
+            name,
+            "max",
+        )
+    };
     match exact {
         Exact::Sum(lhs, rhs) => at_max(&|| sum_beyond_max(context, lhs, rhs, name))?,
         Exact::Product(lhs, rhs) => at_max(&|| product_beyond_max(context, lhs, rhs, name))?,
@@ -247,9 +263,23 @@ fn check_range<'ctx>(
         &format!("{name}.is_tiny"),
     )?;
     let underflowed = builder.build_and(tiny, nonzero, &format!("{name}.underflowed"))?;
-    trap_if(context, underflowed, &format!("{name}.underflow"))?;
-    let at_min =
-        |outside| trap_at_edge(context, magnitude, f64::MIN_POSITIVE, outside, name, "min");
+    raise_if(
+        context,
+        underflowed,
+        "underflow",
+        &format!("{name}.underflow"),
+    )?;
+    let at_min = |outside| {
+        raise_at_edge(
+            context,
+            magnitude,
+            f64::MIN_POSITIVE,
+            outside,
+            "underflow",
+            name,
+            "min",
+        )
+    };
     match exact {
         Exact::Product(lhs, rhs) => at_min(&|| product_below_min(context, lhs, rhs, name))?,
         Exact::Quotient(dividend, divisor) => {
@@ -261,13 +291,14 @@ fn check_range<'ctx>(
     Ok(result)
 }
 
-/// If `magnitude` is `edge`, abort when `outside` says the exact result is outside the range.
-/// `outside` runs only then, so other results don't pay for it.
-fn trap_at_edge<'ctx>(
+/// If `magnitude` is `edge`, signal `signal` when `outside` says the exact result is outside the
+/// range. `outside` runs only then, so other results don't pay for it.
+fn raise_at_edge<'ctx>(
     context: &CodeGenContext<'ctx>,
     magnitude: FloatValue<'ctx>,
     edge: f64,
     outside: &dyn Fn() -> Result<IntValue<'ctx>, CodeGenError>,
+    signal: &str,
     name: &str,
     edge_name: &str,
 ) -> Result<(), CodeGenError> {
@@ -285,7 +316,12 @@ fn trap_at_edge<'ctx>(
         .append_basic_block(function, &format!("{name}.at_{edge_name}"));
     builder.position_at_end(edge_bb);
     let past_edge = outside()?;
-    trap_if(context, past_edge, &format!("{name}.past_{edge_name}"))?;
+    raise_if(
+        context,
+        past_edge,
+        signal,
+        &format!("{name}.past_{edge_name}"),
+    )?;
     let done_bb = context
         .context
         .append_basic_block(function, &format!("{name}.at_{edge_name}.done"));

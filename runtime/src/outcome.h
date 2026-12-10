@@ -15,6 +15,8 @@ static_assert(sizeof(clu_slot) == 8 && alignof(clu_slot) == 8);
 inline constexpr uint32_t CLU_RT_NORMAL = CLU_NORMAL;
 // The routine signalled failure, and slot 0 holds the message string.
 inline constexpr uint32_t CLU_RT_FAILURE = CLU_FAILURE;
+// The first status number for declared exceptions in name order.
+inline constexpr uint32_t CLU_RT_FIRST_SIGNAL = CLU_FIRST_SIGNAL;
 
 namespace cluck
 {

@@ -4,20 +4,35 @@
 
 #include <gc.h>
 
-#include <cstdlib>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
 
 namespace
 {
-[[noreturn]] void stream_failure(const char *message)
+constexpr uint32_t puts_not_possible = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t putl_not_possible = CLU_RT_FIRST_SIGNAL;
+
+// The program is told about the failed write, so the stream's error flag is
+// cleared: otherwise CLU_RT_finish would report it again after a handler ran.
+uint32_t signal_not_possible(clu_slot *out, std::FILE *file, uint32_t status, int error)
 {
-    std::fprintf(stderr, "CLU stream runtime: %s\n", message);
-    std::abort();
+    std::clearerr(file);
+    const char *message = error != 0 ? std::strerror(error) : "write failed";
+    auto *string =
+        cluck::new_string(reinterpret_cast<const uint8_t *>(message), std::strlen(message));
+    if (string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    out[0].p = string;
+    return status;
 }
 
 bool write_string(cluck::RuntimeStream *stream, const void *handle)
 {
     const auto *string = static_cast<const cluck::RuntimeString *>(handle);
     const auto size = static_cast<size_t>(string->size);
+    errno = 0;
     return std::fwrite(cluck::string_bytes(string), 1, size, stream->file) == size;
 }
 } // namespace
@@ -52,19 +67,24 @@ extern "C" uint32_t CLU_RT_stream_primary_output(clu_slot *out)
     return CLU_RT_NORMAL;
 }
 
-extern "C" uint32_t CLU_RT_stream_puts(clu_slot *, void *stream, const void *string)
+extern "C" uint32_t CLU_RT_stream_puts(clu_slot *out, void *handle, const void *string)
 {
-    if (!write_string(static_cast<cluck::RuntimeStream *>(stream), string)) {
-        stream_failure("puts: not_possible");
+    auto *stream = static_cast<cluck::RuntimeStream *>(handle);
+    if (!write_string(stream, string)) {
+        return signal_not_possible(out, stream->file, puts_not_possible, errno);
     }
     return CLU_RT_NORMAL;
 }
 
-extern "C" uint32_t CLU_RT_stream_putl(clu_slot *, void *handle, const void *string)
+extern "C" uint32_t CLU_RT_stream_putl(clu_slot *out, void *handle, const void *string)
 {
     auto *stream = static_cast<cluck::RuntimeStream *>(handle);
-    if (!write_string(stream, string) || std::fputc('\n', stream->file) == EOF) {
-        stream_failure("putl: not_possible");
+    if (!write_string(stream, string)) {
+        return signal_not_possible(out, stream->file, putl_not_possible, errno);
+    }
+    errno = 0;
+    if (std::fputc('\n', stream->file) == EOF) {
+        return signal_not_possible(out, stream->file, putl_not_possible, errno);
     }
     return CLU_RT_NORMAL;
 }

@@ -156,48 +156,54 @@ TEST(RealRuntimeTest, MantissaIsTheExactQuotientRounded)
     EXPECT_EQ(real_mantissa(1e-6), 10.0);
 }
 
-#if GTEST_HAS_DEATH_TEST
-TEST(RealRuntimeDeathTest, ExponentOfZeroIsUndefined)
+TEST(RealRuntimeTest, ExponentOfZeroSignalsUndefined)
 {
-    EXPECT_DEATH(cluck::test::real_exponent(0.0), "exponent: undefined");
-    EXPECT_DEATH(cluck::test::real_exponent(-0.0), "exponent: undefined");
+    clu_slot out[1] = {};
+    EXPECT_EQ(CLU_RT_real_exponent(out, 0.0), 2u);
+    EXPECT_EQ(CLU_RT_real_exponent(out, -0.0), 2u);
 }
 
-TEST(RealRuntimeDeathTest, ParseOfAnythingButALiteralIsBadFormat)
+TEST(RealRuntimeTest, ParseOfAnythingButALiteralSignalsBadFormat)
 {
+    clu_slot out[1] = {};
     for (const std::string &text :
          {std::string(""), std::string("+"), std::string("."), std::string("e5"),
           std::string("1e"), std::string("1e+"), std::string("1..2"), std::string("1.5x"),
           std::string(" 1"), std::string("1 "), std::string("inf"), std::string("nan"),
           std::string("0x1p3"), std::string("1e5.0"), std::string("1\0", 2),
           std::string("1e99999999999999999999x")}) {
-        EXPECT_DEATH(parse(text), "parse: bad_format") << '"' << text << '"';
+        EXPECT_EQ(CLU_RT_real_parse(out, make(text)), 2u) << '"' << text << '"';
     }
 }
 
-TEST(RealRuntimeDeathTest, ParseAboveRealMaxIsOverflow)
+TEST(RealRuntimeTest, ParseAboveRealMaxSignalsOverflow)
 {
+    clu_slot out[1] = {};
     // One more in the last of DBL_MAX's 309 digits.
-    EXPECT_DEATH(parse(exact_max.substr(0, exact_max.size() - 1) + "9"), "parse: overflow");
+    EXPECT_EQ(CLU_RT_real_parse(out, make(exact_max.substr(0, exact_max.size() - 1) + "9")), 3u);
     // This rounds to DBL_MAX, but its exact value is larger.
-    EXPECT_DEATH(parse("1.7976931348623158e308"), "parse: overflow");
-    EXPECT_DEATH(parse("-1e99999999999999999999"), "parse: overflow");
+    EXPECT_EQ(CLU_RT_real_parse(out, make("1.7976931348623158e308")), 3u);
+    EXPECT_EQ(CLU_RT_real_parse(out, make("-1e99999999999999999999")), 3u);
 }
 
-TEST(RealRuntimeDeathTest, ParseBelowRealMinIsUnderflow)
+TEST(RealRuntimeTest, ParseBelowRealMinSignalsUnderflow)
 {
+    clu_slot out[1] = {};
     // One less in the last of DBL_MIN's 715 significant digits.
-    EXPECT_DEATH(parse(exact_min.substr(0, exact_min.size() - 6) + "4e-308"), "parse: underflow");
+    EXPECT_EQ(CLU_RT_real_parse(out, make(exact_min.substr(0, exact_min.size() - 6) + "4e-308")),
+              4u);
     // This rounds to DBL_MIN, but its exact value is smaller.
-    EXPECT_DEATH(parse("2.2250738585072013e-308"), "parse: underflow");
+    EXPECT_EQ(CLU_RT_real_parse(out, make("2.2250738585072013e-308")), 4u);
     // A subnormal, then a value that rounds to zero.
-    EXPECT_DEATH(parse("1e-310"), "parse: underflow");
-    EXPECT_DEATH(parse("-1e-400"), "parse: underflow");
+    EXPECT_EQ(CLU_RT_real_parse(out, make("1e-310")), 4u);
+    EXPECT_EQ(CLU_RT_real_parse(out, make("-1e-400")), 4u);
     // An exponent too big for an int64_t still gives the right signal.
-    EXPECT_DEATH(parse("1" + std::string(1000, '0') + "e-9999999999999999999999"),
-                 "parse: underflow");
+    EXPECT_EQ(
+        CLU_RT_real_parse(out, make("1" + std::string(1000, '0') + "e-9999999999999999999999")),
+        4u);
 }
 
+#if GTEST_HAS_DEATH_TEST
 TEST(RealRuntimeDeathTest, UnparseOfAnInfinityOrNanAborts)
 {
     EXPECT_DEATH(unparse(std::numeric_limits<double>::infinity()), "no literal");

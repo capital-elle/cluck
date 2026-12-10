@@ -35,6 +35,8 @@ ir: |
   @CLU_own_pair_up.saved_point = internal global ptr null
   @CLU_own_pair_up.saved_info = internal global ptr null
   @CLU_own_init_pair_up = internal global i1 false
+  @str.0 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
 
   define i32 @CLU_proc_swap_point(ptr %out, ptr %p) {
   entry:
@@ -125,6 +127,7 @@ ir: |
     switch i32 %status3, label %call.bad_status5 [
       i32 0, label %call.ok6
       i32 1, label %call.failure4
+      i32 2, label %call.unhandled.negative_size
     ]
 
   call.failure4:                                    ; preds = %call.ok
@@ -135,6 +138,10 @@ ir: |
   call.bad_status5:                                 ; preds = %call.ok
     call void @CLU_RT_bad_status(i32 %status3)
     unreachable
+
+  call.unhandled.negative_size:                     ; preds = %call.ok
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   call.ok6:                                         ; preds = %call.ok
     %result8 = load ptr, ptr %buffer, align 8
@@ -181,6 +188,7 @@ ir: |
     switch i32 %status24, label %call.bad_status26 [
       i32 0, label %call.ok27
       i32 1, label %call.failure25
+      i32 2, label %call.unhandled.bounds
     ]
 
   call.failure25:                                   ; preds = %call.ok20
@@ -191,6 +199,10 @@ ir: |
   call.bad_status26:                                ; preds = %call.ok20
     call void @CLU_RT_bad_status(i32 %status24)
     unreachable
+
+  call.unhandled.bounds:                            ; preds = %call.ok20
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   call.ok27:                                        ; preds = %call.ok20
     %result29 = load ptr, ptr %buffer, align 8
