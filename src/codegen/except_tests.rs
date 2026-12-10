@@ -341,7 +341,9 @@ end caller";
 
     let (module, _) = analyze_str(src);
     let mut module = module.expect("source should analyze");
-    let TopLevelItem::Procedure(caller) = &mut module.components[1];
+    let TopLevelItem::Procedure(caller) = &mut module.components[1] else {
+        panic!("the second item should be a procedure");
+    };
     let Statement::Except { handlers, .. } = &mut caller.body.statements[0] else {
         panic!("caller should contain an except statement");
     };

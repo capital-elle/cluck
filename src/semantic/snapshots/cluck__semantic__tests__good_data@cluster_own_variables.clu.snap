@@ -1,0 +1,355 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/cluster_own_variables.clu
+---
+src: |
+  % A cluster's own variables are shared by all of its routines (CLU 13.5). Their initializers can
+  % use the cluster's equates and call its routines, and a routine can assign them, as own_init does.
+  % A routine's own variable can be initialized from a cluster's.
+  tally = cluster is bump, total
+      rep = int
+      start = 100
+      own count: int := start
+      own seen: array[int] := own_init()
+      own last: int
+      bump = proc (n: int)
+          count := count + n
+          last := n
+          array[int]$addh(seen, n)
+      end bump
+      total = proc () returns (int)
+          own first: int := count
+          return (count + first)
+      end total
+      own_init = proc () returns (array[int])
+          last := 0
+          return (array[int]$new())
+      end own_init
+  end tally
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "tally",
+                  own_vars: [
+                      OwnVar {
+                          vars: [
+                              (
+                                  "count",
+                                  Int,
+                              ),
+                          ],
+                          init: Some(
+                              Assign {
+                                  name: "count",
+                                  exp: TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              100,
+                                          ),
+                                      ),
+                                  },
+                              },
+                          ),
+                      },
+                      OwnVar {
+                          vars: [
+                              (
+                                  "seen",
+                                  Array(
+                                      Int,
+                                  ),
+                              ),
+                          ],
+                          init: Some(
+                              Assign {
+                                  name: "seen",
+                                  exp: TypedExpression {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "tally$own_init",
+                                              ),
+                                              args: [],
+                                          },
+                                      ),
+                                  },
+                              },
+                          ),
+                      },
+                      OwnVar {
+                          vars: [
+                              (
+                                  "last",
+                                  Int,
+                              ),
+                          ],
+                          init: None,
+                      },
+                  ],
+                  routines: [
+                      Procedure {
+                          name: "tally$bump",
+                          arg_list: [
+                              Decl {
+                                  names: [
+                                      "n",
+                                  ],
+                                  typ: Int,
+                                  abstract_typ: None,
+                              },
+                          ],
+                          returns: [],
+                          signals: [],
+                          body: RoutineBody {
+                              own_vars: [],
+                              statements: [
+                                  Assign {
+                                      name: "count",
+                                      exp: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              BuiltinCall {
+                                                  op: ResolvedOp(
+                                                      int$add,
+                                                      Int,
+                                                  ),
+                                                  args: [
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "count",
+                                                              ),
+                                                          ),
+                                                      },
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "n",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  },
+                                  Assign {
+                                      name: "last",
+                                      exp: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "n",
+                                              ),
+                                          ),
+                                      },
+                                  },
+                                  BuiltinCall {
+                                      op: ResolvedOp(
+                                          array$addh,
+                                          Array(
+                                              Int,
+                                          ),
+                                      ),
+                                      args: [
+                                          TypedExpression {
+                                              typ: Array(
+                                                  Int,
+                                              ),
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "seen",
+                                                  ),
+                                              ),
+                                          },
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "n",
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                  },
+                              ],
+                          },
+                      },
+                      Procedure {
+                          name: "tally$total",
+                          arg_list: [],
+                          returns: [
+                              Int,
+                          ],
+                          signals: [],
+                          body: RoutineBody {
+                              own_vars: [
+                                  OwnVar {
+                                      vars: [
+                                          (
+                                              "first",
+                                              Int,
+                                          ),
+                                      ],
+                                      init: Some(
+                                          Assign {
+                                              name: "first",
+                                              exp: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "count",
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                      ),
+                                  },
+                              ],
+                              statements: [
+                                  Return(
+                                      [
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$add,
+                                                          Int,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "count",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "first",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      ],
+                                  ),
+                              ],
+                          },
+                      },
+                      Procedure {
+                          name: "tally$own_init",
+                          arg_list: [],
+                          returns: [
+                              Array(
+                                  Int,
+                              ),
+                          ],
+                          signals: [],
+                          body: RoutineBody {
+                              own_vars: [],
+                              statements: [
+                                  Assign {
+                                      name: "last",
+                                      exp: TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  0,
+                                              ),
+                                          ),
+                                      },
+                                  },
+                                  Return(
+                                      [
+                                          TypedExpression {
+                                              typ: Array(
+                                                  Int,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$new,
+                                                          Array(
+                                                              Int,
+                                                          ),
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                      ],
+                                  ),
+                              ],
+                          },
+                      },
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "tally",
+          Cluster {
+              name: "tally",
+              routines: {
+                  "bump": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Int,
+                          ],
+                          returns: [],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "own_init": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          returns: [
+                              Array(
+                                  Int,
+                              ),
+                          ],
+                          signals: [],
+                      },
+                      exported: false,
+                  },
+                  "total": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          returns: [
+                              Int,
+                          ],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "tally",
+          "test_module",
+      ),
+  ]

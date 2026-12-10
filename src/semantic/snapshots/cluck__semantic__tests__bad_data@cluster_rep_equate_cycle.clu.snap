@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_rep_equate_cycle.clu
+---
+src: |
+  % rep is an equate of the cluster's group, so it can't depend on itself through another (CLU 8.3).
+  bag = cluster is create
+      rep = items
+      items = array[rep]
+      create = proc () returns (cvt)
+          return (items$new())
+      end create
+  end bag
+err: |
+  equate 'items' depends on itself at line 3, columns 5-16

@@ -39,6 +39,28 @@ pub struct ExceptionSpec {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {
     Procedure(Procedure),
+    Cluster(Cluster),
+}
+
+impl TopLevelItem {
+    /// The procedures this item defines: a procedure itself, or each of a cluster's routines.
+    pub fn procedures(&self) -> &[Procedure] {
+        match self {
+            TopLevelItem::Procedure(procedure) => std::slice::from_ref(procedure),
+            TopLevelItem::Cluster(cluster) => &cluster.routines,
+        }
+    }
+}
+
+/// A cluster (CLU §13.3). Its rep and equates are substituted during semantic analysis, so only
+/// its own variables and its routines remain, each routine a procedure named `cluster$routine`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cluster {
+    pub name: String,
+    /// Shared by every routine of the cluster, and initialized on the first call of any of them,
+    /// before that routine's own variables (CLU §13.5).
+    pub own_vars: Vec<OwnVar>,
+    pub routines: Vec<Procedure>,
 }
 
 /// This represents a Procedure definition. It has a name, an optional argument list, a return

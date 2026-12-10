@@ -1,0 +1,23 @@
+% A cluster's own variables are shared by all of its routines (CLU 13.5). Their initializers can
+% use the cluster's equates and call its routines, and a routine can assign them, as own_init does.
+% A routine's own variable can be initialized from a cluster's.
+tally = cluster is bump, total
+    rep = int
+    start = 100
+    own count: int := start
+    own seen: array[int] := own_init()
+    own last: int
+    bump = proc (n: int)
+        count := count + n
+        last := n
+        array[int]$addh(seen, n)
+    end bump
+    total = proc () returns (int)
+        own first: int := count
+        return (count + first)
+    end total
+    own_init = proc () returns (array[int])
+        last := 0
+        return (array[int]$new())
+    end own_init
+end tally

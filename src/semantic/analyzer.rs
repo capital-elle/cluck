@@ -15,9 +15,9 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, ClusterRoutine, Library};
 use super::sem_tree::{
-    Body, Decl, ExceptionSpec, Expression, FieldInit, HandlerArgs, Module, OthersHandler, OwnVar,
-    Primary, Procedure, Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression,
-    WhenHandler,
+    Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, HandlerArgs, Module, OthersHandler,
+    OwnVar, Primary, Procedure, Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec,
+    TypedExpression, WhenHandler,
 };
 
 /// A symbol bound in a lexical scope.
@@ -291,6 +291,29 @@ impl<'lib> Analyzer<'lib> {
 
     /// Evaluate an equate group and bind its names in the current scope.
     fn process_equates(&mut self, equates: &[ast::SpannedEquate]) -> Result<(), SemanticError> {
+        self.check_equates_not_external(equates)?;
+        let values = const_eval::evaluate_equates(self, equates)?;
+        self.bind_local_equates(values);
+        Ok(())
+    }
+
+    /// Evaluate a cluster's equates and rep, bind the equates in the current scope, and return
+    /// the rep.
+    fn process_cluster_equates(
+        &mut self,
+        cluster: &ast::Cluster,
+    ) -> Result<TypeSpec, SemanticError> {
+        self.check_equates_not_external(&cluster.equates)?;
+        let (rep, values) =
+            const_eval::evaluate_cluster_equates(self, &cluster.rep, &cluster.equates)?;
+        self.bind_local_equates(values);
+        Ok(rep)
+    }
+
+    fn check_equates_not_external(
+        &self,
+        equates: &[ast::SpannedEquate],
+    ) -> Result<(), SemanticError> {
         for equate in equates {
             if self.proc_external_refs.borrow().contains(&equate.node.name) {
                 return Err(
@@ -298,11 +321,14 @@ impl<'lib> Analyzer<'lib> {
                 );
             }
         }
-        for (name, value) in const_eval::evaluate_equates(self, equates)? {
+        Ok(())
+    }
+
+    fn bind_local_equates(&mut self, values: Vec<(String, EquateValue)>) {
+        for (name, value) in values {
             self.proc_local_names.insert(name.clone());
             self.bind_equate(name, value);
         }
-        Ok(())
     }
 
     fn bind_equate(&mut self, name: String, value: EquateValue) {
@@ -422,10 +448,10 @@ impl<'lib> Analyzer<'lib> {
                         tli_list.push(TopLevelItem::Procedure(procedure));
                     }
                     ast::TopLevelItem::Cluster(c) => {
-                        let routines = analyzer
+                        let cluster = analyzer
                             .process_cluster(c)
                             .map_err(|error| error.at(item.span))?;
-                        tli_list.extend(routines.into_iter().map(TopLevelItem::Procedure));
+                        tli_list.push(TopLevelItem::Cluster(cluster));
                     }
                 }
             }
@@ -449,15 +475,17 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
-    /// Analyze each routine of a cluster as a procedure named `cluster$routine`. The routines
-    /// can call each other by their bare names (CLU §13.3), and the whole cluster is one module
+    /// Analyze a cluster's own variables, then each of its routines as a procedure named
+    /// `cluster$routine`. The routines can call each other by their bare names (CLU §13.3), the
+    /// own variables are visible to every routine (§13.5), and the whole cluster is one module
     /// for the rule that a name is either local or external (§8.1).
-    fn process_cluster(&mut self, cluster: &ast::Cluster) -> Result<Vec<Procedure>, SemanticError> {
+    fn process_cluster(&mut self, cluster: &ast::Cluster) -> Result<Cluster, SemanticError> {
         let Some(routines) = self.lib.cluster(&cluster.name) else {
             return Err(SemanticError::UndefinedSymbol(cluster.name.clone()));
         };
-        self.in_cluster(cluster, |analyzer| {
-            cluster
+        let (own_vars, routines) = self.in_cluster(cluster, |analyzer| {
+            let own_vars = analyzer.process_own_vars(&cluster.own_vars)?;
+            let routines = cluster
                 .routines
                 .iter()
                 .map(|routine| {
@@ -475,7 +503,13 @@ impl<'lib> Analyzer<'lib> {
                         )
                         .map_err(|error| error.at(routine.span))
                 })
-                .collect()
+                .collect::<Result<_, _>>()?;
+            Ok((own_vars, routines))
+        })?;
+        Ok(Cluster {
+            name: cluster.name.clone(),
+            own_vars,
+            routines,
         })
     }
 
@@ -588,9 +622,7 @@ impl<'lib> Analyzer<'lib> {
                         .cur_scope()
                         .insert(name.clone(), Binding::Procedure);
                 }
-                let rep = analyzer
-                    .process_typespec(&cluster.rep.node)
-                    .map_err(|error| error.at(cluster.rep.span))?;
+                let rep = analyzer.process_cluster_equates(cluster)?;
                 let outer = analyzer.cur_cluster.replace(CurrentCluster { name, rep });
                 let result = analyze(analyzer);
                 analyzer.cur_cluster = outer;
@@ -733,18 +765,25 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         ast: &ast::RoutineBody,
     ) -> Result<RoutineBody, SemanticError> {
-        let mut own_vars = Vec::with_capacity(ast.own_vars.len());
-        for own_var in &ast.own_vars {
-            own_vars.push(
-                self.process_own_var(&own_var.node)
-                    .map_err(|error| error.at(own_var.span))?,
-            );
-        }
+        let own_vars = self.process_own_vars(&ast.own_vars)?;
         let statements = self.process_statements(&ast.statements)?;
         Ok(RoutineBody {
             own_vars,
             statements,
         })
+    }
+
+    fn process_own_vars(
+        &mut self,
+        own_vars: &[ast::SpannedStatement],
+    ) -> Result<Vec<OwnVar>, SemanticError> {
+        own_vars
+            .iter()
+            .map(|own_var| {
+                self.process_own_var(&own_var.node)
+                    .map_err(|error| error.at(own_var.span))
+            })
+            .collect()
     }
 
     /// Check an own variable's declaration as the statement it would be without `own`, then
@@ -1502,10 +1541,13 @@ impl<'lib> Analyzer<'lib> {
         operand: &ast::SpannedExpression,
         conversion: Conversion,
     ) -> Result<TypedExpression, SemanticError> {
+        // `cur_returns` is only set in a routine's body, so this also rejects a cluster's own
+        // variable initializers, which are outside its operations (CLU §10.10).
         let cluster = self
             .cur_cluster
             .as_ref()
-            .ok_or(SemanticError::ConversionOutsideCluster(
+            .filter(|_| self.cur_returns.is_some())
+            .ok_or(SemanticError::ConversionOutsideClusterRoutine(
                 conversion.keyword(),
             ))?;
         let abstract_typ = TypeSpec::Cluster(cluster.name.clone());
@@ -1945,20 +1987,8 @@ impl<'lib> Analyzer<'lib> {
 
 /// Check the parts of a cluster's heading and body that its routines' signatures don't cover
 /// (CLU §13.3): each name in the `is` list is distinct and names one of the cluster's routines,
-/// and the routines have distinct names. Equates and own variables in a cluster body aren't
-/// supported yet.
+/// and the routines have distinct names.
 fn check_cluster_heading(cluster: &ast::Cluster) -> Result<(), SemanticError> {
-    if let Some(equate) = cluster.equates.first() {
-        return Err(
-            SemanticError::Unsupported("equates in a cluster body".to_owned()).at(equate.span),
-        );
-    }
-    if let Some(own_var) = cluster.own_vars.first() {
-        return Err(
-            SemanticError::Unsupported("own variables in a cluster body".to_owned())
-                .at(own_var.span),
-        );
-    }
     let mut routines = HashSet::new();
     for routine in &cluster.routines {
         if !routines.insert(routine.node.name.as_str()) {

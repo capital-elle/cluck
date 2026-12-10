@@ -1,0 +1,8 @@
+% rep is an equate of the cluster's group, so it can't depend on itself through another (CLU 8.3).
+bag = cluster is create
+    rep = items
+    items = array[rep]
+    create = proc () returns (cvt)
+        return (items$new())
+    end create
+end bag

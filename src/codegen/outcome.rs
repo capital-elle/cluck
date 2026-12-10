@@ -17,7 +17,8 @@ use super::{CodeGenContext, HandlerBinding, HandlerTarget};
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
-    Body, ExceptionSpec, Expression, Primary, RoutineBody, Statement, TypeSpec, TypedExpression,
+    Body, ExceptionSpec, Expression, OwnVar, Primary, RoutineBody, Statement, TypeSpec,
+    TypedExpression,
 };
 
 /// The routine returned normally.
@@ -32,13 +33,14 @@ pub(super) const FIRST_SIGNAL: u64 = 2;
 /// This runs over the desugared body, so it sees calls that desugaring adds, such as the ones an
 /// array constructor becomes.
 pub(super) fn buffer_slots(
+    cluster_own_vars: &[OwnVar],
     body: &RoutineBody,
     context: &CodeGenContext<'_>,
 ) -> Result<u32, CodeGenError> {
     let mut sizer = BufferSizer { slots: 0, context };
-    for init in body
-        .own_vars
+    for init in cluster_own_vars
         .iter()
+        .chain(&body.own_vars)
         .filter_map(|own_var| own_var.init.as_ref())
     {
         sizer.statement(init)?;

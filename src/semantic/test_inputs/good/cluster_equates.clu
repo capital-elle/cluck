@@ -1,0 +1,19 @@
+% A cluster's equates, before and after rep, form one group with rep, so rep can name an equate
+% defined after it and an equate can name rep (CLU 8.3, 13.3). Headings and bodies can use them.
+stack = cluster is push, size
+    limit = 10
+    rep = record[items: items_t, count: int]
+    items_t = array[elem]
+    elem = int
+    whole = rep
+    push = proc (s: cvt, e: elem) returns (cvt) signals (full)
+        if s.count = limit then
+            signal full
+        end
+        items_t$addh(s.items, e)
+        return (whole${items: s.items, count: s.count + 1})
+    end push
+    size = proc (s: cvt) returns (int)
+        return (s.count)
+    end size
+end stack

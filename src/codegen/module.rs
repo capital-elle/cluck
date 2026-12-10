@@ -1,5 +1,5 @@
-//! Code generation for a CLU module and its top-level procedures.
-//! Iterators and clusters are not yet supported.
+//! Code generation for a CLU module: its procedures and clusters.
+//! Iterators are not yet supported.
 
 use inkwell::module::Linkage;
 use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
@@ -10,6 +10,7 @@ use super::expression::codegen_string_literal;
 use super::outcome::{
     buffer_slots, caller_buffer, return_status, routine_type, store_slot, FAILURE, NORMAL,
 };
+use super::routine::bind_own_vars;
 use super::typespec::LLVMTypes;
 use super::{proc_symbol, CodeGen, CodeGenContext, ProcSignature};
 use crate::semantic::sem_tree;
@@ -28,29 +29,51 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         // Pre-declare every locally-defined procedure so that a call to one which appears
         // later in the file (a forward reference) can still find its declaration; each
         // procedure's own codegen below reuses this declaration rather than creating a duplicate.
-        for c in &self.components {
-            match c {
-                sem_tree::TopLevelItem::Procedure(p) => {
-                    declare_procedure(p, context)?;
-                }
-            };
+        for procedure in self.components.iter().flat_map(|c| c.procedures()) {
+            declare_procedure(procedure, context)?;
         }
         let mut last = Err(CodeGenError::Unimplemented);
         for c in &self.components {
-            let value = match c {
+            last = Ok(match c {
                 sem_tree::TopLevelItem::Procedure(p) => p.codegen(context)?,
-            };
-            last = Ok(value);
+                sem_tree::TopLevelItem::Cluster(c) => c.codegen(context)?,
+            });
         }
         last
     }
 }
 
+impl<'ctx> CodeGen<'ctx> for sem_tree::Cluster {
+    /// Emit each routine, where the cluster's own variables are in scope.
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+        context.with_scope(|| {
+            bind_own_vars(&self.name, &self.own_vars, context)?;
+            let mut last = Err(CodeGenError::Unimplemented);
+            for routine in &self.routines {
+                last = Ok(routine.codegen_routine(Some(self), context)?);
+            }
+            last
+        })
+    }
+}
+
 impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+        self.codegen_routine(None, context)
+    }
+}
+
+impl sem_tree::Procedure {
+    /// Emit the procedure, which is one of `cluster`'s routines if that is given.
+    fn codegen_routine<'ctx>(
+        &self,
+        cluster: Option<&sem_tree::Cluster>,
+        context: &CodeGenContext<'ctx>,
+    ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         // This finds the module's forward declaration, after checking that it matches.
         let fn_val = declare_procedure(self, context)?;
-        let slots = buffer_slots(&self.body, context)?;
+        let cluster_own_vars = cluster.map_or(&[][..], |cluster| &cluster.own_vars);
+        let slots = buffer_slots(cluster_own_vars, &self.body, context)?;
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
         if slots > 0 {
@@ -60,7 +83,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
                 .set(Some(context.builder.build_alloca(buffer_type, "buffer")?));
         }
         context.routine_signals.replace(self.signals.clone());
-        let body_result = context.with_scope(|| self.codegen_body(fn_val, context));
+        let body_result = context.with_scope(|| self.codegen_body(fn_val, cluster, context));
         context.outcome_buffer.set(None);
         context.routine_signals.take();
         body_result?;
@@ -70,13 +93,12 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
         }
         Ok(fn_val.as_any_value_enum())
     }
-}
 
-impl sem_tree::Procedure {
     /// Emit the arguments and the body into the entry block, inside the arguments' scope.
     fn codegen_body<'ctx>(
         &self,
         fn_val: FunctionValue<'ctx>,
+        cluster: Option<&sem_tree::Cluster>,
         context: &CodeGenContext<'ctx>,
     ) -> Result<(), CodeGenError> {
         // The first parameter is the caller's outcome buffer.
@@ -103,7 +125,7 @@ impl sem_tree::Procedure {
             context.builder.build_store(var, value)?;
             context.add_symbol(name, var, &decl.typ)?;
         }
-        context.with_scope(|| self.body.codegen(&self.name, context))?;
+        context.with_scope(|| self.body.codegen(&self.name, cluster, context))?;
 
         // Nested control flow may append blocks after the current continuation.
         if context.current_block()?.get_terminator().is_none() {

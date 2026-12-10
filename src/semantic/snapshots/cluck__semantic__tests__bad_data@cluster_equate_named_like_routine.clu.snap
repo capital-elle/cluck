@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_equate_named_like_routine.clu
+---
+src: |
+  % A cluster's equates and routines share the cluster's scope, so their names must differ (CLU 8.1).
+  bag = cluster is create
+      rep = int
+      create = 3
+      create = proc () returns (cvt)
+          return (0)
+      end create
+  end bag
+err: |
+  duplicate symbol 'create' at line 4, columns 5-15

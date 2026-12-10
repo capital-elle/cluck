@@ -1,0 +1,18 @@
+% The module's equates belong to every module in the file, so a name they use externally can't be
+% a cluster's equate (CLU 8.1).
+shown = other
+
+other = cluster is make
+    rep = int
+    make = proc () returns (cvt)
+        return (0)
+    end make
+end other
+
+bag = cluster is create
+    rep = int
+    other = 3
+    create = proc () returns (cvt)
+        return (other)
+    end create
+end bag

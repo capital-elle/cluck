@@ -17,8 +17,8 @@ use super::builtins::{
     SEQUENCE_NEW,
 };
 use super::sem_tree::{
-    Body, Expression, FieldInit, Module, OthersHandler, OwnVar, Primary, Procedure, RoutineBody,
-    Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    Body, Cluster, Expression, FieldInit, Module, OthersHandler, OwnVar, Primary, Procedure,
+    RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 use crate::parser::ast;
 
@@ -31,6 +31,15 @@ pub fn desugar_module(module: Module) -> Module {
         .into_iter()
         .map(|item| match item {
             TopLevelItem::Procedure(proc) => TopLevelItem::Procedure(desugar_procedure(proc)),
+            TopLevelItem::Cluster(cluster) => TopLevelItem::Cluster(Cluster {
+                own_vars: desugar_own_vars(cluster.own_vars),
+                routines: cluster
+                    .routines
+                    .into_iter()
+                    .map(desugar_procedure)
+                    .collect(),
+                ..cluster
+            }),
         })
         .collect();
     Module {
@@ -48,16 +57,19 @@ fn desugar_procedure(proc: Procedure) -> Procedure {
 
 fn desugar_routine_body(body: RoutineBody) -> RoutineBody {
     RoutineBody {
-        own_vars: body
-            .own_vars
-            .into_iter()
-            .map(|own_var| OwnVar {
-                init: own_var.init.map(desugar_statement),
-                ..own_var
-            })
-            .collect(),
+        own_vars: desugar_own_vars(body.own_vars),
         statements: body.statements.into_iter().map(desugar_statement).collect(),
     }
+}
+
+fn desugar_own_vars(own_vars: Vec<OwnVar>) -> Vec<OwnVar> {
+    own_vars
+        .into_iter()
+        .map(|own_var| OwnVar {
+            init: own_var.init.map(desugar_statement),
+            ..own_var
+        })
+        .collect()
 }
 
 fn desugar_statement(statement: Statement) -> Statement {
@@ -435,7 +447,7 @@ mod tests {
 
     /// Returns the expression returned by the first statement of the module's first proc.
     fn returned_expression(module: &Module) -> &TypedExpression {
-        let TopLevelItem::Procedure(proc) = &module.components[0];
+        let proc = &module.components[0].procedures()[0];
         match &proc.body.statements[0] {
             Statement::Return(exprs) => &exprs[0],
             statement => panic!("expected a return statement, got {statement:?}"),

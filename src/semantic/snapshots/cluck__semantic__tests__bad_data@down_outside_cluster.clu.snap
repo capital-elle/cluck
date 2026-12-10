@@ -9,4 +9,4 @@ src: |
       n: int := down(1)
   end start_up
 err: |
-  'down' is only valid inside a cluster at line 3, columns 15-22
+  'down' is only valid in the routines of a cluster at line 3, columns 15-22
