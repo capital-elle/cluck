@@ -1,0 +1,66 @@
+% up encodes a rep value as the cluster's 64-bit word and down decodes it (CLU 10.10): a pointer,
+% a real and a bool each take one instruction, and a cluster rep is already a word.
+point = cluster is create, get_x, set_x, x_after
+    rep = record[x, y: int]
+    create = proc (x, y: int) returns (point)
+        return (up(rep${x: x, y: y}))
+    end create
+    get_x = proc (p: point) returns (int)
+        return (down(p).x)
+    end get_x
+    set_x = proc (p: point, x: int)
+        down(p).x := x
+    end set_x
+    x_after = proc (x: int) returns (int)
+        return (down(create(x + 1, 0)).x)
+    end x_after
+end point
+
+node = cluster is create, relink
+    rep = record[value: int, link: node]
+    create = proc (value: int, link: node) returns (node)
+        return (up(rep${value: value, link: link}))
+    end create
+    relink = proc (n: node, r: rep)
+        down(n).link := up(r)
+    end relink
+end node
+
+meters = cluster is create, value
+    rep = real
+    create = proc (r: real) returns (meters)
+        return (up(r))
+    end create
+    value = proc (m: meters) returns (real)
+        return (down(m))
+    end value
+end meters
+
+flag = cluster is create, is_set
+    rep = bool
+    create = proc (b: bool) returns (flag)
+        return (up(b))
+    end create
+    is_set = proc (f: flag) returns (bool)
+        return (down(f))
+    end is_set
+end flag
+
+distance = cluster is create, value
+    rep = meters
+    create = proc (r: real) returns (distance)
+        return (up(meters$create(r)))
+    end create
+    value = proc (d: distance) returns (real)
+        return (meters$value(down(d)))
+    end value
+end distance
+
+start_up = proc ()
+    p: point := point$create(1, 2)
+    point$set_x(p, 3)
+    x: int := point$get_x(p) + point$x_after(4)
+    r: real := meters$value(meters$create(2.5))
+    b: bool := flag$is_set(flag$create(true))
+    d: real := distance$value(distance$create(1.5))
+end start_up

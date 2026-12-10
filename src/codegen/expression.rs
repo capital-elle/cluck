@@ -1,6 +1,6 @@
 //! Code generation for expressions: literals, variables, calls and short-circuit `cand`/`cor`.
 
-use super::builtin::{codegen_builtin_call, codegen_builtin_chain, encode_word};
+use super::builtin::{codegen_builtin_call, codegen_builtin_chain, decode_word, encode_word};
 use super::error::CodeGenError;
 use super::record::codegen_field_constructor;
 use super::{codegen_call, CodeGen, CodeGenContext};
@@ -34,7 +34,16 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 let rep_value = value.codegen(context)?;
                 encode_word(rep_value, &value.typ, context)
             }
-            sem_tree::Expression::Down(_) => Err(CodeGenError::Unimplemented),
+            sem_tree::Expression::Down(value) => {
+                if !matches!(value.typ, sem_tree::TypeSpec::Cluster(_)) {
+                    return Err(CodeGenError::BuildFailed(format!(
+                        "down from {}, which is not a cluster type",
+                        value.typ
+                    )));
+                }
+                let word = value.codegen(context)?.into_int_value();
+                Ok(decode_word(word, &self.typ, context)?.as_any_value_enum())
+            }
             sem_tree::Expression::UnaryExp { .. } | sem_tree::Expression::BinaryExp { .. } => Err(
                 CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
             ),
