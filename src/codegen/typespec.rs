@@ -26,6 +26,12 @@ impl LLVMTypes for sem_tree::TypeSpec {
             | TypeSpec::Record(..)
             | TypeSpec::Struct(..)
             | TypeSpec::Stream => context.context.ptr_type(AddressSpace::default()).into(),
+            // Every cluster value is one word, whatever its rep, so code outside a cluster never
+            // depends on how the cluster represents its objects. The word is an integer rather
+            // than a pointer because a rep can be a scalar such as `int` or `real`: every rep then
+            // fits with one conversion, and no scalar has to pass as a pointer. A pointer rep
+            // stays visible to the garbage collector, which scans words conservatively.
+            TypeSpec::Cluster(_) => context.context.i64_type().into(),
         };
         llvm_type
     }

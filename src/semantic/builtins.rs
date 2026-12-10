@@ -272,8 +272,10 @@ pub enum BuiltinType {
 }
 
 impl BuiltinType {
-    pub fn of(typ: &TypeSpec) -> BuiltinType {
-        match typ {
+    /// The built-in type whose operations `typ` has, or `None` for a cluster's type, whose
+    /// operations are its own routines.
+    pub fn of(typ: &TypeSpec) -> Option<BuiltinType> {
+        Some(match typ {
             TypeSpec::Null => BuiltinType::Null,
             TypeSpec::Bool => BuiltinType::Bool,
             TypeSpec::Int => BuiltinType::Int,
@@ -285,7 +287,8 @@ impl BuiltinType {
             TypeSpec::Record(_) => BuiltinType::Record,
             TypeSpec::Struct(_) => BuiltinType::Struct,
             TypeSpec::Stream => BuiltinType::Stream,
-        }
+            TypeSpec::Cluster(_) => return None,
+        })
     }
 
     fn name(self) -> &'static str {
@@ -1286,7 +1289,7 @@ impl ResolvedOp {
                 Implementation::Inline(InlineOp::Component(_))
                     | Implementation::Helper(HelperOp::Replace)
             )
-            || BuiltinType::of(&owner) != op.owner
+            || BuiltinType::of(&owner) != Some(op.owner)
             || !satisfies_where_clause(op, &owner)
         {
             return None;
@@ -1313,7 +1316,7 @@ impl ResolvedOp {
         owner: TypeSpec,
         selector: usize,
     ) -> Option<ResolvedOp> {
-        if !is_selector_op(op) || BuiltinType::of(&owner) != op.owner {
+        if !is_selector_op(op) || BuiltinType::of(&owner) != Some(op.owner) {
             return None;
         }
         let (TypeSpec::Record(fields) | TypeSpec::Struct(fields)) = &owner else {
@@ -1428,7 +1431,7 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
 
 /// Find the operation `owner$name`.
 pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
-    let owner_type = BuiltinType::of(owner);
+    let owner_type = BuiltinType::of(owner)?;
     if let Some(op) = find_in_table(owner_type, name) {
         return ResolvedOp::new(op, owner.clone());
     }
@@ -1472,7 +1475,7 @@ fn satisfies_where_clause(op: &Operation, owner: &TypeSpec) -> bool {
         for field in fields.iter() {
             match &field.typ {
                 TypeSpec::Record(_) | TypeSpec::Struct(_) => {
-                    match find_in_table(BuiltinType::of(&field.typ), required) {
+                    match BuiltinType::of(&field.typ).and_then(|typ| find_in_table(typ, required)) {
                         Some(component_op) => worklist.push((component_op, &field.typ)),
                         None => return false,
                     }

@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_operation_in_equate.clu
+---
+src: |
+  counter = cluster is double
+      rep = int
+      double = proc (n: int) returns (int)
+          return (n * 2)
+      end double
+  end counter
+
+  start_up = proc ()
+      four = counter$double(2)
+  end start_up
+err: |
+  'counter$double' cannot be used in a constant expression at line 9, columns 12-29

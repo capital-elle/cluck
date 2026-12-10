@@ -525,7 +525,10 @@ impl Evaluator<'_, '_> {
                 name,
                 parameters,
             } => {
-                analyzer::resolve_operation(&self.typespec(typ)?, name, parameters)?;
+                let owner = self.typespec(typ)?;
+                if !matches!(owner, TypeSpec::Cluster(_)) {
+                    analyzer::resolve_operation(&owner, name, parameters)?;
+                }
                 return Err(SemanticError::Unsupported(
                     "a type operation used as a value".to_owned(),
                 ));
@@ -608,7 +611,15 @@ impl Evaluator<'_, '_> {
         args: &[ast::SpannedExpression],
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        let op = analyzer::resolve_operation(&self.typespec(typ)?, name, parameters)?;
+        // A cluster's operations are never constant. They can't be looked up here either, since
+        // equates are evaluated while the cluster's own module is being registered.
+        let owner = self.typespec(typ)?;
+        if let TypeSpec::Cluster(cluster) = &owner {
+            return Err(SemanticError::NonConstantEquate(format!(
+                "'{cluster}${name}'"
+            )));
+        }
+        let op = analyzer::resolve_operation(&owner, name, parameters)?;
         self.evaluate_builtin_call(op, None, args, mode)
     }
 

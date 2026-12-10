@@ -4,6 +4,7 @@
 mod common;
 
 mod arrays;
+mod clusters;
 mod equates;
 mod evaluation;
 mod exceptions;

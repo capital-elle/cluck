@@ -1,0 +1,8 @@
+% This module is registered before the module that defines counter.
+twice = proc (c: counter) returns (counter, counter)
+    return (c, c)
+end twice
+
+start_up = proc ()
+    n: int := counter$double(21)
+end start_up

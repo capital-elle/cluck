@@ -109,7 +109,23 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
             return Err(CompilationFailed);
         }
     }
+    // Every cluster's name is added before any signature is resolved, so a signature can name a
+    // cluster from a module that comes later on the command line.
+    let mut declared = vec![];
     for m in &modules {
+        match lib.declare_clusters(&m.path.to_string_lossy(), &m.ast) {
+            Ok(()) => declared.push(m),
+            Err(e) => {
+                eprintln!(
+                    "Error building library entry for {}: {}",
+                    m.path.display(),
+                    e
+                );
+                had_error = true;
+            }
+        }
+    }
+    for m in declared {
         let module_name = m.path.to_string_lossy();
         if let Err(e) = lib.process_module(&module_name, &m.ast) {
             eprintln!(

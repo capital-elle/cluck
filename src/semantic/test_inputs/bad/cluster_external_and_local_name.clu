@@ -1,0 +1,13 @@
+% A cluster is one module, so a name one routine uses externally can't be local in another (CLU 8.1).
+helper = proc ()
+end helper
+
+counter = cluster is first, second
+    rep = int
+    first = proc ()
+        helper()
+    end first
+    second = proc ()
+        helper: int := 1
+    end second
+end counter

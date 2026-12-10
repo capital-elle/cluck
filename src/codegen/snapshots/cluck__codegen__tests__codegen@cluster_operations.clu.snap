@@ -1,0 +1,120 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/cluster_operations.clu
+---
+src: |
+  counter = cluster is double, same
+      rep = int
+      double = proc (n: int) returns (int)
+          return (add(n, n))
+      end double
+      same = proc (c: counter) returns (counter)
+          return (c)
+      end same
+      add = proc (a, b: int) returns (int)
+          return (a + b)
+      end add
+  end counter
+
+  start_up = proc ()
+      n: int := counter$double(3)
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+
+  define i32 @"CLU_proc_counter$double"(ptr %out, i64 %n) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %n3 = load i64, ptr %n1, align 8
+    %status = call i32 @"CLU_proc_counter$add"(ptr %buffer, i64 %n2, i64 %n3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_counter$same"(ptr %out, i64 %c) {
+  entry:
+    %c1 = alloca i64, align 8
+    store i64 %c, ptr %c1, align 8
+    %c2 = load i64, ptr %c1, align 8
+    store i64 %c2, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_counter$add"(ptr %out, i64 %a, i64 %b) {
+  entry:
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %a3 = load i64, ptr %a1, align 8
+    %b4 = load i64, ptr %b2, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %a3, i64 %b4)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %entry
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok:                                  ; preds = %entry
+    store i64 %add.result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_start_up(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n = alloca i64, align 8
+    %status = call i32 @"CLU_proc_counter$double"(ptr %buffer, i64 3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %n, align 8
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_duplicate_operation.clu
+---
+src: |
+  bag = cluster is create, create
+      rep = int
+      create = proc () returns (int)
+          return (0)
+      end create
+  end bag
+err: |
+  duplicate symbol 'create' at line 1, columns 26-32

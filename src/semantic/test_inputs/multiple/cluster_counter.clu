@@ -1,0 +1,11 @@
+counter = cluster is double, same
+    rep = int
+    double = proc (n: int) returns (int)
+        return (n * 2)
+    end double
+    same = proc (c: counter) returns (counter)
+        return (c)
+    end same
+    helper = proc ()
+    end helper
+end counter

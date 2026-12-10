@@ -79,6 +79,8 @@ pub enum SemanticError {
         typ: String,
         name: String,
     },
+    /// A cluster's `is` list names an operation that none of its routines defines (CLU §13.3).
+    OperationNotDefined(String),
     /// A call passes a different number of arguments than the routine takes.
     ArgumentCountMismatch {
         name: String,
@@ -190,6 +192,9 @@ impl fmt::Display for SemanticError {
             }
             SemanticError::OperationTakesNoParameters { typ, name } => {
                 write!(f, "operation '{typ}${name}' takes no parameters")
+            }
+            SemanticError::OperationNotDefined(name) => {
+                write!(f, "no routine defines the operation '{name}'")
             }
             SemanticError::ArgumentCountMismatch {
                 name,

@@ -332,7 +332,8 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
         | TypeSpec::Struct(_)
-        | TypeSpec::Stream => 8,
+        | TypeSpec::Stream
+        | TypeSpec::Cluster(_) => 8,
     }
 }
 
@@ -345,10 +346,12 @@ fn encode_word<'ctx>(
     let word_type = context.context.i64_type();
     let word = match typ {
         // The zero-extension is a no-op for i64 values.
-        TypeSpec::Int | TypeSpec::Bool | TypeSpec::Null | TypeSpec::Char => context
-            .builder
-            .build_int_z_extend_or_bit_cast(val.into_int_value(), word_type, "word")?
-            .as_any_value_enum(),
+        TypeSpec::Int | TypeSpec::Bool | TypeSpec::Null | TypeSpec::Char | TypeSpec::Cluster(_) => {
+            context
+                .builder
+                .build_int_z_extend_or_bit_cast(val.into_int_value(), word_type, "word")?
+                .as_any_value_enum()
+        }
         TypeSpec::Real => context
             .builder
             .build_bit_cast(val.into_float_value(), word_type, "word")?
