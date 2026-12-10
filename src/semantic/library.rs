@@ -1,11 +1,11 @@
 //! CLU library support for abstractions and their calling conventions.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 
 use crate::parser::ast;
 
-use super::analyzer::{cluster_unsupported, Analyzer, Binding};
+use super::analyzer::{Analyzer, Binding, Signature};
 use super::error::SemanticError;
 use super::sem_tree::{ExceptionSpec, TypeSpec};
 
@@ -28,6 +28,20 @@ pub enum Abstraction {
         signals: Vec<ExceptionSpec>,
         convention: Convention,
     },
+    /// A cluster (CLU §13.3), with every routine it defines.
+    Cluster {
+        name: String,
+        routines: BTreeMap<String, ClusterRoutine>,
+    },
+}
+
+/// One routine of a cluster. Only the routines the cluster's `is` list names are operations of
+/// its type; the others can only be called inside the cluster.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClusterRoutine {
+    /// The signals are sorted by name.
+    pub signature: Signature,
+    pub exported: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -114,12 +128,23 @@ impl Library {
         Ok(())
     }
 
-    /// Look up a proc by name. `Abstraction` currently has only the `Proc` variant, so any hit
-    /// is a proc — `WrongAbstraction` is reserved for when more variants exist.
+    /// Look up a proc by name.
     pub fn get_proc(&self, name: &str) -> Result<&Abstraction, LibraryError> {
-        self.lib
-            .get(name)
-            .ok_or_else(|| LibraryError::NotFound(name.to_owned()))
+        match self.lib.get(name) {
+            Some(proc @ Abstraction::Proc { .. }) => Ok(proc),
+            Some(Abstraction::Cluster { .. }) => {
+                Err(LibraryError::WrongAbstraction(name.to_owned()))
+            }
+            None => Err(LibraryError::NotFound(name.to_owned())),
+        }
+    }
+
+    /// Look up the routines of a cluster by the cluster's name.
+    pub(super) fn cluster(&self, name: &str) -> Option<&BTreeMap<String, ClusterRoutine>> {
+        match self.lib.get(name) {
+            Some(Abstraction::Cluster { routines, .. }) => Some(routines),
+            _ => None,
+        }
     }
 
     /// Retrieve the name of the module that defines the given abstraction.
@@ -155,7 +180,46 @@ impl Library {
         Ok(())
     }
 
-    /// Register all procedures from a parsed module into the library.
+    /// Add the name of each cluster a module defines, so that a signature in any module can name
+    /// the cluster's type whatever order the modules are processed in. `process_module` adds the
+    /// cluster's routines later. All of the names are added, or none are. A name stays declared
+    /// even if `process_module` then fails for its module, since other modules may already have
+    /// resolved signatures that name it.
+    pub fn declare_clusters(
+        &mut self,
+        mod_name: &str,
+        module: &ast::Module,
+    ) -> Result<(), LibraryError> {
+        let clusters: Vec<&str> = module
+            .components
+            .iter()
+            .filter_map(|item| match &item.node {
+                ast::TopLevelItem::Cluster(cluster) => Some(cluster.name.as_str()),
+                ast::TopLevelItem::Procedure(_) => None,
+            })
+            .collect();
+        let mut names = HashSet::new();
+        for &name in &clusters {
+            if self.lib.contains_key(name) || self.equates.contains_key(name) || !names.insert(name)
+            {
+                return Err(LibraryError::DuplicateName(name.to_owned()));
+            }
+        }
+        for name in clusters {
+            self.lib.insert(
+                name.to_owned(),
+                Abstraction::Cluster {
+                    name: name.to_owned(),
+                    routines: BTreeMap::new(),
+                },
+            );
+            self.definitions
+                .insert(name.to_owned(), mod_name.to_owned());
+        }
+        Ok(())
+    }
+
+    /// Register the procedures and clusters of a parsed module into the library.
     pub fn process_module(
         &mut self,
         mod_name: &str,
@@ -164,32 +228,89 @@ impl Library {
         // Validate every name before mutating `self`, preserving the all-or-nothing guarantee
         // without cloning the library.
         let mut names = HashSet::new();
-        let mut procedures = Vec::with_capacity(module.components.len());
         for item in &module.components {
-            let ast::TopLevelItem::Procedure(procedure) = &item.node else {
-                return Err(LibraryError::Semantic(cluster_unsupported().at(item.span)));
+            let (name, declared_here) = match &item.node {
+                ast::TopLevelItem::Procedure(procedure) => (&procedure.name, false),
+                ast::TopLevelItem::Cluster(cluster) => (
+                    &cluster.name,
+                    self.declared_cluster(&cluster.name, mod_name),
+                ),
             };
-            if self.lib.contains_key(&procedure.name)
-                || self.equates.contains_key(&procedure.name)
-                || !names.insert(procedure.name.as_str())
+            if (self.lib.contains_key(name) && !declared_here)
+                || self.equates.contains_key(name)
+                || !names.insert(name.as_str())
             {
-                return Err(LibraryError::DuplicateName(procedure.name.clone()));
+                return Err(LibraryError::DuplicateName(name.clone()));
             }
-            procedures.push(procedure);
         }
 
-        let signatures =
-            Analyzer::resolve_signatures(module, self).map_err(LibraryError::Semantic)?;
-        for (procedure, signature) in procedures.into_iter().zip(signatures) {
+        let mut signatures = Analyzer::resolve_signatures(module, self)
+            .map_err(LibraryError::Semantic)?
+            .into_iter();
+        let mut next_signature = || {
+            signatures
+                .next()
+                .ok_or(LibraryError::Semantic(SemanticError::InvalidState))
+        };
+        let mut procedures = vec![];
+        let mut clusters = vec![];
+        for item in &module.components {
+            match &item.node {
+                ast::TopLevelItem::Procedure(procedure) => {
+                    procedures.push((&procedure.name, next_signature()?));
+                }
+                ast::TopLevelItem::Cluster(cluster) => {
+                    let mut routines = BTreeMap::new();
+                    for routine in &cluster.routines {
+                        let mut signature = next_signature()?;
+                        signature.signals.sort_by(|a, b| a.name.cmp(&b.name));
+                        let name = &routine.node.name;
+                        let exported = cluster.operations.iter().any(|op| &op.node == name);
+                        routines.insert(
+                            name.clone(),
+                            ClusterRoutine {
+                                signature,
+                                exported,
+                            },
+                        );
+                    }
+                    clusters.push((&cluster.name, routines));
+                }
+            }
+        }
+
+        for (name, signature) in procedures {
             self.add_native_proc(
-                &procedure.name,
+                name,
                 mod_name,
                 signature.args,
                 signature.returns,
                 signature.signals,
             )?;
         }
+        for (name, routines) in clusters {
+            self.lib.insert(
+                name.clone(),
+                Abstraction::Cluster {
+                    name: name.clone(),
+                    routines,
+                },
+            );
+            self.definitions.insert(name.clone(), mod_name.to_owned());
+        }
         Ok(())
+    }
+
+    /// Whether `declare_clusters` added cluster `name` for module `mod_name`, and
+    /// `process_module` hasn't added its routines yet. Every cluster has at least one routine.
+    fn declared_cluster(&self, name: &str, mod_name: &str) -> bool {
+        self.definitions
+            .get(name)
+            .is_some_and(|module| module == mod_name)
+            && matches!(
+                self.lib.get(name),
+                Some(Abstraction::Cluster { routines, .. }) if routines.is_empty()
+            )
     }
 
     /// Return a deterministic string representation of the library, for snapshot testing.

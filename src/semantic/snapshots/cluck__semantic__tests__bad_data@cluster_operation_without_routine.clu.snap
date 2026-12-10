@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_operation_without_routine.clu
+---
+src: |
+  bag = cluster is create, size
+      rep = int
+      create = proc () returns (int)
+          return (0)
+      end create
+  end bag
+err: |
+  no routine defines the operation 'size' at line 1, columns 26-30

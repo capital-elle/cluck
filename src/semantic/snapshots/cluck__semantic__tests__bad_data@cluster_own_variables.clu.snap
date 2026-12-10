@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_own_variables.clu
+---
+src: |
+  bag = cluster is create
+      rep = int
+      own made: int := 0
+      create = proc () returns (int)
+          return (made)
+      end create
+  end bag
+err: |
+  unsupported: own variables in a cluster body at line 3, columns 5-8

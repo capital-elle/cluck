@@ -187,6 +187,9 @@ pub enum TypeSpec {
     Struct(Arc<Fields>),
     /// The library's text stream type (Appendix III).
     Stream,
+    /// The type a cluster defines, named by the cluster (CLU §13.3). Every cluster type is
+    /// distinct, so two cluster types are equal only when they name the same cluster.
+    Cluster(Arc<String>),
 }
 
 impl PartialEq for TypeSpec {
@@ -202,6 +205,7 @@ impl PartialEq for TypeSpec {
             TypeSpec::Char => matches!(other, TypeSpec::Char),
             TypeSpec::String => matches!(other, TypeSpec::String),
             TypeSpec::Stream => matches!(other, TypeSpec::Stream),
+            TypeSpec::Cluster(a) => matches!(other, TypeSpec::Cluster(b) if a == b),
             TypeSpec::Array(a) => matches!(
                 other,
                 TypeSpec::Array(b)
@@ -279,6 +283,7 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             TypeSpec::Char => matches!(rhs, TypeSpec::Char),
             TypeSpec::String => matches!(rhs, TypeSpec::String),
             TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
+            TypeSpec::Cluster(a) => matches!(rhs, TypeSpec::Cluster(b) if a == b),
             TypeSpec::Array(a) | TypeSpec::Sequence(a) => match (lhs, rhs) {
                 (TypeSpec::Array(_), TypeSpec::Array(b))
                 | (TypeSpec::Sequence(_), TypeSpec::Sequence(b)) => {
@@ -329,6 +334,7 @@ fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> f
         TypeSpec::Char => f.write_str("Char"),
         TypeSpec::String => f.write_str("String"),
         TypeSpec::Stream => f.write_str("Stream"),
+        TypeSpec::Cluster(name) => f.write_str(name),
         TypeSpec::Array(inner) => {
             f.write_str("Array(")?;
             fmt_type(inner, f, budget)?;

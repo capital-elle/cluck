@@ -1,0 +1,20 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_duplicate_routine.clu
+---
+src: |
+  bag = cluster is create
+      rep = int
+      create = proc () returns (int)
+          return (helper())
+      end create
+      helper = proc () returns (int)
+          return (1)
+      end helper
+      helper = proc () returns (int)
+          return (2)
+      end helper
+  end bag
+err: |
+  duplicate symbol 'helper' at line 9, columns 5-11

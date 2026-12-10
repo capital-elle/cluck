@@ -4,11 +4,11 @@ expression: s
 input_file: src/semantic/test_inputs/bad/cluster_definition.clu
 ---
 src: |
-  bag = cluster is create
-      rep = array[int]
-      create = proc () returns (cvt)
-          return (rep$new())
-      end create
-  end bag
+  counter = cluster is double
+      rep = int
+      double = proc (n: int) returns (int)
+          return (n * 2)
+      end double
+  end counter
 err: |
-  unsupported: cluster definitions at line 1, columns 1-4
+  unsupported: cluster definitions at line 1, columns 1-8

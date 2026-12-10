@@ -15,7 +15,7 @@ mod tests {
     use crate::semantic::library::Library;
     use crate::testing::utils::{
         analyze_located_str, analyze_str, analyze_with_library, diagnostic, for_each_fixture,
-        read_sibling_fixture, register_str, try_parse_located_equate_file_str,
+        parse_str, read_sibling_fixture, register_str, try_parse_located_equate_file_str,
         try_parse_located_str,
     };
 
@@ -205,6 +205,32 @@ mod tests {
 
         let r = TestGoodData {
             src: src_txt.to_owned(),
+            res: format!("{:#?}", module.unwrap()),
+            lib: lib.stable_string(),
+        };
+        assert_pretty_snapshot!(r);
+    }
+
+    #[test]
+    fn cluster_types_resolve_across_modules() {
+        let cluster_ast = parse_str(&read_sibling_fixture(
+            file!(),
+            "test_inputs/multiple/cluster_counter.clu",
+        ));
+        let src_txt = read_sibling_fixture(file!(), "test_inputs/multiple/cluster_client.clu");
+        let client_ast = parse_str(&src_txt);
+        let mut lib = Library::new();
+        lib.declare_clusters("cluster_counter.clu", &cluster_ast)
+            .expect("cluster should be declared");
+        lib.process_module("cluster_client.clu", &client_ast)
+            .expect("client module should register");
+        lib.process_module("cluster_counter.clu", &cluster_ast)
+            .expect("cluster module should register");
+
+        let module = Analyzer::new("cluster_client.clu", &lib).analyze(&client_ast);
+
+        let r = TestGoodData {
+            src: src_txt,
             res: format!("{:#?}", module.unwrap()),
             lib: lib.stable_string(),
         };

@@ -1,0 +1,6 @@
+bag = cluster is create, create
+    rep = int
+    create = proc () returns (int)
+        return (0)
+    end create
+end bag

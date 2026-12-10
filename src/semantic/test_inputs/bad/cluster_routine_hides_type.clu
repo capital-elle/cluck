@@ -1,0 +1,14 @@
+helper = cluster is go
+    rep = int
+    go = proc ()
+    end go
+end helper
+
+% Inside worker, helper names one of its routines, which hides the cluster helper (CLU 13.3).
+worker = cluster is run
+    rep = int
+    run = proc (x: helper)
+    end run
+    helper = proc ()
+    end helper
+end worker

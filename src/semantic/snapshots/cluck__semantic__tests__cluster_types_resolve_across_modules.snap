@@ -1,0 +1,146 @@
+---
+source: src/semantic/mod.rs
+expression: s
+---
+src: |
+  % This module is registered before the module that defines counter.
+  twice = proc (c: counter) returns (counter, counter)
+      return (c, c)
+  end twice
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "twice",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "c",
+                          ],
+                          typ: Cluster(
+                              "counter",
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Cluster(
+                          "counter",
+                      ),
+                      Cluster(
+                          "counter",
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Cluster(
+                                          "counter",
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "c",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Cluster(
+                                          "counter",
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "c",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "counter",
+          Cluster {
+              name: "counter",
+              routines: {
+                  "double": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Int,
+                          ],
+                          returns: [
+                              Int,
+                          ],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "helper": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          returns: [],
+                          signals: [],
+                      },
+                      exported: false,
+                  },
+                  "same": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "counter",
+                              ),
+                          ],
+                          returns: [
+                              Cluster(
+                                  "counter",
+                              ),
+                          ],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "twice",
+          Proc {
+              name: "twice",
+              args: [
+                  Cluster(
+                      "counter",
+                  ),
+              ],
+              returns: [
+                  Cluster(
+                      "counter",
+                  ),
+                  Cluster(
+                      "counter",
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "counter",
+          "cluster_counter.clu",
+      ),
+      (
+          "twice",
+          "cluster_client.clu",
+      ),
+  ]
