@@ -61,12 +61,20 @@ pub struct Procedure {
 pub struct Decl {
     pub names: Vec<String>,
     pub typ: TypeSpec,
+    /// For a formal declared `cvt` (CLU §13.3), the cluster's type, which callers pass. `typ` is
+    /// then the cluster's rep, the type the routine's body sees.
+    pub abstract_typ: Option<TypeSpec>,
 }
 
 impl Decl {
     /// Expands the declaration into each name paired with its shared type.
     pub fn params(&self) -> impl Iterator<Item = (&String, &TypeSpec)> {
         self.names.iter().map(move |name| (name, &self.typ))
+    }
+
+    /// The type callers pass for each formal this declares.
+    pub fn outside_typ(&self) -> &TypeSpec {
+        self.abstract_typ.as_ref().unwrap_or(&self.typ)
     }
 }
 
@@ -376,9 +384,11 @@ fn fmt_fields(fields: &Fields, f: &mut fmt::Formatter<'_>, budget: &mut usize) -
 
 impl TypeSpec {
     /// Convert a parser type, which may name types, into the semantic tree's own copy.
-    /// `named` resolves each name in the scope the type spec appears in.
+    /// `named` resolves each name in the scope the type spec appears in, and `rep` is the rep of
+    /// the enclosing cluster, if any.
     pub(super) fn resolve(
         typ: &ast::TypeSpec,
+        rep: Option<&TypeSpec>,
         named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
     ) -> Result<Self, SemanticError> {
         Ok(match typ {
@@ -388,20 +398,28 @@ impl TypeSpec {
             ast::TypeSpec::Real => TypeSpec::Real,
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
-            ast::TypeSpec::Array(inner) => TypeSpec::Array(Arc::new(Self::resolve(inner, named)?)),
-            ast::TypeSpec::Sequence(inner) => {
-                TypeSpec::Sequence(Arc::new(Self::resolve(inner, named)?))
+            ast::TypeSpec::Array(inner) => {
+                TypeSpec::Array(Arc::new(Self::resolve(inner, rep, named)?))
             }
-            ast::TypeSpec::Record(fields) => TypeSpec::Record(Self::resolve_fields(fields, named)?),
-            ast::TypeSpec::Struct(fields) => TypeSpec::Struct(Self::resolve_fields(fields, named)?),
+            ast::TypeSpec::Sequence(inner) => {
+                TypeSpec::Sequence(Arc::new(Self::resolve(inner, rep, named)?))
+            }
+            ast::TypeSpec::Record(fields) => {
+                TypeSpec::Record(Self::resolve_fields(fields, rep, named)?)
+            }
+            ast::TypeSpec::Struct(fields) => {
+                TypeSpec::Struct(Self::resolve_fields(fields, rep, named)?)
+            }
             ast::TypeSpec::Named(name) => named(name)?,
-            ast::TypeSpec::Rep => return Err(SemanticError::Unsupported("rep".to_owned())),
-            ast::TypeSpec::Cvt => return Err(SemanticError::Unsupported("cvt".to_owned())),
+            ast::TypeSpec::Rep => rep.cloned().ok_or(SemanticError::RepOutsideCluster)?,
+            // A routine's heading handles a whole `cvt` type before resolving the others.
+            ast::TypeSpec::Cvt => return Err(SemanticError::MisplacedCvt),
         })
     }
 
     fn resolve_fields(
         specs: &[ast::FieldSpec],
+        rep: Option<&TypeSpec>,
         named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
     ) -> Result<Arc<Fields>, SemanticError> {
         if specs.is_empty() {
@@ -425,7 +443,7 @@ impl TypeSpec {
         let mut fields = Vec::with_capacity(total_fields);
         for spec in specs {
             // `typ.clone()` is O(1) for nested compound types because Array/Record/Struct wrap Arc.
-            let typ = Self::resolve(&spec.typ, named)?;
+            let typ = Self::resolve(&spec.typ, rep, named)?;
             for name in &spec.names {
                 fields.push(Field {
                     name: name.clone(),
@@ -571,6 +589,9 @@ pub enum Expression {
         left: Box<TypedExpression>,
         right: Box<TypedExpression>,
     },
+    /// A value of a cluster's rep viewed as the cluster's type. Analysis adds it where a routine
+    /// returns or signals a value in a `cvt` position (CLU §13.3).
+    Up(Box<TypedExpression>),
 }
 
 /// One `name, ... : value` group in a record or struct constructor, with its target fields
@@ -852,7 +873,7 @@ mod tests {
             typ: ast::TypeSpec::Int,
         }]);
         assert_eq!(
-            TypeSpec::resolve(&empty_spec, &|_| Err(SemanticError::InvalidState)),
+            TypeSpec::resolve(&empty_spec, None, &|_| Err(SemanticError::InvalidState)),
             Err(SemanticError::InvalidState)
         );
 
@@ -902,7 +923,8 @@ mod tests {
                 typ: ast::TypeSpec::Int,
             }]),
         }]);
-        let TypeSpec::Record(rec_fields) = TypeSpec::resolve(&rec_ast, &no_names).unwrap() else {
+        let TypeSpec::Record(rec_fields) = TypeSpec::resolve(&rec_ast, None, &no_names).unwrap()
+        else {
             panic!("expected record");
         };
         let [Field {
@@ -924,7 +946,8 @@ mod tests {
                 typ: ast::TypeSpec::Int,
             }]),
         }]);
-        let TypeSpec::Struct(struct_fields) = TypeSpec::resolve(&struct_ast, &no_names).unwrap()
+        let TypeSpec::Struct(struct_fields) =
+            TypeSpec::resolve(&struct_ast, None, &no_names).unwrap()
         else {
             panic!("expected struct");
         };
@@ -944,7 +967,8 @@ mod tests {
             names: vec!["a".to_owned(), "b".to_owned()],
             typ: ast::TypeSpec::Array(Box::new(ast::TypeSpec::Int)),
         }]);
-        let TypeSpec::Record(arr_fields) = TypeSpec::resolve(&arr_ast, &no_names).unwrap() else {
+        let TypeSpec::Record(arr_fields) = TypeSpec::resolve(&arr_ast, None, &no_names).unwrap()
+        else {
             panic!("expected record");
         };
         let [Field {
@@ -990,12 +1014,21 @@ mod tests {
         }
 
         let no_names = |_: &str| Err(SemanticError::InvalidState);
-        let t_ab = TypeSpec::resolve(&nested_group(32, ["a", "b"], ast::TypeSpec::Int), &no_names)
-            .unwrap();
-        let t_ba = TypeSpec::resolve(&nested_group(32, ["b", "a"], ast::TypeSpec::Int), &no_names)
-            .unwrap();
+        let t_ab = TypeSpec::resolve(
+            &nested_group(32, ["a", "b"], ast::TypeSpec::Int),
+            None,
+            &no_names,
+        )
+        .unwrap();
+        let t_ba = TypeSpec::resolve(
+            &nested_group(32, ["b", "a"], ast::TypeSpec::Int),
+            None,
+            &no_names,
+        )
+        .unwrap();
         let t_bool = TypeSpec::resolve(
             &nested_group(32, ["a", "b"], ast::TypeSpec::Bool),
+            None,
             &no_names,
         )
         .unwrap();
@@ -1003,11 +1036,17 @@ mod tests {
         assert!(t_ab != t_bool && t_bool != t_ab);
 
         let arr_int_a =
-            TypeSpec::resolve(&nested_array_group(32, ast::TypeSpec::Int), &no_names).unwrap();
+            TypeSpec::resolve(&nested_array_group(32, ast::TypeSpec::Int), None, &no_names)
+                .unwrap();
         let arr_int_b =
-            TypeSpec::resolve(&nested_array_group(32, ast::TypeSpec::Int), &no_names).unwrap();
-        let arr_bool =
-            TypeSpec::resolve(&nested_array_group(32, ast::TypeSpec::Bool), &no_names).unwrap();
+            TypeSpec::resolve(&nested_array_group(32, ast::TypeSpec::Int), None, &no_names)
+                .unwrap();
+        let arr_bool = TypeSpec::resolve(
+            &nested_array_group(32, ast::TypeSpec::Bool),
+            None,
+            &no_names,
+        )
+        .unwrap();
         assert!(arr_int_a == arr_int_b && arr_int_b == arr_int_a);
         assert!(arr_int_a != arr_bool && arr_bool != arr_int_a);
 
@@ -1121,6 +1160,7 @@ mod tests {
                         typ: ast::TypeSpec::Bool,
                     },
                 ]),
+                None,
                 &no_names,
             )
             .unwrap(),
@@ -1129,6 +1169,7 @@ mod tests {
                     names: vec!["a".to_owned()],
                     typ: ast::TypeSpec::Array(Box::new(ast::TypeSpec::Char)),
                 }]),
+                None,
                 &no_names,
             )
             .unwrap(),

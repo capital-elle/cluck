@@ -30,12 +30,14 @@ res: |-
                               "out",
                           ],
                           typ: Stream,
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
                               "name",
                           ],
                           typ: String,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

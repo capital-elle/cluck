@@ -36,6 +36,7 @@ res: |-
                               "b",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

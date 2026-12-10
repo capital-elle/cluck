@@ -114,6 +114,7 @@ res: |-
                                   y: Int,
                               },
                           ),
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -127,6 +128,7 @@ res: |-
                                   },
                               ),
                           ),
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -151,6 +153,7 @@ res: |-
                                   ),
                               },
                           ),
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -164,6 +167,7 @@ res: |-
                                   ),
                               },
                           ),
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -178,6 +182,7 @@ res: |-
                                   ),
                               },
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

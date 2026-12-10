@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cvt_outside_cluster.clu
+---
+src: |
+  % cvt is only meaningful in the heading of a cluster's routine (CLU 13.3).
+  same = proc (n: cvt) returns (cvt)
+      return (n)
+  end same
+err: |
+  'cvt' is only valid as a whole argument, result or signal type of a cluster's routine at line 2, columns 1-5

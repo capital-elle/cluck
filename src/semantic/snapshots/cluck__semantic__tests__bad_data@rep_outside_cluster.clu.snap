@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/rep_outside_cluster.clu
+---
+src: |
+  % rep names a cluster's representation, so it only means something inside a cluster (CLU 13.3).
+  start_up = proc ()
+      n: rep := 1
+  end start_up
+err: |
+  'rep' is only valid inside a cluster at line 3, columns 5-6

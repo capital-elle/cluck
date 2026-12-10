@@ -112,6 +112,11 @@ pub enum SemanticError {
     NotAValue(String),
     /// A sequence constructor gives a low bound, which only array constructors take.
     SequenceLowBound,
+    /// `rep` is used outside a cluster (CLU §13.3).
+    RepOutsideCluster,
+    /// `cvt` is used other than as a whole argument, result or exception value type of a
+    /// cluster's routine (CLU §13.3).
+    MisplacedCvt,
     InvalidState,
 }
 
@@ -221,6 +226,11 @@ impl fmt::Display for SemanticError {
             SemanticError::SequenceLowBound => {
                 f.write_str("a sequence constructor takes no low bound")
             }
+            SemanticError::RepOutsideCluster => f.write_str("'rep' is only valid inside a cluster"),
+            SemanticError::MisplacedCvt => f.write_str(
+                "'cvt' is only valid as a whole argument, result or signal type of a cluster's \
+                 routine",
+            ),
             SemanticError::InvalidState => write!(f, "invalid compiler state"),
         }
     }

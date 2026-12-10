@@ -47,6 +47,7 @@ res: |-
                               "n",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -146,6 +147,7 @@ res: |-
                               "n",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -206,6 +208,7 @@ res: |-
                           typ: Cluster(
                               "counter",
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -245,6 +248,7 @@ res: |-
                               "b",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

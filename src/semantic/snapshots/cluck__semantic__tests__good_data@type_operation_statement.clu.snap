@@ -33,6 +33,7 @@ res: |-
                           typ: Array(
                               Bool,
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

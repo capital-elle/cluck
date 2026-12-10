@@ -1,0 +1,8 @@
+% Inside the routine, a cvt argument has type rep, so returning it as the abstract type needs up
+% (CLU 13.3).
+counter = cluster is same
+    rep = int
+    same = proc (c: cvt) returns (counter)
+        return (c)
+    end same
+end counter

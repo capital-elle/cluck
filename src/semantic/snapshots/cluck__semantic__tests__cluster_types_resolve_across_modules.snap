@@ -25,6 +25,7 @@ res: |-
                           typ: Cluster(
                               "counter",
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

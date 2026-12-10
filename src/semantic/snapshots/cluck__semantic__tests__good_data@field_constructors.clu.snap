@@ -32,6 +32,7 @@ res: |-
                               "flag",
                           ],
                           typ: Bool,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

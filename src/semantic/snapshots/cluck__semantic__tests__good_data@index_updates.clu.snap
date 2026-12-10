@@ -35,6 +35,7 @@ res: |-
                           typ: Array(
                               Int,
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -75,6 +76,7 @@ res: |-
                           typ: Array(
                               Int,
                           ),
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -85,6 +87,7 @@ res: |-
                                   Int,
                               ),
                           ),
+                          abstract_typ: None,
                       },
                       Decl {
                           names: [
@@ -92,6 +95,7 @@ res: |-
                               "j",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [],

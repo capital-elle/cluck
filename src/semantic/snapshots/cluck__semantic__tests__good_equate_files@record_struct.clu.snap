@@ -34,6 +34,7 @@ res: |-
                                   y: Int,
                               },
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
@@ -88,6 +89,7 @@ res: |-
                                   tag: Int,
                               },
                           ),
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

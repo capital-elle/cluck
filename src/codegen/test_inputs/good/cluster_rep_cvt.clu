@@ -1,0 +1,40 @@
+% A cvt value crosses its cluster's boundary as one 64-bit word, and each routine converts it to
+% and from the rep (CLU 13.3): a pointer, a real and a bool each take one instruction.
+point = cluster is create, get_x
+    rep = record[x, y: int]
+    create = proc (x, y: int) returns (cvt)
+        return (rep${x: x, y: y})
+    end create
+    get_x = proc (p: cvt) returns (int)
+        return (p.x)
+    end get_x
+end point
+
+meters = cluster is create, value
+    rep = real
+    create = proc (r: real) returns (cvt) signals (negative(cvt))
+        if r < 0.0 then
+            signal negative(r)
+        end
+        return (r)
+    end create
+    value = proc (m: cvt) returns (real)
+        return (m)
+    end value
+end meters
+
+flag = cluster is create, is_set
+    rep = bool
+    create = proc (b: bool) returns (cvt)
+        return (b)
+    end create
+    is_set = proc (f: cvt) returns (bool)
+        return (f)
+    end is_set
+end flag
+
+start_up = proc ()
+    x: int := point$get_x(point$create(1, 2))
+    r: real := meters$value(meters$create(2.5))
+    b: bool := flag$is_set(flag$create(true))
+end start_up

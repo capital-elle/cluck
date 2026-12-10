@@ -33,6 +33,7 @@ res: |-
                               "x",
                           ],
                           typ: Int,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [

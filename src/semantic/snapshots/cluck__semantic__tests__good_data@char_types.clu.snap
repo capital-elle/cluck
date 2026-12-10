@@ -26,6 +26,7 @@ res: |-
                               "c",
                           ],
                           typ: Char,
+                          abstract_typ: None,
                       },
                   ],
                   returns: [
