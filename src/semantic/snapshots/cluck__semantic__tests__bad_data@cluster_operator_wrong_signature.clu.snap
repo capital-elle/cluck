@@ -1,0 +1,24 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_operator_wrong_signature.clu
+---
+src: |
+  % a + b expands to complex$add(a, b), so add must take two arguments.
+  complex = cluster is create, add
+      rep = real
+      create = proc (re: real) returns (cvt)
+          return (re)
+      end create
+      add = proc (a: cvt) returns (cvt)
+          return (a)
+      end add
+  end complex
+
+  start_up = proc ()
+      a: complex := complex$create(1.0)
+      b: complex := a + a
+  end start_up
+err: |
+  'complex$add' takes 1 arguments, but was given 2 at line 14, columns 19-24

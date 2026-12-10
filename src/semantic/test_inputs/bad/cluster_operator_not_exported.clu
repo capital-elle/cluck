@@ -1,0 +1,11 @@
+complex = cluster is create
+    rep = real
+    create = proc (re: real) returns (cvt)
+        return (re)
+    end create
+end complex
+
+start_up = proc ()
+    a: complex := complex$create(1.0)
+    b: complex := a * a
+end start_up

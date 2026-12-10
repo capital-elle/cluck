@@ -1,0 +1,20 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_operator_not_exported.clu
+---
+src: |
+  complex = cluster is create
+      rep = real
+      create = proc (re: real) returns (cvt)
+          return (re)
+      end create
+  end complex
+
+  start_up = proc ()
+      a: complex := complex$create(1.0)
+      b: complex := a * a
+  end start_up
+err: |
+  type complex has no operation 'mul' at line 10, columns 19-24

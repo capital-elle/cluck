@@ -1,0 +1,28 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 64
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_index_handler_types.clu
+---
+src: |
+  % a[i] calls stack$fetch, so its handlers must match the exceptions fetch signals.
+  stack = cluster is create, fetch
+      rep = array[int]
+      create = proc () returns (cvt)
+          return (rep$new())
+      end create
+      fetch = proc (s: cvt, i: int) returns (int) signals (bounds(int))
+          return (s[i])
+              except when bounds: signal bounds(i)
+              end
+      end fetch
+  end stack
+
+  start_up = proc ()
+      s: stack := stack$create()
+      n: int := s[1]
+          except when bounds (why: string): n := 0
+          end
+  end start_up
+err: |
+  handler for 'bounds' expects (String) but 'bounds' carries (Int) at line 17, columns 16-20
