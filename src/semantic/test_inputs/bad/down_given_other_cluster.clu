@@ -1,0 +1,13 @@
+% down only views the current cluster's values as its rep (CLU 10.10).
+other = cluster is make
+    rep = int
+    make = proc () returns (cvt)
+        return (0)
+    end make
+end other
+counter = cluster is peek
+    rep = int
+    peek = proc (o: other) returns (int)
+        return (down(o))
+    end peek
+end counter

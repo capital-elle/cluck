@@ -302,7 +302,9 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
         | ast::Primary::StringLiteral(_)
         | ast::Primary::TypeOperation { .. }
         | ast::Primary::ArrayConstructor { .. }
-        | ast::Primary::FieldConstructor { .. } => {
+        | ast::Primary::FieldConstructor { .. }
+        | ast::Primary::Up(_)
+        | ast::Primary::Down(_) => {
             return Err(ParseError::ParseFailed(
                 "expected an invocation, element update, or field update".to_owned(),
             ));

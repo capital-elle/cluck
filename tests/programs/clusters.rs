@@ -106,3 +106,61 @@ fn cvt_values_keep_their_rep_across_the_cluster_boundary() {
     assert_eq!(stdout, "5\nsame\n-1.5\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn up_and_down_view_one_object_as_the_rep_or_the_cluster() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        "point = cluster is create, get_x, set_x
+             rep = record[x, y: int]
+             create = proc (x, y: int) returns (point)
+                 return (up(rep${x: x, y: y}))
+             end create
+             get_x = proc (p: point) returns (int)
+                 return (down(p).x)
+             end get_x
+             set_x = proc (p: point, x: int)
+                 down(p).x := x
+             end set_x
+         end point
+
+         meters = cluster is create, value
+             rep = real
+             create = proc (r: real) returns (meters)
+                 return (up(r))
+             end create
+             value = proc (m: meters) returns (real)
+                 return (down(m))
+             end value
+         end meters
+
+         distance = cluster is create, value
+             rep = meters
+             create = proc (r: real) returns (distance)
+                 return (up(meters$create(r)))
+             end create
+             value = proc (d: distance) returns (real)
+                 return (meters$value(down(d)))
+             end value
+         end distance
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             p: point := point$create(1, 2)
+             point$set_x(p, 7)
+             stream$putl(out, int$unparse(point$get_x(p)))
+             stream$putl(out, real$unparse(meters$value(meters$create(-2.5))))
+             stream$putl(out, real$unparse(distance$value(distance$create(1.25))))
+             return (0)
+         end start_up\n",
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu"], &[]))
+        .output()
+        .expect("compiled program should execute");
+    let (stdout, code) = stdout_and_exit_code(output);
+    assert_eq!(stdout, "7\n-2.5\n1.25\n");
+    assert_eq!(code, Some(0));
+}

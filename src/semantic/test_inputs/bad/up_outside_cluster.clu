@@ -1,0 +1,4 @@
+% up may only be used inside a cluster's routine (CLU 10.10).
+start_up = proc ()
+    n: int := up(1)
+end start_up

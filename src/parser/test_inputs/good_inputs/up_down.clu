@@ -1,0 +1,15 @@
+list = cluster is cons, rest, set_head, head_of
+    rep = record[head: int, tail: list]
+    cons = proc (h: int, t: list) returns (list)
+        return (up(rep${head: h, tail: t}))
+    end cons
+    rest = proc (l: list) returns (list)
+        return (down(l).tail)
+    end rest
+    set_head = proc (l: list, h: int)
+        down(l).head := h
+    end set_head
+    head_of = proc (ls: array[list]) returns (int)
+        return (down(ls[1]).head + head_of(up(down(ls[1]))))
+    end head_of
+end list

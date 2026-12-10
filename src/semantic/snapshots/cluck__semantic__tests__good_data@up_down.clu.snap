@@ -1,0 +1,784 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/up_down.clu
+---
+src: |
+  % Inside a cluster, up views a rep value as the cluster's type and down views a value of the
+  % cluster's type as its rep (CLU 10.10, 13.3).
+  int_list = cluster is cons, rest, set_first, second, wrap
+      rep = record[first: int, tail: int_list]
+      cons = proc (i: int, l: int_list) returns (int_list)
+          r: rep := rep${first: i, tail: l}
+          v: int_list := up(r)
+          return (v)
+      end cons
+      rest = proc (l: int_list) returns (int_list)
+          w: rep := down(l)
+          return (w.tail)
+      end rest
+      set_first = proc (l: int_list, i: int)
+          down(l).first := i
+      end set_first
+      second = proc (ls: array[int_list]) returns (int)
+          return (down(down(ls[1]).tail).first)
+      end second
+      wrap = proc (l: int_list) returns (int_list)
+          return (cons(0, up(down(l))))
+      end wrap
+  end int_list
+
+  % A cluster whose rep is another cluster converts between the two cluster types.
+  stack = cluster is push
+      rep = int_list
+      push = proc (s: stack, i: int) returns (stack)
+          return (up(int_list$cons(i, down(s))))
+      end push
+  end stack
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "int_list$cons",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "i",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "l",
+                          ],
+                          typ: Cluster(
+                              "int_list",
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Cluster(
+                          "int_list",
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "r",
+                              typ: Record(
+                                  {
+                                      first: Int,
+                                      tail: Cluster(
+                                          "int_list",
+                                      ),
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Record(
+                                      {
+                                          first: Int,
+                                          tail: Cluster(
+                                              "int_list",
+                                          ),
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      FieldConstructor {
+                                          typ: Record(
+                                              {
+                                                  first: Int,
+                                                  tail: Cluster(
+                                                      "int_list",
+                                                  ),
+                                              },
+                                          ),
+                                          fields: [
+                                              FieldInit {
+                                                  indices: [
+                                                      0,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                              FieldInit {
+                                                  indices: [
+                                                      1,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Cluster(
+                                                          "int_list",
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "l",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "v",
+                              typ: Cluster(
+                                  "int_list",
+                              ),
+                              exp: TypedExpression {
+                                  typ: Cluster(
+                                      "int_list",
+                                  ),
+                                  exp: Up(
+                                      TypedExpression {
+                                          typ: Record(
+                                              {
+                                                  first: Int,
+                                                  tail: Cluster(
+                                                      "int_list",
+                                                  ),
+                                              },
+                                          ),
+                                          exp: Primary(
+                                              Identifier(
+                                                  "r",
+                                              ),
+                                          ),
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Cluster(
+                                          "int_list",
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "v",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "int_list$rest",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "l",
+                          ],
+                          typ: Cluster(
+                              "int_list",
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Cluster(
+                          "int_list",
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "w",
+                              typ: Record(
+                                  {
+                                      first: Int,
+                                      tail: Cluster(
+                                          "int_list",
+                                      ),
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Record(
+                                      {
+                                          first: Int,
+                                          tail: Cluster(
+                                              "int_list",
+                                          ),
+                                      },
+                                  ),
+                                  exp: Down(
+                                      TypedExpression {
+                                          typ: Cluster(
+                                              "int_list",
+                                          ),
+                                          exp: Primary(
+                                              Identifier(
+                                                  "l",
+                                              ),
+                                          ),
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Cluster(
+                                          "int_list",
+                                      ),
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  record$get_tail,
+                                                  Record(
+                                                      {
+                                                          first: Int,
+                                                          tail: Cluster(
+                                                              "int_list",
+                                                          ),
+                                                      },
+                                                  ),
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Record(
+                                                          {
+                                                              first: Int,
+                                                              tail: Cluster(
+                                                                  "int_list",
+                                                              ),
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "w",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "int_list$set_first",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "l",
+                          ],
+                          typ: Cluster(
+                              "int_list",
+                          ),
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "i",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  record$set_first,
+                                  Record(
+                                      {
+                                          first: Int,
+                                          tail: Cluster(
+                                              "int_list",
+                                          ),
+                                      },
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              first: Int,
+                                              tail: Cluster(
+                                                  "int_list",
+                                              ),
+                                          },
+                                      ),
+                                      exp: Down(
+                                          TypedExpression {
+                                              typ: Cluster(
+                                                  "int_list",
+                                              ),
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "l",
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "i",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "int_list$second",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "ls",
+                          ],
+                          typ: Array(
+                              Cluster(
+                                  "int_list",
+                              ),
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  record$get_first,
+                                                  Record(
+                                                      {
+                                                          first: Int,
+                                                          tail: Cluster(
+                                                              "int_list",
+                                                          ),
+                                                      },
+                                                  ),
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Record(
+                                                          {
+                                                              first: Int,
+                                                              tail: Cluster(
+                                                                  "int_list",
+                                                              ),
+                                                          },
+                                                      ),
+                                                      exp: Down(
+                                                          TypedExpression {
+                                                              typ: Cluster(
+                                                                  "int_list",
+                                                              ),
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          record$get_tail,
+                                                                          Record(
+                                                                              {
+                                                                                  first: Int,
+                                                                                  tail: Cluster(
+                                                                                      "int_list",
+                                                                                  ),
+                                                                              },
+                                                                          ),
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Record(
+                                                                                  {
+                                                                                      first: Int,
+                                                                                      tail: Cluster(
+                                                                                          "int_list",
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                              exp: Down(
+                                                                                  TypedExpression {
+                                                                                      typ: Cluster(
+                                                                                          "int_list",
+                                                                                      ),
+                                                                                      exp: Primary(
+                                                                                          BuiltinCall {
+                                                                                              op: ResolvedOp(
+                                                                                                  array$fetch,
+                                                                                                  Array(
+                                                                                                      Cluster(
+                                                                                                          "int_list",
+                                                                                                      ),
+                                                                                                  ),
+                                                                                              ),
+                                                                                              args: [
+                                                                                                  TypedExpression {
+                                                                                                      typ: Array(
+                                                                                                          Cluster(
+                                                                                                              "int_list",
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                      exp: Primary(
+                                                                                                          Identifier(
+                                                                                                              "ls",
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                  },
+                                                                                                  TypedExpression {
+                                                                                                      typ: Int,
+                                                                                                      exp: Primary(
+                                                                                                          IntLiteral(
+                                                                                                              1,
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                  },
+                                                                                              ],
+                                                                                          },
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "int_list$wrap",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "l",
+                          ],
+                          typ: Cluster(
+                              "int_list",
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Cluster(
+                          "int_list",
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Cluster(
+                                          "int_list",
+                                      ),
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "int_list$cons",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              0,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Cluster(
+                                                          "int_list",
+                                                      ),
+                                                      exp: Up(
+                                                          TypedExpression {
+                                                              typ: Record(
+                                                                  {
+                                                                      first: Int,
+                                                                      tail: Cluster(
+                                                                          "int_list",
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                              exp: Down(
+                                                                  TypedExpression {
+                                                                      typ: Cluster(
+                                                                          "int_list",
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "l",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "stack$push",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Cluster(
+                              "stack",
+                          ),
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "i",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Cluster(
+                          "stack",
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Cluster(
+                                          "stack",
+                                      ),
+                                      exp: Up(
+                                          TypedExpression {
+                                              typ: Cluster(
+                                                  "int_list",
+                                              ),
+                                              exp: Primary(
+                                                  Invocation {
+                                                      target: Identifier(
+                                                          "int_list$cons",
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Cluster(
+                                                                  "int_list",
+                                                              ),
+                                                              exp: Down(
+                                                                  TypedExpression {
+                                                                      typ: Cluster(
+                                                                          "stack",
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "s",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "int_list",
+          Cluster {
+              name: "int_list",
+              routines: {
+                  "cons": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Int,
+                              Cluster(
+                                  "int_list",
+                              ),
+                          ],
+                          returns: [
+                              Cluster(
+                                  "int_list",
+                              ),
+                          ],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "rest": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "int_list",
+                              ),
+                          ],
+                          returns: [
+                              Cluster(
+                                  "int_list",
+                              ),
+                          ],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "second": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Array(
+                                  Cluster(
+                                      "int_list",
+                                  ),
+                              ),
+                          ],
+                          returns: [
+                              Int,
+                          ],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "set_first": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "int_list",
+                              ),
+                              Int,
+                          ],
+                          returns: [],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "wrap": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "int_list",
+                              ),
+                          ],
+                          returns: [
+                              Cluster(
+                                  "int_list",
+                              ),
+                          ],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "stack",
+          Cluster {
+              name: "stack",
+              routines: {
+                  "push": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "stack",
+                              ),
+                              Int,
+                          ],
+                          returns: [
+                              Cluster(
+                                  "stack",
+                              ),
+                          ],
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "int_list",
+          "test_module",
+      ),
+      (
+          "stack",
+          "test_module",
+      ),
+  ]

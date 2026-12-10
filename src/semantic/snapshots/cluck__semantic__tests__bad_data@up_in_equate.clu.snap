@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/up_in_equate.clu
+---
+src: |
+  % An equate's value must be constant, and up is not (CLU 8.3).
+  counter = cluster is zero
+      rep = int
+      zero = proc () returns (counter)
+          z = up(0)
+          return (z)
+      end zero
+  end counter
+err: |
+  'up' cannot be used in a constant expression at line 5, columns 13-18

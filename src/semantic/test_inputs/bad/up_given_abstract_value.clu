@@ -1,0 +1,7 @@
+% up takes a value of the rep, not of the cluster's type (CLU 10.10).
+counter = cluster is same
+    rep = int
+    same = proc (c: counter) returns (counter)
+        return (up(c))
+    end same
+end counter

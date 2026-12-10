@@ -39,6 +39,8 @@ pub enum TokenKind {
     Is,
     Rep,
     Cvt,
+    Up,
+    Down,
     LParen,
     RParen,
     LBracket,
@@ -125,6 +127,8 @@ impl TokenKind {
             TokenKind::Is => "is",
             TokenKind::Rep => "rep",
             TokenKind::Cvt => "cvt",
+            TokenKind::Up => "up",
+            TokenKind::Down => "down",
             TokenKind::LParen => "(",
             TokenKind::RParen => ")",
             TokenKind::LBracket => "[",
@@ -284,6 +288,10 @@ pub enum Token {
     Rep,
     #[regex("(?i)cvt")]
     Cvt,
+    #[regex("(?i)up")]
+    Up,
+    #[regex("(?i)down")]
+    Down,
 
     // Symbols
     #[token("(")]
@@ -492,6 +500,8 @@ impl Token {
             Token::Is => TokenKind::Is,
             Token::Rep => TokenKind::Rep,
             Token::Cvt => TokenKind::Cvt,
+            Token::Up => TokenKind::Up,
+            Token::Down => TokenKind::Down,
             Token::LParen => TokenKind::LParen,
             Token::RParen => TokenKind::RParen,
             Token::LBracket => TokenKind::LBracket,

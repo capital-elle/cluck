@@ -93,7 +93,7 @@ fn check_component_args(
                 arg.typ
             )));
         }
-        let actual = actual_expression_type(&arg.exp, context)?;
+        let actual = actual_expression_type(arg, context)?;
         if &actual != expected {
             return Err(CodeGenError::BuildFailed(format!(
                 "{op} argument expression produces {actual}, expected {expected}"
@@ -108,11 +108,11 @@ fn is_record_or_struct_op(op: &ResolvedOp) -> bool {
 }
 
 fn actual_expression_type(
-    mut exp: &Expression,
+    mut typed: &TypedExpression,
     context: &CodeGenContext<'_>,
 ) -> Result<TypeSpec, CodeGenError> {
     loop {
-        match exp {
+        match &typed.exp {
             Expression::Primary(primary) => match primary {
                 Primary::Nil => return Ok(TypeSpec::Null),
                 Primary::BoolLiteral(_) => return Ok(TypeSpec::Bool),
@@ -132,7 +132,7 @@ fn actual_expression_type(
                 }
                 Primary::ChainedCall { first, rest, .. } if rest.is_empty() => {
                     // `codegen_builtin_chain` returns `first` unchanged when `rest` is empty.
-                    exp = &first.exp;
+                    typed = first;
                 }
                 Primary::BuiltinCall { op, .. } | Primary::ChainedCall { op, .. } => {
                     return match op.returns() {
@@ -159,7 +159,9 @@ fn actual_expression_type(
                     UNDESUGARED_OPERATOR_ERROR.to_owned(),
                 ));
             }
-            Expression::Up(_) => return Err(CodeGenError::Unimplemented),
+            // A conversion produces its annotated type: `Up` checks that it is a cluster, and
+            // `Down` decodes the word as that type.
+            Expression::Up(_) | Expression::Down(_) => return Ok(typed.typ.clone()),
         }
     }
 }

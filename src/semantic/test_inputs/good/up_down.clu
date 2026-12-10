@@ -1,0 +1,31 @@
+% Inside a cluster, up views a rep value as the cluster's type and down views a value of the
+% cluster's type as its rep (CLU 10.10, 13.3).
+int_list = cluster is cons, rest, set_first, second, wrap
+    rep = record[first: int, tail: int_list]
+    cons = proc (i: int, l: int_list) returns (int_list)
+        r: rep := rep${first: i, tail: l}
+        v: int_list := up(r)
+        return (v)
+    end cons
+    rest = proc (l: int_list) returns (int_list)
+        w: rep := down(l)
+        return (w.tail)
+    end rest
+    set_first = proc (l: int_list, i: int)
+        down(l).first := i
+    end set_first
+    second = proc (ls: array[int_list]) returns (int)
+        return (down(down(ls[1]).tail).first)
+    end second
+    wrap = proc (l: int_list) returns (int_list)
+        return (cons(0, up(down(l))))
+    end wrap
+end int_list
+
+% A cluster whose rep is another cluster converts between the two cluster types.
+stack = cluster is push
+    rep = int_list
+    push = proc (s: stack, i: int) returns (stack)
+        return (up(int_list$cons(i, down(s))))
+    end push
+end stack

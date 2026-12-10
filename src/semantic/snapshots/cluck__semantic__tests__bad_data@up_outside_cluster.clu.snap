@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/up_outside_cluster.clu
+---
+src: |
+  % up may only be used inside a cluster's routine (CLU 10.10).
+  start_up = proc ()
+      n: int := up(1)
+  end start_up
+err: |
+  'up' is only valid inside a cluster at line 3, columns 15-20

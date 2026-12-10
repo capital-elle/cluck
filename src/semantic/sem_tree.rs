@@ -589,9 +589,11 @@ pub enum Expression {
         left: Box<TypedExpression>,
         right: Box<TypedExpression>,
     },
-    /// A value of a cluster's rep viewed as the cluster's type. Analysis adds it where a routine
-    /// returns or signals a value in a `cvt` position (CLU §13.3).
+    /// A value of a cluster's rep viewed as the cluster's type: `up(e)`, or a value that a
+    /// routine returns or signals in a `cvt` position (CLU §10.10, §13.3).
     Up(Box<TypedExpression>),
+    /// A value of a cluster's type viewed as its rep: `down(e)` (CLU §10.10).
+    Down(Box<TypedExpression>),
 }
 
 /// One `name, ... : value` group in a record or struct constructor, with its target fields

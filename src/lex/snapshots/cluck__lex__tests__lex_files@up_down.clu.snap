@@ -1,0 +1,111 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/up_down.clu
+---
+src: |
+  % up and down are reserved words in any case; longer names that start with them are identifiers.
+  p = cluster is make
+      rep = int
+      make = proc (n: int) returns (p)
+          upper: p := UP(n)
+          downs: int := Down(upper)
+          return (up(down(upper) + downs))
+      end make
+  end p
+  start_up = proc ()
+  end start_up
+tokens: |-
+  [
+      Identifier(
+          "p",
+      ),
+      Equals,
+      Cluster,
+      Is,
+      Identifier(
+          "make",
+      ),
+      Rep,
+      Equals,
+      Int,
+      Identifier(
+          "make",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      Identifier(
+          "n",
+      ),
+      Colon,
+      Int,
+      RParen,
+      Returns,
+      LParen,
+      Identifier(
+          "p",
+      ),
+      RParen,
+      Identifier(
+          "upper",
+      ),
+      Colon,
+      Identifier(
+          "p",
+      ),
+      Assign,
+      Up,
+      LParen,
+      Identifier(
+          "n",
+      ),
+      RParen,
+      Identifier(
+          "downs",
+      ),
+      Colon,
+      Int,
+      Assign,
+      Down,
+      LParen,
+      Identifier(
+          "upper",
+      ),
+      RParen,
+      Return,
+      LParen,
+      Up,
+      LParen,
+      Down,
+      LParen,
+      Identifier(
+          "upper",
+      ),
+      RParen,
+      Plus,
+      Identifier(
+          "downs",
+      ),
+      RParen,
+      RParen,
+      End,
+      Identifier(
+          "make",
+      ),
+      End,
+      Identifier(
+          "p",
+      ),
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]
