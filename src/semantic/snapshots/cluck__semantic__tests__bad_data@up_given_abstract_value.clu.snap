@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/up_given_abstract_value.clu
+---
+src: |
+  % up takes a value of the rep, not of the cluster's type (CLU 10.10).
+  counter = cluster is same
+      rep = int
+      same = proc (c: counter) returns (counter)
+          return (up(c))
+      end same
+  end counter
+err: |
+  type mismatch: expected Int, got counter at line 5, columns 20-21

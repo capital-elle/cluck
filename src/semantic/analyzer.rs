@@ -1489,10 +1489,39 @@ impl<'lib> Analyzer<'lib> {
                     "a type operation used as a value".to_owned(),
                 ))
             }
-            ast::Primary::Up(_) | ast::Primary::Down(_) => {
-                Err(SemanticError::Unsupported("up and down".to_owned()))
-            }
+            ast::Primary::Up(operand) => self.process_conversion(operand, Conversion::Up),
+            ast::Primary::Down(operand) => self.process_conversion(operand, Conversion::Down),
         }
+    }
+
+    /// Analyze `up(operand)` or `down(operand)` (CLU §10.10). This is kept out of
+    /// `process_primary_root`, which recursion through nested calls goes through, so that its
+    /// locals don't enlarge that function's stack frame.
+    fn process_conversion(
+        &mut self,
+        operand: &ast::SpannedExpression,
+        conversion: Conversion,
+    ) -> Result<TypedExpression, SemanticError> {
+        let cluster = self
+            .cur_cluster
+            .as_ref()
+            .ok_or(SemanticError::ConversionOutsideCluster(
+                conversion.keyword(),
+            ))?;
+        let abstract_typ = TypeSpec::Cluster(cluster.name.clone());
+        let rep = cluster.rep.clone();
+        Ok(match conversion {
+            Conversion::Up => TypedExpression {
+                exp: Expression::Up(Box::new(self.process_expression_of_type(operand, &rep)?)),
+                typ: abstract_typ,
+            },
+            Conversion::Down => TypedExpression {
+                exp: Expression::Down(Box::new(
+                    self.process_expression_of_type(operand, &abstract_typ)?,
+                )),
+                typ: rep,
+            },
+        })
     }
 
     fn apply_index_suffix(
@@ -2068,6 +2097,22 @@ fn up_if_cvt(value: TypedExpression, outside: &TypeSpec, cvt: bool) -> TypedExpr
     TypedExpression {
         typ: outside.clone(),
         exp: Expression::Up(Box::new(value)),
+    }
+}
+
+/// Which way `up` or `down` converts between a cluster's type and its rep.
+#[derive(Clone, Copy)]
+enum Conversion {
+    Up,
+    Down,
+}
+
+impl Conversion {
+    fn keyword(self) -> &'static str {
+        match self {
+            Conversion::Up => "up",
+            Conversion::Down => "down",
+        }
     }
 }
 

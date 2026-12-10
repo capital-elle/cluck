@@ -1,0 +1,7 @@
+% down takes a value of the cluster's type, not of its rep (CLU 10.10).
+counter = cluster is value
+    rep = int
+    value = proc (n: rep) returns (rep)
+        return (down(n))
+    end value
+end counter

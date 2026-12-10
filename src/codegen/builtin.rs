@@ -159,7 +159,7 @@ fn actual_expression_type(
                     UNDESUGARED_OPERATOR_ERROR.to_owned(),
                 ));
             }
-            Expression::Up(_) => return Err(CodeGenError::Unimplemented),
+            Expression::Up(_) | Expression::Down(_) => return Err(CodeGenError::Unimplemented),
         }
     }
 }

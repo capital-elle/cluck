@@ -34,6 +34,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 let rep_value = value.codegen(context)?;
                 encode_word(rep_value, &value.typ, context)
             }
+            sem_tree::Expression::Down(_) => Err(CodeGenError::Unimplemented),
             sem_tree::Expression::UnaryExp { .. } | sem_tree::Expression::BinaryExp { .. } => Err(
                 CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
             ),

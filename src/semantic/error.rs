@@ -117,6 +117,8 @@ pub enum SemanticError {
     /// `cvt` is used other than as a whole argument, result or exception value type of a
     /// cluster's routine (CLU §13.3).
     MisplacedCvt,
+    /// `up` or `down` is used outside a cluster's routine (CLU §10.10).
+    ConversionOutsideCluster(&'static str),
     InvalidState,
 }
 
@@ -231,6 +233,9 @@ impl fmt::Display for SemanticError {
                 "'cvt' is only valid as a whole argument, result or signal type of a cluster's \
                  routine",
             ),
+            SemanticError::ConversionOutsideCluster(keyword) => {
+                write!(f, "'{keyword}' is only valid inside a cluster")
+            }
             SemanticError::InvalidState => write!(f, "invalid compiler state"),
         }
     }
