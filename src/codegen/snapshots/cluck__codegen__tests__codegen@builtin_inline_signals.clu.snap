@@ -26,6 +26,28 @@ src: |
   unhandled_div = proc (y: int) returns (int) signals (zero_divide)
       return (10 / y)
   end unhandled_div
+
+  safe_real_div = proc (x: real, y: real) returns (real)
+      return (x / y)
+          except when zero_divide:
+              return (0.0)
+          end
+  end safe_real_div
+
+  unhandled_real_pow = proc (x: real, y: real) returns (real)
+      return (x ** y)
+  end unhandled_real_pow
+
+  safe_i2c = proc (i: int) returns (char)
+      return (char$i2c(i))
+          except when illegal_char:
+              return ('?')
+          end
+  end safe_i2c
+
+  unhandled_i2c = proc (i: int) returns (char)
+      return (char$i2c(i))
+  end unhandled_i2c
 ir: |
   ; ModuleID = 'clu_module'
   source_filename = "clu_module"
@@ -38,6 +60,14 @@ ir: |
   @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.4 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.6 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.7 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.8 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.9 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @str.10 = private unnamed_addr constant { i64, [35 x i8] } { i64 35, [35 x i8] c"unhandled exception: complex_result" }, align 8
+  @str.11 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.12 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @str.13 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
 
   define i32 @CLU_proc_safe_div(ptr %out, i64 %x, i64 %y) {
   entry:
@@ -190,7 +220,179 @@ ir: |
     ret i32 0
   }
 
+  define i32 @CLU_proc_safe_real_div(ptr %out, double %x, double %y) {
+  entry:
+    %x1 = alloca double, align 8
+    store double %x, ptr %x1, align 8
+    %y2 = alloca double, align 8
+    store double %y, ptr %y2, align 8
+    %x3 = load double, ptr %x1, align 8
+    %y4 = load double, ptr %y2, align 8
+    %div.by_zero = fcmp oeq double %y4, 0.000000e+00
+    br i1 %div.by_zero, label %div.zero_divide, label %div.zero_divide.ok
+
+  div.zero_divide:                                  ; preds = %entry
+    br label %when.zero_divide
+
+  div.zero_divide.ok:                               ; preds = %entry
+    %div.nonzero = fcmp one double %x3, 0.000000e+00
+    %div = fdiv double %x3, %y4
+    %div.magnitude = call double @llvm.fabs.f64(double %div)
+    %div.is_infinite = fcmp oeq double %div.magnitude, 0x7FF0000000000000
+    br i1 %div.is_infinite, label %div.overflow, label %div.overflow.ok
+
+  div.overflow:                                     ; preds = %div.zero_divide.ok
+    store ptr @str.6, ptr %out, align 8
+    ret i32 1
+
+  div.overflow.ok:                                  ; preds = %div.zero_divide.ok
+    %div.is_tiny = fcmp olt double %div.magnitude, 0x10000000000000
+    %div.underflowed = and i1 %div.is_tiny, %div.nonzero
+    br i1 %div.underflowed, label %div.underflow, label %div.underflow.ok
+
+  div.underflow:                                    ; preds = %div.overflow.ok
+    store ptr @str.7, ptr %out, align 8
+    ret i32 1
+
+  div.underflow.ok:                                 ; preds = %div.overflow.ok
+    %div.is_min = fcmp oeq double %div.magnitude, 0x10000000000000
+    br i1 %div.is_min, label %div.at_min, label %div.at_min.done
+
+  div.at_min:                                       ; preds = %div.underflow.ok
+    %div.dividend_magnitude = call double @llvm.fabs.f64(double %x3)
+    %div.divisor_magnitude = call double @llvm.fabs.f64(double %y4)
+    %div.fma = call double @llvm.fma.f64(double 0x8010000000000000, double %div.divisor_magnitude, double %div.dividend_magnitude)
+    %div.below_min.bits = bitcast double %div.fma to i64
+    %div.below_min = icmp slt i64 %div.below_min.bits, 0
+    br i1 %div.below_min, label %div.past_min, label %div.past_min.ok
+
+  div.past_min:                                     ; preds = %div.at_min
+    store ptr @str.8, ptr %out, align 8
+    ret i32 1
+
+  div.past_min.ok:                                  ; preds = %div.at_min
+    br label %div.at_min.done
+
+  div.at_min.done:                                  ; preds = %div.underflow.ok, %div.past_min.ok
+    store double %div, ptr %out, align 8
+    ret i32 0
+
+  when.zero_divide:                                 ; preds = %div.zero_divide
+    store double 0.000000e+00, ptr %out, align 8
+    ret i32 0
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  define i32 @CLU_proc_unhandled_real_pow(ptr %out, double %x, double %y) {
+  entry:
+    %x1 = alloca double, align 8
+    store double %x, ptr %x1, align 8
+    %y2 = alloca double, align 8
+    store double %y, ptr %y2, align 8
+    %x3 = load double, ptr %x1, align 8
+    %y4 = load double, ptr %y2, align 8
+    %pow.base_zero = fcmp oeq double %x3, 0.000000e+00
+    %pow.exponent_negative = fcmp olt double %y4, 0.000000e+00
+    %pow.divides_by_zero = and i1 %pow.base_zero, %pow.exponent_negative
+    br i1 %pow.divides_by_zero, label %pow.zero_divide, label %pow.zero_divide.ok
+
+  pow.zero_divide:                                  ; preds = %entry
+    store ptr @str.9, ptr %out, align 8
+    ret i32 1
+
+  pow.zero_divide.ok:                               ; preds = %entry
+    %pow.base_negative = fcmp olt double %x3, 0.000000e+00
+    %pow.exponent_integral = call double @llvm.trunc.f64(double %y4)
+    %pow.exponent_fractional = fcmp one double %y4, %pow.exponent_integral
+    %pow.complex = and i1 %pow.base_negative, %pow.exponent_fractional
+    br i1 %pow.complex, label %pow.complex_result, label %pow.complex_result.ok
+
+  pow.complex_result:                               ; preds = %pow.zero_divide.ok
+    store ptr @str.10, ptr %out, align 8
+    ret i32 1
+
+  pow.complex_result.ok:                            ; preds = %pow.zero_divide.ok
+    %pow.nonzero = fcmp one double %x3, 0.000000e+00
+    %pow = call double @llvm.pow.f64(double %x3, double %y4)
+    %pow.magnitude = call double @llvm.fabs.f64(double %pow)
+    %pow.is_infinite = fcmp oeq double %pow.magnitude, 0x7FF0000000000000
+    br i1 %pow.is_infinite, label %pow.overflow, label %pow.overflow.ok
+
+  pow.overflow:                                     ; preds = %pow.complex_result.ok
+    store ptr @str.11, ptr %out, align 8
+    ret i32 1
+
+  pow.overflow.ok:                                  ; preds = %pow.complex_result.ok
+    %pow.is_tiny = fcmp olt double %pow.magnitude, 0x10000000000000
+    %pow.underflowed = and i1 %pow.is_tiny, %pow.nonzero
+    br i1 %pow.underflowed, label %pow.underflow, label %pow.underflow.ok
+
+  pow.underflow:                                    ; preds = %pow.overflow.ok
+    store ptr @str.12, ptr %out, align 8
+    ret i32 1
+
+  pow.underflow.ok:                                 ; preds = %pow.overflow.ok
+    store double %pow, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_safe_i2c(ptr %out, i64 %i) {
+  entry:
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    %i2c.out_of_range = icmp ugt i64 %i2, 255
+    br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
+
+  i2c.illegal_char:                                 ; preds = %entry
+    br label %when.illegal_char
+
+  i2c.illegal_char.ok:                              ; preds = %entry
+    %i2c = trunc i64 %i2 to i8
+    store i8 %i2c, ptr %out, align 1
+    ret i32 0
+
+  when.illegal_char:                                ; preds = %i2c.illegal_char
+    store i8 63, ptr %out, align 1
+    ret i32 0
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  define i32 @CLU_proc_unhandled_i2c(ptr %out, i64 %i) {
+  entry:
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    %i2c.out_of_range = icmp ugt i64 %i2, 255
+    br i1 %i2c.out_of_range, label %i2c.illegal_char, label %i2c.illegal_char.ok
+
+  i2c.illegal_char:                                 ; preds = %entry
+    store ptr @str.13, ptr %out, align 8
+    ret i32 1
+
+  i2c.illegal_char.ok:                              ; preds = %entry
+    %i2c = trunc i64 %i2 to i8
+    store i8 %i2c, ptr %out, align 1
+    ret i32 0
+  }
+
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.fabs.f64(double) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.fma.f64(double, double, double) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.pow.f64(double, double) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare double @llvm.trunc.f64(double) #0
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

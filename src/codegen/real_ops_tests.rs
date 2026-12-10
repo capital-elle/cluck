@@ -1,11 +1,5 @@
 //! Run the real operations, since the IR snapshots can't show that they compute the right
-//! numbers or abort when they should.
-//!
-//! An abort kills the process, so each abort case runs in a child copy of this test binary, as
-//! in `int_ops_tests`.
-
-use std::os::unix::process::ExitStatusExt;
-use std::process::Command;
+//! numbers or signal when they should.
 
 use inkwell::context::Context;
 use inkwell::execution_engine::ExecutionEngine;
@@ -13,19 +7,12 @@ use inkwell::execution_engine::ExecutionEngine;
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
 use crate::testing::utils::{
-    analyze_str, jit_engine, proc0, proc1, proc2, read_sibling_fixture, with_jit,
+    analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, proc2_outcome,
+    read_sibling_fixture, string_bytes, with_jit, TEST_SLOTS,
 };
 
 const FIXTURE: &str = "test_inputs/good/real_operations.clu";
 const OPERATORS_FIXTURE: &str = "test_inputs/good/real_operators.clu";
-const ABORT_CASE: &str = "CLUCK_REAL_ABORT_CASE";
-
-/// The signal that `llvm.trap` raises: `ud2` on x86-64 raises SIGILL, and `brk` on AArch64
-/// raises SIGTRAP.
-#[cfg(not(target_arch = "aarch64"))]
-const TRAP_SIGNAL: i32 = 4;
-#[cfg(target_arch = "aarch64")]
-const TRAP_SIGNAL: i32 = 5;
 
 /// -2^63, the least int, which is also exactly a real.
 const LEAST_INT: f64 = i64::MIN as f64;
@@ -212,96 +199,184 @@ fn results_just_inside_the_range_round_onto_its_edges() {
     });
 }
 
-/// Each case's name, its fixture, the proc it calls, and the arguments.
-type Case = (&'static str, &'static str, &'static str, &'static [f64]);
-
-const ABORTS: &[Case] = &[
-    ("add_overflow", FIXTURE, "real_add", &[f64::MAX, f64::MAX]),
-    ("add_underflow", FIXTURE, "real_add", &[3.0e-308, -2.5e-308]),
-    ("sub_overflow", FIXTURE, "real_sub", &[-f64::MAX, f64::MAX]),
-    ("mul_overflow", FIXTURE, "real_mul", &[1e200, -1e200]),
+/// The cases that must signal, as (case name, fixture, proc, arguments, expected signal).
+const SIGNALS: &[(&str, &str, &str, &[f64], &str)] = &[
+    (
+        "add_overflow",
+        FIXTURE,
+        "real_add",
+        &[f64::MAX, f64::MAX],
+        "overflow",
+    ),
+    (
+        "add_underflow",
+        FIXTURE,
+        "real_add",
+        &[3.0e-308, -2.5e-308],
+        "underflow",
+    ),
+    (
+        "sub_overflow",
+        FIXTURE,
+        "real_sub",
+        &[-f64::MAX, f64::MAX],
+        "overflow",
+    ),
+    (
+        "mul_overflow",
+        FIXTURE,
+        "real_mul",
+        &[1e200, -1e200],
+        "overflow",
+    ),
     (
         "mul_underflow_to_zero",
         FIXTURE,
         "real_mul",
         &[1e-200, 1e-200],
+        "underflow",
     ),
     (
         "discarded_mul_overflow",
         FIXTURE,
         "mul_discarded",
         &[1e200, 1e200],
+        "overflow",
     ),
-    ("div_by_zero", FIXTURE, "real_div", &[1.0, 0.0]),
-    ("div_by_negative_zero", FIXTURE, "real_div", &[1.0, -0.0]),
-    ("div_overflow", FIXTURE, "real_div", &[1e300, 1e-300]),
-    ("div_underflow", FIXTURE, "real_div", &[1e-300, 1e300]),
-    ("power_zero_divide", FIXTURE, "real_power", &[0.0, -1.0]),
-    ("power_complex_result", FIXTURE, "real_power", &[-8.0, 0.5]),
-    ("power_overflow", FIXTURE, "real_power", &[10.0, 400.0]),
-    ("power_underflow", FIXTURE, "real_power", &[10.0, -400.0]),
-    ("r2i_of_2_to_the_63", FIXTURE, "real_r2i", &[-LEAST_INT]),
+    (
+        "div_by_zero",
+        FIXTURE,
+        "real_div",
+        &[1.0, 0.0],
+        "zero_divide",
+    ),
+    (
+        "div_by_negative_zero",
+        FIXTURE,
+        "real_div",
+        &[1.0, -0.0],
+        "zero_divide",
+    ),
+    (
+        "div_overflow",
+        FIXTURE,
+        "real_div",
+        &[1e300, 1e-300],
+        "overflow",
+    ),
+    (
+        "div_underflow",
+        FIXTURE,
+        "real_div",
+        &[1e-300, 1e300],
+        "underflow",
+    ),
+    (
+        "power_zero_divide",
+        FIXTURE,
+        "real_power",
+        &[0.0, -1.0],
+        "zero_divide",
+    ),
+    (
+        "power_complex_result",
+        FIXTURE,
+        "real_power",
+        &[-8.0, 0.5],
+        "complex_result",
+    ),
+    (
+        "power_overflow",
+        FIXTURE,
+        "real_power",
+        &[10.0, 400.0],
+        "overflow",
+    ),
+    (
+        "power_underflow",
+        FIXTURE,
+        "real_power",
+        &[10.0, -400.0],
+        "underflow",
+    ),
+    (
+        "r2i_of_2_to_the_63",
+        FIXTURE,
+        "real_r2i",
+        &[-LEAST_INT],
+        "overflow",
+    ),
     (
         "r2i_below_least_int",
         FIXTURE,
         "real_r2i",
         &[-9223372036854777856.0],
+        "overflow",
     ),
-    ("trunc_overflow", FIXTURE, "real_trunc", &[1e19]),
+    ("trunc_overflow", FIXTURE, "real_trunc", &[1e19], "overflow"),
     // These exact results are just outside the range but round onto Real_Max or Real_Min.
     (
         "add_overflow_onto_max",
         FIXTURE,
         "real_add",
         &[f64::MAX, 1.0],
+        "overflow",
     ),
     (
         "add_overflow_smaller_first",
         FIXTURE,
         "real_add",
         &[1.0, f64::MAX],
+        "overflow",
     ),
     (
         "add_overflow_below_max_operands",
         FIXTURE,
         "real_add",
         &[1.7976931348623155e308, 1.9958403095347203e292],
+        "overflow",
     ),
     (
         "add_negative_overflow_onto_max",
         FIXTURE,
         "real_add",
         &[-f64::MAX, -1.0],
+        "overflow",
     ),
     (
         "sub_overflow_onto_max",
         FIXTURE,
         "real_sub",
         &[-f64::MAX, 1.0],
+        "overflow",
     ),
     (
         "mul_overflow_onto_max",
         FIXTURE,
         "real_mul",
         &[1.1, 1.6342664862384688e308],
+        "overflow",
     ),
     (
         "mul_negative_overflow_onto_max",
         FIXTURE,
         "real_mul",
         &[-1.1, 1.6342664862384688e308],
+        "overflow",
     ),
     (
         "mul_underflow_onto_min",
         FIXTURE,
         "real_mul",
         &[0.51, 4.362889918641571e-308],
+        "underflow",
     ),
     (
         "mul_negative_underflow_onto_min",
         FIXTURE,
         "real_mul",
         &[-0.51, 4.362889918641571e-308],
+        "underflow",
     ),
     // The exact product is halfway between Real_Min and the double below it.
     (
@@ -309,47 +384,60 @@ const ABORTS: &[Case] = &[
         FIXTURE,
         "real_mul",
         &[f64::MIN_POSITIVE, 0.9999999999999999],
+        "underflow",
     ),
     (
         "div_underflow_onto_min",
         FIXTURE,
         "real_div",
         &[4.4501477170144023e-308, 2.0],
+        "underflow",
     ),
     (
         "div_negative_underflow_onto_min",
         FIXTURE,
         "real_div",
         &[4.4501477170144023e-308, -2.0],
+        "underflow",
     ),
     (
         "op_add_overflow",
         OPERATORS_FIXTURE,
         "op_add",
         &[f64::MAX, f64::MAX],
+        "overflow",
     ),
     (
         "op_sub_underflow",
         OPERATORS_FIXTURE,
         "op_sub",
         &[3.0e-308, 2.5e-308],
+        "underflow",
     ),
     (
         "op_mul_underflow",
         OPERATORS_FIXTURE,
         "op_mul",
         &[1e-200, 1e-200],
+        "underflow",
     ),
-    ("op_div_by_zero", OPERATORS_FIXTURE, "op_div", &[1.0, 0.0]),
+    (
+        "op_div_by_zero",
+        OPERATORS_FIXTURE,
+        "op_div",
+        &[1.0, 0.0],
+        "zero_divide",
+    ),
     (
         "op_power_complex_result",
         OPERATORS_FIXTURE,
         "op_power",
         &[-8.0, 0.5],
+        "complex_result",
     ),
 ];
 
-const NO_ABORTS: &[Case] = &[
+const NO_SIGNALS: &[(&str, &str, &str, &[f64])] = &[
     (
         "add_to_real_min",
         FIXTURE,
@@ -368,60 +456,70 @@ const NO_ABORTS: &[Case] = &[
     ),
 ];
 
-fn run_case(case: &str) -> (std::process::ExitStatus, String) {
-    let output = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "codegen::real_ops_tests::abort_case_child",
-            "--test-threads=1",
-        ])
-        .env(ABORT_CASE, case)
-        .output()
-        .unwrap();
-    let printed = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    (output.status, printed)
-}
-
-#[test]
-fn operations_abort_when_they_would_signal() {
-    for (case, ..) in ABORTS {
-        let (status, printed) = run_case(case);
-        assert_eq!(
-            status.signal(),
-            Some(TRAP_SIGNAL),
-            "{case} exited with {status}:\n{printed}"
-        );
-    }
-    for (case, ..) in NO_ABORTS {
-        let (status, printed) = run_case(case);
-        assert!(status.success(), "{case} exited with {status}:\n{printed}");
+fn call_real_proc(
+    engine: &ExecutionEngine,
+    case: &str,
+    name: &str,
+    args: &[f64],
+) -> (u32, [u64; TEST_SLOTS]) {
+    // SAFETY: every real test proc takes one or two CLU reals (`f64`) and writes at most 1 slot.
+    unsafe {
+        match args {
+            [a] => proc1_outcome::<f64>(engine, name)(*a),
+            [a, b] => proc2_outcome::<f64, f64>(engine, name)(*a, *b),
+            _ => panic!("{case} has {} arguments", args.len()),
+        }
     }
 }
 
-/// Run the case named by `ABORT_CASE`. Without it, as in a normal test run, this does nothing.
 #[test]
-fn abort_case_child() {
-    let Ok(case) = std::env::var(ABORT_CASE) else {
-        return;
-    };
-    let (_, fixture, name, args) = ABORTS
-        .iter()
-        .chain(NO_ABORTS)
-        .find(|(name, ..)| *name == case)
-        .unwrap_or_else(|| panic!("no case named {case}"));
-    // A child that aborts never sees its result, so a conversion's int is read as a real here.
-    with_fixture(fixture, |engine| match args {
-        [a] => {
-            unary(engine, name)(*a);
+fn operations_signal_on_error() {
+    for fixture in [FIXTURE, OPERATORS_FIXTURE] {
+        with_fixture(fixture, |engine| {
+            for (case, case_fixture, name, args, signal) in SIGNALS {
+                if *case_fixture != fixture {
+                    continue;
+                }
+                let (status, slots) = call_real_proc(engine, case, name, args);
+                assert_eq!(status, 1, "{case} should fail with unhandled {signal}");
+                let message = unsafe { string_bytes(slots[0]) };
+                assert_eq!(
+                    message,
+                    format!("unhandled exception: {signal}").as_bytes(),
+                    "{case}"
+                );
+            }
+            for (case, case_fixture, name, args) in NO_SIGNALS {
+                if *case_fixture != fixture {
+                    continue;
+                }
+                let (status, _) = call_real_proc(engine, case, name, args);
+                assert_eq!(status, 0, "{case} should return normally");
+            }
+        });
+    }
+}
+
+#[test]
+fn caught_and_unhandled_real_signals() {
+    with_fixture("test_inputs/good/builtin_inline_signals.clu", |engine| {
+        // SAFETY: each proc's parameters match the fixture's signature and write at most 1 slot.
+        unsafe {
+            let safe_real_div = binary(engine, "safe_real_div");
+            assert_eq!(safe_real_div(6.0, 2.0), 3.0);
+            assert_eq!(safe_real_div(1.0, 0.0), 0.0);
+
+            let unhandled_real_pow = proc2_outcome::<f64, f64>(engine, "unhandled_real_pow");
+            let (status, slots) = unhandled_real_pow(2.0, 3.0);
+            assert_eq!(status, 0);
+            assert_eq!(f64::from_bits(slots[0]), 8.0);
+            let (status, slots) = unhandled_real_pow(-1.0, 0.5);
+            assert_eq!(status, 1);
+            assert_eq!(
+                string_bytes(slots[0]),
+                b"unhandled exception: complex_result"
+            );
         }
-        [a, b] => {
-            binary(engine, name)(*a, *b);
-        }
-        _ => panic!("{case} has {} arguments", args.len()),
     });
 }
 
