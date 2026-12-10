@@ -7,6 +7,10 @@ src: |
   twice = proc (c: counter) returns (counter, counter)
       return (c, c)
   end twice
+
+  start_up = proc ()
+      n: int := counter$double(21)
+  end start_up
 res: |-
   Module {
       components: [
@@ -63,8 +67,56 @@ res: |-
                   },
               },
           ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "n",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "counter$double",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          21,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
       ],
-      external_prototypes: [],
+      external_prototypes: [
+          Prototype {
+              name: "counter$double",
+              args: [
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+          },
+      ],
   }
 lib: |-
   lib: [
@@ -113,6 +165,16 @@ lib: |-
           },
       ),
       (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
           "twice",
           Proc {
               name: "twice",
@@ -138,6 +200,10 @@ lib: |-
       (
           "counter",
           "cluster_counter.clu",
+      ),
+      (
+          "start_up",
+          "cluster_client.clu",
       ),
       (
           "twice",

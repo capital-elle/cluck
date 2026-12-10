@@ -1,0 +1,13 @@
+counter = cluster is double
+    rep = int
+    double = proc (n: int) returns (int)
+        return (helper(n))
+    end double
+    helper = proc (n: int) returns (int)
+        return (n * 2)
+    end helper
+end counter
+
+start_up = proc ()
+    n: int := counter$helper(1)
+end start_up

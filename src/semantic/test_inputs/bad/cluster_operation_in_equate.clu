@@ -4,3 +4,7 @@ counter = cluster is double
         return (n * 2)
     end double
 end counter
+
+start_up = proc ()
+    four = counter$double(2)
+end start_up

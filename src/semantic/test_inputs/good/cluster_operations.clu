@@ -1,0 +1,31 @@
+counter = cluster is double, quadruple, same
+    rep = int
+    double = proc (n: int) returns (int) signals (negative)
+        if n < 0 then
+            signal negative
+        end
+        return (add(n, n))
+    end double
+    quadruple = proc (n: int) returns (int)
+        return (counter$double(double(n)))
+    end quadruple
+    same = proc (c: counter) returns (counter)
+        return (c)
+    end same
+    add = proc (a, b: int) returns (int)
+        return (a + b)
+    end add
+end counter
+
+start_up = proc ()
+    n: int := counter$quadruple(3)
+    n := counter$double(n)
+        except when negative: n := 0
+        end
+end start_up
+
+% tally doesn't use the cluster, so it can have a local named counter (CLU 13).
+tally = proc () returns (int)
+    counter: int := 1
+    return (counter)
+end tally

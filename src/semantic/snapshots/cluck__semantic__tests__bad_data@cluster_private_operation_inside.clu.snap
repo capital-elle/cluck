@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_private_operation_inside.clu
+---
+src: |
+  % A hidden routine can't be named with the compound form, even inside its cluster (CLU 13.3).
+  counter = cluster is double
+      rep = int
+      double = proc (n: int) returns (int)
+          return (counter$helper(n))
+      end double
+      helper = proc (n: int) returns (int)
+          return (n * 2)
+      end helper
+  end counter
+err: |
+  type counter has no operation 'helper' at line 5, columns 17-34
