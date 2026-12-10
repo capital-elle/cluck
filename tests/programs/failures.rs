@@ -27,6 +27,22 @@ fn a_signal_from_the_runtime_stops_the_program() {
         ("s: string := string$rest(\"ab\", 4)", "bounds"),
         ("s: string := string$substr(\"ab\", 0, 1)", "bounds"),
         ("s: string := string$substr(\"ab\", 1, -1)", "negative_size"),
+        (
+            "a: array[int] := array[int]$fill(1, 2, 0)\n i: int := array[int]$fetch(a, 3)",
+            "bounds",
+        ),
+        (
+            "a: array[int] := array[int]$fill(1, 2, 0)\n a[3] := 42",
+            "bounds",
+        ),
+        (
+            "n: int := 2 - 3\n a: array[int] := array[int]$fill(1, n, 0)",
+            "negative_size",
+        ),
+        (
+            "a: array[int] := array[int]$[7]\n i: int := array[int]$remh(a)\n i := array[int]$remh(a)",
+            "bounds",
+        ),
     ] {
         let output = common::build_and_run(&format!(
             "start_up = proc () returns (int)\n {statements}\n return (0)\nend start_up\n"
@@ -38,32 +54,6 @@ fn a_signal_from_the_runtime_stops_the_program() {
             "{statements}"
         );
         assert_eq!(output.status.code(), Some(1), "{statements}");
-    }
-
-    for (statements, signal) in [
-        (
-            "a: array[int] := array[int]$fill(1, 2, 0)\n i: int := array[int]$fetch(a, 3)",
-            "fetch: bounds",
-        ),
-        (
-            "a: array[int] := array[int]$fill(1, 2, 0)\n a[3] := 42",
-            "store: bounds",
-        ),
-        (
-            "n: int := 2 - 3\n a: array[int] := array[int]$fill(1, n, 0)",
-            "fill: negative_size",
-        ),
-        (
-            "a: array[int] := array[int]$[7]\n i: int := array[int]$remh(a)\n i := array[int]$remh(a)",
-            "remh: bounds",
-        ),
-    ] {
-        let output = common::build_and_run(&format!(
-            "start_up = proc () returns (int)\n {statements}\n return (0)\nend start_up\n"
-        ));
-        let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains(signal), "{statements}: {stderr}");
-        assert!(!output.status.success(), "{statements}");
     }
 }
 

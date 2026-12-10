@@ -2,8 +2,6 @@
 #include "array.h"
 #include "array_internal.h"
 
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
 // A sequence has an array's layout, with a low bound that is always 1. Only
@@ -13,11 +11,15 @@ namespace
 {
 using cluck::RuntimeArray;
 
-[[noreturn]] void sequence_failure(const char *message)
-{
-    std::fprintf(stderr, "CLU sequence runtime: %s\n", message);
-    std::abort();
-}
+constexpr uint32_t fill_negative_size = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t fetch_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t bottom_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t top_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t replace_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t remh_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t reml_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t subseq_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t subseq_negative_size = CLU_RT_FIRST_SIGNAL + 1;
 
 const RuntimeArray *as_sequence(const void *handle)
 {
@@ -63,14 +65,15 @@ uint32_t copy_of(clu_slot *out, const RuntimeArray *source, size_t position, siz
     return created;
 }
 
-// Where the element with index `index` is in storage. Aborts with
-// "<operation>: bounds" unless 1 <= index <= Size.
-size_t position_of(const RuntimeArray *sequence, int64_t index, const char *bounds)
+// Where the element with index `index` is in storage, or false unless
+// 1 <= index <= Size.
+bool position_of(const RuntimeArray *sequence, int64_t index, size_t *position)
 {
     if (index < 1 || index > sequence->size) {
-        sequence_failure(bounds);
+        return false;
     }
-    return static_cast<size_t>(index - 1);
+    *position = static_cast<size_t>(index - 1);
+    return true;
 }
 } // namespace
 
@@ -89,7 +92,7 @@ extern "C" uint32_t CLU_RT_sequence_fill(clu_slot *out, int64_t size, uint64_t e
                                          int64_t elem_size)
 {
     if (size < 0) {
-        sequence_failure("fill: negative_size");
+        return fill_negative_size;
     }
     return CLU_RT_array_fill(out, 1, size, element, elem_size);
 }
@@ -118,7 +121,11 @@ extern "C" uint32_t CLU_RT_sequence_empty(clu_slot *out, const void *sequence)
 extern "C" uint32_t CLU_RT_sequence_fetch(clu_slot *out, const void *handle, int64_t index)
 {
     const RuntimeArray *sequence = as_sequence(handle);
-    cluck::read_element(out, sequence, position_of(sequence, index, "fetch: bounds"));
+    size_t position;
+    if (!position_of(sequence, index, &position)) {
+        return fetch_bounds;
+    }
+    cluck::read_element(out, sequence, position);
     return CLU_RT_NORMAL;
 }
 
@@ -126,7 +133,7 @@ extern "C" uint32_t CLU_RT_sequence_bottom(clu_slot *out, const void *handle)
 {
     const RuntimeArray *sequence = as_sequence(handle);
     if (sequence->size == 0) {
-        sequence_failure("bottom: bounds");
+        return bottom_bounds;
     }
     cluck::read_element(out, sequence, 0);
     return CLU_RT_NORMAL;
@@ -136,7 +143,7 @@ extern "C" uint32_t CLU_RT_sequence_top(clu_slot *out, const void *handle)
 {
     const RuntimeArray *sequence = as_sequence(handle);
     if (sequence->size == 0) {
-        sequence_failure("top: bounds");
+        return top_bounds;
     }
     cluck::read_element(out, sequence, size_of(sequence) - 1);
     return CLU_RT_NORMAL;
@@ -146,7 +153,10 @@ extern "C" uint32_t CLU_RT_sequence_replace(clu_slot *out, const void *handle, i
                                             uint64_t element)
 {
     const RuntimeArray *sequence = as_sequence(handle);
-    const size_t position = position_of(sequence, index, "replace: bounds");
+    size_t position;
+    if (!position_of(sequence, index, &position)) {
+        return replace_bounds;
+    }
     const uint32_t copied = copy_of(out, sequence, 0, size_of(sequence));
     if (copied == CLU_RT_NORMAL) {
         cluck::write_element(result_of(out), position, element);
@@ -184,7 +194,7 @@ extern "C" uint32_t CLU_RT_sequence_remh(clu_slot *out, const void *handle)
 {
     const RuntimeArray *sequence = as_sequence(handle);
     if (sequence->size == 0) {
-        sequence_failure("remh: bounds");
+        return remh_bounds;
     }
     return copy_of(out, sequence, 0, size_of(sequence) - 1);
 }
@@ -193,7 +203,7 @@ extern "C" uint32_t CLU_RT_sequence_reml(clu_slot *out, const void *handle)
 {
     const RuntimeArray *sequence = as_sequence(handle);
     if (sequence->size == 0) {
-        sequence_failure("reml: bounds");
+        return reml_bounds;
     }
     return copy_of(out, sequence, 1, size_of(sequence) - 1);
 }
@@ -220,10 +230,10 @@ extern "C" uint32_t CLU_RT_sequence_subseq(clu_slot *out, const void *handle, in
 {
     const RuntimeArray *sequence = as_sequence(handle);
     if (index < 1 || index - 1 > sequence->size) {
-        sequence_failure("subseq: bounds");
+        return subseq_bounds;
     }
     if (count < 0) {
-        sequence_failure("subseq: negative_size");
+        return subseq_negative_size;
     }
     const auto position = static_cast<size_t>(index - 1);
     const size_t available = size_of(sequence) - position;

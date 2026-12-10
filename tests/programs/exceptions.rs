@@ -395,3 +395,142 @@ fn runtime_int_real_and_string_signals_are_caught_by_when() {
          string$substr:bounds\n"
     );
 }
+
+#[test]
+fn runtime_array_and_sequence_signals_are_caught_by_when() {
+    let (stdout, code) = build_and_run(
+        "check_trim = proc (a: array[int], low: int, size: int)
+             po: stream := stream$primary_output()
+             array[int]$trim(a, low, size)
+                 except
+                     when bounds:
+                         stream$putl(po, \"array$trim:bounds\")
+                     when negative_size:
+                         stream$putl(po, \"array$trim:negative_size\")
+                 end
+         end check_trim
+
+         check_subseq = proc (q: sequence[int], idx: int, count: int)
+             po: stream := stream$primary_output()
+             sub: sequence[int] := sequence[int]$subseq(q, idx, count)
+                 except
+                     when bounds:
+                         stream$putl(po, \"sequence$subseq:bounds\")
+                     when negative_size:
+                         stream$putl(po, \"sequence$subseq:negative_size\")
+                 end
+         end check_subseq
+
+         start_up = proc () returns (int)
+             po: stream := stream$primary_output()
+             a: array[int] := array[int]$[10, 20]
+             ea: array[int] := array[int]$new()
+             q: sequence[int] := sequence[int]$[10, 20]
+             eq: sequence[int] := sequence[int]$new()
+
+             bad_a: array[int] := array[int]$fill(1, -1, 0)
+                 except when negative_size:
+                     stream$putl(po, \"array$fill:negative_size\")
+                 end
+             x: int := array[int]$fetch(a, 3)
+                 except when bounds:
+                     stream$putl(po, \"array$fetch:bounds\")
+                 end
+             x := a[3]
+                 except when bounds:
+                     stream$putl(po, \"a[3]:bounds\")
+                 end
+             array[int]$store(a, 3, 9)
+                 except when bounds:
+                     stream$putl(po, \"array$store:bounds\")
+                 end
+             a[3] := 9
+                 except when bounds:
+                     stream$putl(po, \"a[3]:=:bounds\")
+                 end
+             x := array[int]$bottom(ea)
+                 except when bounds:
+                     stream$putl(po, \"array$bottom:bounds\")
+                 end
+             x := array[int]$top(ea)
+                 except when bounds:
+                     stream$putl(po, \"array$top:bounds\")
+                 end
+             x := array[int]$remh(ea)
+                 except when bounds:
+                     stream$putl(po, \"array$remh:bounds\")
+                 end
+             x := array[int]$reml(ea)
+                 except when bounds:
+                     stream$putl(po, \"array$reml:bounds\")
+                 end
+             check_trim(a, 0, 1)
+             check_trim(a, 1, -1)
+             check_trim(a, 0, -1)
+
+             bad_q: sequence[int] := sequence[int]$fill(-1, 0)
+                 except when negative_size:
+                     stream$putl(po, \"sequence$fill:negative_size\")
+                 end
+             x := sequence[int]$fetch(q, 3)
+                 except when bounds:
+                     stream$putl(po, \"sequence$fetch:bounds\")
+                 end
+             x := q[3]
+                 except when bounds:
+                     stream$putl(po, \"q[3]:bounds\")
+                 end
+             x := sequence[int]$bottom(eq)
+                 except when bounds:
+                     stream$putl(po, \"sequence$bottom:bounds\")
+                 end
+             x := sequence[int]$top(eq)
+                 except when bounds:
+                     stream$putl(po, \"sequence$top:bounds\")
+                 end
+             r: sequence[int] := sequence[int]$replace(q, 3, 9)
+                 except when bounds:
+                     stream$putl(po, \"sequence$replace:bounds\")
+                 end
+             r := sequence[int]$remh(eq)
+                 except when bounds:
+                     stream$putl(po, \"sequence$remh:bounds\")
+                 end
+             r := sequence[int]$reml(eq)
+                 except when bounds:
+                     stream$putl(po, \"sequence$reml:bounds\")
+                 end
+             check_subseq(q, 0, 1)
+             check_subseq(q, 1, -1)
+             check_subseq(q, 0, -1)
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(code, Some(0));
+    assert_eq!(
+        stdout,
+        "array$fill:negative_size\n\
+         array$fetch:bounds\n\
+         a[3]:bounds\n\
+         array$store:bounds\n\
+         a[3]:=:bounds\n\
+         array$bottom:bounds\n\
+         array$top:bounds\n\
+         array$remh:bounds\n\
+         array$reml:bounds\n\
+         array$trim:bounds\n\
+         array$trim:negative_size\n\
+         array$trim:bounds\n\
+         sequence$fill:negative_size\n\
+         sequence$fetch:bounds\n\
+         q[3]:bounds\n\
+         sequence$bottom:bounds\n\
+         sequence$top:bounds\n\
+         sequence$replace:bounds\n\
+         sequence$remh:bounds\n\
+         sequence$reml:bounds\n\
+         sequence$subseq:bounds\n\
+         sequence$subseq:negative_size\n\
+         sequence$subseq:bounds\n"
+    );
+}

@@ -676,6 +676,97 @@ TEST(ArrayRuntimeTest, TrimKeepsTheElementsFromLowForSize)
     EXPECT_EQ(cluck::test::array_bottom(bytes).b, 'b');
 }
 
+TEST(ArrayRuntimeTest, AccessOutsideTheBoundsSignalsBounds)
+{
+    clu_slot out[1] = {};
+    auto *array = create(-1, 8);
+    cluck::test::array_constructor_addh(array, 10);
+    cluck::test::array_constructor_addh(array, 20);
+    for (int64_t index : {int64_t{-2}, int64_t{1}}) {
+        EXPECT_EQ(CLU_RT_array_fetch(out, array, index), 2u);
+        EXPECT_EQ(CLU_RT_array_store(out, array, index, 99), 2u);
+    }
+    EXPECT_EQ(array->low, -1);
+    EXPECT_EQ(array->size, 2);
+    EXPECT_EQ(word_at(array, 0), 10u);
+    EXPECT_EQ(word_at(array, 1), 20u);
+
+    auto *empty = create(1, 1);
+    EXPECT_EQ(CLU_RT_array_bottom(out, empty), 2u);
+    EXPECT_EQ(CLU_RT_array_top(out, empty), 2u);
+}
+
+// Subtracting Low from an index, or adding Size to Low, would overflow here.
+TEST(ArrayRuntimeTest, BoundsChecksDontOverflowAtTheEndsOfTheIntRange)
+{
+    clu_slot out[1] = {};
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    const int64_t min = std::numeric_limits<int64_t>::min();
+    auto *bottom = cluck::test::array_fill(min, 1, 0, 8);
+    EXPECT_EQ(CLU_RT_array_fetch(out, bottom, max), 2u);
+    auto *top = cluck::test::array_fill(max, 1, 0, 8);
+    EXPECT_EQ(CLU_RT_array_fetch(out, top, min), 2u);
+}
+
+TEST(ArrayRuntimeTest, FillWithANegativeSizeSignalsNegativeSize)
+{
+    clu_slot out[1] = {};
+    for (int64_t size : {int64_t{-1}, std::numeric_limits<int64_t>::min()}) {
+        EXPECT_EQ(CLU_RT_array_fill(out, 1, size, 0, 8), 2u);
+    }
+    // No array has low bound INT64_MIN and size -1, but negative_size wins.
+    EXPECT_EQ(CLU_RT_array_fill(out, std::numeric_limits<int64_t>::min(), -1, 0, 8), 2u);
+}
+
+TEST(ArrayRuntimeTest, RemovingFromAnEmptyArraySignalsBoundsAndLeavesItUnchanged)
+{
+    clu_slot out[1] = {};
+    auto *empty = create(3, 8);
+    EXPECT_EQ(CLU_RT_array_remh(out, empty), 2u);
+    EXPECT_EQ(CLU_RT_array_reml(out, empty), 2u);
+    EXPECT_EQ(empty->low, 3);
+    EXPECT_EQ(empty->size, 0);
+    EXPECT_EQ(empty->capacity, 0u);
+    EXPECT_EQ(empty->elements, nullptr);
+}
+
+TEST(ArrayRuntimeTest, TrimOutsideTheBoundsOrWithANegativeSizeSignalsAndLeavesItUnchanged)
+{
+    clu_slot out[1] = {};
+    auto *array = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(1, 3, 0, 8));
+    for (int64_t index : {1, 2, 3}) {
+        cluck::test::array_store(array, index, static_cast<uint64_t>(index * 10));
+    }
+    EXPECT_EQ(CLU_RT_array_trim(out, array, 0, 1), 2u);
+    EXPECT_EQ(CLU_RT_array_trim(out, array, 5, 0), 2u);
+    EXPECT_EQ(CLU_RT_array_trim(out, array, 1, -1), 3u);
+    // Appendix II checks bounds before negative_size.
+    EXPECT_EQ(CLU_RT_array_trim(out, array, 5, -1), 2u);
+    EXPECT_EQ(array->low, 1);
+    EXPECT_EQ(array->size, 3);
+    EXPECT_EQ(word_at(array, 0), 10u);
+    EXPECT_EQ(word_at(array, 1), 20u);
+    EXPECT_EQ(word_at(array, 2), 30u);
+
+    auto *empty = static_cast<cluck::RuntimeArray *>(cluck::test::array_create(5, 8));
+    EXPECT_EQ(CLU_RT_array_trim(out, empty, 6, 0), 2u);
+    EXPECT_EQ(empty->low, 5);
+    EXPECT_EQ(empty->size, 0);
+
+    const int64_t max = std::numeric_limits<int64_t>::max();
+    const int64_t min = std::numeric_limits<int64_t>::min();
+    auto *bottom = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(min, 1, 7, 8));
+    EXPECT_EQ(CLU_RT_array_trim(out, bottom, max, 0), 2u);
+    EXPECT_EQ(bottom->low, min);
+    EXPECT_EQ(bottom->size, 1);
+    EXPECT_EQ(word_at(bottom, 0), 7u);
+    auto *top = static_cast<cluck::RuntimeArray *>(cluck::test::array_fill(max, 1, 9, 8));
+    EXPECT_EQ(CLU_RT_array_trim(out, top, min, 0), 2u);
+    EXPECT_EQ(top->low, max);
+    EXPECT_EQ(top->size, 1);
+    EXPECT_EQ(word_at(top, 0), 9u);
+}
+
 #if GTEST_HAS_DEATH_TEST
 TEST(ArrayRuntimeDeathTest, InvalidElementSizesAbort)
 {
@@ -693,72 +784,4 @@ TEST(ArrayRuntimeDeathTest, CreationRejectsInvalidElementSizes)
         EXPECT_DEATH(CLU_RT_array_fill(out, 1, 4, 0, width), "invalid elem_size");
     }
 }
-
-TEST(ArrayRuntimeDeathTest, AccessOutsideTheBoundsAborts)
-{
-    clu_slot out[1];
-    auto *array = create(-1, 8);
-    cluck::test::array_constructor_addh(array, 1);
-    cluck::test::array_constructor_addh(array, 2);
-    for (int64_t index : {int64_t{-2}, int64_t{1}}) {
-        EXPECT_DEATH(CLU_RT_array_fetch(out, array, index), "fetch: bounds");
-        EXPECT_DEATH(CLU_RT_array_store(out, array, index, 0), "store: bounds");
-    }
-
-    auto *empty = create(1, 1);
-    EXPECT_DEATH(CLU_RT_array_bottom(out, empty), "bottom: bounds");
-    EXPECT_DEATH(CLU_RT_array_top(out, empty), "top: bounds");
-}
-
-// Subtracting Low from an index, or adding Size to Low, would overflow here.
-TEST(ArrayRuntimeDeathTest, BoundsChecksDontOverflowAtTheEndsOfTheIntRange)
-{
-    clu_slot out[1];
-    const int64_t max = std::numeric_limits<int64_t>::max();
-    const int64_t min = std::numeric_limits<int64_t>::min();
-    auto *bottom = cluck::test::array_fill(min, 1, 0, 8);
-    EXPECT_DEATH(CLU_RT_array_fetch(out, bottom, max), "fetch: bounds");
-    auto *top = cluck::test::array_fill(max, 1, 0, 8);
-    EXPECT_DEATH(CLU_RT_array_fetch(out, top, min), "fetch: bounds");
-}
-
-TEST(ArrayRuntimeDeathTest, FillWithANegativeSizeAborts)
-{
-    clu_slot out[1];
-    for (int64_t size : {int64_t{-1}, std::numeric_limits<int64_t>::min()}) {
-        EXPECT_DEATH(CLU_RT_array_fill(out, 1, size, 0, 8), "fill: negative_size");
-    }
-    // No array has low bound INT64_MIN and size -1, but the size is reported.
-    EXPECT_DEATH(CLU_RT_array_fill(out, std::numeric_limits<int64_t>::min(), -1, 0, 8),
-                 "fill: negative_size");
-}
-
-TEST(ArrayRuntimeDeathTest, RemovingFromAnEmptyArrayAborts)
-{
-    clu_slot out[1];
-    auto *empty = create(1, 8);
-    EXPECT_DEATH(CLU_RT_array_remh(out, empty), "remh: bounds");
-    EXPECT_DEATH(CLU_RT_array_reml(out, empty), "reml: bounds");
-}
-
-TEST(ArrayRuntimeDeathTest, TrimOutsideTheBoundsOrWithANegativeSizeAborts)
-{
-    clu_slot out[1];
-    auto *array = cluck::test::array_fill(1, 3, 0, 8);
-    EXPECT_DEATH(CLU_RT_array_trim(out, array, 0, 1), "trim: bounds");
-    EXPECT_DEATH(CLU_RT_array_trim(out, array, 5, 0), "trim: bounds");
-    EXPECT_DEATH(CLU_RT_array_trim(out, array, 1, -1), "trim: negative_size");
-    // Appendix II checks conditions in the order the signals are listed.
-    EXPECT_DEATH(CLU_RT_array_trim(out, array, 5, -1), "trim: bounds");
-    auto *empty = cluck::test::array_create(5, 8);
-    EXPECT_DEATH(CLU_RT_array_trim(out, empty, 6, 0), "trim: bounds");
-
-    const int64_t max = std::numeric_limits<int64_t>::max();
-    const int64_t min = std::numeric_limits<int64_t>::min();
-    auto *bottom = cluck::test::array_fill(min, 1, 0, 8);
-    EXPECT_DEATH(CLU_RT_array_trim(out, bottom, max, 0), "trim: bounds");
-    auto *top = cluck::test::array_fill(max, 1, 0, 8);
-    EXPECT_DEATH(CLU_RT_array_trim(out, top, min, 0), "trim: bounds");
-}
-
 #endif

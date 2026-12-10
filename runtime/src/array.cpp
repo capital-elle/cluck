@@ -15,6 +15,16 @@
 
 namespace
 {
+constexpr uint32_t fill_negative_size = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t fetch_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t store_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t bottom_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t top_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t remh_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t reml_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t trim_bounds = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t trim_negative_size = CLU_RT_FIRST_SIGNAL + 1;
+
 [[noreturn]] void array_failure(const char *message)
 {
     std::fprintf(stderr, "CLU array runtime: %s\n", message);
@@ -44,20 +54,21 @@ size_t max_capacity(int64_t elem_size)
     return static_cast<size_t>(byte_limit < max_size ? byte_limit : max_size);
 }
 
-// Where the element with array_index `index` is in storage. Aborts with
-// "<operation>: bounds" unless Low <= index <= High.
-size_t position_of(const cluck::RuntimeArray *array, int64_t index, const char *bounds)
+// Where the element with array_index `index` is in storage, or false unless
+// Low <= index <= High.
+bool position_of(const cluck::RuntimeArray *array, int64_t index, size_t *position)
 {
     if (index < array->low) {
-        array_failure(bounds);
+        return false;
     }
     // index >= Low, so the unsigned difference is exact even when the signed
     // one would overflow.
     const uint64_t offset = static_cast<uint64_t>(index) - static_cast<uint64_t>(array->low);
     if (offset >= static_cast<uint64_t>(array->size)) {
-        array_failure(bounds);
+        return false;
     }
-    return static_cast<size_t>(offset);
+    *position = static_cast<size_t>(offset);
+    return true;
 }
 
 void move_elements(cluck::RuntimeArray *array, size_t to, size_t from, size_t count)
@@ -235,7 +246,7 @@ extern "C" uint32_t CLU_RT_array_fill(clu_slot *out, int64_t low, int64_t size, 
 {
     check_elem_size(elem_size);
     if (size < 0) {
-        array_failure("fill: negative_size");
+        return fill_negative_size;
     }
     const uint32_t created = cluck::new_array(out, low, static_cast<uint64_t>(size), elem_size);
     if (created != CLU_RT_NORMAL || size == 0) {
@@ -307,7 +318,7 @@ extern "C" uint32_t CLU_RT_array_remh(clu_slot *out, void *handle)
 {
     auto *array = static_cast<cluck::RuntimeArray *>(handle);
     if (array->size == 0) {
-        array_failure("remh: bounds");
+        return remh_bounds;
     }
     if (high_bound_overflows(array->low, array->size - 1)) {
         return cluck::fail_high_bound_overflow(out);
@@ -323,7 +334,7 @@ extern "C" uint32_t CLU_RT_array_reml(clu_slot *out, void *handle)
 {
     auto *array = static_cast<cluck::RuntimeArray *>(handle);
     if (array->size == 0) {
-        array_failure("reml: bounds");
+        return reml_bounds;
     }
     if (array->low == std::numeric_limits<int64_t>::max()) {
         return cluck::fail_low_bound_overflow(out);
@@ -356,10 +367,10 @@ extern "C" uint32_t CLU_RT_array_trim(clu_slot *out, void *handle, int64_t low, 
     // comparing it with Size avoids forming High + 1.
     const uint64_t offset = static_cast<uint64_t>(low) - static_cast<uint64_t>(array->low);
     if (low < array->low || offset > static_cast<uint64_t>(array->size)) {
-        array_failure("trim: bounds");
+        return trim_bounds;
     }
     if (size < 0) {
-        array_failure("trim: negative_size");
+        return trim_negative_size;
     }
     const uint64_t available = static_cast<uint64_t>(array->size) - offset;
     const uint64_t wanted = static_cast<uint64_t>(size);
@@ -374,19 +385,25 @@ extern "C" uint32_t CLU_RT_array_trim(clu_slot *out, void *handle, int64_t low, 
     return CLU_RT_NORMAL;
 }
 
-// An index outside the bounds aborts until declared signals exist, like
-// fill's negative_size, so it never changes the array.
 extern "C" uint32_t CLU_RT_array_fetch(clu_slot *out, void *handle, int64_t index)
 {
     const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
-    cluck::read_element(out, array, position_of(array, index, "fetch: bounds"));
+    size_t position;
+    if (!position_of(array, index, &position)) {
+        return fetch_bounds;
+    }
+    cluck::read_element(out, array, position);
     return CLU_RT_NORMAL;
 }
 
 extern "C" uint32_t CLU_RT_array_store(clu_slot *, void *handle, int64_t index, uint64_t element)
 {
     auto *array = static_cast<cluck::RuntimeArray *>(handle);
-    cluck::write_element(array, position_of(array, index, "store: bounds"), element);
+    size_t position;
+    if (!position_of(array, index, &position)) {
+        return store_bounds;
+    }
+    cluck::write_element(array, position, element);
     return CLU_RT_NORMAL;
 }
 
@@ -394,7 +411,7 @@ extern "C" uint32_t CLU_RT_array_bottom(clu_slot *out, void *handle)
 {
     const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
     if (array->size == 0) {
-        array_failure("bottom: bounds");
+        return bottom_bounds;
     }
     cluck::read_element(out, array, 0);
     return CLU_RT_NORMAL;
@@ -404,7 +421,7 @@ extern "C" uint32_t CLU_RT_array_top(clu_slot *out, void *handle)
 {
     const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
     if (array->size == 0) {
-        array_failure("top: bounds");
+        return top_bounds;
     }
     cluck::read_element(out, array, static_cast<size_t>(array->size - 1));
     return CLU_RT_NORMAL;
