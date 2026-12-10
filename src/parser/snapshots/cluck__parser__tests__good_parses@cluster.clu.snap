@@ -1,0 +1,203 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/cluster.clu
+---
+src: |
+  intset = cluster is create, insert;
+      limit = 100
+      rep = array[int];
+      empty = 0
+      own created: int := 0
+      create = proc () returns (cvt)
+          return (rep$new())
+      end create
+      insert = proc (s: cvt, x: int)
+          rep$addh(s, x)
+      end insert
+      count = proc (s: rep) returns (int)
+          return (rep$size(s))
+      end count
+  end intset
+
+  start_up = proc ()
+  end start_up
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Cluster(
+              Cluster {
+                  name: "intset",
+                  operations: [
+                      "create",
+                      "insert",
+                  ],
+                  equates: [
+                      Equate {
+                          name: "limit",
+                          value: Expression(
+                              Primary(
+                                  IntLiteral(
+                                      100,
+                                  ),
+                              ),
+                          ),
+                      },
+                      Equate {
+                          name: "empty",
+                          value: Expression(
+                              Primary(
+                                  IntLiteral(
+                                      0,
+                                  ),
+                              ),
+                          ),
+                      },
+                  ],
+                  rep: Array(
+                      Int,
+                  ),
+                  own_vars: [
+                      InitializeVariable {
+                          name: "created",
+                          typ: Int,
+                          exp: Primary(
+                              IntLiteral(
+                                  0,
+                              ),
+                          ),
+                      },
+                  ],
+                  routines: [
+                      Procedure {
+                          name: "create",
+                          arg_list: [],
+                          returns: [
+                              Cvt,
+                          ],
+                          signals: [],
+                          body: RoutineBody {
+                              equates: [],
+                              own_vars: [],
+                              statements: [
+                                  Return(
+                                      [
+                                          Primary(
+                                              Invocation {
+                                                  target: TypeOperation {
+                                                      typ: Rep,
+                                                      name: "new",
+                                                      parameters: [],
+                                                  },
+                                                  args: [],
+                                              },
+                                          ),
+                                      ],
+                                  ),
+                              ],
+                          },
+                      },
+                      Procedure {
+                          name: "insert",
+                          arg_list: [
+                              Decl {
+                                  names: [
+                                      "s",
+                                  ],
+                                  typ: Cvt,
+                              },
+                              Decl {
+                                  names: [
+                                      "x",
+                                  ],
+                                  typ: Int,
+                              },
+                          ],
+                          returns: [],
+                          signals: [],
+                          body: RoutineBody {
+                              equates: [],
+                              own_vars: [],
+                              statements: [
+                                  Invocation {
+                                      target: TypeOperation {
+                                          typ: Rep,
+                                          name: "addh",
+                                          parameters: [],
+                                      },
+                                      args: [
+                                          Primary(
+                                              Identifier(
+                                                  "s",
+                                              ),
+                                          ),
+                                          Primary(
+                                              Identifier(
+                                                  "x",
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ],
+                          },
+                      },
+                      Procedure {
+                          name: "count",
+                          arg_list: [
+                              Decl {
+                                  names: [
+                                      "s",
+                                  ],
+                                  typ: Rep,
+                              },
+                          ],
+                          returns: [
+                              Int,
+                          ],
+                          signals: [],
+                          body: RoutineBody {
+                              equates: [],
+                              own_vars: [],
+                              statements: [
+                                  Return(
+                                      [
+                                          Primary(
+                                              Invocation {
+                                                  target: TypeOperation {
+                                                      typ: Rep,
+                                                      name: "size",
+                                                      parameters: [],
+                                                  },
+                                                  args: [
+                                                      Primary(
+                                                          Identifier(
+                                                              "s",
+                                                          ),
+                                                      ),
+                                                  ],
+                                              },
+                                          ),
+                                      ],
+                                  ),
+                              ],
+                          },
+                      },
+                  ],
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+  }

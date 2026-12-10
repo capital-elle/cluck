@@ -18,18 +18,19 @@ pub(super) fn parse_equate_list(
     Ok(equates)
 }
 
-/// Parse leading module equates up to the first procedure header.
+/// Parse equates up to the next module or routine header, such as `name = proc`. This is the
+/// equate list at the start of a module, and the lists before and after a cluster's `rep`.
 pub(super) fn parse_module_equate_list(
     ts: &mut TokenStream,
 ) -> Result<Vec<ast::SpannedEquate>, ParseError> {
     let mut equates = vec![];
     while let [Token::Identifier(name), Token::Equals] = ts.peek_n(2) {
         match ts.peek_n(3) {
-            [_, _, Token::Proc] => break,
-            // `iter` and `cluster` are CLU reserved words not yet lexed as keywords; stopping here
-            // lets `parse_module` report `expected proc` at the header instead of misparsing them
-            // as equate expressions.
-            [_, _, Token::Identifier(kind)] if kind == "iter" || kind == "cluster" => break,
+            [_, _, Token::Proc | Token::Cluster] => break,
+            // `iter` is a CLU reserved word not yet lexed as a keyword; stopping here lets
+            // `parse_module` report `expected proc` at the header instead of misparsing it as an
+            // equate expression.
+            [_, _, Token::Identifier(kind)] if kind == "iter" => break,
             _ => {}
         }
         equates.push(parse_equate(ts, name.clone())?);

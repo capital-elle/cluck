@@ -1,0 +1,13 @@
+intset = cluster is create, insert
+    rep = array[int]
+    create = proc () returns (cvt)
+        return (rep$new())
+    end create
+    insert = proc (s: CVT, x: int)
+        REP_count: int := 0
+        island: bool := false
+    end insert
+END intset
+counter = CLUSTER IS get
+    REP = int
+end counter

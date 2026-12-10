@@ -35,6 +35,10 @@ pub enum TokenKind {
     Resignal,
     Exit,
     Own,
+    Cluster,
+    Is,
+    Rep,
+    Cvt,
     LParen,
     RParen,
     LBracket,
@@ -117,6 +121,10 @@ impl TokenKind {
             TokenKind::Resignal => "resignal",
             TokenKind::Exit => "exit",
             TokenKind::Own => "own",
+            TokenKind::Cluster => "cluster",
+            TokenKind::Is => "is",
+            TokenKind::Rep => "rep",
+            TokenKind::Cvt => "cvt",
             TokenKind::LParen => "(",
             TokenKind::RParen => ")",
             TokenKind::LBracket => "[",
@@ -266,6 +274,16 @@ pub enum Token {
     Exit,
     #[regex("(?i)own")]
     Own,
+
+    // Clusters
+    #[regex("(?i)cluster")]
+    Cluster,
+    #[regex("(?i)is")]
+    Is,
+    #[regex("(?i)rep")]
+    Rep,
+    #[regex("(?i)cvt")]
+    Cvt,
 
     // Symbols
     #[token("(")]
@@ -470,6 +488,10 @@ impl Token {
             Token::Resignal => TokenKind::Resignal,
             Token::Exit => TokenKind::Exit,
             Token::Own => TokenKind::Own,
+            Token::Cluster => TokenKind::Cluster,
+            Token::Is => TokenKind::Is,
+            Token::Rep => TokenKind::Rep,
+            Token::Cvt => TokenKind::Cvt,
             Token::LParen => TokenKind::LParen,
             Token::RParen => TokenKind::RParen,
             Token::LBracket => TokenKind::LBracket,

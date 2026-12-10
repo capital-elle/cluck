@@ -1,0 +1,8 @@
+bag = cluster is create, elements
+    rep = array[int]
+    create = proc () returns (cvt)
+        return (rep$new())
+    end create
+    elements = iter (b: cvt) yields (int)
+    end elements
+end bag

@@ -323,7 +323,9 @@ impl<'lib> Analyzer<'lib> {
         analyzer.process_module_scope(ast)?;
         let mut signatures = Vec::with_capacity(ast.components.len());
         for item in &ast.components {
-            let ast::TopLevelItem::Procedure(procedure) = &item.node;
+            let ast::TopLevelItem::Procedure(procedure) = &item.node else {
+                return Err(cluster_unsupported().at(item.span));
+            };
             let signature = analyzer
                 .in_procedure(procedure, |_, heading| {
                     Ok(Signature {
@@ -358,7 +360,9 @@ impl<'lib> Analyzer<'lib> {
             self.bind_equate(name, value);
         }
         for item in &ast.components {
-            let ast::TopLevelItem::Procedure(p) = &item.node;
+            let ast::TopLevelItem::Procedure(p) = &item.node else {
+                return Err(cluster_unsupported().at(item.span));
+            };
             if self.cur_scope().contains_key(&p.name) {
                 return Err(SemanticError::DuplicateSymbol(p.name.clone()).at(item.span));
             }
@@ -412,6 +416,7 @@ impl<'lib> Analyzer<'lib> {
                 self.cur_signals = prev_signals;
                 Ok(TopLevelItem::Procedure(result?))
             }
+            ast::TopLevelItem::Cluster(_) => Err(cluster_unsupported()),
         }
     }
 
@@ -1601,6 +1606,11 @@ impl<'lib> Analyzer<'lib> {
         self.raise_op(&resolved);
         Ok((resolved.args()[1].clone(), result_typ))
     }
+}
+
+/// Clusters parse, but their semantics come in later work.
+pub(super) fn cluster_unsupported() -> SemanticError {
+    SemanticError::Unsupported("cluster definitions".to_owned())
 }
 
 fn resolve_signal_types<'a>(

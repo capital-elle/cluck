@@ -1,15 +1,16 @@
-//! Parse modules and their top-level procedures.
-//! Clusters and iterators are not yet supported.
+//! Parse modules and their top-level procedures and clusters.
+//! Iterators are not yet supported.
 
 use crate::lex::{token::TokenKind, Token, TokenStream};
 
 use super::{
     ast::{self, Module},
-    body::parse_routine_body,
+    body::{parse_own_vars, parse_routine_body},
+    cover,
     equate::parse_module_equate_list,
     parse_parenthesized_list,
     typespec::{parse_identifier, parse_typespec},
-    ParseError, SyntaxExpectation,
+    unexpected_syntax, ParseError, SyntaxExpectation,
 };
 
 /// This is the normal way and the normal entry point for compiling a CLU program
@@ -24,15 +25,17 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
     let mut components = vec![];
     while !ts.is_empty() {
         let component_span = ts.current_span();
-        ts.check_token_types(&[TokenKind::Identifier, TokenKind::Equals, TokenKind::Proc])?;
-
-        let Some(Token::Identifier(module_name)) = ts.advance().cloned() else {
-            unreachable!("checked above");
-        };
+        ts.check_token_types(&[TokenKind::Identifier, TokenKind::Equals])?;
+        let module_name = parse_identifier(ts)?;
         ts.advance(); // `=`
-        ts.advance(); // `proc`
 
-        let module = parse_proc(ts, module_name)?;
+        let module = if ts.eat_if(&Token::Proc) {
+            ast::TopLevelItem::Procedure(parse_proc(ts, module_name)?)
+        } else if ts.eat_if(&Token::Cluster) {
+            ast::TopLevelItem::Cluster(parse_cluster(ts, module_name)?)
+        } else {
+            return Err(unexpected_syntax(ts, SyntaxExpectation::ProcOrCluster));
+        };
         components.push(ast::Spanned::new(module, component_span));
     }
     Ok(Module {
@@ -41,8 +44,59 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
     })
 }
 
+/// Parse a cluster definition after `name = cluster`:
+/// cluster      = idn "=" "cluster" "is" idn, ... cluster_body "end" idn
+/// cluster_body = { equate } "rep" "=" type_spec { equate } { own_var } routine { routine }
+fn parse_cluster(ts: &mut TokenStream, name: String) -> Result<ast::Cluster, ParseError> {
+    ts.expect_next(&Token::Is)?;
+    let mut operations = vec![parse_spanned_identifier(ts)?];
+    while ts.eat_if(&Token::Comma) {
+        operations.push(parse_spanned_identifier(ts)?);
+    }
+    ts.skip_semi();
+
+    let mut equates = parse_module_equate_list(ts)?;
+    let rep_span = ts.current_span();
+    ts.expect_next(&Token::Rep)?;
+    ts.expect_next(&Token::Equals)?;
+    let rep_type = parse_typespec(ts)?;
+    let rep = ast::Spanned::new(rep_type, cover([rep_span, ts.previous_span()]));
+    ts.skip_semi();
+    equates.extend(parse_module_equate_list(ts)?);
+    let own_vars = parse_own_vars(ts)?;
+
+    let mut routines = vec![];
+    loop {
+        let routine_span = ts.current_span();
+        let routine_name = parse_identifier(ts)?;
+        ts.expect_next(&Token::Equals)?;
+        ts.expect_next(&Token::Proc)?;
+        let routine = parse_proc(ts, routine_name)?;
+        routines.push(ast::Spanned::new(routine, routine_span));
+        if ts.is_next(&Token::End) {
+            break;
+        }
+    }
+
+    parse_end_name(ts, &name)?;
+    Ok(ast::Cluster {
+        name,
+        operations,
+        equates,
+        rep,
+        own_vars,
+        routines,
+    })
+}
+
+fn parse_spanned_identifier(ts: &mut TokenStream) -> Result<ast::Spanned<String>, ParseError> {
+    let span = ts.current_span();
+    let name = parse_identifier(ts)?;
+    Ok(ast::Spanned::new(name, span))
+}
+
 /// Parse a procedure definition with its signature and body.
-fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::TopLevelItem, ParseError> {
+fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::Procedure, ParseError> {
     ts.expect_next(&Token::LParen)?;
     let args = parse_arg_list(ts)?;
     ts.expect_next(&Token::RParen)?;
@@ -61,12 +115,24 @@ fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::TopLevelItem, P
 
     let body = parse_routine_body(ts)?;
 
+    parse_end_name(ts, &name)?;
+    Ok(ast::Procedure {
+        name,
+        arg_list: args,
+        returns,
+        signals,
+        body,
+    })
+}
+
+/// Parse `end name [;]`, where `name` must match the name the definition was opened with.
+fn parse_end_name(ts: &mut TokenStream, name: &str) -> Result<(), ParseError> {
     ts.expect_next(&Token::End)?;
     match ts.advance().cloned() {
         Some(Token::Identifier(end_name)) if end_name == name => {}
         Some(Token::Identifier(got)) => {
             return Err(ParseError::EndNameMismatch {
-                expected: name,
+                expected: name.to_owned(),
                 got,
             });
         }
@@ -79,14 +145,7 @@ fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::TopLevelItem, P
         None => return Err(ParseError::UnexpectedEOF),
     }
     ts.skip_semi();
-
-    Ok(ast::TopLevelItem::Procedure(ast::Procedure {
-        name,
-        arg_list: args,
-        returns,
-        signals,
-        body,
-    }))
+    Ok(())
 }
 
 /// Parse one `name [ ( type_spec, ... ) ]` entry of a signals clause.

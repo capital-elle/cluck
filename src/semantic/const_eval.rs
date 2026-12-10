@@ -288,7 +288,9 @@ fn collect_type_references(
         | ast::TypeSpec::Int
         | ast::TypeSpec::Real
         | ast::TypeSpec::Char
-        | ast::TypeSpec::String => {}
+        | ast::TypeSpec::String
+        | ast::TypeSpec::Rep
+        | ast::TypeSpec::Cvt => {}
     }
 }
 
@@ -1798,7 +1800,9 @@ mod tests {
         let ast = parse_str(
             "start_up = proc ()\n  a = \"hi\\000\\377\"\n  b = a\n  c = b\n  s: string := c\nend start_up\n",
         );
-        let crate::parser::ast::TopLevelItem::Procedure(proc) = &ast.components[0].node;
+        let crate::parser::ast::TopLevelItem::Procedure(proc) = &ast.components[0].node else {
+            panic!("expected a procedure");
+        };
         let lib = Library::new();
         let analyzer = Analyzer::new("test", &lib);
         let values = evaluate_equates(&analyzer, &proc.body.equates).unwrap();
@@ -1840,7 +1844,9 @@ mod tests {
         src.push_str("end start_up\n");
 
         let ast = parse_str(&src);
-        let crate::parser::ast::TopLevelItem::Procedure(proc) = &ast.components[0].node;
+        let crate::parser::ast::TopLevelItem::Procedure(proc) = &ast.components[0].node else {
+            panic!("expected a procedure");
+        };
         let lib = Library::new();
         let analyzer = Analyzer::new("test", &lib);
         let values = evaluate_equates(&analyzer, &proc.body.equates).unwrap();

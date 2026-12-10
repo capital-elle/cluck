@@ -25,10 +25,7 @@ pub fn parse_body(ts: &mut TokenStream) -> Result<Body, ParseError> {
 ///                { statement }
 pub fn parse_routine_body(ts: &mut TokenStream) -> Result<RoutineBody, ParseError> {
     let equates = parse_equate_list(ts)?;
-    let mut own_vars = Vec::new();
-    while ts.is_next(&Token::Own) {
-        own_vars.push(parse_own_var(ts)?);
-    }
+    let own_vars = parse_own_vars(ts)?;
     let statements = parse_statements(ts)?;
     Ok(RoutineBody {
         equates,
@@ -45,6 +42,17 @@ fn parse_statements(ts: &mut TokenStream) -> Result<Vec<ast::SpannedStatement>, 
         statements.push(stmt);
     }
     Ok(statements)
+}
+
+/// Parse the `{ own_var }` list of a routine or cluster body.
+pub(super) fn parse_own_vars(
+    ts: &mut TokenStream,
+) -> Result<Vec<ast::SpannedStatement>, ParseError> {
+    let mut own_vars = Vec::new();
+    while ts.is_next(&Token::Own) {
+        own_vars.push(parse_own_var(ts)?);
+    }
+    Ok(own_vars)
 }
 
 /// Parse `own` followed by one of the three declaration forms:
