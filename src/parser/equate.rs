@@ -25,11 +25,11 @@ pub(super) fn parse_module_equate_list(
     let mut equates = vec![];
     while let [Token::Identifier(name), Token::Equals] = ts.peek_n(2) {
         match ts.peek_n(3) {
-            [_, _, Token::Proc] => break,
-            // `iter` and `cluster` are CLU reserved words not yet lexed as keywords; stopping here
-            // lets `parse_module` report `expected proc` at the header instead of misparsing them
-            // as equate expressions.
-            [_, _, Token::Identifier(kind)] if kind == "iter" || kind == "cluster" => break,
+            [_, _, Token::Proc | Token::Cluster] => break,
+            // `iter` is a CLU reserved word not yet lexed as a keyword; stopping here lets
+            // `parse_module` report `expected proc` at the header instead of misparsing it as an
+            // equate expression.
+            [_, _, Token::Identifier(kind)] if kind == "iter" => break,
             _ => {}
         }
         equates.push(parse_equate(ts, name.clone())?);

@@ -1,0 +1,124 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/cluster.clu
+---
+src: |
+  intset = cluster is create, insert
+      rep = array[int]
+      create = proc () returns (cvt)
+          return (rep$new())
+      end create
+      insert = proc (s: CVT, x: int)
+          REP_count: int := 0
+          island: bool := false
+      end insert
+  END intset
+  counter = CLUSTER IS get
+      REP = int
+  end counter
+tokens: |-
+  [
+      Identifier(
+          "intset",
+      ),
+      Equals,
+      Cluster,
+      Is,
+      Identifier(
+          "create",
+      ),
+      Comma,
+      Identifier(
+          "insert",
+      ),
+      Rep,
+      Equals,
+      Array,
+      LBracket,
+      Int,
+      RBracket,
+      Identifier(
+          "create",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Returns,
+      LParen,
+      Cvt,
+      RParen,
+      Return,
+      LParen,
+      Rep,
+      Dollar,
+      Identifier(
+          "new",
+      ),
+      LParen,
+      RParen,
+      RParen,
+      End,
+      Identifier(
+          "create",
+      ),
+      Identifier(
+          "insert",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      Identifier(
+          "s",
+      ),
+      Colon,
+      Cvt,
+      Comma,
+      Identifier(
+          "x",
+      ),
+      Colon,
+      Int,
+      RParen,
+      Identifier(
+          "rep_count",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      Identifier(
+          "island",
+      ),
+      Colon,
+      Bool,
+      Assign,
+      False,
+      End,
+      Identifier(
+          "insert",
+      ),
+      End,
+      Identifier(
+          "intset",
+      ),
+      Identifier(
+          "counter",
+      ),
+      Equals,
+      Cluster,
+      Is,
+      Identifier(
+          "get",
+      ),
+      Rep,
+      Equals,
+      Int,
+      End,
+      Identifier(
+          "counter",
+      ),
+  ]
