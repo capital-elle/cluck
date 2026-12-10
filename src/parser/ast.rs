@@ -48,10 +48,26 @@ pub struct Module {
 }
 
 /// A top-level item is a definition that can be found at the top level of a CLU program.
-/// Currently, only procedure definitions are supported.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {
     Procedure(Procedure),
+    Cluster(Cluster),
+}
+
+/// A cluster definition (CLU §13.3), which implements a new data type. This does not yet model
+/// type parameters, and its routines are procedures until iterators are supported.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cluster {
+    pub name: String,
+    /// The names in the `is` list: the type's operations, in source order.
+    pub operations: Vec<Spanned<String>>,
+    /// The equates before and after `rep`. They form one group (§8.3), so where each one sat
+    /// relative to `rep` isn't kept.
+    pub equates: Vec<SpannedEquate>,
+    pub rep: Spanned<TypeSpec>,
+    /// Each own variable is held as the declaration that follows `own`, as in `RoutineBody`.
+    pub own_vars: Vec<SpannedStatement>,
+    pub routines: Vec<Spanned<Procedure>>,
 }
 
 /// This represents a Procedure definition.  It has a name, an optional argument list, a return
@@ -122,6 +138,10 @@ pub enum TypeSpec {
     Struct(Vec<FieldSpec>),
     /// A type named by an identifier rather than a reserved word, such as `stream`.
     Named(String),
+    /// `rep`, a cluster's representation type.
+    Rep,
+    /// `cvt`: the cluster's type outside a routine and `rep` inside it.
+    Cvt,
 }
 
 /// The statement is a core building block of the language.  The types of statements will be built

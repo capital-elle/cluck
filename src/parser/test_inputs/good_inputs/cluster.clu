@@ -1,0 +1,18 @@
+intset = cluster is create, insert;
+    limit = 100
+    rep = array[int];
+    empty = 0
+    own created: int := 0
+    create = proc () returns (cvt)
+        return (rep$new())
+    end create
+    insert = proc (s: cvt, x: int)
+        rep$addh(s, x)
+    end insert
+    count = proc (s: rep) returns (int)
+        return (rep$size(s))
+    end count
+end intset
+
+start_up = proc ()
+end start_up

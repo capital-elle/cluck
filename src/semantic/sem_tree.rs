@@ -389,6 +389,8 @@ impl TypeSpec {
             ast::TypeSpec::Record(fields) => TypeSpec::Record(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Struct(fields) => TypeSpec::Struct(Self::resolve_fields(fields, named)?),
             ast::TypeSpec::Named(name) => named(name)?,
+            ast::TypeSpec::Rep => return Err(SemanticError::Unsupported("rep".to_owned())),
+            ast::TypeSpec::Cvt => return Err(SemanticError::Unsupported("cvt".to_owned())),
         })
     }
 

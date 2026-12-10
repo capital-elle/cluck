@@ -1,0 +1,14 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/cluster_end_name_mismatch.clu
+---
+src: |
+  bag = cluster is create
+      rep = array[int]
+      create = proc () returns (cvt)
+          return (rep$new())
+      end create
+  end sack
+err: |
+  mismatched name at 'end': expected 'bag', got 'sack'

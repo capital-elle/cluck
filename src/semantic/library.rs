@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::parser::ast;
 
-use super::analyzer::{Analyzer, Binding};
+use super::analyzer::{cluster_unsupported, Analyzer, Binding};
 use super::error::SemanticError;
 use super::sem_tree::{ExceptionSpec, TypeSpec};
 
@@ -164,20 +164,23 @@ impl Library {
         // Validate every name before mutating `self`, preserving the all-or-nothing guarantee
         // without cloning the library.
         let mut names = HashSet::new();
+        let mut procedures = Vec::with_capacity(module.components.len());
         for item in &module.components {
-            let ast::TopLevelItem::Procedure(procedure) = &item.node;
+            let ast::TopLevelItem::Procedure(procedure) = &item.node else {
+                return Err(LibraryError::Semantic(cluster_unsupported().at(item.span)));
+            };
             if self.lib.contains_key(&procedure.name)
                 || self.equates.contains_key(&procedure.name)
                 || !names.insert(procedure.name.as_str())
             {
                 return Err(LibraryError::DuplicateName(procedure.name.clone()));
             }
+            procedures.push(procedure);
         }
 
         let signatures =
             Analyzer::resolve_signatures(module, self).map_err(LibraryError::Semantic)?;
-        for (item, signature) in module.components.iter().zip(signatures) {
-            let ast::TopLevelItem::Procedure(procedure) = &item.node;
+        for (procedure, signature) in procedures.into_iter().zip(signatures) {
             self.add_native_proc(
                 &procedure.name,
                 mod_name,
@@ -279,7 +282,9 @@ mod tests {
         let mut library = Library::new();
         let before = library.clone();
         let mut broken = procedure("broken", Vec::new());
-        let TopLevelItem::Procedure(proc) = &mut broken.node;
+        let TopLevelItem::Procedure(proc) = &mut broken.node else {
+            panic!("expected a procedure");
+        };
         proc.returns = vec![ast::TypeSpec::Named("nosuch".to_owned())];
         let module = Module {
             equates: Vec::new(),

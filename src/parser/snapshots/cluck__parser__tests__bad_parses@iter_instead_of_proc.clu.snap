@@ -7,4 +7,4 @@ src: |
   count = iter(n: int) yields (int)
   end count
 err: |
-  unexpected token iter, expected proc at line 1, columns 9-13
+  unexpected token iter, expected proc or cluster at line 1, columns 9-13

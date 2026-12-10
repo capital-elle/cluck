@@ -18,7 +18,8 @@ pub(super) fn parse_equate_list(
     Ok(equates)
 }
 
-/// Parse leading module equates up to the first procedure header.
+/// Parse equates up to the next module or routine header, such as `name = proc`. This is the
+/// equate list at the start of a module, and the lists before and after a cluster's `rep`.
 pub(super) fn parse_module_equate_list(
     ts: &mut TokenStream,
 ) -> Result<Vec<ast::SpannedEquate>, ParseError> {

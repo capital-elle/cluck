@@ -26,6 +26,7 @@ pub enum SyntaxExpectation {
     Equate,
     Expression,
     OperationNameOrConstructor,
+    ProcOrCluster,
 }
 
 impl fmt::Display for SyntaxExpectation {
@@ -42,6 +43,7 @@ impl fmt::Display for SyntaxExpectation {
             SyntaxExpectation::OperationNameOrConstructor => {
                 "operation name, left bracket or left brace"
             }
+            SyntaxExpectation::ProcOrCluster => "proc or cluster",
         })
     }
 }
@@ -265,7 +267,9 @@ mod tests {
     fn parenthesized_equate_span_includes_closing_paren() {
         let ast = try_parse_located_str("start_up = proc()\n  limit = (10);\nend start_up\n")
             .expect("source should parse");
-        let ast::TopLevelItem::Procedure(proc) = &ast.components[0].node;
+        let ast::TopLevelItem::Procedure(proc) = &ast.components[0].node else {
+            panic!("expected a procedure");
+        };
         let span = proc.body.equates[0].span.expect("equate span");
         assert_eq!(span.to_string(), "line 2, columns 3-15");
     }

@@ -1,0 +1,14 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/cluster_missing_rep.clu
+---
+src: |
+  bag = cluster is create
+      size = 10
+      create = proc () returns (int)
+          return (size)
+      end create
+  end bag
+err: |
+  unexpected token create, expected rep at line 3, columns 5-11
