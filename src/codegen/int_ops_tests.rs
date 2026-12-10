@@ -1,30 +1,18 @@
 //! Run the int operations, since the IR snapshots can't show that they compute the right
-//! numbers or abort when they should.
-//!
-//! An abort kills the process, so each abort case runs in a child copy of this test binary. The
-//! child runs `abort_case_child` with the case's name in `ABORT_CASE`, and the parent checks
-//! how the child exited.
-
-use std::os::unix::process::ExitStatusExt;
-use std::process::Command;
+//! numbers or signal when they should.
 
 use inkwell::context::Context;
 use inkwell::execution_engine::ExecutionEngine;
 
 use super::{CodeGen, CodeGenContext};
 use crate::back_end::setup_target;
-use crate::testing::utils::{analyze_str, jit_engine, proc0, proc1, proc2, read_sibling_fixture};
+use crate::testing::utils::{
+    analyze_str, jit_engine, proc0, proc1, proc1_outcome, proc2, proc2_outcome,
+    read_sibling_fixture, string_bytes, TEST_SLOTS,
+};
 
 const FIXTURE: &str = "test_inputs/good/int_operations.clu";
 const OPERATORS_FIXTURE: &str = "test_inputs/good/int_operators.clu";
-const ABORT_CASE: &str = "CLUCK_INT_ABORT_CASE";
-
-/// The signal that `llvm.trap` raises: `ud2` on x86-64 raises SIGILL, and `brk` on AArch64
-/// raises SIGTRAP.
-#[cfg(not(target_arch = "aarch64"))]
-const TRAP_SIGNAL: i32 = 4;
-#[cfg(target_arch = "aarch64")]
-const TRAP_SIGNAL: i32 = 5;
 
 const EDGES: [i64; 11] = [
     i64::MIN,
@@ -138,7 +126,7 @@ fn div_and_mod_are_euclidean() {
 }
 
 #[test]
-fn skipped_divisions_do_not_abort() {
+fn skipped_divisions_do_not_signal() {
     with_engine(|engine| {
         let divides = binary(engine, "divides");
         let quotient_or_zero = binary(engine, "quotient_or_zero");
@@ -250,7 +238,7 @@ fn operator_div_and_mod_are_euclidean() {
 }
 
 #[test]
-fn skipped_operator_divisions_do_not_abort() {
+fn skipped_operator_divisions_do_not_signal() {
     with_fixture(OPERATORS_FIXTURE, |engine| {
         let divides = binary(engine, "divides_op");
         let quotient_or_zero = binary(engine, "quotient_or_zero_op");
@@ -278,105 +266,213 @@ fn operators_compose_in_loops_and_conditions() {
     });
 }
 
-/// The cases that must abort, as (case name, fixture, proc, arguments).
-const ABORTS: &[(&str, &str, &str, &[i64])] = &[
-    ("add_overflow", FIXTURE, "int_add", &[i64::MAX, 1]),
-    ("add_underflow", FIXTURE, "int_add", &[i64::MIN, -1]),
-    ("sub_overflow", FIXTURE, "int_sub", &[i64::MIN, 1]),
-    ("sub_from_zero", FIXTURE, "int_sub", &[0, i64::MIN]),
-    ("mul_overflow", FIXTURE, "int_mul", &[1 << 32, 1 << 31]),
-    ("mul_min_by_minus_one", FIXTURE, "int_mul", &[i64::MIN, -1]),
-    ("minus_min", FIXTURE, "int_minus", &[i64::MIN]),
-    ("div_by_zero", FIXTURE, "int_div", &[1, 0]),
-    ("div_zero_by_zero", FIXTURE, "int_div", &[0, 0]),
-    ("div_min_by_minus_one", FIXTURE, "int_div", &[i64::MIN, -1]),
-    ("mod_by_zero", FIXTURE, "int_mod", &[1, 0]),
-    ("power_negative_exponent", FIXTURE, "int_power", &[2, -1]),
+/// The cases that must signal, as (case name, fixture, proc, arguments, expected signal).
+const SIGNALS: &[(&str, &str, &str, &[i64], &str)] = &[
+    (
+        "add_overflow",
+        FIXTURE,
+        "int_add",
+        &[i64::MAX, 1],
+        "overflow",
+    ),
+    (
+        "add_underflow",
+        FIXTURE,
+        "int_add",
+        &[i64::MIN, -1],
+        "overflow",
+    ),
+    (
+        "sub_overflow",
+        FIXTURE,
+        "int_sub",
+        &[i64::MIN, 1],
+        "overflow",
+    ),
+    (
+        "sub_from_zero",
+        FIXTURE,
+        "int_sub",
+        &[0, i64::MIN],
+        "overflow",
+    ),
+    (
+        "mul_overflow",
+        FIXTURE,
+        "int_mul",
+        &[1 << 32, 1 << 31],
+        "overflow",
+    ),
+    (
+        "mul_min_by_minus_one",
+        FIXTURE,
+        "int_mul",
+        &[i64::MIN, -1],
+        "overflow",
+    ),
+    ("minus_min", FIXTURE, "int_minus", &[i64::MIN], "overflow"),
+    ("div_by_zero", FIXTURE, "int_div", &[1, 0], "zero_divide"),
+    (
+        "div_zero_by_zero",
+        FIXTURE,
+        "int_div",
+        &[0, 0],
+        "zero_divide",
+    ),
+    (
+        "div_min_by_minus_one",
+        FIXTURE,
+        "int_div",
+        &[i64::MIN, -1],
+        "overflow",
+    ),
+    ("mod_by_zero", FIXTURE, "int_mod", &[1, 0], "zero_divide"),
+    (
+        "power_negative_exponent",
+        FIXTURE,
+        "int_power",
+        &[2, -1],
+        "negative_exponent",
+    ),
     (
         "power_negative_exponent_of_zero",
         FIXTURE,
         "int_power",
         &[0, -1],
+        "negative_exponent",
     ),
-    ("power_overflow", FIXTURE, "int_power", &[2, 63]),
-    ("power_overflow_odd_bits", FIXTURE, "int_power", &[3, 40]),
+    ("power_overflow", FIXTURE, "int_power", &[2, 63], "overflow"),
+    (
+        "power_overflow_odd_bits",
+        FIXTURE,
+        "int_power",
+        &[3, 40],
+        "overflow",
+    ),
     (
         "power_overflow_on_square",
         FIXTURE,
         "int_power",
         &[1 << 32, 2],
+        "overflow",
     ),
-    ("power_min_squared", FIXTURE, "int_power", &[i64::MIN, 2]),
+    (
+        "power_min_squared",
+        FIXTURE,
+        "int_power",
+        &[i64::MIN, 2],
+        "overflow",
+    ),
     (
         "power_operator_overflow",
         FIXTURE,
         "power_operator",
         &[2, 63],
+        "overflow",
     ),
     (
         "power_operator_negative_exponent",
         FIXTURE,
         "power_operator",
         &[2, -1],
+        "negative_exponent",
     ),
     (
         "discarded_add_overflow",
         FIXTURE,
         "add_discarded",
         &[i64::MAX, 1],
+        "overflow",
     ),
     (
         "op_add_overflow",
         OPERATORS_FIXTURE,
         "op_add",
         &[i64::MAX, 1],
+        "overflow",
     ),
     (
         "op_add_underflow",
         OPERATORS_FIXTURE,
         "op_add",
         &[i64::MIN, -1],
+        "overflow",
     ),
     (
         "op_sub_overflow",
         OPERATORS_FIXTURE,
         "op_sub",
         &[i64::MIN, 1],
+        "overflow",
     ),
     (
         "op_sub_from_zero",
         OPERATORS_FIXTURE,
         "op_sub",
         &[0, i64::MIN],
+        "overflow",
     ),
     (
         "op_mul_overflow",
         OPERATORS_FIXTURE,
         "op_mul",
         &[1 << 32, 1 << 31],
+        "overflow",
     ),
     (
         "op_mul_min_by_minus_one",
         OPERATORS_FIXTURE,
         "op_mul",
         &[i64::MIN, -1],
+        "overflow",
     ),
-    ("op_minus_min", OPERATORS_FIXTURE, "op_minus", &[i64::MIN]),
-    ("op_div_by_zero", OPERATORS_FIXTURE, "op_div", &[1, 0]),
-    ("op_div_zero_by_zero", OPERATORS_FIXTURE, "op_div", &[0, 0]),
+    (
+        "op_minus_min",
+        OPERATORS_FIXTURE,
+        "op_minus",
+        &[i64::MIN],
+        "overflow",
+    ),
+    (
+        "op_div_by_zero",
+        OPERATORS_FIXTURE,
+        "op_div",
+        &[1, 0],
+        "zero_divide",
+    ),
+    (
+        "op_div_zero_by_zero",
+        OPERATORS_FIXTURE,
+        "op_div",
+        &[0, 0],
+        "zero_divide",
+    ),
     (
         "op_div_min_by_minus_one",
         OPERATORS_FIXTURE,
         "op_div",
         &[i64::MIN, -1],
+        "overflow",
     ),
-    ("op_mod_by_zero", OPERATORS_FIXTURE, "op_mod", &[1, 0]),
-    ("op_mod_zero_by_zero", OPERATORS_FIXTURE, "op_mod", &[0, 0]),
+    (
+        "op_mod_by_zero",
+        OPERATORS_FIXTURE,
+        "op_mod",
+        &[1, 0],
+        "zero_divide",
+    ),
+    (
+        "op_mod_zero_by_zero",
+        OPERATORS_FIXTURE,
+        "op_mod",
+        &[0, 0],
+        "zero_divide",
+    ),
 ];
 
-/// Cases that run near the abort boundary but must not abort, so that a child that always
-/// crashed couldn't pass `operations_abort_on_overflow`.
-const NO_ABORTS: &[(&str, &str, &str, &[i64])] = &[
+/// Cases that run near the signal boundary and must return normally, so an implementation that
+/// always signalled couldn't pass `operations_signal_on_error`.
+const NO_SIGNALS: &[(&str, &str, &str, &[i64])] = &[
     ("add_to_max", FIXTURE, "int_add", &[i64::MAX - 1, 1]),
     ("mul_to_min", FIXTURE, "int_mul", &[1 << 32, -(1 << 31)]),
     ("discarded_add", FIXTURE, "add_discarded", &[i64::MAX, 0]),
@@ -428,58 +524,77 @@ const NO_ABORTS: &[(&str, &str, &str, &[i64])] = &[
     ),
 ];
 
-fn run_case(case: &str) -> (std::process::ExitStatus, String) {
-    let output = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "codegen::int_ops_tests::abort_case_child",
-            "--test-threads=1",
-        ])
-        .env(ABORT_CASE, case)
-        .output()
-        .unwrap();
-    let printed = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    (output.status, printed)
-}
-
-#[test]
-fn operations_abort_on_overflow() {
-    for (case, ..) in ABORTS {
-        let (status, printed) = run_case(case);
-        assert_eq!(
-            status.signal(),
-            Some(TRAP_SIGNAL),
-            "{case} exited with {status}:\n{printed}"
-        );
-    }
-    for (case, ..) in NO_ABORTS {
-        let (status, printed) = run_case(case);
-        assert!(status.success(), "{case} exited with {status}:\n{printed}");
+fn call_int_proc(
+    engine: &ExecutionEngine,
+    case: &str,
+    name: &str,
+    args: &[i64],
+) -> (u32, [u64; TEST_SLOTS]) {
+    // SAFETY: every int test proc takes one or two CLU ints (`i64`) and writes at most 1 slot.
+    unsafe {
+        match args {
+            [a] => proc1_outcome::<i64>(engine, name)(*a),
+            [a, b] => proc2_outcome::<i64, i64>(engine, name)(*a, *b),
+            _ => panic!("{case} has {} arguments", args.len()),
+        }
     }
 }
 
-/// Run the case named by `ABORT_CASE`. Without it, as in a normal test run, this does nothing.
 #[test]
-fn abort_case_child() {
-    let Ok(case) = std::env::var(ABORT_CASE) else {
-        return;
-    };
-    let (_, fixture, name, args) = ABORTS
-        .iter()
-        .chain(NO_ABORTS)
-        .find(|(name, ..)| *name == case)
-        .unwrap_or_else(|| panic!("no case named {case}"));
-    with_fixture(fixture, |engine| match args {
-        [a] => {
-            unary(engine, name)(*a);
+fn operations_signal_on_error() {
+    for fixture in [FIXTURE, OPERATORS_FIXTURE] {
+        with_fixture(fixture, |engine| {
+            for (case, case_fixture, name, args, signal) in SIGNALS {
+                if *case_fixture != fixture {
+                    continue;
+                }
+                let (status, slots) = call_int_proc(engine, case, name, args);
+                assert_eq!(status, 1, "{case} should fail with unhandled {signal}");
+                let message = unsafe { string_bytes(slots[0]) };
+                assert_eq!(
+                    message,
+                    format!("unhandled exception: {signal}").as_bytes(),
+                    "{case}"
+                );
+            }
+            for (case, case_fixture, name, args) in NO_SIGNALS {
+                if *case_fixture != fixture {
+                    continue;
+                }
+                let (status, _) = call_int_proc(engine, case, name, args);
+                assert_eq!(status, 0, "{case} should return normally");
+            }
+        });
+    }
+}
+
+#[test]
+fn caught_and_resignaled_int_signals() {
+    with_fixture("test_inputs/good/builtin_inline_signals.clu", |engine| {
+        // SAFETY: each proc's parameters match the fixture's signature and write at most 1 slot.
+        unsafe {
+            let safe_div = proc2::<i64, i64>(engine, "safe_div");
+            assert_eq!(safe_div(10, 2) as i64, 5);
+            assert_eq!(safe_div(10, 0) as i64, 0);
+
+            let add_or_name = proc2::<i64, i64>(engine, "add_or_name");
+            assert_eq!(string_bytes(add_or_name(1, 2)), b"ok");
+            assert_eq!(string_bytes(add_or_name(i64::MAX, 1)), b"overflow");
+
+            let resignal_div = proc2_outcome::<i64, i64>(engine, "resignal_div");
+            let (status, slots) = resignal_div(10, 2);
+            assert_eq!(status, 0);
+            assert_eq!(slots[0] as i64, 5);
+            let (status, _) = resignal_div(10, 0);
+            assert_eq!(status, 2);
+
+            let unhandled_div = proc1_outcome::<i64>(engine, "unhandled_div");
+            let (status, slots) = unhandled_div(2);
+            assert_eq!(status, 0);
+            assert_eq!(slots[0] as i64, 5);
+            let (status, slots) = unhandled_div(0);
+            assert_eq!(status, 1);
+            assert_eq!(string_bytes(slots[0]), b"unhandled exception: zero_divide");
         }
-        [a, b] => {
-            binary(engine, name)(*a, *b);
-        }
-        _ => panic!("{case} has {} arguments", args.len()),
     });
 }

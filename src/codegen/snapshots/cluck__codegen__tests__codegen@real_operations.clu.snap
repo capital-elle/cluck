@@ -104,6 +104,8 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+
   define i32 @CLU_proc_real_add(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
@@ -909,8 +911,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow9, label %add.overflow.ok10
 
   add.overflow9:                                    ; preds = %add.underflow.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok10:                                ; preds = %add.underflow.ok
     store i64 %add.result, ptr %i, align 8

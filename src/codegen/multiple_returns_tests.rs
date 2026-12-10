@@ -128,6 +128,10 @@ fn ir_stores_each_result_in_its_own_slot() {
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
+    @str.0 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+    @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+    @str.2 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+
     define i32 @CLU_proc_divmod(ptr %out, i64 %a, i64 %b) {
     entry:
       %a1 = alloca i64, align 8
@@ -140,8 +144,8 @@ fn ir_stores_each_result_in_its_own_slot() {
       br i1 %div.is_zero, label %div.zero_divide, label %div.zero_divide.ok
 
     div.zero_divide:                                  ; preds = %entry
-      call void @llvm.trap()
-      unreachable
+      store ptr @str.0, ptr %out, align 8
+      ret i32 1
 
     div.zero_divide.ok:                               ; preds = %entry
       %div.is_min = icmp eq i64 %a3, -9223372036854775808
@@ -150,8 +154,8 @@ fn ir_stores_each_result_in_its_own_slot() {
       br i1 %div.overflows, label %div.overflow, label %div.overflow.ok
 
     div.overflow:                                     ; preds = %div.zero_divide.ok
-      call void @llvm.trap()
-      unreachable
+      store ptr @str.1, ptr %out, align 8
+      ret i32 1
 
     div.overflow.ok:                                  ; preds = %div.zero_divide.ok
       %div.sdiv = sdiv i64 %a3, %b4
@@ -167,8 +171,8 @@ fn ir_stores_each_result_in_its_own_slot() {
       br i1 %mod.is_zero, label %mod.zero_divide, label %mod.zero_divide.ok
 
     mod.zero_divide:                                  ; preds = %div.overflow.ok
-      call void @llvm.trap()
-      unreachable
+      store ptr @str.2, ptr %out, align 8
+      ret i32 1
 
     mod.zero_divide.ok:                               ; preds = %div.overflow.ok
       %mod.by_minus_one = icmp eq i64 %b6, -1
@@ -185,11 +189,6 @@ fn ir_stores_each_result_in_its_own_slot() {
       store i64 %mod, ptr %slot, align 8
       ret i32 0
     }
-
-    ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-    declare void @llvm.trap() #0
-
-    attributes #0 = { cold noreturn nounwind memory(inaccessiblemem: write) }
     "###);
 }
 

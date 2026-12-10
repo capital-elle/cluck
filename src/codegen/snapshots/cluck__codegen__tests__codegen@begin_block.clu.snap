@@ -21,6 +21,9 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+
   define i32 @CLU_proc_start_up(ptr %out) {
   entry:
     %x = alloca i64, align 8
@@ -41,8 +44,8 @@ ir: |
     br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
 
   mul.overflow:                                     ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   mul.overflow.ok:                                  ; preds = %entry
     %y5 = load i64, ptr %y, align 8
@@ -52,8 +55,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %mul.overflow.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %mul.overflow.ok
     store i64 %add.result, ptr %out, align 8
@@ -63,11 +66,7 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
-
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

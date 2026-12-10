@@ -112,6 +112,30 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @str.6 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
+  @str.7 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.8 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
+  @str.9 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.10 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.11 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.12 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.13 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.14 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.15 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.16 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.17 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.18 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @str.19 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @str.20 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.21 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @str.22 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+
   define i32 @CLU_proc_int_add(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
@@ -126,8 +150,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %entry
     store i64 %add.result, ptr %out, align 8
@@ -148,8 +172,8 @@ ir: |
     br i1 %sub.overflowed, label %sub.overflow, label %sub.overflow.ok
 
   sub.overflow:                                     ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   sub.overflow.ok:                                  ; preds = %entry
     store i64 %sub.result, ptr %out, align 8
@@ -170,8 +194,8 @@ ir: |
     br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
 
   mul.overflow:                                     ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   mul.overflow.ok:                                  ; preds = %entry
     store i64 %mul.result, ptr %out, align 8
@@ -190,8 +214,8 @@ ir: |
     br i1 %div.is_zero, label %div.zero_divide, label %div.zero_divide.ok
 
   div.zero_divide:                                  ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
 
   div.zero_divide.ok:                               ; preds = %entry
     %div.is_min = icmp eq i64 %a3, -9223372036854775808
@@ -200,8 +224,8 @@ ir: |
     br i1 %div.overflows, label %div.overflow, label %div.overflow.ok
 
   div.overflow:                                     ; preds = %div.zero_divide.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.4, ptr %out, align 8
+    ret i32 1
 
   div.overflow.ok:                                  ; preds = %div.zero_divide.ok
     %div.sdiv = sdiv i64 %a3, %b4
@@ -227,8 +251,8 @@ ir: |
     br i1 %mod.is_zero, label %mod.zero_divide, label %mod.zero_divide.ok
 
   mod.zero_divide:                                  ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.5, ptr %out, align 8
+    ret i32 1
 
   mod.zero_divide.ok:                               ; preds = %entry
     %mod.by_minus_one = icmp eq i64 %b4, -1
@@ -256,8 +280,8 @@ ir: |
     br i1 %pow.is_negative, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
   pow.negative_exponent:                            ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.6, ptr %out, align 8
+    ret i32 1
 
   pow.negative_exponent.ok:                         ; preds = %entry
     br label %pow.loop
@@ -291,8 +315,8 @@ ir: |
     ret i32 0
 
   pow.overflow:                                     ; preds = %pow.body
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.7, ptr %out, align 8
+    ret i32 1
 
   pow.overflow.ok:                                  ; preds = %pow.body
     br label %pow.loop
@@ -310,8 +334,8 @@ ir: |
     br i1 %pow.is_negative, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
   pow.negative_exponent:                            ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.8, ptr %out, align 8
+    ret i32 1
 
   pow.negative_exponent.ok:                         ; preds = %entry
     br label %pow.loop
@@ -345,8 +369,8 @@ ir: |
     ret i32 0
 
   pow.overflow:                                     ; preds = %pow.body
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.9, ptr %out, align 8
+    ret i32 1
 
   pow.overflow.ok:                                  ; preds = %pow.body
     br label %pow.loop
@@ -363,8 +387,8 @@ ir: |
     br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
 
   minus.overflow:                                   ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.10, ptr %out, align 8
+    ret i32 1
 
   minus.overflow.ok:                                ; preds = %entry
     store i64 %minus.result, ptr %out, align 8
@@ -538,8 +562,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.11, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %entry
     store i64 0, ptr %out, align 8
@@ -562,8 +586,8 @@ ir: |
     br i1 %minus.overflowed, label %minus.overflow, label %minus.overflow.ok
 
   minus.overflow:                                   ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.12, ptr %out, align 8
+    ret i32 1
 
   minus.overflow.ok:                                ; preds = %entry
     store i64 %minus.result, ptr %i, align 8
@@ -585,8 +609,8 @@ ir: |
     br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
 
   mul.overflow:                                     ; preds = %whilebody
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.13, ptr %out, align 8
+    ret i32 1
 
   mul.overflow.ok:                                  ; preds = %whilebody
     %gt = icmp sgt i64 %mul.result, 0
@@ -642,8 +666,8 @@ ir: |
     br label %ifcont
 
   minus.overflow22:                                 ; preds = %then14
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.14, ptr %out, align 8
+    ret i32 1
 
   minus.overflow.ok23:                              ; preds = %then14
     %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %total17, i64 %minus.result20)
@@ -652,24 +676,24 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %minus.overflow.ok23
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.15, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %minus.overflow.ok23
     store i64 %add.result, ptr %total, align 8
     br label %ifcont16
 
   add.overflow29:                                   ; preds = %else15
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.16, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok30:                                ; preds = %else15
     store i64 %add.result27, ptr %total, align 8
     br label %ifcont16
 
   add.overflow35:                                   ; preds = %ifcont
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.17, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok36:                                ; preds = %ifcont
     store i64 %add.result33, ptr %i, align 8
@@ -707,8 +731,8 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   mod.zero_divide:                                  ; preds = %true
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.18, ptr %out, align 8
+    ret i32 1
 
   mod.zero_divide.ok:                               ; preds = %true
     %mod.by_minus_one = icmp eq i64 %b5, -1
@@ -760,8 +784,8 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   div.zero_divide:                                  ; preds = %false
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.19, ptr %out, align 8
+    ret i32 1
 
   div.zero_divide.ok:                               ; preds = %false
     %div.is_min = icmp eq i64 %a4, -9223372036854775808
@@ -770,8 +794,8 @@ ir: |
     br i1 %div.overflows, label %div.overflow, label %div.overflow.ok
 
   div.overflow:                                     ; preds = %div.zero_divide.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.20, ptr %out, align 8
+    ret i32 1
 
   div.overflow.ok:                                  ; preds = %div.zero_divide.ok
     %div.sdiv = sdiv i64 %a4, %b5
@@ -798,8 +822,8 @@ ir: |
     br i1 %div.is_zero8, label %div.zero_divide9, label %div.zero_divide.ok10
 
   div.zero_divide9:                                 ; preds = %ifcont
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.21, ptr %out, align 8
+    ret i32 1
 
   div.zero_divide.ok10:                             ; preds = %ifcont
     %div.is_min11 = icmp eq i64 %a6, -9223372036854775808
@@ -808,8 +832,8 @@ ir: |
     br i1 %div.overflows13, label %div.overflow14, label %div.overflow.ok15
 
   div.overflow14:                                   ; preds = %div.zero_divide.ok10
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.22, ptr %out, align 8
+    ret i32 1
 
   div.overflow.ok15:                                ; preds = %div.zero_divide.ok10
     %div.sdiv16 = sdiv i64 %a6, %b7
@@ -826,9 +850,6 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
-
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
@@ -836,4 +857,3 @@ ir: |
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }

@@ -5,7 +5,9 @@
 //! the values of a signal.
 
 use inkwell::types::{BasicMetadataTypeEnum, BasicTypeEnum};
-use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum, FunctionValue, PointerValue};
+use inkwell::values::{
+    BasicMetadataValueEnum, BasicValueEnum, FunctionValue, IntValue, PointerValue,
+};
 use inkwell::AddressSpace;
 
 use super::error::CodeGenError;
@@ -370,19 +372,41 @@ fn check_handler_types(
     Ok(())
 }
 
+/// Return `failure(message)` to the current routine's caller.
+fn return_failure<'ctx>(
+    message: BasicValueEnum<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    store_slot(
+        caller_buffer(context)?,
+        0,
+        message,
+        &TypeSpec::String,
+        context,
+    )?;
+    return_status(FAILURE, context)
+}
+
 /// Emit a landing block that binds an exception's payload (values or name) and branches to the
 /// handler body.
 fn emit_handler_landing<'ctx>(
-    buffer: PointerValue<'ctx>,
+    buffer: Option<PointerValue<'ctx>>,
     exception_name: &str,
     handler: &HandlerTarget<'ctx>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
     match &handler.binding {
         HandlerBinding::Values(vars) => {
-            for (slot_index, (var_ptr, var_typ)) in (0u32..).zip(vars) {
-                let value = load_slot(buffer, slot_index, var_typ, "signal_value", context)?;
-                context.builder.build_store(*var_ptr, value)?;
+            if !vars.is_empty() {
+                let buffer = buffer.ok_or_else(|| {
+                    CodeGenError::BuildFailed(format!(
+                        "handler for '{exception_name}' expects values without an outcome buffer"
+                    ))
+                })?;
+                for (slot_index, (var_ptr, var_typ)) in (0u32..).zip(vars) {
+                    let value = load_slot(buffer, slot_index, var_typ, "signal_value", context)?;
+                    context.builder.build_store(*var_ptr, value)?;
+                }
             }
         }
         HandlerBinding::Name(var_ptr) => {
@@ -395,6 +419,40 @@ fn emit_handler_landing<'ctx>(
     context
         .builder
         .build_unconditional_branch(handler.body_block)?;
+    Ok(())
+}
+
+/// Branch to a handler for `signal`, or fail with `unhandled exception: <signal>`, when
+/// `condition` is true, and continue in a new block `{label}.ok` otherwise.
+pub(super) fn raise_if<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    condition: IntValue<'ctx>,
+    signal: &str,
+    label: &str,
+) -> Result<(), CodeGenError> {
+    let handler = context.resolve_handler(signal);
+    if let Some(ref handler) = handler {
+        check_handler_types(signal, &[], handler)?;
+    } else {
+        caller_buffer(context)?;
+    }
+    let function = context.current_function()?;
+    let raise_bb = context.context.append_basic_block(function, label);
+    let continue_bb = context
+        .context
+        .append_basic_block(function, &format!("{label}.ok"));
+    context
+        .builder
+        .build_conditional_branch(condition, raise_bb, continue_bb)?;
+
+    context.builder.position_at_end(raise_bb);
+    if let Some(ref handler) = handler {
+        emit_handler_landing(None, signal, handler, context)?;
+    } else {
+        return_failure(unhandled_message(signal, context), context)?;
+    }
+
+    context.builder.position_at_end(continue_bb);
     Ok(())
 }
 
@@ -476,33 +534,18 @@ pub(super) fn call_routine<'ctx>(
     for ((exception, handler), &block) in signals.iter().zip(&signal_handlers).zip(&signal_bbs) {
         context.builder.position_at_end(block);
         if let Some(handler) = handler {
-            emit_handler_landing(buffer, &exception.name, handler, context)?;
+            emit_handler_landing(Some(buffer), &exception.name, handler, context)?;
         } else {
-            let message = unhandled_message(&exception.name, context);
-            store_slot(
-                caller_buffer(context)?,
-                0,
-                message,
-                &TypeSpec::String,
-                context,
-            )?;
-            return_status(FAILURE, context)?;
+            return_failure(unhandled_message(&exception.name, context), context)?;
         }
     }
 
     context.builder.position_at_end(failure_bb);
     if let Some(ref handler) = failure_handler {
-        emit_handler_landing(buffer, "failure", handler, context)?;
+        emit_handler_landing(Some(buffer), "failure", handler, context)?;
     } else {
         let message = load_slot(buffer, 0, &TypeSpec::String, "message", context)?;
-        store_slot(
-            caller_buffer(context)?,
-            0,
-            message,
-            &TypeSpec::String,
-            context,
-        )?;
-        return_status(FAILURE, context)?;
+        return_failure(message, context)?;
     }
 
     context.builder.position_at_end(bad_status_bb);

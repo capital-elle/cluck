@@ -1,8 +1,8 @@
 //! Run the `**` fixtures, since the IR snapshots can't show that the loop computes the right
 //! numbers.
 //!
-//! A negative int exponent or an overflow aborts the process, so those cases are run in a child
-//! process by `int_ops_tests`.
+//! Negative int exponents and overflow signal `negative_exponent` and `overflow`; those cases are
+//! checked in `int_ops_tests`.
 
 use inkwell::context::Context;
 use inkwell::execution_engine::ExecutionEngine;
@@ -46,7 +46,7 @@ fn int_power_matches_pow_when_the_result_fits() {
             }
             assert_eq!(raise(0, 0), 1, "the manual defines power(0, 0) as 1");
             // The last pass doesn't use the next square of the factor, which here would be 2^64
-            // or larger, so these must not abort.
+            // or larger, so these must not signal.
             assert_eq!(raise(2, 62), 1 << 62);
             assert_eq!(raise(-2, 63), i64::MIN);
             assert_eq!(raise(3, 39), 3_i64.pow(39));

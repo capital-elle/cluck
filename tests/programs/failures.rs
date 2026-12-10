@@ -123,6 +123,28 @@ fn an_unhandled_exception_reaches_start_up_as_a_failure() {
     }
 }
 
+#[test]
+fn an_unhandled_builtin_signal_reaches_start_up_as_a_failure() {
+    let output = common::build_and_run(
+        "p = proc (y: int) returns (int) signals (zero_divide)\n\
+             return (10 / y)\n\
+         end p\n\n\
+         start_up = proc () returns (int)\n\
+             n: int := p(0)\n\
+                 except when zero_divide:\n\
+                     stream$putl(stream$primary_output(), \"caught\")\n\
+                 end\n\
+             return (0)\n\
+         end start_up\n",
+    );
+    assert_eq!(output.stdout, b"");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "failure: unhandled exception: zero_divide\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
 // Writes to /dev/full always fail, so the output is lost when it is flushed at exit.
 #[cfg(target_os = "linux")]
 #[test]

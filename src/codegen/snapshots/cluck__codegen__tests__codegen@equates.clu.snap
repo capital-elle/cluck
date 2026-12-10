@@ -58,6 +58,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"hi\00\FF" }, align 8
   @str.1 = private unnamed_addr constant { i64, [20 x i8] } { i64 20, [20 x i8] c"-9223372036854775808" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
   define i32 @CLU_proc_area(ptr %out, double %r) {
   entry:
@@ -343,8 +344,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow17, label %add.overflow.ok18
 
   add.overflow17:                                   ; preds = %call.ok14
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok18:                                ; preds = %call.ok14
     store i64 %add.result, ptr %out, align 8

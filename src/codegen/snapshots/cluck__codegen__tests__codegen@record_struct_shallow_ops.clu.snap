@@ -30,6 +30,8 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+
   define i32 @CLU_proc_same(ptr %out, ptr %p, ptr %q) {
   entry:
     %p1 = alloca ptr, align 8
@@ -116,11 +118,11 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %entry
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %entry
-    %status = call i32 @CLU_helper_struct_replace_size.1(ptr %buffer, ptr %s2, i64 %add.result)
+    %status = call i32 @CLU_helper_struct_replace_size.2(ptr %buffer, ptr %s2, i64 %add.result)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -137,7 +139,7 @@ ir: |
 
   call.ok:                                          ; preds = %add.overflow.ok
     %result = load ptr, ptr %buffer, align 8
-    %status4 = call i32 @CLU_helper_struct_replace_big.2(ptr %buffer, ptr %result, i1 true)
+    %status4 = call i32 @CLU_helper_struct_replace_big.3(ptr %buffer, ptr %result, i1 true)
     switch i32 %status4, label %call.bad_status6 [
       i32 0, label %call.ok7
       i32 1, label %call.failure5
@@ -165,7 +167,7 @@ ir: |
     store ptr %s, ptr %s1, align 8
     %r = alloca ptr, align 8
     %s2 = load ptr, ptr %s1, align 8
-    %status = call i32 @CLU_helper_struct_s2r.3(ptr %buffer, ptr %s2)
+    %status = call i32 @CLU_helper_struct_s2r.4(ptr %buffer, ptr %s2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -187,7 +189,7 @@ ir: |
     %slot = getelementptr inbounds i64, ptr %r3, i64 1
     store i64 0, ptr %slot, align 8
     %r4 = load ptr, ptr %r, align 8
-    %status5 = call i32 @CLU_helper_struct_r2s.4(ptr %buffer, ptr %r4)
+    %status5 = call i32 @CLU_helper_struct_r2s.5(ptr %buffer, ptr %r4)
     switch i32 %status5, label %call.bad_status7 [
       i32 0, label %call.ok8
       i32 1, label %call.failure6
@@ -243,10 +245,7 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #1
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #2
-
-  define private i32 @CLU_helper_struct_replace_size.1(ptr %out, ptr %arg1, i64 %arg2) {
+  define private i32 @CLU_helper_struct_replace_size.2(ptr %out, ptr %arg1, i64 %arg2) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_struct_constructor_new(ptr %buffer, i64 3, i1 false)
@@ -275,7 +274,7 @@ ir: |
 
   declare i32 @CLU_RT_struct_constructor_new(ptr, i64, i1 zeroext)
 
-  define private i32 @CLU_helper_struct_replace_big.2(ptr %out, ptr %arg1, i1 %arg2) {
+  define private i32 @CLU_helper_struct_replace_big.3(ptr %out, ptr %arg1, i1 %arg2) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_struct_constructor_new(ptr %buffer, i64 3, i1 false)
@@ -302,7 +301,7 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_helper_struct_s2r.3(ptr %out, ptr %arg1) {
+  define private i32 @CLU_helper_struct_s2r.4(ptr %out, ptr %arg1) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 3, i1 false)
@@ -327,7 +326,7 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_helper_struct_r2s.4(ptr %out, ptr %arg1) {
+  define private i32 @CLU_helper_struct_r2s.5(ptr %out, ptr %arg1) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_struct_constructor_new(ptr %buffer, i64 3, i1 false)
@@ -354,4 +353,3 @@ ir: |
 
   attributes #0 = { nocallback nofree nounwind willreturn memory(argmem: readwrite) }
   attributes #1 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #2 = { cold noreturn nounwind memory(inaccessiblemem: write) }

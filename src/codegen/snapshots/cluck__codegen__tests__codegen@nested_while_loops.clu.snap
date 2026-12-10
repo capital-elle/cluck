@@ -23,6 +23,10 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+
   define i32 @CLU_proc_start_up(ptr %out) {
   entry:
     %total = alloca i64, align 8
@@ -57,8 +61,8 @@ ir: |
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
   add.overflow:                                     ; preds = %whilebody4
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok:                                  ; preds = %whilebody4
     store i64 %add.result, ptr %total, align 8
@@ -69,8 +73,8 @@ ir: |
     br i1 %add.overflowed14, label %add.overflow15, label %add.overflow.ok16
 
   add.overflow15:                                   ; preds = %add.overflow.ok
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok16:                                ; preds = %add.overflow.ok
     store i64 %add.result13, ptr %j, align 8
@@ -84,8 +88,8 @@ ir: |
     br i1 %add.overflowed20, label %add.overflow21, label %add.overflow.ok22
 
   add.overflow21:                                   ; preds = %whileexit5
-    call void @llvm.trap()
-    unreachable
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   add.overflow.ok22:                                ; preds = %whileexit5
     store i64 %add.result19, ptr %i, align 8
@@ -100,8 +104,4 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  ; Function Attrs: cold noreturn nounwind memory(inaccessiblemem: write)
-  declare void @llvm.trap() #1
-
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
-  attributes #1 = { cold noreturn nounwind memory(inaccessiblemem: write) }
