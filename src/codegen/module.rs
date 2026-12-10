@@ -1,5 +1,5 @@
-//! Code generation for a CLU module and its top-level procedures.
-//! Iterators and clusters are not yet supported.
+//! Code generation for a CLU module: its procedures and clusters.
+//! Iterators are not yet supported.
 
 use inkwell::module::Linkage;
 use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
@@ -28,19 +28,12 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         // Pre-declare every locally-defined procedure so that a call to one which appears
         // later in the file (a forward reference) can still find its declaration; each
         // procedure's own codegen below reuses this declaration rather than creating a duplicate.
-        for c in &self.components {
-            match c {
-                sem_tree::TopLevelItem::Procedure(p) => {
-                    declare_procedure(p, context)?;
-                }
-            };
+        for procedure in self.components.iter().flat_map(|c| c.procedures()) {
+            declare_procedure(procedure, context)?;
         }
         let mut last = Err(CodeGenError::Unimplemented);
-        for c in &self.components {
-            let value = match c {
-                sem_tree::TopLevelItem::Procedure(p) => p.codegen(context)?,
-            };
-            last = Ok(value);
+        for procedure in self.components.iter().flat_map(|c| c.procedures()) {
+            last = Ok(procedure.codegen(context)?);
         }
         last
     }

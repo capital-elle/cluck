@@ -15,9 +15,9 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, ClusterRoutine, Library};
 use super::sem_tree::{
-    Body, Decl, ExceptionSpec, Expression, FieldInit, HandlerArgs, Module, OthersHandler, OwnVar,
-    Primary, Procedure, Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression,
-    WhenHandler,
+    Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, HandlerArgs, Module, OthersHandler,
+    OwnVar, Primary, Procedure, Prototype, RoutineBody, Statement, TopLevelItem, TypeSpec,
+    TypedExpression, WhenHandler,
 };
 
 /// A symbol bound in a lexical scope.
@@ -422,10 +422,10 @@ impl<'lib> Analyzer<'lib> {
                         tli_list.push(TopLevelItem::Procedure(procedure));
                     }
                     ast::TopLevelItem::Cluster(c) => {
-                        let routines = analyzer
+                        let cluster = analyzer
                             .process_cluster(c)
                             .map_err(|error| error.at(item.span))?;
-                        tli_list.extend(routines.into_iter().map(TopLevelItem::Procedure));
+                        tli_list.push(TopLevelItem::Cluster(cluster));
                     }
                 }
             }
@@ -452,11 +452,11 @@ impl<'lib> Analyzer<'lib> {
     /// Analyze each routine of a cluster as a procedure named `cluster$routine`. The routines
     /// can call each other by their bare names (CLU §13.3), and the whole cluster is one module
     /// for the rule that a name is either local or external (§8.1).
-    fn process_cluster(&mut self, cluster: &ast::Cluster) -> Result<Vec<Procedure>, SemanticError> {
+    fn process_cluster(&mut self, cluster: &ast::Cluster) -> Result<Cluster, SemanticError> {
         let Some(routines) = self.lib.cluster(&cluster.name) else {
             return Err(SemanticError::UndefinedSymbol(cluster.name.clone()));
         };
-        self.in_cluster(cluster, |analyzer| {
+        let routines = self.in_cluster(cluster, |analyzer| {
             cluster
                 .routines
                 .iter()
@@ -476,6 +476,10 @@ impl<'lib> Analyzer<'lib> {
                         .map_err(|error| error.at(routine.span))
                 })
                 .collect()
+        })?;
+        Ok(Cluster {
+            name: cluster.name.clone(),
+            routines,
         })
     }
 

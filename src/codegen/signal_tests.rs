@@ -223,7 +223,9 @@ end caller",
 fn a_signal_value_of_the_wrong_type_is_rejected() {
     let (module, _) = analyze_str("p = proc ()\n    signal failure(\"x\")\nend p");
     let mut module = module.expect("source should analyze");
-    let TopLevelItem::Procedure(procedure) = &mut module.components[0];
+    let TopLevelItem::Procedure(procedure) = &mut module.components[0] else {
+        panic!("the first item should be a procedure");
+    };
     let Statement::Signal { values, .. } = &mut procedure.body.statements[0] else {
         panic!("p should start with its signal");
     };
