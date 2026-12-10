@@ -2,7 +2,7 @@
 
 use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::types::BasicTypeEnum;
-use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
+use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, FunctionValue, IntValue};
 
 use super::bool_ops::emit_bool_op;
 use super::char_ops::emit_char_op;
@@ -338,8 +338,9 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
     }
 }
 
-/// Encode a value as the 64-bit word that runtime functions take for an element.
-fn encode_word<'ctx>(
+/// Encode a value as a 64-bit word: the word runtime functions take for an element, or a cluster
+/// value whose rep is `typ`.
+pub(super) fn encode_word<'ctx>(
     val: AnyValueEnum<'ctx>,
     typ: &TypeSpec,
     context: &CodeGenContext<'ctx>,
@@ -368,6 +369,35 @@ fn encode_word<'ctx>(
             .as_any_value_enum(),
     };
     Ok(word)
+}
+
+/// Decode a 64-bit word that `encode_word` made from a value of type `typ`.
+pub(super) fn decode_word<'ctx>(
+    word: IntValue<'ctx>,
+    typ: &TypeSpec,
+    context: &CodeGenContext<'ctx>,
+) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+    let llvm_type = typ.to_basic_type(context);
+    let value = match typ {
+        // The truncation is a no-op for i64 values.
+        TypeSpec::Int | TypeSpec::Bool | TypeSpec::Null | TypeSpec::Char | TypeSpec::Cluster(_) => {
+            context
+                .builder
+                .build_int_truncate_or_bit_cast(word, llvm_type.into_int_type(), "value")?
+                .into()
+        }
+        TypeSpec::Real => context.builder.build_bit_cast(word, llvm_type, "value")?,
+        TypeSpec::String
+        | TypeSpec::Array(_)
+        | TypeSpec::Sequence(_)
+        | TypeSpec::Record(_)
+        | TypeSpec::Struct(_)
+        | TypeSpec::Stream => context
+            .builder
+            .build_int_to_ptr(word, llvm_type.into_pointer_type(), "value")?
+            .into(),
+    };
+    Ok(value)
 }
 
 #[cfg(test)]

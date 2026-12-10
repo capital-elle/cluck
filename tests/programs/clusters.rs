@@ -48,3 +48,61 @@ fn a_program_calls_the_operations_of_a_cluster_in_another_file() {
     assert_eq!(stdout, "42\n7\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn cvt_values_keep_their_rep_across_the_cluster_boundary() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        "point = cluster is create, shift, get_x, same_x
+             rep = record[x, y: int]
+             create = proc (x, y: int) returns (cvt)
+                 return (rep${x: x, y: y})
+             end create
+             shift = proc (p: cvt, dx: int) returns (cvt)
+                 return (rep${x: p.x + dx, y: p.y})
+             end shift
+             get_x = proc (p: cvt) returns (int)
+                 return (p.x)
+             end get_x
+             same_x = proc (a, b: cvt) returns (bool)
+                 return (a.x = b.x)
+             end same_x
+         end point
+
+         meters = cluster is create, value
+             rep = real
+             create = proc (r: real) returns (cvt) signals (negative(cvt))
+                 if r < 0.0 then
+                     signal negative(r)
+                 end
+                 return (r)
+             end create
+             value = proc (m: cvt) returns (real)
+                 return (m)
+             end value
+         end meters
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             p: point := point$shift(point$create(3, 4), 2)
+             stream$putl(out, int$unparse(point$get_x(p)))
+             if point$same_x(p, point$create(5, 0)) then
+                 stream$putl(out, \"same\")
+             end
+             m: meters := meters$create(-1.5)
+                 except when negative (bad: meters): m := bad
+                 end
+             stream$putl(out, real$unparse(meters$value(m)))
+             return (0)
+         end start_up\n",
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu"], &[]))
+        .output()
+        .expect("compiled program should execute");
+    let (stdout, code) = stdout_and_exit_code(output);
+    assert_eq!(stdout, "5\nsame\n-1.5\n");
+    assert_eq!(code, Some(0));
+}

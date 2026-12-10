@@ -4,6 +4,7 @@
 use inkwell::module::Linkage;
 use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 
+use super::builtin::decode_word;
 use super::error::CodeGenError;
 use super::expression::codegen_string_literal;
 use super::outcome::{
@@ -79,17 +80,28 @@ impl sem_tree::Procedure {
         context: &CodeGenContext<'ctx>,
     ) -> Result<(), CodeGenError> {
         // The first parameter is the caller's outcome buffer.
-        for ((name, typ), arg) in self
+        let params = self
             .arg_list
             .iter()
-            .flat_map(|d| d.params())
-            .zip(fn_val.get_param_iter().skip(1))
-        {
+            .flat_map(|decl| decl.names.iter().map(move |name| (name, decl)));
+        for ((name, decl), arg) in params.zip(fn_val.get_param_iter().skip(1)) {
+            let value = match &decl.abstract_typ {
+                None => arg,
+                // A `cvt` formal arrives as a cluster word, which the body sees as the rep.
+                Some(sem_tree::TypeSpec::Cluster(_)) => {
+                    decode_word(arg.into_int_value(), &decl.typ, context)?
+                }
+                Some(typ) => {
+                    return Err(CodeGenError::BuildFailed(format!(
+                        "formal '{name}' converts from {typ}, which is not a cluster type"
+                    )))
+                }
+            };
             let var = context
                 .builder
-                .build_alloca(typ.to_basic_type(context), name)?;
-            context.builder.build_store(var, arg)?;
-            context.add_symbol(name, var, typ)?;
+                .build_alloca(decl.typ.to_basic_type(context), name)?;
+            context.builder.build_store(var, value)?;
+            context.add_symbol(name, var, &decl.typ)?;
         }
         context.with_scope(|| self.body.codegen(&self.name, context))?;
 
@@ -118,14 +130,10 @@ fn declare_procedure<'ctx>(
     proc: &sem_tree::Procedure,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    if proc.arg_list.iter().any(|decl| decl.abstract_typ.is_some()) {
-        return Err(CodeGenError::Unimplemented);
-    }
     let arg_types = proc
         .arg_list
         .iter()
-        .flat_map(|decl| decl.params())
-        .map(|(_, typ)| typ);
+        .flat_map(|decl| decl.names.iter().map(|_| decl.outside_typ()));
     let declared = context
         .module
         .get_function(&proc_symbol(&proc.name))

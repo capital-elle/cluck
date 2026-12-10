@@ -1,0 +1,278 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/cluster_rep_cvt.clu
+---
+src: |
+  % A cvt value crosses its cluster's boundary as one 64-bit word, and each routine converts it to
+  % and from the rep (CLU 13.3): a pointer, a real and a bool each take one instruction.
+  point = cluster is create, get_x
+      rep = record[x, y: int]
+      create = proc (x, y: int) returns (cvt)
+          return (rep${x: x, y: y})
+      end create
+      get_x = proc (p: cvt) returns (int)
+          return (p.x)
+      end get_x
+  end point
+
+  meters = cluster is create, value
+      rep = real
+      create = proc (r: real) returns (cvt) signals (negative(cvt))
+          if r < 0.0 then
+              signal negative(r)
+          end
+          return (r)
+      end create
+      value = proc (m: cvt) returns (real)
+          return (m)
+      end value
+  end meters
+
+  flag = cluster is create, is_set
+      rep = bool
+      create = proc (b: bool) returns (cvt)
+          return (b)
+      end create
+      is_set = proc (f: cvt) returns (bool)
+          return (f)
+      end is_set
+  end flag
+
+  start_up = proc ()
+      x: int := point$get_x(point$create(1, 2))
+      r: real := meters$value(meters$create(2.5))
+      b: bool := flag$is_set(flag$create(true))
+  end start_up
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: negative" }, align 8
+
+  define i32 @"CLU_proc_point$create"(ptr %out, i64 %x, i64 %y) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %x1 = alloca i64, align 8
+    store i64 %x, ptr %x1, align 8
+    %y2 = alloca i64, align 8
+    store i64 %y, ptr %y2, align 8
+    %x3 = load i64, ptr %x1, align 8
+    %y4 = load i64, ptr %y2, align 8
+    %status = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 2, i1 true)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    store i64 %x3, ptr %result, align 8
+    %slot = getelementptr inbounds i64, ptr %result, i64 1
+    store i64 %y4, ptr %slot, align 8
+    %word = ptrtoint ptr %result to i64
+    store i64 %word, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_point$get_x"(ptr %out, i64 %p) {
+  entry:
+    %value = inttoptr i64 %p to ptr
+    %p1 = alloca ptr, align 8
+    store ptr %value, ptr %p1, align 8
+    %p2 = load ptr, ptr %p1, align 8
+    %x = load i64, ptr %p2, align 8
+    store i64 %x, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_meters$create"(ptr %out, double %r) {
+  entry:
+    %r1 = alloca double, align 8
+    store double %r, ptr %r1, align 8
+    %r2 = load double, ptr %r1, align 8
+    %lt = fcmp olt double %r2, 0.000000e+00
+    %ifcond = icmp ne i1 %lt, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    %r3 = load double, ptr %r1, align 8
+    %word = bitcast double %r3 to i64
+    store i64 %word, ptr %out, align 8
+    ret i32 2
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %r4 = load double, ptr %r1, align 8
+    %word5 = bitcast double %r4 to i64
+    store i64 %word5, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_meters$value"(ptr %out, i64 %m) {
+  entry:
+    %value = bitcast i64 %m to double
+    %m1 = alloca double, align 8
+    store double %value, ptr %m1, align 8
+    %m2 = load double, ptr %m1, align 8
+    store double %m2, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_flag$create"(ptr %out, i1 %b) {
+  entry:
+    %b1 = alloca i1, align 1
+    store i1 %b, ptr %b1, align 1
+    %b2 = load i1, ptr %b1, align 1
+    %word = zext i1 %b2 to i64
+    store i64 %word, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_flag$is_set"(ptr %out, i64 %f) {
+  entry:
+    %value = trunc i64 %f to i1
+    %f1 = alloca i1, align 1
+    store i1 %value, ptr %f1, align 1
+    %f2 = load i1, ptr %f1, align 1
+    %byte = zext i1 %f2 to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_start_up(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %x = alloca i64, align 8
+    %status = call i32 @"CLU_proc_point$create"(ptr %buffer, i64 1, i64 2)
+    %r = alloca double, align 8
+    %b = alloca i1, align 1
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    %status1 = call i32 @"CLU_proc_point$get_x"(ptr %buffer, i64 %result)
+    switch i32 %status1, label %call.bad_status3 [
+      i32 0, label %call.ok4
+      i32 1, label %call.failure2
+    ]
+
+  call.failure2:                                    ; preds = %call.ok
+    %message5 = load ptr, ptr %buffer, align 8
+    store ptr %message5, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status3:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status1)
+    unreachable
+
+  call.ok4:                                         ; preds = %call.ok
+    %result6 = load i64, ptr %buffer, align 8
+    store i64 %result6, ptr %x, align 8
+    %status7 = call i32 @"CLU_proc_meters$create"(ptr %buffer, double 2.500000e+00)
+    switch i32 %status7, label %call.bad_status9 [
+      i32 0, label %call.ok10
+      i32 1, label %call.failure8
+      i32 2, label %call.unhandled.negative
+    ]
+
+  call.failure8:                                    ; preds = %call.ok4
+    %message11 = load ptr, ptr %buffer, align 8
+    store ptr %message11, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status9:                                 ; preds = %call.ok4
+    call void @CLU_RT_bad_status(i32 %status7)
+    unreachable
+
+  call.unhandled.negative:                          ; preds = %call.ok4
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  call.ok10:                                        ; preds = %call.ok4
+    %result12 = load i64, ptr %buffer, align 8
+    %status13 = call i32 @"CLU_proc_meters$value"(ptr %buffer, i64 %result12)
+    switch i32 %status13, label %call.bad_status15 [
+      i32 0, label %call.ok16
+      i32 1, label %call.failure14
+    ]
+
+  call.failure14:                                   ; preds = %call.ok10
+    %message17 = load ptr, ptr %buffer, align 8
+    store ptr %message17, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status15:                                ; preds = %call.ok10
+    call void @CLU_RT_bad_status(i32 %status13)
+    unreachable
+
+  call.ok16:                                        ; preds = %call.ok10
+    %result18 = load double, ptr %buffer, align 8
+    store double %result18, ptr %r, align 8
+    %status19 = call i32 @"CLU_proc_flag$create"(ptr %buffer, i1 true)
+    switch i32 %status19, label %call.bad_status21 [
+      i32 0, label %call.ok22
+      i32 1, label %call.failure20
+    ]
+
+  call.failure20:                                   ; preds = %call.ok16
+    %message23 = load ptr, ptr %buffer, align 8
+    store ptr %message23, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status21:                                ; preds = %call.ok16
+    call void @CLU_RT_bad_status(i32 %status19)
+    unreachable
+
+  call.ok22:                                        ; preds = %call.ok16
+    %result24 = load i64, ptr %buffer, align 8
+    %status25 = call i32 @"CLU_proc_flag$is_set"(ptr %buffer, i64 %result24)
+    switch i32 %status25, label %call.bad_status27 [
+      i32 0, label %call.ok28
+      i32 1, label %call.failure26
+    ]
+
+  call.failure26:                                   ; preds = %call.ok22
+    %message29 = load ptr, ptr %buffer, align 8
+    store ptr %message29, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status27:                                ; preds = %call.ok22
+    call void @CLU_RT_bad_status(i32 %status25)
+    unreachable
+
+  call.ok28:                                        ; preds = %call.ok22
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    store i1 %flag, ptr %b, align 1
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_record_constructor_new(ptr, i64, i1 zeroext)
+
+  declare void @CLU_RT_bad_status(i32)
