@@ -1,0 +1,11 @@
+% up and down are reserved words in any case; longer names that start with them are identifiers.
+p = cluster is make
+    rep = int
+    make = proc (n: int) returns (p)
+        upper: p := UP(n)
+        downs: int := Down(upper)
+        return (up(down(upper) + downs))
+    end make
+end p
+start_up = proc ()
+end start_up
