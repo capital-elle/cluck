@@ -1,0 +1,16 @@
+counter = cluster is double, same
+    rep = int
+    double = proc (n: int) returns (int)
+        return (add(n, n))
+    end double
+    same = proc (c: counter) returns (counter)
+        return (c)
+    end same
+    add = proc (a, b: int) returns (int)
+        return (a + b)
+    end add
+end counter
+
+start_up = proc ()
+    n: int := counter$double(3)
+end start_up
