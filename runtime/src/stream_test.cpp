@@ -93,14 +93,35 @@ TEST(StreamRuntimeTest, StreamsComeFromTheCollector)
     EXPECT_EQ(gc_kind(out.stream()), GcKind::PointerFree);
 }
 
-#if GTEST_HAS_DEATH_TEST
-TEST(StreamRuntimeDeathTest, WritingToAStreamThatCannotBeWrittenAborts)
+TEST(StreamRuntimeTest, WritingToAStreamThatCannotBeWrittenSignalsNotPossible)
 {
+    using cluck::test::gc_kind;
+    using cluck::test::GcKind;
+    using cluck::test::text_of;
     std::FILE *input = std::fopen("/dev/null", "r");
     ASSERT_NE(input, nullptr);
     void *stream = cluck::new_stream(input);
-    EXPECT_DEATH(cluck::test::stream_puts(stream, make("x")), "puts: not_possible");
-    EXPECT_DEATH(cluck::test::stream_putl(stream, make("")), "putl: not_possible");
+
+    clu_slot out[1] = {};
+    EXPECT_EQ(CLU_RT_stream_puts(out, stream, make("x")), 2u);
+    ASSERT_NE(out[0].p, nullptr);
+    EXPECT_FALSE(text_of(out[0].p).empty());
+    EXPECT_EQ(gc_kind(out[0].p), GcKind::PointerFree);
+    EXPECT_FALSE(std::ferror(input));
+
+    out[0].p = nullptr;
+    EXPECT_EQ(CLU_RT_stream_putl(out, stream, make("")), 2u);
+    ASSERT_NE(out[0].p, nullptr);
+    EXPECT_FALSE(text_of(out[0].p).empty());
+    EXPECT_EQ(gc_kind(out[0].p), GcKind::PointerFree);
+    EXPECT_FALSE(std::ferror(input));
+
+    out[0].p = nullptr;
+    EXPECT_EQ(CLU_RT_stream_putl(out, stream, make("x")), 2u);
+    ASSERT_NE(out[0].p, nullptr);
+    EXPECT_FALSE(text_of(out[0].p).empty());
+    EXPECT_EQ(gc_kind(out[0].p), GcKind::PointerFree);
+    EXPECT_FALSE(std::ferror(input));
+
     std::fclose(input);
 }
-#endif
