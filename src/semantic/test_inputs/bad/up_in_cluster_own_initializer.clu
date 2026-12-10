@@ -1,0 +1,9 @@
+% up and down are only valid in the body of a cluster's operation (CLU 10.10), so not in the
+% initializer of a cluster's own variable.
+box = cluster is get
+    rep = int
+    own stored: box := up(7)
+    get = proc () returns (box)
+        return (stored)
+    end get
+end box

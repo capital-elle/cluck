@@ -132,6 +132,33 @@ pub(super) fn evaluate_equates(
         .collect()
 }
 
+/// The name a cluster's `rep` has in its equate group. `rep` is a reserved word, so no equate can
+/// have this name.
+const REP: &str = "rep";
+
+/// Evaluate a cluster's equates and its rep, which form one group (CLU §8.3, §13.3), so either
+/// may refer to the other. Returns the rep and the equates in source order.
+pub(super) fn evaluate_cluster_equates(
+    analyzer: &Analyzer,
+    rep: &ast::Spanned<ast::TypeSpec>,
+    equates: &[ast::SpannedEquate],
+) -> Result<(TypeSpec, Vec<(String, EquateValue)>), SemanticError> {
+    let rep_equate = ast::Equate {
+        name: REP.to_owned(),
+        value: ast::Constant::Type(rep.node.clone()),
+    };
+    let group: Vec<_> = equates
+        .iter()
+        .cloned()
+        .chain([ast::Spanned::new(rep_equate, rep.span)])
+        .collect();
+    let mut values = evaluate_equates(analyzer, &group)?;
+    match values.pop() {
+        Some((_, EquateValue::Type(rep))) => Ok((rep, values)),
+        _ => Err(SemanticError::InvalidState),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Visit {
     Unvisited,
@@ -283,13 +310,17 @@ fn collect_type_references(
                 collect_type_references(&field.typ, span, index, found);
             }
         }
+        ast::TypeSpec::Rep => {
+            if let Some(&i) = index.get(REP) {
+                found.push((i, span));
+            }
+        }
         ast::TypeSpec::Null
         | ast::TypeSpec::Bool
         | ast::TypeSpec::Int
         | ast::TypeSpec::Real
         | ast::TypeSpec::Char
         | ast::TypeSpec::String
-        | ast::TypeSpec::Rep
         | ast::TypeSpec::Cvt => {}
     }
 }
@@ -342,7 +373,19 @@ impl Evaluator<'_, '_> {
     }
 
     fn typespec(&self, typ: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
-        TypeSpec::resolve(typ, self.analyzer.cur_rep(), &|name| self.named_type(name))
+        TypeSpec::resolve(typ, self.rep(), &|name| self.named_type(name))
+    }
+
+    /// The rep a type in the group sees: the group's own, in a cluster's group, or else the
+    /// enclosing cluster's. The group's rep is evaluated before any equate that refers to it.
+    fn rep(&self) -> Option<&TypeSpec> {
+        match self.index.get(REP) {
+            Some(&i) => match &self.values[i] {
+                Some(EquateValue::Type(rep)) => Some(rep),
+                _ => None,
+            },
+            None => self.analyzer.cur_rep(),
+        }
     }
 
     /// Resolve a type name, looking in the group before the enclosing scopes.

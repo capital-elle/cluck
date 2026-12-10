@@ -41,6 +41,7 @@ res: |-
           Cluster(
               Cluster {
                   name: "int_list",
+                  own_vars: [],
                   routines: [
                       Procedure {
                           name: "int_list$cons",
@@ -571,6 +572,7 @@ res: |-
           Cluster(
               Cluster {
                   name: "stack",
+                  own_vars: [],
                   routines: [
                       Procedure {
                           name: "stack$push",

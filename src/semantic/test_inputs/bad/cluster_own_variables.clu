@@ -1,7 +1,0 @@
-bag = cluster is create
-    rep = int
-    own made: int := 0
-    create = proc () returns (int)
-        return (made)
-    end create
-end bag

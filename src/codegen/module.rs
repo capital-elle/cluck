@@ -25,6 +25,11 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
                 context,
             )?;
         }
+        if self.components.iter().any(
+            |item| matches!(item, sem_tree::TopLevelItem::Cluster(c) if !c.own_vars.is_empty()),
+        ) {
+            return Err(CodeGenError::Unimplemented);
+        }
         // Pre-declare every locally-defined procedure so that a call to one which appears
         // later in the file (a forward reference) can still find its declaration; each
         // procedure's own codegen below reuses this declaration rather than creating a duplicate.

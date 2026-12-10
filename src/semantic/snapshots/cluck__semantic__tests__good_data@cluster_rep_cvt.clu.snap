@@ -55,6 +55,7 @@ res: |-
           Cluster(
               Cluster {
                   name: "point",
+                  own_vars: [],
                   routines: [
                       Procedure {
                           name: "point$create",

@@ -32,6 +32,7 @@ pub fn desugar_module(module: Module) -> Module {
         .map(|item| match item {
             TopLevelItem::Procedure(proc) => TopLevelItem::Procedure(desugar_procedure(proc)),
             TopLevelItem::Cluster(cluster) => TopLevelItem::Cluster(Cluster {
+                own_vars: desugar_own_vars(cluster.own_vars),
                 routines: cluster
                     .routines
                     .into_iter()
@@ -56,16 +57,19 @@ fn desugar_procedure(proc: Procedure) -> Procedure {
 
 fn desugar_routine_body(body: RoutineBody) -> RoutineBody {
     RoutineBody {
-        own_vars: body
-            .own_vars
-            .into_iter()
-            .map(|own_var| OwnVar {
-                init: own_var.init.map(desugar_statement),
-                ..own_var
-            })
-            .collect(),
+        own_vars: desugar_own_vars(body.own_vars),
         statements: body.statements.into_iter().map(desugar_statement).collect(),
     }
+}
+
+fn desugar_own_vars(own_vars: Vec<OwnVar>) -> Vec<OwnVar> {
+    own_vars
+        .into_iter()
+        .map(|own_var| OwnVar {
+            init: own_var.init.map(desugar_statement),
+            ..own_var
+        })
+        .collect()
 }
 
 fn desugar_statement(statement: Statement) -> Statement {

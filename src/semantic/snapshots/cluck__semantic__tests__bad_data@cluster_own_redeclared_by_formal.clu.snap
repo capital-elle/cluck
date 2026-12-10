@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_own_redeclared_by_formal.clu
+---
+src: |
+  % A cluster's own variable is in scope in every routine, so a formal can't reuse its name (CLU 8.1).
+  bag = cluster is create
+      rep = int
+      own count: int := 0
+      create = proc (count: int) returns (cvt)
+          return (count)
+      end create
+  end bag
+err: |
+  duplicate symbol 'count' at line 5, columns 5-11

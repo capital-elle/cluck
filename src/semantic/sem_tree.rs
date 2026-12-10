@@ -53,10 +53,13 @@ impl TopLevelItem {
 }
 
 /// A cluster (CLU §13.3). Its rep and equates are substituted during semantic analysis, so only
-/// its routines remain, each a procedure named `cluster$routine`.
+/// its own variables and its routines remain, each routine a procedure named `cluster$routine`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
     pub name: String,
+    /// Shared by every routine of the cluster, and initialized on the first call of any of them,
+    /// before that routine's own variables (CLU §13.5).
+    pub own_vars: Vec<OwnVar>,
     pub routines: Vec<Procedure>,
 }
 

@@ -1,0 +1,8 @@
+% A cluster's own variable is in scope in every routine, so a formal can't reuse its name (CLU 8.1).
+bag = cluster is create
+    rep = int
+    own count: int := 0
+    create = proc (count: int) returns (cvt)
+        return (count)
+    end create
+end bag
