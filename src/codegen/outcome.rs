@@ -196,7 +196,12 @@ impl BufferSizer<'_, '_> {
                 op.op().implementation,
                 Implementation::Runtime(_) | Implementation::Helper(_)
             ) {
-                self.call(op.returns().len())?;
+                let max_signal_values = op
+                    .signals()
+                    .map(|(_, types)| types.len())
+                    .max()
+                    .unwrap_or(0);
+                self.call(op.returns().len().max(max_signal_values))?;
             }
             if let [first, rest @ ..] = args {
                 if let Expression::Primary(Primary::BuiltinCall {

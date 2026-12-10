@@ -29,6 +29,11 @@ namespace
 constexpr int max_width = 17;
 constexpr int exp_width = 3;
 
+constexpr uint32_t parse_bad_format = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t parse_overflow = CLU_RT_FIRST_SIGNAL + 1;
+constexpr uint32_t parse_underflow = CLU_RT_FIRST_SIGNAL + 2;
+constexpr uint32_t exponent_undefined = CLU_RT_FIRST_SIGNAL;
+
 // The exponent is clamped to this. Clamping can't change which side of the
 // double range a literal's order falls on, because the mantissa of a string
 // in memory is far shorter than 2^61 digits.
@@ -219,7 +224,7 @@ extern "C" uint32_t CLU_RT_real_parse(clu_slot *out, const void *handle)
     }
     Literal literal;
     if (!split_literal(bytes, start, size, literal)) {
-        real_failure("parse: bad_format");
+        return parse_bad_format;
     }
     if (literal.zero) {
         out[0].r = negative ? -0.0 : 0.0;
@@ -228,10 +233,10 @@ extern "C" uint32_t CLU_RT_real_parse(clu_slot *out, const void *handle)
     // The manual defines both signals by the literal's exact value, before it
     // is rounded to a double.
     if (compare(bytes, literal, real_max) > 0) {
-        real_failure("parse: overflow");
+        return parse_overflow;
     }
     if (compare(bytes, literal, real_min) < 0) {
-        real_failure("parse: underflow");
+        return parse_underflow;
     }
 
     // strtod_l accepts more forms than a CLU literal, but split_literal has
@@ -336,7 +341,7 @@ extern "C" uint32_t CLU_RT_real_unparse(clu_slot *out, double value)
 extern "C" uint32_t CLU_RT_real_exponent(clu_slot *out, double value)
 {
     if (value == 0.0) {
-        real_failure("exponent: undefined");
+        return exponent_undefined;
     }
     if (!std::isfinite(value)) {
         real_failure("exponent: no exponent for an infinity or NaN");

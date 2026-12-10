@@ -1,6 +1,5 @@
 ---
 source: src/codegen/mod.rs
-assertion_line: 651
 expression: s
 input_file: src/codegen/test_inputs/good/array_resize.clu
 ---
@@ -29,6 +28,12 @@ ir: |
   source_filename = "clu_module"
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
 
   define i32 @CLU_proc_grow(ptr %out, ptr %a, double %r) {
   entry:
@@ -126,6 +131,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.bounds
     ]
 
   call.failure:                                     ; preds = %entry
@@ -137,6 +143,10 @@ ir: |
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
 
+  call.unhandled.bounds:                            ; preds = %entry
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
   call.ok:                                          ; preds = %entry
     %byte = load i8, ptr %buffer, align 1
     %flag = icmp ne i8 %byte, 0
@@ -144,24 +154,29 @@ ir: |
     %a3 = load ptr, ptr %a1, align 8
     %status4 = call i32 @CLU_RT_array_remh(ptr %buffer, ptr %a3)
     switch i32 %status4, label %call.bad_status6 [
-      i32 0, label %call.ok7
+      i32 0, label %call.ok8
       i32 1, label %call.failure5
+      i32 2, label %call.unhandled.bounds7
     ]
 
   call.failure5:                                    ; preds = %call.ok
-    %message8 = load ptr, ptr %buffer, align 8
-    store ptr %message8, ptr %out, align 8
+    %message9 = load ptr, ptr %buffer, align 8
+    store ptr %message9, ptr %out, align 8
     ret i32 1
 
   call.bad_status6:                                 ; preds = %call.ok
     call void @CLU_RT_bad_status(i32 %status4)
     unreachable
 
-  call.ok7:                                         ; preds = %call.ok
-    %byte9 = load i8, ptr %buffer, align 1
-    %flag10 = icmp ne i8 %byte9, 0
-    %byte11 = zext i1 %flag10 to i8
-    store i8 %byte11, ptr %out, align 1
+  call.unhandled.bounds7:                           ; preds = %call.ok
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  call.ok8:                                         ; preds = %call.ok
+    %byte10 = load i8, ptr %buffer, align 1
+    %flag11 = icmp ne i8 %byte10, 0
+    %byte12 = zext i1 %flag11 to i8
+    store i8 %byte12, ptr %out, align 1
     ret i32 0
   }
 
@@ -175,6 +190,7 @@ ir: |
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
+      i32 2, label %call.unhandled.bounds
     ]
 
   call.failure:                                     ; preds = %entry
@@ -185,6 +201,10 @@ ir: |
   call.bad_status:                                  ; preds = %entry
     call void @CLU_RT_bad_status(i32 %status)
     unreachable
+
+  call.unhandled.bounds:                            ; preds = %entry
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
@@ -226,6 +246,8 @@ ir: |
     switch i32 %status9, label %call.bad_status11 [
       i32 0, label %call.ok12
       i32 1, label %call.failure10
+      i32 2, label %call.unhandled.bounds
+      i32 3, label %call.unhandled.negative_size
     ]
 
   call.failure10:                                   ; preds = %call.ok
@@ -236,6 +258,14 @@ ir: |
   call.bad_status11:                                ; preds = %call.ok
     call void @CLU_RT_bad_status(i32 %status9)
     unreachable
+
+  call.unhandled.bounds:                            ; preds = %call.ok
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.negative_size:                     ; preds = %call.ok
+    store ptr @str.4, ptr %out, align 8
+    ret i32 1
 
   call.ok12:                                        ; preds = %call.ok
     ret i32 0

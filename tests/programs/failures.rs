@@ -22,6 +22,25 @@ fn an_array_bound_overflow_is_a_failure_after_the_programs_output() {
 #[test]
 fn a_signal_from_the_runtime_stops_the_program() {
     for (statements, signal) in [
+        ("e: int := real$exponent(0.0)", "undefined"),
+        ("s: string := \"abc\"\n c: char := s[4]", "bounds"),
+        ("s: string := string$rest(\"ab\", 4)", "bounds"),
+        ("s: string := string$substr(\"ab\", 0, 1)", "bounds"),
+        ("s: string := string$substr(\"ab\", 1, -1)", "negative_size"),
+    ] {
+        let output = common::build_and_run(&format!(
+            "start_up = proc () returns (int)\n {statements}\n return (0)\nend start_up\n"
+        ));
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(
+            stderr,
+            format!("failure: unhandled exception: {signal}\n"),
+            "{statements}"
+        );
+        assert_eq!(output.status.code(), Some(1), "{statements}");
+    }
+
+    for (statements, signal) in [
         (
             "a: array[int] := array[int]$fill(1, 2, 0)\n i: int := array[int]$fetch(a, 3)",
             "fetch: bounds",
@@ -37,14 +56,6 @@ fn a_signal_from_the_runtime_stops_the_program() {
         (
             "a: array[int] := array[int]$[7]\n i: int := array[int]$remh(a)\n i := array[int]$remh(a)",
             "remh: bounds",
-        ),
-        ("e: int := real$exponent(0.0)", "exponent: undefined"),
-        ("s: string := \"abc\"\n c: char := s[4]", "fetch: bounds"),
-        ("s: string := string$rest(\"ab\", 4)", "rest: bounds"),
-        ("s: string := string$substr(\"ab\", 0, 1)", "substr: bounds"),
-        (
-            "s: string := string$substr(\"ab\", 1, -1)",
-            "substr: negative_size",
         ),
     ] {
         let output = common::build_and_run(&format!(

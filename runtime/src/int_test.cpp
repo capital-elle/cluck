@@ -49,21 +49,21 @@ TEST(IntRuntimeTest, ParseUndoesUnparse)
     }
 }
 
-#if GTEST_HAS_DEATH_TEST
-TEST(IntRuntimeDeathTest, ParseOfAnythingButAnIntegerLiteralIsBadFormat)
+TEST(IntRuntimeTest, ParseOfAnythingButAnIntegerLiteralSignalsBadFormat)
 {
+    clu_slot out[1] = {};
     for (const std::string &text :
          {std::string(""), std::string("+"), std::string("-"), std::string("+-1"),
           std::string(" 1"), std::string("1 "), std::string("1.0"), std::string("1e3"),
           std::string("0x10"), std::string("1\0", 2), std::string("99999999999999999999x")}) {
-        EXPECT_DEATH(parse(text), "parse: bad_format") << '"' << text << '"';
+        EXPECT_EQ(CLU_RT_int_parse(out, make(text)), 2u) << '"' << text << '"';
     }
 }
 
-TEST(IntRuntimeDeathTest, ParseOutsideTheIntRangeIsOverflow)
+TEST(IntRuntimeTest, ParseOutsideTheIntRangeSignalsOverflow)
 {
-    EXPECT_DEATH(parse("9223372036854775808"), "parse: overflow");
-    EXPECT_DEATH(parse("-9223372036854775809"), "parse: overflow");
-    EXPECT_DEATH(parse("100000000000000000000"), "parse: overflow");
+    clu_slot out[1] = {};
+    EXPECT_EQ(CLU_RT_int_parse(out, make("9223372036854775808")), 3u);
+    EXPECT_EQ(CLU_RT_int_parse(out, make("-9223372036854775809")), 3u);
+    EXPECT_EQ(CLU_RT_int_parse(out, make("100000000000000000000")), 3u);
 }
-#endif

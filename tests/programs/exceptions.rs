@@ -315,3 +315,83 @@ fn exit_evaluates_values_left_to_right_and_handles_exceptions_in_values() {
     assert_eq!(code, Some(0));
     assert_eq!(stdout, "eval:1\neval:2\npair:1,2\noops\n");
 }
+
+#[test]
+fn runtime_int_real_and_string_signals_are_caught_by_when() {
+    let (stdout, code) = build_and_run(
+        "parse_int = proc (s: string)
+             po: stream := stream$primary_output()
+             n: int := int$parse(s)
+                 except
+                     when bad_format:
+                         stream$putl(po, \"int$parse:bad_format\")
+                     when overflow:
+                         stream$putl(po, \"int$parse:overflow\")
+                 end
+         end parse_int
+
+         parse_real = proc (s: string)
+             po: stream := stream$primary_output()
+             r: real := real$parse(s)
+                 except
+                     when bad_format:
+                         stream$putl(po, \"real$parse:bad_format\")
+                     when overflow:
+                         stream$putl(po, \"real$parse:overflow\")
+                     when underflow:
+                         stream$putl(po, \"real$parse:underflow\")
+                 end
+         end parse_real
+
+         check_substr = proc (s: string, i: int, len: int)
+             po: stream := stream$primary_output()
+             sub: string := string$substr(s, i, len)
+                 except
+                     when bounds:
+                         stream$putl(po, \"string$substr:bounds\")
+                     when negative_size:
+                         stream$putl(po, \"string$substr:negative_size\")
+                 end
+         end check_substr
+
+         start_up = proc () returns (int)
+             po: stream := stream$primary_output()
+             parse_int(\"x\")
+             parse_int(\"99999999999999999999\")
+             parse_real(\"x\")
+             parse_real(\"1e400\")
+             parse_real(\"1e-400\")
+             e: int := real$exponent(0.0)
+                 except when undefined:
+                     stream$putl(po, \"real$exponent:undefined\")
+                 end
+             c: char := string$fetch(\"ab\", 3)
+                 except when bounds:
+                     stream$putl(po, \"string$fetch:bounds\")
+                 end
+             r: string := string$rest(\"ab\", 4)
+                 except when bounds:
+                     stream$putl(po, \"string$rest:bounds\")
+                 end
+             check_substr(\"ab\", 0, 1)
+             check_substr(\"ab\", 1, -1)
+             check_substr(\"ab\", 0, -1)
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(code, Some(0));
+    assert_eq!(
+        stdout,
+        "int$parse:bad_format\n\
+         int$parse:overflow\n\
+         real$parse:bad_format\n\
+         real$parse:overflow\n\
+         real$parse:underflow\n\
+         real$exponent:undefined\n\
+         string$fetch:bounds\n\
+         string$rest:bounds\n\
+         string$substr:bounds\n\
+         string$substr:negative_size\n\
+         string$substr:bounds\n"
+    );
+}

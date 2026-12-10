@@ -264,55 +264,49 @@ TEST(StringRuntimeTest, StringsComeFromTheCollector)
     EXPECT_EQ(gc_kind(array->elements), GcKind::PointerFree);
 }
 
-#if GTEST_HAS_DEATH_TEST
-TEST(StringRuntimeDeathTest, FetchOutOfBoundsAborts)
+TEST(StringRuntimeTest, FetchOutOfBoundsSignalsBounds)
 {
     const auto *text = make("ab");
-    EXPECT_DEATH(cluck::test::string_fetch(text, 0), "CLU string runtime: fetch: bounds");
-    EXPECT_DEATH(cluck::test::string_fetch(text, 3), "CLU string runtime: fetch: bounds");
-    EXPECT_DEATH(cluck::test::string_fetch(text, std::numeric_limits<int64_t>::min()),
-                 "CLU string runtime: fetch: bounds");
-    EXPECT_DEATH(cluck::test::string_fetch(text, std::numeric_limits<int64_t>::max()),
-                 "CLU string runtime: fetch: bounds");
-    EXPECT_DEATH(cluck::test::string_fetch(make(""), 1), "CLU string runtime: fetch: bounds");
+    clu_slot out[1] = {};
+    EXPECT_EQ(CLU_RT_string_fetch(out, text, 0), 2u);
+    EXPECT_EQ(CLU_RT_string_fetch(out, text, 3), 2u);
+    EXPECT_EQ(CLU_RT_string_fetch(out, text, std::numeric_limits<int64_t>::min()), 2u);
+    EXPECT_EQ(CLU_RT_string_fetch(out, text, std::numeric_limits<int64_t>::max()), 2u);
+    EXPECT_EQ(CLU_RT_string_fetch(out, make(""), 1), 2u);
 }
 
+TEST(StringRuntimeTest, RestOutOfBoundsSignalsBounds)
+{
+    const auto *text = make("ab");
+    clu_slot out[1] = {};
+    EXPECT_EQ(CLU_RT_string_rest(out, text, 0), 2u);
+    EXPECT_EQ(CLU_RT_string_rest(out, text, 4), 2u);
+    EXPECT_EQ(CLU_RT_string_rest(out, text, std::numeric_limits<int64_t>::min()), 2u);
+    EXPECT_EQ(CLU_RT_string_rest(out, text, std::numeric_limits<int64_t>::max()), 2u);
+    EXPECT_EQ(CLU_RT_string_rest(out, make(""), 2), 2u);
+}
+
+TEST(StringRuntimeTest, SubstrInvalidArgsSignal)
+{
+    const auto *text = make("ab");
+    clu_slot out[1] = {};
+    EXPECT_EQ(CLU_RT_string_substr(out, text, 0, 1), 2u);
+    EXPECT_EQ(CLU_RT_string_substr(out, text, 4, 0), 2u);
+    EXPECT_EQ(CLU_RT_string_substr(out, text, std::numeric_limits<int64_t>::min(), 0), 2u);
+    EXPECT_EQ(CLU_RT_string_substr(out, text, std::numeric_limits<int64_t>::max(), 0), 2u);
+    EXPECT_EQ(CLU_RT_string_substr(out, make(""), 2, 0), 2u);
+
+    EXPECT_EQ(CLU_RT_string_substr(out, text, 1, -1), 3u);
+    EXPECT_EQ(CLU_RT_string_substr(out, text, 3, -1), 3u);
+    EXPECT_EQ(CLU_RT_string_substr(out, text, 1, std::numeric_limits<int64_t>::min()), 3u);
+    // Bounds is checked before negative_size.
+    EXPECT_EQ(CLU_RT_string_substr(out, text, 0, -1), 2u);
+    EXPECT_EQ(CLU_RT_string_substr(out, text, 4, -1), 2u);
+}
+
+#if GTEST_HAS_DEATH_TEST
 TEST(StringRuntimeDeathTest, Ac2sOfAWideArrayAborts)
 {
     EXPECT_DEATH(cluck::test::string_ac2s(cluck::test::array_create(1, 8)), "array of one-byte elements");
-}
-
-TEST(StringRuntimeDeathTest, RestOutOfBoundsAborts)
-{
-    const auto *text = make("ab");
-    EXPECT_DEATH(cluck::test::string_rest(text, 0), "CLU string runtime: rest: bounds");
-    EXPECT_DEATH(cluck::test::string_rest(text, 4), "CLU string runtime: rest: bounds");
-    EXPECT_DEATH(cluck::test::string_rest(text, std::numeric_limits<int64_t>::min()),
-                 "CLU string runtime: rest: bounds");
-    EXPECT_DEATH(cluck::test::string_rest(text, std::numeric_limits<int64_t>::max()),
-                 "CLU string runtime: rest: bounds");
-    EXPECT_DEATH(cluck::test::string_rest(make(""), 2), "CLU string runtime: rest: bounds");
-}
-
-TEST(StringRuntimeDeathTest, SubstrInvalidArgsAbort)
-{
-    const auto *text = make("ab");
-    EXPECT_DEATH(cluck::test::string_substr(text, 0, 1), "CLU string runtime: substr: bounds");
-    EXPECT_DEATH(cluck::test::string_substr(text, 4, 0), "CLU string runtime: substr: bounds");
-    EXPECT_DEATH(cluck::test::string_substr(text, std::numeric_limits<int64_t>::min(), 0),
-                 "CLU string runtime: substr: bounds");
-    EXPECT_DEATH(cluck::test::string_substr(text, std::numeric_limits<int64_t>::max(), 0),
-                 "CLU string runtime: substr: bounds");
-    EXPECT_DEATH(cluck::test::string_substr(make(""), 2, 0), "CLU string runtime: substr: bounds");
-
-    EXPECT_DEATH(cluck::test::string_substr(text, 1, -1),
-                 "CLU string runtime: substr: negative_size");
-    EXPECT_DEATH(cluck::test::string_substr(text, 3, -1),
-                 "CLU string runtime: substr: negative_size");
-    EXPECT_DEATH(cluck::test::string_substr(text, 1, std::numeric_limits<int64_t>::min()),
-                 "CLU string runtime: substr: negative_size");
-    // Bounds is checked before negative_size.
-    EXPECT_DEATH(cluck::test::string_substr(text, 0, -1), "CLU string runtime: substr: bounds");
-    EXPECT_DEATH(cluck::test::string_substr(text, 4, -1), "CLU string runtime: substr: bounds");
 }
 #endif
