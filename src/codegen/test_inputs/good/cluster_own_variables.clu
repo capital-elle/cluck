@@ -1,0 +1,21 @@
+% A cluster's own variables are module globals shared by its routines. Each routine first runs
+% the cluster's initializers if no routine has run them yet, then its own (CLU 13.5).
+tally = cluster is bump, total
+    rep = int
+    own count: int := own_init()
+    own base: int
+    bump = proc (n: int) returns (int)
+        count := count + n
+        return (count)
+    end bump
+    total = proc () returns (int)
+        own first: int := count + base
+        return (count * 100 + first)
+    end total
+    own_init = proc () returns (int)
+        own calls: int := 0
+        calls := calls + 1
+        base := 5
+        return (calls * 10)
+    end own_init
+end tally

@@ -1,0 +1,247 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/cluster_own_variables.clu
+---
+src: |
+  % A cluster's own variables are module globals shared by its routines. Each routine first runs
+  % the cluster's initializers if no routine has run them yet, then its own (CLU 13.5).
+  tally = cluster is bump, total
+      rep = int
+      own count: int := own_init()
+      own base: int
+      bump = proc (n: int) returns (int)
+          count := count + n
+          return (count)
+      end bump
+      total = proc () returns (int)
+          own first: int := count + base
+          return (count * 100 + first)
+      end total
+      own_init = proc () returns (int)
+          own calls: int := 0
+          calls := calls + 1
+          base := 5
+          return (calls * 10)
+      end own_init
+  end tally
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @CLU_own_tally.count = internal global i64 0
+  @CLU_own_tally.base = internal global i64 0
+  @CLU_own_init_tally = internal global i1 false
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @"CLU_own_tally$total.first" = internal global i64 0
+  @"CLU_own_init_tally$total" = internal global i1 false
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @"CLU_own_tally$own_init.calls" = internal global i64 0
+  @"CLU_own_init_tally$own_init" = internal global i1 false
+  @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+
+  define i32 @"CLU_proc_tally$bump"(ptr %out, i64 %n) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %own.started = load i1, ptr @CLU_own_init_tally, align 1
+    br i1 %own.started, label %own.done, label %own.init
+
+  own.init:                                         ; preds = %entry
+    store i1 true, ptr @CLU_own_init_tally, align 1
+    %status = call i32 @"CLU_proc_tally$own_init"(ptr %buffer)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %own.init
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %own.init
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %own.init
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr @CLU_own_tally.count, align 8
+    br label %own.done
+
+  own.done:                                         ; preds = %entry, %call.ok
+    %count = load i64, ptr @CLU_own_tally.count, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %count, i64 %n2)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %own.done
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok:                                  ; preds = %own.done
+    store i64 %add.result, ptr @CLU_own_tally.count, align 8
+    %count3 = load i64, ptr @CLU_own_tally.count, align 8
+    store i64 %count3, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_tally$total"(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %own.started = load i1, ptr @"CLU_own_init_tally$total", align 1
+    store i1 true, ptr @"CLU_own_init_tally$total", align 1
+    %own.started1 = load i1, ptr @CLU_own_init_tally, align 1
+    br i1 %own.started1, label %own.done, label %own.init
+
+  own.init:                                         ; preds = %entry
+    store i1 true, ptr @CLU_own_init_tally, align 1
+    %status = call i32 @"CLU_proc_tally$own_init"(ptr %buffer)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %own.init
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %own.init
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %own.init
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr @CLU_own_tally.count, align 8
+    br label %own.done
+
+  own.done:                                         ; preds = %entry, %call.ok
+    br i1 %own.started, label %own.done3, label %own.init2
+
+  own.init2:                                        ; preds = %own.done
+    %count = load i64, ptr @CLU_own_tally.count, align 8
+    %base = load i64, ptr @CLU_own_tally.base, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %count, i64 %base)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %own.init2
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok:                                  ; preds = %own.init2
+    store i64 %add.result, ptr @"CLU_own_tally$total.first", align 8
+    br label %own.done3
+
+  own.done3:                                        ; preds = %own.done, %add.overflow.ok
+    %count4 = load i64, ptr @CLU_own_tally.count, align 8
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %count4, i64 100)
+    %mul.result = extractvalue { i64, i1 } %mul, 0
+    %mul.overflowed = extractvalue { i64, i1 } %mul, 1
+    br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %own.done3
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
+  mul.overflow.ok:                                  ; preds = %own.done3
+    %first = load i64, ptr @"CLU_own_tally$total.first", align 8
+    %add5 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %mul.result, i64 %first)
+    %add.result6 = extractvalue { i64, i1 } %add5, 0
+    %add.overflowed7 = extractvalue { i64, i1 } %add5, 1
+    br i1 %add.overflowed7, label %add.overflow8, label %add.overflow.ok9
+
+  add.overflow8:                                    ; preds = %mul.overflow.ok
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok9:                                 ; preds = %mul.overflow.ok
+    store i64 %add.result6, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @"CLU_proc_tally$own_init"(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %own.started = load i1, ptr @"CLU_own_init_tally$own_init", align 1
+    store i1 true, ptr @"CLU_own_init_tally$own_init", align 1
+    %own.started1 = load i1, ptr @CLU_own_init_tally, align 1
+    br i1 %own.started1, label %own.done, label %own.init
+
+  own.init:                                         ; preds = %entry
+    store i1 true, ptr @CLU_own_init_tally, align 1
+    %status = call i32 @"CLU_proc_tally$own_init"(ptr %buffer)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %own.init
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %own.init
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %own.init
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr @CLU_own_tally.count, align 8
+    br label %own.done
+
+  own.done:                                         ; preds = %entry, %call.ok
+    br i1 %own.started, label %own.done3, label %own.init2
+
+  own.init2:                                        ; preds = %own.done
+    store i64 0, ptr @"CLU_own_tally$own_init.calls", align 8
+    br label %own.done3
+
+  own.done3:                                        ; preds = %own.done, %own.init2
+    %calls = load i64, ptr @"CLU_own_tally$own_init.calls", align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %calls, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %own.done3
+    store ptr @str.4, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok:                                  ; preds = %own.done3
+    store i64 %add.result, ptr @"CLU_own_tally$own_init.calls", align 8
+    store i64 5, ptr @CLU_own_tally.base, align 8
+    %calls4 = load i64, ptr @"CLU_own_tally$own_init.calls", align 8
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %calls4, i64 10)
+    %mul.result = extractvalue { i64, i1 } %mul, 0
+    %mul.overflowed = extractvalue { i64, i1 } %mul, 1
+    br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
+
+  mul.overflow:                                     ; preds = %add.overflow.ok
+    store ptr @str.5, ptr %out, align 8
+    ret i32 1
+
+  mul.overflow.ok:                                  ; preds = %add.overflow.ok
+    store i64 %mul.result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

@@ -116,3 +116,105 @@ end p";
         assert_eq!(unsafe { proc0(engine, "fails_first")() }, 2);
     });
 }
+
+/// own_init assigns base and counts its own calls, so a second initialization would change count.
+const TALLY: &str = "\
+tally = cluster is bump, total
+    rep = int
+    own count: int := own_init()
+    own base: int
+    bump = proc (n: int) returns (int)
+        count := count + n
+        return (count)
+    end bump
+    total = proc () returns (int)
+        own first: int := count + base
+        return (count * 100 + first)
+    end total
+    own_init = proc () returns (int)
+        own calls: int := 0
+        calls := calls + 1
+        base := 5
+        return (calls * 10)
+    end own_init
+end tally";
+
+#[test]
+fn a_clusters_own_variables_are_shared_and_initialized_once() {
+    with_jit(TALLY, |engine| {
+        // SAFETY: bump takes one CLU int (i64) and returns one, and total returns one int.
+        let bump = unsafe { proc1::<i64>(engine, "tally$bump") };
+        let total = unsafe { proc0(engine, "tally$total") };
+        assert_eq!(bump(1), 11);
+        assert_eq!(total(), 1116);
+        assert_eq!(bump(1), 12);
+    });
+}
+
+#[test]
+fn a_clusters_own_variables_are_initialized_before_its_routines() {
+    with_jit(TALLY, |engine| {
+        // SAFETY: total takes no arguments and returns one int.
+        let total = unsafe { proc0(engine, "tally$total") };
+        assert_eq!(total(), 1015);
+    });
+}
+
+#[test]
+fn an_exception_in_a_clusters_initializer_is_a_failure_of_the_first_routine() {
+    // get lists e, but an exception from the cluster's initializer is unhandled in get (§13.5).
+    let src = "\
+box = cluster is get, peek
+    rep = int
+    own x: int := boom()
+    get = proc () returns (int) signals (e)
+        return (x)
+    end get
+    peek = proc () returns (int)
+        return (7)
+    end peek
+    boom = proc () returns (int) signals (e)
+        signal e
+    end boom
+end box";
+    with_jit(src, |engine| {
+        // SAFETY: get takes no arguments and returns one int.
+        let get = unsafe {
+            engine
+                .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&proc_symbol("box$get"))
+                .expect("box$get should be defined")
+        };
+        let mut slots = [0; TEST_SLOTS];
+        assert_eq!(
+            unsafe { get.call(slots.as_mut_ptr()) },
+            1,
+            "get should fail"
+        );
+        // SAFETY: a failure leaves its message, a string literal in the JIT, in slot 0.
+        assert_eq!(unsafe { string_bytes(slots[0]) }, b"unhandled exception: e");
+        // The failed initialization isn't retried, so peek runs its body.
+        // SAFETY: peek takes no arguments and returns one int.
+        assert_eq!(unsafe { proc0(engine, "box$peek")() }, 7);
+    });
+}
+
+#[test]
+fn a_call_from_a_clusters_initializer_skips_the_routines_initializers() {
+    // get(10) is get's first call, so first is 10, though the cluster's initializer calls get(2)
+    // before get's own initializers run.
+    let src = "\
+box = cluster is get
+    rep = int
+    own seed: int := get(2)
+    get = proc (n: int) returns (int)
+        own first: int := n
+        return (first)
+    end get
+end box";
+    with_jit(src, |engine| {
+        // SAFETY: get takes one CLU int (i64) and returns one.
+        let get = unsafe { proc1::<i64>(engine, "box$get") };
+        assert_eq!(get(10), 10);
+        assert_eq!(get(3), 10);
+    });
+}
