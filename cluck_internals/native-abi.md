@@ -42,8 +42,8 @@ clu_status name(clu_slot *out, <arguments>);
 
 The interface that declares a native procedure to the compiler gives its CLU name, its CLU type and
 its C symbol. The interface's syntax isn't designed yet. A native symbol must not start with `CLU_`
-or `clu_`. Compiled CLU procedures use `CLU_proc_`, libcluck uses `CLU_RT_`, and the ABI uses
-`clu_`.
+or `clu_`. Compiled CLU procedures use `CLU_proc_`, compiled CLU iterators use `CLU_iter_`, libcluck
+uses `CLU_RT_`, and the ABI uses `clu_`.
 
 Arguments follow `out`, the outcome buffer, in the order of the CLU parameters. This table shows the
 C argument type and `clu_slot` member for each CLU type:

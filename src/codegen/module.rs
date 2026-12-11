@@ -1,8 +1,9 @@
-//! Code generation for a CLU module: its procedures and clusters.
-//! Iterators are not yet supported.
+//! Code generation for a CLU module: its procedures, iterators and clusters.
 
 use inkwell::module::Linkage;
+use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
+use inkwell::AddressSpace;
 
 use super::builtin::decode_word;
 use super::error::CodeGenError;
@@ -12,7 +13,7 @@ use super::outcome::{
 };
 use super::routine::bind_own_vars;
 use super::typespec::LLVMTypes;
-use super::{proc_symbol, CodeGen, CodeGenContext, ProcSignature};
+use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, ProcSignature};
 use crate::semantic::sem_tree;
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
@@ -36,7 +37,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         for c in &self.components {
             last = Ok(match c {
                 sem_tree::TopLevelItem::Procedure(p) => p.codegen(context)?,
-                sem_tree::TopLevelItem::Iterator(_) => return Err(CodeGenError::Unimplemented),
+                sem_tree::TopLevelItem::Iterator(i) => i.codegen(context)?,
                 sem_tree::TopLevelItem::Cluster(c) => c.codegen(context)?,
             });
         }
@@ -53,7 +54,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Cluster {
             for routine in &self.routines {
                 last = Ok(match routine {
                     sem_tree::Routine::Procedure(p) => p.codegen_routine(Some(self), context)?,
-                    sem_tree::Routine::Iterator(_) => return Err(CodeGenError::Unimplemented),
+                    sem_tree::Routine::Iterator(i) => i.codegen_routine(Some(self), context)?,
                 });
             }
             last
@@ -62,6 +63,12 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Cluster {
 }
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Procedure {
+    fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+        self.codegen_routine(None, context)
+    }
+}
+
+impl<'ctx> CodeGen<'ctx> for sem_tree::Iter {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         self.codegen_routine(None, context)
     }
@@ -76,8 +83,60 @@ impl sem_tree::Procedure {
     ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         // This finds the module's forward declaration, after checking that it matches.
         let fn_val = declare_procedure(self, context)?;
+        let routine = RoutineDef {
+            name: &self.name,
+            arg_list: &self.arg_list,
+            returns: &self.returns,
+            signals: &self.signals,
+            body: &self.body,
+        };
+        routine.codegen(fn_val, cluster, context)
+    }
+}
+
+impl sem_tree::Iter {
+    /// Emit the iterator, which is one of `cluster`'s routines if that is given.
+    fn codegen_routine<'ctx>(
+        &self,
+        cluster: Option<&sem_tree::Cluster>,
+        context: &CodeGenContext<'ctx>,
+    ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+        let fn_val = declare_iterator(self, context)?;
+        // An iterator returns no results, so reaching the end of its body finishes it normally
+        // (cluck_internals/iterators.md).
+        let routine = RoutineDef {
+            name: &self.name,
+            arg_list: &self.arg_list,
+            returns: &[],
+            signals: &self.signals,
+            body: &self.body,
+        };
+        routine.codegen(fn_val, cluster, context)
+    }
+}
+
+/// The parts of a procedure or iterator that emitting its body reads.
+struct RoutineDef<'a> {
+    name: &'a str,
+    arg_list: &'a [sem_tree::Decl],
+    returns: &'a [sem_tree::TypeSpec],
+    signals: &'a [sem_tree::ExceptionSpec],
+    body: &'a sem_tree::RoutineBody,
+}
+
+impl RoutineDef<'_> {
+    /// Emit the routine into `fn_val`, its declared function.
+    fn codegen<'ctx>(
+        &self,
+        fn_val: FunctionValue<'ctx>,
+        cluster: Option<&sem_tree::Cluster>,
+        context: &CodeGenContext<'ctx>,
+    ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+        if fn_val.get_first_basic_block().is_some() {
+            return Err(CodeGenError::SymbolAlreadyDefined(self.name.to_owned()));
+        }
         let cluster_own_vars = cluster.map_or(&[][..], |cluster| &cluster.own_vars);
-        let slots = buffer_slots(cluster_own_vars, &self.body, context)?;
+        let slots = buffer_slots(cluster_own_vars, self.body, context)?;
         let bb_entry = context.context.append_basic_block(fn_val, "entry");
         context.builder.position_at_end(bb_entry);
         if slots > 0 {
@@ -86,7 +145,7 @@ impl sem_tree::Procedure {
                 .outcome_buffer
                 .set(Some(context.builder.build_alloca(buffer_type, "buffer")?));
         }
-        context.routine_signals.replace(self.signals.clone());
+        context.routine_signals.replace(self.signals.to_vec());
         let body_result = context.with_scope(|| self.codegen_body(fn_val, cluster, context));
         context.outcome_buffer.set(None);
         context.routine_signals.take();
@@ -105,12 +164,14 @@ impl sem_tree::Procedure {
         cluster: Option<&sem_tree::Cluster>,
         context: &CodeGenContext<'ctx>,
     ) -> Result<(), CodeGenError> {
-        // The first parameter is the caller's outcome buffer.
         let params = self
             .arg_list
             .iter()
             .flat_map(|decl| decl.names.iter().map(move |name| (name, decl)));
-        for ((name, decl), arg) in params.zip(fn_val.get_param_iter().skip(1)) {
+        // The formals come last, after the caller's outcome buffer and, in an iterator, the body
+        // function and its environment.
+        let leading = fn_val.count_params() as usize - params.clone().count();
+        for ((name, decl), arg) in params.zip(fn_val.get_param_iter().skip(leading)) {
             let value = match &decl.abstract_typ {
                 None => arg,
                 // A `cvt` formal arrives as a cluster word, which the body sees as the rep.
@@ -129,7 +190,7 @@ impl sem_tree::Procedure {
             context.builder.build_store(var, value)?;
             context.add_symbol(name, var, &decl.typ)?;
         }
-        context.with_scope(|| self.body.codegen(&self.name, cluster, context))?;
+        context.with_scope(|| self.body.codegen(self.name, cluster, context))?;
 
         // Nested control flow may append blocks after the current continuation.
         if context.current_block()?.get_terminator().is_none() {
@@ -179,6 +240,43 @@ fn declare_procedure<'ctx>(
             .flat_map(|decl| decl.params())
             .map(|(name, _)| name),
     ) {
+        param.set_name(name);
+    }
+    Ok(fn_val)
+}
+
+/// Declare a CLU iterator, or find its existing declaration. Besides `%out`, an iterator takes the
+/// body function of the `for` statement that runs it and that function's environment, before its
+/// formals (cluck_internals/iterators.md).
+fn declare_iterator<'ctx>(
+    iter: &sem_tree::Iter,
+    context: &CodeGenContext<'ctx>,
+) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    let ptr = context.context.ptr_type(AddressSpace::default());
+    let mut llvm_args: Vec<BasicTypeEnum> = vec![ptr.into(), ptr.into()];
+    llvm_args.extend(
+        iter.arg_list
+            .iter()
+            .flat_map(|decl| decl.names.iter().map(|_| decl.outside_typ()))
+            .map(|typ| typ.to_basic_type(context)),
+    );
+    let fn_type = routine_type(&llvm_args, context);
+    let symbol = iter_symbol(&iter.name);
+    if let Some(existing) = context.module.get_function(&symbol) {
+        if existing.get_type() == fn_type {
+            return Ok(existing);
+        }
+        return Err(CodeGenError::SymbolAlreadyDefined(iter.name.clone()));
+    }
+    let fn_val = context
+        .module
+        .add_function(&symbol, fn_type, Some(Linkage::External));
+    let names = ["out", "body", "env"].into_iter().chain(
+        iter.arg_list
+            .iter()
+            .flat_map(|decl| decl.names.iter().map(String::as_str)),
+    );
+    for (param, name) in fn_val.get_param_iter().zip(names) {
         param.set_name(name);
     }
     Ok(fn_val)
