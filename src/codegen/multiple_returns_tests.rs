@@ -470,7 +470,10 @@ fn a_procedure_is_not_emitted_into_a_declaration_with_another_signature() {
          end pair",
     );
     let module = module.expect("pair should analyze");
-    let pair = &module.components[0].procedures()[0];
+    let pair = module.components[0]
+        .procedures()
+        .next()
+        .expect("pair should be a procedure");
     let llvm_ctx = Context::create();
     let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
     let mut single = pair.clone();

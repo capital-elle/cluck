@@ -1,0 +1,21 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_iterator_type_operation.clu
+---
+src: |
+  bag = cluster is create, elements
+      rep = array[int]
+      create = proc () returns (cvt)
+          return (rep$new())
+      end create
+      elements = iter (b: cvt) yields (int)
+      end elements
+  end bag
+
+  start_up = proc ()
+      b: bag := bag$create()
+      bag$elements(b)
+  end start_up
+err: |
+  iterator 'bag$elements' can only be invoked by a for statement at line 12, columns 5-8

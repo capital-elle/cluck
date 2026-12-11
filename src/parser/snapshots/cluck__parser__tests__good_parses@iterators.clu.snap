@@ -1,0 +1,87 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/iterators.clu
+---
+src: |
+  range = iter (from, to: int) yields (int, bool) signals (empty, invalid(string))
+      x: int := from
+  end range
+
+  nothing = iter ()
+      done: bool := true
+  end nothing
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Iterator(
+              Iter {
+                  name: "range",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "from",
+                              "to",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  yields: [
+                      Int,
+                      Bool,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "empty",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "invalid",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "x",
+                              typ: Int,
+                              exp: Primary(
+                                  Identifier(
+                                      "from",
+                                  ),
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+          Iterator(
+              Iter {
+                  name: "nothing",
+                  arg_list: [],
+                  yields: [],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "done",
+                              typ: Bool,
+                              exp: Primary(
+                                  BoolLiteral(
+                                      true,
+                                  ),
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

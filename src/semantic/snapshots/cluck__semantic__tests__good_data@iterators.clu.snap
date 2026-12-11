@@ -1,0 +1,284 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/iterators.clu
+---
+src: |
+  count = iter (from, to: int) yields (int, bool) signals (bad_range(int))
+      if from > to then
+          signal bad_range(from)
+      end
+      i: int := from
+      while i <= to do
+          if i = 0 then
+              return
+          end
+          i := i + 1
+      end
+  end count
+
+  empty = iter ()
+  end empty
+res: |-
+  Module {
+      components: [
+          Iterator(
+              Iter {
+                  name: "count",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "from",
+                              "to",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  yields: [
+                      Int,
+                      Bool,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad_range",
+                          types: [
+                              Int,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$gt,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "from",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "to",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Signal {
+                                          name: "bad_range",
+                                          values: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "from",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      Identifier(
+                                          "from",
+                                      ),
+                                  ),
+                              },
+                          },
+                          While {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$le,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "to",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              body: Body {
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$equal,
+                                                          Int,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      0,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Return(
+                                                      [],
+                                                  ),
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                      Assign {
+                                          name: "i",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$add,
+                                                          Int,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+          Iterator(
+              Iter {
+                  name: "empty",
+                  arg_list: [],
+                  yields: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "count",
+          Iter {
+              name: "count",
+              args: [
+                  Int,
+                  Int,
+              ],
+              yields: [
+                  Int,
+                  Bool,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "bad_range",
+                      types: [
+                          Int,
+                      ],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "empty",
+          Iter {
+              name: "empty",
+              args: [],
+              yields: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "count",
+          "test_module",
+      ),
+      (
+          "empty",
+          "test_module",
+      ),
+  ]

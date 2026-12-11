@@ -1,0 +1,15 @@
+count = iter (from, to: int) yields (int, bool) signals (bad_range(int))
+    if from > to then
+        signal bad_range(from)
+    end
+    i: int := from
+    while i <= to do
+        if i = 0 then
+            return
+        end
+        i := i + 1
+    end
+end count
+
+empty = iter ()
+end empty

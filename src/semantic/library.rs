@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::parser::ast;
 
-use super::analyzer::{Analyzer, Binding, Signature};
+use super::analyzer::{Analyzer, Binding, Outputs, Signature};
 use super::error::SemanticError;
 use super::sem_tree::{ExceptionSpec, TypeSpec};
 
@@ -24,6 +24,14 @@ pub enum Abstraction {
         name: String,
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
+        /// Sorted by name.
+        signals: Vec<ExceptionSpec>,
+        convention: Convention,
+    },
+    Iter {
+        name: String,
+        args: Vec<TypeSpec>,
+        yields: Vec<TypeSpec>,
         /// Sorted by name.
         signals: Vec<ExceptionSpec>,
         convention: Convention,
@@ -105,6 +113,18 @@ impl Library {
         mod_name: &str,
         args: Vec<TypeSpec>,
         returns: Vec<TypeSpec>,
+        signals: Vec<ExceptionSpec>,
+    ) -> Result<(), LibraryError> {
+        self.add_native_routine(name, mod_name, args, Outputs::Returns(returns), signals)
+    }
+
+    /// Register a native procedure or iterator, as `add_native_proc` describes.
+    fn add_native_routine(
+        &mut self,
+        name: &str,
+        mod_name: &str,
+        args: Vec<TypeSpec>,
+        outputs: Outputs,
         mut signals: Vec<ExceptionSpec>,
     ) -> Result<(), LibraryError> {
         if self.lib.contains_key(name) || self.equates.contains_key(name) {
@@ -113,16 +133,23 @@ impl Library {
         // Declared signals get status numbers in name order (cluck_internals/exceptions.md), so
         // the order in the signals clause, which doesn't matter in CLU (§7.14), is dropped here.
         signals.sort_by(|a, b| a.name.cmp(&b.name));
-        self.lib.insert(
-            name.to_owned(),
-            Abstraction::Proc {
+        let abstraction = match outputs {
+            Outputs::Returns(returns) => Abstraction::Proc {
                 name: name.to_owned(),
                 args,
                 returns,
                 signals,
                 convention: Convention::Native,
             },
-        );
+            Outputs::Yields(yields) => Abstraction::Iter {
+                name: name.to_owned(),
+                args,
+                yields,
+                signals,
+                convention: Convention::Native,
+            },
+        };
+        self.lib.insert(name.to_owned(), abstraction);
         self.definitions
             .insert(name.to_owned(), mod_name.to_owned());
         Ok(())
@@ -132,7 +159,18 @@ impl Library {
     pub fn get_proc(&self, name: &str) -> Result<&Abstraction, LibraryError> {
         match self.lib.get(name) {
             Some(proc @ Abstraction::Proc { .. }) => Ok(proc),
-            Some(Abstraction::Cluster { .. }) => {
+            Some(Abstraction::Iter { .. } | Abstraction::Cluster { .. }) => {
+                Err(LibraryError::WrongAbstraction(name.to_owned()))
+            }
+            None => Err(LibraryError::NotFound(name.to_owned())),
+        }
+    }
+
+    /// Look up an iterator by name.
+    pub fn get_iter(&self, name: &str) -> Result<&Abstraction, LibraryError> {
+        match self.lib.get(name) {
+            Some(iter @ Abstraction::Iter { .. }) => Ok(iter),
+            Some(Abstraction::Proc { .. } | Abstraction::Cluster { .. }) => {
                 Err(LibraryError::WrongAbstraction(name.to_owned()))
             }
             None => Err(LibraryError::NotFound(name.to_owned())),
@@ -195,7 +233,7 @@ impl Library {
             .iter()
             .filter_map(|item| match &item.node {
                 ast::TopLevelItem::Cluster(cluster) => Some(cluster.name.as_str()),
-                ast::TopLevelItem::Procedure(_) => None,
+                ast::TopLevelItem::Procedure(_) | ast::TopLevelItem::Iterator(_) => None,
             })
             .collect();
         let mut names = HashSet::new();
@@ -231,6 +269,7 @@ impl Library {
         for item in &module.components {
             let (name, declared_here) = match &item.node {
                 ast::TopLevelItem::Procedure(procedure) => (&procedure.name, false),
+                ast::TopLevelItem::Iterator(iterator) => (&iterator.name, false),
                 ast::TopLevelItem::Cluster(cluster) => (
                     &cluster.name,
                     self.declared_cluster(&cluster.name, mod_name),
@@ -252,22 +291,25 @@ impl Library {
                 .next()
                 .ok_or(LibraryError::Semantic(SemanticError::InvalidState))
         };
-        let mut procedures = vec![];
+        let mut top_level = vec![];
         let mut clusters = vec![];
         for item in &module.components {
             match &item.node {
                 ast::TopLevelItem::Procedure(procedure) => {
-                    procedures.push((&procedure.name, next_signature()?));
+                    top_level.push((&procedure.name, next_signature()?));
+                }
+                ast::TopLevelItem::Iterator(iterator) => {
+                    top_level.push((&iterator.name, next_signature()?));
                 }
                 ast::TopLevelItem::Cluster(cluster) => {
                     let mut routines = BTreeMap::new();
                     for routine in &cluster.routines {
                         let mut signature = next_signature()?;
                         signature.signals.sort_by(|a, b| a.name.cmp(&b.name));
-                        let name = &routine.node.name;
-                        let exported = cluster.operations.iter().any(|op| &op.node == name);
+                        let name = routine.node.name();
+                        let exported = cluster.operations.iter().any(|op| op.node == name);
                         routines.insert(
-                            name.clone(),
+                            name.to_owned(),
                             ClusterRoutine {
                                 signature,
                                 exported,
@@ -279,12 +321,12 @@ impl Library {
             }
         }
 
-        for (name, signature) in procedures {
-            self.add_native_proc(
+        for (name, signature) in top_level {
+            self.add_native_routine(
                 name,
                 mod_name,
                 signature.args,
-                signature.returns,
+                signature.outputs,
                 signature.signals,
             )?;
         }
@@ -531,6 +573,57 @@ mod tests {
         assert_eq!(
             register_equate_file_str(&mut library, "late = 3"),
             Err(LibraryError::EquatesAfterProcedures)
+        );
+    }
+
+    #[test]
+    fn registers_top_level_and_cluster_iterators() {
+        use std::sync::Arc;
+
+        let module = crate::testing::utils::parse_str(
+            "count = iter (n: int) yields (int) signals (oops)
+             end count
+
+             bag = cluster is elements
+                 rep = array[int]
+                 elements = iter (b: cvt) yields (cvt)
+                 end elements
+             end bag",
+        );
+        let mut library = Library::new();
+        library.process_module("module", &module).unwrap();
+
+        assert_eq!(
+            library.get_iter("count"),
+            Ok(&Abstraction::Iter {
+                name: "count".to_owned(),
+                args: vec![TypeSpec::Int],
+                yields: vec![TypeSpec::Int],
+                signals: vec![ExceptionSpec {
+                    name: "oops".to_owned(),
+                    types: Vec::new(),
+                }],
+                convention: Convention::Native,
+            })
+        );
+        assert_eq!(
+            library.get_proc("count"),
+            Err(LibraryError::WrongAbstraction("count".to_owned()))
+        );
+        assert_eq!(
+            library.get_iter("bag"),
+            Err(LibraryError::WrongAbstraction("bag".to_owned()))
+        );
+        let bag_type = TypeSpec::Cluster(Arc::new("bag".to_owned()));
+        let routine = &library.cluster("bag").unwrap()["elements"];
+        assert!(routine.exported);
+        assert_eq!(
+            routine.signature,
+            Signature {
+                args: vec![bag_type.clone()],
+                outputs: Outputs::Yields(vec![bag_type]),
+                signals: Vec::new(),
+            }
         );
     }
 }

@@ -106,6 +106,8 @@ pub enum SemanticError {
     RealLiteralUnderflow,
     /// An invocation names something that isn't a procedure, such as a variable or an equate.
     NotCallable(String),
+    /// An iterator was invoked outside a `for` statement (§13.2).
+    IteratorCall(String),
     /// A type spec names something that isn't a type, such as a variable or a constant equate.
     NotAType(String),
     /// An expression names a type equate, which has no value.
@@ -223,6 +225,9 @@ impl fmt::Display for SemanticError {
             SemanticError::RealLiteralOverflow => write!(f, "real literal overflows"),
             SemanticError::RealLiteralUnderflow => write!(f, "real literal underflows"),
             SemanticError::NotCallable(name) => write!(f, "'{name}' is not a procedure"),
+            SemanticError::IteratorCall(name) => {
+                write!(f, "iterator '{name}' can only be invoked by a for statement")
+            }
             SemanticError::NotAType(name) => write!(f, "'{name}' is not a type"),
             SemanticError::NotAValue(name) => write!(f, "'{name}' is a type, not a value"),
             SemanticError::SequenceLowBound => {

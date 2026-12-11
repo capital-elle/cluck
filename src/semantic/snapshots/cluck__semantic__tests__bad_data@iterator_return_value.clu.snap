@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/iterator_return_value.clu
+---
+src: |
+  count = iter ()
+      return (1)
+  end count
+err: |
+  wrong number of return values: expected 0, got 1 at line 2, columns 5-11

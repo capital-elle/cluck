@@ -31,77 +31,67 @@ res: |-
                   name: "stack",
                   own_vars: [],
                   routines: [
-                      Procedure {
-                          name: "stack$push",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "s",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          count: Int,
-                                          items: Array(
-                                              Int,
-                                          ),
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "stack",
+                      Procedure(
+                          Procedure {
+                              name: "stack$push",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "s",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              count: Int,
+                                              items: Array(
+                                                  Int,
+                                              ),
+                                          },
                                       ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "stack",
+                                          ),
+                                      ),
+                                  },
+                                  Decl {
+                                      names: [
+                                          "e",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "stack",
                                   ),
-                              },
-                              Decl {
-                                  names: [
-                                      "e",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "stack",
-                              ),
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "full",
-                                  types: [],
-                              },
-                          ],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  If {
-                                      condition: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              BuiltinCall {
-                                                  op: ResolvedOp(
-                                                      int$equal,
-                                                      Int,
-                                                  ),
-                                                  args: [
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              BuiltinCall {
-                                                                  op: ResolvedOp(
-                                                                      record$get_count,
-                                                                      Record(
-                                                                          {
-                                                                              count: Int,
-                                                                              items: Array(
-                                                                                  Int,
-                                                                              ),
-                                                                          },
-                                                                      ),
-                                                                  ),
-                                                                  args: [
-                                                                      TypedExpression {
-                                                                          typ: Record(
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "full",
+                                      types: [],
+                                  },
+                              ],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$equal,
+                                                          Int,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          record$get_count,
+                                                                          Record(
                                                                               {
                                                                                   count: Int,
                                                                                   items: Array(
@@ -109,76 +99,32 @@ res: |-
                                                                                   ),
                                                                               },
                                                                           ),
-                                                                          exp: Primary(
-                                                                              Identifier(
-                                                                                  "s",
-                                                                              ),
-                                                                          ),
-                                                                      },
-                                                                  ],
-                                                              },
-                                                          ),
-                                                      },
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              IntLiteral(
-                                                                  10,
-                                                              ),
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ),
-                                      },
-                                      then: Body {
-                                          statements: [
-                                              Signal {
-                                                  name: "full",
-                                                  values: [],
-                                              },
-                                          ],
-                                      },
-                                      else_: None,
-                                  },
-                                  BuiltinCall {
-                                      op: ResolvedOp(
-                                          array$addh,
-                                          Array(
-                                              Int,
-                                          ),
-                                      ),
-                                      args: [
-                                          TypedExpression {
-                                              typ: Array(
-                                                  Int,
-                                              ),
-                                              exp: Primary(
-                                                  BuiltinCall {
-                                                      op: ResolvedOp(
-                                                          record$get_items,
-                                                          Record(
-                                                              {
-                                                                  count: Int,
-                                                                  items: Array(
-                                                                      Int,
-                                                                  ),
-                                                              },
-                                                          ),
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Record(
-                                                                  {
-                                                                      count: Int,
-                                                                      items: Array(
-                                                                          Int,
                                                                       ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Record(
+                                                                                  {
+                                                                                      count: Int,
+                                                                                      items: Array(
+                                                                                          Int,
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                              exp: Primary(
+                                                                                  Identifier(
+                                                                                      "s",
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
                                                                   },
                                                               ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
                                                               exp: Primary(
-                                                                  Identifier(
-                                                                      "s",
+                                                                  IntLiteral(
+                                                                      10,
                                                                   ),
                                                               ),
                                                           },
@@ -186,35 +132,33 @@ res: |-
                                                   },
                                               ),
                                           },
-                                          TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  Identifier(
-                                                      "e",
-                                                  ),
-                                              ),
+                                          then: Body {
+                                              statements: [
+                                                  Signal {
+                                                      name: "full",
+                                                      values: [],
+                                                  },
+                                              ],
                                           },
-                                      ],
-                                  },
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "stack",
+                                          else_: None,
+                                      },
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$addh,
+                                              Array(
+                                                  Int,
                                               ),
-                                              exp: Up(
-                                                  TypedExpression {
-                                                      typ: Record(
-                                                          {
-                                                              count: Int,
-                                                              items: Array(
-                                                                  Int,
-                                                              ),
-                                                          },
-                                                      ),
-                                                      exp: Primary(
-                                                          FieldConstructor {
-                                                              typ: Record(
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$get_items,
+                                                              Record(
                                                                   {
                                                                       count: Int,
                                                                       items: Array(
@@ -222,31 +166,77 @@ res: |-
                                                                       ),
                                                                   },
                                                               ),
-                                                              fields: [
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          1,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Array(
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          count: Int,
+                                                                          items: Array(
                                                                               Int,
                                                                           ),
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      record$get_items,
-                                                                                      Record(
-                                                                                          {
-                                                                                              count: Int,
-                                                                                              items: Array(
-                                                                                                  Int,
-                                                                                              ),
-                                                                                          },
-                                                                                      ),
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Record(
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "e",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "stack",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Record(
+                                                              {
+                                                                  count: Int,
+                                                                  items: Array(
+                                                                      Int,
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              FieldConstructor {
+                                                                  typ: Record(
+                                                                      {
+                                                                          count: Int,
+                                                                          items: Array(
+                                                                              Int,
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  fields: [
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              1,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Array(
+                                                                                  Int,
+                                                                              ),
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          record$get_items,
+                                                                                          Record(
                                                                                               {
                                                                                                   count: Int,
                                                                                                   items: Array(
@@ -254,48 +244,48 @@ res: |-
                                                                                                   ),
                                                                                               },
                                                                                           ),
-                                                                                          exp: Primary(
-                                                                                              Identifier(
-                                                                                                  "s",
-                                                                                              ),
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          0,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Int,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      int$add,
-                                                                                      Int,
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Int,
-                                                                                          exp: Primary(
-                                                                                              BuiltinCall {
-                                                                                                  op: ResolvedOp(
-                                                                                                      record$get_count,
-                                                                                                      Record(
-                                                                                                          {
-                                                                                                              count: Int,
-                                                                                                              items: Array(
-                                                                                                                  Int,
-                                                                                                              ),
-                                                                                                          },
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Record(
+                                                                                                  {
+                                                                                                      count: Int,
+                                                                                                      items: Array(
+                                                                                                          Int,
                                                                                                       ),
+                                                                                                  },
+                                                                                              ),
+                                                                                              exp: Primary(
+                                                                                                  Identifier(
+                                                                                                      "s",
                                                                                                   ),
-                                                                                                  args: [
-                                                                                                      TypedExpression {
-                                                                                                          typ: Record(
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              0,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          int$add,
+                                                                                          Int,
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Int,
+                                                                                              exp: Primary(
+                                                                                                  BuiltinCall {
+                                                                                                      op: ResolvedOp(
+                                                                                                          record$get_count,
+                                                                                                          Record(
                                                                                                               {
                                                                                                                   count: Int,
                                                                                                                   items: Array(
@@ -303,89 +293,91 @@ res: |-
                                                                                                                   ),
                                                                                                               },
                                                                                                           ),
-                                                                                                          exp: Primary(
-                                                                                                              Identifier(
-                                                                                                                  "s",
+                                                                                                      ),
+                                                                                                      args: [
+                                                                                                          TypedExpression {
+                                                                                                              typ: Record(
+                                                                                                                  {
+                                                                                                                      count: Int,
+                                                                                                                      items: Array(
+                                                                                                                          Int,
+                                                                                                                      ),
+                                                                                                                  },
                                                                                                               ),
-                                                                                                          ),
-                                                                                                      },
-                                                                                                  ],
-                                                                                              },
-                                                                                          ),
-                                                                                      },
-                                                                                      TypedExpression {
-                                                                                          typ: Int,
-                                                                                          exp: Primary(
-                                                                                              IntLiteral(
-                                                                                                  1,
+                                                                                                              exp: Primary(
+                                                                                                                  Identifier(
+                                                                                                                      "s",
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          },
+                                                                                                      ],
+                                                                                                  },
                                                                                               ),
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
+                                                                                          },
+                                                                                          TypedExpression {
+                                                                                              typ: Int,
+                                                                                              exp: Primary(
+                                                                                                  IntLiteral(
+                                                                                                      1,
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
                                                                       },
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "stack$size",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "s",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          count: Int,
-                                          items: Array(
-                                              Int,
-                                          ),
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "stack",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Int,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  BuiltinCall {
-                                                      op: ResolvedOp(
-                                                          record$get_count,
-                                                          Record(
-                                                              {
-                                                                  count: Int,
-                                                                  items: Array(
-                                                                      Int,
-                                                                  ),
+                                                                  ],
                                                               },
                                                           ),
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Record(
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "stack$size",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "s",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              count: Int,
+                                              items: Array(
+                                                  Int,
+                                              ),
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "stack",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$get_count,
+                                                              Record(
                                                                   {
                                                                       count: Int,
                                                                       items: Array(
@@ -393,21 +385,33 @@ res: |-
                                                                       ),
                                                                   },
                                                               ),
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "s",
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          count: Int,
+                                                                          items: Array(
+                                                                              Int,
+                                                                          ),
+                                                                      },
                                                                   ),
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
                           },
-                      },
+                      ),
                   ],
               },
           ),
@@ -429,11 +433,13 @@ lib: |-
                               ),
                               Int,
                           ],
-                          returns: [
-                              Cluster(
-                                  "stack",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "stack",
+                                  ),
+                              ],
+                          ),
                           signals: [
                               ExceptionSpec {
                                   name: "full",
@@ -450,9 +456,11 @@ lib: |-
                                   "stack",
                               ),
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,

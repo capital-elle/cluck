@@ -53,235 +53,243 @@ res: |-
                   ),
                   own_vars: [],
                   routines: [
-                      Procedure {
-                          name: "cons",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "h",
-                                  ],
-                                  typ: Int,
-                              },
-                              Decl {
-                                  names: [
-                                      "t",
-                                  ],
-                                  typ: Named(
-                                      "list",
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Named(
-                                  "list",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              equates: [],
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          Primary(
-                                              Up(
-                                                  Primary(
-                                                      FieldConstructor {
-                                                          typ: Rep,
-                                                          fields: [
-                                                              FieldInit {
-                                                                  names: [
-                                                                      "head",
-                                                                  ],
-                                                                  value: Primary(
-                                                                      Identifier(
-                                                                          "h",
-                                                                      ),
-                                                                  ),
-                                                              },
-                                                              FieldInit {
-                                                                  names: [
-                                                                      "tail",
-                                                                  ],
-                                                                  value: Primary(
-                                                                      Identifier(
-                                                                          "t",
-                                                                      ),
-                                                                  ),
-                                                              },
-                                                          ],
-                                                      },
-                                                  ),
-                                              ),
-                                          ),
+                      Procedure(
+                          Procedure {
+                              name: "cons",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "h",
                                       ],
+                                      typ: Int,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "t",
+                                      ],
+                                      typ: Named(
+                                          "list",
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Named(
+                                      "list",
                                   ),
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "rest",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "l",
-                                  ],
-                                  typ: Named(
-                                      "list",
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Named(
-                                  "list",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              equates: [],
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          Primary(
-                                              FieldSelection {
-                                                  target: Down(
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  Up(
                                                       Primary(
-                                                          Identifier(
-                                                              "l",
-                                                          ),
+                                                          FieldConstructor {
+                                                              typ: Rep,
+                                                              fields: [
+                                                                  FieldInit {
+                                                                      names: [
+                                                                          "head",
+                                                                      ],
+                                                                      value: Primary(
+                                                                          Identifier(
+                                                                              "h",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                                  FieldInit {
+                                                                      names: [
+                                                                          "tail",
+                                                                      ],
+                                                                      value: Primary(
+                                                                          Identifier(
+                                                                              "t",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
                                                       ),
                                                   ),
-                                                  name: "tail",
-                                              },
-                                          ),
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "set_head",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "l",
+                                              ),
+                                          ],
+                                      ),
                                   ],
-                                  typ: Named(
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "rest",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "l",
+                                      ],
+                                      typ: Named(
+                                          "list",
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Named(
                                       "list",
                                   ),
-                              },
-                              Decl {
-                                  names: [
-                                      "h",
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  FieldSelection {
+                                                      target: Down(
+                                                          Primary(
+                                                              Identifier(
+                                                                  "l",
+                                                              ),
+                                                          ),
+                                                      ),
+                                                      name: "tail",
+                                                  },
+                                              ),
+                                          ],
+                                      ),
                                   ],
-                                  typ: Int,
                               },
-                          ],
-                          returns: [],
-                          signals: [],
-                          body: RoutineBody {
-                              equates: [],
-                              own_vars: [],
-                              statements: [
-                                  FieldUpdate {
-                                      target: Down(
-                                          Primary(
-                                              Identifier(
-                                                  "l",
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "set_head",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "l",
+                                      ],
+                                      typ: Named(
+                                          "list",
+                                      ),
+                                  },
+                                  Decl {
+                                      names: [
+                                          "h",
+                                      ],
+                                      typ: Int,
+                                  },
+                              ],
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      FieldUpdate {
+                                          target: Down(
+                                              Primary(
+                                                  Identifier(
+                                                      "l",
+                                                  ),
                                               ),
                                           ),
-                                      ),
-                                      name: "head",
-                                      value: Primary(
-                                          Identifier(
-                                              "h",
+                                          name: "head",
+                                          value: Primary(
+                                              Identifier(
+                                                  "h",
+                                              ),
+                                          ),
+                                      },
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "head_of",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "ls",
+                                      ],
+                                      typ: Array(
+                                          Named(
+                                              "list",
                                           ),
                                       ),
                                   },
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "head_of",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "ls",
-                                  ],
-                                  typ: Array(
-                                      Named(
-                                          "list",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Int,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              equates: [],
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          BinaryExp {
-                                              op: Add,
-                                              left: Primary(
-                                                  FieldSelection {
-                                                      target: Down(
-                                                          Primary(
-                                                              Index {
-                                                                  target: Identifier(
-                                                                      "ls",
-                                                                  ),
-                                                                  index: Primary(
-                                                                      IntLiteral(
-                                                                          1,
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              BinaryExp {
+                                                  op: Add,
+                                                  left: Primary(
+                                                      FieldSelection {
+                                                          target: Down(
+                                                              Primary(
+                                                                  Index {
+                                                                      target: Identifier(
+                                                                          "ls",
                                                                       ),
-                                                                  ),
-                                                              },
+                                                                      index: Primary(
+                                                                          IntLiteral(
+                                                                              1,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ),
                                                           ),
-                                                      ),
-                                                      name: "head",
-                                                  },
-                                              ),
-                                              right: Primary(
-                                                  Invocation {
-                                                      target: Identifier(
-                                                          "head_of",
-                                                      ),
-                                                      args: [
-                                                          Primary(
-                                                              Up(
-                                                                  Primary(
-                                                                      Down(
-                                                                          Primary(
-                                                                              Index {
-                                                                                  target: Identifier(
-                                                                                      "ls",
-                                                                                  ),
-                                                                                  index: Primary(
-                                                                                      IntLiteral(
-                                                                                          1,
+                                                          name: "head",
+                                                      },
+                                                  ),
+                                                  right: Primary(
+                                                      Invocation {
+                                                          target: Identifier(
+                                                              "head_of",
+                                                          ),
+                                                          args: [
+                                                              Primary(
+                                                                  Up(
+                                                                      Primary(
+                                                                          Down(
+                                                                              Primary(
+                                                                                  Index {
+                                                                                      target: Identifier(
+                                                                                          "ls",
                                                                                       ),
-                                                                                  ),
-                                                                              },
+                                                                                      index: Primary(
+                                                                                          IntLiteral(
+                                                                                              1,
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ),
                                                                           ),
                                                                       ),
                                                                   ),
                                                               ),
-                                                          ),
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
                           },
-                      },
+                      ),
                   ],
               },
           ),

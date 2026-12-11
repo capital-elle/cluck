@@ -1,0 +1,7 @@
+range = iter (from, to: int) yields (int, bool) signals (empty, invalid(string))
+    x: int := from
+end range
+
+nothing = iter ()
+    done: bool := true
+end nothing

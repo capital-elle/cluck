@@ -1,0 +1,28 @@
+% An iterator takes the body function and its environment after %out, and finishes with status 0
+% when it returns or reaches the end of its body, even though it declares yields.
+count = iter (from, to: int) yields (int) signals (bad_range(int))
+    if from > to then
+        signal bad_range(from)
+    end
+    i: int := from
+    while i <= to do
+        if i = 0 then
+            return
+        end
+        i := i + 1
+    end
+end count
+
+bag = cluster is create, elements
+    rep = string
+    own made: int := 0
+    create = proc () returns (cvt)
+        made := made + 1
+        return ("")
+    end create
+    elements = iter (b: cvt) signals (empty(cvt))
+        if rep$empty(b) then
+            signal empty(b)
+        end
+    end elements
+end bag

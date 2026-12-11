@@ -85,6 +85,12 @@ pub(crate) fn proc_symbol(name: &str) -> String {
     format!("CLU_proc_{name}")
 }
 
+/// The symbol of a compiled CLU iterator. Its prefix differs from a procedure's, so a caller that
+/// mistakes one for the other fails to link instead of calling a function of the wrong type.
+pub(crate) fn iter_symbol(name: &str) -> String {
+    format!("CLU_iter_{name}")
+}
+
 /// Find a CLU procedure that has been declared in the module.
 fn lookup_function<'ctx>(
     name: &str,
@@ -535,6 +541,9 @@ mod own_variables_tests;
 
 #[cfg(all(test, unix))]
 mod int_ops_tests;
+
+#[cfg(all(test, unix))]
+mod iterator_tests;
 
 #[cfg(test)]
 mod power_tests;

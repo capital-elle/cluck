@@ -1,0 +1,196 @@
+---
+source: src/codegen/mod.rs
+assertion_line: 639
+expression: s
+input_file: src/codegen/test_inputs/good/iterators.clu
+---
+src: |
+  % An iterator takes the body function and its environment after %out, and finishes with status 0
+  % when it returns or reaches the end of its body, even though it declares yields.
+  count = iter (from, to: int) yields (int) signals (bad_range(int))
+      if from > to then
+          signal bad_range(from)
+      end
+      i: int := from
+      while i <= to do
+          if i = 0 then
+              return
+          end
+          i := i + 1
+      end
+  end count
+
+  bag = cluster is create, elements
+      rep = string
+      own made: int := 0
+      create = proc () returns (cvt)
+          made := made + 1
+          return ("")
+      end create
+      elements = iter (b: cvt) signals (empty(cvt))
+          if rep$empty(b) then
+              signal empty(b)
+          end
+      end elements
+  end bag
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_own_bag.made = internal global i64 0
+  @CLU_own_init_bag = internal global i1 false
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
+
+  define i32 @"CLU_proc_bag$create"(ptr %out) {
+  entry:
+    %own.started = load i1, ptr @CLU_own_init_bag, align 1
+    br i1 %own.started, label %own.done, label %own.init
+
+  own.init:                                         ; preds = %entry
+    store i1 true, ptr @CLU_own_init_bag, align 1
+    store i64 0, ptr @CLU_own_bag.made, align 8
+    br label %own.done
+
+  own.done:                                         ; preds = %entry, %own.init
+    %made = load i64, ptr @CLU_own_bag.made, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %made, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %own.done
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok:                                  ; preds = %own.done
+    store i64 %add.result, ptr @CLU_own_bag.made, align 8
+    store i64 ptrtoint (ptr @str.2 to i64), ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
+  entry:
+    %from1 = alloca i64, align 8
+    store i64 %from, ptr %from1, align 8
+    %to2 = alloca i64, align 8
+    store i64 %to, ptr %to2, align 8
+    %from3 = load i64, ptr %from1, align 8
+    %to4 = load i64, ptr %to2, align 8
+    %gt = icmp sgt i64 %from3, %to4
+    %ifcond = icmp ne i1 %gt, false
+    %i = alloca i64, align 8
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    %from5 = load i64, ptr %from1, align 8
+    store i64 %from5, ptr %out, align 8
+    ret i32 2
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %from6 = load i64, ptr %from1, align 8
+    store i64 %from6, ptr %i, align 8
+    br label %whilecond
+
+  whilecond:                                        ; preds = %add.overflow.ok, %ifcont
+    %i7 = load i64, ptr %i, align 8
+    %to8 = load i64, ptr %to2, align 8
+    %le = icmp sle i64 %i7, %to8
+    %whilecond9 = icmp ne i1 %le, false
+    br i1 %whilecond9, label %whilebody, label %whileexit
+
+  whilebody:                                        ; preds = %whilecond
+    %i10 = load i64, ptr %i, align 8
+    %equal = icmp eq i64 %i10, 0
+    %ifcond11 = icmp ne i1 %equal, false
+    br i1 %ifcond11, label %then12, label %else13
+
+  then12:                                           ; preds = %whilebody
+    ret i32 0
+
+  else13:                                           ; preds = %whilebody
+    br label %ifcont14
+
+  ifcont14:                                         ; preds = %else13
+    %i15 = load i64, ptr %i, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %i15, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %ifcont14
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok:                                  ; preds = %ifcont14
+    store i64 %add.result, ptr %i, align 8
+    br label %whilecond
+
+  whileexit:                                        ; preds = %whilecond
+    ret i32 0
+  }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  define i32 @"CLU_iter_bag$elements"(ptr %out, ptr %body, ptr %env, i64 %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %value = inttoptr i64 %b to ptr
+    %b1 = alloca ptr, align 8
+    store ptr %value, ptr %b1, align 8
+    %own.started = load i1, ptr @CLU_own_init_bag, align 1
+    br i1 %own.started, label %own.done, label %own.init
+
+  own.init:                                         ; preds = %entry
+    store i1 true, ptr @CLU_own_init_bag, align 1
+    store i64 0, ptr @CLU_own_bag.made, align 8
+    br label %own.done
+
+  own.done:                                         ; preds = %entry, %own.init
+    %b2 = load ptr, ptr %b1, align 8
+    %status = call i32 @CLU_RT_string_empty(ptr %buffer, ptr %b2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %own.done
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %own.done
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %own.done
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %ifcond = icmp ne i1 %flag, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %call.ok
+    %b3 = load ptr, ptr %b1, align 8
+    %word = ptrtoint ptr %b3 to i64
+    store i64 %word, ptr %out, align 8
+    ret i32 2
+
+  else:                                             ; preds = %call.ok
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_string_empty(ptr, ptr)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

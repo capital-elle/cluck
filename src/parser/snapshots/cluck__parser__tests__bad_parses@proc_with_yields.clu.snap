@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/proc_with_yields.clu
+---
+src: |
+  count = proc () yields (int)
+  end count
+err: |
+  unexpected token yields, expected end at line 1, columns 17-23

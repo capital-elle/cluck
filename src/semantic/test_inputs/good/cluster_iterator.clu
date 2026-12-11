@@ -1,0 +1,13 @@
+bag = cluster is create, elements
+    rep = array[int]
+    create = proc () returns (cvt)
+        return (rep$new())
+    end create
+    elements = iter (b: cvt) yields (int) signals (empty(cvt))
+        view: bag := up(b)
+        i: int := 0
+        if i = 0 then
+            signal empty(b)
+        end
+    end elements
+end bag

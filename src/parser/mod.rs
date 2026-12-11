@@ -26,7 +26,8 @@ pub enum SyntaxExpectation {
     Equate,
     Expression,
     OperationNameOrConstructor,
-    ProcOrCluster,
+    ProcIterOrCluster,
+    ProcOrIter,
 }
 
 impl fmt::Display for SyntaxExpectation {
@@ -43,7 +44,8 @@ impl fmt::Display for SyntaxExpectation {
             SyntaxExpectation::OperationNameOrConstructor => {
                 "operation name, left bracket or left brace"
             }
-            SyntaxExpectation::ProcOrCluster => "proc or cluster",
+            SyntaxExpectation::ProcIterOrCluster => "proc, iter or cluster",
+            SyntaxExpectation::ProcOrIter => "proc or iter",
         })
     }
 }

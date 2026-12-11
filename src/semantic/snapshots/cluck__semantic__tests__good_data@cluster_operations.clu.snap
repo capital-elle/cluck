@@ -43,227 +43,37 @@ res: |-
                   name: "counter",
                   own_vars: [],
                   routines: [
-                      Procedure {
-                          name: "counter$double",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "n",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Int,
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "negative",
-                                  types: [],
-                              },
-                          ],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  If {
-                                      condition: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              BuiltinCall {
-                                                  op: ResolvedOp(
-                                                      int$lt,
-                                                      Int,
-                                                  ),
-                                                  args: [
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              Identifier(
-                                                                  "n",
-                                                              ),
-                                                          ),
-                                                      },
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              IntLiteral(
-                                                                  0,
-                                                              ),
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ),
-                                      },
-                                      then: Body {
-                                          statements: [
-                                              Signal {
-                                                  name: "negative",
-                                                  values: [],
-                                              },
-                                          ],
-                                      },
-                                      else_: None,
+                      Procedure(
+                          Procedure {
+                              name: "counter$double",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "n",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
                                   },
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  Invocation {
-                                                      target: Identifier(
-                                                          "counter$add",
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "n",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "n",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "counter$quadruple",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "n",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Int,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  Invocation {
-                                                      target: Identifier(
-                                                          "counter$double",
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  Invocation {
-                                                                      target: Identifier(
-                                                                          "counter$double",
-                                                                      ),
-                                                                      args: [
-                                                                          TypedExpression {
-                                                                              typ: Int,
-                                                                              exp: Primary(
-                                                                                  Identifier(
-                                                                                      "n",
-                                                                                  ),
-                                                                              ),
-                                                                          },
-                                                                      ],
-                                                                  },
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
+                              returns: [
+                                  Int,
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "counter$same",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "c",
-                                  ],
-                                  typ: Cluster(
-                                      "counter",
-                                  ),
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "counter",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "counter",
-                                              ),
-                                              exp: Primary(
-                                                  Identifier(
-                                                      "c",
-                                                  ),
-                                              ),
-                                          },
-                                      ],
-                                  ),
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "negative",
+                                      types: [],
+                                  },
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "counter$add",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                      "b",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Int,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Int,
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
                                               exp: Primary(
                                                   BuiltinCall {
                                                       op: ResolvedOp(
-                                                          int$add,
+                                                          int$lt,
                                                           Int,
                                                       ),
                                                       args: [
@@ -271,15 +81,15 @@ res: |-
                                                               typ: Int,
                                                               exp: Primary(
                                                                   Identifier(
-                                                                      "a",
+                                                                      "n",
                                                                   ),
                                                               ),
                                                           },
                                                           TypedExpression {
                                                               typ: Int,
                                                               exp: Primary(
-                                                                  Identifier(
-                                                                      "b",
+                                                                  IntLiteral(
+                                                                      0,
                                                                   ),
                                                               ),
                                                           },
@@ -287,11 +97,209 @@ res: |-
                                                   },
                                               ),
                                           },
+                                          then: Body {
+                                              statements: [
+                                                  Signal {
+                                                      name: "negative",
+                                                      values: [],
+                                                  },
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Identifier(
+                                                              "counter$add",
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "n",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "n",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "counter$quadruple",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "n",
                                       ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Identifier(
+                                                              "counter$double",
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Invocation {
+                                                                          target: Identifier(
+                                                                              "counter$double",
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Int,
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "n",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "counter$same",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "c",
+                                      ],
+                                      typ: Cluster(
+                                          "counter",
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "counter",
                                   ),
                               ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "counter",
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "c",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
                           },
-                      },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "counter$add",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$add,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "b",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
                   ],
               },
           ),
@@ -438,9 +446,11 @@ lib: |-
                               Int,
                               Int,
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: false,
@@ -450,9 +460,11 @@ lib: |-
                           args: [
                               Int,
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [
                               ExceptionSpec {
                                   name: "negative",
@@ -467,9 +479,11 @@ lib: |-
                           args: [
                               Int,
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -481,11 +495,13 @@ lib: |-
                                   "counter",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "counter",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,

@@ -1,0 +1,7 @@
+% iter and yields are reserved words in any case; longer names that start with them are identifiers.
+count = ITER (n: int) Yields (int) signals (negative)
+    iterate: int := n
+    yieldsx: bool := false
+end count
+none = iter ()
+end none

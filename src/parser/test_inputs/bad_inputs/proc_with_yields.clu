@@ -1,0 +1,2 @@
+count = proc () yields (int)
+end count

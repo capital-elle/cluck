@@ -131,9 +131,11 @@ lib: |-
                           args: [
                               Int,
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -141,7 +143,9 @@ lib: |-
                   "helper": ClusterRoutine {
                       signature: Signature {
                           args: [],
-                          returns: [],
+                          outputs: Returns(
+                              [],
+                          ),
                           signals: [],
                       },
                       exported: false,
@@ -153,11 +157,13 @@ lib: |-
                                   "counter",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "counter",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
