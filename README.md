@@ -3,10 +3,10 @@
 ## Introduction
 
 Welcome to cluck -- the **CLU Compiler (kinda)**, a compiler for the
-[CLU programing](https://en.wikipedia.org/wiki/CLU_(programming_language)) language, a programming
-language developed by Turning Award winner Barbara Liskov in the 1970's at MIT. The language did
-not see much usage outside of MIT, but still introduced a number of key concepts that influenced
-later languages - including data abstractions, iterators, generic types, and others.
+[CLU programing](<https://en.wikipedia.org/wiki/CLU_(programming_language)>) language, a programming
+language developed by Turning Award winner Barbara Liskov in the 1970's at MIT. The language did not
+see much usage outside of MIT, but still introduced a number of key concepts that influenced later
+languages - including data abstractions, iterators, generic types, and others.
 
 Although there are limited practical reasons to use the language today, it's role in the history of
 software makes it an interesting option to play with to see how language concepts evolved over time.
@@ -16,32 +16,34 @@ However, there are limited compiler options that exist - most notably
 maintained, and can be difficult to get working on your own system. This project is an attempt to
 make CLU work in a modern compiler environment by building a LLVM front end for the language.
 
-The name is a backronym -- "CLU Compiler (kinda)" -- and the "(kinda)" is intentional: this is
-meant to be a toy, for playing around with the language rather than building production worthy
-software. At the end of the day, this project exists to try and let people interested in software
-engineering history play around with a lesser known language that still has influence on the
-languages of today.
+The name is a backronym -- "CLU Compiler (kinda)" -- and the "(kinda)" is intentional: this is meant
+to be a toy, for playing around with the language rather than building production worthy software.
+At the end of the day, this project exists to try and let people interested in software engineering
+history play around with a lesser known language that still has influence on the languages of today.
+
+## Status
+
+CLUCK is currently in development, and does not yet implement the full CLU language.
 
 ## Building cluck
 
 This repository holds two pieces, which are built separately:
 
 - `cluck`, the compiler, written in Rust, at the top level.
-- libcluck, the runtime, written in C++20, in `runtime/`. Every compiled CLU
-  program links against it, and it bundles the garbage collector.
+- libcluck, the runtime, written in C++20, in `runtime/`. Every compiled CLU program links against
+  it, and it bundles the garbage collector.
 
 You need:
 
 - Rust 1.88 or later.
-- LLVM 22.1. The build finds `llvm-config` on your `PATH`, or under
-  `LLVM_SYS_221_PREFIX` if you set it (for example `/usr/lib/llvm-22`).
+- LLVM 22.1. The build finds `llvm-config` on your `PATH`, or under `LLVM_SYS_221_PREFIX` if you set
+  it (for example `/usr/lib/llvm-22`).
 - CMake 3.20 or later and a C++20 compiler (gcc or clang).
 - Git, which CMake uses to fetch the garbage collector.
-- Network access the first time you configure the runtime. CMake downloads
-  googletest and the bdwgc garbage collector into the build directory.
+- Network access the first time you configure the runtime. CMake downloads googletest and the bdwgc
+  garbage collector into the build directory.
 
-Build and test the runtime first. CMake builds must use a separate build
-directory:
+Build and test the runtime first. CMake builds must use a separate build directory:
 
 ```sh
 cmake -S runtime -B runtime/build
@@ -56,11 +58,10 @@ cargo build --release
 cargo test
 ```
 
-The compiler ends up at `target/release/cluck`. The examples below call it
-`cluck`, so add `target/release` to your `PATH` or use the full path. `cargo test` includes
-end-to-end tests that compile CLU programs and link them against
-`runtime/build/libcluck.a`. Set `CLUCK_RUNTIME_DIR` to use a runtime built
-somewhere else. Cargo doesn't rebuild the runtime, so run
+The compiler ends up at `target/release/cluck`. The examples below call it `cluck`, so add
+`target/release` to your `PATH` or use the full path. `cargo test` includes end-to-end tests that
+compile CLU programs and link them against `runtime/build/libcluck.a`. Set `CLUCK_RUNTIME_DIR` to
+use a runtime built somewhere else. Cargo doesn't rebuild the runtime, so run
 `cmake --build runtime/build` again after you change it.
 
 ## Compiling and linking
@@ -71,10 +72,10 @@ Build an executable in one command:
 cluck build demo.clu helpers.clu --runtime-dir runtime/build -o demo
 ```
 
-`build` compiles all sources together, then links only their emitted objects.
-It keeps the `.clu.o` files alongside the sources for inspection and reuse.
-Specification (`.spc`) files participate in compilation but are not linked.
-Compilation errors prevent linking, including when old object files exist.
+`build` compiles all sources together, then links only their emitted objects. It keeps the `.clu.o`
+files alongside the sources for inspection and reuse. Specification (`.spc`) files participate in
+compilation but are not linked. Compilation errors prevent linking, including when old object files
+exist.
 
 To compile and link separately:
 
@@ -84,27 +85,25 @@ cluck link demo.clu.o helpers.clu.o --runtime-dir runtime/build -o demo
 ./demo
 ```
 
-`cluck <files>` remains shorthand for `cluck compile <files>`. Both accept the
-same compiler options, including `--emit-assembly` and `--no-write`. Compilation
-alone does not require the runtime library or a C++ driver.
+`cluck <files>` remains shorthand for `cluck compile <files>`. Both accept the same compiler
+options, including `--emit-assembly` and `--no-write`. Compilation alone does not require the
+runtime library or a C++ driver.
 
-Linking requires a working host C++ toolchain (`c++` by default). Select another
-with `--driver g++` or `--driver clang++`. Repeat `--driver-arg=VALUE` to pass
-additional arguments after the objects and runtime libraries (for example,
-`--driver-arg=-lz` to link zlib), and use `--verbose` to display the command.
-Use repeatable `--library PATH` for additional library archives that reference
-CLU runtime symbols; these go after objects and before the runtime.
-Driver flags such as `--driver-arg=-fuse-ld=lld` also work in this position.
+Linking requires a working host C++ toolchain (`c++` by default). Select another with `--driver g++`
+or `--driver clang++`. Repeat `--driver-arg=VALUE` to pass additional arguments after the objects
+and runtime libraries (for example, `--driver-arg=-lz` to link zlib), and use `--verbose` to display
+the command. Use repeatable `--library PATH` for additional library archives that reference CLU
+runtime symbols; these go after objects and before the runtime. Driver flags such as
+`--driver-arg=-fuse-ld=lld` also work in this position.
 
-Subcommands must precede their options: use `cluck build --emit-assembly x.clu`,
-not `cluck --emit-assembly build x.clu`. For files literally named `build`,
-`link`, `compile`, or `help`, use a path such as `./build` to avoid ambiguity.
+Subcommands must precede their options: use `cluck build --emit-assembly x.clu`, not
+`cluck --emit-assembly build x.clu`. For files literally named `build`, `link`, `compile`, or
+`help`, use a path such as `./build` to avoid ambiguity.
 
-`--runtime-dir` (or a nonempty `CLUCK_RUNTIME_DIR`) selects a directory containing
-`libcluck.a`. Without either setting, `-lcluck` asks the host linker to search its
-installed library paths. The runtime bundles the garbage collector, so no separate
-collector library is needed. An explicitly selected runtime is linked statically;
-the executable still uses system C/C++ libraries.
+`--runtime-dir` (or a nonempty `CLUCK_RUNTIME_DIR`) selects a directory containing `libcluck.a`.
+Without either setting, `-lcluck` asks the host linker to search its installed library paths. The
+runtime bundles the garbage collector, so no separate collector library is needed. An explicitly
+selected runtime is linked statically; the executable still uses system C/C++ libraries.
 
-The initial link driver supports native Unix builds. Runtime archives must be
-built for the same platform and a compatible C++ toolchain as the executable.
+The initial link driver supports native Unix builds. Runtime archives must be built for the same
+platform and a compatible C++ toolchain as the executable.
