@@ -35,15 +35,15 @@ stack implementation." cluck follows that design.
 
 ## Decisions
 
-| Question | Decision |
-|---|---|
-| How a `for` statement runs its loop body | Code generation moves the loop body into a separate body function. The iterator calls it once per item. |
-| How yielded values reach the loop body | The iterator writes them into 8-byte slots, the same layout `exceptions.md` uses for results and signal values. |
-| How the loop body stops the iterator | The body function returns 1 for stop instead of 0 for next. |
-| How the `for` statement selects the target after a stop | Before returning 1, the body function stores a stop code in the `for` statement's stack variable. |
-| What stopping an iterator does | The iterator returns status 0. No other code in the iterator runs. |
-| How an iterator reports an exception | It returns a status number, as a procedure does. |
-| How libcluck provides built-in iterators | Each built-in iterator is a libcluck function with the same calling convention. |
+| Question                                                | Decision                                                                                                        |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| How a `for` statement runs its loop body                | Code generation moves the loop body into a separate body function. The iterator calls it once per item.         |
+| How yielded values reach the loop body                  | The iterator writes them into 8-byte slots, the same layout `exceptions.md` uses for results and signal values. |
+| How the loop body stops the iterator                    | The body function returns 1 for stop instead of 0 for next.                                                     |
+| How the `for` statement selects the target after a stop | Before returning 1, the body function stores a stop code in the `for` statement's stack variable.               |
+| What stopping an iterator does                          | The iterator returns status 0. No other code in the iterator runs.                                              |
+| How an iterator reports an exception                    | It returns a status number, as a procedure does.                                                                |
+| How libcluck provides built-in iterators                | Each built-in iterator is a libcluck function with the same calling convention.                                 |
 
 Because a yield calls the body function and finishing returns from the iterator, the caller always
 distinguishes an item with zero values from the end of the iterator.
@@ -84,13 +84,12 @@ Code generation compiles each `for` statement's body into its own LLVM function:
 define private i32 @routine.for.0(ptr %env, ptr %values)
 ```
 
-`private` marks the function as internal to the compiled module. Its name begins with the
-enclosing routine's symbol followed by a dot. Because CLU identifiers never contain dots, this name
-cannot collide with a CLU routine.
+`private` marks the function as internal to the compiled module. Its name begins with the enclosing
+routine's symbol followed by a dot. Because CLU identifiers never contain dots, this name cannot
+collide with a CLU routine.
 
-`%values` points to the item's values, laid out in 8-byte slots like an outcome buffer. When an
-item has no values, the body function reads no slots, so `%values` may be any pointer, including
-null.
+`%values` points to the item's values, laid out in 8-byte slots like an outcome buffer. When an item
+has no values, the body function reads no slots, so `%values` may be any pointer, including null.
 
 The body function returns `0`, called **next**, when the iterator should continue to the next item.
 It returns `1`, called **stop**, when the iterator must end.
@@ -152,8 +151,8 @@ To compile `for x: int in it(a, b) do body end`, code generation performs seven 
    and the evaluated arguments. Branch on the returned status with `switch`, a multi-way branch, as
    after any procedure call. Any exception the iterator signals goes to the handlers around the
    `for` statement, never to handlers inside the loop body.
-7. In the status-0 case, use `switch` on the stop code to transfer control to the target, then
-   close the scope.
+7. In the status-0 case, use `switch` on the stop code to transfer control to the target, then close
+   the scope.
 
 Neither a `for` statement nor a `yield` statement terminates in the sense of `terminates()`. Even if
 every path through a loop body leaves the `for` statement, the iterator may yield zero items and
@@ -165,15 +164,15 @@ Because the body function is a separate LLVM function, it cannot refer to the `a
 enclosing function. Instead, the enclosing function stores the needed addresses in an
 **environment**, a pointer array `[k x ptr]` allocated in the enclosing function's entry block.
 
-| Entry | Holds |
-|---|---|
-| 0 | The address of the `for` statement's stop code variable. |
-| 1 | The enclosing routine's `%out` buffer, where `return` and `signal` write values. |
-| 2, 3 | In an iterator only, the iterator's own `%body` and `%env`, so a `yield` inside the loop body can call the iterator's caller. |
+| Entry    | Holds                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0        | The address of the `for` statement's stop code variable.                                                                                            |
+| 1        | The enclosing routine's `%out` buffer, where `return` and `signal` write values.                                                                    |
+| 2, 3     | In an iterator only, the iterator's own `%body` and `%env`, so a `yield` inside the loop body can call the iterator's caller.                       |
 | The rest | The address of every local variable in scope, including the loop variables, and of every variable belonging to handlers around the `for` statement. |
 
-Own variables are module globals, so the body function accesses them as globals without putting
-them in the environment.
+Own variables are module globals, so the body function accesses them as globals without putting them
+in the environment.
 
 Only the routine's own body functions read its environment, so the layout is private to code
 generation. The iterator treats `%env` as an opaque pointer and passes it unchanged to the body
@@ -196,8 +195,8 @@ The body function's entry block loads the environment and the yielded item:
 
 Code generation sizes each function's outcome buffer from the calls and `yield` statements in that
 function. The enclosing function's buffer does not count statements inside its loop bodies. It does
-count each `for` statement's argument expressions and the call to the iterator. That call needs
-room for `failure` and for any values carried by the iterator's declared signals.
+count each `for` statement's argument expressions and the call to the iterator. That call needs room
+for `failure` and for any values carried by the iterator's declared signals.
 
 Code generation compiles the body function in the middle of compiling the enclosing function, in the
 same way `emit_helper` in `src/codegen/mod.rs` compiles record helpers. It saves the builder's
@@ -217,21 +216,20 @@ function stores values before returning `1`, as in straight-line code. A landing
 exception values into the target handler's variables through the environment. A `return` or `signal`
 stores its values into the routine's `%out`.
 
-| Action in the loop body | What happens |
-|---|---|
-| Reaching the end of the loop body, or `continue` for this `for` statement | The body function returns 0 for next. The iterator continues. |
-| `break` for this `for` statement | The body function returns 1 for stop and leaves the stop code at 0. Control continues after the `for` statement. |
-| `break` or `continue` for a loop inside the loop body | The body function branches inside itself. The iterator keeps running. |
-| Exception or `exit` caught inside the loop body | The landing block branches inside the body function. The iterator keeps running. |
-| Exception or `exit` caught outside the `for` statement | The landing block stores any values in the handler's variables, stores the handler's stop code, and returns 1 for stop. Control transfers to the handler once the iterator returns. |
-| `return (e1, ..., en)` | The body function evaluates the expressions, stores the results in the routine's `%out`, stores the normal-return stop code, and returns 1 for stop. The routine then returns status 0. |
-| `signal name(...)` | The body function evaluates the expressions, stores the values in the routine's `%out`, stores the signal's stop code, and returns 1 for stop. The routine then returns that signal's status. |
-| Exception caught by the implicit handler | The landing block stores the `failure` message in the routine's `%out`, stores the failure-return stop code, and returns 1 for stop. The routine then returns status 1. |
-| A `yield` whose body function returns stop, inside a `for` statement in an iterator | The body function stores the stop code for returning status 0 and returns 1 for stop. The iterator then returns status 0. |
+| Action in the loop body                                                             | What happens                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reaching the end of the loop body, or `continue` for this `for` statement           | The body function returns 0 for next. The iterator continues.                                                                                                                                 |
+| `break` for this `for` statement                                                    | The body function returns 1 for stop and leaves the stop code at 0. Control continues after the `for` statement.                                                                              |
+| `break` or `continue` for a loop inside the loop body                               | The body function branches inside itself. The iterator keeps running.                                                                                                                         |
+| Exception or `exit` caught inside the loop body                                     | The landing block branches inside the body function. The iterator keeps running.                                                                                                              |
+| Exception or `exit` caught outside the `for` statement                              | The landing block stores any values in the handler's variables, stores the handler's stop code, and returns 1 for stop. Control transfers to the handler once the iterator returns.           |
+| `return (e1, ..., en)`                                                              | The body function evaluates the expressions, stores the results in the routine's `%out`, stores the normal-return stop code, and returns 1 for stop. The routine then returns status 0.       |
+| `signal name(...)`                                                                  | The body function evaluates the expressions, stores the values in the routine's `%out`, stores the signal's stop code, and returns 1 for stop. The routine then returns that signal's status. |
+| Exception caught by the implicit handler                                            | The landing block stores the `failure` message in the routine's `%out`, stores the failure-return stop code, and returns 1 for stop. The routine then returns status 1.                       |
+| A `yield` whose body function returns stop, inside a `for` statement in an iterator | The body function stores the stop code for returning status 0 and returns 1 for stop. The iterator then returns status 0.                                                                     |
 
 `return` and `signal` evaluate all their expressions before storing a stop code or returning 1. A
-handler inside the loop body can still catch an exception raised while evaluating those
-expressions.
+handler inside the loop body can still catch an exception raised while evaluating those expressions.
 
 Code generation creates one block inside the body function for each outside target:
 
@@ -242,10 +240,10 @@ Code generation creates one block inside the body function for each outside targ
 Inside the body function, the loop stack and handler stack point to these blocks, so
 `branch_to_loop` in `src/codegen/statement.rs` and exception landing blocks work unchanged.
 `caller_buffer` and `return_status` in `src/codegen/outcome.rs` assume today that the current LLVM
-function is the CLU routine. Inside a body function, they instead read the routine's `%out` from
-the environment and stop with a "return with status `s`" stop code rather than emitting `ret`.
-Because the first use of a record operation inside a loop body invokes `emit_helper` to build a
-separate helper function, `emit_helper` must save and clear this body-function state too.
+function is the CLU routine. Inside a body function, they instead read the routine's `%out` from the
+environment and stop with a "return with status `s`" stop code rather than emitting `ret`. Because
+the first use of a record operation inside a loop body invokes `emit_helper` to build a separate
+helper function, `emit_helper` must save and clear this body-function state too.
 
 ### Stop codes
 
@@ -314,8 +312,8 @@ evens = iter (n: int) yields (int)
 end evens
 ```
 
-Here `yield (i)` runs inside the body function for `evens`'s `for` statement. It loads `evens`'s
-own `%body` and `%env` from entries 2 and 3 of its environment and calls `evens`'s caller's body
+Here `yield (i)` runs inside the body function for `evens`'s `for` statement. It loads `evens`'s own
+`%body` and `%env` from entries 2 and 3 of its environment and calls `evens`'s caller's body
 function. If that caller's body function returns 1 for stop, the `yield` stops `count` with the stop
 code meaning "return from `evens` with status 0". `count` returns status 0 to `evens`. `evens` reads
 the stop code and returns status 0 to its caller. The caller's `for` statement then branches on its
@@ -329,8 +327,8 @@ overflows the stack as a recursive procedure does.
 
 ## Semantic analysis
 
-The semantic tree gains three nodes: an iterator routine with its `yields` types, a `for`
-statement, and a `yield` statement. Semantic analysis enforces these rules:
+The semantic tree gains three nodes: an iterator routine with its `yields` types, a `for` statement,
+and a `yield` statement. Semantic analysis enforces these rules:
 
 - `yield` appears only inside an iterator. It supplies one value per declared yield type, and each
   value's type is included in the corresponding yield type (§11.8).
@@ -399,8 +397,8 @@ Three runtime rules apply to libcluck iterators:
   garbage collector scans.
 - **Mutation during iteration.** A libcluck iterator must not hold a raw pointer into a mutable CLU
   object across a call to `body` if the loop body can modify that object. For example,
-  `array$elements` must not keep a pointer to an array's element storage across `body(...)`,
-  because `addh` inside the loop body can reallocate and move that storage.
+  `array$elements` must not keep a pointer to an array's element storage across `body(...)`, because
+  `addh` inside the loop body can reallocate and move that storage.
 
 The built-in iterators work determines each iterator's behavior from Appendix II. Every built-in
 iterator runs in libcluck. Code generation does not expand any built-in iterator inline.
@@ -569,11 +567,11 @@ for `%body` and `%env`. Its in-scope variables `n`, `limit`, and `x` begin at en
 generation includes every variable in scope, so `n` is in `%env` even though the loop body does not
 read it.
 
-| Call | What happens | Result |
-|---|---|---|
-| `first_over(5, 2)` | `count` yields 1 and 2, and the body function returns 0 each time. When `count` yields 3, the body function stores 3 in `first_over`'s `%out`, stores stop code 1, and returns 1. `count` returns status 0 at `yield.stop`. `first_over` branches on stop code 1 to `return.normal`. | Returns 3. |
-| `first_over(2, 5)` | `count` yields 1 and 2, and the body function returns 0 each time. `count` reaches `whileexit` and returns status 0. The stop code is still 0, so `first_over` branches to `for.after`. | Signals `none`. |
-| `first_over(0, 5)` | `count` yields no items and returns status 0. The body function never runs. | Signals `none`. |
+| Call               | What happens                                                                                                                                                                                                                                                                         | Result          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| `first_over(5, 2)` | `count` yields 1 and 2, and the body function returns 0 each time. When `count` yields 3, the body function stores 3 in `first_over`'s `%out`, stores stop code 1, and returns 1. `count` returns status 0 at `yield.stop`. `first_over` branches on stop code 1 to `return.normal`. | Returns 3.      |
+| `first_over(2, 5)` | `count` yields 1 and 2, and the body function returns 0 each time. `count` reaches `whileexit` and returns status 0. The stop code is still 0, so `first_over` branches to `for.after`.                                                                                              | Signals `none`. |
+| `first_over(0, 5)` | `count` yields no items and returns status 0. The body function never runs.                                                                                                                                                                                                          | Signals `none`. |
 
 ## Tests to plan for
 
