@@ -25,8 +25,10 @@ pub enum TokenKind {
     Record,
     Struct,
     Proc,
+    Iter,
     Return,
     Returns,
+    Yields,
     Signal,
     Signals,
     Except,
@@ -113,8 +115,10 @@ impl TokenKind {
             TokenKind::Record => "record",
             TokenKind::Struct => "struct",
             TokenKind::Proc => "proc",
+            TokenKind::Iter => "iter",
             TokenKind::Return => "return",
             TokenKind::Returns => "returns",
+            TokenKind::Yields => "yields",
             TokenKind::Signal => "signal",
             TokenKind::Signals => "signals",
             TokenKind::Except => "except",
@@ -258,10 +262,14 @@ pub enum Token {
 
     #[regex("(?i)proc")]
     Proc,
+    #[regex("(?i)iter")]
+    Iter,
     #[regex("(?i)return")]
     Return,
     #[regex("(?i)returns")]
     Returns,
+    #[regex("(?i)yields")]
+    Yields,
     #[regex("(?i)signal")]
     Signal,
     #[regex("(?i)signals")]
@@ -486,8 +494,10 @@ impl Token {
             Token::Record => TokenKind::Record,
             Token::Struct => TokenKind::Struct,
             Token::Proc => TokenKind::Proc,
+            Token::Iter => TokenKind::Iter,
             Token::Return => TokenKind::Return,
             Token::Returns => TokenKind::Returns,
+            Token::Yields => TokenKind::Yields,
             Token::Signal => TokenKind::Signal,
             Token::Signals => TokenKind::Signals,
             Token::Except => TokenKind::Except,

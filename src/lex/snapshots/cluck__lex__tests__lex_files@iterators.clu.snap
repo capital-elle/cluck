@@ -1,0 +1,70 @@
+---
+source: src/lex/mod.rs
+assertion_line: 209
+expression: s
+input_file: src/lex/test_inputs/good/iterators.clu
+---
+src: |
+  % iter and yields are reserved words in any case; longer names that start with them are identifiers.
+  count = ITER (n: int) Yields (int) signals (negative)
+      iterate: int := n
+      yieldsx: bool := false
+  end count
+  none = iter ()
+  end none
+tokens: |-
+  [
+      Identifier(
+          "count",
+      ),
+      Equals,
+      Iter,
+      LParen,
+      Identifier(
+          "n",
+      ),
+      Colon,
+      Int,
+      RParen,
+      Yields,
+      LParen,
+      Int,
+      RParen,
+      Signals,
+      LParen,
+      Identifier(
+          "negative",
+      ),
+      RParen,
+      Identifier(
+          "iterate",
+      ),
+      Colon,
+      Int,
+      Assign,
+      Identifier(
+          "n",
+      ),
+      Identifier(
+          "yieldsx",
+      ),
+      Colon,
+      Bool,
+      Assign,
+      False,
+      End,
+      Identifier(
+          "count",
+      ),
+      Identifier(
+          "none",
+      ),
+      Equals,
+      Iter,
+      LParen,
+      RParen,
+      End,
+      Identifier(
+          "none",
+      ),
+  ]
