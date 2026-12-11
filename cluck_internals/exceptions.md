@@ -694,17 +694,8 @@ If that last `failure` reaches `start_up` and nothing catches it, the program pr
 
 ## Left to other work
 
-- **Iterators.** An iterator can signal, and a `for` statement can have handlers attached. The
-  iterator design should reuse these status numbers and the outcome buffer for an iterator's
-  exceptions. Those numbers can't also say whether the iterator yielded or finished, because an
-  iterator can yield no values at all (§13.2). With status 0 and an empty buffer, "yielded
-  nothing" and "done" would look the same, so the iterator design needs a separate way to tell
-  them apart. Any transfer of control that leaves a `for` loop body closes every iterator it
-  crosses, innermost first. That includes `break`, `return`, `signal`, an `exit` to a handler
-  outside the loop, and an exception caught outside the loop. A handler inside the same loop, a
-  `continue`, or a `break` out of a `while` nested in the loop body leaves the iterator running.
-  A `return` or `signal` evaluates its values before the iterators close, because evaluating them
-  can raise an exception that a handler inside the loop catches.
+- **Iterators.** `iterators.md` describes how iterators use these status numbers and the outcome
+  buffer. It also describes how leaving a `for` statement's body stops the iterator.
 - **Type parameters.** In the manual, a `where` clause specifies the full type of each required
   operation (§13.4), so a matching operation has the same signals and status numbers. If the type
   parameter design ever lets an operation declare fewer signals than its `where` clause, it will
