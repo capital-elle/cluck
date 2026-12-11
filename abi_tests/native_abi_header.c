@@ -41,6 +41,15 @@ static void log_file_destroy(void *payload)
 
 static const clu_foreign_type log_file_type = {"log_file", log_file_destroy};
 
+/* A destroy callback that runs during the allocation may call strerror and overwrite its text, so
+   copy the text first. */
+static clu_string *errno_message(void)
+{
+    char reason[256];
+    snprintf(reason, sizeof reason, "%s", strerror(errno));
+    return clu_string_new(reason, strlen(reason));
+}
+
 /* log_open = proc (path: string) returns (log_file) signals (cant_open(string)) */
 enum { LOG_CANT_OPEN = CLU_FIRST_SIGNAL };
 
@@ -53,8 +62,7 @@ clu_status log_open(clu_slot *out, const clu_string *path)
 
     FILE *file = fopen(cpath, "a");
     if (file == NULL) {
-        const char *reason = strerror(errno);
-        clu_string *message = clu_string_new(reason, strlen(reason));
+        clu_string *message = errno_message();
         if (message == NULL)
             return clu_fail(out, NULL);
         out[0].p = message;
@@ -82,6 +90,47 @@ clu_status log_close(clu_slot *out, clu_foreign *object)
         log->file = NULL;
     }
     return CLU_NORMAL;
+}
+
+/* file_chunks = iter (path: string) yields (string) signals (cant_open(string)) */
+enum { CHUNKS_CANT_OPEN = CLU_FIRST_SIGNAL };
+
+clu_status file_chunks(clu_slot *out, clu_body body, void *env, const clu_string *path)
+{
+    const char *cpath;
+    clu_status status = clu_string_cstr(out, path, &cpath);
+    if (status != CLU_NORMAL)
+        return status;
+
+    FILE *file = fopen(cpath, "rb");
+    if (file == NULL) {
+        clu_string *message = errno_message();
+        if (message == NULL)
+            return clu_fail(out, NULL);
+        out[0].p = message;
+        return CHUNKS_CANT_OPEN;
+    }
+
+    char buffer[4096];
+    for (;;) {
+        size_t size = fread(buffer, 1, sizeof buffer, file);
+        if (ferror(file)) {
+            status = clu_fail(out, errno_message());
+            break;
+        }
+        if (size == 0)
+            break;
+        clu_slot item[1];
+        item[0].p = clu_string_new(buffer, size);
+        if (item[0].p == NULL) {
+            status = clu_fail(out, NULL);
+            break;
+        }
+        if (body(env, item) == CLU_STOP)
+            break;
+    }
+    fclose(file);
+    return status;
 }
 
 _Static_assert(sizeof(clu_slot) == 8, "a slot is 8 bytes");

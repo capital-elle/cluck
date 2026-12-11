@@ -4,14 +4,19 @@
 #include <clu/abi.h>
 #include <gtest/gtest.h>
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <string>
+#include <vector>
 
 using cluck::test::GcKind;
 using cluck::test::gc_kind;
@@ -21,6 +26,7 @@ using cluck::test::text_of;
 extern "C" clu_status env_get(clu_slot *out, const clu_string *name);
 extern "C" clu_status log_open(clu_slot *out, const clu_string *path);
 extern "C" clu_status log_close(clu_slot *out, clu_foreign *object);
+extern "C" clu_status file_chunks(clu_slot *out, clu_body body, void *env, const clu_string *path);
 
 namespace
 {
@@ -264,4 +270,125 @@ TEST(NativeAbiExampleTest, LogSignalsCantOpenWithTheReason)
     clu_slot out[1] = {};
     ASSERT_EQ(log_open(out, string_of(path.string())), CLU_FIRST_SIGNAL);
     EXPECT_EQ(text_of(out[0].p), std::strerror(ENOENT));
+}
+
+namespace
+{
+// The loop body of a for statement over a native iterator. It collects each
+// item, and stops the iterator once it holds `limit` of them.
+struct Collector {
+    std::vector<std::string> items;
+    std::size_t limit = std::numeric_limits<std::size_t>::max();
+};
+
+std::uint32_t collect(void *env, const clu_slot *values) noexcept
+{
+    auto *collector = static_cast<Collector *>(env);
+    collector->items.push_back(text_of(values[0].p));
+    return collector->items.size() == collector->limit ? CLU_STOP : CLU_NEXT;
+}
+
+std::string bytes_of_length(std::size_t length)
+{
+    std::string bytes;
+    for (std::size_t i = 0; i < length; ++i) {
+        bytes.push_back(static_cast<char>(i % 256));
+    }
+    return bytes;
+}
+
+void write_file(const std::filesystem::path &path, const std::string &contents)
+{
+    std::ofstream(path, std::ios::binary) << contents;
+}
+
+// open returns the lowest free descriptor, so an iterator that leaks its file changes this.
+int lowest_free_descriptor()
+{
+    const int descriptor = open("/dev/null", O_RDONLY);
+    if (descriptor >= 0) {
+        close(descriptor);
+    }
+    return descriptor;
+}
+} // namespace
+
+TEST(NativeAbiExampleTest, FileChunksYieldsTheWholeFile)
+{
+    const PrivateDirectory directory;
+    ASSERT_FALSE(directory.path().empty());
+    const std::filesystem::path path = directory.path() / "data";
+    const std::string contents = bytes_of_length(5000);
+    write_file(path, contents);
+
+    Collector collector;
+    int untouched = 0;
+    clu_slot out[1];
+    out[0].p = &untouched;
+    ASSERT_EQ(file_chunks(out, collect, &collector, string_of(path.string())), CLU_NORMAL);
+    ASSERT_EQ(collector.items.size(), 2u);
+    EXPECT_EQ(collector.items[0].size(), 4096u);
+    EXPECT_EQ(collector.items[0] + collector.items[1], contents);
+    EXPECT_EQ(out[0].p, &untouched);
+}
+
+TEST(NativeAbiExampleTest, FileChunksYieldsNothingForAnEmptyFile)
+{
+    const PrivateDirectory directory;
+    ASSERT_FALSE(directory.path().empty());
+    const std::filesystem::path path = directory.path() / "empty";
+    write_file(path, "");
+
+    Collector collector;
+    clu_slot out[1] = {};
+    ASSERT_EQ(file_chunks(out, collect, &collector, string_of(path.string())), CLU_NORMAL);
+    EXPECT_TRUE(collector.items.empty());
+}
+
+TEST(NativeAbiExampleTest, FileChunksStopsWithoutWritingTheOutcome)
+{
+    const PrivateDirectory directory;
+    ASSERT_FALSE(directory.path().empty());
+    const std::filesystem::path path = directory.path() / "data";
+    write_file(path, bytes_of_length(10000));
+
+    Collector collector;
+    collector.limit = 1;
+    int untouched = 0;
+    clu_slot out[1];
+    out[0].p = &untouched;
+    const int descriptor = lowest_free_descriptor();
+    ASSERT_EQ(file_chunks(out, collect, &collector, string_of(path.string())), CLU_NORMAL);
+    EXPECT_EQ(collector.items.size(), 1u);
+    EXPECT_EQ(out[0].p, &untouched);
+    EXPECT_EQ(lowest_free_descriptor(), descriptor);
+}
+
+TEST(NativeAbiExampleTest, FileChunksSignalsCantOpenWithTheReason)
+{
+    const PrivateDirectory directory;
+    ASSERT_FALSE(directory.path().empty());
+    const std::filesystem::path path = directory.path() / "missing";
+
+    Collector collector;
+    clu_slot out[1] = {};
+    ASSERT_EQ(file_chunks(out, collect, &collector, string_of(path.string())), CLU_FIRST_SIGNAL);
+    EXPECT_EQ(text_of(out[0].p), std::strerror(ENOENT));
+    EXPECT_TRUE(collector.items.empty());
+}
+
+TEST(NativeAbiExampleTest, FileChunksFailsWhenTheReadFails)
+{
+    const PrivateDirectory directory;
+    ASSERT_FALSE(directory.path().empty());
+
+    // Opening a directory succeeds, and reading it fails.
+    Collector collector;
+    clu_slot out[1] = {};
+    const int descriptor = lowest_free_descriptor();
+    ASSERT_EQ(file_chunks(out, collect, &collector, string_of(directory.path().string())),
+              CLU_FAILURE);
+    EXPECT_EQ(text_of(out[0].p), std::strerror(EISDIR));
+    EXPECT_TRUE(collector.items.empty());
+    EXPECT_EQ(lowest_free_descriptor(), descriptor);
 }

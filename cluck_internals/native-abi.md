@@ -1,9 +1,9 @@
 # The native ABI
 
-This is how a C library provides CLU procedures to a cluck program. A native procedure uses the same
-calling convention as compiled CLU and libcluck. `exceptions.md` describes that convention. Compiled
-code calls a native procedure directly, the way it calls a `CLU_RT_*` function, with no wrapper
-function between them.
+This is how a C library provides CLU procedures and iterators to a cluck program. Native procedures
+and iterators use the same calling conventions as compiled CLU and libcluck. `exceptions.md` and
+`iterators.md` describe them. Compiled code calls a native procedure or iterator directly, the way
+it calls a `CLU_RT_*` function, with no wrapper function between them.
 
 `include/clu/abi.h` declares the C side. Native code includes it as:
 
@@ -12,7 +12,7 @@ function between them.
 ```
 
 libcluck defines the `clu_*` functions in `runtime/src/native_abi.cpp`. The compiler has no way to
-declare a native procedure yet. This document is the specification for both.
+declare a native procedure or iterator yet. This document is the specification for both.
 
 ## Scope
 
@@ -28,8 +28,7 @@ The ABI omits these until a language feature or a native library needs them:
 
 - arrays and byte buffers;
 - calling a CLU procedure value from C, which depends on procedure values;
-- native iterators, which depend on iterators;
-- parameterized native procedures;
+- parameterized native procedures and iterators;
 - loading a native library at run time;
 - calling into CLU from more than one thread.
 
@@ -126,6 +125,69 @@ void clu_panic(const char *message);
 can't catch it. Use it only for a broken invariant, such as corrupt native state. Report everything
 a caller can cause or recover from as a signal. `message` is a NUL-terminated C string.
 
+## A native iterator
+
+A native iterator is a C function with external linkage:
+
+```c
+clu_status name(clu_slot *out, clu_body body, void *env, <arguments>);
+```
+
+`iterators.md` describes how compiled code runs iterators. The compiler turns the loop body of a
+`for` statement into a body function, and the iterator calls that function once for each item it
+yields. The interface declares a native iterator's CLU name, CLU type and C symbol, as it does for a
+native procedure. Native iterators follow the same symbol rules and argument type table as native
+procedures.
+
+`clu/abi.h` declares the body function's type and its two return values:
+
+```c
+typedef uint32_t (*clu_body)(void *env, const clu_slot *values);
+
+#define CLU_NEXT UINT32_C(0)
+#define CLU_STOP UINT32_C(1)
+```
+
+To yield an item, the iterator stores the item's values in an array of `clu_slot`, one slot per
+value in the order of the `yields` clause. Each slot uses the same union member and value rules as a
+procedure result. The iterator then calls `body(env, values)` with the `env` it received. For an
+item with no values, `values` may be null. The body function reads the slots before it returns, so
+the iterator can reuse the array for the next item.
+
+When the body function returns `CLU_NEXT`, the iterator continues to its next item. When the body
+function returns `CLU_STOP`, the iterator must not call the body function again. It releases what it
+holds and returns `CLU_NORMAL` without writing to `out`. When the iterator has no more items, it
+also returns `CLU_NORMAL` and writes nothing to `out`. An iterator has no results.
+
+An iterator signals the way a native procedure does. It calls `clu_fail` for `failure`, or writes a
+declared exception's values to `out` and returns that exception's status. Declared exceptions use
+the same name-ordered numbering as native procedures. The caller sizes `out` for at least one slot
+and for the most values any declared exception carries. An iterator may signal before its first item
+or between items, and it must never signal after the body function returns `CLU_STOP`.
+
+The body function always returns. Nothing in the loop body unwinds through native code, so the
+iterator can always release its resources after a call to the body function. A transfer that stays
+inside the loop body, such as an exception caught by a handler inside the body or a `break` out of a
+`while` loop inside the body, ends with the body function returning `CLU_NEXT`, and the iterator
+keeps running. Only a transfer that leaves the `for` statement's loop body reaches the iterator as
+`CLU_STOP`. That includes a `break` of the `for` statement itself, a `return`, a `signal`, an `exit`
+to a handler outside the loop, and an exception caught outside the loop.
+
+The iterator must call the body function only while its own call is running, and only on the thread
+that called the iterator. It must not store `body` or `env` anywhere that outlives its call.
+
+The loop body can run any CLU code. That includes another call of the same native iterator, as in
+nested `for` statements, and any other function of the same library. Keep an iterator's state in
+local variables or in memory that belongs to the call, never in static variables.
+
+The loop body can also call any operation on the iterator's arguments, including one that changes or
+closes a foreign object, such as `log_close` in the example below. After each call to the body
+function, the iterator must re-read any state that such an operation can change. It must not hold a
+pointer into memory that the loop body can free or move.
+
+CLU values in the iterator's local variables, including the item's slots, stay alive across calls to
+the body function because the collector scans the stack.
+
 ## Strings
 
 A `clu_string` is opaque. libcluck defines its layout and may change it.
@@ -160,9 +222,9 @@ if (status != CLU_NORMAL)
     return status;
 ```
 
-The copy is garbage-collected, like the string. It stays valid while the native procedure holds the
-pointer in a local variable. If a C library keeps the pointer after the call returns, the library
-must copy it.
+The copy is garbage-collected, like the string. It stays valid while the native procedure or
+iterator holds the pointer in a local variable. If a C library keeps the pointer after the call
+returns, the library must copy it.
 
 ## Keeping values alive
 
@@ -243,9 +305,9 @@ interface from causing memory corruption.
 After the object becomes unreachable, the collector calls `destroy` at most once. `destroy` may be
 null if the payload needs no cleanup. The collector does not guarantee when `destroy` runs, or that
 it runs before the program exits. It can run during any allocation, including one inside a native
-procedure of the same library. A type that holds a resource, such as a file or a connection, should
-also provide an explicit `close` operation. `close` releases the resource and leaves the payload in
-a closed state. `destroy` handles both states.
+procedure or iterator of the same library. A type that holds a resource, such as a file or a
+connection, should also provide an explicit `close` operation. `close` releases the resource and
+leaves the payload in a closed state. `destroy` handles both states.
 
 `destroy` must not signal or call CLU code. The only ABI function it may call is `clu_root_free`.
 
@@ -254,14 +316,14 @@ alive forever, and `destroy` never runs.
 
 ## Threads
 
-A cluck program runs CLU code on one thread. A native procedure may call the `clu_*` functions and
-use CLU values only on the thread that called it. A thread that a C library starts, such as an audio
-callback thread, must not use CLU values or call any `clu_*` function.
+A cluck program runs CLU code on one thread. A native procedure or iterator may call the `clu_*`
+functions and use CLU values only on the thread that called it. A thread that a C library starts,
+such as an audio callback thread, must not use CLU values or call any `clu_*` function.
 
 ## Example
 
-This example library provides `env_get` and an append-only log file. The comments show the CLU types
-that the interface would declare.
+This example library provides `env_get`, an append-only log file and an iterator over a file's
+contents. The comments show the CLU types that the interface would declare.
 
 ```c
 #include <clu/abi.h>
@@ -305,6 +367,15 @@ static void log_file_destroy(void *payload)
 
 static const clu_foreign_type log_file_type = {"log_file", log_file_destroy};
 
+/* A destroy callback that runs during the allocation may call strerror and overwrite its text, so
+   copy the text first. */
+static clu_string *errno_message(void)
+{
+    char reason[256];
+    snprintf(reason, sizeof reason, "%s", strerror(errno));
+    return clu_string_new(reason, strlen(reason));
+}
+
 /* log_open = proc (path: string) returns (log_file) signals (cant_open(string)) */
 enum { LOG_CANT_OPEN = CLU_FIRST_SIGNAL };
 
@@ -317,8 +388,7 @@ clu_status log_open(clu_slot *out, const clu_string *path)
 
     FILE *file = fopen(cpath, "a");
     if (file == NULL) {
-        const char *reason = strerror(errno);
-        clu_string *message = clu_string_new(reason, strlen(reason));
+        clu_string *message = errno_message();
         if (message == NULL)
             return clu_fail(out, NULL);
         out[0].p = message;
@@ -347,14 +417,66 @@ clu_status log_close(clu_slot *out, clu_foreign *object)
     }
     return CLU_NORMAL;
 }
+
+/* file_chunks = iter (path: string) yields (string) signals (cant_open(string)) */
+enum { CHUNKS_CANT_OPEN = CLU_FIRST_SIGNAL };
+
+clu_status file_chunks(clu_slot *out, clu_body body, void *env, const clu_string *path)
+{
+    const char *cpath;
+    clu_status status = clu_string_cstr(out, path, &cpath);
+    if (status != CLU_NORMAL)
+        return status;
+
+    FILE *file = fopen(cpath, "rb");
+    if (file == NULL) {
+        clu_string *message = errno_message();
+        if (message == NULL)
+            return clu_fail(out, NULL);
+        out[0].p = message;
+        return CHUNKS_CANT_OPEN;
+    }
+
+    char buffer[4096];
+    for (;;) {
+        size_t size = fread(buffer, 1, sizeof buffer, file);
+        if (ferror(file)) {
+            status = clu_fail(out, errno_message());
+            break;
+        }
+        if (size == 0)
+            break;
+        clu_slot item[1];
+        item[0].p = clu_string_new(buffer, size);
+        if (item[0].p == NULL) {
+            status = clu_fail(out, NULL);
+            break;
+        }
+        if (body(env, item) == CLU_STOP)
+            break;
+    }
+    fclose(file);
+    return status;
+}
 ```
 
 The payload comes from `clu_alloc`, so `destroy` only closes the file, and the collector frees the
 payload with its foreign object.
 
+`file_chunks` opens the file before it yields anything, so it can still signal `cant_open`. It reads
+the file in chunks of up to 4096 bytes and yields each chunk as a string. When a read fails,
+`file_chunks` signals `failure` without yielding the bytes that the failing `fread` call returned,
+so a loop body can get `failure` before it sees those bytes. It closes the file on every path,
+whether it runs out of data, the body function returns `CLU_STOP`, or it signals `failure`.
+
+`errno_message` copies `strerror`'s text into a local array before it allocates the CLU string. On
+some C libraries, such as macOS's, `strerror` builds every message in one shared buffer, so a
+foreign object's `destroy` callback that runs during allocation and calls `strerror` would overwrite
+the text before `clu_string_new` copies it.
+
 ## What the compiler does
 
-When the compiler supports native procedures, it:
+When the compiler supports native procedures and iterators, it:
 
 1. calls a native procedure like a libcluck function, with an outcome buffer and a switch on the
    status, and numbers the declared exceptions by name;
@@ -364,7 +486,11 @@ When the compiler supports native procedures, it:
    invalid `i1`;
 4. checks every `real` it reads from a native call's slots, and aborts if the value isn't zero or a
    normal finite number, because libcluck's `real` operations rely on that;
-5. reads only the slots that the returned status implies.
+5. reads only the slots that the returned status implies;
+6. calls a native iterator the way it calls a compiled iterator, as `iterators.md` describes, with
+   an outcome buffer, the body function, the environment and a switch on the status;
+7. in the body function, reads each `bool` a native iterator yields as nonzero or zero and checks
+   each `real` it yields, as items 3 and 4 do for a native procedure's results.
 
 ## What libcluck does
 
@@ -379,8 +505,8 @@ libcluck:
    and frees them with `GC_FREE`;
 5. uses the out-of-memory message that `CLU_RT_init` builds for `clu_fail(out, NULL)` and every
    allocation failure, so failing allocates nothing;
-6. takes `clu_slot` and the status numbers from `clu/abi.h`, so libcluck and native code use the
-   same definitions.
+6. takes `clu_slot`, the status numbers, `clu_body`, `CLU_NEXT` and `CLU_STOP` from `clu/abi.h`, so
+   libcluck's built-in procedures and iterators share one definition with native code.
 
 ## Rejected alternatives
 

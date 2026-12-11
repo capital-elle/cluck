@@ -128,14 +128,16 @@ Four rules apply to `yield`:
 
 ### Rules for iterators
 
-Code generation enforces these rules for compiled iterators. libcluck iterators and future native
-iterators must follow them too:
+Code generation enforces these rules for compiled iterators. libcluck iterators and native iterators
+must follow them too:
 
 - Call the body function only while the iterator is running, never after it returns.
 - Once the body function returns 1 for stop, do not call it again. Return status 0 without writing
   to `%out`. A compiled iterator returns right away. A native iterator may release resources it
   holds before returning.
 - Pass a pointer to one slot for each value in the item.
+
+`native-abi.md` specifies the full rules for native iterators.
 
 ## Compiling a `for` statement
 
@@ -366,11 +368,9 @@ Nothing in iterators or `for` statements needs desugaring.
 A built-in iterator in libcluck is a C++ function with C linkage using the same calling convention:
 
 ```cpp
-using Body = uint32_t (*)(void *env, clu_slot *values);
-
 /* int$from_to: itertype (int, int) yields (int) */
-extern "C" uint32_t CLU_RT_int_from_to(clu_slot * /* out */, Body body, void *env, int64_t from,
-                                       int64_t to)
+extern "C" uint32_t CLU_RT_int_from_to(clu_slot * /* out */, clu_body body, void *env,
+                                       int64_t from, int64_t to)
 {
     for (int64_t i = from; i <= to; ++i) {
         clu_slot item;
@@ -386,8 +386,11 @@ extern "C" uint32_t CLU_RT_int_from_to(clu_slot * /* out */, Body body, void *en
 }
 ```
 
-`CLU_RT_NEXT` is `0` and `CLU_RT_STOP` is `1`. Breaking before the increment when `i == to` keeps
-`++i` from overflowing if `to` is the largest `int`.
+`clu_body`, `CLU_NEXT`, and `CLU_STOP` come from `clu/abi.h`, where `CLU_NEXT` is `0` and `CLU_STOP`
+is `1`. The built-in iterators work adds `CLU_RT_NEXT` and `CLU_RT_STOP` to `runtime/src/outcome.h`.
+They take their values from `CLU_NEXT` and `CLU_STOP`, as `CLU_RT_NORMAL` takes its value from
+`CLU_NORMAL`. Breaking before the increment when `i == to` keeps `++i` from overflowing if `to` is
+the largest `int`.
 
 Three runtime rules apply to libcluck iterators:
 
@@ -405,13 +408,13 @@ iterator runs in libcluck. Code generation does not expand any built-in iterator
 
 ## Native iterators
 
-A native iterator will be a C function with the same signature as a libcluck iterator.
-`native-abi.md` does not cover native iterators today. Supporting them requires adding a `clu_body`
-function-pointer type to `include/clu/abi.h` and documenting the rules in "Rules for iterators".
+`native-abi.md` specifies native iterators. A native iterator is a C function with the same
+signature as a libcluck iterator, and it takes `clu_body`, `CLU_NEXT`, and `CLU_STOP` from
+`clu/abi.h`.
 
-Because the compiler cannot verify native code, the body function checks each `real` and `bool`
-value yielded by a native iterator, as a call checks a native procedure's results. A native iterator
-that holds a resource, such as an open file, must release it before returning, whether it finished
+Because the compiler cannot verify native code, the body function checks each `real` and `bool` that
+a native iterator yields, as a call checks a native procedure's results. A native iterator that
+holds a resource, such as an open file, must release it before it returns, whether it finished
 normally or the body function returned stop.
 
 ## Worked example
@@ -608,7 +611,6 @@ tickets should add execution tests for these cases:
 
 - **Iterator values.** An `itertype` value is a pointer to an iterator, and a `for` statement calls
   it with the same calling convention. This belongs with the procedure values work.
-- **Native iterators.** `native-abi.md` adds native iterators as described above.
 - **Type parameters.** A parameterized iterator follows whatever convention the type parameter work
   chooses for parameterized procedures.
 
