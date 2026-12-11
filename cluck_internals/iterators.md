@@ -193,7 +193,11 @@ The body function's entry block loads the environment and the yielded item:
    inside the loop body reads and writes enclosing variables. Do not add handler variables to scope.
    They are not in scope inside the loop body, and two handlers may reuse the same variable name.
    Put their addresses only into the handler frames rebuilt for the body function.
-3. Load each value of the item from `%values` and store it into the matching loop variable.
+3. Load each value of the item from `%values`, convert it to the matching loop variable's declared
+   type, and store it into that variable. Because a loop variable's type only needs to include its
+   yield type (§11.5.2), a variable declared `any` can hold a yielded `int`. This conversion matches
+   how `yield` converts to the yield type and how assignment converts to a variable's type. Until
+   cluck implements `any`, inclusion means equality, so no conversion code runs yet.
 
 Code generation sizes each function's outcome buffer from the calls and `yield` statements in that
 function. The enclosing function's buffer does not count statements inside its loop bodies. It does
