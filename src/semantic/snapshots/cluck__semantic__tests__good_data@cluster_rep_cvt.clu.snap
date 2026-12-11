@@ -57,89 +57,670 @@ res: |-
                   name: "point",
                   own_vars: [],
                   routines: [
-                      Procedure {
-                          name: "point$create",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "x",
-                                      "y",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "point",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  InitializeVariable {
-                                      name: "p",
-                                      typ: Record(
-                                          {
-                                              x: Int,
-                                              y: Int,
-                                          },
-                                      ),
-                                      exp: TypedExpression {
+                      Procedure(
+                          Procedure {
+                              name: "point$create",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                          "y",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "point",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "p",
                                           typ: Record(
                                               {
                                                   x: Int,
                                                   y: Int,
                                               },
                                           ),
-                                          exp: Primary(
-                                              FieldConstructor {
-                                                  typ: Record(
-                                                      {
-                                                          x: Int,
-                                                          y: Int,
+                                          exp: TypedExpression {
+                                              typ: Record(
+                                                  {
+                                                      x: Int,
+                                                      y: Int,
+                                                  },
+                                              ),
+                                              exp: Primary(
+                                                  FieldConstructor {
+                                                      typ: Record(
+                                                          {
+                                                              x: Int,
+                                                              y: Int,
+                                                          },
+                                                      ),
+                                                      fields: [
+                                                          FieldInit {
+                                                              indices: [
+                                                                  0,
+                                                              ],
+                                                              value: TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "x",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          },
+                                                          FieldInit {
+                                                              indices: [
+                                                                  1,
+                                                              ],
+                                                              value: TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "y",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      },
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "point",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Record(
+                                                              {
+                                                                  x: Int,
+                                                                  y: Int,
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "p",
+                                                              ),
+                                                          ),
                                                       },
                                                   ),
-                                                  fields: [
-                                                      FieldInit {
-                                                          indices: [
-                                                              0,
-                                                          ],
-                                                          value: TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "x",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      },
-                                                      FieldInit {
-                                                          indices: [
-                                                              1,
-                                                          ],
-                                                          value: TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "y",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      },
-                                                  ],
                                               },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "point$get_x",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "p",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "point",
                                           ),
-                                      },
+                                      ),
                                   },
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "point",
+                              ],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$get_x,
+                                                              Record(
+                                                                  {
+                                                                      x: Int,
+                                                                      y: Int,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          x: Int,
+                                                                          y: Int,
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "p",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "point$shift",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "p",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "point",
+                                          ),
+                                      ),
+                                  },
+                                  Decl {
+                                      names: [
+                                          "dx",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "point",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "point",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Record(
+                                                              {
+                                                                  x: Int,
+                                                                  y: Int,
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              FieldConstructor {
+                                                                  typ: Record(
+                                                                      {
+                                                                          x: Int,
+                                                                          y: Int,
+                                                                      },
+                                                                  ),
+                                                                  fields: [
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              0,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          int$add,
+                                                                                          Int,
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Int,
+                                                                                              exp: Primary(
+                                                                                                  BuiltinCall {
+                                                                                                      op: ResolvedOp(
+                                                                                                          record$get_x,
+                                                                                                          Record(
+                                                                                                              {
+                                                                                                                  x: Int,
+                                                                                                                  y: Int,
+                                                                                                              },
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                      args: [
+                                                                                                          TypedExpression {
+                                                                                                              typ: Record(
+                                                                                                                  {
+                                                                                                                      x: Int,
+                                                                                                                      y: Int,
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                              exp: Primary(
+                                                                                                                  Identifier(
+                                                                                                                      "p",
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          },
+                                                                                                      ],
+                                                                                                  },
+                                                                                              ),
+                                                                                          },
+                                                                                          TypedExpression {
+                                                                                              typ: Int,
+                                                                                              exp: Primary(
+                                                                                                  Identifier(
+                                                                                                      "dx",
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              1,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          record$get_y,
+                                                                                          Record(
+                                                                                              {
+                                                                                                  x: Int,
+                                                                                                  y: Int,
+                                                                                              },
+                                                                                          ),
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Record(
+                                                                                                  {
+                                                                                                      x: Int,
+                                                                                                      y: Int,
+                                                                                                  },
+                                                                                              ),
+                                                                                              exp: Primary(
+                                                                                                  Identifier(
+                                                                                                      "p",
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "point$same_x",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "point",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Bool,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$equal,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              record$get_x,
+                                                                              Record(
+                                                                                  {
+                                                                                      x: Int,
+                                                                                      y: Int,
+                                                                                  },
+                                                                              ),
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Record(
+                                                                                      {
+                                                                                          x: Int,
+                                                                                          y: Int,
+                                                                                      },
+                                                                                  ),
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "a",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              record$get_x,
+                                                                              Record(
+                                                                                  {
+                                                                                      x: Int,
+                                                                                      y: Int,
+                                                                                  },
+                                                                              ),
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Record(
+                                                                                      {
+                                                                                          x: Int,
+                                                                                          y: Int,
+                                                                                      },
+                                                                                  ),
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "b",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "point$origin_or",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "p",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "point",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "point",
+                                  ),
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "not_origin",
+                                      types: [
+                                          Cluster(
+                                              "point",
+                                          ),
+                                      ],
+                                  },
+                              ],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          bool$not,
+                                                          Bool,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Bool,
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          int$equal,
+                                                                          Int,
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          record$get_x,
+                                                                                          Record(
+                                                                                              {
+                                                                                                  x: Int,
+                                                                                                  y: Int,
+                                                                                              },
+                                                                                          ),
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Record(
+                                                                                                  {
+                                                                                                      x: Int,
+                                                                                                      y: Int,
+                                                                                                  },
+                                                                                              ),
+                                                                                              exp: Primary(
+                                                                                                  Identifier(
+                                                                                                      "p",
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      0,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
                                               ),
-                                              exp: Up(
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Signal {
+                                                      name: "not_origin",
+                                                      values: [
+                                                          TypedExpression {
+                                                              typ: Cluster(
+                                                                  "point",
+                                                              ),
+                                                              exp: Up(
+                                                                  TypedExpression {
+                                                                      typ: Record(
+                                                                          {
+                                                                              x: Int,
+                                                                              y: Int,
+                                                                          },
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "p",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "point",
+                                                  ),
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Identifier(
+                                                              "point$create",
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          0,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          0,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "point$require_origin",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "p",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "point",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "not_origin",
+                                      types: [
+                                          Cluster(
+                                              "point",
+                                          ),
+                                      ],
+                                  },
+                              ],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Except {
+                                          statement: Invocation {
+                                              target: Identifier(
+                                                  "point$check",
+                                              ),
+                                              args: [
                                                   TypedExpression {
                                                       typ: Record(
                                                           {
@@ -153,56 +734,168 @@ res: |-
                                                           ),
                                                       ),
                                                   },
-                                              ),
+                                              ],
                                           },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "point$get_x",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "p",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          x: Int,
-                                          y: Int,
+                                          handlers: [
+                                              WhenHandler {
+                                                  names: [
+                                                      "not_origin",
+                                                  ],
+                                                  args: Vars(
+                                                      [
+                                                          (
+                                                              "resignal.0",
+                                                              Record(
+                                                                  {
+                                                                      x: Int,
+                                                                      y: Int,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                      ],
+                                                  ),
+                                                  body: Body {
+                                                      statements: [
+                                                          Signal {
+                                                              name: "not_origin",
+                                                              values: [
+                                                                  TypedExpression {
+                                                                      typ: Cluster(
+                                                                          "point",
+                                                                      ),
+                                                                      exp: Up(
+                                                                          TypedExpression {
+                                                                              typ: Record(
+                                                                                  {
+                                                                                      x: Int,
+                                                                                      y: Int,
+                                                                                  },
+                                                                              ),
+                                                                              exp: Primary(
+                                                                                  Identifier(
+                                                                                      "resignal.0",
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ],
+                                                  },
+                                              },
+                                          ],
+                                          others: None,
                                       },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "point",
-                                      ),
-                                  ),
+                                  ],
                               },
-                          ],
-                          returns: [
-                              Int,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Int,
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "point$check",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "p",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "not_origin",
+                                      types: [
+                                          Record(
+                                              {
+                                                  x: Int,
+                                                  y: Int,
+                                              },
+                                          ),
+                                      ],
+                                  },
+                              ],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
                                               exp: Primary(
                                                   BuiltinCall {
                                                       op: ResolvedOp(
-                                                          record$get_x,
-                                                          Record(
-                                                              {
-                                                                  x: Int,
-                                                                  y: Int,
-                                                              },
-                                                          ),
+                                                          bool$not,
+                                                          Bool,
                                                       ),
                                                       args: [
+                                                          TypedExpression {
+                                                              typ: Bool,
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          int$equal,
+                                                                          Int,
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          record$get_x,
+                                                                                          Record(
+                                                                                              {
+                                                                                                  x: Int,
+                                                                                                  y: Int,
+                                                                                              },
+                                                                                          ),
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Record(
+                                                                                                  {
+                                                                                                      x: Int,
+                                                                                                      y: Int,
+                                                                                                  },
+                                                                                              ),
+                                                                                              exp: Primary(
+                                                                                                  Identifier(
+                                                                                                      "p",
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                          TypedExpression {
+                                                                              typ: Int,
+                                                                              exp: Primary(
+                                                                                  IntLiteral(
+                                                                                      0,
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Signal {
+                                                      name: "not_origin",
+                                                      values: [
                                                           TypedExpression {
                                                               typ: Record(
                                                                   {
@@ -218,693 +911,14 @@ res: |-
                                                           },
                                                       ],
                                                   },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "point$shift",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "p",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          x: Int,
-                                          y: Int,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "point",
-                                      ),
-                                  ),
-                              },
-                              Decl {
-                                  names: [
-                                      "dx",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "point",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "point",
-                                              ),
-                                              exp: Up(
-                                                  TypedExpression {
-                                                      typ: Record(
-                                                          {
-                                                              x: Int,
-                                                              y: Int,
-                                                          },
-                                                      ),
-                                                      exp: Primary(
-                                                          FieldConstructor {
-                                                              typ: Record(
-                                                                  {
-                                                                      x: Int,
-                                                                      y: Int,
-                                                                  },
-                                                              ),
-                                                              fields: [
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          0,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Int,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      int$add,
-                                                                                      Int,
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Int,
-                                                                                          exp: Primary(
-                                                                                              BuiltinCall {
-                                                                                                  op: ResolvedOp(
-                                                                                                      record$get_x,
-                                                                                                      Record(
-                                                                                                          {
-                                                                                                              x: Int,
-                                                                                                              y: Int,
-                                                                                                          },
-                                                                                                      ),
-                                                                                                  ),
-                                                                                                  args: [
-                                                                                                      TypedExpression {
-                                                                                                          typ: Record(
-                                                                                                              {
-                                                                                                                  x: Int,
-                                                                                                                  y: Int,
-                                                                                                              },
-                                                                                                          ),
-                                                                                                          exp: Primary(
-                                                                                                              Identifier(
-                                                                                                                  "p",
-                                                                                                              ),
-                                                                                                          ),
-                                                                                                      },
-                                                                                                  ],
-                                                                                              },
-                                                                                          ),
-                                                                                      },
-                                                                                      TypedExpression {
-                                                                                          typ: Int,
-                                                                                          exp: Primary(
-                                                                                              Identifier(
-                                                                                                  "dx",
-                                                                                              ),
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          1,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Int,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      record$get_y,
-                                                                                      Record(
-                                                                                          {
-                                                                                              x: Int,
-                                                                                              y: Int,
-                                                                                          },
-                                                                                      ),
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Record(
-                                                                                              {
-                                                                                                  x: Int,
-                                                                                                  y: Int,
-                                                                                              },
-                                                                                          ),
-                                                                                          exp: Primary(
-                                                                                              Identifier(
-                                                                                                  "p",
-                                                                                              ),
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "point$same_x",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                      "b",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          x: Int,
-                                          y: Int,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "point",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Bool,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Bool,
-                                              exp: Primary(
-                                                  BuiltinCall {
-                                                      op: ResolvedOp(
-                                                          int$equal,
-                                                          Int,
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  BuiltinCall {
-                                                                      op: ResolvedOp(
-                                                                          record$get_x,
-                                                                          Record(
-                                                                              {
-                                                                                  x: Int,
-                                                                                  y: Int,
-                                                                              },
-                                                                          ),
-                                                                      ),
-                                                                      args: [
-                                                                          TypedExpression {
-                                                                              typ: Record(
-                                                                                  {
-                                                                                      x: Int,
-                                                                                      y: Int,
-                                                                                  },
-                                                                              ),
-                                                                              exp: Primary(
-                                                                                  Identifier(
-                                                                                      "a",
-                                                                                  ),
-                                                                              ),
-                                                                          },
-                                                                      ],
-                                                                  },
-                                                              ),
-                                                          },
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  BuiltinCall {
-                                                                      op: ResolvedOp(
-                                                                          record$get_x,
-                                                                          Record(
-                                                                              {
-                                                                                  x: Int,
-                                                                                  y: Int,
-                                                                              },
-                                                                          ),
-                                                                      ),
-                                                                      args: [
-                                                                          TypedExpression {
-                                                                              typ: Record(
-                                                                                  {
-                                                                                      x: Int,
-                                                                                      y: Int,
-                                                                                  },
-                                                                              ),
-                                                                              exp: Primary(
-                                                                                  Identifier(
-                                                                                      "b",
-                                                                                  ),
-                                                                              ),
-                                                                          },
-                                                                      ],
-                                                                  },
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "point$origin_or",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "p",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          x: Int,
-                                          y: Int,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "point",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "point",
-                              ),
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "not_origin",
-                                  types: [
-                                      Cluster(
-                                          "point",
-                                      ),
-                                  ],
-                              },
-                          ],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  If {
-                                      condition: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              BuiltinCall {
-                                                  op: ResolvedOp(
-                                                      bool$not,
-                                                      Bool,
-                                                  ),
-                                                  args: [
-                                                      TypedExpression {
-                                                          typ: Bool,
-                                                          exp: Primary(
-                                                              BuiltinCall {
-                                                                  op: ResolvedOp(
-                                                                      int$equal,
-                                                                      Int,
-                                                                  ),
-                                                                  args: [
-                                                                      TypedExpression {
-                                                                          typ: Int,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      record$get_x,
-                                                                                      Record(
-                                                                                          {
-                                                                                              x: Int,
-                                                                                              y: Int,
-                                                                                          },
-                                                                                      ),
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Record(
-                                                                                              {
-                                                                                                  x: Int,
-                                                                                                  y: Int,
-                                                                                              },
-                                                                                          ),
-                                                                                          exp: Primary(
-                                                                                              Identifier(
-                                                                                                  "p",
-                                                                                              ),
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                      TypedExpression {
-                                                                          typ: Int,
-                                                                          exp: Primary(
-                                                                              IntLiteral(
-                                                                                  0,
-                                                                              ),
-                                                                          ),
-                                                                      },
-                                                                  ],
-                                                              },
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ),
-                                      },
-                                      then: Body {
-                                          statements: [
-                                              Signal {
-                                                  name: "not_origin",
-                                                  values: [
-                                                      TypedExpression {
-                                                          typ: Cluster(
-                                                              "point",
-                                                          ),
-                                                          exp: Up(
-                                                              TypedExpression {
-                                                                  typ: Record(
-                                                                      {
-                                                                          x: Int,
-                                                                          y: Int,
-                                                                      },
-                                                                  ),
-                                                                  exp: Primary(
-                                                                      Identifier(
-                                                                          "p",
-                                                                      ),
-                                                                  ),
-                                                              },
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ],
-                                      },
-                                      else_: None,
-                                  },
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "point",
-                                              ),
-                                              exp: Primary(
-                                                  Invocation {
-                                                      target: Identifier(
-                                                          "point$create",
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  IntLiteral(
-                                                                      0,
-                                                                  ),
-                                                              ),
-                                                          },
-                                                          TypedExpression {
-                                                              typ: Int,
-                                                              exp: Primary(
-                                                                  IntLiteral(
-                                                                      0,
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "point$require_origin",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "p",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          x: Int,
-                                          y: Int,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "point",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "not_origin",
-                                  types: [
-                                      Cluster(
-                                          "point",
-                                      ),
-                                  ],
-                              },
-                          ],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Except {
-                                      statement: Invocation {
-                                          target: Identifier(
-                                              "point$check",
-                                          ),
-                                          args: [
-                                              TypedExpression {
-                                                  typ: Record(
-                                                      {
-                                                          x: Int,
-                                                          y: Int,
-                                                      },
-                                                  ),
-                                                  exp: Primary(
-                                                      Identifier(
-                                                          "p",
-                                                      ),
-                                                  ),
-                                              },
-                                          ],
-                                      },
-                                      handlers: [
-                                          WhenHandler {
-                                              names: [
-                                                  "not_origin",
                                               ],
-                                              args: Vars(
-                                                  [
-                                                      (
-                                                          "resignal.0",
-                                                          Record(
-                                                              {
-                                                                  x: Int,
-                                                                  y: Int,
-                                                              },
-                                                          ),
-                                                      ),
-                                                  ],
-                                              ),
-                                              body: Body {
-                                                  statements: [
-                                                      Signal {
-                                                          name: "not_origin",
-                                                          values: [
-                                                              TypedExpression {
-                                                                  typ: Cluster(
-                                                                      "point",
-                                                                  ),
-                                                                  exp: Up(
-                                                                      TypedExpression {
-                                                                          typ: Record(
-                                                                              {
-                                                                                  x: Int,
-                                                                                  y: Int,
-                                                                              },
-                                                                          ),
-                                                                          exp: Primary(
-                                                                              Identifier(
-                                                                                  "resignal.0",
-                                                                              ),
-                                                                          ),
-                                                                      },
-                                                                  ),
-                                                              },
-                                                          ],
-                                                      },
-                                                  ],
-                                              },
                                           },
-                                      ],
-                                      others: None,
-                                  },
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "point$check",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "p",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          x: Int,
-                                          y: Int,
+                                          else_: None,
                                       },
-                                  ),
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "not_origin",
-                                  types: [
-                                      Record(
-                                          {
-                                              x: Int,
-                                              y: Int,
-                                          },
-                                      ),
                                   ],
                               },
-                          ],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  If {
-                                      condition: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              BuiltinCall {
-                                                  op: ResolvedOp(
-                                                      bool$not,
-                                                      Bool,
-                                                  ),
-                                                  args: [
-                                                      TypedExpression {
-                                                          typ: Bool,
-                                                          exp: Primary(
-                                                              BuiltinCall {
-                                                                  op: ResolvedOp(
-                                                                      int$equal,
-                                                                      Int,
-                                                                  ),
-                                                                  args: [
-                                                                      TypedExpression {
-                                                                          typ: Int,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      record$get_x,
-                                                                                      Record(
-                                                                                          {
-                                                                                              x: Int,
-                                                                                              y: Int,
-                                                                                          },
-                                                                                      ),
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Record(
-                                                                                              {
-                                                                                                  x: Int,
-                                                                                                  y: Int,
-                                                                                              },
-                                                                                          ),
-                                                                                          exp: Primary(
-                                                                                              Identifier(
-                                                                                                  "p",
-                                                                                              ),
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                      TypedExpression {
-                                                                          typ: Int,
-                                                                          exp: Primary(
-                                                                              IntLiteral(
-                                                                                  0,
-                                                                              ),
-                                                                          ),
-                                                                      },
-                                                                  ],
-                                                              },
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ),
-                                      },
-                                      then: Body {
-                                          statements: [
-                                              Signal {
-                                                  name: "not_origin",
-                                                  values: [
-                                                      TypedExpression {
-                                                          typ: Record(
-                                                              {
-                                                                  x: Int,
-                                                                  y: Int,
-                                                              },
-                                                          ),
-                                                          exp: Primary(
-                                                              Identifier(
-                                                                  "p",
-                                                              ),
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ],
-                                      },
-                                      else_: None,
-                                  },
-                              ],
                           },
-                      },
+                      ),
                   ],
               },
           ),

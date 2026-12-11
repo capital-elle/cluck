@@ -1,0 +1,3 @@
+count = iter (n: int) yields (int)
+    count(n)
+end count

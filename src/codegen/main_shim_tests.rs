@@ -422,7 +422,11 @@ fn the_shim_checks_the_signature_start_up_was_emitted_with() {
     let (module, _) = analyze_str(src);
     let module = module.expect("source should analyze");
     module.codegen(&codegen_ctx).expect("source should compile");
-    let mut start_up = module.components[0].procedures()[0].clone();
+    let mut start_up = module.components[0]
+        .procedures()
+        .next()
+        .expect("start_up should be a procedure")
+        .clone();
     start_up.returns = vec![TypeSpec::Int];
     assert_eq!(
         codegen_ctx.emit_main_shim(&start_up).unwrap_err(),

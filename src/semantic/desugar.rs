@@ -17,8 +17,8 @@ use super::builtins::{
     SEQUENCE_NEW,
 };
 use super::sem_tree::{
-    Body, Cluster, Expression, FieldInit, Module, OthersHandler, OwnVar, Primary, Procedure,
-    RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    Body, Cluster, Expression, FieldInit, Iter, Module, OthersHandler, OwnVar, Primary, Procedure,
+    Routine, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 use crate::parser::ast;
 
@@ -31,13 +31,10 @@ pub fn desugar_module(module: Module) -> Module {
         .into_iter()
         .map(|item| match item {
             TopLevelItem::Procedure(proc) => TopLevelItem::Procedure(desugar_procedure(proc)),
+            TopLevelItem::Iterator(iter) => TopLevelItem::Iterator(desugar_iter(iter)),
             TopLevelItem::Cluster(cluster) => TopLevelItem::Cluster(Cluster {
                 own_vars: desugar_own_vars(cluster.own_vars),
-                routines: cluster
-                    .routines
-                    .into_iter()
-                    .map(desugar_procedure)
-                    .collect(),
+                routines: cluster.routines.into_iter().map(desugar_routine).collect(),
                 ..cluster
             }),
         })
@@ -48,10 +45,24 @@ pub fn desugar_module(module: Module) -> Module {
     }
 }
 
+fn desugar_routine(routine: Routine) -> Routine {
+    match routine {
+        Routine::Procedure(proc) => Routine::Procedure(desugar_procedure(proc)),
+        Routine::Iterator(iter) => Routine::Iterator(desugar_iter(iter)),
+    }
+}
+
 fn desugar_procedure(proc: Procedure) -> Procedure {
     Procedure {
         body: desugar_routine_body(proc.body),
         ..proc
+    }
+}
+
+fn desugar_iter(iter: Iter) -> Iter {
+    Iter {
+        body: desugar_routine_body(iter.body),
+        ..iter
     }
 }
 
@@ -447,7 +458,10 @@ mod tests {
 
     /// Returns the expression returned by the first statement of the module's first proc.
     fn returned_expression(module: &Module) -> &TypedExpression {
-        let proc = &module.components[0].procedures()[0];
+        let proc = module.components[0]
+            .procedures()
+            .next()
+            .expect("first component should define a procedure");
         match &proc.body.statements[0] {
             Statement::Return(exprs) => &exprs[0],
             statement => panic!("expected a return statement, got {statement:?}"),

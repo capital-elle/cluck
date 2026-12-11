@@ -1,0 +1,22 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/cluster_iterator_operator.clu
+---
+src: |
+  item = cluster is create, equal
+      rep = int
+      create = proc (n: int) returns (cvt)
+          return (n)
+      end create
+      equal = iter (a, b: cvt)
+      end equal
+  end item
+
+  start_up = proc ()
+      x: item := item$create(1)
+      y: item := item$create(2)
+      same: bool := x = y
+  end start_up
+err: |
+  iterator 'item$equal' can only be invoked by a for statement at line 13, columns 19-24

@@ -39,28 +39,44 @@ pub struct ExceptionSpec {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {
     Procedure(Procedure),
+    Iterator(Iter),
     Cluster(Cluster),
 }
 
 impl TopLevelItem {
-    /// The procedures this item defines: a procedure itself, or each of a cluster's routines.
-    pub fn procedures(&self) -> &[Procedure] {
-        match self {
-            TopLevelItem::Procedure(procedure) => std::slice::from_ref(procedure),
-            TopLevelItem::Cluster(cluster) => &cluster.routines,
-        }
+    /// The procedures this item defines: a procedure itself, or each procedure among a
+    /// cluster's routines.
+    pub fn procedures(&self) -> impl Iterator<Item = &Procedure> {
+        let (single, routines) = match self {
+            TopLevelItem::Procedure(procedure) => (Some(procedure), [].as_slice()),
+            TopLevelItem::Iterator(_) => (None, [].as_slice()),
+            TopLevelItem::Cluster(cluster) => (None, cluster.routines.as_slice()),
+        };
+        single
+            .into_iter()
+            .chain(routines.iter().filter_map(|routine| match routine {
+                Routine::Procedure(procedure) => Some(procedure),
+                Routine::Iterator(_) => None,
+            }))
     }
 }
 
 /// A cluster (CLU §13.3). Its rep and equates are substituted during semantic analysis, so only
-/// its own variables and its routines remain, each routine a procedure named `cluster$routine`.
+/// its own variables and its routines remain, each routine named `cluster$routine`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
     pub name: String,
     /// Shared by every routine of the cluster, and initialized on the first call of any of them,
     /// before that routine's own variables (CLU §13.5).
     pub own_vars: Vec<OwnVar>,
-    pub routines: Vec<Procedure>,
+    pub routines: Vec<Routine>,
+}
+
+/// A routine defined by a cluster: a procedure or an iterator.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Routine {
+    Procedure(Procedure),
+    Iterator(Iter),
 }
 
 /// This represents a Procedure definition. It has a name, an optional argument list, a return
@@ -71,6 +87,18 @@ pub struct Procedure {
     pub name: String,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
+    /// Sorted by name.
+    pub signals: Vec<ExceptionSpec>,
+    pub body: RoutineBody,
+}
+
+/// An iterator definition (CLU §13.2). It has a name, an optional argument list, a yields list,
+/// the exceptions it signals, and a body. This does not yet model type parameters.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Iter {
+    pub name: String,
+    pub arg_list: Vec<Decl>,
+    pub yields: Vec<TypeSpec>,
     /// Sorted by name.
     pub signals: Vec<ExceptionSpec>,
     pub body: RoutineBody,

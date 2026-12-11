@@ -1,0 +1,6 @@
+count = iter (n: int) yields (int)
+end count
+
+start_up = proc ()
+    n: int := count(3)
+end start_up

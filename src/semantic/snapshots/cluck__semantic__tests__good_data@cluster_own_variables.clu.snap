@@ -94,131 +94,26 @@ res: |-
                       },
                   ],
                   routines: [
-                      Procedure {
-                          name: "tally$bump",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "n",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Assign {
-                                      name: "count",
-                                      exp: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              BuiltinCall {
-                                                  op: ResolvedOp(
-                                                      int$add,
-                                                      Int,
-                                                  ),
-                                                  args: [
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              Identifier(
-                                                                  "count",
-                                                              ),
-                                                          ),
-                                                      },
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              Identifier(
-                                                                  "n",
-                                                              ),
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ),
-                                      },
-                                  },
-                                  Assign {
-                                      name: "last",
-                                      exp: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              Identifier(
-                                                  "n",
-                                              ),
-                                          ),
-                                      },
-                                  },
-                                  BuiltinCall {
-                                      op: ResolvedOp(
-                                          array$addh,
-                                          Array(
-                                              Int,
-                                          ),
-                                      ),
-                                      args: [
-                                          TypedExpression {
-                                              typ: Array(
-                                                  Int,
-                                              ),
-                                              exp: Primary(
-                                                  Identifier(
-                                                      "seen",
-                                                  ),
-                                              ),
-                                          },
-                                          TypedExpression {
-                                              typ: Int,
-                                              exp: Primary(
-                                                  Identifier(
-                                                      "n",
-                                                  ),
-                                              ),
-                                          },
+                      Procedure(
+                          Procedure {
+                              name: "tally$bump",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "n",
                                       ],
+                                      typ: Int,
+                                      abstract_typ: None,
                                   },
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "tally$total",
-                          arg_list: [],
-                          returns: [
-                              Int,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [
-                                  OwnVar {
-                                      vars: [
-                                          (
-                                              "first",
-                                              Int,
-                                          ),
-                                      ],
-                                      init: Some(
-                                          Assign {
-                                              name: "first",
-                                              exp: TypedExpression {
-                                                  typ: Int,
-                                                  exp: Primary(
-                                                      Identifier(
-                                                          "count",
-                                                      ),
-                                                  ),
-                                              },
-                                          },
-                                      ),
-                                  },
-                              ],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Assign {
+                                          name: "count",
+                                          exp: TypedExpression {
                                               typ: Int,
                                               exp: Primary(
                                                   BuiltinCall {
@@ -239,7 +134,7 @@ res: |-
                                                               typ: Int,
                                                               exp: Primary(
                                                                   Identifier(
-                                                                      "first",
+                                                                      "n",
                                                                   ),
                                                               ),
                                                           },
@@ -247,57 +142,168 @@ res: |-
                                                   },
                                               ),
                                           },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "tally$own_init",
-                          arg_list: [],
-                          returns: [
-                              Array(
-                                  Int,
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Assign {
-                                      name: "last",
-                                      exp: TypedExpression {
-                                          typ: Int,
-                                          exp: Primary(
-                                              IntLiteral(
-                                                  0,
-                                              ),
-                                          ),
                                       },
-                                  },
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Array(
-                                                  Int,
-                                              ),
+                                      Assign {
+                                          name: "last",
+                                          exp: TypedExpression {
+                                              typ: Int,
                                               exp: Primary(
-                                                  BuiltinCall {
-                                                      op: ResolvedOp(
-                                                          array$new,
-                                                          Array(
-                                                              Int,
-                                                          ),
-                                                      ),
-                                                      args: [],
-                                                  },
+                                                  Identifier(
+                                                      "n",
+                                                  ),
                                               ),
                                           },
-                                      ],
+                                      },
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              array$addh,
+                                              Array(
+                                                  Int,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "seen",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "n",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "tally$total",
+                              arg_list: [],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [
+                                      OwnVar {
+                                          vars: [
+                                              (
+                                                  "first",
+                                                  Int,
+                                              ),
+                                          ],
+                                          init: Some(
+                                              Assign {
+                                                  name: "first",
+                                                  exp: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "count",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ),
+                                      },
+                                  ],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$add,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "count",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "first",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "tally$own_init",
+                              arg_list: [],
+                              returns: [
+                                  Array(
+                                      Int,
                                   ),
                               ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Assign {
+                                          name: "last",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      0,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Int,
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              array$new,
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                          args: [],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
                           },
-                      },
+                      ),
                   ],
               },
           ),

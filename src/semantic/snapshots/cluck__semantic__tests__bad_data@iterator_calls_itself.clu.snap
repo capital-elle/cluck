@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/iterator_calls_itself.clu
+---
+src: |
+  count = iter (n: int) yields (int)
+      count(n)
+  end count
+err: |
+  iterator 'count' can only be invoked by a for statement at line 2, columns 5-10

@@ -1,0 +1,14 @@
+item = cluster is create, equal
+    rep = int
+    create = proc (n: int) returns (cvt)
+        return (n)
+    end create
+    equal = iter (a, b: cvt)
+    end equal
+end item
+
+start_up = proc ()
+    x: item := item$create(1)
+    y: item := item$create(2)
+    same: bool := x = y
+end start_up

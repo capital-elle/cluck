@@ -81,1027 +81,35 @@ res: |-
                   name: "complex",
                   own_vars: [],
                   routines: [
-                      Procedure {
-                          name: "complex$create",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "re",
-                                      "im",
-                                  ],
-                                  typ: Real,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "complex",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "complex",
-                                              ),
-                                              exp: Up(
-                                                  TypedExpression {
-                                                      typ: Record(
-                                                          {
-                                                              im: Real,
-                                                              re: Real,
-                                                          },
-                                                      ),
-                                                      exp: Primary(
-                                                          FieldConstructor {
-                                                              typ: Record(
-                                                                  {
-                                                                      im: Real,
-                                                                      re: Real,
-                                                                  },
-                                                              ),
-                                                              fields: [
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          1,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Real,
-                                                                          exp: Primary(
-                                                                              Identifier(
-                                                                                  "re",
-                                                                              ),
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          0,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Real,
-                                                                          exp: Primary(
-                                                                              Identifier(
-                                                                                  "im",
-                                                                              ),
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                              ),
-                                          },
+                      Procedure(
+                          Procedure {
+                              name: "complex$create",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "re",
+                                          "im",
                                       ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "complex$add",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                      "b",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          im: Real,
-                                          re: Real,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "complex",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "complex",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "complex",
-                                              ),
-                                              exp: Up(
-                                                  TypedExpression {
-                                                      typ: Record(
-                                                          {
-                                                              im: Real,
-                                                              re: Real,
-                                                          },
-                                                      ),
-                                                      exp: Primary(
-                                                          FieldConstructor {
-                                                              typ: Record(
-                                                                  {
-                                                                      im: Real,
-                                                                      re: Real,
-                                                                  },
-                                                              ),
-                                                              fields: [
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          1,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Real,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      real$add,
-                                                                                      Real,
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Real,
-                                                                                          exp: Primary(
-                                                                                              BuiltinCall {
-                                                                                                  op: ResolvedOp(
-                                                                                                      record$get_re,
-                                                                                                      Record(
-                                                                                                          {
-                                                                                                              im: Real,
-                                                                                                              re: Real,
-                                                                                                          },
-                                                                                                      ),
-                                                                                                  ),
-                                                                                                  args: [
-                                                                                                      TypedExpression {
-                                                                                                          typ: Record(
-                                                                                                              {
-                                                                                                                  im: Real,
-                                                                                                                  re: Real,
-                                                                                                              },
-                                                                                                          ),
-                                                                                                          exp: Primary(
-                                                                                                              Identifier(
-                                                                                                                  "a",
-                                                                                                              ),
-                                                                                                          ),
-                                                                                                      },
-                                                                                                  ],
-                                                                                              },
-                                                                                          ),
-                                                                                      },
-                                                                                      TypedExpression {
-                                                                                          typ: Real,
-                                                                                          exp: Primary(
-                                                                                              BuiltinCall {
-                                                                                                  op: ResolvedOp(
-                                                                                                      record$get_re,
-                                                                                                      Record(
-                                                                                                          {
-                                                                                                              im: Real,
-                                                                                                              re: Real,
-                                                                                                          },
-                                                                                                      ),
-                                                                                                  ),
-                                                                                                  args: [
-                                                                                                      TypedExpression {
-                                                                                                          typ: Record(
-                                                                                                              {
-                                                                                                                  im: Real,
-                                                                                                                  re: Real,
-                                                                                                              },
-                                                                                                          ),
-                                                                                                          exp: Primary(
-                                                                                                              Identifier(
-                                                                                                                  "b",
-                                                                                                              ),
-                                                                                                          ),
-                                                                                                      },
-                                                                                                  ],
-                                                                                              },
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          0,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Real,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      real$add,
-                                                                                      Real,
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Real,
-                                                                                          exp: Primary(
-                                                                                              BuiltinCall {
-                                                                                                  op: ResolvedOp(
-                                                                                                      record$get_im,
-                                                                                                      Record(
-                                                                                                          {
-                                                                                                              im: Real,
-                                                                                                              re: Real,
-                                                                                                          },
-                                                                                                      ),
-                                                                                                  ),
-                                                                                                  args: [
-                                                                                                      TypedExpression {
-                                                                                                          typ: Record(
-                                                                                                              {
-                                                                                                                  im: Real,
-                                                                                                                  re: Real,
-                                                                                                              },
-                                                                                                          ),
-                                                                                                          exp: Primary(
-                                                                                                              Identifier(
-                                                                                                                  "a",
-                                                                                                              ),
-                                                                                                          ),
-                                                                                                      },
-                                                                                                  ],
-                                                                                              },
-                                                                                          ),
-                                                                                      },
-                                                                                      TypedExpression {
-                                                                                          typ: Real,
-                                                                                          exp: Primary(
-                                                                                              BuiltinCall {
-                                                                                                  op: ResolvedOp(
-                                                                                                      record$get_im,
-                                                                                                      Record(
-                                                                                                          {
-                                                                                                              im: Real,
-                                                                                                              re: Real,
-                                                                                                          },
-                                                                                                      ),
-                                                                                                  ),
-                                                                                                  args: [
-                                                                                                      TypedExpression {
-                                                                                                          typ: Record(
-                                                                                                              {
-                                                                                                                  im: Real,
-                                                                                                                  re: Real,
-                                                                                                              },
-                                                                                                          ),
-                                                                                                          exp: Primary(
-                                                                                                              Identifier(
-                                                                                                                  "b",
-                                                                                                              ),
-                                                                                                          ),
-                                                                                                      },
-                                                                                                  ],
-                                                                                              },
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "complex$minus",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          im: Real,
-                                          re: Real,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "complex",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "complex",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "complex",
-                                              ),
-                                              exp: Up(
-                                                  TypedExpression {
-                                                      typ: Record(
-                                                          {
-                                                              im: Real,
-                                                              re: Real,
-                                                          },
-                                                      ),
-                                                      exp: Primary(
-                                                          FieldConstructor {
-                                                              typ: Record(
-                                                                  {
-                                                                      im: Real,
-                                                                      re: Real,
-                                                                  },
-                                                              ),
-                                                              fields: [
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          1,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Real,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      real$minus,
-                                                                                      Real,
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Real,
-                                                                                          exp: Primary(
-                                                                                              BuiltinCall {
-                                                                                                  op: ResolvedOp(
-                                                                                                      record$get_re,
-                                                                                                      Record(
-                                                                                                          {
-                                                                                                              im: Real,
-                                                                                                              re: Real,
-                                                                                                          },
-                                                                                                      ),
-                                                                                                  ),
-                                                                                                  args: [
-                                                                                                      TypedExpression {
-                                                                                                          typ: Record(
-                                                                                                              {
-                                                                                                                  im: Real,
-                                                                                                                  re: Real,
-                                                                                                              },
-                                                                                                          ),
-                                                                                                          exp: Primary(
-                                                                                                              Identifier(
-                                                                                                                  "a",
-                                                                                                              ),
-                                                                                                          ),
-                                                                                                      },
-                                                                                                  ],
-                                                                                              },
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                                  FieldInit {
-                                                                      indices: [
-                                                                          0,
-                                                                      ],
-                                                                      value: TypedExpression {
-                                                                          typ: Real,
-                                                                          exp: Primary(
-                                                                              BuiltinCall {
-                                                                                  op: ResolvedOp(
-                                                                                      real$minus,
-                                                                                      Real,
-                                                                                  ),
-                                                                                  args: [
-                                                                                      TypedExpression {
-                                                                                          typ: Real,
-                                                                                          exp: Primary(
-                                                                                              BuiltinCall {
-                                                                                                  op: ResolvedOp(
-                                                                                                      record$get_im,
-                                                                                                      Record(
-                                                                                                          {
-                                                                                                              im: Real,
-                                                                                                              re: Real,
-                                                                                                          },
-                                                                                                      ),
-                                                                                                  ),
-                                                                                                  args: [
-                                                                                                      TypedExpression {
-                                                                                                          typ: Record(
-                                                                                                              {
-                                                                                                                  im: Real,
-                                                                                                                  re: Real,
-                                                                                                              },
-                                                                                                          ),
-                                                                                                          exp: Primary(
-                                                                                                              Identifier(
-                                                                                                                  "a",
-                                                                                                              ),
-                                                                                                          ),
-                                                                                                      },
-                                                                                                  ],
-                                                                                              },
-                                                                                          ),
-                                                                                      },
-                                                                                  ],
-                                                                              },
-                                                                          ),
-                                                                      },
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "complex$equal",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                      "b",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          im: Real,
-                                          re: Real,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "complex",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Bool,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Bool,
-                                              exp: BinaryExp {
-                                                  op: Cand,
-                                                  left: TypedExpression {
-                                                      typ: Bool,
-                                                      exp: Primary(
-                                                          BuiltinCall {
-                                                              op: ResolvedOp(
-                                                                  real$equal,
-                                                                  Real,
-                                                              ),
-                                                              args: [
-                                                                  TypedExpression {
-                                                                      typ: Real,
-                                                                      exp: Primary(
-                                                                          BuiltinCall {
-                                                                              op: ResolvedOp(
-                                                                                  record$get_re,
-                                                                                  Record(
-                                                                                      {
-                                                                                          im: Real,
-                                                                                          re: Real,
-                                                                                      },
-                                                                                  ),
-                                                                              ),
-                                                                              args: [
-                                                                                  TypedExpression {
-                                                                                      typ: Record(
-                                                                                          {
-                                                                                              im: Real,
-                                                                                              re: Real,
-                                                                                          },
-                                                                                      ),
-                                                                                      exp: Primary(
-                                                                                          Identifier(
-                                                                                              "a",
-                                                                                          ),
-                                                                                      ),
-                                                                                  },
-                                                                              ],
-                                                                          },
-                                                                      ),
-                                                                  },
-                                                                  TypedExpression {
-                                                                      typ: Real,
-                                                                      exp: Primary(
-                                                                          BuiltinCall {
-                                                                              op: ResolvedOp(
-                                                                                  record$get_re,
-                                                                                  Record(
-                                                                                      {
-                                                                                          im: Real,
-                                                                                          re: Real,
-                                                                                      },
-                                                                                  ),
-                                                                              ),
-                                                                              args: [
-                                                                                  TypedExpression {
-                                                                                      typ: Record(
-                                                                                          {
-                                                                                              im: Real,
-                                                                                              re: Real,
-                                                                                          },
-                                                                                      ),
-                                                                                      exp: Primary(
-                                                                                          Identifier(
-                                                                                              "b",
-                                                                                          ),
-                                                                                      ),
-                                                                                  },
-                                                                              ],
-                                                                          },
-                                                                      ),
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                                  right: TypedExpression {
-                                                      typ: Bool,
-                                                      exp: Primary(
-                                                          BuiltinCall {
-                                                              op: ResolvedOp(
-                                                                  real$equal,
-                                                                  Real,
-                                                              ),
-                                                              args: [
-                                                                  TypedExpression {
-                                                                      typ: Real,
-                                                                      exp: Primary(
-                                                                          BuiltinCall {
-                                                                              op: ResolvedOp(
-                                                                                  record$get_im,
-                                                                                  Record(
-                                                                                      {
-                                                                                          im: Real,
-                                                                                          re: Real,
-                                                                                      },
-                                                                                  ),
-                                                                              ),
-                                                                              args: [
-                                                                                  TypedExpression {
-                                                                                      typ: Record(
-                                                                                          {
-                                                                                              im: Real,
-                                                                                              re: Real,
-                                                                                          },
-                                                                                      ),
-                                                                                      exp: Primary(
-                                                                                          Identifier(
-                                                                                              "a",
-                                                                                          ),
-                                                                                      ),
-                                                                                  },
-                                                                              ],
-                                                                          },
-                                                                      ),
-                                                                  },
-                                                                  TypedExpression {
-                                                                      typ: Real,
-                                                                      exp: Primary(
-                                                                          BuiltinCall {
-                                                                              op: ResolvedOp(
-                                                                                  record$get_im,
-                                                                                  Record(
-                                                                                      {
-                                                                                          im: Real,
-                                                                                          re: Real,
-                                                                                      },
-                                                                                  ),
-                                                                              ),
-                                                                              args: [
-                                                                                  TypedExpression {
-                                                                                      typ: Record(
-                                                                                          {
-                                                                                              im: Real,
-                                                                                              re: Real,
-                                                                                          },
-                                                                                      ),
-                                                                                      exp: Primary(
-                                                                                          Identifier(
-                                                                                              "b",
-                                                                                          ),
-                                                                                      ),
-                                                                                  },
-                                                                              ],
-                                                                          },
-                                                                      ),
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                              },
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "complex$get_re",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          im: Real,
-                                          re: Real,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "complex",
-                                      ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Real,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Real,
-                                              exp: Primary(
-                                                  BuiltinCall {
-                                                      op: ResolvedOp(
-                                                          record$get_re,
-                                                          Record(
-                                                              {
-                                                                  im: Real,
-                                                                  re: Real,
-                                                              },
-                                                          ),
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Record(
-                                                                  {
-                                                                      im: Real,
-                                                                      re: Real,
-                                                                  },
-                                                              ),
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "a",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "complex$set_re",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          im: Real,
-                                          re: Real,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "complex",
-                                      ),
-                                  ),
-                              },
-                              Decl {
-                                  names: [
-                                      "re",
-                                  ],
-                                  typ: Real,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  BuiltinCall {
-                                      op: ResolvedOp(
-                                          record$set_re,
-                                          Record(
-                                              {
-                                                  im: Real,
-                                                  re: Real,
-                                              },
-                                          ),
-                                      ),
-                                      args: [
-                                          TypedExpression {
-                                              typ: Record(
-                                                  {
-                                                      im: Real,
-                                                      re: Real,
-                                                  },
-                                              ),
-                                              exp: Primary(
-                                                  Identifier(
-                                                      "a",
-                                                  ),
-                                              ),
-                                          },
-                                          TypedExpression {
-                                              typ: Real,
-                                              exp: Primary(
-                                                  Identifier(
-                                                      "re",
-                                                  ),
-                                              ),
-                                          },
-                                      ],
+                                      typ: Real,
+                                      abstract_typ: None,
                                   },
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "complex$fetch",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          im: Real,
-                                          re: Real,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "complex",
-                                      ),
-                                  ),
-                              },
-                              Decl {
-                                  names: [
-                                      "i",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Real,
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "bounds",
-                                  types: [],
-                              },
-                          ],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  If {
-                                      condition: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              BuiltinCall {
-                                                  op: ResolvedOp(
-                                                      int$equal,
-                                                      Int,
-                                                  ),
-                                                  args: [
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              Identifier(
-                                                                  "i",
-                                                              ),
-                                                          ),
-                                                      },
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              IntLiteral(
-                                                                  1,
-                                                              ),
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ),
-                                      },
-                                      then: Body {
-                                          statements: [
-                                              Return(
-                                                  [
-                                                      TypedExpression {
-                                                          typ: Real,
-                                                          exp: Primary(
-                                                              BuiltinCall {
-                                                                  op: ResolvedOp(
-                                                                      record$get_re,
-                                                                      Record(
-                                                                          {
-                                                                              im: Real,
-                                                                              re: Real,
-                                                                          },
-                                                                      ),
-                                                                  ),
-                                                                  args: [
-                                                                      TypedExpression {
-                                                                          typ: Record(
-                                                                              {
-                                                                                  im: Real,
-                                                                                  re: Real,
-                                                                              },
-                                                                          ),
-                                                                          exp: Primary(
-                                                                              Identifier(
-                                                                                  "a",
-                                                                              ),
-                                                                          ),
-                                                                      },
-                                                                  ],
-                                                              },
-                                                          ),
-                                                      },
-                                                  ],
-                                              ),
-                                          ],
-                                      },
-                                      else_: None,
-                                  },
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Real,
-                                              exp: Primary(
-                                                  BuiltinCall {
-                                                      op: ResolvedOp(
-                                                          record$get_im,
-                                                          Record(
-                                                              {
-                                                                  im: Real,
-                                                                  re: Real,
-                                                              },
-                                                          ),
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Record(
-                                                                  {
-                                                                      im: Real,
-                                                                      re: Real,
-                                                                  },
-                                                              ),
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "a",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
+                              returns: [
+                                  Cluster(
+                                      "complex",
                                   ),
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "complex$store",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                  ],
-                                  typ: Record(
-                                      {
-                                          im: Real,
-                                          re: Real,
-                                      },
-                                  ),
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "complex",
-                                      ),
-                                  ),
-                              },
-                              Decl {
-                                  names: [
-                                      "i",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                              Decl {
-                                  names: [
-                                      "x",
-                                  ],
-                                  typ: Real,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  If {
-                                      condition: TypedExpression {
-                                          typ: Bool,
-                                          exp: Primary(
-                                              BuiltinCall {
-                                                  op: ResolvedOp(
-                                                      int$equal,
-                                                      Int,
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "complex",
                                                   ),
-                                                  args: [
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              Identifier(
-                                                                  "i",
-                                                              ),
-                                                          ),
-                                                      },
-                                                      TypedExpression {
-                                                          typ: Int,
-                                                          exp: Primary(
-                                                              IntLiteral(
-                                                                  1,
-                                                              ),
-                                                          ),
-                                                      },
-                                                  ],
-                                              },
-                                          ),
-                                      },
-                                      then: Body {
-                                          statements: [
-                                              BuiltinCall {
-                                                  op: ResolvedOp(
-                                                      record$set_re,
-                                                      Record(
-                                                          {
-                                                              im: Real,
-                                                              re: Real,
-                                                          },
-                                                      ),
-                                                  ),
-                                                  args: [
+                                                  exp: Up(
                                                       TypedExpression {
                                                           typ: Record(
                                                               {
@@ -1110,29 +118,997 @@ res: |-
                                                               },
                                                           ),
                                                           exp: Primary(
-                                                              Identifier(
-                                                                  "a",
-                                                              ),
+                                                              FieldConstructor {
+                                                                  typ: Record(
+                                                                      {
+                                                                          im: Real,
+                                                                          re: Real,
+                                                                      },
+                                                                  ),
+                                                                  fields: [
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              1,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Real,
+                                                                              exp: Primary(
+                                                                                  Identifier(
+                                                                                      "re",
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              0,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Real,
+                                                                              exp: Primary(
+                                                                                  Identifier(
+                                                                                      "im",
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                  ],
+                                                              },
                                                           ),
                                                       },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "complex$add",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              im: Real,
+                                              re: Real,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "complex",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "complex",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "complex",
+                                                  ),
+                                                  exp: Up(
                                                       TypedExpression {
-                                                          typ: Real,
+                                                          typ: Record(
+                                                              {
+                                                                  im: Real,
+                                                                  re: Real,
+                                                              },
+                                                          ),
                                                           exp: Primary(
-                                                              Identifier(
-                                                                  "x",
-                                                              ),
+                                                              FieldConstructor {
+                                                                  typ: Record(
+                                                                      {
+                                                                          im: Real,
+                                                                          re: Real,
+                                                                      },
+                                                                  ),
+                                                                  fields: [
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              1,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Real,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          real$add,
+                                                                                          Real,
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Real,
+                                                                                              exp: Primary(
+                                                                                                  BuiltinCall {
+                                                                                                      op: ResolvedOp(
+                                                                                                          record$get_re,
+                                                                                                          Record(
+                                                                                                              {
+                                                                                                                  im: Real,
+                                                                                                                  re: Real,
+                                                                                                              },
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                      args: [
+                                                                                                          TypedExpression {
+                                                                                                              typ: Record(
+                                                                                                                  {
+                                                                                                                      im: Real,
+                                                                                                                      re: Real,
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                              exp: Primary(
+                                                                                                                  Identifier(
+                                                                                                                      "a",
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          },
+                                                                                                      ],
+                                                                                                  },
+                                                                                              ),
+                                                                                          },
+                                                                                          TypedExpression {
+                                                                                              typ: Real,
+                                                                                              exp: Primary(
+                                                                                                  BuiltinCall {
+                                                                                                      op: ResolvedOp(
+                                                                                                          record$get_re,
+                                                                                                          Record(
+                                                                                                              {
+                                                                                                                  im: Real,
+                                                                                                                  re: Real,
+                                                                                                              },
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                      args: [
+                                                                                                          TypedExpression {
+                                                                                                              typ: Record(
+                                                                                                                  {
+                                                                                                                      im: Real,
+                                                                                                                      re: Real,
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                              exp: Primary(
+                                                                                                                  Identifier(
+                                                                                                                      "b",
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          },
+                                                                                                      ],
+                                                                                                  },
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              0,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Real,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          real$add,
+                                                                                          Real,
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Real,
+                                                                                              exp: Primary(
+                                                                                                  BuiltinCall {
+                                                                                                      op: ResolvedOp(
+                                                                                                          record$get_im,
+                                                                                                          Record(
+                                                                                                              {
+                                                                                                                  im: Real,
+                                                                                                                  re: Real,
+                                                                                                              },
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                      args: [
+                                                                                                          TypedExpression {
+                                                                                                              typ: Record(
+                                                                                                                  {
+                                                                                                                      im: Real,
+                                                                                                                      re: Real,
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                              exp: Primary(
+                                                                                                                  Identifier(
+                                                                                                                      "a",
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          },
+                                                                                                      ],
+                                                                                                  },
+                                                                                              ),
+                                                                                          },
+                                                                                          TypedExpression {
+                                                                                              typ: Real,
+                                                                                              exp: Primary(
+                                                                                                  BuiltinCall {
+                                                                                                      op: ResolvedOp(
+                                                                                                          record$get_im,
+                                                                                                          Record(
+                                                                                                              {
+                                                                                                                  im: Real,
+                                                                                                                  re: Real,
+                                                                                                              },
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                      args: [
+                                                                                                          TypedExpression {
+                                                                                                              typ: Record(
+                                                                                                                  {
+                                                                                                                      im: Real,
+                                                                                                                      re: Real,
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                              exp: Primary(
+                                                                                                                  Identifier(
+                                                                                                                      "b",
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          },
+                                                                                                      ],
+                                                                                                  },
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                  ],
+                                                              },
                                                           ),
                                                       },
-                                                  ],
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "complex$minus",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              im: Real,
+                                              re: Real,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "complex",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "complex",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "complex",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Record(
+                                                              {
+                                                                  im: Real,
+                                                                  re: Real,
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              FieldConstructor {
+                                                                  typ: Record(
+                                                                      {
+                                                                          im: Real,
+                                                                          re: Real,
+                                                                      },
+                                                                  ),
+                                                                  fields: [
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              1,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Real,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          real$minus,
+                                                                                          Real,
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Real,
+                                                                                              exp: Primary(
+                                                                                                  BuiltinCall {
+                                                                                                      op: ResolvedOp(
+                                                                                                          record$get_re,
+                                                                                                          Record(
+                                                                                                              {
+                                                                                                                  im: Real,
+                                                                                                                  re: Real,
+                                                                                                              },
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                      args: [
+                                                                                                          TypedExpression {
+                                                                                                              typ: Record(
+                                                                                                                  {
+                                                                                                                      im: Real,
+                                                                                                                      re: Real,
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                              exp: Primary(
+                                                                                                                  Identifier(
+                                                                                                                      "a",
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          },
+                                                                                                      ],
+                                                                                                  },
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                      FieldInit {
+                                                                          indices: [
+                                                                              0,
+                                                                          ],
+                                                                          value: TypedExpression {
+                                                                              typ: Real,
+                                                                              exp: Primary(
+                                                                                  BuiltinCall {
+                                                                                      op: ResolvedOp(
+                                                                                          real$minus,
+                                                                                          Real,
+                                                                                      ),
+                                                                                      args: [
+                                                                                          TypedExpression {
+                                                                                              typ: Real,
+                                                                                              exp: Primary(
+                                                                                                  BuiltinCall {
+                                                                                                      op: ResolvedOp(
+                                                                                                          record$get_im,
+                                                                                                          Record(
+                                                                                                              {
+                                                                                                                  im: Real,
+                                                                                                                  re: Real,
+                                                                                                              },
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                      args: [
+                                                                                                          TypedExpression {
+                                                                                                              typ: Record(
+                                                                                                                  {
+                                                                                                                      im: Real,
+                                                                                                                      re: Real,
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                              exp: Primary(
+                                                                                                                  Identifier(
+                                                                                                                      "a",
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          },
+                                                                                                      ],
+                                                                                                  },
+                                                                                              ),
+                                                                                          },
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "complex$equal",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              im: Real,
+                                              re: Real,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "complex",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Bool,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: BinaryExp {
+                                                      op: Cand,
+                                                      left: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      real$equal,
+                                                                      Real,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Real,
+                                                                          exp: Primary(
+                                                                              BuiltinCall {
+                                                                                  op: ResolvedOp(
+                                                                                      record$get_re,
+                                                                                      Record(
+                                                                                          {
+                                                                                              im: Real,
+                                                                                              re: Real,
+                                                                                          },
+                                                                                      ),
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Record(
+                                                                                              {
+                                                                                                  im: Real,
+                                                                                                  re: Real,
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "a",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Real,
+                                                                          exp: Primary(
+                                                                              BuiltinCall {
+                                                                                  op: ResolvedOp(
+                                                                                      record$get_re,
+                                                                                      Record(
+                                                                                          {
+                                                                                              im: Real,
+                                                                                              re: Real,
+                                                                                          },
+                                                                                      ),
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Record(
+                                                                                              {
+                                                                                                  im: Real,
+                                                                                                  re: Real,
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "b",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                      right: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      real$equal,
+                                                                      Real,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Real,
+                                                                          exp: Primary(
+                                                                              BuiltinCall {
+                                                                                  op: ResolvedOp(
+                                                                                      record$get_im,
+                                                                                      Record(
+                                                                                          {
+                                                                                              im: Real,
+                                                                                              re: Real,
+                                                                                          },
+                                                                                      ),
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Record(
+                                                                                              {
+                                                                                                  im: Real,
+                                                                                                  re: Real,
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "a",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Real,
+                                                                          exp: Primary(
+                                                                              BuiltinCall {
+                                                                                  op: ResolvedOp(
+                                                                                      record$get_im,
+                                                                                      Record(
+                                                                                          {
+                                                                                              im: Real,
+                                                                                              re: Real,
+                                                                                          },
+                                                                                      ),
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Record(
+                                                                                              {
+                                                                                                  im: Real,
+                                                                                                  re: Real,
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "b",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  },
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "complex$get_re",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              im: Real,
+                                              re: Real,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "complex",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Real,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$get_re,
+                                                              Record(
+                                                                  {
+                                                                      im: Real,
+                                                                      re: Real,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          im: Real,
+                                                                          re: Real,
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "complex$set_re",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              im: Real,
+                                              re: Real,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "complex",
+                                          ),
+                                      ),
+                                  },
+                                  Decl {
+                                      names: [
+                                          "re",
+                                      ],
+                                      typ: Real,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              record$set_re,
+                                              Record(
+                                                  {
+                                                      im: Real,
+                                                      re: Real,
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Record(
+                                                      {
+                                                          im: Real,
+                                                          re: Real,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "a",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "re",
+                                                      ),
+                                                  ),
                                               },
                                           ],
                                       },
-                                      else_: Some(
-                                          Body {
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "complex$fetch",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              im: Real,
+                                              re: Real,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "complex",
+                                          ),
+                                      ),
+                                  },
+                                  Decl {
+                                      names: [
+                                          "i",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Real,
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "bounds",
+                                      types: [],
+                                  },
+                              ],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$equal,
+                                                          Int,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Return(
+                                                      [
+                                                          TypedExpression {
+                                                              typ: Real,
+                                                              exp: Primary(
+                                                                  BuiltinCall {
+                                                                      op: ResolvedOp(
+                                                                          record$get_re,
+                                                                          Record(
+                                                                              {
+                                                                                  im: Real,
+                                                                                  re: Real,
+                                                                              },
+                                                                          ),
+                                                                      ),
+                                                                      args: [
+                                                                          TypedExpression {
+                                                                              typ: Record(
+                                                                                  {
+                                                                                      im: Real,
+                                                                                      re: Real,
+                                                                                  },
+                                                                              ),
+                                                                              exp: Primary(
+                                                                                  Identifier(
+                                                                                      "a",
+                                                                                  ),
+                                                                              ),
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  ),
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$get_im,
+                                                              Record(
+                                                                  {
+                                                                      im: Real,
+                                                                      re: Real,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          im: Real,
+                                                                          re: Real,
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "complex$store",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                      ],
+                                      typ: Record(
+                                          {
+                                              im: Real,
+                                              re: Real,
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "complex",
+                                          ),
+                                      ),
+                                  },
+                                  Decl {
+                                      names: [
+                                          "i",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Real,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$equal,
+                                                          Int,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          then: Body {
                                               statements: [
                                                   BuiltinCall {
                                                       op: ResolvedOp(
-                                                          record$set_im,
+                                                          record$set_re,
                                                           Record(
                                                               {
                                                                   im: Real,
@@ -1166,74 +1142,116 @@ res: |-
                                                   },
                                               ],
                                           },
+                                          else_: Some(
+                                              Body {
+                                                  statements: [
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              record$set_im,
+                                                              Record(
+                                                                  {
+                                                                      im: Real,
+                                                                      re: Real,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Record(
+                                                                      {
+                                                                          im: Real,
+                                                                          re: Real,
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Real,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "x",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "complex$double",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                      ],
+                                      typ: Cluster(
+                                          "complex",
                                       ),
+                                      abstract_typ: None,
                                   },
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "complex$double",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                  ],
-                                  typ: Cluster(
+                              returns: [
+                                  Cluster(
                                       "complex",
                                   ),
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "complex",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "complex",
-                                              ),
-                                              exp: Primary(
-                                                  Invocation {
-                                                      target: Identifier(
-                                                          "complex$add",
-                                                      ),
-                                                      args: [
-                                                          TypedExpression {
-                                                              typ: Cluster(
-                                                                  "complex",
-                                                              ),
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "a",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                          TypedExpression {
-                                                              typ: Cluster(
-                                                                  "complex",
-                                                              ),
-                                                              exp: Primary(
-                                                                  Identifier(
-                                                                      "a",
-                                                                  ),
-                                                              ),
-                                                          },
-                                                      ],
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
                               ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "complex",
+                                                  ),
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Identifier(
+                                                              "complex$add",
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Cluster(
+                                                                      "complex",
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Cluster(
+                                                                      "complex",
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
                           },
-                      },
+                      ),
                   ],
               },
           ),
@@ -1242,175 +1260,181 @@ res: |-
                   name: "trit",
                   own_vars: [],
                   routines: [
-                      Procedure {
-                          name: "trit$create",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "n",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: None,
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "trit",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "trit",
-                                              ),
-                                              exp: Up(
-                                                  TypedExpression {
-                                                      typ: Int,
-                                                      exp: Primary(
-                                                          Identifier(
-                                                              "n",
+                      Procedure(
+                          Procedure {
+                              name: "trit$create",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "n",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "trit",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "trit",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "n",
+                                                              ),
                                                           ),
-                                                      ),
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "trit$equal",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
-                                      "b",
-                                  ],
-                                  typ: Int,
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "trit",
+                                                      },
+                                                  ),
+                                              },
+                                          ],
                                       ),
-                                  ),
-                              },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "trit",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "trit",
-                                              ),
-                                              exp: Up(
-                                                  TypedExpression {
-                                                      typ: Int,
-                                                      exp: Primary(
-                                                          BuiltinCall {
-                                                              op: ResolvedOp(
-                                                                  int$sub,
-                                                                  Int,
-                                                              ),
-                                                              args: [
-                                                                  TypedExpression {
-                                                                      typ: Int,
-                                                                      exp: Primary(
-                                                                          Identifier(
-                                                                              "a",
-                                                                          ),
-                                                                      ),
-                                                                  },
-                                                                  TypedExpression {
-                                                                      typ: Int,
-                                                                      exp: Primary(
-                                                                          Identifier(
-                                                                              "b",
-                                                                          ),
-                                                                      ),
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                              ),
-                                          },
-                                      ],
-                                  ),
-                              ],
-                          },
-                      },
-                      Procedure {
-                          name: "trit$not",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "a",
                                   ],
-                                  typ: Int,
-                                  abstract_typ: Some(
-                                      Cluster(
-                                          "trit",
-                                      ),
-                                  ),
                               },
-                          ],
-                          returns: [
-                              Cluster(
-                                  "trit",
-                              ),
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          TypedExpression {
-                                              typ: Cluster(
-                                                  "trit",
-                                              ),
-                                              exp: Up(
-                                                  TypedExpression {
-                                                      typ: Int,
-                                                      exp: Primary(
-                                                          BuiltinCall {
-                                                              op: ResolvedOp(
-                                                                  int$minus,
-                                                                  Int,
-                                                              ),
-                                                              args: [
-                                                                  TypedExpression {
-                                                                      typ: Int,
-                                                                      exp: Primary(
-                                                                          Identifier(
-                                                                              "a",
-                                                                          ),
-                                                                      ),
-                                                                  },
-                                                              ],
-                                                          },
-                                                      ),
-                                                  },
-                                              ),
-                                          },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "trit$equal",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
                                       ],
+                                      typ: Int,
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "trit",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "trit",
                                   ),
                               ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "trit",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      int$sub,
+                                                                      Int,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "a",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "b",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
                           },
-                      },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "trit$not",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "trit",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "trit",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "trit",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      int$minus,
+                                                                      Int,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "a",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
                   ],
               },
           ),

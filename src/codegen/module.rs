@@ -36,6 +36,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         for c in &self.components {
             last = Ok(match c {
                 sem_tree::TopLevelItem::Procedure(p) => p.codegen(context)?,
+                sem_tree::TopLevelItem::Iterator(_) => return Err(CodeGenError::Unimplemented),
                 sem_tree::TopLevelItem::Cluster(c) => c.codegen(context)?,
             });
         }
@@ -50,7 +51,10 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Cluster {
             bind_own_vars(&self.name, &self.own_vars, context)?;
             let mut last = Err(CodeGenError::Unimplemented);
             for routine in &self.routines {
-                last = Ok(routine.codegen_routine(Some(self), context)?);
+                last = Ok(match routine {
+                    sem_tree::Routine::Procedure(p) => p.codegen_routine(Some(self), context)?,
+                    sem_tree::Routine::Iterator(_) => return Err(CodeGenError::Unimplemented),
+                });
             }
             last
         })

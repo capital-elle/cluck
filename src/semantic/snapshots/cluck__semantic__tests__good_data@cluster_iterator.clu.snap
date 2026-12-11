@@ -1,0 +1,264 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/cluster_iterator.clu
+---
+src: |
+  bag = cluster is create, elements
+      rep = array[int]
+      create = proc () returns (cvt)
+          return (rep$new())
+      end create
+      elements = iter (b: cvt) yields (int) signals (empty(cvt))
+          view: bag := up(b)
+          i: int := 0
+          if i = 0 then
+              signal empty(b)
+          end
+      end elements
+  end bag
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "bag",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "bag$create",
+                              arg_list: [],
+                              returns: [
+                                  Cluster(
+                                      "bag",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "bag",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Array(
+                                                              Int,
+                                                          ),
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      array$new,
+                                                                      Array(
+                                                                          Int,
+                                                                      ),
+                                                                  ),
+                                                                  args: [],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Iterator(
+                          Iter {
+                              name: "bag$elements",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "b",
+                                      ],
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "bag",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              yields: [
+                                  Int,
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "empty",
+                                      types: [
+                                          Cluster(
+                                              "bag",
+                                          ),
+                                      ],
+                                  },
+                              ],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "view",
+                                          typ: Cluster(
+                                              "bag",
+                                          ),
+                                          exp: TypedExpression {
+                                              typ: Cluster(
+                                                  "bag",
+                                              ),
+                                              exp: Up(
+                                                  TypedExpression {
+                                                      typ: Array(
+                                                          Int,
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "b",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                          },
+                                      },
+                                      InitializeVariable {
+                                          name: "i",
+                                          typ: Int,
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      0,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                      If {
+                                          condition: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$equal,
+                                                          Int,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      0,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          then: Body {
+                                              statements: [
+                                                  Signal {
+                                                      name: "empty",
+                                                      values: [
+                                                          TypedExpression {
+                                                              typ: Cluster(
+                                                                  "bag",
+                                                              ),
+                                                              exp: Up(
+                                                                  TypedExpression {
+                                                                      typ: Array(
+                                                                          Int,
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "b",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ],
+                                          },
+                                          else_: None,
+                                      },
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "bag",
+          Cluster {
+              name: "bag",
+              routines: {
+                  "create": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "bag",
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "elements": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "bag",
+                              ),
+                          ],
+                          outputs: Yields(
+                              [
+                                  Int,
+                              ],
+                          ),
+                          signals: [
+                              ExceptionSpec {
+                                  name: "empty",
+                                  types: [
+                                      Cluster(
+                                          "bag",
+                                      ),
+                                  ],
+                              },
+                          ],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "bag",
+          "test_module",
+      ),
+  ]
