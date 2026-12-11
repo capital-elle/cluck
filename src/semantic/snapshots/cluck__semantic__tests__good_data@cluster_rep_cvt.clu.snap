@@ -1138,7 +1138,9 @@ lib: |-
                                   },
                               ),
                           ],
-                          returns: [],
+                          outputs: Returns(
+                              [],
+                          ),
                           signals: [
                               ExceptionSpec {
                                   name: "not_origin",
@@ -1161,11 +1163,13 @@ lib: |-
                               Int,
                               Int,
                           ],
-                          returns: [
-                              Cluster(
-                                  "point",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "point",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1177,9 +1181,11 @@ lib: |-
                                   "point",
                               ),
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1191,11 +1197,13 @@ lib: |-
                                   "point",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "point",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "point",
+                                  ),
+                              ],
+                          ),
                           signals: [
                               ExceptionSpec {
                                   name: "not_origin",
@@ -1216,7 +1224,9 @@ lib: |-
                                   "point",
                               ),
                           ],
-                          returns: [],
+                          outputs: Returns(
+                              [],
+                          ),
                           signals: [
                               ExceptionSpec {
                                   name: "not_origin",
@@ -1240,9 +1250,11 @@ lib: |-
                                   "point",
                               ),
                           ],
-                          returns: [
-                              Bool,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Bool,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1255,11 +1267,13 @@ lib: |-
                               ),
                               Int,
                           ],
-                          returns: [
-                              Cluster(
-                                  "point",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "point",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,

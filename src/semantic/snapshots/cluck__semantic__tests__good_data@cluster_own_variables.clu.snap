@@ -316,7 +316,9 @@ lib: |-
                           args: [
                               Int,
                           ],
-                          returns: [],
+                          outputs: Returns(
+                              [],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -324,11 +326,13 @@ lib: |-
                   "own_init": ClusterRoutine {
                       signature: Signature {
                           args: [],
-                          returns: [
-                              Array(
-                                  Int,
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Array(
+                                      Int,
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: false,
@@ -336,9 +340,11 @@ lib: |-
                   "total": ClusterRoutine {
                       signature: Signature {
                           args: [],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,

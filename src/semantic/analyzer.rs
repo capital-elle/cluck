@@ -348,7 +348,7 @@ impl<'lib> Analyzer<'lib> {
             .collect())
     }
 
-    /// Resolve the types in each procedure's signature, in source order, in the procedure's own
+    /// Resolve the types in each routine's signature, in source order, in the routine's own
     /// scope. Signatures are resolved once, here, so that a caller in another module never
     /// resolves them against its own equates. A cluster contributes the signature of each of its
     /// routines, in source order.
@@ -363,12 +363,15 @@ impl<'lib> Analyzer<'lib> {
             match &item.node {
                 ast::TopLevelItem::Procedure(procedure) => {
                     let signature = analyzer
-                        .resolve_signature(procedure)
+                        .resolve_signature(procedure.into())
                         .map_err(|error| error.at(item.span))?;
                     signatures.push(signature);
                 }
-                ast::TopLevelItem::Iterator(_) => {
-                    return Err(SemanticError::Unsupported("iterators".to_owned()).at(item.span));
+                ast::TopLevelItem::Iterator(iterator) => {
+                    let signature = analyzer
+                        .resolve_signature(iterator.into())
+                        .map_err(|error| error.at(item.span))?;
+                    signatures.push(signature);
                 }
                 ast::TopLevelItem::Cluster(cluster) => {
                     check_cluster_heading(cluster).map_err(|error| error.at(item.span))?;
@@ -377,16 +380,12 @@ impl<'lib> Analyzer<'lib> {
                             cluster
                                 .routines
                                 .iter()
-                                .map(|routine| match &routine.node {
-                                    ast::Routine::Procedure(procedure) => analyzer
-                                        .in_routine_scope(procedure, |_, heading| {
+                                .map(|routine| {
+                                    analyzer
+                                        .in_routine_scope((&routine.node).into(), |_, heading| {
                                             Ok(heading.signature())
                                         })
-                                        .map_err(|error| error.at(routine.span)),
-                                    ast::Routine::Iterator(_) => {
-                                        Err(SemanticError::Unsupported("iterators".to_owned())
-                                            .at(routine.span))
-                                    }
+                                        .map_err(|error| error.at(routine.span))
                                 })
                                 .collect::<Result<Vec<_>, _>>()
                         })
@@ -400,9 +399,11 @@ impl<'lib> Analyzer<'lib> {
 
     fn resolve_signature(
         &mut self,
-        procedure: &ast::Procedure,
+        routine: RoutineSyntax<'_>,
     ) -> Result<Signature, SemanticError> {
-        self.in_procedure(procedure, |_, heading| Ok(heading.signature()))
+        self.in_module_unit(|analyzer| {
+            analyzer.in_routine_scope(routine, |_, heading| Ok(heading.signature()))
+        })
     }
 
     /// Analyze a parsed module, performing type checking and producing a semantic tree.
@@ -508,11 +509,16 @@ impl<'lib> Analyzer<'lib> {
                             .get(name)
                             .ok_or(SemanticError::InvalidState)?
                             .signature;
+                        let Outputs::Returns(returns) = &signature.outputs else {
+                            return Err(
+                                SemanticError::Unsupported("iterators".to_owned()).at(routine.span)
+                            );
+                        };
                         analyzer
                             .process_routine(
                                 procedure,
                                 format!("{}${name}", cluster.name),
-                                &signature.returns,
+                                returns,
                                 &signature.signals,
                             )
                             .map_err(|error| error.at(routine.span))
@@ -542,14 +548,17 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Procedure, SemanticError> {
         let prev_returns = self.cur_returns.replace(returns);
         let prev_signals = self.cur_signals.replace(signals);
-        let result = self.in_routine_scope(ast, |analyzer, heading| {
+        let result = self.in_routine_scope(ast.into(), |analyzer, heading| {
+            let Outputs::Returns(returns) = heading.outputs else {
+                return Err(SemanticError::InvalidState);
+            };
             let prev_cvt = std::mem::replace(&mut analyzer.cur_cvt, heading.cvt);
             let body = analyzer.process_routine_body(&ast.body);
             analyzer.cur_cvt = prev_cvt;
             Ok(Procedure {
                 name,
                 arg_list: heading.args,
-                returns: heading.returns,
+                returns,
                 signals: signals.to_vec(),
                 body: body?,
             })
@@ -592,10 +601,13 @@ impl<'lib> Analyzer<'lib> {
                         .and_then(|routines| routines.get(operation))
                         .ok_or_else(undefined)?;
                     let signature = routine.signature.clone();
+                    let Outputs::Returns(returns) = signature.outputs else {
+                        return Err(SemanticError::Unsupported("iterators".to_owned()));
+                    };
                     Prototype {
                         name: format!("{}${operation}", callee.abstraction),
                         args: signature.args,
-                        returns: signature.returns,
+                        returns,
                         signals: signature.signals,
                     }
                 }
@@ -603,16 +615,6 @@ impl<'lib> Analyzer<'lib> {
             protos.push(prototype);
         }
         Ok(protos)
-    }
-
-    /// Run `analyze` in the scope of procedure `ast`, with its heading resolved, as a module of
-    /// its own.
-    fn in_procedure<T>(
-        &mut self,
-        ast: &ast::Procedure,
-        analyze: impl FnOnce(&mut Self, Heading) -> Result<T, SemanticError>,
-    ) -> Result<T, SemanticError> {
-        self.in_module_unit(|analyzer| analyzer.in_routine_scope(ast, analyze))
     }
 
     /// Run `analyze` in the scope of cluster `cluster`, as one module. The cluster's name and the
@@ -671,13 +673,13 @@ impl<'lib> Analyzer<'lib> {
     /// (CLU §8.1), so the body's equates can name the heading's types.
     fn in_routine_scope<T>(
         &mut self,
-        ast: &ast::Procedure,
+        ast: RoutineSyntax<'_>,
         analyze: impl FnOnce(&mut Self, Heading) -> Result<T, SemanticError>,
     ) -> Result<T, SemanticError> {
         self.with_scope(|analyzer| {
             analyzer
                 .cur_scope()
-                .insert(ast.name.clone(), Binding::Procedure);
+                .insert(ast.name.to_owned(), Binding::Procedure);
             analyzer.with_scope(|analyzer| {
                 let heading = analyzer.process_heading(ast)?;
                 analyze(analyzer, heading)
@@ -701,19 +703,19 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
-    /// Bind a procedure's formals and routine-body equates, and resolve its heading's types.
-    fn process_heading(&mut self, ast: &ast::Procedure) -> Result<Heading, SemanticError> {
+    /// Bind a routine's formals and routine-body equates, and resolve its heading's types.
+    fn process_heading(&mut self, ast: RoutineSyntax<'_>) -> Result<Heading, SemanticError> {
         // Formal types can refer to routine-body equates, so equates are evaluated before formal
         // types are resolved. Equates cannot use formals as values, so each formal is bound with a
         // placeholder type first so the evaluator can diagnose any reference to it.
-        for decl in &ast.arg_list {
+        for decl in ast.arg_list {
             for name in &decl.names {
                 self.bind_variable(name, TypeSpec::Null)?;
             }
         }
         self.process_equates(&ast.body.equates)?;
         let mut args = Vec::with_capacity(ast.arg_list.len());
-        for decl in &ast.arg_list {
+        for decl in ast.arg_list {
             let (typ, abstract_typ) = self.heading_type(&decl.typ)?;
             for name in &decl.names {
                 self.insert_variable_binding(name.clone(), typ.clone());
@@ -725,15 +727,22 @@ impl<'lib> Analyzer<'lib> {
             });
         }
         let mut cvt = CvtResults::default();
-        let mut returns = Vec::with_capacity(ast.returns.len());
-        for typ in &ast.returns {
+        let mut output_types = Vec::with_capacity(ast.outputs.len());
+        for typ in ast.outputs {
             let (typ, abstract_typ) = self.heading_type(typ)?;
-            cvt.returns.push(abstract_typ.is_some());
-            returns.push(abstract_typ.unwrap_or(typ));
+            if !ast.iterator {
+                cvt.returns.push(abstract_typ.is_some());
+            }
+            output_types.push(abstract_typ.unwrap_or(typ));
         }
+        let outputs = if ast.iterator {
+            Outputs::Yields(output_types)
+        } else {
+            Outputs::Returns(output_types)
+        };
         let mut names = HashSet::new();
         let mut signals = Vec::with_capacity(ast.signals.len());
-        for exception in &ast.signals {
+        for exception in ast.signals {
             if exception.name == "failure" {
                 return Err(SemanticError::FailureInSignals);
             }
@@ -755,7 +764,7 @@ impl<'lib> Analyzer<'lib> {
         }
         Ok(Heading {
             args,
-            returns,
+            outputs,
             signals,
             cvt,
         })
@@ -1753,8 +1762,11 @@ impl<'lib> Analyzer<'lib> {
         match self.resolve_type_operation(self.process_typespec(typ)?, name, parameters)? {
             TypeOperation::Builtin(op) => self.process_builtin_call(op, args),
             TypeOperation::Cluster {
-                cluster, routine, ..
-            } => self.process_cluster_call(&cluster, name, routine, args),
+                cluster,
+                routine,
+                returns,
+                ..
+            } => self.process_cluster_call(&cluster, name, routine, returns, args),
         }
     }
 
@@ -1779,7 +1791,8 @@ impl<'lib> Analyzer<'lib> {
                 let cluster = cluster.name.clone();
                 let lib = self.lib;
                 if let Some(routine) = lib.cluster(&cluster).and_then(|r| r.get(name)) {
-                    return self.process_cluster_call(&cluster, name, routine, args);
+                    let returns = procedure_returns(routine)?;
+                    return self.process_cluster_call(&cluster, name, routine, returns, args);
                 }
             }
         }
@@ -1832,16 +1845,16 @@ impl<'lib> Analyzer<'lib> {
         cluster: &str,
         name: &str,
         routine: &'lib ClusterRoutine,
+        returns: &'lib [TypeSpec],
         args: &[ast::SpannedExpression],
     ) -> Result<Call<'lib>, SemanticError> {
         let qualified = format!("{cluster}${name}");
-        let signature = &routine.signature;
-        let args = self.process_call_arguments(&qualified, args, &signature.args)?;
+        let args = self.process_call_arguments(&qualified, args, &routine.signature.args)?;
         self.record_cluster_call(cluster, name, routine);
         Ok(Call::Proc {
             name: qualified,
             args,
-            returns: &signature.returns,
+            returns,
         })
     }
 
@@ -1864,6 +1877,7 @@ impl<'lib> Analyzer<'lib> {
                 cluster,
                 name,
                 routine,
+                ..
             } => self.record_cluster_call(cluster, name, routine),
         }
     }
@@ -1914,6 +1928,7 @@ impl<'lib> Analyzer<'lib> {
             cluster,
             name: name.to_owned(),
             routine,
+            returns: procedure_returns(routine)?,
         })
     }
 
@@ -2171,6 +2186,7 @@ enum TypeOperation<'lib> {
         cluster: Arc<String>,
         name: String,
         routine: &'lib ClusterRoutine,
+        returns: &'lib [TypeSpec],
     },
 }
 
@@ -2185,7 +2201,7 @@ impl<'lib> TypeOperation<'lib> {
     fn returns(&self) -> &[TypeSpec] {
         match self {
             TypeOperation::Builtin(op) => op.returns(),
-            TypeOperation::Cluster { routine, .. } => &routine.signature.returns,
+            TypeOperation::Cluster { returns, .. } => returns,
         }
     }
 
@@ -2203,11 +2219,12 @@ impl<'lib> TypeOperation<'lib> {
             TypeOperation::Cluster {
                 cluster,
                 name,
-                routine,
+                returns,
+                ..
             } => Call::Proc {
                 name: format!("{cluster}${name}"),
                 args,
-                returns: &routine.signature.returns,
+                returns,
             },
         }
     }
@@ -2219,6 +2236,14 @@ impl fmt::Display for TypeOperation<'_> {
             TypeOperation::Builtin(op) => write!(f, "{op}"),
             TypeOperation::Cluster { cluster, name, .. } => write!(f, "{cluster}${name}"),
         }
+    }
+}
+
+/// The results of a call to cluster routine `routine`, which must be a procedure.
+fn procedure_returns(routine: &ClusterRoutine) -> Result<&[TypeSpec], SemanticError> {
+    match &routine.signature.outputs {
+        Outputs::Returns(returns) => Ok(returns),
+        Outputs::Yields(_) => Err(SemanticError::Unsupported("iterators".to_owned())),
     }
 }
 
@@ -2264,11 +2289,57 @@ struct CvtResults {
     signals: HashMap<String, Vec<bool>>,
 }
 
-/// A procedure's formal declarations, result types and exceptions, resolved in its scope. The
-/// results and exceptions have the types the procedure's callers see.
+/// The parts of a procedure or iterator that heading resolution reads.
+struct RoutineSyntax<'a> {
+    name: &'a str,
+    arg_list: &'a [ast::Decl],
+    /// The returns clause of a procedure, or the yields clause of an iterator.
+    outputs: &'a [ast::TypeSpec],
+    signals: &'a [ast::ExceptionSpec],
+    body: &'a ast::RoutineBody,
+    iterator: bool,
+}
+
+impl<'a> From<&'a ast::Procedure> for RoutineSyntax<'a> {
+    fn from(procedure: &'a ast::Procedure) -> Self {
+        RoutineSyntax {
+            name: &procedure.name,
+            arg_list: &procedure.arg_list,
+            outputs: &procedure.returns,
+            signals: &procedure.signals,
+            body: &procedure.body,
+            iterator: false,
+        }
+    }
+}
+
+impl<'a> From<&'a ast::Iter> for RoutineSyntax<'a> {
+    fn from(iterator: &'a ast::Iter) -> Self {
+        RoutineSyntax {
+            name: &iterator.name,
+            arg_list: &iterator.arg_list,
+            outputs: &iterator.yields,
+            signals: &iterator.signals,
+            body: &iterator.body,
+            iterator: true,
+        }
+    }
+}
+
+impl<'a> From<&'a ast::Routine> for RoutineSyntax<'a> {
+    fn from(routine: &'a ast::Routine) -> Self {
+        match routine {
+            ast::Routine::Procedure(procedure) => procedure.into(),
+            ast::Routine::Iterator(iterator) => iterator.into(),
+        }
+    }
+}
+
+/// A routine's formal declarations, output types and exceptions, resolved in its scope. The
+/// outputs and exceptions have the types the routine's callers see.
 struct Heading {
     args: Vec<Decl>,
-    returns: Vec<TypeSpec>,
+    outputs: Outputs,
     signals: Vec<ExceptionSpec>,
     cvt: CvtResults,
 }
@@ -2281,18 +2352,26 @@ impl Heading {
                 .iter()
                 .flat_map(|decl| decl.names.iter().map(|_| decl.outside_typ().clone()))
                 .collect(),
-            returns: self.returns,
+            outputs: self.outputs,
             signals: self.signals,
         }
     }
 }
 
-/// The resolved argument types, result types and exceptions of a procedure.
+/// The resolved argument types, output types and exceptions of a procedure or iterator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signature {
     pub args: Vec<TypeSpec>,
-    pub returns: Vec<TypeSpec>,
+    pub outputs: Outputs,
     pub signals: Vec<ExceptionSpec>,
+}
+
+/// What a routine passes to its caller when it doesn't signal: a procedure's results, or the
+/// values in each item an iterator yields (CLU §13.1, §13.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outputs {
+    Returns(Vec<TypeSpec>),
+    Yields(Vec<TypeSpec>),
 }
 
 /// Find the built-in operation `name` of the resolved type `owner`.

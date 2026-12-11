@@ -438,9 +438,11 @@ lib: |-
                               Int,
                               Int,
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: false,
@@ -450,9 +452,11 @@ lib: |-
                           args: [
                               Int,
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [
                               ExceptionSpec {
                                   name: "negative",
@@ -467,9 +471,11 @@ lib: |-
                           args: [
                               Int,
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -481,11 +487,13 @@ lib: |-
                                   "counter",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "counter",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,

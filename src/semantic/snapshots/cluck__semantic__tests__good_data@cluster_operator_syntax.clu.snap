@@ -1,6 +1,5 @@
 ---
 source: src/semantic/mod.rs
-assertion_line: 49
 expression: s
 input_file: src/semantic/test_inputs/good/cluster_operator_syntax.clu
 ---
@@ -1861,11 +1860,13 @@ lib: |-
                                   "complex",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "complex",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "complex",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1876,11 +1877,13 @@ lib: |-
                               Real,
                               Real,
                           ],
-                          returns: [
-                              Cluster(
-                                  "complex",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "complex",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1892,11 +1895,13 @@ lib: |-
                                   "complex",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "complex",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "complex",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: false,
@@ -1911,9 +1916,11 @@ lib: |-
                                   "complex",
                               ),
                           ],
-                          returns: [
-                              Bool,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Bool,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1926,9 +1933,11 @@ lib: |-
                               ),
                               Int,
                           ],
-                          returns: [
-                              Real,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Real,
+                              ],
+                          ),
                           signals: [
                               ExceptionSpec {
                                   name: "bounds",
@@ -1945,9 +1954,11 @@ lib: |-
                                   "complex",
                               ),
                           ],
-                          returns: [
-                              Real,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Real,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1959,11 +1970,13 @@ lib: |-
                                   "complex",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "complex",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "complex",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1976,7 +1989,9 @@ lib: |-
                               ),
                               Real,
                           ],
-                          returns: [],
+                          outputs: Returns(
+                              [],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -1990,7 +2005,9 @@ lib: |-
                               Int,
                               Real,
                           ],
-                          returns: [],
+                          outputs: Returns(
+                              [],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -2018,11 +2035,13 @@ lib: |-
                           args: [
                               Int,
                           ],
-                          returns: [
-                              Cluster(
-                                  "trit",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "trit",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -2037,11 +2056,13 @@ lib: |-
                                   "trit",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "trit",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "trit",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -2053,11 +2074,13 @@ lib: |-
                                   "trit",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "trit",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "trit",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,

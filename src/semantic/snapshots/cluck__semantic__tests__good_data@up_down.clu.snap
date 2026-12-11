@@ -677,11 +677,13 @@ lib: |-
                                   "int_list",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "int_list",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "int_list",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -693,11 +695,13 @@ lib: |-
                                   "int_list",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "int_list",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "int_list",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -711,9 +715,11 @@ lib: |-
                                   ),
                               ),
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -726,7 +732,9 @@ lib: |-
                               ),
                               Int,
                           ],
-                          returns: [],
+                          outputs: Returns(
+                              [],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -738,11 +746,13 @@ lib: |-
                                   "int_list",
                               ),
                           ],
-                          returns: [
-                              Cluster(
-                                  "int_list",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "int_list",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
@@ -763,11 +773,13 @@ lib: |-
                               ),
                               Int,
                           ],
-                          returns: [
-                              Cluster(
-                                  "stack",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "stack",
+                                  ),
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,

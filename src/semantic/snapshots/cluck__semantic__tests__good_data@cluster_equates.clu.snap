@@ -429,11 +429,13 @@ lib: |-
                               ),
                               Int,
                           ],
-                          returns: [
-                              Cluster(
-                                  "stack",
-                              ),
-                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "stack",
+                                  ),
+                              ],
+                          ),
                           signals: [
                               ExceptionSpec {
                                   name: "full",
@@ -450,9 +452,11 @@ lib: |-
                                   "stack",
                               ),
                           ],
-                          returns: [
-                              Int,
-                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
                           signals: [],
                       },
                       exported: true,
