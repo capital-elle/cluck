@@ -7,4 +7,4 @@ src: |
   foo = proc() end foo
   max_size = 100
 err: |
-  unexpected token 100, expected proc or cluster at line 2, columns 12-15
+  unexpected token 100, expected proc, iter or cluster at line 2, columns 12-15

@@ -1,0 +1,5 @@
+bag = cluster is create
+    rep = array[int]
+    create = cluster ()
+    end create
+end bag

@@ -4,5 +4,6 @@ bag = cluster is create, elements
         return (rep$new())
     end create
     elements = iter (b: cvt) yields (int)
+        i: int := 0
     end elements
 end bag

@@ -1,0 +1,13 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/cluster_bad_routine_kind.clu
+---
+src: |
+  bag = cluster is create
+      rep = array[int]
+      create = cluster ()
+      end create
+  end bag
+err: |
+  unexpected token cluster, expected proc or iter at line 3, columns 14-21

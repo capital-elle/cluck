@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/iter_with_returns.clu
+---
+src: |
+  count = iter () returns (int)
+  end count
+err: |
+  unexpected token returns, expected end at line 1, columns 17-24

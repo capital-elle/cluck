@@ -1,0 +1,99 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/cluster_iterator.clu
+---
+src: |
+  bag = cluster is create, elements
+      rep = array[int]
+      create = proc () returns (cvt)
+          return (rep$new())
+      end create
+      elements = iter (b: cvt) yields (int)
+          i: int := 0
+      end elements
+  end bag
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Cluster(
+              Cluster {
+                  name: "bag",
+                  operations: [
+                      "create",
+                      "elements",
+                  ],
+                  equates: [],
+                  rep: Array(
+                      Int,
+                  ),
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "create",
+                              arg_list: [],
+                              returns: [
+                                  Cvt,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  Invocation {
+                                                      target: TypeOperation {
+                                                          typ: Rep,
+                                                          name: "new",
+                                                          parameters: [],
+                                                      },
+                                                      args: [],
+                                                  },
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Iterator(
+                          Iter {
+                              name: "elements",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "b",
+                                      ],
+                                      typ: Cvt,
+                                  },
+                              ],
+                              yields: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      InitializeVariable {
+                                          name: "i",
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  0,
+                                              ),
+                                          ),
+                                      },
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+  }

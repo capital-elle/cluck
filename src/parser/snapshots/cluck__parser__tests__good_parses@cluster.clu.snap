@@ -70,119 +70,125 @@ res: |-
                       },
                   ],
                   routines: [
-                      Procedure {
-                          name: "create",
-                          arg_list: [],
-                          returns: [
-                              Cvt,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              equates: [],
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          Primary(
-                                              Invocation {
-                                                  target: TypeOperation {
-                                                      typ: Rep,
-                                                      name: "new",
-                                                      parameters: [],
-                                                  },
-                                                  args: [],
-                                              },
-                                          ),
-                                      ],
-                                  ),
+                      Procedure(
+                          Procedure {
+                              name: "create",
+                              arg_list: [],
+                              returns: [
+                                  Cvt,
                               ],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  Invocation {
+                                                      target: TypeOperation {
+                                                          typ: Rep,
+                                                          name: "new",
+                                                          parameters: [],
+                                                      },
+                                                      args: [],
+                                                  },
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
                           },
-                      },
-                      Procedure {
-                          name: "insert",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "s",
-                                  ],
-                                  typ: Cvt,
-                              },
-                              Decl {
-                                  names: [
-                                      "x",
-                                  ],
-                                  typ: Int,
-                              },
-                          ],
-                          returns: [],
-                          signals: [],
-                          body: RoutineBody {
-                              equates: [],
-                              own_vars: [],
-                              statements: [
-                                  Invocation {
-                                      target: TypeOperation {
-                                          typ: Rep,
-                                          name: "addh",
-                                          parameters: [],
-                                      },
-                                      args: [
-                                          Primary(
-                                              Identifier(
-                                                  "s",
-                                              ),
-                                          ),
-                                          Primary(
-                                              Identifier(
-                                                  "x",
-                                              ),
-                                          ),
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "insert",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "s",
                                       ],
+                                      typ: Cvt,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Int,
                                   },
                               ],
-                          },
-                      },
-                      Procedure {
-                          name: "count",
-                          arg_list: [
-                              Decl {
-                                  names: [
-                                      "s",
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Rep,
+                                              name: "addh",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "s",
+                                                  ),
+                                              ),
+                                              Primary(
+                                                  Identifier(
+                                                      "x",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
                                   ],
-                                  typ: Rep,
                               },
-                          ],
-                          returns: [
-                              Int,
-                          ],
-                          signals: [],
-                          body: RoutineBody {
-                              equates: [],
-                              own_vars: [],
-                              statements: [
-                                  Return(
-                                      [
-                                          Primary(
-                                              Invocation {
-                                                  target: TypeOperation {
-                                                      typ: Rep,
-                                                      name: "size",
-                                                      parameters: [],
-                                                  },
-                                                  args: [
-                                                      Primary(
-                                                          Identifier(
-                                                              "s",
-                                                          ),
-                                                      ),
-                                                  ],
-                                              },
-                                          ),
-                                      ],
-                                  ),
-                              ],
                           },
-                      },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "count",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "s",
+                                      ],
+                                      typ: Rep,
+                                  },
+                              ],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  Invocation {
+                                                      target: TypeOperation {
+                                                          typ: Rep,
+                                                          name: "size",
+                                                          parameters: [],
+                                                      },
+                                                      args: [
+                                                          Primary(
+                                                              Identifier(
+                                                                  "s",
+                                                              ),
+                                                          ),
+                                                      ],
+                                                  },
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
                   ],
               },
           ),

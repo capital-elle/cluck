@@ -1,0 +1,2 @@
+count = iter () returns (int)
+end count

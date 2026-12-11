@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/equate_files/bad/iterator_definition.equ
+---
+src: |
+  max_size = 100
+  count = iter () end count
+err: |
+  module 'count' cannot be defined in an equate file at line 2, columns 1-6

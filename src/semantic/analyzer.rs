@@ -367,6 +367,9 @@ impl<'lib> Analyzer<'lib> {
                         .map_err(|error| error.at(item.span))?;
                     signatures.push(signature);
                 }
+                ast::TopLevelItem::Iterator(_) => {
+                    return Err(SemanticError::Unsupported("iterators".to_owned()).at(item.span));
+                }
                 ast::TopLevelItem::Cluster(cluster) => {
                     check_cluster_heading(cluster).map_err(|error| error.at(item.span))?;
                     let routines = analyzer
@@ -374,12 +377,16 @@ impl<'lib> Analyzer<'lib> {
                             cluster
                                 .routines
                                 .iter()
-                                .map(|routine| {
-                                    analyzer
-                                        .in_routine_scope(&routine.node, |_, heading| {
+                                .map(|routine| match &routine.node {
+                                    ast::Routine::Procedure(procedure) => analyzer
+                                        .in_routine_scope(procedure, |_, heading| {
                                             Ok(heading.signature())
                                         })
-                                        .map_err(|error| error.at(routine.span))
+                                        .map_err(|error| error.at(routine.span)),
+                                    ast::Routine::Iterator(_) => {
+                                        Err(SemanticError::Unsupported("iterators".to_owned())
+                                            .at(routine.span))
+                                    }
                                 })
                                 .collect::<Result<Vec<_>, _>>()
                         })
@@ -415,7 +422,7 @@ impl<'lib> Analyzer<'lib> {
             .iter()
             .filter_map(|item| match &item.node {
                 ast::TopLevelItem::Cluster(c) => Some(c.name.clone()),
-                ast::TopLevelItem::Procedure(_) => None,
+                ast::TopLevelItem::Procedure(_) | ast::TopLevelItem::Iterator(_) => None,
             })
             .collect();
         // Module equates live outside any routine, so they don't populate `proc_local_names`.
@@ -425,6 +432,7 @@ impl<'lib> Analyzer<'lib> {
         for item in &ast.components {
             let name = match &item.node {
                 ast::TopLevelItem::Procedure(p) => &p.name,
+                ast::TopLevelItem::Iterator(it) => &it.name,
                 ast::TopLevelItem::Cluster(c) => &c.name,
             };
             if self.cur_scope().contains_key(name) {
@@ -446,6 +454,11 @@ impl<'lib> Analyzer<'lib> {
                             .process_procedure(p)
                             .map_err(|error| error.at(item.span))?;
                         tli_list.push(TopLevelItem::Procedure(procedure));
+                    }
+                    ast::TopLevelItem::Iterator(_) => {
+                        return Err(
+                            SemanticError::Unsupported("iterators".to_owned()).at(item.span)
+                        );
                     }
                     ast::TopLevelItem::Cluster(c) => {
                         let cluster = analyzer
@@ -488,20 +501,25 @@ impl<'lib> Analyzer<'lib> {
             let routines = cluster
                 .routines
                 .iter()
-                .map(|routine| {
-                    let name = &routine.node.name;
-                    let signature = &routines
-                        .get(name)
-                        .ok_or(SemanticError::InvalidState)?
-                        .signature;
-                    analyzer
-                        .process_routine(
-                            &routine.node,
-                            format!("{}${name}", cluster.name),
-                            &signature.returns,
-                            &signature.signals,
-                        )
-                        .map_err(|error| error.at(routine.span))
+                .map(|routine| match &routine.node {
+                    ast::Routine::Procedure(procedure) => {
+                        let name = &procedure.name;
+                        let signature = &routines
+                            .get(name)
+                            .ok_or(SemanticError::InvalidState)?
+                            .signature;
+                        analyzer
+                            .process_routine(
+                                procedure,
+                                format!("{}${name}", cluster.name),
+                                &signature.returns,
+                                &signature.signals,
+                            )
+                            .map_err(|error| error.at(routine.span))
+                    }
+                    ast::Routine::Iterator(_) => {
+                        Err(SemanticError::Unsupported("iterators".to_owned()).at(routine.span))
+                    }
                 })
                 .collect::<Result<_, _>>()?;
             Ok((own_vars, routines))
@@ -613,14 +631,14 @@ impl<'lib> Analyzer<'lib> {
                     Binding::Type(TypeSpec::Cluster(name.clone())),
                 );
                 for routine in &cluster.routines {
-                    let name = &routine.node.name;
+                    let name = routine.node.name();
                     analyzer
                         .ensure_no_lexical_binding(name)
                         .and_then(|()| analyzer.declare_local(name))
                         .map_err(|error| error.at(routine.span))?;
                     analyzer
                         .cur_scope()
-                        .insert(name.clone(), Binding::Procedure);
+                        .insert(name.to_owned(), Binding::Procedure);
                 }
                 let rep = analyzer.process_cluster_equates(cluster)?;
                 let outer = analyzer.cur_cluster.replace(CurrentCluster { name, rep });
@@ -2002,8 +2020,9 @@ impl<'lib> Analyzer<'lib> {
 fn check_cluster_heading(cluster: &ast::Cluster) -> Result<(), SemanticError> {
     let mut routines = HashSet::new();
     for routine in &cluster.routines {
-        if !routines.insert(routine.node.name.as_str()) {
-            return Err(SemanticError::DuplicateSymbol(routine.node.name.clone()).at(routine.span));
+        let name = routine.node.name();
+        if !routines.insert(name) {
+            return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(routine.span));
         }
     }
     let mut operations = HashSet::new();

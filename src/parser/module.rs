@@ -1,5 +1,4 @@
-//! Parse modules and their top-level procedures and clusters.
-//! Iterators are not yet supported.
+//! Parse modules and their top-level procedures, iterators and clusters.
 
 use crate::lex::{token::TokenKind, Token, TokenStream};
 
@@ -31,10 +30,12 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
 
         let module = if ts.eat_if(&Token::Proc) {
             ast::TopLevelItem::Procedure(parse_proc(ts, module_name)?)
+        } else if ts.eat_if(&Token::Iter) {
+            ast::TopLevelItem::Iterator(parse_iter(ts, module_name)?)
         } else if ts.eat_if(&Token::Cluster) {
             ast::TopLevelItem::Cluster(parse_cluster(ts, module_name)?)
         } else {
-            return Err(unexpected_syntax(ts, SyntaxExpectation::ProcOrCluster));
+            return Err(unexpected_syntax(ts, SyntaxExpectation::ProcIterOrCluster));
         };
         components.push(ast::Spanned::new(module, component_span));
     }
@@ -70,8 +71,13 @@ fn parse_cluster(ts: &mut TokenStream, name: String) -> Result<ast::Cluster, Par
         let routine_span = ts.current_span();
         let routine_name = parse_identifier(ts)?;
         ts.expect_next(&Token::Equals)?;
-        ts.expect_next(&Token::Proc)?;
-        let routine = parse_proc(ts, routine_name)?;
+        let routine = if ts.eat_if(&Token::Proc) {
+            ast::Routine::Procedure(parse_proc(ts, routine_name)?)
+        } else if ts.eat_if(&Token::Iter) {
+            ast::Routine::Iterator(parse_iter(ts, routine_name)?)
+        } else {
+            return Err(unexpected_syntax(ts, SyntaxExpectation::ProcOrIter));
+        };
         routines.push(ast::Spanned::new(routine, routine_span));
         if ts.is_next(&Token::End) {
             break;
@@ -95,13 +101,47 @@ fn parse_spanned_identifier(ts: &mut TokenStream) -> Result<ast::Spanned<String>
     Ok(ast::Spanned::new(name, span))
 }
 
-/// Parse a procedure definition with its signature and body.
+struct RoutineParts {
+    arg_list: Vec<ast::Decl>,
+    results: Vec<ast::TypeSpec>,
+    signals: Vec<ast::ExceptionSpec>,
+    body: ast::RoutineBody,
+}
+
+/// Parse a procedure definition with its signature and body (CLU §13.1).
 fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::Procedure, ParseError> {
+    let parts = parse_routine_parts(ts, &name, &Token::Returns)?;
+    Ok(ast::Procedure {
+        name,
+        arg_list: parts.arg_list,
+        returns: parts.results,
+        signals: parts.signals,
+        body: parts.body,
+    })
+}
+
+/// Parse an iterator definition with its signature and body (CLU §13.2).
+fn parse_iter(ts: &mut TokenStream, name: String) -> Result<ast::Iter, ParseError> {
+    let parts = parse_routine_parts(ts, &name, &Token::Yields)?;
+    Ok(ast::Iter {
+        name,
+        arg_list: parts.arg_list,
+        yields: parts.results,
+        signals: parts.signals,
+        body: parts.body,
+    })
+}
+
+fn parse_routine_parts(
+    ts: &mut TokenStream,
+    name: &str,
+    results_keyword: &Token,
+) -> Result<RoutineParts, ParseError> {
     ts.expect_next(&Token::LParen)?;
-    let args = parse_arg_list(ts)?;
+    let arg_list = parse_arg_list(ts)?;
     ts.expect_next(&Token::RParen)?;
 
-    let returns = if ts.eat_if(&Token::Returns) {
+    let results = if ts.eat_if(results_keyword) {
         parse_parenthesized_list(ts, parse_typespec)?
     } else {
         Vec::new()
@@ -115,11 +155,10 @@ fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::Procedure, Pars
 
     let body = parse_routine_body(ts)?;
 
-    parse_end_name(ts, &name)?;
-    Ok(ast::Procedure {
-        name,
-        arg_list: args,
-        returns,
+    parse_end_name(ts, name)?;
+    Ok(RoutineParts {
+        arg_list,
+        results,
         signals,
         body,
     })

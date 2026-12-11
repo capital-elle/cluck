@@ -195,7 +195,7 @@ impl Library {
             .iter()
             .filter_map(|item| match &item.node {
                 ast::TopLevelItem::Cluster(cluster) => Some(cluster.name.as_str()),
-                ast::TopLevelItem::Procedure(_) => None,
+                ast::TopLevelItem::Procedure(_) | ast::TopLevelItem::Iterator(_) => None,
             })
             .collect();
         let mut names = HashSet::new();
@@ -231,6 +231,7 @@ impl Library {
         for item in &module.components {
             let (name, declared_here) = match &item.node {
                 ast::TopLevelItem::Procedure(procedure) => (&procedure.name, false),
+                ast::TopLevelItem::Iterator(iterator) => (&iterator.name, false),
                 ast::TopLevelItem::Cluster(cluster) => (
                     &cluster.name,
                     self.declared_cluster(&cluster.name, mod_name),
@@ -259,15 +260,20 @@ impl Library {
                 ast::TopLevelItem::Procedure(procedure) => {
                     procedures.push((&procedure.name, next_signature()?));
                 }
+                ast::TopLevelItem::Iterator(_) => {
+                    return Err(LibraryError::Semantic(
+                        SemanticError::Unsupported("iterators".to_owned()).at(item.span),
+                    ));
+                }
                 ast::TopLevelItem::Cluster(cluster) => {
                     let mut routines = BTreeMap::new();
                     for routine in &cluster.routines {
                         let mut signature = next_signature()?;
                         signature.signals.sort_by(|a, b| a.name.cmp(&b.name));
-                        let name = &routine.node.name;
-                        let exported = cluster.operations.iter().any(|op| &op.node == name);
+                        let name = routine.node.name();
+                        let exported = cluster.operations.iter().any(|op| op.node == name);
                         routines.insert(
-                            name.clone(),
+                            name.to_owned(),
                             ClusterRoutine {
                                 signature,
                                 exported,

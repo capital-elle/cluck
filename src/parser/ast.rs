@@ -51,11 +51,12 @@ pub struct Module {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TopLevelItem {
     Procedure(Procedure),
+    Iterator(Iter),
     Cluster(Cluster),
 }
 
 /// A cluster definition (CLU §13.3), which implements a new data type. This does not yet model
-/// type parameters, and its routines are procedures until iterators are supported.
+/// type parameters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
     pub name: String,
@@ -67,7 +68,23 @@ pub struct Cluster {
     pub rep: Spanned<TypeSpec>,
     /// Each own variable is held as the declaration that follows `own`, as in `RoutineBody`.
     pub own_vars: Vec<SpannedStatement>,
-    pub routines: Vec<Spanned<Procedure>>,
+    pub routines: Vec<Spanned<Routine>>,
+}
+
+/// A routine inside a cluster: either a procedure or an iterator (CLU §13.3).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Routine {
+    Procedure(Procedure),
+    Iterator(Iter),
+}
+
+impl Routine {
+    pub fn name(&self) -> &str {
+        match self {
+            Routine::Procedure(procedure) => &procedure.name,
+            Routine::Iterator(iterator) => &iterator.name,
+        }
+    }
 }
 
 /// This represents a Procedure definition.  It has a name, an optional argument list, a return
@@ -77,6 +94,16 @@ pub struct Procedure {
     pub name: String,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
+    pub signals: Vec<ExceptionSpec>,
+    pub body: RoutineBody,
+}
+
+/// An iterator definition (CLU §13.2), with an optional `yields` clause in place of `returns`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Iter {
+    pub name: String,
+    pub arg_list: Vec<Decl>,
+    pub yields: Vec<TypeSpec>,
     pub signals: Vec<ExceptionSpec>,
     pub body: RoutineBody,
 }
