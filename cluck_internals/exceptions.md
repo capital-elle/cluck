@@ -52,7 +52,7 @@ signal at every call site. There is no handler search or stack unwinding at run 
 
 ## The calling convention
 
-Every compiled CLU routine and every libcluck function behind a CLU operation has this signature:
+Compiled CLU procedures and their libcluck counterparts use this signature.
 
 ```llvm
 define i32 @name(ptr %out, <the routine's arguments>)
@@ -60,11 +60,9 @@ define i32 @name(ptr %out, <the routine's arguments>)
 
 The `i32` result is the status. `%out` points to the outcome buffer, which the caller owns.
 
-Today a compiled routine's symbol is its bare CLU name, so a proc named `pow` or `write` replaces
-the C library function of that name. Because the calling convention change updates every routine's
-signature and every IR snapshot, it also switches to a non-colliding symbol naming scheme for
-declarations, definitions, calls across object files, and the `main` shim. The IR in this document
-keeps bare names such as `@signaller` so it's easier to read.
+Iterators use the same status and `%out` convention with two extra arguments, a body function and
+its environment, before the CLU arguments. Compiled procedures and iterators use the prefixes
+`CLU_proc_` and `CLU_iter_` respectively. The examples here omit those prefixes for readability.
 
 The convention also changes the signature of every libcluck function behind a CLU operation, but not
 its name. If the compiler and libcluck come from different commits, the program still links, and a
@@ -121,19 +119,18 @@ typedef union clu_slot {
 } clu_slot;
 ```
 
-A routine that makes at least one call under this convention allocates one buffer as `[N x i64]` in
-its entry block via `build_entry_alloca`, and every call in the routine shares it. A routine that
-makes no such calls has no buffer, like `signaller` in the worked example. Over all of those calls,
-`N` is the largest of:
+Each LLVM function shares one scratch buffer, `[N x i64]` in its entry block, across its own calls
+and yields. A function that needs no slots, like `signaller` in the worked example, can omit the
+buffer. To size it, take the largest of the following counts.
 
-- 1, for `failure`'s message;
-- the callee's number of results;
-- the maximum number of values carried by any of the callee's declared signals.
+- For each call, one slot for `failure`, the number of procedure results, or the largest signal
+  payload, whichever is greatest. An iterator call has no normal results.
+- For each `yield`, the number of values in the item. A zero-value item can use a null pointer.
 
-The compiler knows all three counts at compile time from the callee's signature, the built-in
-operation table, or the procedure type. Code generation works out `N` in a pass over the desugared
-body, the same tree it compiles. That way the pass sees calls that desugaring adds, such as the
-`array$create` and `addh` calls an array literal turns into.
+Size a `for` statement's arguments and iterator call in the enclosing function. Size its body
+separately because it runs in another LLVM function. Code generation works out `N` over the
+desugared body, the same tree it compiles. That way the pass sees calls that desugaring adds, such
+as the `array$create` and `addh` calls an array literal turns into.
 
 Sharing one buffer is safe because the caller reads it straight after each call, before any other
 call can run. A buffer for each call would make the stack frame grow with the number of calls. An
@@ -153,9 +150,8 @@ message the compiler generates is a constant string literal.
   handler in its own routine.
 - `signal failure(s)` stores `s` in slot 0 and returns 1.
 - Reaching the end of a procedure that has results stores the constant string `"no return values"`
-  in slot 0 and returns 1. Today a procedure that reaches its end without returning its results
-  returns zeros instead. Reaching the end of a procedure without results returns 0. This rule is for
-  procedures only. An iterator that reaches its end has simply finished.
+  in slot 0 and returns 1. Reaching the end of a procedure without results or an iterator returns 0,
+  even if the iterator declares yield types.
 
 A value only has to be of a type _included_ in the declared type (§9.1, §12.1). Before a value goes
 into a slot, the callee converts it to the declared result or signal type. With
@@ -198,21 +194,26 @@ The default case calls `CLU_RT_bad_status`, which prints the status and aborts. 
 returns an undeclared status when the compiler or libcluck has a bug. That isn't an exception, and
 CLU code can't catch it.
 
-Today `return_type()` in `src/codegen/typespec.rs` chooses how results are returned. Under this
-design every routine returns `i32`, and a new helper computes `N` for the buffer. The struct return
-used for multiple return values goes away, along with the unused `i64` that routines without results
-return.
+An LLVM function type omits the result, yield and signal payload types. Call sites use the callee's
+semantic signature, including the sorted signal list, even for an external prototype.
 
-Every routine then has the same LLVM shape, so the LLVM function type no longer says what a callee
-returns or signals. `codegen_call` in `src/codegen/mod.rs` looks only at the LLVM function today.
-Under this design a call site takes the result types and the sorted signal list from the callee's
-semantic signature. `Prototype` and the procedure library carry only argument and result types now,
-so the signals clause work adds the signal lists to them.
-
-The runtime cost is one `switch` after each call. On the normal path that compiles to a compare and
-a predicted branch, and a signal costs no more than a normal return.
+Procedure calls need one status switch. A `for` statement also checks its own stop code when the
+iterator returns normally.
 
 ## Compiling handlers
+
+### A loop body belongs to its enclosing CLU routine
+
+The generated body function for a `for` statement has its own scratch buffer but shares the
+enclosing CLU routine's implicit handler and caller-owned buffer. Its first argument is an
+environment pointer. A `return`, `signal` or implicit failure writes through the routine's `%out`
+captured in that environment. The body returns 1 to stop the iterator. That 1 means stop even when
+the routine is returning normally.
+
+An exception caught inside the body stays there. For a handler outside the body, store the payload
+in the handler's variables and stop each intervening iterator before entering the handler. Only the
+iterator's own signals go through the status switch at its call site. See
+[Leaving the loop body](iterators.md#leaving-the-loop-body) for the generated branches.
 
 ### The handler stack
 
@@ -221,7 +222,8 @@ Code generation keeps a stack of handler frames, just as it keeps a loop stack f
 attached statement. Each frame lists the statement's `when` handlers and its `others` handler, if it
 has one.
 
-The bottom frame of every routine is the implicit handler from rule 6. It catches every name.
+The implicit handler from rule 6 acts as the bottom frame of each CLU routine. Code generation
+implements it as the fallback when no explicit frame matches.
 
 To resolve the handler for a name at a raise site, code generation walks the frames from innermost
 to outermost:
@@ -230,11 +232,9 @@ to outermost:
 2. Otherwise, if the frame has an `others` handler, use it.
 3. Otherwise, continue to the enclosing frame.
 
-Because the bottom frame matches every name, the search always succeeds.
-
-The bottom frame turns every name except `failure` into `failure("unhandled exception: <name>")`.
-That includes any name the routine itself declares. Only a `signal` or a `resignal` passes a name on
-to the caller.
+The fallback turns every name except `failure` into `failure("unhandled exception: <name>")`. That
+includes any name the routine itself declares. Only a `signal` or a `resignal` passes a name on to
+the caller.
 
 A "raise site" is any point where an exception can be raised:
 

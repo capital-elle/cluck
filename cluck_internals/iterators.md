@@ -76,6 +76,24 @@ The returned `i32` uses the same status numbering as a procedure:
 - Status 1 means `failure`. The iterator stores the message string in slot 0 of `%out`.
 - Declared signals start at status 2, ordered by signal name.
 
+### Declaring iterators
+
+Before emitting any routine bodies, declare all local procedures and iterators, including cluster
+operations. A `for` statement can then call an iterator defined later in the file. For calls into
+another module, extend the semantic `Prototype` to carry `Outputs` in place of its procedure-only
+`returns` list. Collect external iterator prototypes for both top-level and cluster calls.
+
+Use the semantic signature for both paths. Its `Outputs` distinguishes `Returns([])` from
+`Yields([])` even when neither passes any values. Keep the caller-visible argument and yield types
+in declaration order, including the abstract type for a `cvt` position. Sort exceptions by name,
+preserving the order of each exception's payload. Check this information when reusing a declaration.
+For example, two iterators with the same arguments that yield an `int` and a `string` respectively
+have identical LLVM function types, but their body functions would read the same slot differently.
+
+Keep the existing `CLU_iter_` and `CLU_proc_` symbols. The iterator call passes `%body` and `%env`
+before the source arguments to `call_routine`, which supplies `%out` and dispatches the status as
+usual. Only its normal return reaches the stop-code switch.
+
 ### The body function
 
 Code generation compiles each `for` statement's body into its own LLVM function:
@@ -113,8 +131,9 @@ Four rules apply to `yield`:
 
 - **Buffer sharing and sizing.** Because the body function reads the item from `%values` before
   making any calls, reusing the current function's outcome buffer is safe for the same reason calls
-  share it in `exceptions.md`. Buffer sizing counts a `yield` of `n` values the same as a call
-  returning `n` values.
+  share it in `exceptions.md`. Take the maximum of the item size and the space required by any call
+  in the yield expressions. All expressions finish before the first item slot is written. For an
+  empty item pass null if the function has no buffer.
 - **Type conversions.** Each yielded value must have a type included in the declared yield type
   (§11.8). Like `return`, `yield` converts each value to the declared type before storing it in a
   slot. In a cluster operation declaring `yields (cvt)`, the expression has the representation type
@@ -146,8 +165,8 @@ To compile `for x: int in it(a, b) do body end`, code generation performs seven 
 1. Open a new variable scope for the `for` statement. In the `decl` form, reserve stack space for
    the loop variables in that scope with `alloca` in the current function's entry block.
 2. Evaluate the iterator's arguments, `a` and `b`, from left to right, as for any call.
-3. Compile `body` into a new body function, described below.
-4. Fill the environment array that the body function reads.
+3. Plan the environment layout and compile `body` into a new body function.
+4. Fill the environment array using that same layout.
 5. Store `0` into the `for` statement's stop code variable.
 6. Call the iterator with the current function's outcome buffer, the body function, the environment,
    and the evaluated arguments. Branch on the returned status with `switch`, a multi-way branch, as
@@ -176,23 +195,30 @@ enclosing function. Instead, the enclosing function stores the needed addresses 
 Own variables are module globals, so the body function accesses them as globals without putting them
 in the environment.
 
+Build the layout once. After the fixed entries, list locals from outermost scope to innermost,
+sorting names within each scope because the scope maps have no stable iteration order. Then list
+enclosing handler frames from outermost to innermost, with handlers and their variables in source
+order. Identify a handler variable by its binding, since two handlers can use the same name. Use
+this layout both to fill the array and to reload the addresses. Capturing every local avoids a
+separate pass to find which ones the body uses.
+
 Only the routine's own body functions read its environment, so the layout is private to code
 generation. The iterator treats `%env` as an opaque pointer and passes it unchanged to the body
 function.
 
-In both the `decl` and `idn` forms of `for`, the loop variables are allocated on the enclosing
-function's stack. The body function writes each item into them through their addresses in the
-environment, so assignments made by the `idn` form remain visible after the `for` statement ends.
+The `decl` form creates new storage. The `idn` form writes through the existing bindings, which may
+already be captured by an outer loop or refer to own variables. If the iterator yields no items,
+those bindings keep their previous values.
 
 ### Inside the body function
 
 The body function's entry block loads the environment and the yielded item:
 
 1. Load every address from `%env`.
-2. Add each local variable to the body function's scope under its original name, so ordinary code
-   inside the loop body reads and writes enclosing variables. Do not add handler variables to scope.
-   They are not in scope inside the loop body, and two handlers may reuse the same variable name.
-   Put their addresses only into the handler frames rebuilt for the body function.
+2. Add each local variable to the body function's scope under its original name. If the `for` is
+   inside a handler's body, that handler's parameters are ordinary locals. Variables belonging to
+   handlers that could catch an exception from the loop are out of scope. Put their addresses only
+   into the handler frames rebuilt for the body function.
 3. Load each value of the item from `%values`, convert it to the matching loop variable's declared
    type, and store it into that variable. Because a loop variable's type only needs to include its
    yield type (§11.5.2), a variable declared `any` can hold a yielded `int`. This conversion matches
@@ -204,18 +230,29 @@ function. The enclosing function's buffer does not count statements inside its l
 count each `for` statement's argument expressions and the call to the iterator. That call needs room
 for `failure` and for any values carried by the iterator's declared signals.
 
-Code generation compiles the body function in the middle of compiling the enclosing function, in the
-same way `emit_helper` in `src/codegen/mod.rs` compiles record helpers. It saves the builder's
-insert position, the scope, loop, and handler stacks, and the outcome buffer, and restores them on
-every exit path, including errors. As with a failed helper, code generation deletes a body function
-that fails to compile so the module stays valid.
+### Emitting a function inside another function
+
+A loop body is a separate LLVM function within the same CLU routine. A record helper is a separate
+function with its own return path. Both can be generated while compiling another loop body.
+
+Factor the save and restore logic in `emit_helper` into one operation in `CodeGenContext`. Keep the
+module, declarations and helper cache shared. Give each LLVM function its own insertion position,
+scope, loop and handler stacks, scratch buffer and return destination. Restore the previous state on
+success and on every error path. Verify the new function before emitting a reference to it, so a
+failed function can be deleted safely.
+
+A body function inherits the CLU routine's signal list. Load the routine's `%out` from entry 1 of
+`%env` and, in an iterator, its callback and environment from entries 2 and 3. Rebuild the enclosing
+handler bindings with addresses valid in this function. A helper starts with no enclosing handlers
+or loop targets and returns its own status directly. This matters when the first use of a record
+operation occurs inside a loop body.
 
 ### Leaving the loop body
 
 Statements inside a body function compile normally unless control transfers outside the body
-function. LLVM cannot branch from one function into another. Aside from `continue` and `break` for
-this `for` statement, every transfer to an outside target stops the iterator. The body function
-stores a stop code and returns `1`.
+function. LLVM cannot branch from one function into another. A `continue` asks for the next item. A
+`break` stops the iterator with the stop code still at zero. For any other transfer out of the body
+function, it stores a nonzero stop code and returns `1`.
 
 Because CLU's control flow is static, code generation knows every target at compile time. The body
 function stores values before returning `1`, as in straight-line code. A landing block stores
@@ -237,19 +274,18 @@ stores its values into the routine's `%out`.
 `return` and `signal` evaluate all their expressions before storing a stop code or returning 1. A
 handler inside the loop body can still catch an exception raised while evaluating those expressions.
 
-Code generation creates one block inside the body function for each outside target:
+Code generation creates a local block the first time the body needs each outside target.
 
 - The block for this `for` statement's `continue` returns `0`.
 - The block for this `for` statement's `break` returns `1`.
 - The block for any other outside target stores that target's stop code and returns `1`.
 
-Inside the body function, the loop stack and handler stack point to these blocks, so
-`branch_to_loop` in `src/codegen/statement.rs` and exception landing blocks work unchanged.
-`caller_buffer` and `return_status` in `src/codegen/outcome.rs` assume today that the current LLVM
-function is the CLU routine. Inside a body function, they instead read the routine's `%out` from the
-environment and stop with a "return with status `s`" stop code rather than emitting `ret`. Because
-the first use of a record operation inside a loop body invokes `emit_helper` to build a separate
-helper function, `emit_helper` must save and clear this body-function state too.
+Loop and handler lookup supply blocks in the current function, so `branch_to_loop`, `exit` and
+exception landing blocks can still branch directly. Keep the choice of return destination in
+`caller_buffer` and `return_status` in `src/codegen/outcome.rs`. Inside a body function they use the
+captured `%out` and stop with the code for returning status `s`. This also handles implicit failure.
+Even a loop containing only `total := total + x` may have to leave the routine if the addition
+overflows and there is no enclosing handler.
 
 ### Stop codes
 
@@ -257,8 +293,9 @@ A **stop code** identifies where control goes after the iterator returns status 
 
 - `0` means continue after the `for` statement, either because the iterator finished or because the
   loop body ran `break`.
-- Code generation numbers every other target in the routine starting at `1` in the order it first
-  needs them. Each target is either a handler body or "return from the routine with status `s`".
+- Each `for` statement numbers its own destinations from `1` in order of first use. A destination is
+  a block in the LLVM function that calls this iterator. Reuse the code for repeated transfers to
+  the same block. Two handlers with the same name in different scopes have distinct blocks.
 
 When the iterator returns status 0, the `for` statement loads `%stop_code` and branches with a
 `switch`:
@@ -278,10 +315,11 @@ The `switch` includes one case for every stop code the body function can store:
 - For a target in the function holding the `for` statement, the case branches to that target. The
   target is a handler body block or, in the routine itself, a block that executes `ret i32 s`. Here
   `ret` returns from the function.
-- If the `for` statement is inside an outer body function and a stop code's target lies further out,
-  the case branches to the outer body function's stop block for that stop code. That block stores
-  the stop code in the outer `for` statement's variable and returns 1. Each enclosing body function
-  passes the stop code outward by one level.
+- For a destination further out, the case branches to a stop block in the enclosing body function.
+  That block stores the enclosing loop's code for the destination and returns 1. For example, the
+  inner loop's code 1 can mean "return normally" while the outer loop's code 1 selects a handler. If
+  the outer loop assigned code 2 to normal return, its stop block stores 2. Copying 1 would run the
+  wrong handler.
 - The default block `%for.bad_stop` contains `unreachable`, an LLVM instruction that tells LLVM
   control never reaches that block. Only this routine's generated code writes to `%stop_code`.
 
@@ -289,8 +327,8 @@ Step 5 resets `%stop_code` to `0` before every iterator call. When a `for` state
 `while` loop, a stop code from an earlier pass would otherwise stay in `%stop_code` and run again
 when the iterator finishes normally on the next pass.
 
-Stop codes never cross routine boundaries. A routine's body functions write only to the stop codes
-of that routine's `for` statements.
+Only the body function that belongs to a `for` statement writes its nonzero stop codes. The iterator
+sees only next or stop, and its own signals bypass this switch entirely.
 
 ### Why an iterator ends exactly once
 
@@ -333,8 +371,8 @@ overflows the stack as a recursive procedure does.
 
 ## Semantic analysis
 
-The semantic tree gains three nodes: an iterator routine with its `yields` types, a `for` statement,
-and a `yield` statement. Semantic analysis enforces these rules:
+The semantic tree already records each iterator's yield types. Add `for` and `yield` statements and
+enforce the following rules during semantic analysis.
 
 - `yield` appears only inside an iterator. It supplies one value per declared yield type, and each
   value's type is included in the corresponding yield type (§11.8).
@@ -360,12 +398,19 @@ Inside a cluster, an iterator is an operation like a procedure. It can take `cvt
 it is the first operation of the cluster to run, it initializes the cluster's own variables (§13.3,
 §13.5).
 
+When resolving the heading, retain a `cvt` flag for each yield position for use inside the iterator.
+The caller-visible signature alone cannot distinguish `cvt` from an explicit cluster type. Reuse
+`process_result` to check the expression against the representation type and insert the conversion
+in the typed `yield` for each flagged position. For example, with `rep = int` and `yields (cvt)`,
+the body can write `yield (1)` and the loop receives a value of the cluster type.
+
 An iterator whose items have no values omits the `yields` clause (§13.2), and a `for` statement
 invokes it as `for in it() do ... end`. Although `clu_grammar.bnf` writes brackets around the
 variable list as literal tokens, the manual's examples omit them. The brackets mark the variable
 list as optional.
 
-Nothing in iterators or `for` statements needs desugaring.
+Keep `for` and `yield` in the semantic tree. Desugar their argument and yield expressions and the
+loop body as usual, so buffer sizing sees every call introduced by desugaring.
 
 ## Built-in iterators in libcluck
 
@@ -493,15 +538,15 @@ entry:
   %buf = alloca [1 x i64], align 8
   %x = alloca i64, align 8           ; the loop variable
   %stop_code = alloca i32, align 4
-  %env = alloca [5 x ptr], align 8   ; stop code, %out, n, limit, x
+  %env = alloca [5 x ptr], align 8   ; stop code, %out, limit, n, x
   %n.1 = load i64, ptr %n            ; count's argument
   store ptr %stop_code, ptr %env
   %env.1 = getelementptr ptr, ptr %env, i64 1
   store ptr %out, ptr %env.1
   %env.2 = getelementptr ptr, ptr %env, i64 2
-  store ptr %n, ptr %env.2
+  store ptr %limit, ptr %env.2
   %env.3 = getelementptr ptr, ptr %env, i64 3
-  store ptr %limit, ptr %env.3
+  store ptr %n, ptr %env.3
   %env.4 = getelementptr ptr, ptr %env, i64 4
   store ptr %x, ptr %env.4
   store i32 0, ptr %stop_code
@@ -543,9 +588,9 @@ entry:
   %env.1 = getelementptr ptr, ptr %env, i64 1
   %out = load ptr, ptr %env.1
   %env.2 = getelementptr ptr, ptr %env, i64 2
-  %n = load ptr, ptr %env.2
+  %limit = load ptr, ptr %env.2
   %env.3 = getelementptr ptr, ptr %env, i64 3
-  %limit = load ptr, ptr %env.3
+  %n = load ptr, ptr %env.3
   %env.4 = getelementptr ptr, ptr %env, i64 4
   %x = load ptr, ptr %env.4
   %item = load i64, ptr %values
@@ -569,10 +614,9 @@ ifcont:                              ; the end of the body: next item
 }
 ```
 
-Because `first_over` is a procedure rather than an iterator, its environment omits entries 2 and 3
-for `%body` and `%env`. Its in-scope variables `n`, `limit`, and `x` begin at entry 2. Code
-generation includes every variable in scope, so `n` is in `%env` even though the loop body does not
-read it.
+For the procedure `first_over`, locals begin at entry 2. The parameters `limit` and `n` come first
+in name order, followed by `x` from the loop scope. Code generation includes `n` even though the
+loop body never reads it.
 
 | Call               | What happens                                                                                                                                                                                                                                                                         | Result          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
@@ -580,11 +624,36 @@ read it.
 | `first_over(2, 5)` | `count` yields 1 and 2, and the body function returns 0 each time. `count` reaches `whileexit` and returns status 0. The stop code is still 0, so `first_over` branches to `for.after`.                                                                                              | Signals `none`. |
 | `first_over(0, 5)` | `count` yields no items and returns status 0. The body function never runs.                                                                                                                                                                                                          | Signals `none`. |
 
+## Implementation order
+
+1. Extract the function-state handling from record helpers and extend routine declarations to cover
+   iterators. Each change can be tested independently before adding new statements.
+2. Lex and parse `yield`, check and convert its values, desugar the expressions, then generate the
+   call to the body function. Test with a callback that asks for the next item or stops.
+3. Implement the `decl` form of `for` with capture, next, break and stop dispatch. Include `exit`,
+   exceptions caught by outer handlers and implicit failure from the start. An addition inside two
+   nested loops can overflow and must stop both iterators to reach a handler outside them.
+4. Use the same dispatch for explicit routine returns and signals, including through nested loop
+   bodies. Verify that a stopped `yield` inside a loop ends the enclosing iterator. Until these
+   transfers are supported, report a compile error for them.
+5. Add the `idn` form using existing bindings, then implement the built-in iterators in libcluck.
+
 ## Tests to plan for
 
-IR snapshots alone cannot verify that a loop body ran the right number of times. The iterator
-tickets should add execution tests for these cases:
+Check that a failed nested emission restores the enclosing state by continuing to generate code with
+the same context. Check that declarations with matching LLVM types but conflicting yield or signal
+types are rejected. Compile a loop with several locals and same-named variables in different
+handlers repeatedly to check that the environment layout is stable.
 
+Use execution tests to check the following cases.
+
+- A forward call to an iterator and a call to a cluster iterator in a different file. Include a
+  signal with more payload slots than the iterator yields.
+- A nested loop where the inner and outer loops assign different codes to normal return. Exercise
+  both the return and a transfer to the other destination, checking which handler runs.
+- An addition that overflows inside two nested loops. Both iterators stop. A handler outside both
+  loops runs once. Without it the enclosing routine signals
+  `failure("unhandled exception: overflow")`.
 - An iterator that yields two items with zero values and finishes. The loop body runs twice.
 - `yield (f(), g())` where `g` signals after `f` has had a side effect. The loop body does not run,
   and a handler around the `for` statement catches the iterator's `failure`.
