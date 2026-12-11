@@ -12,6 +12,12 @@
  * Arguments follow the outcome buffer out in CLU parameter order. Native symbol names must not
  * start with CLU_ or clu_.
  *
+ * A native iterator is a C function with external linkage and this signature:
+ *
+ *     clu_status name(clu_slot *out, clu_body body, void *env, <arguments>);
+ *
+ * It calls body once for each item it yields. See clu_body.
+ *
  * CLU types map to C argument types and clu_slot members as follows:
  *
  *     CLU type      C argument          Slot  Value
@@ -92,6 +98,28 @@ typedef uint32_t clu_status;
  * The native procedure writes signal value k to out[k], starting at index 0.
  */
 #define CLU_FIRST_SIGNAL UINT32_C(2)
+
+/*
+ * A clu_body runs the body of the for statement that called a native iterator. The iterator calls
+ * body(env, values) once for each item, with the env it received. values points to one slot for
+ * each value in the item, in the order of the yields clause, filled as for results. For an item
+ * with no values, values may be NULL. The body reads the slots before it returns, so the iterator
+ * may reuse them for the next item.
+ *
+ * The body returns CLU_NEXT or CLU_STOP. It always returns: no CLU exception, break or return in
+ * the loop body passes through the iterator. The iterator calls body only on its own thread, and
+ * only until it returns. It must not keep body or env after it returns.
+ */
+typedef uint32_t (*clu_body)(void *env, const clu_slot *values);
+
+/* CLU_NEXT asks the native iterator for its next item. */
+#define CLU_NEXT UINT32_C(0)
+
+/*
+ * CLU_STOP ends the native iterator. The iterator must not call body again. It releases what it
+ * holds and returns CLU_NORMAL without writing to its outcome buffer.
+ */
+#define CLU_STOP UINT32_C(1)
 
 /*
  * A clu_string is an opaque, immutable CLU string. It holds a sequence of bytes that may contain
