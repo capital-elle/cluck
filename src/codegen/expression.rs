@@ -237,6 +237,30 @@ mod tests {
     }
 
     #[test]
+    fn direct_expression_codegen_can_resume_after_emitting_a_routine() {
+        let llvm = Context::create();
+        let ctx = snapshot_codegen_context(&llvm, "test");
+        let ty = crate::codegen::outcome::routine_type(&[], &ctx);
+        let function = ctx.module.add_function("f", ty, None);
+        ctx.builder
+            .position_at_end(llvm.append_basic_block(function, "entry"));
+        let add = Primary::BuiltinCall {
+            op: crate::semantic::builtins::lookup(&TypeSpec::Int, "add").unwrap(),
+            args: vec![int_lit(i64::MAX), int_lit(1)],
+        };
+        let sum = add.codegen(&ctx).unwrap().into_int_value();
+        let end = ctx
+            .builder
+            .build_return(Some(&llvm.i32_type().const_zero()))
+            .unwrap();
+        ctx.builder.position_before(&end);
+        returning(int_lit(3)).codegen(&ctx).unwrap();
+        let out = function.get_first_param().unwrap().into_pointer_value();
+        ctx.builder.build_store(out, sum).unwrap();
+        ctx.module.verify().unwrap();
+    }
+
+    #[test]
     fn undesugared_operators_are_rejected_by_codegen() {
         let unary = typed(
             TypeSpec::Bool,

@@ -344,15 +344,16 @@ pub(super) fn unhandled_message<'ctx>(
         .into()
 }
 
-/// The `%out` buffer that the current routine's caller passed in.
+/// The buffer for the current function's results and exceptions.
 pub(super) fn caller_buffer<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
-    context
-        .current_function()?
-        .get_first_param()
-        .map(|param| param.into_pointer_value())
-        .ok_or_else(|| CodeGenError::BuildFailed("routine has no outcome buffer".to_owned()))
+    match context.current_function()?.get_first_param() {
+        Some(BasicValueEnum::PointerValue(out)) => Ok(out),
+        _ => Err(CodeGenError::BuildFailed(
+            "routine has no outcome buffer".to_owned(),
+        )),
+    }
 }
 
 /// Return from the current routine with `status`.

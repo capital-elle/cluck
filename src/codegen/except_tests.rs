@@ -393,8 +393,8 @@ fn failed_except_restores_handler_stack_and_scopes() {
         failing_stmt.codegen(&context).unwrap_err(),
         CodeGenError::SymbolNotFoundInScope("missing".to_owned())
     );
-    assert!(context.handlers.borrow().is_empty());
-    assert_eq!(context.scopes.borrow().len(), 1);
+    assert!(context.function.borrow().handlers.is_empty());
+    assert_eq!(context.function.borrow().scopes.len(), 1);
     assert!(context.get_symbol("hv").is_none());
 
     let failing_handler = Statement::Except {
@@ -415,8 +415,8 @@ fn failed_except_restores_handler_stack_and_scopes() {
         failing_handler.codegen(&context).unwrap_err(),
         CodeGenError::SymbolNotFoundInScope("missing".to_owned())
     );
-    assert!(context.handlers.borrow().is_empty());
-    assert_eq!(context.scopes.borrow().len(), 1);
+    assert!(context.function.borrow().handlers.is_empty());
+    assert_eq!(context.function.borrow().scopes.len(), 1);
     assert!(context.get_symbol("hv").is_none());
 
     let failing_others = Statement::Except {
@@ -436,8 +436,8 @@ fn failed_except_restores_handler_stack_and_scopes() {
         failing_others.codegen(&context).unwrap_err(),
         CodeGenError::SymbolNotFoundInScope("missing".to_owned())
     );
-    assert!(context.handlers.borrow().is_empty());
-    assert_eq!(context.scopes.borrow().len(), 1);
+    assert!(context.function.borrow().handlers.is_empty());
+    assert_eq!(context.function.borrow().scopes.len(), 1);
     assert!(context.get_symbol("ov").is_none());
 }
 
