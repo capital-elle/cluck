@@ -110,8 +110,7 @@
                     | <primary> "[" <expression> "]" ":=" <expression>
                     | <invocation>
                     | "while" <expression> "do" <body> "end"
-                    | "for" "[" <decl-list> "]" "in" <invocation> "do" <body> "end"
-                    | "for" "[" <idn-list> "]" "in" <invocation> "do" <body> "end"
+                    | "for" <opt-loop-vars> "in" <invocation> "do" <body> "end"
                     | "if" <expression> "then" <body> <elseif-list> <opt-else> "end"
                     | "tagcase" <expression> <tag-arm> <tag-arm-list> <opt-tagcase-others> "end"
                     | "return" <opt-expression-tuple>
@@ -122,6 +121,7 @@
                     | "continue"
                     | "begin" <body> "end"
 
+<opt-loop-vars> ::= <decl-list> | <idn-list> | <empty>
 <elseif-list> ::= "elseif" <expression> "then" <body> <elseif-list> | <empty>
 <opt-else> ::= "else" <body> | <empty>
 <tag-arm-list> ::= <tag-arm> <tag-arm-list> | <empty>

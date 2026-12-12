@@ -1,0 +1,1 @@
+run = proc() for in int$add(1, 2) do end end run

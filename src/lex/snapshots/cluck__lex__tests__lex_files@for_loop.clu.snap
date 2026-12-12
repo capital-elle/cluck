@@ -1,0 +1,24 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/for_loop.clu
+---
+src: |
+  FOR index: int In forward() do end
+tokens: |-
+  [
+      For,
+      Identifier(
+          "index",
+      ),
+      Colon,
+      Int,
+      In,
+      Identifier(
+          "forward",
+      ),
+      LParen,
+      RParen,
+      Do,
+      End,
+  ]

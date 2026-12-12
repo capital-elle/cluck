@@ -85,6 +85,13 @@ impl Statement {
                 store_vars(&vars, values, context)
             }
             Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
+            Statement::For {
+                vars,
+                iterator,
+                args,
+                body,
+            } => context
+                .with_scope(|| super::for_loop::codegen_for(vars, iterator, args, body, context)),
             Statement::While { condition, body } => codegen_while(condition, body, context),
             Statement::If {
                 condition,
@@ -127,6 +134,11 @@ fn codegen_yield<'ctx>(
     exps: &[TypedExpression],
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
+    if context.function.borrow().for_body.is_some() {
+        return Err(CodeGenError::BuildFailed(
+            "yielding from inside a for loop body is not supported yet".to_owned(),
+        ));
+    }
     let values = evaluate_all(exps, context)?;
     let ptr_type = context.context.ptr_type(AddressSpace::default());
     let buf = if exps.is_empty() {
@@ -208,7 +220,7 @@ fn codegen_exit<'ctx>(
 ) -> Result<(), CodeGenError> {
     let evaluated = evaluate_all(values, context)?;
     let target = context
-        .resolve_handler(name)
+        .checked_handler(name)?
         .ok_or_else(|| CodeGenError::BuildFailed(format!("exit '{name}' has no target handler")))?;
     let HandlerBinding::Values(vars) = &target.binding else {
         return Err(CodeGenError::BuildFailed(format!(
@@ -240,6 +252,11 @@ fn pass_back<'ctx>(
     status: u64,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
+    if context.function.borrow().for_body.is_some() {
+        return Err(CodeGenError::BuildFailed(
+            "leaving a for loop body with return or signal is not supported yet".to_owned(),
+        ));
+    }
     let values = evaluate_all(exps, context)?;
     let out = caller_buffer(context)?;
     store_slots(out, exps, values, context)?;

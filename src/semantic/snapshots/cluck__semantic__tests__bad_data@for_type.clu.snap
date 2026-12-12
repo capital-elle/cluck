@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/for_type.clu
+---
+src: |
+  items = iter () yields (int) end items
+  run = proc() for x: bool in items() do end end run
+err: |
+  type mismatch: expected Bool, got Int at line 2, columns 14-17

@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/for_scope.clu
+---
+src: |
+  items = iter () yields (int) end items
+  run = proc() for x: int in items() do end x := 2 end run
+err: |
+  undefined symbol 'x' at line 2, columns 43-44

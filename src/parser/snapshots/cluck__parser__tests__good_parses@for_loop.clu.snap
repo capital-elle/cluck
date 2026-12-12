@@ -1,0 +1,80 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/for_loop.clu
+---
+src: |
+  run = proc()
+      for i, j: int, ok: bool in rows(2) do
+          for in tick() do break end
+      end
+  end run
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "run",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          For {
+                              decls: [
+                                  Decl {
+                                      names: [
+                                          "i",
+                                          "j",
+                                      ],
+                                      typ: Int,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "ok",
+                                      ],
+                                      typ: Bool,
+                                  },
+                              ],
+                              call: Invocation {
+                                  target: Identifier(
+                                      "rows",
+                                  ),
+                                  args: [
+                                      Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  ],
+                              },
+                              body: Body {
+                                  equates: [],
+                                  statements: [
+                                      For {
+                                          decls: [],
+                                          call: Invocation {
+                                              target: Identifier(
+                                                  "tick",
+                                              ),
+                                              args: [],
+                                          },
+                                          body: Body {
+                                              equates: [],
+                                              statements: [
+                                                  Break,
+                                              ],
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

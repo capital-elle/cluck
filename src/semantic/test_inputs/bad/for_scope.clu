@@ -1,0 +1,2 @@
+items = iter () yields (int) end items
+run = proc() for x: int in items() do end x := 2 end run

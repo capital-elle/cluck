@@ -1,0 +1,1 @@
+run = proc() for x: int items() do end end run

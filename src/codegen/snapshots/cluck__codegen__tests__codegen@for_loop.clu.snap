@@ -1,0 +1,144 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/for_loop.clu
+---
+src: |
+  last = proc (n: int) returns (int)
+      result: int := 0
+      for i: int in items(n) do
+          if i = 0 then continue end
+          result := i
+          break
+      end
+      return (result)
+  end last
+
+  items = iter (n: int) yields (int) signals (bad(int, int))
+      yield (n)
+  end items
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.1 = private unnamed_addr constant { i64, [24 x i8] } { i64 24, [24 x i8] c"unhandled exception: bad" }, align 8
+
+  define i32 @CLU_proc_last(ptr %out, i64 %n) {
+  entry:
+    %buffer = alloca [2 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %result = alloca i64, align 8
+    store i64 0, ptr %result, align 8
+    %i = alloca i64, align 8
+    %n2 = load i64, ptr %n1, align 8
+    %for.stop = alloca i32, align 4
+    %for.env = alloca [5 x ptr], align 8
+    %env.slot = getelementptr inbounds ptr, ptr %for.env, i64 0
+    store ptr %for.stop, ptr %env.slot, align 8
+    %env.slot3 = getelementptr inbounds ptr, ptr %for.env, i64 1
+    store ptr %out, ptr %env.slot3, align 8
+    %env.slot4 = getelementptr inbounds ptr, ptr %for.env, i64 2
+    store ptr %n1, ptr %env.slot4, align 8
+    %env.slot5 = getelementptr inbounds ptr, ptr %for.env, i64 3
+    store ptr %result, ptr %env.slot5, align 8
+    %env.slot6 = getelementptr inbounds ptr, ptr %for.env, i64 4
+    store ptr %i, ptr %env.slot6, align 8
+    store i32 0, ptr %for.stop, align 4
+    %status = call i32 @CLU_iter_items(ptr %buffer, ptr @CLU_proc_last.for.0, ptr %for.env, i64 %n2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.unhandled.bad
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.unhandled.bad:                               ; preds = %entry
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  call.ok:                                          ; preds = %entry
+    %stop.code = load i32, ptr %for.stop, align 4
+    switch i32 %stop.code, label %for.bad_stop [
+      i32 0, label %for.after
+      i32 1, label %for.failure
+    ]
+
+  for.after:                                        ; preds = %call.ok
+    %result7 = load i64, ptr %result, align 8
+    store i64 %result7, ptr %out, align 8
+    ret i32 0
+
+  for.failure:                                      ; preds = %call.ok
+    ret i32 1
+
+  for.bad_stop:                                     ; preds = %call.ok
+    unreachable
+  }
+
+  define i32 @CLU_iter_items(ptr %out, ptr %body, ptr %env, i64 %n) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n1 = alloca i64, align 8
+    store i64 %n, ptr %n1, align 8
+    %n2 = load i64, ptr %n1, align 8
+    store i64 %n2, ptr %buffer, align 8
+    %next = call i32 %body(ptr %env, ptr %buffer)
+    %stop = icmp ne i32 %next, 0
+    br i1 %stop, label %yield.stop, label %yield.next
+
+  yield.stop:                                       ; preds = %entry
+    ret i32 0
+
+  yield.next:                                       ; preds = %entry
+    ret i32 0
+  }
+
+  define private i32 @CLU_proc_last.for.0(ptr %env, ptr %values) {
+  entry:
+    %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
+    %stop = load ptr, ptr %env.slot, align 8
+    %env.slot1 = getelementptr inbounds ptr, ptr %env, i64 1
+    %out = load ptr, ptr %env.slot1, align 8
+    %env.slot2 = getelementptr inbounds ptr, ptr %env, i64 2
+    %n = load ptr, ptr %env.slot2, align 8
+    %env.slot3 = getelementptr inbounds ptr, ptr %env, i64 3
+    %result = load ptr, ptr %env.slot3, align 8
+    %env.slot4 = getelementptr inbounds ptr, ptr %env, i64 4
+    %i = load ptr, ptr %env.slot4, align 8
+    %item = load i64, ptr %values, align 8
+    store i64 %item, ptr %i, align 8
+    %i5 = load i64, ptr %i, align 8
+    %equal = icmp eq i64 %i5, 0
+    %ifcond = icmp ne i1 %equal, false
+    br i1 %ifcond, label %then, label %else
+
+  for.next:                                         ; preds = %then
+    ret i32 0
+
+  for.break:                                        ; preds = %ifcont
+    ret i32 1
+
+  then:                                             ; preds = %entry
+    br label %for.next
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %i6 = load i64, ptr %i, align 8
+    store i64 %i6, ptr %result, align 8
+    br label %for.break
+  }
+
+  declare void @CLU_RT_bad_status(i32)

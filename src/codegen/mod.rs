@@ -26,6 +26,7 @@ mod char_ops;
 mod error;
 pub use error::CodeGenError;
 mod expression;
+mod for_loop;
 mod int_ops;
 mod main_shim;
 mod module;
@@ -116,6 +117,7 @@ fn to_call_arg(value: AnyValueEnum<'_>) -> Result<BasicMetadataValueEnum<'_>, Co
 struct Symbol<'ctx> {
     ptr: PointerValue<'ctx>,
     typ: sem_tree::TypeSpec,
+    awaiting_yield: bool,
 }
 
 /// What a call site needs to know about a CLU procedure beyond its LLVM type, which is the same
@@ -179,6 +181,7 @@ pub(super) struct HandlerFrame<'ctx> {
 #[derive(Debug)]
 struct FunctionState<'ctx> {
     scopes: Vec<HashMap<String, Symbol<'ctx>>>,
+    for_body: Option<for_loop::BodyState<'ctx>>,
     loops: Vec<LoopTargets<'ctx>>,
     handlers: Vec<HandlerFrame<'ctx>>,
     /// Scratch space for calls made by this function.
@@ -191,6 +194,7 @@ impl FunctionState<'_> {
     fn new(routine_signals: Vec<sem_tree::ExceptionSpec>) -> Self {
         Self {
             scopes: vec![HashMap::new()],
+            for_body: None,
             loops: vec![],
             handlers: vec![],
             outcome_buffer: None,
@@ -361,6 +365,28 @@ impl<'ctx> CodeGenContext<'ctx> {
             })
     }
 
+    fn checked_handler(&self, name: &str) -> Result<Option<HandlerTarget<'ctx>>, CodeGenError> {
+        let handler = self.resolve_handler(name);
+        if handler.is_none() {
+            if let Some(body) = &self.function.borrow().for_body {
+                if body.outer_others || body.outer_names.iter().any(|n| n == name) {
+                    return Err(CodeGenError::BuildFailed(format!(
+                        "transferring '{name}' to a handler outside a for loop is not supported yet"
+                    )));
+                }
+            }
+        }
+        Ok(handler)
+    }
+
+    fn iterator_signature(&self, name: &str) -> Result<Signature, CodeGenError> {
+        self.signatures
+            .borrow()
+            .get(name)
+            .cloned()
+            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
+    }
+
     fn recorded_signature(&self, name: &str) -> Option<ProcSignature> {
         let signatures = self.signatures.borrow();
         let signature = signatures.get(name)?;
@@ -519,18 +545,23 @@ impl<'ctx> CodeGenContext<'ctx> {
         ptr: PointerValue<'ctx>,
         typ: &sem_tree::TypeSpec,
     ) -> Result<(), CodeGenError> {
+        self.bind_symbol(
+            name,
+            Symbol {
+                ptr,
+                typ: typ.clone(),
+                awaiting_yield: false,
+            },
+        )
+    }
+
+    fn bind_symbol(&self, name: &str, symbol: Symbol<'ctx>) -> Result<(), CodeGenError> {
         let mut state = self.function.borrow_mut();
         let scope = state.scopes.last_mut().unwrap();
         if scope.contains_key(name) {
             return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
         }
-        scope.insert(
-            name.to_owned(),
-            Symbol {
-                ptr,
-                typ: typ.clone(),
-            },
-        );
+        scope.insert(name.to_owned(), symbol);
         Ok(())
     }
 
@@ -557,9 +588,12 @@ impl<'ctx> CodeGenContext<'ctx> {
             .lookup(name)
             .ok_or(CodeGenError::SymbolNotFoundInScope(name.to_string()))?;
 
-        Ok(self
-            .builder
-            .build_load(symbol.typ.to_basic_type(self), symbol.ptr, name)?)
+        let typ = symbol.typ.to_basic_type(self);
+        if symbol.awaiting_yield {
+            outcome::uninitialized_variable(self)?;
+            return Ok(typ.const_zero());
+        }
+        Ok(self.builder.build_load(typ, symbol.ptr, name)?)
     }
 
     /// Get the storage pointer for a symbol by name.

@@ -567,6 +567,12 @@ pub enum Statement {
         then: Body,
         else_: Option<Body>,
     },
+    For {
+        vars: Vec<(String, TypeSpec)>,
+        iterator: String,
+        args: Vec<TypedExpression>,
+        body: Body,
+    },
     While {
         condition: TypedExpression,
         body: Body,

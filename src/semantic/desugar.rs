@@ -156,6 +156,17 @@ fn desugar_statement(statement: Statement) -> Statement {
             then: desugar_body(then),
             else_: else_.map(desugar_body),
         },
+        Statement::For {
+            vars,
+            iterator,
+            args,
+            body,
+        } => Statement::For {
+            vars,
+            iterator,
+            args: desugar_expressions(args),
+            body: desugar_body(body),
+        },
         Statement::While { condition, body } => Statement::While {
             condition: desugar_expression(condition),
             body: desugar_body(body),

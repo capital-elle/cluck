@@ -49,6 +49,12 @@ pub(super) fn buffer_slots(
     Ok(sizer.slots)
 }
 
+pub(super) fn body_slots(body: &Body, context: &CodeGenContext<'_>) -> Result<u32, CodeGenError> {
+    let mut sizer = BufferSizer { slots: 0, context };
+    sizer.body(body)?;
+    Ok(sizer.slots)
+}
+
 struct BufferSizer<'a, 'ctx> {
     slots: u32,
     context: &'a CodeGenContext<'ctx>,
@@ -119,6 +125,18 @@ impl BufferSizer<'_, '_> {
                 self.expression(condition)?;
                 self.body(then)?;
                 else_.iter().try_for_each(|e| self.body(e))
+            }
+            Statement::For { iterator, args, .. } => {
+                let signature = self.context.iterator_signature(iterator)?;
+                self.call(
+                    signature
+                        .signals
+                        .iter()
+                        .map(|s| s.types.len())
+                        .max()
+                        .unwrap_or(0),
+                )?;
+                self.expressions(args)
             }
             Statement::While { condition, body } => {
                 self.expression(condition)?;
@@ -354,6 +372,9 @@ pub(super) fn unhandled_message<'ctx>(
 pub(super) fn caller_buffer<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
+    if let Some(body) = &context.function.borrow().for_body {
+        return Ok(body.out);
+    }
     match context.current_function()?.get_first_param() {
         Some(BasicValueEnum::PointerValue(out)) => Ok(out),
         _ => Err(CodeGenError::BuildFailed(
@@ -402,6 +423,28 @@ fn check_handler_types(
     Ok(())
 }
 
+/// A read in an iterator argument can be skipped by `cand` or `cor`. Fail only
+/// on the path that actually evaluates the read (§8.2.1).
+pub(super) fn uninitialized_variable(context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
+    let message = codegen_string_literal(b"uninitialized variable", context)
+        .into_pointer_value()
+        .into();
+    if let Some(handler) = context.checked_handler("failure")? {
+        check_handler_types("failure", &[TypeSpec::String], &handler)?;
+        let buffer = context.outcome_buffer()?;
+        store_slot(buffer, 0, message, &TypeSpec::String, context)?;
+        emit_handler_landing(Some(buffer), "failure", &handler, context)?;
+    } else {
+        return_failure(message, context)?;
+    }
+    // Finish generating the expression in an unreachable block.
+    let dead = context
+        .context
+        .append_basic_block(context.current_function()?, "uninitialized.dead");
+    context.builder.position_at_end(dead);
+    Ok(())
+}
+
 /// Return `failure(message)` to the current routine's caller.
 fn return_failure<'ctx>(
     message: BasicValueEnum<'ctx>,
@@ -414,7 +457,7 @@ fn return_failure<'ctx>(
         &TypeSpec::String,
         context,
     )?;
-    return_status(FAILURE, context)
+    super::for_loop::propagate_failure(context)
 }
 
 /// Emit a landing block that binds an exception's payload (values or name) and branches to the
@@ -460,7 +503,7 @@ pub(super) fn raise_if<'ctx>(
     signal: &str,
     label: &str,
 ) -> Result<(), CodeGenError> {
-    let handler = context.resolve_handler(signal);
+    let handler = context.checked_handler(signal)?;
     if let Some(ref handler) = handler {
         check_handler_types(signal, &[], handler)?;
     } else {
@@ -502,14 +545,14 @@ pub(super) fn call_routine<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
     let buffer = context.outcome_buffer()?;
-    let failure_handler = context.resolve_handler("failure");
+    let failure_handler = context.checked_handler("failure")?;
     if let Some(ref handler) = failure_handler {
         check_handler_types("failure", &[TypeSpec::String], handler)?;
     }
     let signal_handlers = signals
         .iter()
         .map(|exception| {
-            let handler = context.resolve_handler(&exception.name);
+            let handler = context.checked_handler(&exception.name)?;
             if let Some(ref handler) = handler {
                 check_handler_types(&exception.name, &exception.types, handler)?;
             }

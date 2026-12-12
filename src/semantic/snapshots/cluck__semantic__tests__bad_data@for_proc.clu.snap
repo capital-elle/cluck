@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/for_proc.clu
+---
+src: |
+  run = proc() for in run() do end end run
+err: |
+  'run' is not an iterator at line 1, columns 21-26

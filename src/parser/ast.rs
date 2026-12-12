@@ -212,6 +212,11 @@ pub enum Statement {
         then: Body,
         else_: Option<Body>,
     },
+    For {
+        decls: Vec<Decl>,
+        call: Spanned<Primary>,
+        body: Body,
+    },
     While {
         condition: SpannedExpression,
         body: Body,

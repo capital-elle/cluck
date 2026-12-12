@@ -1,0 +1,13 @@
+run = proc()
+    for i, j: number in pair(i + offset) do
+        number = int
+        offset = 1
+        if i = j then continue end
+        break
+    end
+    i: int := 0
+end run
+
+pair = iter (n: int) yields (int, int)
+    yield (n, n)
+end pair

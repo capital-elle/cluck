@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/for_builtin.clu
+---
+src: |
+  run = proc() for in int$add(1, 2) do end end run
+err: |
+  'int$add' is not an iterator at line 1, columns 21-34
