@@ -14,6 +14,7 @@ use inkwell::values::{
     AnyValueEnum, BasicMetadataValueEnum, BasicValue, BasicValueEnum, FunctionValue, PointerValue,
 };
 
+use crate::semantic::analyzer::{Outputs, Signature};
 use crate::semantic::builtins::ResolvedOp;
 use crate::semantic::sem_tree;
 
@@ -204,8 +205,8 @@ pub struct CodeGenContext<'ctx> {
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
     function: RefCell<FunctionState<'ctx>>,
-    /// The signature of every CLU procedure declared in the module, by CLU name.
-    procs: RefCell<HashMap<String, ProcSignature>>,
+    /// The caller-visible signature of each declared routine, keyed by CLU name.
+    signatures: RefCell<HashMap<String, Signature>>,
     /// The helper function emitted for each record or struct operation the module uses.
     helpers: RefCell<HashMap<record_ops::HelperKey, (ResolvedOp, FunctionValue<'ctx>)>>,
 
@@ -238,7 +239,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             builder,
             module,
             function: RefCell::new(FunctionState::new(vec![])),
-            procs: RefCell::new(HashMap::new()),
+            signatures: RefCell::new(HashMap::new()),
             helpers: RefCell::new(HashMap::new()),
             ctr: Cell::new(0),
         }
@@ -360,14 +361,16 @@ impl<'ctx> CodeGenContext<'ctx> {
             })
     }
 
-    /// Record the signature of a CLU procedure that the module declares.
-    fn register_proc(&self, name: &str, signature: ProcSignature) {
-        self.procs.borrow_mut().insert(name.to_owned(), signature);
-    }
-
-    /// The signature recorded when the module declared the procedure `name`.
     fn recorded_signature(&self, name: &str) -> Option<ProcSignature> {
-        self.procs.borrow().get(name).cloned()
+        let signatures = self.signatures.borrow();
+        let signature = signatures.get(name)?;
+        let Outputs::Returns(returns) = &signature.outputs else {
+            return None;
+        };
+        Some(ProcSignature {
+            returns: returns.clone(),
+            signals: signature.signals.clone(),
+        })
     }
 
     /// The signature of the procedure that a call targets.
