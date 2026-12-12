@@ -2,6 +2,7 @@
 
 use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
+use super::for_loop::Destination;
 use super::outcome::{
     caller_buffer, return_status, store_slot, yield_target, FAILURE, FIRST_SIGNAL, NORMAL,
 };
@@ -134,11 +135,6 @@ fn codegen_yield<'ctx>(
     exps: &[TypedExpression],
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
-    if context.function.borrow().for_body.is_some() {
-        return Err(CodeGenError::BuildFailed(
-            "yielding from inside a for loop body is not supported yet".to_owned(),
-        ));
-    }
     let values = evaluate_all(exps, context)?;
     let ptr_type = context.context.ptr_type(AddressSpace::default());
     let buf = if exps.is_empty() {
@@ -220,7 +216,7 @@ fn codegen_exit<'ctx>(
 ) -> Result<(), CodeGenError> {
     let evaluated = evaluate_all(values, context)?;
     let target = context
-        .checked_handler(name)?
+        .resolve_handler(name)
         .ok_or_else(|| CodeGenError::BuildFailed(format!("exit '{name}' has no target handler")))?;
     let HandlerBinding::Values(vars) = &target.binding else {
         return Err(CodeGenError::BuildFailed(format!(
@@ -239,10 +235,7 @@ fn codegen_exit<'ctx>(
     for ((var_ptr, _), value) in vars.iter().zip(evaluated) {
         context.builder.build_store(*var_ptr, value)?;
     }
-    context
-        .builder
-        .build_unconditional_branch(target.body_block)?;
-    Ok(())
+    Destination::Handler(target.body_block).branch(context)
 }
 
 /// Store the values of `exps` in the caller's buffer and return `status`. Every value is
@@ -252,11 +245,6 @@ fn pass_back<'ctx>(
     status: u64,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
-    if context.function.borrow().for_body.is_some() {
-        return Err(CodeGenError::BuildFailed(
-            "leaving a for loop body with return or signal is not supported yet".to_owned(),
-        ));
-    }
     let values = evaluate_all(exps, context)?;
     let out = caller_buffer(context)?;
     store_slots(out, exps, values, context)?;

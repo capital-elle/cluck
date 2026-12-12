@@ -8,9 +8,11 @@ src: |
       result: int := 0
       for i: int in items(n) do
           if i = 0 then continue end
+          if i = 1 then return (i) end
+          if i = 2 then exit done(i) end
           result := i
           break
-      end
+      end except when done(value: int): result := value end
       return (result)
   end last
 
@@ -32,10 +34,11 @@ ir: |
     store i64 %n, ptr %n1, align 8
     %result = alloca i64, align 8
     store i64 0, ptr %result, align 8
+    %value = alloca i64, align 8
     %i = alloca i64, align 8
     %n2 = load i64, ptr %n1, align 8
     %for.stop = alloca i32, align 4
-    %for.env = alloca [5 x ptr], align 8
+    %for.env = alloca [6 x ptr], align 8
     %env.slot = getelementptr inbounds ptr, ptr %for.env, i64 0
     store ptr %for.stop, ptr %env.slot, align 8
     %env.slot3 = getelementptr inbounds ptr, ptr %for.env, i64 1
@@ -46,6 +49,8 @@ ir: |
     store ptr %result, ptr %env.slot5, align 8
     %env.slot6 = getelementptr inbounds ptr, ptr %for.env, i64 4
     store ptr %i, ptr %env.slot6, align 8
+    %env.slot7 = getelementptr inbounds ptr, ptr %for.env, i64 5
+    store ptr %value, ptr %env.slot7, align 8
     store i32 0, ptr %for.stop, align 4
     %status = call i32 @CLU_iter_items(ptr %buffer, ptr @CLU_proc_last.for.0, ptr %for.env, i64 %n2)
     switch i32 %status, label %call.bad_status [
@@ -71,19 +76,28 @@ ir: |
     %stop.code = load i32, ptr %for.stop, align 4
     switch i32 %stop.code, label %for.bad_stop [
       i32 0, label %for.after
-      i32 1, label %for.failure
+      i32 1, label %for.return
+      i32 2, label %when.done
     ]
 
   for.after:                                        ; preds = %call.ok
-    %result7 = load i64, ptr %result, align 8
-    store i64 %result7, ptr %out, align 8
-    ret i32 0
-
-  for.failure:                                      ; preds = %call.ok
-    ret i32 1
+    br label %after_except
 
   for.bad_stop:                                     ; preds = %call.ok
     unreachable
+
+  for.return:                                       ; preds = %call.ok
+    ret i32 0
+
+  when.done:                                        ; preds = %call.ok
+    %value8 = load i64, ptr %value, align 8
+    store i64 %value8, ptr %result, align 8
+    br label %after_except
+
+  after_except:                                     ; preds = %when.done, %for.after
+    %result9 = load i64, ptr %result, align 8
+    store i64 %result9, ptr %out, align 8
+    ret i32 0
   }
 
   define i32 @CLU_iter_items(ptr %out, ptr %body, ptr %env, i64 %n) {
@@ -116,17 +130,19 @@ ir: |
     %result = load ptr, ptr %env.slot3, align 8
     %env.slot4 = getelementptr inbounds ptr, ptr %env, i64 4
     %i = load ptr, ptr %env.slot4, align 8
+    %env.slot5 = getelementptr inbounds ptr, ptr %env, i64 5
+    %handler.value = load ptr, ptr %env.slot5, align 8
     %item = load i64, ptr %values, align 8
     store i64 %item, ptr %i, align 8
-    %i5 = load i64, ptr %i, align 8
-    %equal = icmp eq i64 %i5, 0
+    %i6 = load i64, ptr %i, align 8
+    %equal = icmp eq i64 %i6, 0
     %ifcond = icmp ne i1 %equal, false
     br i1 %ifcond, label %then, label %else
 
   for.next:                                         ; preds = %then
     ret i32 0
 
-  for.break:                                        ; preds = %ifcont
+  for.break:                                        ; preds = %ifcont19
     ret i32 1
 
   then:                                             ; preds = %entry
@@ -136,9 +152,45 @@ ir: |
     br label %ifcont
 
   ifcont:                                           ; preds = %else
-    %i6 = load i64, ptr %i, align 8
-    store i64 %i6, ptr %result, align 8
+    %i7 = load i64, ptr %i, align 8
+    %equal8 = icmp eq i64 %i7, 1
+    %ifcond9 = icmp ne i1 %equal8, false
+    br i1 %ifcond9, label %then10, label %else11
+
+  then10:                                           ; preds = %ifcont
+    %i13 = load i64, ptr %i, align 8
+    store i64 %i13, ptr %out, align 8
+    br label %for.stop
+
+  else11:                                           ; preds = %ifcont
+    br label %ifcont12
+
+  ifcont12:                                         ; preds = %else11
+    %i14 = load i64, ptr %i, align 8
+    %equal15 = icmp eq i64 %i14, 2
+    %ifcond16 = icmp ne i1 %equal15, false
+    br i1 %ifcond16, label %then17, label %else18
+
+  for.stop:                                         ; preds = %then10
+    store i32 1, ptr %stop, align 4
+    ret i32 1
+
+  then17:                                           ; preds = %ifcont12
+    %i20 = load i64, ptr %i, align 8
+    store i64 %i20, ptr %handler.value, align 8
+    br label %for.stop21
+
+  else18:                                           ; preds = %ifcont12
+    br label %ifcont19
+
+  ifcont19:                                         ; preds = %else18
+    %i22 = load i64, ptr %i, align 8
+    store i64 %i22, ptr %result, align 8
     br label %for.break
+
+  for.stop21:                                       ; preds = %then17
+    store i32 2, ptr %stop, align 4
+    ret i32 1
   }
 
   declare void @CLU_RT_bad_status(i32)

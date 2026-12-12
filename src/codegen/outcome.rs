@@ -12,6 +12,7 @@ use inkwell::AddressSpace;
 
 use super::error::CodeGenError;
 use super::expression::{codegen_string_literal, UNDESUGARED_OPERATOR_ERROR};
+use super::for_loop::Destination;
 use super::typespec::LLVMTypes;
 use super::{CodeGenContext, HandlerBinding, HandlerTarget};
 use crate::parser::ast;
@@ -387,19 +388,16 @@ pub(super) fn caller_buffer<'ctx>(
 pub(super) fn yield_target<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<(PointerValue<'ctx>, PointerValue<'ctx>), CodeGenError> {
-    let function = context.current_function()?;
-    match (function.get_nth_param(1), function.get_nth_param(2)) {
-        (Some(BasicValueEnum::PointerValue(body)), Some(BasicValueEnum::PointerValue(env))) => {
-            Ok((body, env))
-        }
-        _ => Err(CodeGenError::BuildFailed(
-            "iterator has no body callback and environment".to_owned(),
-        )),
-    }
+    context.function.borrow().yield_target.ok_or_else(|| {
+        CodeGenError::BuildFailed("iterator has no body callback and environment".to_owned())
+    })
 }
 
 /// Return from the current routine with `status`.
 pub(super) fn return_status(status: u64, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
+    if context.function.borrow().for_body.is_some() {
+        return Destination::Return(status).branch(context);
+    }
     let status = context.context.i32_type().const_int(status, false);
     context.builder.build_return(Some(&status))?;
     Ok(())
@@ -429,7 +427,7 @@ pub(super) fn uninitialized_variable(context: &CodeGenContext<'_>) -> Result<(),
     let message = codegen_string_literal(b"uninitialized variable", context)
         .into_pointer_value()
         .into();
-    if let Some(handler) = context.checked_handler("failure")? {
+    if let Some(handler) = context.resolve_handler("failure") {
         check_handler_types("failure", &[TypeSpec::String], &handler)?;
         let buffer = context.outcome_buffer()?;
         store_slot(buffer, 0, message, &TypeSpec::String, context)?;
@@ -457,7 +455,7 @@ fn return_failure<'ctx>(
         &TypeSpec::String,
         context,
     )?;
-    super::for_loop::propagate_failure(context)
+    return_status(FAILURE, context)
 }
 
 /// Emit a landing block that binds an exception's payload (values or name) and branches to the
@@ -489,10 +487,7 @@ fn emit_handler_landing<'ctx>(
         }
         HandlerBinding::Ignore => {}
     }
-    context
-        .builder
-        .build_unconditional_branch(handler.body_block)?;
-    Ok(())
+    Destination::Handler(handler.body_block).branch(context)
 }
 
 /// Branch to a handler for `signal`, or fail with `unhandled exception: <signal>`, when
@@ -503,7 +498,7 @@ pub(super) fn raise_if<'ctx>(
     signal: &str,
     label: &str,
 ) -> Result<(), CodeGenError> {
-    let handler = context.checked_handler(signal)?;
+    let handler = context.resolve_handler(signal);
     if let Some(ref handler) = handler {
         check_handler_types(signal, &[], handler)?;
     } else {
@@ -545,14 +540,14 @@ pub(super) fn call_routine<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
     let buffer = context.outcome_buffer()?;
-    let failure_handler = context.checked_handler("failure")?;
+    let failure_handler = context.resolve_handler("failure");
     if let Some(ref handler) = failure_handler {
         check_handler_types("failure", &[TypeSpec::String], handler)?;
     }
     let signal_handlers = signals
         .iter()
         .map(|exception| {
-            let handler = context.checked_handler(&exception.name)?;
+            let handler = context.resolve_handler(&exception.name);
             if let Some(ref handler) = handler {
                 check_handler_types(&exception.name, &exception.types, handler)?;
             }

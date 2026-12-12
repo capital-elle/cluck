@@ -2,9 +2,11 @@ last = proc (n: int) returns (int)
     result: int := 0
     for i: int in items(n) do
         if i = 0 then continue end
+        if i = 1 then return (i) end
+        if i = 2 then exit done(i) end
         result := i
         break
-    end
+    end except when done(value: int): result := value end
     return (result)
 end last
 

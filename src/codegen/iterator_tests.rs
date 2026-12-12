@@ -289,29 +289,11 @@ end steps";
 }
 
 #[test]
-fn unsupported_transfers_cannot_return_a_callback_status_by_mistake() {
-    for (kind, statement) in [
-        ("proc", "for in once() do return end"),
-        ("proc", "for in once() do signal failure(\"stop\") end"),
-        ("iter", "for in once() do yield end"),
-        ("proc", "for in once() do exit done end except when done: end"),
-        ("proc", "for in once() do for in once() do i: int := 1 / 0 end end except when zero_divide: end"),
-    ] {
-        let src = format!("once = iter () yield end once\nrun = {kind} () {statement} end run");
-        let (module, _) = analyze_str(&src);
-        let llvm = Context::create();
-        let context = snapshot_codegen_context(&llvm, "clu_module");
-        let error = module.unwrap().codegen(&context).unwrap_err();
-        assert!(matches!(error, CodeGenError::BuildFailed(ref message) if message.contains("not supported yet")), "{statement}: {error}");
-    }
-}
-
-#[test]
 fn failed_for_body_restores_the_caller_for_a_later_loop() {
     let (module, _) = analyze_str(
         "once = iter () yields (int) yield (1) end once
-         run = proc ()
-            for i: int in once() do return end
+         run = proc () signals (missing)
+            for i: int in once() do signal missing end
             for i: int in once() do break end
          end run",
     );
@@ -329,7 +311,10 @@ fn failed_for_body_restores_the_caller_for_a_later_loop() {
             let entry = context.current_block()?;
             let scratch = context.outcome_buffer()?;
             let statements = &run.body.statements;
-            assert!(statements[0].codegen(&context).is_err());
+            assert_eq!(
+                statements[0].codegen(&context).unwrap_err(),
+                CodeGenError::BuildFailed("undeclared signal 'missing'".to_owned())
+            );
             assert_eq!(context.current_block()?, entry);
             assert_eq!(context.outcome_buffer()?, scratch);
             assert!(context.get_symbol("i").is_none());
