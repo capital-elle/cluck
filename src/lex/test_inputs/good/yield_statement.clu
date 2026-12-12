@@ -1,0 +1,5 @@
+it = iter (x: int) yields (int)
+  YIELD (x)
+  yield
+  yield_count: int := 0
+end it

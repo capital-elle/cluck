@@ -1,0 +1,50 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/yield_statement.clu
+---
+src: |-
+  it = iter (x: int) yields (int)
+    YIELD (x)
+    yield
+    yield_count: int := 0
+  end it
+tokens: |-
+  [
+      Identifier(
+          "it",
+      ),
+      Equals,
+      Iter,
+      LParen,
+      Identifier(
+          "x",
+      ),
+      Colon,
+      Int,
+      RParen,
+      Yields,
+      LParen,
+      Int,
+      RParen,
+      Yield,
+      LParen,
+      Identifier(
+          "x",
+      ),
+      RParen,
+      Yield,
+      Identifier(
+          "yield_count",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          0,
+      ),
+      End,
+      Identifier(
+          "it",
+      ),
+  ]

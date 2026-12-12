@@ -28,6 +28,7 @@ pub enum TokenKind {
     Iter,
     Return,
     Returns,
+    Yield,
     Yields,
     Signal,
     Signals,
@@ -118,6 +119,7 @@ impl TokenKind {
             TokenKind::Iter => "iter",
             TokenKind::Return => "return",
             TokenKind::Returns => "returns",
+            TokenKind::Yield => "yield",
             TokenKind::Yields => "yields",
             TokenKind::Signal => "signal",
             TokenKind::Signals => "signals",
@@ -268,6 +270,8 @@ pub enum Token {
     Return,
     #[regex("(?i)returns")]
     Returns,
+    #[regex("(?i)yield")]
+    Yield,
     #[regex("(?i)yields")]
     Yields,
     #[regex("(?i)signal")]
@@ -497,6 +501,7 @@ impl Token {
             Token::Iter => TokenKind::Iter,
             Token::Return => TokenKind::Return,
             Token::Returns => TokenKind::Returns,
+            Token::Yield => TokenKind::Yield,
             Token::Yields => TokenKind::Yields,
             Token::Signal => TokenKind::Signal,
             Token::Signals => TokenKind::Signals,
