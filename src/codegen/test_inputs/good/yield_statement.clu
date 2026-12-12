@@ -1,0 +1,37 @@
+helper = proc (x: int) returns (int) signals (bad(int, int, int))
+    if x < 0 then
+        signal bad(x, x, x)
+    end
+    return (x + 1)
+end helper
+
+count = iter (from, to: int) yields (int)
+    i: int := from
+    while i <= to do
+        yield (i)
+        i := i + 1
+    end
+end count
+
+twice = iter ()
+    yield
+    yield
+end twice
+
+pairs = iter (n: int, flag: bool) yields (int, bool)
+    yield (n, flag)
+end pairs
+
+with_call = iter (x: int) yields (int)
+    yield (helper(x))
+end with_call
+
+bag = cluster is create, items
+    rep = int
+    create = proc (x: rep) returns (cvt)
+        return (x)
+    end create
+    items = iter (b: cvt) yields (cvt)
+        yield (b)
+    end items
+end bag

@@ -2,7 +2,9 @@
 
 use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
-use super::outcome::{caller_buffer, return_status, store_slot, FAILURE, FIRST_SIGNAL, NORMAL};
+use super::outcome::{
+    caller_buffer, return_status, store_slot, yield_target, FAILURE, FIRST_SIGNAL, NORMAL,
+};
 use super::typespec::LLVMTypes;
 use super::{
     codegen_call, CodeGen, CodeGenContext, HandlerBinding, HandlerFrame, HandlerTarget,
@@ -14,6 +16,7 @@ use crate::semantic::sem_tree::{
 
 use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicValueEnum, FunctionValue, IntValue, PointerValue};
+use inkwell::AddressSpace;
 
 /// Emits each statement in order into the current basic block.
 ///
@@ -39,7 +42,7 @@ impl Statement {
     pub(super) fn codegen(&self, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
         match self {
             Statement::Return(exps) => codegen_return(exps, context),
-            Statement::Yield(_) => Err(CodeGenError::Unimplemented),
+            Statement::Yield(exps) => codegen_yield(exps, context),
             Statement::Signal { name, values } => codegen_signal(name, values, context),
             Statement::Exit { name, values } => codegen_exit(name, values, context),
             Statement::Except {
@@ -120,6 +123,53 @@ fn codegen_return<'ctx>(
     pass_back(exps, NORMAL, context)
 }
 
+fn codegen_yield<'ctx>(
+    exps: &[TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let values = evaluate_all(exps, context)?;
+    let ptr_type = context.context.ptr_type(AddressSpace::default());
+    let buf = if exps.is_empty() {
+        context
+            .optional_outcome_buffer()
+            .unwrap_or_else(|| ptr_type.const_null())
+    } else {
+        let buf = context.outcome_buffer()?;
+        store_slots(buf, exps, values, context)?;
+        buf
+    };
+    let (body_fn, env) = yield_target(context)?;
+    let body_fn_type = context
+        .context
+        .i32_type()
+        .fn_type(&[ptr_type.into(), ptr_type.into()], false);
+    let next = context
+        .builder
+        .build_indirect_call(body_fn_type, body_fn, &[env.into(), buf.into()], "next")?
+        .try_as_basic_value()
+        .basic()
+        .ok_or_else(|| CodeGenError::BuildFailed("body function returned no status".to_owned()))?
+        .into_int_value();
+    let stop = context.builder.build_int_compare(
+        inkwell::IntPredicate::NE,
+        next,
+        context.context.i32_type().const_zero(),
+        "stop",
+    )?;
+    let function = context.current_function()?;
+    let stop_bb = context.context.append_basic_block(function, "yield.stop");
+    let next_bb = context.context.append_basic_block(function, "yield.next");
+    context
+        .builder
+        .build_conditional_branch(stop, stop_bb, next_bb)?;
+
+    context.builder.position_at_end(stop_bb);
+    return_status(NORMAL, context)?;
+
+    context.builder.position_at_end(next_bb);
+    Ok(())
+}
+
 /// `signal name(values)` passes the values back like a `return` does, with the status for `name`
 /// instead of the normal status.
 fn codegen_signal<'ctx>(
@@ -192,10 +242,20 @@ fn pass_back<'ctx>(
 ) -> Result<(), CodeGenError> {
     let values = evaluate_all(exps, context)?;
     let out = caller_buffer(context)?;
-    for (index, (value, exp)) in (0u32..).zip(values.into_iter().zip(exps)) {
-        store_slot(out, index, value, &exp.typ, context)?;
-    }
+    store_slots(out, exps, values, context)?;
     return_status(status, context)
+}
+
+fn store_slots<'ctx>(
+    buffer: PointerValue<'ctx>,
+    exps: &[TypedExpression],
+    values: Vec<BasicValueEnum<'ctx>>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    for (index, (value, exp)) in (0u32..).zip(values.into_iter().zip(exps)) {
+        store_slot(buffer, index, value, &exp.typ, context)?;
+    }
+    Ok(())
 }
 
 fn codegen_multi_assign<'ctx>(
