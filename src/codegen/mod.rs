@@ -181,6 +181,7 @@ pub(super) struct HandlerFrame<'ctx> {
 #[derive(Debug)]
 struct FunctionState<'ctx> {
     scopes: Vec<HashMap<String, Symbol<'ctx>>>,
+    yield_target: Option<(PointerValue<'ctx>, PointerValue<'ctx>)>,
     for_body: Option<for_loop::BodyState<'ctx>>,
     loops: Vec<LoopTargets<'ctx>>,
     handlers: Vec<HandlerFrame<'ctx>>,
@@ -194,6 +195,7 @@ impl FunctionState<'_> {
     fn new(routine_signals: Vec<sem_tree::ExceptionSpec>) -> Self {
         Self {
             scopes: vec![HashMap::new()],
+            yield_target: None,
             for_body: None,
             loops: vec![],
             handlers: vec![],
@@ -363,20 +365,6 @@ impl<'ctx> CodeGenContext<'ctx> {
                     .map(|handler| handler.target.clone())
                     .or_else(|| frame.others.clone())
             })
-    }
-
-    fn checked_handler(&self, name: &str) -> Result<Option<HandlerTarget<'ctx>>, CodeGenError> {
-        let handler = self.resolve_handler(name);
-        if handler.is_none() {
-            if let Some(body) = &self.function.borrow().for_body {
-                if body.outer_others || body.outer_names.iter().any(|n| n == name) {
-                    return Err(CodeGenError::BuildFailed(format!(
-                        "transferring '{name}' to a handler outside a for loop is not supported yet"
-                    )));
-                }
-            }
-        }
-        Ok(handler)
     }
 
     fn iterator_signature(&self, name: &str) -> Result<Signature, CodeGenError> {

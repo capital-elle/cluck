@@ -177,6 +177,12 @@ impl RoutineDef<'_> {
         // The formals come last, after the caller's outcome buffer and, in an iterator, the body
         // function and its environment.
         let leading = fn_val.count_params() as usize - params.clone().count();
+        if leading == 3 {
+            context.function.borrow_mut().yield_target = Some((
+                fn_val.get_nth_param(1).unwrap().into_pointer_value(),
+                fn_val.get_nth_param(2).unwrap().into_pointer_value(),
+            ));
+        }
         for ((name, decl), arg) in params.zip(fn_val.get_param_iter().skip(leading)) {
             let value = match &decl.abstract_typ {
                 None => arg,

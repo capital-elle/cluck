@@ -1,11 +1,12 @@
 //! A for body runs on the iterator's stack, once per yield.
 
+use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicMetadataValueEnum, FunctionValue, PointerValue};
 use inkwell::AddressSpace;
 
 use super::{
     iter_symbol, outcome, to_call_arg, typespec::LLVMTypes, CodeGen, CodeGenContext, CodeGenError,
-    LoopTargets, Symbol,
+    HandlerBinding, LoopTargets, Symbol,
 };
 use crate::semantic::analyzer::Outputs;
 use crate::semantic::sem_tree::{Body, TypeSpec, TypedExpression};
@@ -14,10 +15,13 @@ use crate::semantic::sem_tree::{Body, TypeSpec, TypedExpression};
 pub(super) struct BodyState<'ctx> {
     pub out: PointerValue<'ctx>,
     pub stop: PointerValue<'ctx>,
-    // Until transfers to outer handlers are supported, reject only sites that
-    // could reach one. A handler for the iterator's own signals is still valid.
-    pub outer_names: Vec<String>,
-    pub outer_others: bool,
+    stops: Vec<(Destination<'ctx>, BasicBlock<'ctx>)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Destination<'ctx> {
+    Handler(BasicBlock<'ctx>),
+    Return(u64),
 }
 
 pub(super) fn codegen_for<'ctx>(
@@ -59,7 +63,8 @@ pub(super) fn codegen_for<'ctx>(
         .collect::<Result<Vec<_>, _>>()?;
     let int = context.context.i32_type();
     let stop = context.build_entry_alloca(int.into(), "for.stop")?;
-    let (callback, env) = emit_body(vars, body, stop, context)?;
+    let mut destinations = vec![];
+    let (callback, env) = emit_body(vars, body, stop, &mut destinations, context)?;
     let mut call_args: Vec<BasicMetadataValueEnum> = vec![
         callback.as_global_value().as_pointer_value().into(),
         env.into(),
@@ -68,13 +73,14 @@ pub(super) fn codegen_for<'ctx>(
     context.builder.build_store(stop, int.const_zero())?;
     outcome::call_routine(function, &call_args, &signature.signals, context)?;
 
-    dispatch_stop(stop, context)
+    dispatch_stop(stop, destinations, context)
 }
 
 fn emit_body<'ctx>(
     vars: &[(String, TypeSpec)],
     body: &Body,
     stop: PointerValue<'ctx>,
+    destinations: &mut Vec<Destination<'ctx>>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(FunctionValue<'ctx>, PointerValue<'ctx>), CodeGenError> {
     let parent = context.current_function()?;
@@ -90,18 +96,8 @@ fn emit_body<'ctx>(
         locals.extend(scope.clone());
         locals[start..].sort_unstable_by(|a, b| a.0.cmp(&b.0));
     }
-    let mut outer_names = vec![];
-    let mut outer_others = false;
-    if let Some(outer) = &state.for_body {
-        outer_names.clone_from(&outer.outer_names);
-        outer_others = outer.outer_others;
-    }
-    for frame in &state.handlers {
-        outer_others |= frame.others.is_some();
-        for handler in &frame.handlers {
-            outer_names.extend_from_slice(&handler.names);
-        }
-    }
+    let mut handlers = state.handlers.clone();
+    let yield_target = state.yield_target;
     drop(state);
 
     let mut captures = vec![];
@@ -127,12 +123,10 @@ fn emit_body<'ctx>(
             };
             let stop = capture(stop, "stop")?;
             let out = capture(out, "out")?;
-            context.function.borrow_mut().for_body = Some(BodyState {
-                stop,
-                out,
-                outer_names,
-                outer_others,
-            });
+            let yield_target = match yield_target {
+                Some((body, env)) => Some((capture(body, "body")?, capture(env, "body.env")?)),
+                None => None,
+            };
             for (name, symbol) in locals {
                 let address = if symbol.ptr.is_const() {
                     symbol.ptr
@@ -141,7 +135,40 @@ fn emit_body<'ctx>(
                 };
                 context.add_symbol(&name, address, &symbol.typ)?;
             }
-            emit_item(callback, values, vars, body, context)
+            for frame in &mut handlers {
+                for target in frame
+                    .handlers
+                    .iter_mut()
+                    .map(|h| &mut h.target)
+                    .chain(&mut frame.others)
+                {
+                    match &mut target.binding {
+                        HandlerBinding::Values(vars) => {
+                            for (address, _) in vars {
+                                *address = capture(*address, "handler.value")?;
+                            }
+                        }
+                        HandlerBinding::Name(address) => {
+                            *address = capture(*address, "handler.name")?
+                        }
+                        HandlerBinding::Ignore => {}
+                    }
+                }
+            }
+            {
+                let mut state = context.function.borrow_mut();
+                state.handlers = handlers;
+                state.yield_target = yield_target;
+                state.for_body = Some(BodyState {
+                    stop,
+                    out,
+                    stops: vec![],
+                });
+            }
+            emit_item(callback, values, vars, body, context)?;
+            let body = context.function.borrow_mut().for_body.take().unwrap();
+            destinations.extend(body.stops.into_iter().map(|(target, _)| target));
+            Ok(())
         },
     )?;
     let size = u32::try_from(captures.len())
@@ -180,13 +207,73 @@ fn emit_item<'ctx>(
             .build_unconditional_branch(targets.continue_block)?;
     }
     context.builder.position_at_end(targets.continue_block);
-    outcome::return_status(0, context)?;
+    context
+        .builder
+        .build_return(Some(&context.context.i32_type().const_zero()))?;
     context.builder.position_at_end(targets.break_block);
-    outcome::return_status(1, context)
+    context
+        .builder
+        .build_return(Some(&context.context.i32_type().const_int(1, false)))?;
+    Ok(())
+}
+
+impl<'ctx> Destination<'ctx> {
+    pub(super) fn branch(self, context: &CodeGenContext<'ctx>) -> Result<(), CodeGenError> {
+        let target = destination_block(self, context)?;
+        context.builder.build_unconditional_branch(target)?;
+        Ok(())
+    }
+}
+
+// A destination can be several callbacks away. Each loop assigns its own code
+// and forwards the destination, never the inner loop's numeric code.
+fn destination_block<'ctx>(
+    target: Destination<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<BasicBlock<'ctx>, CodeGenError> {
+    let parent = context.current_function()?;
+    if let Destination::Handler(block) = target {
+        if block.get_parent() == Some(parent) {
+            return Ok(block);
+        }
+    }
+    let saved = context.current_block()?;
+    let int = context.context.i32_type();
+    let mut state = context.function.borrow_mut();
+    let block = if let Some(body) = &mut state.for_body {
+        if let Some((_, block)) = body.stops.iter().find(|(dest, _)| *dest == target) {
+            return Ok(*block);
+        }
+        let block = context.context.append_basic_block(parent, "for.stop");
+        body.stops.push((target, block));
+        context.builder.position_at_end(block);
+        context
+            .builder
+            .build_store(body.stop, int.const_int(body.stops.len() as u64, false))?;
+        context
+            .builder
+            .build_return(Some(&int.const_int(1, false)))?;
+        block
+    } else {
+        let Destination::Return(status) = target else {
+            return Err(CodeGenError::BuildFailed(
+                "handler outside routine".to_owned(),
+            ));
+        };
+        let block = context.context.append_basic_block(parent, "for.return");
+        context.builder.position_at_end(block);
+        context
+            .builder
+            .build_return(Some(&int.const_int(status, false)))?;
+        block
+    };
+    context.builder.position_at_end(saved);
+    Ok(block)
 }
 
 fn dispatch_stop<'ctx>(
     stop: PointerValue<'ctx>,
+    destinations: Vec<Destination<'ctx>>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
     let parent = context.current_function()?;
@@ -196,34 +283,19 @@ fn dispatch_stop<'ctx>(
         .build_load(int, stop, "stop.code")?
         .into_int_value();
     let after = context.context.append_basic_block(parent, "for.after");
-    let failure = context.context.append_basic_block(parent, "for.failure");
     let bad = context.context.append_basic_block(parent, "for.bad_stop");
-    context.builder.build_switch(
-        code,
-        bad,
-        &[
-            (int.const_zero(), after),
-            (int.const_int(1, false), failure),
-        ],
-    )?;
+    let mut cases = vec![(int.const_zero(), after)];
+    for (code, target) in (1..).zip(destinations) {
+        cases.push((
+            int.const_int(code, false),
+            destination_block(target, context)?,
+        ));
+    }
+    context.builder.build_switch(code, bad, &cases)?;
     context.builder.position_at_end(bad);
     context.builder.build_unreachable()?;
-    context.builder.position_at_end(failure);
-    propagate_failure(context)?;
     context.builder.position_at_end(after);
     Ok(())
-}
-
-// An implicit failure has already written the message to the routine's %out.
-// Stop each enclosing iterator before returning failure from the routine.
-pub(super) fn propagate_failure(context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
-    if let Some(body) = &context.function.borrow().for_body {
-        context
-            .builder
-            .build_store(body.stop, context.context.i32_type().const_int(1, false))?;
-        return outcome::return_status(1, context);
-    }
-    outcome::return_status(outcome::FAILURE, context)
 }
 
 fn env_slot<'ctx>(

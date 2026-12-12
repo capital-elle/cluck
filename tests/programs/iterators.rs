@@ -145,3 +145,164 @@ fn only_evaluated_reads_of_a_loop_variable_before_the_first_yield_fail() {
     );
     assert_eq!(result, ("uninitialized variable\n".to_owned(), Some(1)));
 }
+
+#[test]
+fn nested_stops_select_the_enclosing_routines_return_signal_or_handler() {
+    let result = build_and_run(
+        "once = iter ()
+            yield except others: signal failure(\"caught stop\") end
+            signal failure(\"resumed\")
+         end once
+
+         pick = proc (n: int) returns (int) signals (bad(int))
+            for in once() do
+                if n = 0 then exit done(1) end
+                for in once() do
+                    if n = 1 then return (10) end
+                    if n = 2 then signal bad(20) end
+                    exit done(11)
+                end
+            end except when done(x: int): return (x) end
+            return (99)
+         end pick
+
+         start_up = proc () returns (int)
+            total: int := pick(0) + pick(1) + pick(3)
+            total := pick(2) except when bad(x: int): total := total + x end
+            return (total)
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn exception_and_exit_share_a_handler_and_the_next_pass_starts_fresh() {
+    let result = build_and_run(
+        "items = iter (n: int)
+            yield
+            if n ~= 1 then signal failure(\"resumed\") end
+         end items
+
+         fail = proc () signals (done(int))
+            signal done(40)
+         end fail
+
+         start_up = proc () returns (int)
+            total: int := 0
+            n: int := 0
+            while n < 3 do
+                for in items(n) do
+                    if n = 0 then exit done(2) end
+                    if n = 2 then fail() end
+                end except when done(x: int): total := total + x end
+                n := n + 1
+            end
+            return (total)
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn a_caught_return_expression_resumes_the_iterator_after_a_record_helper() {
+    let result = build_and_run(
+        "point = record[x: int]
+         items = iter () yields (int)
+            yield (0)
+            yield (2)
+         end items
+
+         divide = proc (n: int) returns (int) signals (bad)
+            if n = 0 then signal bad end
+            return (84 / n)
+         end divide
+
+         start_up = proc () returns (int)
+            for n: int in items() do
+                p: point := point${x: n}
+                if point$similar(p, p) then
+                    return (divide(p.x)) except when bad: end
+                end
+            end
+            return (99)
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn returning_from_nested_loops_ends_the_iterator() {
+    let result = build_and_run(
+        "once = iter ()
+            yield
+            signal failure(\"resumed\")
+         end once
+
+         items = iter () yields (int)
+            for in once() do
+                for in once() do
+                    yield (42)
+                    return
+                end
+            end
+            signal failure(\"fell through\")
+         end items
+
+         start_up = proc () returns (int)
+            total: int := 0
+            for n: int in items() do total := total + n end
+            return (total)
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn breaking_a_recursive_yield_stops_every_active_iterator() {
+    let result = build_and_run(
+        "descend = iter (n: int) yields (int)
+            yield (n)
+            if n > 0 then
+                for i: int in descend(n - 1) do
+                    yield (i)
+                    if i = 1 then signal failure(\"resumed\") end
+                end
+                signal failure(\"fell through\")
+            end
+         end descend
+
+         start_up = proc () returns (int)
+            total: int := 0
+            for i: int in descend(3) do
+                total := total * 10 + i
+                if i = 1 then break end
+            end
+            return (total - 300)
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(21)));
+}
+
+#[test]
+fn an_inner_exception_reaches_others_without_stopping_the_outer_iterator() {
+    let result = build_and_run(
+        "twice = iter ()
+            yield
+            yield
+         end twice
+
+         start_up = proc () returns (int)
+            total: int := 0
+            for in twice() do
+                for in twice() do
+                    total := total / 0
+                end except others (name: string):
+                    stream$putl(stream$primary_output(), name)
+                    total := total + 1
+                end
+            end
+            return (total)
+         end start_up",
+    );
+    assert_eq!(result, ("zero_divide\nzero_divide\n".to_owned(), Some(2)));
+}
