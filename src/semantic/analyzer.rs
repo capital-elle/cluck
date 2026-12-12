@@ -225,7 +225,7 @@ impl<'lib> Analyzer<'lib> {
     }
 
     /// Insert or overwrite a variable binding in the current scope without duplicate checks.
-    /// Used by `bind_variable` and to replace formal-parameter placeholders in `process_heading`.
+    /// Used by `bind_variable` and to replace heading placeholders.
     fn insert_variable_binding(&mut self, name: String, typ: TypeSpec) {
         self.cur_scope().insert(name, Binding::Variable(typ));
     }
@@ -741,17 +741,24 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
-    /// Bind a routine's formals and routine-body equates, and resolve its heading's types.
-    fn process_heading(&mut self, ast: RoutineSyntax<'_>) -> Result<Heading, SemanticError> {
-        // Formal types can refer to routine-body equates, so equates are evaluated before formal
-        // types are resolved. Equates cannot use formals as values, so each formal is bound with a
-        // placeholder type first so the evaluator can diagnose any reference to it.
-        for decl in ast.arg_list {
+    /// Heading types can use body equates, but equates cannot use the variables
+    /// in the heading. Bind placeholders until the equates have been evaluated.
+    fn process_heading_equates(
+        &mut self,
+        decls: &[ast::Decl],
+        equates: &[ast::SpannedEquate],
+    ) -> Result<(), SemanticError> {
+        for decl in decls {
             for name in &decl.names {
                 self.bind_variable(name, TypeSpec::Null)?;
             }
         }
-        self.process_equates(&ast.body.equates)?;
+        self.process_equates(equates)
+    }
+
+    /// Bind a routine's formals and routine-body equates, and resolve its heading's types.
+    fn process_heading(&mut self, ast: RoutineSyntax<'_>) -> Result<Heading, SemanticError> {
+        self.process_heading_equates(ast.arg_list, &ast.body.equates)?;
         let mut args = Vec::with_capacity(ast.arg_list.len());
         for decl in ast.arg_list {
             let (typ, abstract_typ) = self.heading_type(&decl.typ)?;
@@ -914,9 +921,7 @@ impl<'lib> Analyzer<'lib> {
                 then,
                 else_,
             } => self.process_if(condition, then, else_.as_ref()),
-            ast::Statement::For { .. } => {
-                Err(SemanticError::Unsupported("for statement".to_owned()))
-            }
+            ast::Statement::For { decls, call, body } => self.process_for(decls, call, body),
             ast::Statement::While { condition, body } => self.process_while(condition, body),
             ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
@@ -1426,6 +1431,60 @@ impl<'lib> Analyzer<'lib> {
         })
     }
 
+    fn process_for(
+        &mut self,
+        decls: &[ast::Decl],
+        call: &ast::Spanned<ast::Primary>,
+        body: &ast::Body,
+    ) -> Result<Statement, SemanticError> {
+        self.with_scope(|analyzer| {
+            analyzer.process_heading_equates(decls, &body.equates)?;
+            let mut vars = vec![];
+            for decl in decls {
+                let typ = analyzer.process_typespec(&decl.typ)?;
+                for name in &decl.names {
+                    analyzer.insert_variable_binding(name.clone(), typ.clone());
+                    vars.push((name.clone(), typ.clone()));
+                }
+            }
+            let ast::Primary::Invocation { target, args } = &call.node else {
+                return Err(SemanticError::Unsupported(
+                    "expected an iterator invocation".to_owned(),
+                ));
+            };
+            let Call::Routine {
+                name,
+                args,
+                results,
+            } = analyzer
+                .process_routine_call(target, args, CallKind::Iterator)
+                .map_err(|error| error.at(call.span))?
+            else {
+                unreachable!("built-in operations are procedures")
+            };
+            if vars.len() != results.len() {
+                return Err(SemanticError::ForVariableCountMismatch {
+                    expected: results.len(),
+                    got: vars.len(),
+                });
+            }
+            for ((_, typ), yielded) in vars.iter().zip(results) {
+                check_expression_type(yielded, typ)?;
+            }
+            analyzer.loop_depth += 1;
+            let statements = analyzer.process_statements(&body.statements);
+            analyzer.loop_depth -= 1;
+            Ok(Statement::For {
+                vars,
+                iterator: name,
+                args,
+                body: Body {
+                    statements: statements?,
+                },
+            })
+        })
+    }
+
     fn process_while(
         &mut self,
         condition: &ast::SpannedExpression,
@@ -1826,30 +1885,32 @@ impl<'lib> Analyzer<'lib> {
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
     ) -> Result<Call<'lib>, SemanticError> {
-        let ast::Primary::TypeOperation {
+        self.process_routine_call(target, args, CallKind::Procedure)
+    }
+
+    fn process_routine_call(
+        &mut self,
+        target: &ast::Primary,
+        args: &[ast::SpannedExpression],
+        kind: CallKind,
+    ) -> Result<Call<'lib>, SemanticError> {
+        if let ast::Primary::TypeOperation {
             typ,
             name,
             parameters,
         } = target
-        else {
-            return self.process_proc_call(target, args);
-        };
-        match self.resolve_type_operation(self.process_typespec(typ)?, name, parameters)? {
-            TypeOperation::Builtin(op) => self.process_builtin_call(op, args),
-            TypeOperation::Cluster {
-                cluster,
-                routine,
-                returns,
-                ..
-            } => self.process_cluster_call(&cluster, name, routine, returns, args),
+        {
+            let owner = self.process_typespec(typ)?;
+            if let TypeSpec::Cluster(cluster) = owner {
+                let routine = self.cluster_operation(&cluster, name, parameters)?;
+                return self.process_cluster_call(&cluster, name, routine, kind, args);
+            }
+            let op = resolve_operation(&owner, name, parameters)?;
+            if kind == CallKind::Iterator {
+                return Err(SemanticError::NotAnIterator(op.to_string()));
+            }
+            return self.process_builtin_call(op, args);
         }
-    }
-
-    fn process_proc_call(
-        &mut self,
-        target: &ast::Primary,
-        args: &[ast::SpannedExpression],
-    ) -> Result<Call<'lib>, SemanticError> {
         let ast::Primary::Identifier(name) = target else {
             return Err(SemanticError::Unsupported(
                 "invocation of a non-identifier target".to_owned(),
@@ -1858,7 +1919,10 @@ impl<'lib> Analyzer<'lib> {
         // A local name hides any procedure of the same name, so the call can't reach it.
         let binding = self.lookup(name);
         if let Some(Binding::Constant { .. } | Binding::Type(_) | Binding::Variable(_)) = binding {
-            return Err(SemanticError::NotCallable(name.clone()));
+            return Err(match kind {
+                CallKind::Iterator => SemanticError::NotAnIterator(name.clone()),
+                CallKind::Procedure => SemanticError::NotCallable(name.clone()),
+            });
         }
         let is_external = binding.is_none();
         if !is_external {
@@ -1866,23 +1930,36 @@ impl<'lib> Analyzer<'lib> {
                 let cluster = cluster.name.clone();
                 let lib = self.lib;
                 if let Some(routine) = lib.cluster(&cluster).and_then(|r| r.get(name)) {
-                    let returns = procedure_returns(&cluster, name, routine)?;
-                    return self.process_cluster_call(&cluster, name, routine, returns, args);
+                    return self.process_cluster_call(&cluster, name, routine, kind, args);
                 }
             }
         }
-        let Ok(Abstraction::Proc {
-            args: formals,
-            returns,
-            signals,
-            ..
-        }) = self.lib.get_proc(name)
-        else {
-            if self.lib.get_iter(name).is_ok() {
-                return Err(SemanticError::IteratorCall(name.clone()));
-            }
-            return Err(SemanticError::UndefinedSymbol(name.clone()));
-        };
+        let (formals, results, signals) =
+            match self.lib.get_proc(name).or_else(|_| self.lib.get_iter(name)) {
+                Ok(Abstraction::Proc {
+                    args,
+                    returns,
+                    signals,
+                    ..
+                }) => {
+                    if kind == CallKind::Iterator {
+                        return Err(SemanticError::NotAnIterator(name.clone()));
+                    }
+                    (args, returns, signals)
+                }
+                Ok(Abstraction::Iter {
+                    args,
+                    yields,
+                    signals,
+                    ..
+                }) => {
+                    if kind == CallKind::Procedure {
+                        return Err(SemanticError::IteratorCall(name.clone()));
+                    }
+                    (args, yields, signals)
+                }
+                _ => return Err(SemanticError::UndefinedSymbol(name.clone())),
+            };
         if is_external {
             if self.proc_local_names.contains(name) {
                 return Err(SemanticError::DuplicateSymbol(name.clone()));
@@ -1898,10 +1975,10 @@ impl<'lib> Analyzer<'lib> {
         for signal in signals {
             self.raise(&signal.name, &signal.types);
         }
-        Ok(Call::Proc {
+        Ok(Call::Routine {
             name: name.clone(),
             args,
-            returns,
+            results,
         })
     }
 
@@ -1916,23 +1993,28 @@ impl<'lib> Analyzer<'lib> {
         Ok(Call::Builtin { op, args })
     }
 
-    /// Check the arguments of a call to `routine`, the routine `name` of `cluster`. The call is
-    /// to the procedure `cluster$name`.
+    /// Check a call to a cluster procedure or iterator.
     fn process_cluster_call(
         &mut self,
         cluster: &str,
         name: &str,
         routine: &'lib ClusterRoutine,
-        returns: &'lib [TypeSpec],
+        kind: CallKind,
         args: &[ast::SpannedExpression],
     ) -> Result<Call<'lib>, SemanticError> {
         let qualified = format!("{cluster}${name}");
+        let results = match (&routine.signature.outputs, kind) {
+            (Outputs::Returns(types), CallKind::Procedure)
+            | (Outputs::Yields(types), CallKind::Iterator) => types,
+            (Outputs::Returns(_), _) => return Err(SemanticError::NotAnIterator(qualified)),
+            (Outputs::Yields(_), _) => return Err(SemanticError::IteratorCall(qualified)),
+        };
         let args = self.process_call_arguments(&qualified, args, &routine.signature.args)?;
         self.record_cluster_call(cluster, name, routine);
-        Ok(Call::Proc {
+        Ok(Call::Routine {
             name: qualified,
             args,
-            returns,
+            results,
         })
     }
 
@@ -1987,9 +2069,24 @@ impl<'lib> Analyzer<'lib> {
         let TypeSpec::Cluster(cluster) = owner else {
             return resolve_operation(&owner, name, parameters).map(TypeOperation::Builtin);
         };
+        let routine = self.cluster_operation(&cluster, name, parameters)?;
+        Ok(TypeOperation::Cluster {
+            cluster: cluster.clone(),
+            name: name.to_owned(),
+            routine,
+            returns: procedure_returns(&cluster, name, routine)?,
+        })
+    }
+
+    fn cluster_operation(
+        &self,
+        cluster: &str,
+        name: &str,
+        parameters: &[ast::Constant],
+    ) -> Result<&'lib ClusterRoutine, SemanticError> {
         let routine = self
             .lib
-            .cluster(&cluster)
+            .cluster(cluster)
             .and_then(|routines| routines.get(name))
             .filter(|routine| routine.exported)
             .ok_or_else(|| SemanticError::UnknownOperation {
@@ -2002,12 +2099,7 @@ impl<'lib> Analyzer<'lib> {
                 name: name.to_owned(),
             });
         }
-        Ok(TypeOperation::Cluster {
-            cluster: cluster.clone(),
-            name: name.to_owned(),
-            routine,
-            returns: procedure_returns(&cluster, name, routine)?,
-        })
+        Ok(routine)
     }
 
     /// Resolve a type spec in the current scope.
@@ -2190,6 +2282,12 @@ enum PrimarySuffix<'a> {
     Field(&'a str),
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum CallKind {
+    Procedure,
+    Iterator,
+}
+
 /// A resolved and argument-checked call, ready to be wrapped as an expression, statement, or
 /// multiple assignment.
 enum Call<'lib> {
@@ -2197,10 +2295,10 @@ enum Call<'lib> {
         op: ResolvedOp,
         args: Vec<TypedExpression>,
     },
-    Proc {
+    Routine {
         name: String,
         args: Vec<TypedExpression>,
-        returns: &'lib [TypeSpec],
+        results: &'lib [TypeSpec],
     },
 }
 
@@ -2208,19 +2306,19 @@ impl Call<'_> {
     fn returns(&self) -> &[TypeSpec] {
         match self {
             Call::Builtin { op, .. } => op.returns(),
-            Call::Proc { returns, .. } => returns,
+            Call::Routine { results, .. } => results,
         }
     }
 
     fn into_expression(self) -> Result<TypedExpression, SemanticError> {
         match self {
             Call::Builtin { op, args } => typed_builtin_call(op, args),
-            Call::Proc {
+            Call::Routine {
                 name,
                 args,
-                returns,
+                results,
             } => {
-                let typ = single_result(&name, returns)?.clone();
+                let typ = single_result(&name, results)?.clone();
                 Ok(invocation(name, args, typ))
             }
         }
@@ -2229,7 +2327,7 @@ impl Call<'_> {
     fn into_statement(self) -> Statement {
         match self {
             Call::Builtin { op, args } => Statement::BuiltinCall { op, args },
-            Call::Proc { name, args, .. } => Statement::Invocation {
+            Call::Routine { name, args, .. } => Statement::Invocation {
                 target: Primary::Identifier(name),
                 args,
             },
@@ -2239,7 +2337,7 @@ impl Call<'_> {
     fn into_multi_assign(self, names: Vec<String>) -> Statement {
         match self {
             Call::Builtin { op, args } => Statement::MultiAssignBuiltinCall { names, op, args },
-            Call::Proc { name, args, .. } => Statement::MultiAssignInvocation {
+            Call::Routine { name, args, .. } => Statement::MultiAssignInvocation {
                 names,
                 target: Primary::Identifier(name),
                 args,
@@ -2299,10 +2397,10 @@ impl<'lib> TypeOperation<'lib> {
                 name,
                 returns,
                 ..
-            } => Call::Proc {
+            } => Call::Routine {
                 name: format!("{cluster}${name}"),
                 args,
-                returns,
+                results: returns,
             },
         }
     }

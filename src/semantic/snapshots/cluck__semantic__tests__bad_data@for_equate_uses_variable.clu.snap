@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/for_equate_uses_variable.clu
+---
+src: |
+  items = iter () yields (int) end items
+  run = proc()
+      for i: int in items() do
+          limit = i + 1
+      end
+  end run
+err: |
+  'i' cannot be used in a constant expression at line 4, columns 17-18

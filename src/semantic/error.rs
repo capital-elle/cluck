@@ -116,6 +116,11 @@ pub enum SemanticError {
     NotCallable(String),
     /// An iterator was invoked outside a `for` statement (§13.2).
     IteratorCall(String),
+    NotAnIterator(String),
+    ForVariableCountMismatch {
+        expected: usize,
+        got: usize,
+    },
     /// A type spec names something that isn't a type, such as a variable or a constant equate.
     NotAType(String),
     /// An expression names a type equate, which has no value.
@@ -242,6 +247,9 @@ impl fmt::Display for SemanticError {
             SemanticError::RealLiteralOverflow => write!(f, "real literal overflows"),
             SemanticError::RealLiteralUnderflow => write!(f, "real literal underflows"),
             SemanticError::NotCallable(name) => write!(f, "'{name}' is not a procedure"),
+            SemanticError::NotAnIterator(name) => write!(f, "'{name}' is not an iterator"),
+            SemanticError::ForVariableCountMismatch { expected, got } =>
+                write!(f, "wrong number of loop variables: expected {expected}, got {got}"),
             SemanticError::IteratorCall(name) => {
                 write!(f, "iterator '{name}' can only be invoked by a for statement")
             }

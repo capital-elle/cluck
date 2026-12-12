@@ -85,6 +85,7 @@ impl Statement {
                 store_vars(&vars, values, context)
             }
             Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
+            Statement::For { .. } => Err(CodeGenError::Unimplemented),
             Statement::While { condition, body } => codegen_while(condition, body, context),
             Statement::If {
                 condition,

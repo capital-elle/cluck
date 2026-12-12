@@ -1,0 +1,6 @@
+items = iter () yields (int) end items
+run = proc()
+    for i: int in items() do
+        limit = i + 1
+    end
+end run

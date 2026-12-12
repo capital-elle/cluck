@@ -120,6 +120,7 @@ impl BufferSizer<'_, '_> {
                 self.body(then)?;
                 else_.iter().try_for_each(|e| self.body(e))
             }
+            Statement::For { .. } => Err(CodeGenError::Unimplemented),
             Statement::While { condition, body } => {
                 self.expression(condition)?;
                 self.body(body)
