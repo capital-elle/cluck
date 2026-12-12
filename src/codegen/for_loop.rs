@@ -25,6 +25,7 @@ pub(super) enum Destination<'ctx> {
 }
 
 pub(super) fn codegen_for<'ctx>(
+    declares: bool,
     vars: &[(String, TypeSpec)],
     iterator: &str,
     args: &[TypedExpression],
@@ -44,18 +45,20 @@ pub(super) fn codegen_for<'ctx>(
             "loop variables don't match iterator yields".to_owned(),
         ));
     }
-    for (name, typ) in vars {
-        // Only the argument expressions see this binding. The callback rebinds
-        // the same storage as an ordinary local when the iterator yields.
-        let ptr = context.build_entry_alloca(typ.to_basic_type(context), name)?;
-        context.bind_symbol(
-            name,
-            Symbol {
-                ptr,
-                typ: typ.clone(),
-                awaiting_yield: true,
-            },
-        )?;
+    if declares {
+        for (name, typ) in vars {
+            // Only the argument expressions see this binding. The callback rebinds
+            // the same storage as an ordinary local when the iterator yields.
+            let ptr = context.build_entry_alloca(typ.to_basic_type(context), name)?;
+            context.bind_symbol(
+                name,
+                Symbol {
+                    ptr,
+                    typ: typ.clone(),
+                    awaiting_yield: true,
+                },
+            )?;
+        }
     }
     let arguments = args
         .iter()
