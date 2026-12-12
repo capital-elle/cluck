@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/for_missing_in.clu
+---
+src: |
+  run = proc() for x: int items() do end end run
+err: |
+  unexpected token items, expected in at line 1, columns 25-30

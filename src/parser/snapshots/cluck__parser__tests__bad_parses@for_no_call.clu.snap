@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/for_no_call.clu
+---
+src: |
+  run = proc() for in tick do end end run
+err: |
+  parse failed: expected an iterator invocation after 'in' at line 1, columns 21-25

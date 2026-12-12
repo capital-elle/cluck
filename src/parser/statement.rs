@@ -95,6 +95,10 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.advance();
             parse_if(ts)?
         }
+        Token::For => {
+            ts.advance();
+            parse_for(ts)?
+        }
         Token::While => {
             ts.advance();
             parse_while(ts)?
@@ -182,6 +186,27 @@ fn parse_conditional_branch(
     ts.expect_next(&Token::Then)?;
     let body = parse_body(ts)?;
     Ok((condition, body))
+}
+
+fn parse_for(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
+    let mut decls = vec![];
+    if !ts.is_next(&Token::In) {
+        decls.push(parse_decl(ts)?);
+        while ts.eat_if(&Token::Comma) {
+            decls.push(parse_decl(ts)?);
+        }
+    }
+    ts.expect_next(&Token::In)?;
+    let span = ts.current_span();
+    let call = try_parse_primary(ts)?
+        .filter(|call| matches!(call.node, ast::Primary::Invocation { .. }))
+        .ok_or_else(|| {
+            ParseError::ParseFailed("expected an iterator invocation after 'in'".to_owned())
+                .at(span)
+        })?;
+    ts.expect_next(&Token::Do)?;
+    let body = parse_body_then_end(ts)?;
+    Ok(ast::Statement::For { decls, call, body })
 }
 
 /// After `while`: `expression "do" body "end"`.

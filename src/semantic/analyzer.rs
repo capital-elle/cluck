@@ -914,6 +914,9 @@ impl<'lib> Analyzer<'lib> {
                 then,
                 else_,
             } => self.process_if(condition, then, else_.as_ref()),
+            ast::Statement::For { .. } => {
+                Err(SemanticError::Unsupported("for statement".to_owned()))
+            }
             ast::Statement::While { condition, body } => self.process_while(condition, body),
             ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
