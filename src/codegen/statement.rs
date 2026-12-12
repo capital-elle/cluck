@@ -87,12 +87,14 @@ impl Statement {
             }
             Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
             Statement::For {
+                declares,
                 vars,
                 iterator,
                 args,
                 body,
-            } => context
-                .with_scope(|| super::for_loop::codegen_for(vars, iterator, args, body, context)),
+            } => context.with_scope(|| {
+                super::for_loop::codegen_for(*declares, vars, iterator, args, body, context)
+            }),
             Statement::While { condition, body } => codegen_while(condition, body, context),
             Statement::If {
                 condition,

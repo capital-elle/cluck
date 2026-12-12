@@ -1,5 +1,6 @@
 run = proc()
     for i, j: int, ok: bool in rows(2) do
+        for i, j, ok in rows(i) do end
         for in tick() do break end
     end
 end run

@@ -12,6 +12,9 @@ src: |
           break
       end
       i: int := 0
+      j: int
+      for i, j in pair(i) do end
+      i := j
   end run
 
   pair = iter (n: int) yields (int, int)
@@ -30,6 +33,7 @@ res: |-
                       own_vars: [],
                       statements: [
                           For {
+                              declares: true,
                               vars: [
                                   (
                                       "i",
@@ -123,6 +127,50 @@ res: |-
                                   exp: Primary(
                                       IntLiteral(
                                           0,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Decl {
+                              vars: [
+                                  "j",
+                              ],
+                              typ: Int,
+                          },
+                          For {
+                              declares: false,
+                              vars: [
+                                  (
+                                      "i",
+                                      Int,
+                                  ),
+                                  (
+                                      "j",
+                                      Int,
+                                  ),
+                              ],
+                              iterator: "pair",
+                              args: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "i",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                          Assign {
+                              name: "i",
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      Identifier(
+                                          "j",
                                       ),
                                   ),
                               },

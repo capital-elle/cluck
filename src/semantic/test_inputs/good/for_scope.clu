@@ -6,6 +6,9 @@ run = proc()
         break
     end
     i: int := 0
+    j: int
+    for i, j in pair(i) do end
+    i := j
 end run
 
 pair = iter (n: int) yields (int, int)

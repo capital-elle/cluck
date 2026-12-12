@@ -306,3 +306,28 @@ fn an_inner_exception_reaches_others_without_stopping_the_outer_iterator() {
     );
     assert_eq!(result, ("zero_divide\nzero_divide\n".to_owned(), Some(2)));
 }
+
+#[test]
+fn for_assigns_existing_variables_only_when_the_iterator_yields() {
+    let result = build_and_run(
+        "start_up = proc () returns (int)
+            n: int := 3
+            done: bool := false
+            total: int := 0
+            for n, done in rows(n) do
+                total := total + n
+            end
+            for n in empty() do return (1) end
+            if done then return (total + n) end
+            return (2)
+         end start_up
+
+         rows = iter (start: int) yields (int, bool)
+            yield (start, false)
+            yield (start + 1, true)
+         end rows
+
+         empty = iter () yields (int) end empty",
+    );
+    assert_eq!(result, (String::new(), Some(11)));
+}

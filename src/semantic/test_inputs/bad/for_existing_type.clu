@@ -1,0 +1,5 @@
+items = iter () yields (int, bool) end items
+run = proc()
+    x, y: int
+    for x, y in items() do end
+end run

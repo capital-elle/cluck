@@ -1,0 +1,1 @@
+run = proc() for i: int, j in rows() do end end run
