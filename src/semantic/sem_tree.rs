@@ -568,6 +568,7 @@ pub enum Statement {
         else_: Option<Body>,
     },
     For {
+        declares: bool,
         vars: Vec<(String, TypeSpec)>,
         iterator: String,
         args: Vec<TypedExpression>,

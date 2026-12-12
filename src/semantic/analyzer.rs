@@ -925,12 +925,7 @@ impl<'lib> Analyzer<'lib> {
                 bindings,
                 call,
                 body,
-            } => match bindings {
-                ast::ForBindings::Declarations(decls) => self.process_for(decls, call, body),
-                ast::ForBindings::Existing(_) => Err(SemanticError::Unsupported(
-                    "for with existing variables".to_owned(),
-                )),
-            },
+            } => self.process_for(bindings, call, body),
             ast::Statement::While { condition, body } => self.process_while(condition, body),
             ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
@@ -1442,20 +1437,30 @@ impl<'lib> Analyzer<'lib> {
 
     fn process_for(
         &mut self,
-        decls: &[ast::Decl],
+        bindings: &ast::ForBindings,
         call: &ast::Spanned<ast::Primary>,
         body: &ast::Body,
     ) -> Result<Statement, SemanticError> {
         self.with_scope(|analyzer| {
-            analyzer.process_heading_equates(decls, &body.equates)?;
-            let mut vars = vec![];
-            for decl in decls {
-                let typ = analyzer.process_typespec(&decl.typ)?;
-                for name in &decl.names {
-                    analyzer.insert_variable_binding(name.clone(), typ.clone());
-                    vars.push((name.clone(), typ.clone()));
+            let vars = match bindings {
+                ast::ForBindings::Declarations(decls) => {
+                    analyzer.process_heading_equates(decls, &body.equates)?;
+                    let mut vars = vec![];
+                    for decl in decls {
+                        let typ = analyzer.process_typespec(&decl.typ)?;
+                        for name in &decl.names {
+                            analyzer.insert_variable_binding(name.clone(), typ.clone());
+                            vars.push((name.clone(), typ.clone()));
+                        }
+                    }
+                    vars
                 }
-            }
+                ast::ForBindings::Existing(names) => {
+                    analyzer.process_equates(&body.equates)?;
+                    let types = analyzer.resolve_assignment_targets(names)?;
+                    names.iter().cloned().zip(types).collect()
+                }
+            };
             let ast::Primary::Invocation { target, args } = &call.node else {
                 return Err(SemanticError::Unsupported(
                     "expected an iterator invocation".to_owned(),
@@ -1484,6 +1489,7 @@ impl<'lib> Analyzer<'lib> {
             let statements = analyzer.process_statements(&body.statements);
             analyzer.loop_depth -= 1;
             Ok(Statement::For {
+                declares: matches!(bindings, ast::ForBindings::Declarations(_)),
                 vars,
                 iterator: name,
                 args,

@@ -87,6 +87,10 @@ impl Statement {
             }
             Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
             Statement::For {
+                declares: false, ..
+            } => Err(CodeGenError::Unimplemented),
+            Statement::For {
+                declares: true,
                 vars,
                 iterator,
                 args,

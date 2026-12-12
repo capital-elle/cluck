@@ -157,11 +157,13 @@ fn desugar_statement(statement: Statement) -> Statement {
             else_: else_.map(desugar_body),
         },
         Statement::For {
+            declares,
             vars,
             iterator,
             args,
             body,
         } => Statement::For {
+            declares,
             vars,
             iterator,
             args: desugar_expressions(args),
