@@ -9,6 +9,7 @@ mod equates;
 mod evaluation;
 mod exceptions;
 mod failures;
+mod iterators;
 mod output;
 mod own_variables;
 mod reals;

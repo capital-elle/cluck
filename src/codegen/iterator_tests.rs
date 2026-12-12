@@ -1,4 +1,4 @@
-//! Run compiled iterators directly, before any `for` statement can, to check their statuses.
+//! Exercise compiled iterators and their body callbacks.
 
 use std::ptr;
 
@@ -286,4 +286,57 @@ end steps";
         // before making it would lose that value.
         assert_eq!(items, [1, 2]);
     });
+}
+
+#[test]
+fn unsupported_transfers_cannot_return_a_callback_status_by_mistake() {
+    for (kind, statement) in [
+        ("proc", "for in once() do return end"),
+        ("proc", "for in once() do signal failure(\"stop\") end"),
+        ("iter", "for in once() do yield end"),
+        ("proc", "for in once() do exit done end except when done: end"),
+        ("proc", "for in once() do for in once() do i: int := 1 / 0 end end except when zero_divide: end"),
+    ] {
+        let src = format!("once = iter () yield end once\nrun = {kind} () {statement} end run");
+        let (module, _) = analyze_str(&src);
+        let llvm = Context::create();
+        let context = snapshot_codegen_context(&llvm, "clu_module");
+        let error = module.unwrap().codegen(&context).unwrap_err();
+        assert!(matches!(error, CodeGenError::BuildFailed(ref message) if message.contains("not supported yet")), "{statement}: {error}");
+    }
+}
+
+#[test]
+fn failed_for_body_restores_the_caller_for_a_later_loop() {
+    let (module, _) = analyze_str(
+        "once = iter () yields (int) yield (1) end once
+         run = proc ()
+            for i: int in once() do return end
+            for i: int in once() do break end
+         end run",
+    );
+    let module = module.unwrap();
+    let [TopLevelItem::Iterator(once), TopLevelItem::Procedure(run)] = module.components.as_slice()
+    else {
+        panic!("expected once and run");
+    };
+    let llvm = Context::create();
+    let context = snapshot_codegen_context(&llvm, "clu_module");
+    once.codegen(&context).unwrap();
+    let ty = super::outcome::routine_type(&[], &context);
+    context
+        .emit_nested_function("caller", ty, vec![], 1, |_| {
+            let entry = context.current_block()?;
+            let scratch = context.outcome_buffer()?;
+            let statements = &run.body.statements;
+            assert!(statements[0].codegen(&context).is_err());
+            assert_eq!(context.current_block()?, entry);
+            assert_eq!(context.outcome_buffer()?, scratch);
+            assert!(context.get_symbol("i").is_none());
+            assert!(context.innermost_loop().is_none());
+            statements[1].codegen(&context)?;
+            super::outcome::return_status(0, &context)
+        })
+        .unwrap();
+    context.module.verify().unwrap();
 }

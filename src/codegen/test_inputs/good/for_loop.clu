@@ -1,0 +1,13 @@
+last = proc (n: int) returns (int)
+    result: int := 0
+    for i: int in items(n) do
+        if i = 0 then continue end
+        result := i
+        break
+    end
+    return (result)
+end last
+
+items = iter (n: int) yields (int) signals (bad(int, int))
+    yield (n)
+end items
