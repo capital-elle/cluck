@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/yield_cvt_given_abstract.clu
+---
+src: |
+  bag = cluster is items
+      rep = int
+      items = iter (b: bag) yields (cvt)
+          yield (b)
+      end items
+  end bag
+err: |
+  type mismatch: expected Int, got bag at line 4, columns 16-17

@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/yield_type_mismatch.clu
+---
+src: |
+  it = iter () yields (int)
+      yield (true)
+  end it
+err: |
+  type mismatch: expected Int, got Bool at line 2, columns 12-16

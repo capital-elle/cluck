@@ -39,6 +39,7 @@ impl Statement {
     pub(super) fn codegen(&self, context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
         match self {
             Statement::Return(exps) => codegen_return(exps, context),
+            Statement::Yield(_) => Err(CodeGenError::Unimplemented),
             Statement::Signal { name, values } => codegen_signal(name, values, context),
             Statement::Exit { name, values } => codegen_exit(name, values, context),
             Statement::Except {
