@@ -9,9 +9,9 @@ use inkwell::context::Context;
 use inkwell::data_layout::DataLayout;
 use inkwell::module::{Linkage, Module};
 use inkwell::targets::{TargetMachine, TargetTriple};
-use inkwell::types::BasicTypeEnum;
+use inkwell::types::{BasicTypeEnum, FunctionType};
 use inkwell::values::{
-    AnyValueEnum, BasicMetadataValueEnum, BasicValueEnum, FunctionValue, PointerValue,
+    AnyValueEnum, BasicMetadataValueEnum, BasicValue, BasicValueEnum, FunctionValue, PointerValue,
 };
 
 use crate::semantic::builtins::ResolvedOp;
@@ -176,21 +176,36 @@ pub(super) struct HandlerFrame<'ctx> {
 }
 
 #[derive(Debug)]
+struct FunctionState<'ctx> {
+    scopes: Vec<HashMap<String, Symbol<'ctx>>>,
+    loops: Vec<LoopTargets<'ctx>>,
+    handlers: Vec<HandlerFrame<'ctx>>,
+    /// Scratch space for calls made by this function.
+    outcome_buffer: Option<PointerValue<'ctx>>,
+    /// The CLU routine's declared exceptions, sorted by name to number its statuses.
+    routine_signals: Vec<sem_tree::ExceptionSpec>,
+}
+
+impl FunctionState<'_> {
+    fn new(routine_signals: Vec<sem_tree::ExceptionSpec>) -> Self {
+        Self {
+            scopes: vec![HashMap::new()],
+            loops: vec![],
+            handlers: vec![],
+            outcome_buffer: None,
+            routine_signals,
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct CodeGenContext<'ctx> {
     pub context: &'ctx Context,
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
-    scopes: RefCell<Vec<HashMap<String, Symbol<'ctx>>>>,
-    /// The loops enclosing the code being emitted, innermost last.
-    loops: RefCell<Vec<LoopTargets<'ctx>>>,
-    /// The `except` statements enclosing the code being emitted, innermost last.
-    handlers: RefCell<Vec<HandlerFrame<'ctx>>>,
+    function: RefCell<FunctionState<'ctx>>,
     /// The signature of every CLU procedure declared in the module, by CLU name.
     procs: RefCell<HashMap<String, ProcSignature>>,
-    /// The outcome buffer that calls in the routine being emitted share, if it makes any.
-    outcome_buffer: Cell<Option<PointerValue<'ctx>>>,
-    /// The exceptions of the routine being emitted, sorted by name, which number its statuses.
-    routine_signals: RefCell<Vec<sem_tree::ExceptionSpec>>,
     /// The helper function emitted for each record or struct operation the module uses.
     helpers: RefCell<HashMap<record_ops::HelperKey, (ResolvedOp, FunctionValue<'ctx>)>>,
 
@@ -222,12 +237,8 @@ impl<'ctx> CodeGenContext<'ctx> {
             context,
             builder,
             module,
-            scopes: RefCell::new(vec![HashMap::new()]),
-            loops: RefCell::new(vec![]),
-            handlers: RefCell::new(vec![]),
+            function: RefCell::new(FunctionState::new(vec![])),
             procs: RefCell::new(HashMap::new()),
-            outcome_buffer: Cell::new(None),
-            routine_signals: RefCell::new(Vec::new()),
             helpers: RefCell::new(HashMap::new()),
             ctr: Cell::new(0),
         }
@@ -294,9 +305,9 @@ impl<'ctx> CodeGenContext<'ctx> {
         &self,
         body: impl FnOnce() -> Result<T, CodeGenError>,
     ) -> Result<T, CodeGenError> {
-        self.scopes.borrow_mut().push(HashMap::new());
+        self.function.borrow_mut().scopes.push(HashMap::new());
         let result = body();
-        self.scopes.borrow_mut().pop();
+        self.function.borrow_mut().scopes.pop();
         result
     }
 
@@ -307,15 +318,15 @@ impl<'ctx> CodeGenContext<'ctx> {
         targets: LoopTargets<'ctx>,
         body: impl FnOnce() -> Result<T, CodeGenError>,
     ) -> Result<T, CodeGenError> {
-        self.loops.borrow_mut().push(targets);
+        self.function.borrow_mut().loops.push(targets);
         let result = body();
-        self.loops.borrow_mut().pop();
+        self.function.borrow_mut().loops.pop();
         result
     }
 
     /// Return the branch targets of the innermost enclosing loop, if any.
     pub fn innermost_loop(&self) -> Option<LoopTargets<'ctx>> {
-        self.loops.borrow().last().copied()
+        self.function.borrow().loops.last().copied()
     }
 
     /// Emit `body` inside an `except` statement's handler frame, popping it whether or not
@@ -325,23 +336,28 @@ impl<'ctx> CodeGenContext<'ctx> {
         frame: HandlerFrame<'ctx>,
         body: impl FnOnce() -> Result<T, CodeGenError>,
     ) -> Result<T, CodeGenError> {
-        self.handlers.borrow_mut().push(frame);
+        self.function.borrow_mut().handlers.push(frame);
         let result = body();
-        self.handlers.borrow_mut().pop();
+        self.function.borrow_mut().handlers.pop();
         result
     }
 
     /// Find the innermost enclosing handler for `name`, if any. Within a frame, a `when` naming
     /// `name` wins over `others`.
     pub(super) fn resolve_handler(&self, name: &str) -> Option<HandlerTarget<'ctx>> {
-        self.handlers.borrow().iter().rev().find_map(|frame| {
-            frame
-                .handlers
-                .iter()
-                .find(|handler| handler.names.iter().any(|n| n == name))
-                .map(|handler| handler.target.clone())
-                .or_else(|| frame.others.clone())
-        })
+        self.function
+            .borrow()
+            .handlers
+            .iter()
+            .rev()
+            .find_map(|frame| {
+                frame
+                    .handlers
+                    .iter()
+                    .find(|handler| handler.names.iter().any(|n| n == name))
+                    .map(|handler| handler.target.clone())
+                    .or_else(|| frame.others.clone())
+            })
     }
 
     /// Record the signature of a CLU procedure that the module declares.
@@ -365,7 +381,7 @@ impl<'ctx> CodeGenContext<'ctx> {
 
     /// The outcome buffer of the routine being emitted.
     fn outcome_buffer(&self) -> Result<PointerValue<'ctx>, CodeGenError> {
-        self.outcome_buffer.get().ok_or_else(|| {
+        self.function.borrow().outcome_buffer.ok_or_else(|| {
             CodeGenError::BuildFailed("a call was emitted outside a sized routine".to_owned())
         })
     }
@@ -378,61 +394,95 @@ impl<'ctx> CodeGenContext<'ctx> {
             .map(|&(_, function)| function)
     }
 
-    /// Emit the body of helper `function` for `op` with `body`, in the middle of emitting another
-    /// routine. The helper's calls share a one-slot outcome buffer, since every operation a
-    /// helper calls has at most one result.
-    ///
-    /// The builder and outcome buffer are restored whether or not `body` succeeds, and a helper
-    /// that fails is deleted, so the module stays valid and a later use can't call it.
-    fn emit_helper(
+    /// Emit and verify a function, restoring the enclosing function on every exit.
+    fn emit_function(
         &self,
-        op: &ResolvedOp,
         function: FunctionValue<'ctx>,
+        state: FunctionState<'ctx>,
+        slots: u32,
         body: impl FnOnce() -> Result<(), CodeGenError>,
     ) -> Result<(), CodeGenError> {
         let saved_block = self.builder.get_insert_block();
-        let saved_buffer = self.outcome_buffer.get();
-        let saved_handlers = self.handlers.take();
+        // Inkwell exposes the block but not the instruction under the cursor. A
+        // temporary instruction captures a public caller's position_before as well.
+        let next = if saved_block.is_some() {
+            let marker = self.builder.build_unreachable()?;
+            let next = marker.get_next_instruction();
+            marker.erase_from_basic_block();
+            next
+        } else {
+            None
+        };
+        let entry = self.context.append_basic_block(function, "entry");
+        self.builder.position_at_end(entry);
+        let saved = self.function.replace(state);
         let result = (|| {
-            let entry = self.context.append_basic_block(function, "entry");
-            self.builder.position_at_end(entry);
-            let buffer_type = self.context.i64_type().array_type(1);
-            self.outcome_buffer
-                .set(Some(self.builder.build_alloca(buffer_type, "buffer")?));
+            if slots > 0 {
+                let buffer_type = self.context.i64_type().array_type(slots);
+                let buffer = self.builder.build_alloca(buffer_type, "buffer")?;
+                self.function.borrow_mut().outcome_buffer = Some(buffer);
+            }
             body()?;
-            if function.verify(true) {
-                Ok(())
-            } else {
-                Err(CodeGenError::VerificationFailed)
+            if !function.verify(true) {
+                return Err(CodeGenError::VerificationFailed);
             }
+            Ok(())
         })();
-        self.handlers.replace(saved_handlers);
-        self.outcome_buffer.set(saved_buffer);
-        match saved_block {
-            Some(block) => self.builder.position_at_end(block),
-            None => self.builder.clear_insertion_position(),
+        self.function.replace(saved);
+        match (saved_block, next) {
+            (_, Some(instruction)) => self.builder.position_before(&instruction),
+            (Some(block), None) => self.builder.position_at_end(block),
+            (None, None) => self.builder.clear_insertion_position(),
         }
-        match result {
-            Ok(()) => {
-                self.helpers
-                    .borrow_mut()
-                    .insert(record_ops::helper_key(op), (op.clone(), function));
-                Ok(())
-            }
-            Err(error) => {
-                // SAFETY: nothing refers to the helper yet, since its callers are emitted after
-                // it and it was never added to `helpers`.
-                unsafe { function.delete() };
-                Err(error)
-            }
+        result
+    }
+
+    /// Only publish a new private function once its body verifies. A loop body can
+    /// carry the enclosing routine's signals without inheriting any LLVM values.
+    fn emit_nested_function(
+        &self,
+        name: &str,
+        typ: FunctionType<'ctx>,
+        signals: Vec<sem_tree::ExceptionSpec>,
+        slots: u32,
+        body: impl FnOnce(FunctionValue<'ctx>) -> Result<(), CodeGenError>,
+    ) -> Result<FunctionValue<'ctx>, CodeGenError> {
+        let function = self.module.add_function(name, typ, Some(Linkage::Private));
+        let state = FunctionState::new(signals);
+        if let Err(error) = self.emit_function(function, state, slots, || body(function)) {
+            let pointer = function.as_global_value().as_pointer_value();
+            assert!(
+                pointer.get_first_use().is_none(),
+                "unverified function is in use"
+            );
+            // SAFETY: the builder is restored, the function has no uses, and
+            // the helper cache only receives verified functions.
+            unsafe { function.delete() };
+            return Err(error);
         }
+        Ok(function)
+    }
+
+    fn emit_helper(
+        &self,
+        op: &ResolvedOp,
+        name: &str,
+        typ: FunctionType<'ctx>,
+        body: impl FnOnce(FunctionValue<'ctx>) -> Result<(), CodeGenError>,
+    ) -> Result<(), CodeGenError> {
+        // Every operation a helper calls has at most one result.
+        let function = self.emit_nested_function(name, typ, vec![], 1, body)?;
+        self.helpers
+            .borrow_mut()
+            .insert(record_ops::helper_key(op), (op.clone(), function));
+        Ok(())
     }
 
     /// Find a libcluck function's declaration in the module, declaring it on first use.
     fn runtime_function(
         &self,
         symbol: &str,
-        fn_type: inkwell::types::FunctionType<'ctx>,
+        fn_type: FunctionType<'ctx>,
     ) -> Result<FunctionValue<'ctx>, CodeGenError> {
         match self.module.get_function(symbol) {
             Some(function) if function.get_type() == fn_type => Ok(function),
@@ -461,8 +511,8 @@ impl<'ctx> CodeGenContext<'ctx> {
         ptr: PointerValue<'ctx>,
         typ: &sem_tree::TypeSpec,
     ) -> Result<(), CodeGenError> {
-        let mut scopes = self.scopes.borrow_mut();
-        let scope = scopes.last_mut().unwrap();
+        let mut state = self.function.borrow_mut();
+        let scope = state.scopes.last_mut().unwrap();
         if scope.contains_key(name) {
             return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
         }
@@ -478,8 +528,9 @@ impl<'ctx> CodeGenContext<'ctx> {
 
     /// Look up a symbol by name in the scope stack, searching from innermost to outermost.
     fn lookup(&self, name: &str) -> Option<Symbol<'ctx>> {
-        self.scopes
+        self.function
             .borrow()
+            .scopes
             .iter()
             .rev()
             .find_map(|scope| scope.get(name).cloned())
@@ -505,8 +556,9 @@ impl<'ctx> CodeGenContext<'ctx> {
 
     /// Get the storage pointer for a symbol by name.
     pub fn get_symbol(&self, name: &str) -> Option<PointerValue<'ctx>> {
-        self.scopes
+        self.function
             .borrow()
+            .scopes
             .iter()
             .rev()
             .find_map(|scope| scope.get(name).map(|sym| sym.ptr))

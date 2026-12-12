@@ -6,7 +6,6 @@
 
 use std::collections::HashSet;
 
-use inkwell::module::Linkage;
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, FunctionValue, PointerValue};
 use inkwell::IntPredicate;
@@ -161,15 +160,10 @@ fn emit_new_helper<'ctx>(
     // The uppercase prefix and the dot keep the name apart from every proc, runtime function and
     // own variable, and private linkage keeps it apart from other modules' helpers.
     let name = context.get_name(&format!("CLU_helper_{}", op.to_string().replace('$', "_")));
-    let function = context.module.add_function(
-        &name,
-        routine_type(&params, context),
-        Some(Linkage::Private),
-    );
-    for (param, name) in function.get_param_iter().zip(["out", "arg1", "arg2"]) {
-        param.set_name(name);
-    }
-    context.emit_helper(op, function, || {
+    context.emit_helper(op, &name, routine_type(&params, context), |function| {
+        for (param, name) in function.get_param_iter().zip(["out", "arg1", "arg2"]) {
+            param.set_name(name);
+        }
         emit_helper_body(op, helper, function, context)
     })
 }
@@ -375,8 +369,80 @@ fn pointer_arg<'ctx>(
 mod tests {
     use inkwell::context::Context;
 
-    use crate::codegen::CodeGen;
+    use super::*;
+    use crate::codegen::{CodeGen, HandlerBinding, HandlerFrame, HandlerTarget, LoopTargets};
+    use crate::semantic::sem_tree::{ExceptionSpec, Field};
     use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+
+    #[test]
+    fn failed_helper_restores_the_caller_and_can_be_retried() {
+        let llvm = Context::create();
+        let ctx = snapshot_codegen_context(&llvm, "test");
+        let fields = Fields::new(vec![Field {
+            name: "x".into(),
+            typ: TypeSpec::Int,
+        }])
+        .unwrap();
+        let op = lookup(&TypeSpec::Record(fields.into()), "copy").unwrap();
+        let ty = routine_type(&[], &ctx);
+
+        let signals = vec![ExceptionSpec {
+            name: "done".into(),
+            types: vec![],
+        }];
+        ctx.emit_nested_function("caller", ty, signals, 2, |caller| {
+            let entry = ctx.current_block()?;
+            let out = caller.get_first_param().unwrap().into_pointer_value();
+            let scratch = ctx.outcome_buffer()?;
+            ctx.add_symbol("outer", scratch, &TypeSpec::Int)?;
+            ctx.function.borrow_mut().loops.push(LoopTargets {
+                continue_block: entry,
+                break_block: entry,
+            });
+            ctx.function.borrow_mut().handlers.push(HandlerFrame {
+                handlers: vec![],
+                others: Some(HandlerTarget {
+                    binding: HandlerBinding::Ignore,
+                    body_block: entry,
+                }),
+            });
+            let result = ctx.emit_helper(&op, "failed", ty, |failed| {
+                assert_eq!(ctx.current_function()?, failed);
+                assert!(ctx.get_symbol("outer").is_none());
+                assert!(ctx.innermost_loop().is_none());
+                assert!(ctx.resolve_handler("failure").is_none());
+                assert!(ctx.function.borrow().routine_signals.is_empty());
+                assert_ne!(ctx.outcome_buffer()?, scratch);
+                assert_eq!(
+                    caller_buffer(&ctx)?,
+                    failed.get_first_param().unwrap().into_pointer_value()
+                );
+                ctx.add_symbol("local", ctx.outcome_buffer()?, &TypeSpec::Int)?;
+                Err(CodeGenError::Unimplemented)
+            });
+            assert_eq!(result, Err(CodeGenError::Unimplemented));
+            assert!(ctx.module.get_function("failed").is_none());
+            assert!(ctx.helper(&op).is_none());
+
+            assert_eq!(ctx.current_block()?, entry);
+            assert_eq!(ctx.get_symbol("outer"), Some(scratch));
+            assert!(ctx.get_symbol("local").is_none());
+            assert_eq!(ctx.innermost_loop().unwrap().break_block, entry);
+            assert_eq!(ctx.resolve_handler("failure").unwrap().body_block, entry);
+            assert_eq!(ctx.function.borrow().routine_signals[0].name, "done");
+            assert_eq!(ctx.outcome_buffer()?, scratch);
+            assert_eq!(caller_buffer(&ctx)?, out);
+
+            let helper = helper_function(&op, &ctx)?;
+            assert_eq!(ctx.helper(&op), Some(helper));
+            assert_eq!(ctx.current_block()?, entry);
+            return_status(NORMAL, &ctx)
+        })
+        .unwrap();
+        assert!(ctx.builder.get_insert_block().is_none());
+        assert!(ctx.helper(&op).is_some());
+        ctx.module.verify().unwrap();
+    }
 
     #[test]
     fn deeply_nested_types_emit_helpers_without_recursing() {

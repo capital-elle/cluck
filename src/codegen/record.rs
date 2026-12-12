@@ -328,7 +328,7 @@ mod tests {
 
     struct MockState {
         calls: Vec<AllocCall>,
-        fail_next: bool,
+        fail_on: Option<usize>,
         allocations: Vec<(*mut u8, Layout)>,
     }
 
@@ -336,7 +336,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 calls: Vec::new(),
-                fail_next: false,
+                fail_on: None,
                 allocations: Vec::new(),
             }
         }
@@ -367,8 +367,7 @@ mod tests {
                 field_count,
                 pointer_free,
             });
-            if state.fail_next {
-                state.fail_next = false;
+            if state.fail_on == Some(state.calls.len()) {
                 // SAFETY: `out` points to the caller's outcome buffer with at least one slot.
                 unsafe { *out = std::ptr::addr_of!(MOCK_OOM_MESSAGE) as u64 };
                 return FAILURE as u32;
@@ -599,7 +598,11 @@ mod tests {
         }
     }
 
-    fn run_jit_build(src: &str, fail_alloc: bool, check: impl FnOnce(u32, u64, &[AllocCall])) {
+    fn run_jit_build(
+        src: &str,
+        fail_on: Option<usize>,
+        check: impl FnOnce(u32, u64, &[AllocCall]),
+    ) {
         let (module, _) = analyze_str(src);
         let module = module.expect("source should analyze");
         let llvm = Context::create();
@@ -625,7 +628,7 @@ mod tests {
 
         MOCK.with_borrow_mut(|state| {
             *state = MockState::new();
-            state.fail_next = fail_alloc;
+            state.fail_on = fail_on;
         });
 
         let mut out = [0u64; 1];
@@ -650,7 +653,7 @@ mod tests {
                 return (bag${e: 2.5, a: true, f: "hi", c: -42, d: nil, b: 'Z'})
             end build
         "#;
-        run_jit_build(src, false, |status, ptr, calls| {
+        run_jit_build(src, None, |status, ptr, calls| {
             assert_eq!(status, NORMAL as u32);
             assert_eq!(
                 calls,
@@ -680,7 +683,7 @@ mod tests {
                 return (point${y: 20, x: 10})
             end build
         "#;
-        run_jit_build(src, false, |status, ptr, calls| {
+        run_jit_build(src, None, |status, ptr, calls| {
             assert_eq!(status, NORMAL as u32);
             assert_eq!(
                 calls,
@@ -697,11 +700,37 @@ mod tests {
         });
 
         // Allocation failure must propagate `failure("out of memory")` without storing.
-        run_jit_build(src, true, |fail_status, msg_ptr, fail_calls| {
+        run_jit_build(src, Some(1), |fail_status, msg_ptr, fail_calls| {
             assert_eq!(fail_status, FAILURE as u32);
             assert_eq!(fail_calls.len(), 1);
             // SAFETY: `msg_ptr` points to `MockState::oom_message` in `RuntimeString` layout.
             assert_eq!(unsafe { string_bytes(msg_ptr) }, b"out of memory");
+        });
+    }
+
+    #[test]
+    fn loop_handles_a_failed_record_copy_and_retries() {
+        let src = r#"
+            item = record[n: int]
+            build = proc() returns (int)
+                original: item := item${n: 40}
+                attempts: int := 0
+                while attempts < 3 do
+                    attempts := attempts + 1
+                    copy: item := item$copy(original)
+                        except when failure (*): continue end
+                    copy.n := copy.n + attempts
+                    return (copy.n)
+                end
+                return (-1)
+            end build
+        "#;
+
+        // The constructor succeeds, the first copy fails, and the next copy succeeds.
+        run_jit_build(src, Some(2), |status, value, calls| {
+            assert_eq!(status, NORMAL as u32);
+            assert_eq!(value, 42);
+            assert_eq!(calls.len(), 3);
         });
     }
 

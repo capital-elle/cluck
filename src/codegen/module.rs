@@ -13,7 +13,7 @@ use super::outcome::{
 };
 use super::routine::bind_own_vars;
 use super::typespec::LLVMTypes;
-use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, ProcSignature};
+use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, FunctionState, ProcSignature};
 use crate::semantic::sem_tree;
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
@@ -137,23 +137,15 @@ impl RoutineDef<'_> {
         }
         let cluster_own_vars = cluster.map_or(&[][..], |cluster| &cluster.own_vars);
         let slots = buffer_slots(cluster_own_vars, self.body, context)?;
-        let bb_entry = context.context.append_basic_block(fn_val, "entry");
-        context.builder.position_at_end(bb_entry);
-        if slots > 0 {
-            let buffer_type = context.context.i64_type().array_type(slots);
-            context
-                .outcome_buffer
-                .set(Some(context.builder.build_alloca(buffer_type, "buffer")?));
+        let mut state = FunctionState::new(self.signals.to_vec());
+        if cluster.is_some() {
+            // Only the cluster's own variables are shared between its routines.
+            let cluster_scope = context.function.borrow().scopes.last().unwrap().clone();
+            state.scopes.insert(0, cluster_scope);
         }
-        context.routine_signals.replace(self.signals.to_vec());
-        let body_result = context.with_scope(|| self.codegen_body(fn_val, cluster, context));
-        context.outcome_buffer.set(None);
-        context.routine_signals.take();
-        body_result?;
-
-        if !fn_val.verify(true) {
-            return Err(CodeGenError::VerificationFailed);
-        }
+        context.emit_function(fn_val, state, slots, || {
+            self.codegen_body(fn_val, cluster, context)
+        })?;
         Ok(fn_val.as_any_value_enum())
     }
 

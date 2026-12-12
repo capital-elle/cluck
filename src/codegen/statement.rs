@@ -129,8 +129,9 @@ fn codegen_signal<'ctx>(
     let (status, types) = if name == "failure" {
         (FAILURE, vec![TypeSpec::String])
     } else {
-        let signals = context.routine_signals.borrow();
-        let (index, exception) = signals
+        let state = context.function.borrow();
+        let (index, exception) = state
+            .routine_signals
             .iter()
             .enumerate()
             .find(|(_, exception)| exception.name == name)
@@ -543,14 +544,14 @@ mod tests {
             failing.codegen(&context).unwrap_err(),
             CodeGenError::SymbolNotFoundInScope("missing".to_owned())
         );
-        assert_eq!(context.scopes.borrow().len(), 1);
+        assert_eq!(context.function.borrow().scopes.len(), 1);
         assert!(context.get_symbol("local").is_none());
         assert!(context.get_symbol("existing").is_some());
 
         // The failed block's names are gone, so the same context can declare them again.
         block(vec![declare("local")]).codegen(&context).unwrap();
         declare("local").codegen(&context).unwrap();
-        assert_eq!(context.scopes.borrow().len(), 1);
+        assert_eq!(context.function.borrow().scopes.len(), 1);
     }
 
     #[test]
@@ -586,7 +587,7 @@ mod tests {
             failing.codegen(&context).unwrap_err(),
             CodeGenError::SymbolNotFoundInScope("missing".to_owned())
         );
-        assert_eq!(context.scopes.borrow().len(), 1);
+        assert_eq!(context.function.borrow().scopes.len(), 1);
         assert!(context.innermost_loop().is_none());
         assert!(context.get_symbol("loop_local").is_none());
     }
@@ -626,7 +627,7 @@ mod tests {
             failing_then.codegen(&context).unwrap_err(),
             CodeGenError::SymbolNotFoundInScope("missing_then".to_owned())
         );
-        assert_eq!(context.scopes.borrow().len(), 1);
+        assert_eq!(context.function.borrow().scopes.len(), 1);
         assert!(context.get_symbol("then_local").is_none());
         assert!(context.get_symbol("existing").is_some());
 
@@ -643,13 +644,13 @@ mod tests {
             failing_else.codegen(&context).unwrap_err(),
             CodeGenError::SymbolNotFoundInScope("missing_else".to_owned())
         );
-        assert_eq!(context.scopes.borrow().len(), 1);
+        assert_eq!(context.function.borrow().scopes.len(), 1);
         assert!(context.get_symbol("then_local").is_none());
         assert!(context.get_symbol("else_local").is_none());
         assert!(context.get_symbol("existing").is_some());
 
         declare("then_local").codegen(&context).unwrap();
         declare("else_local").codegen(&context).unwrap();
-        assert_eq!(context.scopes.borrow().len(), 1);
+        assert_eq!(context.function.borrow().scopes.len(), 1);
     }
 }
