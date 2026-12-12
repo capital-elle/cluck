@@ -19,13 +19,10 @@ use crate::semantic::sem_tree;
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         for proto in &self.external_prototypes {
-            declare_function(
-                &proto.name,
-                &proto.args,
-                &proto.returns,
-                &proto.signals,
-                context,
-            )?;
+            let crate::semantic::analyzer::Outputs::Returns(returns) = &proto.outputs else {
+                return Err(CodeGenError::Unimplemented);
+            };
+            declare_function(&proto.name, &proto.args, returns, &proto.signals, context)?;
         }
         // Pre-declare every locally-defined procedure so that a call to one which appears
         // later in the file (a forward reference) can still find its declaration; each

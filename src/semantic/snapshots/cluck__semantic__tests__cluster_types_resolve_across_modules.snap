@@ -112,9 +112,11 @@ res: |-
               args: [
                   Int,
               ],
-              returns: [
-                  Int,
-              ],
+              outputs: Returns(
+                  [
+                      Int,
+                  ],
+              ),
               signals: [],
           },
       ],

@@ -70,9 +70,11 @@ res: |-
           Prototype {
               name: "my_fun",
               args: [],
-              returns: [
-                  Int,
-              ],
+              outputs: Returns(
+                  [
+                      Int,
+                  ],
+              ),
               signals: [],
           },
       ],

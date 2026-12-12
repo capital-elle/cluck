@@ -102,11 +102,13 @@ res: |-
                       Int,
                   ),
               ],
-              returns: [
-                  Array(
-                      Int,
-                  ),
-              ],
+              outputs: Returns(
+                  [
+                      Array(
+                          Int,
+                      ),
+                  ],
+              ),
               signals: [],
           },
       ],

@@ -1,5 +1,5 @@
 //! Validate symbols and types while transforming parser AST modules into semantic trees.
-//! The analyzer also collects external procedure prototypes and applies desugaring.
+//! The analyzer also collects external routine prototypes and applies desugaring.
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -443,7 +443,7 @@ impl<'lib> Analyzer<'lib> {
         Ok(())
     }
 
-    /// Process a module's components, collecting prototypes for external procedures.
+    /// Process a module's components, collecting prototypes for external routines.
     fn process_module(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         self.with_scope(|analyzer| {
             analyzer.process_module_scope(ast)?;
@@ -597,19 +597,27 @@ impl<'lib> Analyzer<'lib> {
             let undefined = || SemanticError::UndefinedSymbol(callee.abstraction.clone());
             let prototype = match &callee.operation {
                 None => {
-                    let Ok(Abstraction::Proc {
-                        args,
-                        returns,
-                        signals,
-                        ..
-                    }) = self.lib.get_proc(&callee.abstraction)
-                    else {
-                        return Err(undefined());
-                    };
+                    let name = &callee.abstraction;
+                    let (args, outputs, signals) =
+                        match self.lib.get_proc(name).or_else(|_| self.lib.get_iter(name)) {
+                            Ok(Abstraction::Proc {
+                                args,
+                                returns,
+                                signals,
+                                ..
+                            }) => (args, Outputs::Returns(returns.clone()), signals),
+                            Ok(Abstraction::Iter {
+                                args,
+                                yields,
+                                signals,
+                                ..
+                            }) => (args, Outputs::Yields(yields.clone()), signals),
+                            _ => return Err(undefined()),
+                        };
                     Prototype {
-                        name: callee.abstraction.clone(),
+                        name: name.clone(),
                         args: args.clone(),
-                        returns: returns.clone(),
+                        outputs,
                         signals: signals.clone(),
                     }
                 }
@@ -620,13 +628,10 @@ impl<'lib> Analyzer<'lib> {
                         .and_then(|routines| routines.get(operation))
                         .ok_or_else(undefined)?;
                     let signature = routine.signature.clone();
-                    let Outputs::Returns(returns) = signature.outputs else {
-                        return Err(SemanticError::InvalidState);
-                    };
                     Prototype {
                         name: format!("{}${operation}", callee.abstraction),
                         args: signature.args,
-                        returns,
+                        outputs: signature.outputs,
                         signals: signature.signals,
                     }
                 }
@@ -2195,7 +2200,7 @@ impl Call<'_> {
 /// A routine that a module calls, which may be defined in another module.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Callee {
-    /// The procedure or cluster that defines the routine.
+    /// The abstraction that defines the routine.
     abstraction: String,
     /// The routine's name, when the abstraction is a cluster.
     operation: Option<String>,
@@ -2857,6 +2862,29 @@ mod tests {
             ));
             assert_eq!(&analyzer.analyze(&module).unwrap_err(), expected);
         }
+    }
+
+    #[test]
+    fn external_iterator_prototypes() {
+        let externals = parse_str(
+            "tick = iter () end tick
+             pairs = iter (n: int) yields (string, int) signals (z, a(bool, string, int)) end pairs
+             bag = cluster is elements
+                 rep = int
+                 elements = iter (b: cvt) yields (cvt, bool) signals (z, a(string, cvt))
+                 end elements
+             end bag",
+        );
+        let mut lib = Library::new();
+        lib.process_module("external", &externals).unwrap();
+        let mut analyzer = Analyzer::new("test", &lib);
+        for (name, operation) in [("tick", None), ("pairs", None), ("bag", Some("elements"))] {
+            analyzer.invocations.insert(super::Callee {
+                abstraction: name.to_owned(),
+                operation: operation.map(str::to_owned),
+            });
+        }
+        insta::assert_debug_snapshot!(analyzer.process_external_prototypes().unwrap());
     }
 
     #[test]

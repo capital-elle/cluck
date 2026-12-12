@@ -5,13 +5,14 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
+use super::analyzer::Outputs;
 use super::builtins::ResolvedOp;
 use super::error::SemanticError;
 use crate::lex::{CluChar, CluString};
 use crate::parser::ast;
 
 /// A module is the top-level structure of a CLU program. Equates are substituted during semantic
-/// analysis, so a module holds only its routines and prototypes for the external procedures they
+/// analysis, so a module holds only its routines and prototypes for the external routines they
 /// call.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Module {
@@ -23,7 +24,7 @@ pub struct Module {
 pub struct Prototype {
     pub name: String,
     pub args: Vec<TypeSpec>,
-    pub returns: Vec<TypeSpec>,
+    pub outputs: Outputs,
     /// Sorted by name.
     pub signals: Vec<ExceptionSpec>,
 }

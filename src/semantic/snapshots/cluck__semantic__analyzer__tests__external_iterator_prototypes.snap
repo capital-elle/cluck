@@ -1,0 +1,71 @@
+---
+source: src/semantic/analyzer.rs
+expression: analyzer.process_external_prototypes().unwrap()
+---
+[
+    Prototype {
+        name: "bag$elements",
+        args: [
+            Cluster(
+                "bag",
+            ),
+        ],
+        outputs: Yields(
+            [
+                Cluster(
+                    "bag",
+                ),
+                Bool,
+            ],
+        ),
+        signals: [
+            ExceptionSpec {
+                name: "a",
+                types: [
+                    String,
+                    Cluster(
+                        "bag",
+                    ),
+                ],
+            },
+            ExceptionSpec {
+                name: "z",
+                types: [],
+            },
+        ],
+    },
+    Prototype {
+        name: "pairs",
+        args: [
+            Int,
+        ],
+        outputs: Yields(
+            [
+                String,
+                Int,
+            ],
+        ),
+        signals: [
+            ExceptionSpec {
+                name: "a",
+                types: [
+                    Bool,
+                    String,
+                    Int,
+                ],
+            },
+            ExceptionSpec {
+                name: "z",
+                types: [],
+            },
+        ],
+    },
+    Prototype {
+        name: "tick",
+        args: [],
+        outputs: Yields(
+            [],
+        ),
+        signals: [],
+    },
+]

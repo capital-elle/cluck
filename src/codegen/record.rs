@@ -835,7 +835,7 @@ mod tests {
                 vec![Prototype {
                     name: "make_small".to_owned(),
                     args: vec![],
-                    returns: vec![small.clone()],
+                    outputs: crate::semantic::analyzer::Outputs::Returns(vec![small.clone()]),
                     signals: vec![],
                 }],
             ),
