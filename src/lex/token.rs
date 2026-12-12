@@ -55,6 +55,8 @@ pub enum TokenKind {
     Else,
     ElseIf,
     While,
+    For,
+    In,
     Do,
     Break,
     Continue,
@@ -146,6 +148,8 @@ impl TokenKind {
             TokenKind::Else => "else",
             TokenKind::ElseIf => "elseif",
             TokenKind::While => "while",
+            TokenKind::For => "for",
+            TokenKind::In => "in",
             TokenKind::Do => "do",
             TokenKind::Break => "break",
             TokenKind::Continue => "continue",
@@ -332,6 +336,10 @@ pub enum Token {
     // Loops
     #[regex("(?i)while")]
     While,
+    #[regex("(?i)for")]
+    For,
+    #[regex("(?i)in")]
+    In,
     #[regex("(?i)do")]
     Do,
     #[regex("(?i)break")]
@@ -528,6 +536,8 @@ impl Token {
             Token::Else => TokenKind::Else,
             Token::ElseIf => TokenKind::ElseIf,
             Token::While => TokenKind::While,
+            Token::For => TokenKind::For,
+            Token::In => TokenKind::In,
             Token::Do => TokenKind::Do,
             Token::Break => TokenKind::Break,
             Token::Continue => TokenKind::Continue,
