@@ -23,7 +23,7 @@ history play around with a lesser known language that still has influence on the
 
 ## Status
 
-CLUCK is currently in development, and does not yet implement the full CLU language.
+cluck is currently in development, and does not yet implement the full CLU language.
 
 ## Building cluck
 
