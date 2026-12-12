@@ -1,6 +1,6 @@
 ---
 source: src/codegen/mod.rs
-assertion_line: 639
+assertion_line: 697
 expression: s
 input_file: src/codegen/test_inputs/good/iterators.clu
 ---
@@ -44,33 +44,6 @@ ir: |
   @CLU_own_init_bag = internal global i1 false
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
-
-  define i32 @"CLU_proc_bag$create"(ptr %out) {
-  entry:
-    %own.started = load i1, ptr @CLU_own_init_bag, align 1
-    br i1 %own.started, label %own.done, label %own.init
-
-  own.init:                                         ; preds = %entry
-    store i1 true, ptr @CLU_own_init_bag, align 1
-    store i64 0, ptr @CLU_own_bag.made, align 8
-    br label %own.done
-
-  own.done:                                         ; preds = %entry, %own.init
-    %made = load i64, ptr @CLU_own_bag.made, align 8
-    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %made, i64 1)
-    %add.result = extractvalue { i64, i1 } %add, 0
-    %add.overflowed = extractvalue { i64, i1 } %add, 1
-    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
-
-  add.overflow:                                     ; preds = %own.done
-    store ptr @str.1, ptr %out, align 8
-    ret i32 1
-
-  add.overflow.ok:                                  ; preds = %own.done
-    store i64 %add.result, ptr @CLU_own_bag.made, align 8
-    store i64 ptrtoint (ptr @str.2 to i64), ptr %out, align 8
-    ret i32 0
-  }
 
   define i32 @CLU_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
   entry:
@@ -136,8 +109,32 @@ ir: |
     ret i32 0
   }
 
-  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
-  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+  define i32 @"CLU_proc_bag$create"(ptr %out) {
+  entry:
+    %own.started = load i1, ptr @CLU_own_init_bag, align 1
+    br i1 %own.started, label %own.done, label %own.init
+
+  own.init:                                         ; preds = %entry
+    store i1 true, ptr @CLU_own_init_bag, align 1
+    store i64 0, ptr @CLU_own_bag.made, align 8
+    br label %own.done
+
+  own.done:                                         ; preds = %entry, %own.init
+    %made = load i64, ptr @CLU_own_bag.made, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %made, i64 1)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %own.done
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok:                                  ; preds = %own.done
+    store i64 %add.result, ptr @CLU_own_bag.made, align 8
+    store i64 ptrtoint (ptr @str.2 to i64), ptr %out, align 8
+    ret i32 0
+  }
 
   define i32 @"CLU_iter_bag$elements"(ptr %out, ptr %body, ptr %env, i64 %b) {
   entry:
@@ -188,6 +185,9 @@ ir: |
   ifcont:                                           ; preds = %else
     ret i32 0
   }
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
   declare i32 @CLU_RT_string_empty(ptr, ptr)
 

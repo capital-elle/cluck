@@ -13,7 +13,7 @@ use super::outcome::{
 };
 use super::routine::bind_own_vars;
 use super::typespec::LLVMTypes;
-use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, FunctionState, ProcSignature};
+use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, FunctionState, Outputs, Signature};
 use crate::semantic::sem_tree;
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
@@ -21,17 +21,31 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         for proto in &self.external_prototypes {
             declare_function(
                 &proto.name,
-                &proto.args,
-                &proto.returns,
-                &proto.signals,
+                Signature {
+                    args: proto.args.clone(),
+                    outputs: proto.outputs.clone(),
+                    signals: proto.signals.clone(),
+                },
                 context,
             )?;
         }
-        // Pre-declare every locally-defined procedure so that a call to one which appears
-        // later in the file (a forward reference) can still find its declaration; each
-        // procedure's own codegen below reuses this declaration rather than creating a duplicate.
-        for procedure in self.components.iter().flat_map(|c| c.procedures()) {
-            declare_procedure(procedure, context)?;
+        for component in &self.components {
+            match component {
+                sem_tree::TopLevelItem::Procedure(p) => {
+                    declare_procedure(p, context)?;
+                }
+                sem_tree::TopLevelItem::Iterator(i) => {
+                    declare_iterator(i, context)?;
+                }
+                sem_tree::TopLevelItem::Cluster(cluster) => {
+                    for routine in &cluster.routines {
+                        match routine {
+                            sem_tree::Routine::Procedure(p) => declare_procedure(p, context)?,
+                            sem_tree::Routine::Iterator(i) => declare_iterator(i, context)?,
+                        };
+                    }
+                }
+            }
         }
         let mut last = Err(CodeGenError::Unimplemented);
         for c in &self.components {
@@ -209,101 +223,91 @@ fn declare_procedure<'ctx>(
     proc: &sem_tree::Procedure,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    let arg_types = proc
-        .arg_list
-        .iter()
-        .flat_map(|decl| decl.names.iter().map(|_| decl.outside_typ()));
-    let declared = context
-        .module
-        .get_function(&proc_symbol(&proc.name))
-        .is_some();
-    let fn_val = declare_function(&proc.name, arg_types, &proc.returns, &proc.signals, context)?;
-    if declared {
-        return Ok(fn_val);
-    }
-
-    let mut params = fn_val.get_param_iter();
-    if let Some(out) = params.next() {
-        out.set_name("out");
-    }
-    for (param, name) in params.zip(
-        proc.arg_list
-            .iter()
-            .flat_map(|decl| decl.params())
-            .map(|(name, _)| name),
-    ) {
-        param.set_name(name);
-    }
-    Ok(fn_val)
+    declare_local(
+        &proc.name,
+        &proc.arg_list,
+        Outputs::Returns(proc.returns.clone()),
+        &proc.signals,
+        context,
+    )
 }
 
-/// Declare a CLU iterator, or find its existing declaration. Besides `%out`, an iterator takes the
-/// body function of the `for` statement that runs it and that function's environment, before its
-/// formals (cluck_internals/iterators.md).
 fn declare_iterator<'ctx>(
     iter: &sem_tree::Iter,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    let ptr = context.context.ptr_type(AddressSpace::default());
-    let mut llvm_args: Vec<BasicTypeEnum> = vec![ptr.into(), ptr.into()];
-    llvm_args.extend(
-        iter.arg_list
-            .iter()
-            .flat_map(|decl| decl.names.iter().map(|_| decl.outside_typ()))
-            .map(|typ| typ.to_basic_type(context)),
-    );
-    let fn_type = routine_type(&llvm_args, context);
-    let symbol = iter_symbol(&iter.name);
-    if let Some(existing) = context.module.get_function(&symbol) {
-        if existing.get_type() == fn_type {
-            return Ok(existing);
-        }
-        return Err(CodeGenError::SymbolAlreadyDefined(iter.name.clone()));
-    }
-    let fn_val = context
-        .module
-        .add_function(&symbol, fn_type, Some(Linkage::External));
-    let names = ["out", "body", "env"].into_iter().chain(
-        iter.arg_list
-            .iter()
-            .flat_map(|decl| decl.names.iter().map(String::as_str)),
-    );
-    for (param, name) in fn_val.get_param_iter().zip(names) {
-        param.set_name(name);
-    }
-    Ok(fn_val)
+    declare_local(
+        &iter.name,
+        &iter.arg_list,
+        Outputs::Yields(iter.yields.clone()),
+        &iter.signals,
+        context,
+    )
 }
 
-/// Declare a CLU procedure, or find its existing declaration. A declaration with a different
-/// signature is an error, since every call site sizes its buffer and numbers the statuses from
-/// the recorded signature.
-fn declare_function<'ctx, 'typ>(
+fn declare_local<'ctx>(
     name: &str,
-    args: impl IntoIterator<Item = &'typ sem_tree::TypeSpec>,
-    returns: &[sem_tree::TypeSpec],
+    args: &[sem_tree::Decl],
+    outputs: Outputs,
     signals: &[sem_tree::ExceptionSpec],
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    let signature = ProcSignature {
-        returns: returns.to_vec(),
+    let leading: &[&str] = match outputs {
+        Outputs::Returns(_) => &["out"],
+        Outputs::Yields(_) => &["out", "body", "env"],
+    };
+    let signature = Signature {
+        args: args
+            .iter()
+            .flat_map(|decl| decl.names.iter().map(|_| decl.outside_typ().clone()))
+            .collect(),
+        outputs,
         signals: signals.to_vec(),
     };
-    let llvm_args = args
-        .into_iter()
-        .map(|arg| arg.to_basic_type(context))
-        .collect::<Vec<_>>();
+    let function = declare_function(name, signature, context)?;
+    let names = leading.iter().copied().chain(
+        args.iter()
+            .flat_map(|decl| decl.names.iter().map(String::as_str)),
+    );
+    for (param, name) in function.get_param_iter().zip(names) {
+        if param.get_name().is_empty() {
+            param.set_name(name);
+        }
+    }
+    Ok(function)
+}
+
+fn declare_function<'ctx>(
+    name: &str,
+    signature: Signature,
+    context: &CodeGenContext<'ctx>,
+) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    let mut llvm_args: Vec<BasicTypeEnum> = Vec::new();
+    let symbol = match signature.outputs {
+        Outputs::Returns(_) => proc_symbol(name),
+        Outputs::Yields(_) => {
+            let ptr = context.context.ptr_type(AddressSpace::default());
+            llvm_args.extend([BasicTypeEnum::from(ptr); 2]);
+            iter_symbol(name)
+        }
+    };
+    llvm_args.extend(signature.args.iter().map(|arg| arg.to_basic_type(context)));
     let fn_type = routine_type(&llvm_args, context);
-    let symbol = proc_symbol(name);
-    if let Some(existing) = context.module.get_function(&symbol) {
-        if existing.get_type() == fn_type && context.recorded_signature(name) == Some(signature) {
+    let mut signatures = context.signatures.borrow_mut();
+    match (signatures.get(name), context.module.get_function(&symbol)) {
+        (Some(previous), Some(existing))
+            if previous == &signature && existing.get_type() == fn_type =>
+        {
             return Ok(existing);
         }
-        return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
+        (None, None) => {}
+        _ => return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned())),
     }
-    context.register_proc(name, signature);
-    Ok(context
+    let function = context
         .module
-        .add_function(&symbol, fn_type, Some(Linkage::External)))
+        .add_function(&symbol, fn_type, Some(Linkage::External));
+    signatures.insert(name.to_owned(), signature);
+    Ok(function)
 }
 
 #[cfg(test)]
@@ -313,7 +317,115 @@ mod tests {
         Expression, Primary, Procedure, RoutineBody, Statement, TopLevelItem, TypeSpec,
         TypedExpression,
     };
-    use crate::testing::utils::snapshot_codegen_context;
+    use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+
+    #[test]
+    fn local_iterators_are_declared_before_the_first_body() {
+        let (module, _) = analyze_str(
+            "first = proc () end first
+             tick = iter () end tick
+             bag = cluster is elements
+                 rep = string
+                 elements = iter (b: cvt) yields (cvt) signals (wide(int, cvt)) end elements
+             end bag",
+        );
+        let module = module.unwrap();
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "local");
+        module.components[0]
+            .procedures()
+            .next()
+            .unwrap()
+            .codegen(&context)
+            .unwrap();
+        assert_eq!(
+            module.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolAlreadyDefined("first".into())
+        );
+        for name in ["tick", "bag$elements"] {
+            let function = context.module.get_function(&iter_symbol(name)).unwrap();
+            assert_eq!(function.count_basic_blocks(), 0);
+        }
+        let bag = TypeSpec::Cluster("bag".to_owned().into());
+        let signatures = context.signatures.borrow();
+        let elements = &signatures["bag$elements"];
+        assert_eq!(elements.args, std::slice::from_ref(&bag));
+        assert_eq!(elements.outputs, Outputs::Yields(vec![bag.clone()]));
+        assert_eq!(elements.signals[0].types, [TypeSpec::Int, bag]);
+    }
+
+    #[test]
+    fn external_iterators_check_the_signature_before_any_body_exists() {
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "external");
+        let mut module = analyze_str("caller = proc () end caller").0.unwrap();
+        let prototype = sem_tree::Prototype {
+            name: "bag$elements".into(),
+            args: vec![TypeSpec::Cluster("bag".to_owned().into())],
+            outputs: Outputs::Yields(vec![TypeSpec::Int]),
+            signals: vec![sem_tree::ExceptionSpec {
+                name: "wide".into(),
+                types: vec![TypeSpec::String, TypeSpec::Bool],
+            }],
+        };
+        let mut tick = sem_tree::Prototype {
+            name: "tick".into(),
+            args: vec![],
+            outputs: Outputs::Yields(vec![]),
+            signals: vec![],
+        };
+        module.external_prototypes = vec![prototype.clone(), tick.clone()];
+        module.codegen(&context).unwrap();
+        let function = context
+            .module
+            .get_function(&iter_symbol("bag$elements"))
+            .unwrap();
+        assert_eq!(
+            function.get_type().print_to_string().to_string(),
+            "i32 (ptr, ptr, ptr, i64)"
+        );
+        assert_eq!(
+            context
+                .module
+                .get_function(&iter_symbol("tick"))
+                .unwrap()
+                .count_params(),
+            3
+        );
+        tick.outputs = Outputs::Returns(vec![]);
+        module.external_prototypes = vec![tick];
+        assert_eq!(
+            module.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolAlreadyDefined("tick".into())
+        );
+        assert!(context.module.get_function(&proc_symbol("tick")).is_none());
+
+        let mut wrong_yield = prototype.clone();
+        wrong_yield.outputs = Outputs::Yields(vec![TypeSpec::String]);
+        let mut wrong_signal = prototype.clone();
+        wrong_signal.signals[0].types.reverse();
+        let mut renamed_signal = prototype.clone();
+        renamed_signal.signals[0].name = "other".into();
+        let mut wrong_arg = prototype;
+        wrong_arg.args[0] = TypeSpec::Cluster("other".to_owned().into());
+        for conflict in [wrong_yield, wrong_signal, renamed_signal, wrong_arg] {
+            module.external_prototypes = vec![conflict];
+            assert_eq!(
+                module.codegen(&context).unwrap_err(),
+                CodeGenError::SymbolAlreadyDefined("bag$elements".into())
+            );
+        }
+        let (definition, _) = analyze_str(
+            "bag = cluster is elements
+                 rep = string
+                 elements = iter (b: cvt) yields (int) signals (wide(string, bool)) end elements
+             end bag",
+        );
+        definition.unwrap().codegen(&context).unwrap();
+        assert!(function.get_first_basic_block().is_some());
+        assert_eq!(context.module.get_functions().count(), 3);
+        context.module.verify().unwrap();
+    }
 
     #[test]
     fn earlier_procedure_error_is_reported() {

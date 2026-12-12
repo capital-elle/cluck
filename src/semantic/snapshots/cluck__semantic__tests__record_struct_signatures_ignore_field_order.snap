@@ -119,14 +119,16 @@ res: |-
                       },
                   ),
               ],
-              returns: [
-                  Struct(
-                      {
-                          a: Int,
-                          b: String,
-                      },
-                  ),
-              ],
+              outputs: Returns(
+                  [
+                      Struct(
+                          {
+                              a: Int,
+                              b: String,
+                          },
+                      ),
+                  ],
+              ),
               signals: [],
           },
       ],
