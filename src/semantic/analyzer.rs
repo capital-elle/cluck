@@ -860,6 +860,7 @@ impl<'lib> Analyzer<'lib> {
     fn process_statement(&mut self, ast: &ast::Statement) -> Result<Statement, SemanticError> {
         match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
+            ast::Statement::Yield(_) => Err(SemanticError::Unsupported("yield".to_owned())),
             ast::Statement::Signal { name, values } => self.process_signal(name, values),
             ast::Statement::Exit { name, values } => self.process_exit(name, values),
             ast::Statement::Except {

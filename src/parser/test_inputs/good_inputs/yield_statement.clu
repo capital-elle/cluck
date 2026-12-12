@@ -1,0 +1,6 @@
+it = iter (a, b: int) yields (int, int)
+    yield
+    yield (a)
+    yield (a, b)
+    f(1)
+end it

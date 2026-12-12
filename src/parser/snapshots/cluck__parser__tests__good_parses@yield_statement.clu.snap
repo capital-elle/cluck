@@ -1,0 +1,81 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/yield_statement.clu
+---
+src: |
+  it = iter (a, b: int) yields (int, int)
+      yield
+      yield (a)
+      yield (a, b)
+      f(1)
+  end it
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Iterator(
+              Iter {
+                  name: "it",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  yields: [
+                      Int,
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Yield(
+                              [],
+                          ),
+                          Yield(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "a",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          Yield(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "a",
+                                      ),
+                                  ),
+                                  Primary(
+                                      Identifier(
+                                          "b",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          Invocation {
+                              target: Identifier(
+                                  "f",
+                              ),
+                              args: [
+                                  Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }
