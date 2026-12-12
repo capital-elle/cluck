@@ -1,0 +1,6 @@
+bag = cluster is items
+    rep = int
+    items = iter (b: bag) yields (cvt)
+        yield (b)
+    end items
+end bag

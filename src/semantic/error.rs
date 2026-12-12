@@ -38,6 +38,14 @@ pub enum SemanticError {
         expected: usize,
         got: usize,
     },
+    /// A `yield` statement appears outside an iterator (§11.8).
+    YieldOutsideIterator,
+    /// A `yield` statement gives a different number of values than the iterator's `yields`
+    /// clause declares (§11.8).
+    YieldCountMismatch {
+        expected: usize,
+        got: usize,
+    },
     /// A `signal` names an exception that is neither in the routine's signals clause nor
     /// `failure` (§12.1).
     UndeclaredSignal(String),
@@ -164,6 +172,15 @@ impl fmt::Display for SemanticError {
                 write!(
                     f,
                     "wrong number of return values: expected {expected}, got {got}"
+                )
+            }
+            SemanticError::YieldOutsideIterator => {
+                f.write_str("'yield' outside of an iterator")
+            }
+            SemanticError::YieldCountMismatch { expected, got } => {
+                write!(
+                    f,
+                    "wrong number of yield values: expected {expected}, got {got}"
                 )
             }
             SemanticError::UndeclaredSignal(name) => {

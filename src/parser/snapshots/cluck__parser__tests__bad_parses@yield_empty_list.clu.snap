@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/yield_empty_list.clu
+---
+src: |
+  it = iter ()
+      yield ()
+  end it
+err: |
+  unexpected token ), expected expression at line 2, columns 12-13

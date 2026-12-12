@@ -73,6 +73,10 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.advance();
             parse_return(ts)?
         }
+        Token::Yield => {
+            ts.advance();
+            ast::Statement::Yield(parse_opt_expression_tuple(ts)?)
+        }
         Token::Signal => {
             ts.advance();
             ast::Statement::Signal {

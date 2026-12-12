@@ -509,6 +509,7 @@ impl TypeSpec {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Return(Vec<TypedExpression>),
+    Yield(Vec<TypedExpression>),
     /// `signal name(values)`: ends the routine and raises `name` in its caller (§12.1).
     Signal {
         name: String,
@@ -767,6 +768,8 @@ mod tests {
         }])
         .terminates());
         assert!(block(vec![Statement::Return(vec![])]).terminates());
+        assert!(!Statement::Yield(vec![]).terminates());
+        assert!(!block(vec![Statement::Yield(vec![])]).terminates());
         assert!(block(vec![Statement::Signal {
             name: "e".to_owned(),
             values: vec![],

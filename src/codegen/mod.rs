@@ -382,9 +382,14 @@ impl<'ctx> CodeGenContext<'ctx> {
             .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
     }
 
+    /// The outcome buffer of the routine being emitted, if any.
+    fn optional_outcome_buffer(&self) -> Option<PointerValue<'ctx>> {
+        self.function.borrow().outcome_buffer
+    }
+
     /// The outcome buffer of the routine being emitted.
     fn outcome_buffer(&self) -> Result<PointerValue<'ctx>, CodeGenError> {
-        self.function.borrow().outcome_buffer.ok_or_else(|| {
+        self.optional_outcome_buffer().ok_or_else(|| {
             CodeGenError::BuildFailed("a call was emitted outside a sized routine".to_owned())
         })
     }

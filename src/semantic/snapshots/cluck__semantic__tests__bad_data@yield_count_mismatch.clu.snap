@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/yield_count_mismatch.clu
+---
+src: |
+  it = iter () yields (int, int)
+      yield (1)
+  end it
+err: |
+  wrong number of yield values: expected 2, got 1 at line 2, columns 5-10

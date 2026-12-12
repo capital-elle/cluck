@@ -1,0 +1,425 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/yield_statement.clu
+---
+src: |
+  count = iter (n: int) yields (int)
+      i: int := 1
+      while i <= n do
+          yield (i)
+          i := i + 1
+      end
+  end count
+
+  twice = iter ()
+      yield
+      yield
+  end twice
+
+  pairs = iter (a: int, b: bool) yields (int, bool)
+      yield (a, b)
+  end pairs
+
+  bag = cluster is create, items
+      rep = string
+      create = proc (s: rep) returns (cvt)
+          return (s)
+      end create
+      items = iter (b: cvt) yields (cvt)
+          yield (b)
+      end items
+  end bag
+res: |-
+  Module {
+      components: [
+          Iterator(
+              Iter {
+                  name: "count",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "n",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  yields: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "i",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          },
+                          While {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$le,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "n",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              body: Body {
+                                  statements: [
+                                      Yield(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                      Assign {
+                                          name: "i",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          int$add,
+                                                          Int,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  Identifier(
+                                                                      "i",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+          Iterator(
+              Iter {
+                  name: "twice",
+                  arg_list: [],
+                  yields: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Yield(
+                              [],
+                          ),
+                          Yield(
+                              [],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Iterator(
+              Iter {
+                  name: "pairs",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "b",
+                          ],
+                          typ: Bool,
+                          abstract_typ: None,
+                      },
+                  ],
+                  yields: [
+                      Int,
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Yield(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "bag",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "bag$create",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "s",
+                                      ],
+                                      typ: String,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "bag",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "bag",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: String,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "s",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Iterator(
+                          Iter {
+                              name: "bag$items",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "b",
+                                      ],
+                                      typ: String,
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "bag",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              yields: [
+                                  Cluster(
+                                      "bag",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Yield(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "bag",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: String,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "b",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "bag",
+          Cluster {
+              name: "bag",
+              routines: {
+                  "create": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              String,
+                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "bag",
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "items": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "bag",
+                              ),
+                          ],
+                          outputs: Yields(
+                              [
+                                  Cluster(
+                                      "bag",
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "count",
+          Iter {
+              name: "count",
+              args: [
+                  Int,
+              ],
+              yields: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "pairs",
+          Iter {
+              name: "pairs",
+              args: [
+                  Int,
+                  Bool,
+              ],
+              yields: [
+                  Int,
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "twice",
+          Iter {
+              name: "twice",
+              args: [],
+              yields: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "bag",
+          "test_module",
+      ),
+      (
+          "count",
+          "test_module",
+      ),
+      (
+          "pairs",
+          "test_module",
+      ),
+      (
+          "twice",
+          "test_module",
+      ),
+  ]

@@ -6,7 +6,9 @@ use inkwell::context::Context;
 
 use super::{iter_symbol, CodeGen, CodeGenError};
 use crate::semantic::sem_tree::TopLevelItem;
-use crate::testing::utils::{analyze_str, call_with_slots, snapshot_codegen_context, with_jit};
+use crate::testing::utils::{
+    analyze_str, call_with_slots, snapshot_codegen_context, string_bytes, with_jit,
+};
 
 #[test]
 fn iterator_finishes_or_signals_with_its_formals_after_body_and_env() {
@@ -66,4 +68,222 @@ end count";
         changed.codegen(&codegen_ctx).unwrap_err(),
         CodeGenError::SymbolAlreadyDefined("count".to_owned())
     );
+}
+
+struct YieldEnv {
+    items: Vec<i64>,
+    stop_after: Option<usize>,
+}
+
+unsafe extern "C" fn record_int(env: *mut YieldEnv, values: *const u64) -> u32 {
+    // SAFETY: tests pass a valid `&mut YieldEnv` as `%env` and at least 1 slot as `%values`.
+    let env = unsafe { &mut *env };
+    let val = unsafe { values.read() as i64 };
+    env.items.push(val);
+    if env.stop_after == Some(env.items.len()) {
+        1
+    } else {
+        0
+    }
+}
+
+unsafe extern "C" fn count_empty(env: *mut usize, _values: *const u64) -> u32 {
+    // SAFETY: tests pass a valid `&mut usize` as `%env`.
+    let count = unsafe { &mut *env };
+    *count += 1;
+    0
+}
+
+#[test]
+fn yield_delivers_values_in_order_and_stops_immediately() {
+    let src = "\
+count = iter (from, to: int) yields (int)
+    i: int := from
+    while i <= to do
+        yield (i)
+        i := i + 1
+    end
+end count
+
+stop_check = iter () yields (int)
+    yield (1)
+        except others:
+            yield (99)
+        end
+    yield (2)
+end stop_check";
+
+    with_jit(src, |engine| {
+        // SAFETY: `count` takes `%out`, `%body`, `%env`, and two `int`s.
+        let count = unsafe {
+            engine
+                .get_function::<unsafe extern "C" fn(
+                    *mut u64,
+                    unsafe extern "C" fn(*mut YieldEnv, *const u64) -> u32,
+                    *mut YieldEnv,
+                    i64,
+                    i64,
+                ) -> u32>(&iter_symbol("count"))
+                .expect("count should exist")
+        };
+        let mut env = YieldEnv {
+            items: vec![],
+            stop_after: None,
+        };
+        let (status, _) =
+            call_with_slots(|out| unsafe { count.call(out, record_int, &raw mut env, 1, 4) });
+        assert_eq!(status, 0);
+        assert_eq!(env.items, [1, 2, 3, 4]);
+
+        // SAFETY: `stop_check` takes `%out`, `%body`, `%env`.
+        let stop_check = unsafe {
+            engine
+                .get_function::<unsafe extern "C" fn(
+                    *mut u64,
+                    unsafe extern "C" fn(*mut YieldEnv, *const u64) -> u32,
+                    *mut YieldEnv,
+                ) -> u32>(&iter_symbol("stop_check"))
+                .expect("stop_check should exist")
+        };
+        let mut stop_env = YieldEnv {
+            items: vec![],
+            stop_after: Some(1),
+        };
+        let (status, _) =
+            call_with_slots(|out| unsafe { stop_check.call(out, record_int, &raw mut stop_env) });
+        assert_eq!(status, 0);
+        assert_eq!(stop_env.items, [1]);
+    });
+}
+
+#[test]
+fn zero_value_yield_calls_body_once_per_yield() {
+    let src = "\
+twice = iter ()
+    yield
+    yield
+end twice";
+
+    with_jit(src, |engine| {
+        // SAFETY: `twice` takes `%out`, `%body`, `%env`.
+        let twice = unsafe {
+            engine
+                .get_function::<unsafe extern "C" fn(
+                    *mut u64,
+                    unsafe extern "C" fn(*mut usize, *const u64) -> u32,
+                    *mut usize,
+                ) -> u32>(&iter_symbol("twice"))
+                .expect("twice should exist")
+        };
+        let mut calls = 0usize;
+        let (status, _) =
+            call_with_slots(|out| unsafe { twice.call(out, count_empty, &raw mut calls) });
+        assert_eq!(status, 0);
+        assert_eq!(calls, 2);
+    });
+}
+
+#[test]
+fn yield_expression_exception_runs_before_body_and_can_be_caught_or_fail() {
+    let src = "\
+uncaught = iter (x: int) yields (int)
+    yield (x + 1)
+end uncaught
+
+caught = iter (x: int) yields (int)
+    yield (x + 1)
+        except when overflow:
+            yield (42)
+        end
+end caught";
+
+    with_jit(src, |engine| {
+        type IterFn = unsafe extern "C" fn(
+            *mut u64,
+            unsafe extern "C" fn(*mut YieldEnv, *const u64) -> u32,
+            *mut YieldEnv,
+            i64,
+        ) -> u32;
+        // SAFETY: `uncaught` and `caught` take `%out`, `%body`, `%env`, and one `int`.
+        let uncaught = unsafe {
+            engine
+                .get_function::<IterFn>(&iter_symbol("uncaught"))
+                .expect("uncaught should exist")
+        };
+        let caught = unsafe {
+            engine
+                .get_function::<IterFn>(&iter_symbol("caught"))
+                .expect("caught should exist")
+        };
+
+        let mut env = YieldEnv {
+            items: vec![],
+            stop_after: None,
+        };
+        let (status, slots) = call_with_slots(|out| unsafe {
+            uncaught.call(out, record_int, &raw mut env, i64::MAX)
+        });
+        assert_eq!(status, 1);
+        assert!(
+            env.items.is_empty(),
+            "body must not run when yield overflows"
+        );
+        // SAFETY: status 1 stores a live string literal in slot 0 while the JIT lives.
+        assert_eq!(
+            unsafe { string_bytes(slots[0]) },
+            b"unhandled exception: overflow"
+        );
+
+        let mut caught_env = YieldEnv {
+            items: vec![],
+            stop_after: None,
+        };
+        let (status, _) = call_with_slots(|out| unsafe {
+            caught.call(out, record_int, &raw mut caught_env, i64::MAX)
+        });
+        assert_eq!(status, 0);
+        assert_eq!(caught_env.items, [42]);
+    });
+}
+
+unsafe extern "C" fn record_two(env: *mut Vec<i64>, values: *const u64) -> u32 {
+    // SAFETY: the test passes a valid `&mut Vec<i64>` as `%env` and two slots as `%values`.
+    let (items, values) = unsafe { (&mut *env, std::slice::from_raw_parts(values, 2)) };
+    items.extend(values.iter().map(|&slot| slot as i64));
+    0
+}
+
+#[test]
+fn yield_stores_its_values_after_evaluating_them_all() {
+    let src = "\
+step = proc () returns (int)
+    own n: int := 0
+    n := n + 1
+    return (n)
+end step
+
+steps = iter () yields (int, int)
+    yield (step(), step())
+end steps";
+
+    with_jit(src, |engine| {
+        // SAFETY: `steps` takes `%out`, `%body` and `%env`, and yields two `int`s.
+        let steps = unsafe {
+            engine
+                .get_function::<unsafe extern "C" fn(
+                    *mut u64,
+                    unsafe extern "C" fn(*mut Vec<i64>, *const u64) -> u32,
+                    *mut Vec<i64>,
+                ) -> u32>(&iter_symbol("steps"))
+                .expect("steps should exist")
+        };
+        let mut items = vec![];
+        // SAFETY: `call_with_slots` passes a buffer of `TEST_SLOTS` slots.
+        let (status, _) =
+            call_with_slots(|out| unsafe { steps.call(out, record_two, &raw mut items) });
+        assert_eq!(status, 0);
+        // The second call to `step` reuses the outcome buffer, so storing the first value
+        // before making it would lose that value.
+        assert_eq!(items, [1, 2]);
+    });
 }

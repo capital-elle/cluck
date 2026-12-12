@@ -83,6 +83,12 @@ impl BufferSizer<'_, '_> {
             Statement::Return(exps)
             | Statement::Signal { values: exps, .. }
             | Statement::Exit { values: exps, .. } => self.expressions(exps),
+            Statement::Yield(exps) => {
+                if !exps.is_empty() {
+                    self.slots = self.slots.max(slots_for(exps.len())?);
+                }
+                self.expressions(exps)
+            }
             Statement::Except {
                 statement,
                 handlers,
@@ -352,6 +358,21 @@ pub(super) fn caller_buffer<'ctx>(
         Some(BasicValueEnum::PointerValue(out)) => Ok(out),
         _ => Err(CodeGenError::BuildFailed(
             "routine has no outcome buffer".to_owned(),
+        )),
+    }
+}
+
+/// The body function and environment pointers passed to the current iterator.
+pub(super) fn yield_target<'ctx>(
+    context: &CodeGenContext<'ctx>,
+) -> Result<(PointerValue<'ctx>, PointerValue<'ctx>), CodeGenError> {
+    let function = context.current_function()?;
+    match (function.get_nth_param(1), function.get_nth_param(2)) {
+        (Some(BasicValueEnum::PointerValue(body)), Some(BasicValueEnum::PointerValue(env))) => {
+            Ok((body, env))
+        }
+        _ => Err(CodeGenError::BuildFailed(
+            "iterator has no body callback and environment".to_owned(),
         )),
     }
 }

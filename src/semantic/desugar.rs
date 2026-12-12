@@ -86,6 +86,7 @@ fn desugar_own_vars(own_vars: Vec<OwnVar>) -> Vec<OwnVar> {
 fn desugar_statement(statement: Statement) -> Statement {
     match statement {
         Statement::Return(exprs) => Statement::Return(desugar_expressions(exprs)),
+        Statement::Yield(exprs) => Statement::Yield(desugar_expressions(exprs)),
         Statement::Signal { name, values } => Statement::Signal {
             name,
             values: desugar_expressions(values),
@@ -812,6 +813,25 @@ mod tests {
         assert!(
             !tree.contains("ArrayConstructor"),
             "unexpected ArrayConstructor left in tree: {tree}"
+        );
+    }
+
+    #[test]
+    fn yield_expressions_are_desugared() {
+        let module = analyze(
+            "it = iter(a: array[int], x: int) yields (int)
+                 yield (a[1] + (-x))
+             end it",
+        );
+
+        let tree = format!("{module:#?}");
+        assert!(
+            !tree.contains("UnaryExp"),
+            "unexpected UnaryExp left in tree: {tree}"
+        );
+        assert!(
+            !tree.contains("BinaryExp"),
+            "unexpected BinaryExp left in tree: {tree}"
         );
     }
 }

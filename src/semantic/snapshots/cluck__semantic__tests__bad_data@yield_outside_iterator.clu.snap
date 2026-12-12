@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/yield_outside_iterator.clu
+---
+src: |
+  p = proc () returns (int)
+      yield (1)
+      return (0)
+  end p
+err: |
+  'yield' outside of an iterator at line 2, columns 5-10

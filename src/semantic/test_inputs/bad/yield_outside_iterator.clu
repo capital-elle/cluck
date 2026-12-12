@@ -1,0 +1,4 @@
+p = proc () returns (int)
+    yield (1)
+    return (0)
+end p

@@ -51,8 +51,9 @@ impl From<EquateValue> for Binding {
 pub struct Analyzer<'lib> {
     module_name: String,
     lib: &'lib Library,
-    /// Return types of the procedure currently being analyzed, used to validate `return`.
-    cur_returns: Option<&'lib [TypeSpec]>,
+    /// What the routine currently being analyzed produces, used to validate `return` and
+    /// `yield`. It is only set in a routine's body.
+    cur_outputs: Option<RoutineOutputs<'lib>>,
     /// Exceptions of the procedure currently being analyzed, sorted by name, used to validate
     /// `signal`.
     cur_signals: Option<&'lib [ExceptionSpec]>,
@@ -111,7 +112,7 @@ impl<'lib> Analyzer<'lib> {
         Analyzer {
             module_name: name.to_owned(),
             lib,
-            cur_returns: None,
+            cur_outputs: None,
             cur_signals: None,
             scope_list: vec![HashMap::new()],
             cur_cluster: None,
@@ -486,7 +487,12 @@ impl<'lib> Analyzer<'lib> {
             return Err(SemanticError::UndefinedSymbol(p.name.clone()));
         };
         self.in_module_unit(|analyzer| {
-            match analyzer.process_routine(p.into(), p.name.clone(), returns, signals)? {
+            match analyzer.process_routine(
+                p.into(),
+                p.name.clone(),
+                RoutineOutputs::Returns(returns),
+                signals,
+            )? {
                 Routine::Procedure(procedure) => Ok(procedure),
                 Routine::Iterator(_) => Err(SemanticError::InvalidState),
             }
@@ -494,11 +500,19 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn process_iterator(&mut self, it: &ast::Iter) -> Result<Iter, SemanticError> {
-        let Ok(Abstraction::Iter { signals, .. }) = self.lib.get_iter(&it.name) else {
+        let Ok(Abstraction::Iter {
+            yields, signals, ..
+        }) = self.lib.get_iter(&it.name)
+        else {
             return Err(SemanticError::UndefinedSymbol(it.name.clone()));
         };
         self.in_module_unit(|analyzer| {
-            match analyzer.process_routine(it.into(), it.name.clone(), &[], signals)? {
+            match analyzer.process_routine(
+                it.into(),
+                it.name.clone(),
+                RoutineOutputs::Yields(yields),
+                signals,
+            )? {
                 Routine::Iterator(iterator) => Ok(iterator),
                 Routine::Procedure(_) => Err(SemanticError::InvalidState),
             }
@@ -525,16 +539,16 @@ impl<'lib> Analyzer<'lib> {
                         .get(name)
                         .ok_or(SemanticError::InvalidState)?
                         .signature;
-                    let returns = match (syntax.iterator, &signature.outputs) {
-                        (false, Outputs::Returns(returns)) => returns.as_slice(),
-                        (true, Outputs::Yields(_)) => &[],
+                    let outputs = match (syntax.iterator, &signature.outputs) {
+                        (false, Outputs::Returns(returns)) => RoutineOutputs::Returns(returns),
+                        (true, Outputs::Yields(yields)) => RoutineOutputs::Yields(yields),
                         _ => return Err(SemanticError::InvalidState.at(routine.span)),
                     };
                     analyzer
                         .process_routine(
                             syntax,
                             format!("{}${name}", cluster.name),
-                            returns,
+                            outputs,
                             &signature.signals,
                         )
                         .map_err(|error| error.at(routine.span))
@@ -555,10 +569,10 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         ast: RoutineSyntax<'_>,
         name: String,
-        returns: &'lib [TypeSpec],
+        outputs: RoutineOutputs<'lib>,
         signals: &'lib [ExceptionSpec],
     ) -> Result<Routine, SemanticError> {
-        let prev_returns = self.cur_returns.replace(returns);
+        let prev_outputs = self.cur_outputs.replace(outputs);
         let prev_signals = self.cur_signals.replace(signals);
         let result = self.in_routine_scope(ast, |analyzer, heading| {
             let prev_cvt = std::mem::replace(&mut analyzer.cur_cvt, heading.cvt);
@@ -582,7 +596,7 @@ impl<'lib> Analyzer<'lib> {
                 }),
             })
         });
-        self.cur_returns = prev_returns;
+        self.cur_outputs = prev_outputs;
         self.cur_signals = prev_signals;
         result
     }
@@ -754,9 +768,7 @@ impl<'lib> Analyzer<'lib> {
         let mut output_types = Vec::with_capacity(ast.outputs.len());
         for typ in ast.outputs {
             let (typ, abstract_typ) = self.heading_type(typ)?;
-            if !ast.iterator {
-                cvt.returns.push(abstract_typ.is_some());
-            }
+            cvt.outputs.push(abstract_typ.is_some());
             output_types.push(abstract_typ.unwrap_or(typ));
         }
         let outputs = if ast.iterator {
@@ -860,6 +872,7 @@ impl<'lib> Analyzer<'lib> {
     fn process_statement(&mut self, ast: &ast::Statement) -> Result<Statement, SemanticError> {
         match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
+            ast::Statement::Yield(exprs) => self.process_yield(exprs),
             ast::Statement::Signal { name, values } => self.process_signal(name, values),
             ast::Statement::Exit { name, values } => self.process_exit(name, values),
             ast::Statement::Except {
@@ -913,12 +926,16 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
+    /// `return` passes back the procedure's results. An iterator's `return` just finishes it, so
+    /// it takes no values (CLU §11.7).
     fn process_return(
         &mut self,
         exprs: &[ast::SpannedExpression],
     ) -> Result<Statement, SemanticError> {
-        let Some(returns) = self.cur_returns else {
-            return Err(SemanticError::InvalidState);
+        let returns = match self.cur_outputs {
+            Some(RoutineOutputs::Returns(returns)) => returns,
+            Some(RoutineOutputs::Yields(_)) => &[],
+            None => return Err(SemanticError::InvalidState),
         };
         if exprs.len() != returns.len() {
             return Err(SemanticError::ReturnCountMismatch {
@@ -926,14 +943,45 @@ impl<'lib> Analyzer<'lib> {
                 got: exprs.len(),
             });
         }
-        let cvt = self.cur_cvt.returns.clone();
-        let expressions = exprs
+        let cvt = self.cur_cvt.outputs.clone();
+        Ok(Statement::Return(
+            self.process_results(exprs, returns, &cvt)?,
+        ))
+    }
+
+    /// `yield` passes one item to the `for` statement, so it only appears in an iterator (CLU
+    /// §11.8).
+    fn process_yield(
+        &mut self,
+        exprs: &[ast::SpannedExpression],
+    ) -> Result<Statement, SemanticError> {
+        let yields = match self.cur_outputs {
+            Some(RoutineOutputs::Yields(yields)) => yields,
+            Some(RoutineOutputs::Returns(_)) => return Err(SemanticError::YieldOutsideIterator),
+            None => return Err(SemanticError::InvalidState),
+        };
+        if exprs.len() != yields.len() {
+            return Err(SemanticError::YieldCountMismatch {
+                expected: yields.len(),
+                got: exprs.len(),
+            });
+        }
+        let cvt = self.cur_cvt.outputs.clone();
+        Ok(Statement::Yield(self.process_results(exprs, yields, &cvt)?))
+    }
+
+    fn process_results(
+        &mut self,
+        exprs: &[ast::SpannedExpression],
+        wants: &[TypeSpec],
+        cvt: &[bool],
+    ) -> Result<Vec<TypedExpression>, SemanticError> {
+        exprs
             .iter()
-            .zip(returns)
+            .zip(wants)
             .zip(cvt)
-            .map(|((exp, want), cvt)| self.process_result(exp, want, cvt))
-            .collect::<Result<_, _>>()?;
-        Ok(Statement::Return(expressions))
+            .map(|((exp, want), &cvt)| self.process_result(exp, want, cvt))
+            .collect()
     }
 
     /// Process a value the routine returns or signals, whose callers receive it as type `want`.
@@ -1590,12 +1638,12 @@ impl<'lib> Analyzer<'lib> {
         operand: &ast::SpannedExpression,
         conversion: Conversion,
     ) -> Result<TypedExpression, SemanticError> {
-        // `cur_returns` is only set in a routine's body, so this also rejects a cluster's own
+        // `cur_outputs` is only set in a routine's body, so this also rejects a cluster's own
         // variable initializers, which are outside its operations (CLU §10.10).
         let cluster = self
             .cur_cluster
             .as_ref()
-            .filter(|_| self.cur_returns.is_some())
+            .filter(|_| self.cur_outputs.is_some())
             .ok_or(SemanticError::ConversionOutsideClusterRoutine(
                 conversion.keyword(),
             ))?;
@@ -2316,8 +2364,17 @@ struct CurrentCluster {
 /// declares `cvt` (CLU §13.3).
 #[derive(Debug, Default)]
 struct CvtResults {
-    returns: Vec<bool>,
+    /// The results of a procedure, or the values an iterator yields.
+    outputs: Vec<bool>,
     signals: HashMap<String, Vec<bool>>,
+}
+
+/// What the routine being analyzed produces: a procedure's results, or the values each item of
+/// an iterator holds.
+#[derive(Debug, Clone, Copy)]
+enum RoutineOutputs<'a> {
+    Returns(&'a [TypeSpec]),
+    Yields(&'a [TypeSpec]),
 }
 
 /// The parts of a procedure or iterator that heading resolution reads.
@@ -2705,7 +2762,7 @@ mod tests {
                 SemanticError::DuplicateSymbol(duplicate.to_owned())
             );
             assert_eq!(analyzer.scope_list.len(), 1);
-            assert!(analyzer.cur_returns.is_none());
+            assert!(analyzer.cur_outputs.is_none());
             assert!(!analyzer.in_scope("start_up"));
             assert!(!analyzer.in_scope("first"));
             assert!(!analyzer.in_scope("second"));
@@ -2715,7 +2772,7 @@ mod tests {
             );
             analyzer.analyze(&valid).unwrap();
             assert_eq!(analyzer.scope_list.len(), 1);
-            assert!(analyzer.cur_returns.is_none());
+            assert!(analyzer.cur_outputs.is_none());
         }
     }
 
@@ -2804,7 +2861,7 @@ mod tests {
             assert_eq!(analyzer.scope_list, outer_scopes);
             assert!(analyzer.proc_local_names.is_empty());
             assert!(analyzer.proc_external_refs.borrow().is_empty());
-            assert!(analyzer.cur_returns.is_none());
+            assert!(analyzer.cur_outputs.is_none());
             assert!(analyzer.invocations.is_empty());
         }
     }
