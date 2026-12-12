@@ -189,13 +189,21 @@ fn parse_conditional_branch(
 }
 
 fn parse_for(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
-    let mut decls = vec![];
-    if !ts.is_next(&Token::In) {
-        decls.push(parse_decl(ts)?);
-        while ts.eat_if(&Token::Comma) {
-            decls.push(parse_decl(ts)?);
+    let bindings = if ts.is_next(&Token::In) {
+        ast::ForBindings::Declarations(vec![])
+    } else {
+        let names = parse_name_list(ts)?;
+        if ts.eat_if(&Token::Colon) {
+            let typ = parse_typespec(ts)?;
+            let mut decls = vec![ast::Decl { names, typ }];
+            while ts.eat_if(&Token::Comma) {
+                decls.push(parse_decl(ts)?);
+            }
+            ast::ForBindings::Declarations(decls)
+        } else {
+            ast::ForBindings::Existing(names)
         }
-    }
+    };
     ts.expect_next(&Token::In)?;
     let span = ts.current_span();
     let call = try_parse_primary(ts)?
@@ -206,7 +214,11 @@ fn parse_for(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
         })?;
     ts.expect_next(&Token::Do)?;
     let body = parse_body_then_end(ts)?;
-    Ok(ast::Statement::For { decls, call, body })
+    Ok(ast::Statement::For {
+        bindings,
+        call,
+        body,
+    })
 }
 
 /// After `while`: `expression "do" body "end"`.

@@ -921,7 +921,16 @@ impl<'lib> Analyzer<'lib> {
                 then,
                 else_,
             } => self.process_if(condition, then, else_.as_ref()),
-            ast::Statement::For { decls, call, body } => self.process_for(decls, call, body),
+            ast::Statement::For {
+                bindings,
+                call,
+                body,
+            } => match bindings {
+                ast::ForBindings::Declarations(decls) => self.process_for(decls, call, body),
+                ast::ForBindings::Existing(_) => Err(SemanticError::Unsupported(
+                    "for with existing variables".to_owned(),
+                )),
+            },
             ast::Statement::While { condition, body } => self.process_while(condition, body),
             ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),

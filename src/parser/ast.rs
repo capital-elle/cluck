@@ -171,6 +171,12 @@ pub enum TypeSpec {
     Cvt,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum ForBindings {
+    Declarations(Vec<Decl>),
+    Existing(Vec<String>),
+}
+
 /// The statement is a core building block of the language.  The types of statements will be built
 /// up as the compiler is built
 #[derive(Debug, Clone, PartialEq)]
@@ -213,7 +219,7 @@ pub enum Statement {
         else_: Option<Body>,
     },
     For {
-        decls: Vec<Decl>,
+        bindings: ForBindings,
         call: Spanned<Primary>,
         body: Body,
     },

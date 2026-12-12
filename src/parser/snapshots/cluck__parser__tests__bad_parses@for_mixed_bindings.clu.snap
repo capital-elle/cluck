@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/for_mixed_bindings.clu
+---
+src: |
+  run = proc() for i: int, j in rows() do end end run
+err: |
+  unexpected token in, expected comma or colon at line 1, columns 28-30

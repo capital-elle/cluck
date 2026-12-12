@@ -6,6 +6,7 @@ input_file: src/parser/test_inputs/good_inputs/for_loop.clu
 src: |
   run = proc()
       for i, j: int, ok: bool in rows(2) do
+          for i, j, ok in rows(i) do end
           for in tick() do break end
       end
   end run
@@ -24,21 +25,23 @@ res: |-
                       own_vars: [],
                       statements: [
                           For {
-                              decls: [
-                                  Decl {
-                                      names: [
-                                          "i",
-                                          "j",
-                                      ],
-                                      typ: Int,
-                                  },
-                                  Decl {
-                                      names: [
-                                          "ok",
-                                      ],
-                                      typ: Bool,
-                                  },
-                              ],
+                              bindings: Declarations(
+                                  [
+                                      Decl {
+                                          names: [
+                                              "i",
+                                              "j",
+                                          ],
+                                          typ: Int,
+                                      },
+                                      Decl {
+                                          names: [
+                                              "ok",
+                                          ],
+                                          typ: Bool,
+                                      },
+                                  ],
+                              ),
                               call: Invocation {
                                   target: Identifier(
                                       "rows",
@@ -55,7 +58,34 @@ res: |-
                                   equates: [],
                                   statements: [
                                       For {
-                                          decls: [],
+                                          bindings: Existing(
+                                              [
+                                                  "i",
+                                                  "j",
+                                                  "ok",
+                                              ],
+                                          ),
+                                          call: Invocation {
+                                              target: Identifier(
+                                                  "rows",
+                                              ),
+                                              args: [
+                                                  Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                              ],
+                                          },
+                                          body: Body {
+                                              equates: [],
+                                              statements: [],
+                                          },
+                                      },
+                                      For {
+                                          bindings: Declarations(
+                                              [],
+                                          ),
                                           call: Invocation {
                                               target: Identifier(
                                                   "tick",
