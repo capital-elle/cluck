@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_oneof_record.clu
+---
+src: |
+  start_up = proc()
+      box = record[x: int]
+      choice = oneof[data: box, empty: null]
+      c = choice$make_data(box${x: 1})
+  end start_up
+err: |
+  'oneof$make_data' cannot be used in a constant expression at line 4, columns 9-37

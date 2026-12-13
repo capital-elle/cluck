@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_variant.clu
+---
+src: |
+  start_up = proc()
+      cell = variant[n: int]
+      c = cell$make_n(1)
+  end start_up
+err: |
+  'variant$make_n' cannot be used in a constant expression at line 3, columns 9-23

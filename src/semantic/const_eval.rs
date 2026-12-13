@@ -13,7 +13,8 @@ use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
 use super::builtins::{
-    self, BoolOp, BuiltinType, CharOp, Implementation, InlineOp, IntOp, NullOp, RealOp, ResolvedOp,
+    self, BoolOp, BuiltinType, CharOp, HelperOp, Implementation, InlineOp, IntOp, NullOp, RealOp,
+    ResolvedOp, UnionOp,
 };
 use super::error::SemanticError;
 use super::sem_tree::{Expression, Primary, TypeSpec, TypedExpression};
@@ -33,11 +34,16 @@ pub enum ConstValue {
         elem_type: TypeSpec,
         elems: Arc<[ConstValue]>,
     },
+    Oneof {
+        constructor: Arc<ResolvedOp>,
+        payload: Arc<ConstValue>,
+    },
 }
 
 impl ConstValue {
     pub fn typ(&self) -> TypeSpec {
         match self {
+            ConstValue::Oneof { constructor, .. } => constructor.owner().clone(),
             ConstValue::Null => TypeSpec::Null,
             ConstValue::Bool(_) => TypeSpec::Bool,
             ConstValue::Int(_) => TypeSpec::Int,
@@ -52,6 +58,16 @@ impl ConstValue {
 
     pub fn to_primary(&self) -> Primary {
         match self {
+            ConstValue::Oneof {
+                constructor,
+                payload,
+            } => Primary::BuiltinCall {
+                op: constructor.as_ref().clone(),
+                args: vec![TypedExpression {
+                    typ: payload.typ(),
+                    exp: Expression::Primary(payload.to_primary()),
+                }],
+            },
             ConstValue::Null => Primary::Nil,
             ConstValue::Bool(b) => Primary::BoolLiteral(*b),
             ConstValue::Int(i) => Primary::IntLiteral(*i),
@@ -90,6 +106,7 @@ pub fn is_constant_type(typ: &TypeSpec) -> bool {
             | TypeSpec::Char
             | TypeSpec::String
             | TypeSpec::Sequence(_)
+            | TypeSpec::Oneof(_)
     )
 }
 
@@ -794,13 +811,49 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         }
         Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
         Implementation::Inline(InlineOp::Char(char_op)) => apply_char(char_op, values),
-        // Constant evaluation does not yet support structs or oneofs.
+        Implementation::Inline(InlineOp::Union(_)) | Implementation::Helper(_)
+            if matches!(op.owner(), TypeSpec::Oneof(_)) =>
+        {
+            apply_oneof(op, values)
+        }
         Implementation::Inline(
             InlineOp::Component(_) | InlineOp::Union(_) | InlineOp::Identity,
         )
         | Implementation::Iterator(_)
         | Implementation::Helper(_) => Err(SemanticError::InvalidState),
         Implementation::Runtime(_) => apply_runtime(op, values),
+    }
+}
+
+fn apply_oneof(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ConstValue::{Bool, Oneof};
+    use Implementation::{Helper, Inline};
+    use InlineOp::Union;
+
+    match (op.op().implementation, values) {
+        (Inline(Union(UnionOp::Make)), [payload]) => Ok(Oneof {
+            constructor: Arc::new(op.clone()),
+            payload: Arc::new(payload.clone()),
+        }),
+        (Inline(Union(UnionOp::Is)), [Oneof { constructor, .. }]) => {
+            Ok(Bool(constructor.selector() == op.selector()))
+        }
+        (
+            Inline(Union(UnionOp::Value)),
+            [Oneof {
+                constructor,
+                payload,
+            }],
+        ) => {
+            if constructor.selector() != op.selector() {
+                return Err(signal(&op.to_string(), "wrong_tag"));
+            }
+            Ok(payload.as_ref().clone())
+        }
+        // For constant payloads that support both comparisons, equal and similar agree.
+        (Helper(HelperOp::Compare(_)), [a, b]) => Ok(Bool(a == b)),
+        (Helper(HelperOp::Copy), [value]) => Ok(value.clone()),
+        _ => Err(SemanticError::InvalidState),
     }
 }
 
@@ -898,7 +951,7 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
     }
 }
 
-/// The most elements, counting those of nested sequences, that a constant sequence may hold.
+/// Limit the total sequence elements and oneof constructors expanded at each use.
 /// Every use of an equate rebuilds its sequence one element at a time, so without a limit a
 /// short equate such as `sequence[int]$fill(1000000000, 0)` would exhaust the compiler's memory
 /// and emit a call per element at each use.
@@ -996,9 +1049,10 @@ fn new_sequence(elem_type: &TypeSpec, elems: Vec<ConstValue>) -> Result<ConstVal
     })
 }
 
-/// The elements of a sequence, counting those of nested sequences, or 0 for any other value.
+/// Count each nested sequence element and oneof constructor once.
 fn nested_elements(value: &ConstValue) -> usize {
     match value {
+        ConstValue::Oneof { payload, .. } => nested_elements(payload) + 1,
         ConstValue::Sequence { elems, .. } => {
             elems.iter().map(|elem| nested_elements(elem) + 1).sum()
         }
@@ -1685,10 +1739,14 @@ mod tests {
     fn constant_sequences_are_limited_in_their_total_elements() {
         let fits = [
             "sequence[int]$fill(65536, 0)",
+            "sequence[oneof[n: int]]$fill(32768, oneof[n: int]$make_n(0))",
             "sequence[sequence[int]]$fill(255, sequence[int]$fill(256, 0))",
         ];
         let too_large = [
             "sequence[int]$fill(65537, 0)",
+            "sequence[oneof[n: int]]$fill(32769, oneof[n: int]$make_n(0))",
+            "sequence[oneof[v: oneof[n: int]]]$fill(32768, \
+             oneof[v: oneof[n: int]]$make_v(oneof[n: int]$make_n(0)))",
             "sequence[int]$fill(9223372036854775807, 0)",
             "sequence[sequence[int]]$fill(300, sequence[int]$fill(300, 0))",
             "sequence[int]$addh(sequence[int]$fill(65536, 0), 1)",

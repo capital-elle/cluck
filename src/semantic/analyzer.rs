@@ -1663,9 +1663,12 @@ impl<'lib> Analyzer<'lib> {
                     Ok(typed(typ.clone(), Primary::Identifier(name.clone())))
                 }
                 Some(Binding::Constant { typ, value }) => {
-                    let is_sequence = matches!(value, ConstValue::Sequence { .. });
+                    let allocates = matches!(
+                        value,
+                        ConstValue::Sequence { .. } | ConstValue::Oneof { .. }
+                    );
                     let expr = typed(typ.clone(), value.to_primary());
-                    if is_sequence {
+                    if allocates {
                         self.raise_failure();
                     }
                     Ok(expr)

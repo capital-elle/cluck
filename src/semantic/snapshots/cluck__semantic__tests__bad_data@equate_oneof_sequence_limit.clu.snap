@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_oneof_sequence_limit.clu
+---
+src: |
+  start_up = proc()
+      bucket = oneof[items: sequence[int]]
+      full = bucket$make_items(sequence[int]$fill(300, 1))
+      many = sequence[bucket]$fill(300, full)
+  end start_up
+err: |
+  constant evaluation failed: a constant sequence holds at most 65536 elements at line 4, columns 12-44
