@@ -87,6 +87,10 @@
 //! The runtime allocates scanned memory (`GC_MALLOC`) when any field can hold a pointer and
 //! zero-initialized pointer-free memory (`GC_MALLOC_ATOMIC`) when every field is scalar.
 //!
+//! A `oneof` or `variant` uses the record allocator for two slots. The first holds the
+//! zero-based tag index in lexicographic order. The second holds the active payload encoded
+//! as an array element word. Any possible pointer payload requires scanned storage.
+//!
 //! ## Runtime functions
 //!
 //! Each one's result, if it has one, goes in slot 0.
@@ -771,6 +775,16 @@ pub static STRUCT_CONSTRUCTOR_NEW: Operation = Operation {
         symbol: "CLU_RT_struct_constructor_new",
         elem_size: false,
     }),
+};
+
+// Both union kinds use the same GC-managed slot storage as records.
+pub static ONEOF_NEW: Operation = Operation {
+    owner: BuiltinType::Oneof,
+    ..RECORD_CONSTRUCTOR_NEW
+};
+pub static VARIANT_NEW: Operation = Operation {
+    owner: BuiltinType::Variant,
+    ..RECORD_CONSTRUCTOR_NEW
 };
 
 const COMPONENT: &[OpType] = &[OpType::Component];

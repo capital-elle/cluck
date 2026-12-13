@@ -11,7 +11,7 @@ use super::outcome::{self, load_slot, store_slot};
 use super::typespec::LLVMTypes;
 use super::{CodeGen, CodeGenContext};
 use crate::semantic::builtins::{
-    ComponentOp, ResolvedOp, RECORD_CONSTRUCTOR_NEW, STRUCT_CONSTRUCTOR_NEW,
+    ComponentOp, ResolvedOp, ONEOF_NEW, RECORD_CONSTRUCTOR_NEW, STRUCT_CONSTRUCTOR_NEW, VARIANT_NEW,
 };
 use crate::semantic::sem_tree::{Field, FieldInit, Fields, TypeSpec};
 
@@ -212,18 +212,19 @@ pub(super) fn codegen_field_constructor<'ctx>(
     Ok(object.as_any_value_enum())
 }
 
-/// Allocate a zeroed record or struct of type `typ` through libcluck, with the GC kind its fields
-/// need.
+/// Allocate zeroed slots through libcluck, scanning them if any possible component is a pointer.
 pub(super) fn allocate<'ctx>(
     typ: &TypeSpec,
     context: &CodeGenContext<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
-    let (fields, alloc_op) = match typ {
-        TypeSpec::Record(fields) => (fields, &RECORD_CONSTRUCTOR_NEW),
-        TypeSpec::Struct(fields) => (fields, &STRUCT_CONSTRUCTOR_NEW),
+    let (fields, alloc_op, slots) = match typ {
+        TypeSpec::Record(fields) => (fields, &RECORD_CONSTRUCTOR_NEW, fields.as_slice().len()),
+        TypeSpec::Struct(fields) => (fields, &STRUCT_CONSTRUCTOR_NEW, fields.as_slice().len()),
+        TypeSpec::Oneof(fields) => (fields, &ONEOF_NEW, 2),
+        TypeSpec::Variant(fields) => (fields, &VARIANT_NEW, 2),
         _ => {
             return Err(CodeGenError::BuildFailed(format!(
-                "cannot allocate {typ} as a record or struct"
+                "cannot allocate slots for {typ}"
             )));
         }
     };
@@ -232,7 +233,7 @@ pub(super) fn allocate<'ctx>(
             "record or struct type has no fields".to_owned(),
         ));
     }
-    let field_count = u64::try_from(fields.as_slice().len())
+    let field_count = u64::try_from(slots)
         .map_err(|_| CodeGenError::BuildFailed("too many record or struct fields".to_owned()))?;
     let resolved_alloc = ResolvedOp::new(alloc_op, typ.clone()).ok_or_else(|| {
         CodeGenError::BuildFailed("constructor allocator did not match target type".to_owned())

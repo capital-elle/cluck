@@ -67,16 +67,16 @@ pub fn codegen_builtin_call<'ctx>(
     Ok(result)
 }
 
-/// Ensure a record or struct operation's arguments match its semantic signature in both their
+/// Ensure a compound operation's arguments match its semantic signature in both their
 /// `TypedExpression` annotations and the actual semantic types produced by their expressions,
-/// since distinct record and struct layouts all lower to opaque LLVM pointers.
+/// since distinct object layouts all lower to opaque LLVM pointers.
 fn check_component_args(
     op: &ResolvedOp,
     receiver: &TypedExpression,
     rest: &[TypedExpression],
     context: &CodeGenContext<'_>,
 ) -> Result<(), CodeGenError> {
-    if !is_record_or_struct_op(op) {
+    if !is_compound_op(op) {
         return Ok(());
     }
     if 1 + rest.len() != op.args().len() {
@@ -103,8 +103,11 @@ fn check_component_args(
     Ok(())
 }
 
-fn is_record_or_struct_op(op: &ResolvedOp) -> bool {
-    matches!(op.op().owner, BuiltinType::Record | BuiltinType::Struct)
+fn is_compound_op(op: &ResolvedOp) -> bool {
+    matches!(
+        op.op().owner,
+        BuiltinType::Record | BuiltinType::Struct | BuiltinType::Oneof | BuiltinType::Variant
+    )
 }
 
 fn actual_expression_type(
@@ -174,7 +177,7 @@ pub fn codegen_builtin_chain<'ctx>(
     rest: &[TypedExpression],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    if is_record_or_struct_op(op) {
+    if is_compound_op(op) {
         return Err(CodeGenError::BuildFailed(format!(
             "{op} cannot be used in a chained built-in call"
         )));
@@ -209,7 +212,9 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Component(component_op)) => {
             emit_component_op(op, component_op, args, context)
         }
-        Implementation::Inline(InlineOp::Union(_)) => Err(CodeGenError::Unimplemented),
+        Implementation::Inline(InlineOp::Union(kind)) => {
+            super::tagged_union::emit(op, kind, args, context)
+        }
         Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
         Implementation::Helper(_) => emit_helper_call(op, args, context),
         Implementation::Iterator(_) => Err(CodeGenError::UnsupportedType),

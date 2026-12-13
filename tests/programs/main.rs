@@ -16,6 +16,7 @@ mod reals;
 mod records;
 mod start_up;
 mod strings;
+mod tagged_unions;
 
 use std::process::Output;
 
