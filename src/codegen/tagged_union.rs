@@ -40,6 +40,19 @@ fn write_pair<'ctx>(
     store_slot(object, 1, payload.into(), &TypeSpec::Int, context)
 }
 
+fn copy_pair<'ctx>(
+    dest: PointerValue<'ctx>,
+    src: PointerValue<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    write_pair(
+        dest,
+        word(src, 0, context)?,
+        word(src, 1, context)?,
+        context,
+    )
+}
+
 pub(super) fn emit<'ctx>(
     op: &ResolvedOp,
     kind: UnionOp,
@@ -57,12 +70,7 @@ pub(super) fn emit<'ctx>(
         UnionOp::Assign => {
             let dest = pointer_arg(op, args[0])?;
             let src = pointer_arg(op, args[1])?;
-            write_pair(
-                dest,
-                word(src, 0, context)?,
-                word(src, 1, context)?,
-                context,
-            )?;
+            copy_pair(dest, src, context)?;
             Ok(void)
         }
         UnionOp::Make => {
@@ -114,6 +122,12 @@ pub(super) fn emit_helper<'ctx>(
 ) -> Result<(), CodeGenError> {
     let (left, right, name) = match (helper, params) {
         (HelperOp::Compare(name), &[left, right]) => (left, Some(right), name),
+        (HelperOp::ShallowCopy, &[object]) => {
+            let src = pointer_arg(op, object.into())?;
+            let dest = allocate(result_type, context)?;
+            copy_pair(dest, src, context)?;
+            return return_helper_value(dest.into(), result_type, context);
+        }
         (HelperOp::Copy, &[object]) => (object, None, "copy"),
         _ => {
             return Err(CodeGenError::BuildFailed(format!(

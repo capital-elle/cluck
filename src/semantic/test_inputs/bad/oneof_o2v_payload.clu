@@ -1,0 +1,4 @@
+choice = oneof[n: int]
+convert = proc(c: choice) returns (variant[n: string])
+    return (choice$o2v(c))
+end convert
