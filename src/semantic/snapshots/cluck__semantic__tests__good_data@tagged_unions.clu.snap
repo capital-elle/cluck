@@ -1,0 +1,264 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/tagged_unions.clu
+---
+src: |
+  choice = oneof[number: int, empty: null]
+  cell = variant[empty: null, number: int]
+  read = proc(v: cell) returns (int)
+      c: choice := choice$make_number(7)
+      cell$v_gets_o(v, c)
+      if cell$is_empty(v) then
+          cell$change_number(v, 1)
+      end
+      return (cell$value_number(v))
+  end read
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "read",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "v",
+                          ],
+                          typ: Variant(
+                              {
+                                  empty: Null,
+                                  number: Int,
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "c",
+                              typ: Oneof(
+                                  {
+                                      empty: Null,
+                                      number: Int,
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Oneof(
+                                      {
+                                          empty: Null,
+                                          number: Int,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              oneof$make_number,
+                                              Oneof(
+                                                  {
+                                                      empty: Null,
+                                                      number: Int,
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          7,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  variant$v_gets_o,
+                                  Variant(
+                                      {
+                                          empty: Null,
+                                          number: Int,
+                                      },
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Variant(
+                                          {
+                                              empty: Null,
+                                              number: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "v",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Oneof(
+                                          {
+                                              empty: Null,
+                                              number: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "c",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              variant$is_empty,
+                                              Variant(
+                                                  {
+                                                      empty: Null,
+                                                      number: Int,
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Variant(
+                                                      {
+                                                          empty: Null,
+                                                          number: Int,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "v",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              variant$change_number,
+                                              Variant(
+                                                  {
+                                                      empty: Null,
+                                                      number: Int,
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Variant(
+                                                      {
+                                                          empty: Null,
+                                                          number: Int,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "v",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  variant$value_number,
+                                                  Variant(
+                                                      {
+                                                          empty: Null,
+                                                          number: Int,
+                                                      },
+                                                  ),
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Variant(
+                                                          {
+                                                              empty: Null,
+                                                              number: Int,
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "v",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "read",
+          Proc {
+              name: "read",
+              args: [
+                  Variant(
+                      {
+                          empty: Null,
+                          number: Int,
+                      },
+                  ),
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "read",
+          "test_module",
+      ),
+  ]

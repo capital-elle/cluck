@@ -24,6 +24,8 @@ impl LLVMTypes for sem_tree::TypeSpec {
             TypeSpec::Array(..)
             | TypeSpec::Sequence(..)
             | TypeSpec::Record(..)
+            | TypeSpec::Oneof(..)
+            | TypeSpec::Variant(..)
             | TypeSpec::Struct(..)
             | TypeSpec::Stream => context.context.ptr_type(AddressSpace::default()).into(),
             // Every cluster value is one word, whatever its rep, so code outside a cluster never

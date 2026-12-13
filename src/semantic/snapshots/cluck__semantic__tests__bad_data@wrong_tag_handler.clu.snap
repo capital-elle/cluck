@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/wrong_tag_handler.clu
+---
+src: |
+  choice = oneof[n: int, empty: null]
+  read = proc(c: choice) returns (int)
+      return (choice$value_n(c))
+          except when wrong_tag(x: int): return (x) end
+  end read
+err: |
+  handler for 'wrong_tag' expects (Int) but 'wrong_tag' carries () at line 4, columns 16-20

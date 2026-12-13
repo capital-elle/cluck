@@ -209,6 +209,7 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Component(component_op)) => {
             emit_component_op(op, component_op, args, context)
         }
+        Implementation::Inline(InlineOp::Union(_)) => Err(CodeGenError::Unimplemented),
         Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
         Implementation::Helper(_) => emit_helper_call(op, args, context),
         Implementation::Iterator(_) => Err(CodeGenError::UnsupportedType),
@@ -247,6 +248,7 @@ fn emit_runtime_call<'ctx>(
             | OpType::CharArray
             | OpType::ElemArray
             | OpType::Owner
+            | OpType::OwnerOneof
             | OpType::OwnerRecord => to_call_arg(val),
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -295,6 +297,7 @@ fn runtime_function<'ctx>(
                 | OpType::CharArray
                 | OpType::ElemArray
                 | OpType::Owner
+                | OpType::OwnerOneof
                 | OpType::OwnerRecord => typ.to_basic_type(context),
             })
         })
@@ -335,6 +338,8 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Array(_)
         | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
+        | TypeSpec::Oneof(_)
+        | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Stream
         | TypeSpec::Cluster(_) => 8,
@@ -365,6 +370,8 @@ pub(super) fn encode_word<'ctx>(
         | TypeSpec::Array(_)
         | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
+        | TypeSpec::Oneof(_)
+        | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Stream => context
             .builder
@@ -394,6 +401,8 @@ pub(super) fn decode_word<'ctx>(
         | TypeSpec::Array(_)
         | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
+        | TypeSpec::Oneof(_)
+        | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Stream => context
             .builder

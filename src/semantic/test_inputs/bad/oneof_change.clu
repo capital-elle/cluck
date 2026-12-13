@@ -1,0 +1,4 @@
+t = oneof[a: int]
+check = proc(v: t)
+    t$change_a(v, 2)
+end check

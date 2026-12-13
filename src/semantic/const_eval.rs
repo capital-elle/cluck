@@ -794,8 +794,10 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         }
         Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
         Implementation::Inline(InlineOp::Char(char_op)) => apply_char(char_op, values),
-        // Records and structs are never constants, and iterators require a for statement.
-        Implementation::Inline(InlineOp::Component(_) | InlineOp::Identity)
+        // Constant evaluation does not yet support structs or oneofs.
+        Implementation::Inline(
+            InlineOp::Component(_) | InlineOp::Union(_) | InlineOp::Identity,
+        )
         | Implementation::Iterator(_)
         | Implementation::Helper(_) => Err(SemanticError::InvalidState),
         Implementation::Runtime(_) => apply_runtime(op, values),

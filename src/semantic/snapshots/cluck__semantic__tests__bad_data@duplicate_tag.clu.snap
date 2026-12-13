@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/duplicate_tag.clu
+---
+src: |
+  t = variant[a, b: int, A: null]
+  check = proc(v: t)
+  end check
+err: |
+  duplicate tag 'a' at line 1, columns 1-32
