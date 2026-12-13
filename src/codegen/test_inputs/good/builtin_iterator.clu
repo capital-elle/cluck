@@ -1,0 +1,6 @@
+first = proc (a: array[string]) returns (string)
+    for text: string in array[string]$elements(a) do
+        return (text)
+    end
+    return ("")
+end first

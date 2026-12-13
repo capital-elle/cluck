@@ -371,14 +371,19 @@ impl<'ctx> CodeGenContext<'ctx> {
         &self,
         iterator: &sem_tree::IteratorTarget,
     ) -> Result<Signature, CodeGenError> {
-        let sem_tree::IteratorTarget::Routine(name) = iterator else {
-            return Err(CodeGenError::Unimplemented);
-        };
-        self.signatures
-            .borrow()
-            .get(name)
-            .cloned()
-            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
+        match iterator {
+            sem_tree::IteratorTarget::Routine(name) => self
+                .signatures
+                .borrow()
+                .get(name)
+                .cloned()
+                .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned())),
+            sem_tree::IteratorTarget::Builtin(op) => Ok(Signature {
+                args: op.args().to_vec(),
+                outputs: Outputs::Yields(op.returns().to_vec()),
+                signals: vec![],
+            }),
+        }
     }
 
     fn recorded_signature(&self, name: &str) -> Option<ProcSignature> {

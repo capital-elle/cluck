@@ -9,6 +9,7 @@ use super::{
     HandlerBinding, LoopTargets, Symbol,
 };
 use crate::semantic::analyzer::Outputs;
+use crate::semantic::builtins::Implementation;
 use crate::semantic::sem_tree::{Body, IteratorTarget, TypeSpec, TypedExpression};
 
 #[derive(Debug)]
@@ -32,14 +33,19 @@ pub(super) fn codegen_for<'ctx>(
     body: &Body,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
-    let IteratorTarget::Routine(name) = iterator else {
-        return Err(CodeGenError::Unimplemented);
-    };
-    let function = context
-        .module
-        .get_function(&iter_symbol(name))
-        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?;
     let signature = context.iterator_signature(iterator)?;
+    let function = match iterator {
+        IteratorTarget::Routine(name) => context
+            .module
+            .get_function(&iter_symbol(name))
+            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?,
+        IteratorTarget::Builtin(op) => {
+            let Implementation::Iterator(symbol) = op.op().implementation else {
+                return Err(CodeGenError::UnsupportedType);
+            };
+            context.runtime_function(symbol, super::module::signature_type(&signature, context))?
+        }
+    };
     let Outputs::Yields(yields) = &signature.outputs else {
         return Err(CodeGenError::UnsupportedType);
     };
