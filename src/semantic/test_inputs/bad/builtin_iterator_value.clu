@@ -1,0 +1,1 @@
+run = proc() x: int := int$from_to end run

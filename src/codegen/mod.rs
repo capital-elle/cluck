@@ -367,7 +367,13 @@ impl<'ctx> CodeGenContext<'ctx> {
             })
     }
 
-    fn iterator_signature(&self, name: &str) -> Result<Signature, CodeGenError> {
+    fn iterator_signature(
+        &self,
+        iterator: &sem_tree::IteratorTarget,
+    ) -> Result<Signature, CodeGenError> {
+        let sem_tree::IteratorTarget::Routine(name) = iterator else {
+            return Err(CodeGenError::Unimplemented);
+        };
         self.signatures
             .borrow()
             .get(name)

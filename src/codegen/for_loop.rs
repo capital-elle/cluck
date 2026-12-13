@@ -9,7 +9,7 @@ use super::{
     HandlerBinding, LoopTargets, Symbol,
 };
 use crate::semantic::analyzer::Outputs;
-use crate::semantic::sem_tree::{Body, TypeSpec, TypedExpression};
+use crate::semantic::sem_tree::{Body, IteratorTarget, TypeSpec, TypedExpression};
 
 #[derive(Debug)]
 pub(super) struct BodyState<'ctx> {
@@ -27,15 +27,18 @@ pub(super) enum Destination<'ctx> {
 pub(super) fn codegen_for<'ctx>(
     declares: bool,
     vars: &[(String, TypeSpec)],
-    iterator: &str,
+    iterator: &IteratorTarget,
     args: &[TypedExpression],
     body: &Body,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
+    let IteratorTarget::Routine(name) = iterator else {
+        return Err(CodeGenError::Unimplemented);
+    };
     let function = context
         .module
-        .get_function(&iter_symbol(iterator))
-        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(iterator.to_owned()))?;
+        .get_function(&iter_symbol(name))
+        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?;
     let signature = context.iterator_signature(iterator)?;
     let Outputs::Yields(yields) = &signature.outputs else {
         return Err(CodeGenError::UnsupportedType);

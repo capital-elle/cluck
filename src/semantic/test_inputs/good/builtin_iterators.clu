@@ -1,0 +1,11 @@
+run = proc (a: array[string], s: sequence[bool])
+    for i: int in int$from_to(2, 1) do end
+    for j: int in int$from_to_by(3, 1, -1) do end
+    for k: int in int$from_to(9223372036854775806, 9223372036854775807) do end
+    for text: string in array[string]$elements(a) do
+        for c: char in string$chars(text) do end
+    end
+    for index: int in array[string]$indexes(a) do end
+    for flag: bool in sequence[bool]$elements(s) do end
+    for index: int in sequence[bool]$indexes(s) do end
+end run

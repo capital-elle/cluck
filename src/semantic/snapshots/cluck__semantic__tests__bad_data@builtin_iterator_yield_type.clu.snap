@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/builtin_iterator_yield_type.clu
+---
+src: |
+  run = proc() for i: int in string$chars("ab") do end end run
+err: |
+  type mismatch: expected Int, got Char at line 1, columns 14-17

@@ -44,7 +44,9 @@ res: |-
                                       Int,
                                   ),
                               ],
-                              iterator: "pair",
+                              iterator: Routine(
+                                  "pair",
+                              ),
                               args: [
                                   TypedExpression {
                                       typ: Int,
@@ -149,7 +151,9 @@ res: |-
                                       Int,
                                   ),
                               ],
-                              iterator: "pair",
+                              iterator: Routine(
+                                  "pair",
+                              ),
                               args: [
                                   TypedExpression {
                                       typ: Int,

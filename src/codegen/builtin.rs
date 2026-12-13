@@ -211,6 +211,7 @@ pub fn emit_builtin<'ctx>(
         }
         Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
         Implementation::Helper(_) => emit_helper_call(op, args, context),
+        Implementation::Iterator(_) => Err(CodeGenError::UnsupportedType),
         Implementation::Runtime(runtime) => emit_runtime_call(op, runtime, args, context),
     }
 }
