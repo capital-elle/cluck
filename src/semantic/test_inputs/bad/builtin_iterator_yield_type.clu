@@ -1,0 +1,1 @@
+run = proc() for i: int in string$chars("ab") do end end run

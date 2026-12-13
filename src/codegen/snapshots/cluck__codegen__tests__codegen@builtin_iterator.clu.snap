@@ -1,0 +1,101 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/builtin_iterator.clu
+---
+src: |
+  first = proc (a: array[string]) returns (string)
+      for text: string in array[string]$elements(a) do
+          return (text)
+      end
+      return ("")
+  end first
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.1 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
+
+  define i32 @CLU_proc_first(ptr %out, ptr %a) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %a1 = alloca ptr, align 8
+    store ptr %a, ptr %a1, align 8
+    %text = alloca ptr, align 8
+    %a2 = load ptr, ptr %a1, align 8
+    %for.stop = alloca i32, align 4
+    %for.env = alloca [4 x ptr], align 8
+    %env.slot = getelementptr inbounds ptr, ptr %for.env, i64 0
+    store ptr %for.stop, ptr %env.slot, align 8
+    %env.slot3 = getelementptr inbounds ptr, ptr %for.env, i64 1
+    store ptr %out, ptr %env.slot3, align 8
+    %env.slot4 = getelementptr inbounds ptr, ptr %for.env, i64 2
+    store ptr %a1, ptr %env.slot4, align 8
+    %env.slot5 = getelementptr inbounds ptr, ptr %for.env, i64 3
+    store ptr %text, ptr %env.slot5, align 8
+    store i32 0, ptr %for.stop, align 4
+    %status = call i32 @CLU_RT_array_elements(ptr %buffer, ptr @CLU_proc_first.for.0, ptr %for.env, ptr %a2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %stop.code = load i32, ptr %for.stop, align 4
+    switch i32 %stop.code, label %for.bad_stop [
+      i32 0, label %for.after
+      i32 1, label %for.return
+    ]
+
+  for.after:                                        ; preds = %call.ok
+    store ptr @str.1, ptr %out, align 8
+    ret i32 0
+
+  for.bad_stop:                                     ; preds = %call.ok
+    unreachable
+
+  for.return:                                       ; preds = %call.ok
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_array_elements(ptr, ptr, ptr, ptr)
+
+  define private i32 @CLU_proc_first.for.0(ptr %env, ptr %values) {
+  entry:
+    %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
+    %stop = load ptr, ptr %env.slot, align 8
+    %env.slot1 = getelementptr inbounds ptr, ptr %env, i64 1
+    %out = load ptr, ptr %env.slot1, align 8
+    %env.slot2 = getelementptr inbounds ptr, ptr %env, i64 2
+    %a = load ptr, ptr %env.slot2, align 8
+    %env.slot3 = getelementptr inbounds ptr, ptr %env, i64 3
+    %text = load ptr, ptr %env.slot3, align 8
+    %item = load ptr, ptr %values, align 8
+    store ptr %item, ptr %text, align 8
+    %text4 = load ptr, ptr %text, align 8
+    store ptr %text4, ptr %out, align 8
+    br label %for.stop
+
+  for.next:                                         ; No predecessors!
+    ret i32 0
+
+  for.break:                                        ; No predecessors!
+    ret i32 1
+
+  for.stop:                                         ; preds = %entry
+    store i32 1, ptr %stop, align 4
+    ret i32 1
+  }
+
+  declare void @CLU_RT_bad_status(i32)

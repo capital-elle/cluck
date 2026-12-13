@@ -1,0 +1,367 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/builtin_iterators.clu
+---
+src: |
+  run = proc (a: array[string], s: sequence[bool])
+      for i: int in int$from_to(2, 1) do end
+      for j: int in int$from_to_by(3, 1, -1) do end
+      for k: int in int$from_to(9223372036854775806, 9223372036854775807) do end
+      for text: string in array[string]$elements(a) do
+          for c: char in string$chars(text) do end
+      end
+      for index: int in array[string]$indexes(a) do end
+      for flag: bool in sequence[bool]$elements(s) do end
+      for index: int in sequence[bool]$indexes(s) do end
+  end run
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "run",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                          ],
+                          typ: Array(
+                              String,
+                          ),
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Sequence(
+                              Bool,
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "i",
+                                      Int,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      int$from_to,
+                                      Int,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "j",
+                                      Int,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      int$from_to_by,
+                                      Int,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              3,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$minus,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "k",
+                                      Int,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      int$from_to,
+                                      Int,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              9223372036854775806,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              9223372036854775807,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "text",
+                                      String,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      array$elements,
+                                      Array(
+                                          String,
+                                      ),
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Array(
+                                          String,
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [
+                                      For {
+                                          declares: true,
+                                          vars: [
+                                              (
+                                                  "c",
+                                                  Char,
+                                              ),
+                                          ],
+                                          iterator: Builtin(
+                                              ResolvedOp(
+                                                  string$chars,
+                                                  String,
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "text",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                          body: Body {
+                                              statements: [],
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "index",
+                                      Int,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      array$indexes,
+                                      Array(
+                                          String,
+                                      ),
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Array(
+                                          String,
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "flag",
+                                      Bool,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      sequence$elements,
+                                      Sequence(
+                                          Bool,
+                                      ),
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Sequence(
+                                          Bool,
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "s",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "index",
+                                      Int,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      sequence$indexes,
+                                      Sequence(
+                                          Bool,
+                                      ),
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Sequence(
+                                          Bool,
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "s",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [
+                  Array(
+                      String,
+                  ),
+                  Sequence(
+                      Bool,
+                  ),
+              ],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "run",
+          "test_module",
+      ),
+  ]

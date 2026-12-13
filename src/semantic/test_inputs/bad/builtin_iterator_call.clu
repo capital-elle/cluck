@@ -1,0 +1,1 @@
+run = proc() n: int := int$from_to(1, 2) end run

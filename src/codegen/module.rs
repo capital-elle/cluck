@@ -1,7 +1,7 @@
 //! Code generation for a CLU module: its procedures, iterators and clusters.
 
 use inkwell::module::Linkage;
-use inkwell::types::BasicTypeEnum;
+use inkwell::types::{BasicTypeEnum, FunctionType};
 use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
 use inkwell::AddressSpace;
 
@@ -283,22 +283,29 @@ fn declare_local<'ctx>(
     Ok(function)
 }
 
+pub(super) fn signature_type<'ctx>(
+    signature: &Signature,
+    context: &CodeGenContext<'ctx>,
+) -> FunctionType<'ctx> {
+    let mut llvm_args: Vec<BasicTypeEnum> = Vec::new();
+    if matches!(signature.outputs, Outputs::Yields(_)) {
+        let ptr = context.context.ptr_type(AddressSpace::default());
+        llvm_args.extend([BasicTypeEnum::from(ptr); 2]);
+    }
+    llvm_args.extend(signature.args.iter().map(|arg| arg.to_basic_type(context)));
+    routine_type(&llvm_args, context)
+}
+
 fn declare_function<'ctx>(
     name: &str,
     signature: Signature,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    let mut llvm_args: Vec<BasicTypeEnum> = Vec::new();
     let symbol = match signature.outputs {
         Outputs::Returns(_) => proc_symbol(name),
-        Outputs::Yields(_) => {
-            let ptr = context.context.ptr_type(AddressSpace::default());
-            llvm_args.extend([BasicTypeEnum::from(ptr); 2]);
-            iter_symbol(name)
-        }
+        Outputs::Yields(_) => iter_symbol(name),
     };
-    llvm_args.extend(signature.args.iter().map(|arg| arg.to_basic_type(context)));
-    let fn_type = routine_type(&llvm_args, context);
+    let fn_type = signature_type(&signature, context);
     let mut signatures = context.signatures.borrow_mut();
     match (signatures.get(name), context.module.get_function(&symbol)) {
         (Some(previous), Some(existing))

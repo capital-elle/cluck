@@ -11,6 +11,8 @@ foreach(symbol
     CLU_RT_array_top CLU_RT_array_addh CLU_RT_array_addl CLU_RT_array_remh CLU_RT_array_reml
     CLU_RT_array_set_low CLU_RT_array_trim
     CLU_RT_int_parse CLU_RT_int_unparse
+    CLU_RT_int_from_to CLU_RT_int_from_to_by CLU_RT_string_chars
+    CLU_RT_array_elements CLU_RT_array_indexes CLU_RT_sequence_elements CLU_RT_sequence_indexes
     CLU_RT_real_parse CLU_RT_real_unparse CLU_RT_real_exponent CLU_RT_real_mantissa
     CLU_RT_record_constructor_new CLU_RT_struct_constructor_new
     CLU_RT_sequence_new CLU_RT_sequence_constructor_addh CLU_RT_sequence_fill CLU_RT_sequence_e2s

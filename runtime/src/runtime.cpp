@@ -16,6 +16,7 @@ cluck::RuntimeString *out_of_memory = nullptr;
 cluck::RuntimeString *low_bound_overflow = nullptr;
 cluck::RuntimeString *high_bound_overflow = nullptr;
 cluck::RuntimeString *size_overflow = nullptr;
+cluck::RuntimeString *unhandled_bounds = nullptr;
 
 // No CLU code is running yet that could handle a failure, so failing to build
 // a message aborts.
@@ -69,6 +70,11 @@ uint32_t cluck::fail_high_bound_overflow(clu_slot *out)
     return fail(out, high_bound_overflow);
 }
 
+uint32_t cluck::fail_unhandled_bounds(clu_slot *out)
+{
+    return fail(out, unhandled_bounds);
+}
+
 uint32_t cluck::fail_size_overflow(clu_slot *out)
 {
     return fail(out, size_overflow);
@@ -83,6 +89,7 @@ extern "C" void CLU_RT_init(void)
     low_bound_overflow = start_up_message("low bound overflow");
     high_bound_overflow = start_up_message("high bound overflow");
     size_overflow = start_up_message("size overflow");
+    unhandled_bounds = start_up_message("unhandled exception: bounds");
     create_finalizer_table();
 }
 

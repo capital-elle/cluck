@@ -15,8 +15,8 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, ClusterRoutine, Library};
 use super::sem_tree::{
-    Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, HandlerArgs, Iter, Module,
-    OthersHandler, OwnVar, Primary, Procedure, Prototype, Routine, RoutineBody, Statement,
+    Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, HandlerArgs, Iter, IteratorTarget,
+    Module, OthersHandler, OwnVar, Primary, Procedure, Prototype, Routine, RoutineBody, Statement,
     TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 
@@ -1466,16 +1466,10 @@ impl<'lib> Analyzer<'lib> {
                     "expected an iterator invocation".to_owned(),
                 ));
             };
-            let Call::Routine {
-                name,
-                args,
-                results,
-            } = analyzer
+            let call = analyzer
                 .process_routine_call(target, args, CallKind::Iterator)
-                .map_err(|error| error.at(call.span))?
-            else {
-                unreachable!("built-in operations are procedures")
-            };
+                .map_err(|error| error.at(call.span))?;
+            let results = call.returns();
             if vars.len() != results.len() {
                 return Err(SemanticError::ForVariableCountMismatch {
                     expected: results.len(),
@@ -1485,13 +1479,17 @@ impl<'lib> Analyzer<'lib> {
             for ((_, typ), yielded) in vars.iter().zip(results) {
                 check_expression_type(yielded, typ)?;
             }
+            let (iterator, args) = match call {
+                Call::Routine { name, args, .. } => (IteratorTarget::Routine(name), args),
+                Call::Builtin { op, args } => (IteratorTarget::Builtin(op), args),
+            };
             analyzer.loop_depth += 1;
             let statements = analyzer.process_statements(&body.statements);
             analyzer.loop_depth -= 1;
             Ok(Statement::For {
                 declares: matches!(bindings, ast::ForBindings::Declarations(_)),
                 vars,
-                iterator: name,
+                iterator,
                 args,
                 body: Body {
                     statements: statements?,
@@ -1697,7 +1695,12 @@ impl<'lib> Analyzer<'lib> {
                 name,
                 parameters,
             } => {
-                self.resolve_type_operation(self.process_typespec(typ)?, name, parameters)?;
+                let owner = self.process_typespec(typ)?;
+                if let TypeSpec::Cluster(cluster) = owner {
+                    self.cluster_operation(&cluster, name, parameters)?;
+                } else {
+                    lookup_builtin(&owner, name, parameters)?;
+                }
                 Err(SemanticError::Unsupported(
                     "a type operation used as a value".to_owned(),
                 ))
@@ -1920,10 +1923,7 @@ impl<'lib> Analyzer<'lib> {
                 let routine = self.cluster_operation(&cluster, name, parameters)?;
                 return self.process_cluster_call(&cluster, name, routine, kind, args);
             }
-            let op = resolve_operation(&owner, name, parameters)?;
-            if kind == CallKind::Iterator {
-                return Err(SemanticError::NotAnIterator(op.to_string()));
-            }
+            let op = resolve_builtin(&owner, name, parameters, kind)?;
             return self.process_builtin_call(op, args);
         }
         let ast::Primary::Identifier(name) = target else {
@@ -2581,6 +2581,31 @@ pub enum Outputs {
 
 /// Find the built-in operation `name` of the resolved type `owner`.
 pub(super) fn resolve_operation(
+    owner: &TypeSpec,
+    name: &str,
+    parameters: &[ast::Constant],
+) -> Result<ResolvedOp, SemanticError> {
+    resolve_builtin(owner, name, parameters, CallKind::Procedure)
+}
+
+fn resolve_builtin(
+    owner: &TypeSpec,
+    name: &str,
+    parameters: &[ast::Constant],
+    kind: CallKind,
+) -> Result<ResolvedOp, SemanticError> {
+    let op = lookup_builtin(owner, name, parameters)?;
+    match (kind, op.op().implementation) {
+        (CallKind::Iterator, builtins::Implementation::Iterator(_)) => Ok(op),
+        (CallKind::Iterator, _) => Err(SemanticError::NotAnIterator(op.to_string())),
+        (CallKind::Procedure, builtins::Implementation::Iterator(_)) => {
+            Err(SemanticError::IteratorCall(op.to_string()))
+        }
+        (CallKind::Procedure, _) => Ok(op),
+    }
+}
+
+pub(super) fn lookup_builtin(
     owner: &TypeSpec,
     name: &str,
     parameters: &[ast::Constant],

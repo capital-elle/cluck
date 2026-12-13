@@ -32,6 +32,9 @@
 //! uint32_t CLU_RT_<type>_<operation>(clu_slot *out, <arguments>);
 //! ```
 //!
+//! Iterators take `clu_body body, void *env` after `out`. Each item goes to `body(env, values)`
+//! in the same slot layout as procedure results. Only failure writes to `out`.
+//!
 //! A result or signal value is written at the start of its slot: `int` as an `int64_t`, `real`
 //! a `double`, `bool`, `null` and `char` a `uint8_t`, and `string`, `array[t]`, `sequence[t]`,
 //! `record[...]`, `struct[...]` and `stream` a pointer. A runtime function returns its declared
@@ -361,6 +364,8 @@ pub enum Implementation {
     Inline(InlineOp),
     /// Code generation calls a function in libcluck.
     Runtime(RuntimeFn),
+    /// The runtime calls the loop body with the types in `returns` on each yield.
+    Iterator(&'static str),
     /// Code generation emits a private function for each record or struct type the operation is
     /// applied to, because what it does depends on the type's fields.
     Helper(HelperOp),
@@ -1246,9 +1251,73 @@ static CHAR_OPS: &[Operation] = &[
     char_op("copy", CHAR, CHAR, &[], CharOp::Copy),
 ];
 
+const fn iterator(
+    owner: BuiltinType,
+    name: &'static str,
+    args: &'static [OpType],
+    yields: &'static [OpType],
+    symbol: &'static str,
+) -> Operation {
+    Operation {
+        owner,
+        name,
+        args,
+        returns: yields,
+        signals: &[],
+        implementation: Implementation::Iterator(symbol),
+    }
+}
+
+static ITERATORS: &[Operation] = &[
+    iterator(BuiltinType::Int, "from_to", INTS, INT, "CLU_RT_int_from_to"),
+    iterator(
+        BuiltinType::Int,
+        "from_to_by",
+        &[OpType::Int; 3],
+        INT,
+        "CLU_RT_int_from_to_by",
+    ),
+    iterator(
+        BuiltinType::String,
+        "chars",
+        STRING,
+        CHAR,
+        "CLU_RT_string_chars",
+    ),
+    iterator(
+        BuiltinType::Array,
+        "elements",
+        OWNER,
+        ELEM,
+        "CLU_RT_array_elements",
+    ),
+    iterator(
+        BuiltinType::Array,
+        "indexes",
+        OWNER,
+        INT,
+        "CLU_RT_array_indexes",
+    ),
+    iterator(
+        BuiltinType::Sequence,
+        "elements",
+        OWNER,
+        ELEM,
+        "CLU_RT_sequence_elements",
+    ),
+    iterator(
+        BuiltinType::Sequence,
+        "indexes",
+        OWNER,
+        INT,
+        "CLU_RT_sequence_indexes",
+    ),
+];
+
 /// The operations that a CLU program can name as `T$op`.
 fn table() -> impl Iterator<Item = &'static Operation> {
     std::iter::once(&ARRAY_CREATE)
+        .chain(ITERATORS)
         .chain(ARRAY_CREATION_OPS)
         .chain(ARRAY_ACCESS_OPS)
         .chain(ARRAY_RESIZE_OPS)
@@ -1494,7 +1563,9 @@ fn satisfies_where_clause(op: &Operation, owner: &TypeSpec) -> bool {
 fn required_component_op(op: &Operation) -> Option<&'static str> {
     match op.implementation {
         Implementation::Helper(helper) => helper.component_op(),
-        Implementation::Inline(_) | Implementation::Runtime(_) => None,
+        Implementation::Inline(_) | Implementation::Runtime(_) | Implementation::Iterator(_) => {
+            None
+        }
     }
 }
 
@@ -1649,8 +1720,9 @@ mod tests {
             &RECORD_CONSTRUCTOR_NEW,
             &STRUCT_CONSTRUCTOR_NEW,
         ]) {
-            if let Implementation::Runtime(runtime) = op.implementation {
-                let symbol = runtime.symbol;
+            if let Implementation::Runtime(RuntimeFn { symbol, .. })
+            | Implementation::Iterator(symbol) = op.implementation
+            {
                 assert_ne!(
                     symbol,
                     symbol.to_ascii_lowercase(),

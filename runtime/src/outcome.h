@@ -17,6 +17,8 @@ inline constexpr uint32_t CLU_RT_NORMAL = CLU_NORMAL;
 inline constexpr uint32_t CLU_RT_FAILURE = CLU_FAILURE;
 // The first status number for declared exceptions in name order.
 inline constexpr uint32_t CLU_RT_FIRST_SIGNAL = CLU_FIRST_SIGNAL;
+inline constexpr uint32_t CLU_RT_NEXT = CLU_NEXT;
+inline constexpr uint32_t CLU_RT_STOP = CLU_STOP;
 
 namespace cluck
 {
@@ -38,6 +40,7 @@ uint32_t fail_out_of_memory(clu_slot *out);
 uint32_t fail_low_bound_overflow(clu_slot *out);
 uint32_t fail_high_bound_overflow(clu_slot *out);
 uint32_t fail_size_overflow(clu_slot *out);
+uint32_t fail_unhandled_bounds(clu_slot *out);
 } // namespace cluck
 
 #endif

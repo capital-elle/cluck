@@ -331,3 +331,69 @@ fn for_assigns_existing_variables_only_when_the_iterator_yields() {
     );
     assert_eq!(result, (String::new(), Some(11)));
 }
+
+#[test]
+fn builtin_ranges_include_the_endpoint_and_stop_on_break() {
+    let result = build_and_run(
+        "start_up = proc () returns (int)
+            total: int := 0
+            for i: int in int$from_to(2, 1) do return (1) end
+            for i: int in int$from_to_by(5, 1, -2) do
+                total := total + i
+            end
+            for i: int in int$from_to(9223372036854775806, 9223372036854775807) do
+                total := total + (i - 9223372036854775800)
+            end
+            if total ~= 22 then return (2) end
+            for i: int in int$from_to_by(3, 1, 0) do
+                total := total + i
+                if total >= 28 then break end
+            end
+            return (total)
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(28)));
+}
+
+#[test]
+fn builtin_collection_iterators_share_the_loop_body_convention() {
+    let result = build_and_run(
+        r#"start_up = proc () returns (int)
+            a: array[string] := array[string]$["a", "b"]
+            array[string]$set_low(a, -1)
+            total: int := 0
+            for text: string in array[string]$elements(a) do
+                for c: char in string$chars(text) do
+                    total := total * 10 + (char$c2i(c) - 96)
+                end
+                a[0] := "c"
+            end
+            for i: int in array[string]$indexes(a) do total := total + i end
+            s: sequence[bool] := sequence[bool]$[true, false]
+            for flag: bool in sequence[bool]$elements(s) do
+                if flag then total := total * 2 end
+            end
+            for i: int in sequence[bool]$indexes(s) do total := total + i end
+            return (total)
+         end start_up"#,
+    );
+    assert_eq!(result, (String::new(), Some(27)));
+}
+
+#[test]
+fn removing_the_next_element_raises_failure_at_the_for_statement() {
+    let result = build_and_run(
+        "start_up = proc ()
+            a: array[int] := array[int]$[1, 2]
+            for i: int in array[int]$elements(a) do
+                removed: int := array[int]$remh(a)
+            end except when failure(message: string):
+                stream$putl(stream$primary_output(), message)
+            end
+         end start_up",
+    );
+    assert_eq!(
+        result,
+        ("unhandled exception: bounds\n".to_owned(), Some(0))
+    );
+}

@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/builtin_iterator_call.clu
+---
+src: |
+  run = proc() n: int := int$from_to(1, 2) end run
+err: |
+  iterator 'int$from_to' can only be invoked by a for statement at line 1, columns 24-41

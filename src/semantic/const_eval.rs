@@ -570,7 +570,7 @@ impl Evaluator<'_, '_> {
             } => {
                 let owner = self.typespec(typ)?;
                 if !matches!(owner, TypeSpec::Cluster(_)) {
-                    analyzer::resolve_operation(&owner, name, parameters)?;
+                    analyzer::lookup_builtin(&owner, name, parameters)?;
                 }
                 return Err(SemanticError::Unsupported(
                     "a type operation used as a value".to_owned(),
@@ -791,8 +791,9 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         }
         Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
         Implementation::Inline(InlineOp::Char(char_op)) => apply_char(char_op, values),
-        // Records and structs are never constants, so nothing can apply these to constants.
+        // Records and structs are never constants, and iterators require a for statement.
         Implementation::Inline(InlineOp::Component(_) | InlineOp::Identity)
+        | Implementation::Iterator(_)
         | Implementation::Helper(_) => Err(SemanticError::InvalidState),
         Implementation::Runtime(_) => apply_runtime(op, values),
     }

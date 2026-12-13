@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/builtin_iterator_arguments.clu
+---
+src: |
+  run = proc() for i: int in int$from_to_by(1, 2) do end end run
+err: |
+  'int$from_to_by' takes 3 arguments, but was given 2 at line 1, columns 28-48

@@ -507,6 +507,12 @@ impl TypeSpec {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub enum IteratorTarget {
+    Routine(String),
+    Builtin(ResolvedOp),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Return(Vec<TypedExpression>),
     Yield(Vec<TypedExpression>),
@@ -570,7 +576,7 @@ pub enum Statement {
     For {
         declares: bool,
         vars: Vec<(String, TypeSpec)>,
-        iterator: String,
+        iterator: IteratorTarget,
         args: Vec<TypedExpression>,
         body: Body,
     },
