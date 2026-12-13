@@ -24,6 +24,7 @@ history play around with a lesser known language that still has influence on the
 ## Status
 
 cluck is currently in development, and does not yet implement the full CLU language.
+See [Implementation limits](cluck_internals/implementation-limits.md) for details on constant equates.
 
 ## Building cluck
 

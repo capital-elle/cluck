@@ -10,4 +10,4 @@ src: |
       many = sequence[bucket]$fill(300, full)
   end start_up
 err: |
-  constant evaluation failed: a constant sequence holds at most 65536 elements at line 4, columns 12-44
+  constant evaluation failed: expansion exceeds 65536 sequence elements and oneof constructors combined at line 4, columns 12-44
