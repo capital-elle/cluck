@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/unknown_tag.clu
+---
+src: |
+  t = oneof[a: int]
+  check = proc(v: t)
+      b: bool := t$is_missing(v)
+  end check
+err: |
+  type Oneof({a: Int}) has no operation 'is_missing' at line 3, columns 16-31

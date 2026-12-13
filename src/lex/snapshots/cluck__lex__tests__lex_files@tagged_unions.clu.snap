@@ -1,0 +1,18 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/tagged_unions.clu
+---
+src: |
+  OnEoF VARIANT oneof_value variant2
+tokens: |-
+  [
+      Oneof,
+      Variant,
+      Identifier(
+          "oneof_value",
+      ),
+      Identifier(
+          "variant2",
+      ),
+  ]

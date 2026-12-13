@@ -1,0 +1,106 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/tagged_unions.clu
+---
+src: |
+  choice = oneof[left, right: int, empty: null]
+  pick = proc(v: variant[data: choice]) returns (choice)
+      return (variant[data: choice]$value_data(v))
+  end pick
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "choice",
+              value: Type(
+                  Oneof(
+                      [
+                          FieldSpec {
+                              names: [
+                                  "left",
+                                  "right",
+                              ],
+                              typ: Int,
+                          },
+                          FieldSpec {
+                              names: [
+                                  "empty",
+                              ],
+                              typ: Null,
+                          },
+                      ],
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pick",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "v",
+                          ],
+                          typ: Variant(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "data",
+                                      ],
+                                      typ: Named(
+                                          "choice",
+                                      ),
+                                  },
+                              ],
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Named(
+                          "choice",
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      Invocation {
+                                          target: TypeOperation {
+                                              typ: Variant(
+                                                  [
+                                                      FieldSpec {
+                                                          names: [
+                                                              "data",
+                                                          ],
+                                                          typ: Named(
+                                                              "choice",
+                                                          ),
+                                                      },
+                                                  ],
+                                              ),
+                                              name: "value_data",
+                                              parameters: [],
+                                          },
+                                          args: [
+                                              Primary(
+                                                  Identifier(
+                                                      "v",
+                                                  ),
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

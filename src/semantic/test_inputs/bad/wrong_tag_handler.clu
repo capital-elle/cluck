@@ -1,0 +1,5 @@
+choice = oneof[n: int, empty: null]
+read = proc(c: choice) returns (int)
+    return (choice$value_n(c))
+        except when wrong_tag(x: int): return (x) end
+end read

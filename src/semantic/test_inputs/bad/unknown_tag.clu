@@ -1,0 +1,4 @@
+t = oneof[a: int]
+check = proc(v: t)
+    b: bool := t$is_missing(v)
+end check

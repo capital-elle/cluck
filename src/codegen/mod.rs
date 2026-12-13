@@ -37,6 +37,7 @@ mod record;
 mod record_ops;
 mod routine;
 mod statement;
+mod tagged_union;
 mod typespec;
 
 mod inkwell_utils;

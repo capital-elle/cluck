@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/oneof_change.clu
+---
+src: |
+  t = oneof[a: int]
+  check = proc(v: t)
+      t$change_a(v, 2)
+  end check
+err: |
+  type Oneof({a: Int}) has no operation 'change_a' at line 3, columns 5-6

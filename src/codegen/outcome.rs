@@ -16,7 +16,7 @@ use super::for_loop::Destination;
 use super::typespec::LLVMTypes;
 use super::{CodeGenContext, HandlerBinding, HandlerTarget};
 use crate::parser::ast;
-use crate::semantic::builtins::{Implementation, ResolvedOp};
+use crate::semantic::builtins::{Implementation, InlineOp, ResolvedOp, UnionOp};
 use crate::semantic::sem_tree::{
     Body, ExceptionSpec, Expression, OwnVar, Primary, RoutineBody, Statement, TypeSpec,
     TypedExpression,
@@ -209,8 +209,7 @@ impl BufferSizer<'_, '_> {
         }
     }
 
-    /// An operation that code generation emits inline doesn't use the convention, but runtime
-    /// functions and record and struct helpers do.
+    /// Runtime calls, generated helpers and inline union constructors need an outcome buffer.
     ///
     /// Peels receiver-first built-in call chains iteratively to stay stack-safe on deep chains.
     fn builtin<'a>(
@@ -222,7 +221,9 @@ impl BufferSizer<'_, '_> {
         loop {
             if matches!(
                 op.op().implementation,
-                Implementation::Runtime(_) | Implementation::Helper(_)
+                Implementation::Runtime(_)
+                    | Implementation::Helper(_)
+                    | Implementation::Inline(InlineOp::Union(UnionOp::Make))
             ) {
                 let max_signal_values = op
                     .signals()

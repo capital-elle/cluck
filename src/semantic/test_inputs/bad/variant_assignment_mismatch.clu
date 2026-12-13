@@ -1,0 +1,4 @@
+cell = variant[n: int]
+set = proc(v: cell, c: oneof[n: string])
+    cell$v_gets_o(v, c)
+end set

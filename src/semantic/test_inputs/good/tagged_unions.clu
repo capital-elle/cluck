@@ -1,0 +1,10 @@
+choice = oneof[number: int, empty: null]
+cell = variant[empty: null, number: int]
+read = proc(v: cell) returns (int)
+    c: choice := choice$make_number(7)
+    cell$v_gets_o(v, c)
+    if cell$is_empty(v) then
+        cell$change_number(v, 1)
+    end
+    return (cell$value_number(v))
+end read

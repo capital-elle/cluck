@@ -243,6 +243,8 @@ pub enum TypeSpec {
     Array(Arc<TypeSpec>),
     Sequence(Arc<TypeSpec>),
     Record(Arc<Fields>),
+    Oneof(Arc<Fields>),
+    Variant(Arc<Fields>),
     Struct(Arc<Fields>),
     /// The library's text stream type (Appendix III).
     Stream,
@@ -278,6 +280,14 @@ impl PartialEq for TypeSpec {
             TypeSpec::Record(a) => matches!(
                 other,
                 TypeSpec::Record(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
+            ),
+            TypeSpec::Oneof(a) => matches!(
+                other,
+                TypeSpec::Oneof(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
+            ),
+            TypeSpec::Variant(a) => matches!(
+                other,
+                TypeSpec::Variant(b) if Arc::ptr_eq(a, b) || a.as_ref() == b.as_ref()
             ),
             TypeSpec::Struct(a) => matches!(
                 other,
@@ -357,6 +367,14 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
                 TypeSpec::Record(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
                 _ => false,
             },
+            TypeSpec::Oneof(a) => match rhs {
+                TypeSpec::Oneof(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
+                _ => false,
+            },
+            TypeSpec::Variant(a) => match rhs {
+                TypeSpec::Variant(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
+                _ => false,
+            },
             TypeSpec::Struct(a) => match rhs {
                 TypeSpec::Struct(b) => push_arc_fields(a, b, &mut seen_fields, &mut worklist),
                 _ => false,
@@ -409,6 +427,16 @@ fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> f
             fmt_fields(fields, f, budget)?;
             f.write_str(")")
         }
+        TypeSpec::Oneof(fields) => {
+            f.write_str("Oneof(")?;
+            fmt_fields(fields, f, budget)?;
+            f.write_str(")")
+        }
+        TypeSpec::Variant(fields) => {
+            f.write_str("Variant(")?;
+            fmt_fields(fields, f, budget)?;
+            f.write_str(")")
+        }
         TypeSpec::Struct(fields) => {
             f.write_str("Struct(")?;
             fmt_fields(fields, f, budget)?;
@@ -434,6 +462,16 @@ fn fmt_fields(fields: &Fields, f: &mut fmt::Formatter<'_>, budget: &mut usize) -
 }
 
 impl TypeSpec {
+    pub(crate) fn fields(&self) -> Option<&Arc<Fields>> {
+        match self {
+            Self::Record(fields)
+            | Self::Struct(fields)
+            | Self::Oneof(fields)
+            | Self::Variant(fields) => Some(fields),
+            _ => None,
+        }
+    }
+
     /// Convert a parser type, which may name types, into the semantic tree's own copy.
     /// `named` resolves each name in the scope the type spec appears in, and `rep` is the rep of
     /// the enclosing cluster, if any.
@@ -455,12 +493,30 @@ impl TypeSpec {
             ast::TypeSpec::Sequence(inner) => {
                 TypeSpec::Sequence(Arc::new(Self::resolve(inner, rep, named)?))
             }
-            ast::TypeSpec::Record(fields) => {
-                TypeSpec::Record(Self::resolve_fields(fields, rep, named)?)
-            }
-            ast::TypeSpec::Struct(fields) => {
-                TypeSpec::Struct(Self::resolve_fields(fields, rep, named)?)
-            }
+            ast::TypeSpec::Record(fields) => TypeSpec::Record(Self::resolve_fields(
+                fields,
+                rep,
+                named,
+                SemanticError::DuplicateField,
+            )?),
+            ast::TypeSpec::Oneof(fields) => TypeSpec::Oneof(Self::resolve_fields(
+                fields,
+                rep,
+                named,
+                SemanticError::DuplicateTag,
+            )?),
+            ast::TypeSpec::Variant(fields) => TypeSpec::Variant(Self::resolve_fields(
+                fields,
+                rep,
+                named,
+                SemanticError::DuplicateTag,
+            )?),
+            ast::TypeSpec::Struct(fields) => TypeSpec::Struct(Self::resolve_fields(
+                fields,
+                rep,
+                named,
+                SemanticError::DuplicateField,
+            )?),
             ast::TypeSpec::Named(name) => named(name)?,
             ast::TypeSpec::Rep => rep.cloned().ok_or(SemanticError::RepOutsideCluster)?,
             // A routine's heading handles a whole `cvt` type before resolving the others.
@@ -472,6 +528,7 @@ impl TypeSpec {
         specs: &[ast::FieldSpec],
         rep: Option<&TypeSpec>,
         named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
+        duplicate: fn(String) -> SemanticError,
     ) -> Result<Arc<Fields>, SemanticError> {
         if specs.is_empty() {
             return Err(SemanticError::InvalidState);
@@ -486,7 +543,7 @@ impl TypeSpec {
             }
             for name in &spec.names {
                 if !seen.insert(name.as_str()) {
-                    return Err(SemanticError::DuplicateField(name.clone()));
+                    return Err(duplicate(name.clone()));
                 }
             }
         }

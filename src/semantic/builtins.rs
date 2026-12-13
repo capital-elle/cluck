@@ -87,6 +87,10 @@
 //! The runtime allocates scanned memory (`GC_MALLOC`) when any field can hold a pointer and
 //! zero-initialized pointer-free memory (`GC_MALLOC_ATOMIC`) when every field is scalar.
 //!
+//! A `oneof` or `variant` uses the record allocator for two slots. The first holds the
+//! zero-based tag index in lexicographic order. The second holds the active payload encoded
+//! as an array element word. Any possible pointer payload requires scanned storage.
+//!
 //! ## Runtime functions
 //!
 //! Each one's result, if it has one, goes in slot 0.
@@ -270,6 +274,8 @@ pub enum BuiltinType {
     Array,
     Sequence,
     Record,
+    Oneof,
+    Variant,
     Struct,
     Stream,
 }
@@ -288,6 +294,8 @@ impl BuiltinType {
             TypeSpec::Array(_) => BuiltinType::Array,
             TypeSpec::Sequence(_) => BuiltinType::Sequence,
             TypeSpec::Record(_) => BuiltinType::Record,
+            TypeSpec::Oneof(_) => BuiltinType::Oneof,
+            TypeSpec::Variant(_) => BuiltinType::Variant,
             TypeSpec::Struct(_) => BuiltinType::Struct,
             TypeSpec::Stream => BuiltinType::Stream,
             TypeSpec::Cluster(_) => return None,
@@ -305,6 +313,8 @@ impl BuiltinType {
             BuiltinType::Array => "array",
             BuiltinType::Sequence => "sequence",
             BuiltinType::Record => "record",
+            BuiltinType::Oneof => "oneof",
+            BuiltinType::Variant => "variant",
             BuiltinType::Struct => "struct",
             BuiltinType::Stream => "stream",
         }
@@ -328,10 +338,12 @@ pub enum OpType {
     Owner,
     /// The element type `t` of an `array[t]` or `sequence[t]` operation.
     Elem,
-    /// The selected component's type of a `record[...]` or `struct[...]` selector operation.
+    /// The type of the selected field or tag.
     Component,
     /// The `record[...]` with the same fields as the `struct[...]` the operation belongs to.
     OwnerRecord,
+    /// The `oneof[...]` with the same tags and payload types as the owning `variant[...]`.
+    OwnerOneof,
 }
 
 /// One built-in operation, as the reference manual's Appendix II defines it.
@@ -380,8 +392,18 @@ pub enum InlineOp {
     Real(RealOp),
     Char(CharOp),
     Component(ComponentOp),
+    Union(UnionOp),
     /// Whether two objects of a mutable type are the same object.
     Identity,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnionOp {
+    Make,
+    Is,
+    Value,
+    Change,
+    Assign,
 }
 
 /// Operations on a single selected component of a `record` or `struct`.
@@ -755,6 +777,16 @@ pub static STRUCT_CONSTRUCTOR_NEW: Operation = Operation {
     }),
 };
 
+// Both union kinds use the same GC-managed slot storage as records.
+pub static ONEOF_NEW: Operation = Operation {
+    owner: BuiltinType::Oneof,
+    ..RECORD_CONSTRUCTOR_NEW
+};
+pub static VARIANT_NEW: Operation = Operation {
+    owner: BuiltinType::Variant,
+    ..RECORD_CONSTRUCTOR_NEW
+};
+
 const COMPONENT: &[OpType] = &[OpType::Component];
 
 /// Reads a single named component of a `record` (`record$get_<name>`, Appendix II.9).
@@ -797,9 +829,114 @@ pub static STRUCT_REPLACE: Operation = Operation {
     implementation: Implementation::Helper(HelperOp::Replace),
 };
 
+const fn union_op(
+    owner: BuiltinType,
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    op: UnionOp,
+) -> Operation {
+    Operation {
+        owner,
+        name,
+        args,
+        returns,
+        signals: if matches!(op, UnionOp::Value) {
+            &["wrong_tag"]
+        } else {
+            &[]
+        },
+        implementation: Implementation::Inline(InlineOp::Union(op)),
+    }
+}
+
+static UNION_OPS: &[Operation] = &[
+    helper_op(
+        BuiltinType::Oneof,
+        "equal",
+        OWNERS,
+        BOOL,
+        HelperOp::Compare("equal"),
+    ),
+    helper_op(
+        BuiltinType::Oneof,
+        "similar",
+        OWNERS,
+        BOOL,
+        HelperOp::Compare("similar"),
+    ),
+    helper_op(BuiltinType::Oneof, "copy", OWNER, OWNER, HelperOp::Copy),
+    Operation {
+        owner: BuiltinType::Variant,
+        name: "equal",
+        args: OWNERS,
+        returns: BOOL,
+        signals: &[],
+        implementation: Implementation::Inline(InlineOp::Identity),
+    },
+    helper_op(
+        BuiltinType::Variant,
+        "similar",
+        OWNERS,
+        BOOL,
+        HelperOp::Compare("similar"),
+    ),
+    helper_op(BuiltinType::Variant, "copy", OWNER, OWNER, HelperOp::Copy),
+    union_op(
+        BuiltinType::Variant,
+        "v_gets_v",
+        OWNERS,
+        &[],
+        UnionOp::Assign,
+    ),
+    union_op(
+        BuiltinType::Variant,
+        "v_gets_o",
+        &[OpType::Owner, OpType::OwnerOneof],
+        &[],
+        UnionOp::Assign,
+    ),
+];
+
 /// Operations whose CLU name is a fixed prefix followed by a field selector, such as `get_x` or
 /// `set_x`.
-static SELECTOR_OPS: &[&Operation] = &[&RECORD_GET, &STRUCT_GET, &RECORD_SET, &STRUCT_REPLACE];
+static SELECTOR_OPS: &[&Operation] = &[
+    &RECORD_GET,
+    &STRUCT_GET,
+    &RECORD_SET,
+    &STRUCT_REPLACE,
+    &union_op(BuiltinType::Oneof, "make_", COMPONENT, OWNER, UnionOp::Make),
+    &union_op(BuiltinType::Oneof, "is_", OWNER, BOOL, UnionOp::Is),
+    &union_op(
+        BuiltinType::Oneof,
+        "value_",
+        OWNER,
+        COMPONENT,
+        UnionOp::Value,
+    ),
+    &union_op(
+        BuiltinType::Variant,
+        "make_",
+        COMPONENT,
+        OWNER,
+        UnionOp::Make,
+    ),
+    &union_op(BuiltinType::Variant, "is_", OWNER, BOOL, UnionOp::Is),
+    &union_op(
+        BuiltinType::Variant,
+        "value_",
+        OWNER,
+        COMPONENT,
+        UnionOp::Value,
+    ),
+    &union_op(
+        BuiltinType::Variant,
+        "change_",
+        &[OpType::Owner, OpType::Component],
+        &[],
+        UnionOp::Change,
+    ),
+];
 
 const fn helper_op(
     owner: BuiltinType,
@@ -1333,6 +1470,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(SEQUENCE_OPS)
         .chain(RECORD_OPS)
         .chain(STRUCT_OPS)
+        .chain(UNION_OPS)
 }
 
 /// An operation applied to a specific owner type, with that type's parameters substituted into
@@ -1355,8 +1493,12 @@ impl ResolvedOp {
         if is_selector_op(op)
             || matches!(
                 op.implementation,
-                Implementation::Inline(InlineOp::Component(_))
-                    | Implementation::Helper(HelperOp::Replace)
+                Implementation::Inline(
+                    InlineOp::Component(_)
+                        | InlineOp::Union(
+                            UnionOp::Make | UnionOp::Is | UnionOp::Value | UnionOp::Change
+                        )
+                ) | Implementation::Helper(HelperOp::Replace)
             )
             || BuiltinType::of(&owner) != Some(op.owner)
             || !satisfies_where_clause(op, &owner)
@@ -1388,9 +1530,7 @@ impl ResolvedOp {
         if !is_selector_op(op) || BuiltinType::of(&owner) != Some(op.owner) {
             return None;
         }
-        let (TypeSpec::Record(fields) | TypeSpec::Struct(fields)) = &owner else {
-            return None;
-        };
+        let fields = owner.fields()?;
         let component = &fields.as_slice().get(selector)?.typ;
         let substitute = |types: &[OpType]| -> Option<Vec<TypeSpec>> {
             types
@@ -1448,7 +1588,7 @@ impl fmt::Display for ResolvedOp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.op)?;
         if let Some(index) = self.selector {
-            if let TypeSpec::Record(fields) | TypeSpec::Struct(fields) = &self.owner {
+            if let Some(fields) = self.owner.fields() {
                 if let Some(field) = fields.as_slice().get(index) {
                     f.write_str(&field.name)?;
                 }
@@ -1495,6 +1635,10 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
             Some(TypeSpec::Record(Arc::clone(fields)))
         }
         (OpType::OwnerRecord, _) => None,
+        (OpType::OwnerOneof, TypeSpec::Variant(fields)) => {
+            Some(TypeSpec::Oneof(Arc::clone(fields)))
+        }
+        (OpType::OwnerOneof, _) => None,
     }
 }
 
@@ -1504,9 +1648,7 @@ pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
     if let Some(op) = find_in_table(owner_type, name) {
         return ResolvedOp::new(op, owner.clone());
     }
-    let (TypeSpec::Record(fields) | TypeSpec::Struct(fields)) = owner else {
-        return None;
-    };
+    let fields = owner.fields()?;
     for &op in SELECTOR_OPS {
         if op.owner != owner_type {
             continue;
@@ -1535,7 +1677,7 @@ fn satisfies_where_clause(op: &Operation, owner: &TypeSpec) -> bool {
         let Some(required) = required_component_op(op) else {
             continue;
         };
-        let (TypeSpec::Record(fields) | TypeSpec::Struct(fields)) = owner else {
+        let Some(fields) = owner.fields() else {
             return false;
         };
         if !visited.insert((op.owner, Arc::as_ptr(fields), required)) {
@@ -1543,7 +1685,7 @@ fn satisfies_where_clause(op: &Operation, owner: &TypeSpec) -> bool {
         }
         for field in fields.iter() {
             match &field.typ {
-                TypeSpec::Record(_) | TypeSpec::Struct(_) => {
+                typ if typ.fields().is_some() => {
                     match BuiltinType::of(&field.typ).and_then(|typ| find_in_table(typ, required)) {
                         Some(component_op) => worklist.push((component_op, &field.typ)),
                         None => return false,
@@ -1835,6 +1977,20 @@ mod tests {
         };
         assert_eq!(ResolvedOp::new(&CUSTOM_COMPONENT_OP, record.clone()), None);
         assert_eq!(ResolvedOp::selecting(&CUSTOM_COMPONENT_OP, record, 0), None);
+    }
+
+    #[test]
+    fn custom_union_operations_cannot_bypass_tag_selection() {
+        use crate::semantic::sem_tree::{Field, Fields};
+
+        static IS: Operation = union_op(BuiltinType::Oneof, "is_", OWNER, BOOL, UnionOp::Is);
+        let fields = Fields::new(vec![Field {
+            name: "x".to_owned(),
+            typ: TypeSpec::Int,
+        }])
+        .unwrap();
+        let owner = TypeSpec::Oneof(Arc::new(fields));
+        assert_eq!(ResolvedOp::new(&IS, owner), None);
     }
 
     #[test]

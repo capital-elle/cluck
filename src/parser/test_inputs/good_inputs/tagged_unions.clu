@@ -1,0 +1,4 @@
+choice = oneof[left, right: int, empty: null]
+pick = proc(v: variant[data: choice]) returns (choice)
+    return (variant[data: choice]$value_data(v))
+end pick

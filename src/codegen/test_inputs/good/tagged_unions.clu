@@ -1,0 +1,4 @@
+choice = oneof[text: string, empty: null]
+wrap = proc(s: string) returns (string)
+    return (choice$value_text(choice$make_text(s)))
+end wrap

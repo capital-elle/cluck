@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/variant_assignment_mismatch.clu
+---
+src: |
+  cell = variant[n: int]
+  set = proc(v: cell, c: oneof[n: string])
+      cell$v_gets_o(v, c)
+  end set
+err: |
+  type mismatch: expected Oneof({n: Int}), got Oneof({n: String}) at line 3, columns 22-23

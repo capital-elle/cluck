@@ -12,6 +12,7 @@ pub enum SemanticError {
     UndefinedSymbol(String),
     DuplicateSymbol(String),
     DuplicateField(String),
+    DuplicateTag(String),
     /// A signals clause lists the same exception name twice (§13.1).
     DuplicateException(String),
     /// A signals clause lists `failure`, which every routine can signal without listing (§13.1).
@@ -143,6 +144,7 @@ impl fmt::Display for SemanticError {
             SemanticError::Located { error, span } => write!(f, "{error} at {span}"),
             SemanticError::UndefinedSymbol(name) => write!(f, "undefined symbol '{name}'"),
             SemanticError::DuplicateSymbol(name) => write!(f, "duplicate symbol '{name}'"),
+            SemanticError::DuplicateTag(name) => write!(f, "duplicate tag '{name}'"),
             SemanticError::DuplicateField(name) => write!(f, "duplicate field '{name}'"),
             SemanticError::DuplicateException(name) => {
                 write!(f, "duplicate exception '{name}' in signals clause")

@@ -77,10 +77,10 @@ pub(super) fn emit_helper_call<'ctx>(
 pub(super) type HelperKey = (usize, usize, Option<usize>);
 
 pub(super) fn helper_key(op: &ResolvedOp) -> HelperKey {
-    let fields = match op.owner() {
-        TypeSpec::Record(fields) | TypeSpec::Struct(fields) => std::sync::Arc::as_ptr(fields),
-        _ => std::ptr::null(),
-    };
+    let fields = op
+        .owner()
+        .fields()
+        .map_or(std::ptr::null(), std::sync::Arc::as_ptr);
     (
         std::ptr::from_ref(op.op()) as usize,
         fields as usize,
@@ -133,9 +133,7 @@ fn component_helpers(op: &ResolvedOp) -> Vec<ResolvedOp> {
     let Implementation::Helper(helper) = op.op().implementation else {
         return Vec::new();
     };
-    let (Some(name), TypeSpec::Record(fields) | TypeSpec::Struct(fields)) =
-        (helper.component_op(), op.owner())
-    else {
+    let (Some(name), Some(fields)) = (helper.component_op(), op.owner().fields()) else {
         return Vec::new();
     };
     fields
@@ -181,6 +179,17 @@ fn emit_helper_body<'ctx>(
     };
     // Parameter 0 is the outcome buffer.
     let params: Vec<BasicValueEnum> = function.get_param_iter().skip(1).collect();
+    if let TypeSpec::Oneof(tags) | TypeSpec::Variant(tags) = op.owner() {
+        return super::tagged_union::emit_helper(
+            op,
+            helper,
+            tags,
+            &params,
+            result_type,
+            function,
+            context,
+        );
+    }
     match (helper, params.as_slice()) {
         (HelperOp::ShallowCopy, &[object]) => {
             let copy = shallow_copy(pointer_arg(op, object.into())?, result_type, context)?;
@@ -319,7 +328,7 @@ fn emit_copy<'ctx>(
     return_helper_value(copy.into(), result_type, context)
 }
 
-fn return_helper_value<'ctx>(
+pub(super) fn return_helper_value<'ctx>(
     result: BasicValueEnum<'ctx>,
     typ: &TypeSpec,
     context: &CodeGenContext<'ctx>,
@@ -353,7 +362,7 @@ fn fields_of(typ: &TypeSpec) -> Result<&Fields, CodeGenError> {
     }
 }
 
-fn pointer_arg<'ctx>(
+pub(super) fn pointer_arg<'ctx>(
     op: &ResolvedOp,
     arg: AnyValueEnum<'ctx>,
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
