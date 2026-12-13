@@ -23,6 +23,8 @@ pub enum TokenKind {
     Array,
     Sequence,
     Record,
+    Oneof,
+    Variant,
     Struct,
     Proc,
     Iter,
@@ -116,6 +118,8 @@ impl TokenKind {
             TokenKind::Array => "array",
             TokenKind::Sequence => "sequence",
             TokenKind::Record => "record",
+            TokenKind::Oneof => "oneof",
+            TokenKind::Variant => "variant",
             TokenKind::Struct => "struct",
             TokenKind::Proc => "proc",
             TokenKind::Iter => "iter",
@@ -263,6 +267,10 @@ pub enum Token {
     Sequence,
     #[regex("(?i)record")]
     Record,
+    #[regex("(?i)oneof")]
+    Oneof,
+    #[regex("(?i)variant")]
+    Variant,
     #[regex("(?i)struct")]
     Struct,
 
@@ -504,6 +512,8 @@ impl Token {
             Token::Array => TokenKind::Array,
             Token::Sequence => TokenKind::Sequence,
             Token::Record => TokenKind::Record,
+            Token::Oneof => TokenKind::Oneof,
+            Token::Variant => TokenKind::Variant,
             Token::Struct => TokenKind::Struct,
             Token::Proc => TokenKind::Proc,
             Token::Iter => TokenKind::Iter,
