@@ -65,3 +65,49 @@ fn uncaught_wrong_tag_stops_before_decoding_the_payload() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(output.stderr, b"failure: unhandled exception: wrong_tag\n");
 }
+
+#[test]
+fn conversions_and_shallow_copy_share_the_record_but_keep_independent_tags() {
+    let (_, code) = build_and_run(
+        r#"box = record[x: int]
+           choice = oneof[item: box, other: box, count: int]
+           cell = variant[count: int, other: box, item: box]
+           start_up = proc() returns (int)
+               b: box := box${x: 42}
+               c: choice := choice$make_item(b)
+               v: cell := choice$o2v(c)
+               w: cell := cell$copy1(v)
+               if v = choice$o2v(c) cor v = w cor ~cell$similar1(v, w) then return (1) end
+               deep: cell := cell$copy(v)
+               if ~cell$similar(v, deep) cor cell$similar1(v, deep) then return (2) end
+               if cell$similar1(v, cell$make_other(b)) then return (3) end
+               saved: choice := choice$v2o(v)
+               cell$change_count(v, -7)
+               b.x := 9
+               if choice$value_item(c).x ~= 9 cor choice$value_item(saved).x ~= 9 then return (4) end
+               if cell$value_item(w).x ~= 9 cor cell$value_item(deep).x ~= 42 then return (5) end
+               if ~cell$similar1(choice$o2v(choice$v2o(v)), cell$make_count(-7)) then return (6) end
+               return (0)
+           end start_up"#,
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn similar1_uses_nested_equality_without_requiring_copy_or_similar() {
+    let (_, code) = build_and_run(
+        r#"sink = record[out: stream]
+           wrapped = oneof[log: sink]
+           choice = oneof[data: wrapped]
+           cell = variant[data: wrapped]
+           start_up = proc() returns (int)
+               s: sink := sink${out: stream$primary_output()}
+               v: cell := cell$make_data(wrapped$make_log(s))
+               c: choice := choice$v2o(cell$copy1(v))
+               w: cell := cell$make_data(wrapped$make_log(s))
+               if ~cell$similar1(choice$o2v(c), w) then return (1) end
+               return (0)
+           end start_up"#,
+    );
+    assert_eq!(code, Some(0));
+}

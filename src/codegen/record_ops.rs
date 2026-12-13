@@ -1,8 +1,6 @@
-//! Code generation for the record and struct operations on whole objects (Appendix II.9, II.10).
-//!
-//! `record$equal` is inline. Every other one is a private helper function, emitted the first
-//! time the module uses it for a type, because what it does depends on the type's fields. A
-//! helper follows the routine convention, so its callers handle `failure` like any other call.
+//! Private helpers for records, structs and tagged unions (Appendix II.9–II.12).
+//! Each helper is emitted on first use and follows the routine convention so callers
+//! handle `failure` like any other call.
 
 use std::collections::HashSet;
 
