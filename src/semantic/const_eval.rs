@@ -305,7 +305,10 @@ fn collect_type_references(
         ast::TypeSpec::Array(inner) | ast::TypeSpec::Sequence(inner) => {
             collect_type_references(inner, span, index, found)
         }
-        ast::TypeSpec::Record(fields) | ast::TypeSpec::Struct(fields) => {
+        ast::TypeSpec::Oneof(fields)
+        | ast::TypeSpec::Variant(fields)
+        | ast::TypeSpec::Record(fields)
+        | ast::TypeSpec::Struct(fields) => {
             for field in fields {
                 collect_type_references(&field.typ, span, index, found);
             }

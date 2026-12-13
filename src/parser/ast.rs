@@ -162,6 +162,8 @@ pub enum TypeSpec {
     Array(Box<TypeSpec>),
     Sequence(Box<TypeSpec>),
     Record(Vec<FieldSpec>),
+    Oneof(Vec<FieldSpec>),
+    Variant(Vec<FieldSpec>),
     Struct(Vec<FieldSpec>),
     /// A type named by an identifier rather than a reserved word, such as `stream`.
     Named(String),

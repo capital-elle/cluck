@@ -455,6 +455,9 @@ impl TypeSpec {
             ast::TypeSpec::Sequence(inner) => {
                 TypeSpec::Sequence(Arc::new(Self::resolve(inner, rep, named)?))
             }
+            ast::TypeSpec::Oneof(_) | ast::TypeSpec::Variant(_) => {
+                return Err(SemanticError::InvalidState)
+            }
             ast::TypeSpec::Record(fields) => {
                 TypeSpec::Record(Self::resolve_fields(fields, rep, named)?)
             }

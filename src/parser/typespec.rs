@@ -19,6 +19,8 @@ pub(super) fn is_type_keyword(token: &Token) -> bool {
             | Token::Array
             | Token::Sequence
             | Token::Record
+            | Token::Oneof
+            | Token::Variant
             | Token::Struct
             | Token::Rep
             | Token::Cvt
@@ -42,6 +44,8 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Array => parse_element_type(ts).map(TypeSpec::Array),
         Token::Sequence => parse_element_type(ts).map(TypeSpec::Sequence),
         Token::Record => parse_field_spec_list(ts).map(TypeSpec::Record),
+        Token::Oneof => parse_field_spec_list(ts).map(TypeSpec::Oneof),
+        Token::Variant => parse_field_spec_list(ts).map(TypeSpec::Variant),
         Token::Struct => parse_field_spec_list(ts).map(TypeSpec::Struct),
         Token::Identifier(name) => Ok(TypeSpec::Named(name)),
         Token::Rep => Ok(TypeSpec::Rep),
