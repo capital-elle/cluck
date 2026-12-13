@@ -1,0 +1,5 @@
+start_up = proc()
+    bucket = oneof[items: sequence[int]]
+    full = bucket$make_items(sequence[int]$fill(300, 1))
+    many = sequence[bucket]$fill(300, full)
+end start_up

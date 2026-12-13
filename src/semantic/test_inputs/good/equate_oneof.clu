@@ -1,0 +1,15 @@
+start_up = proc()
+    choice = oneof[text, label: string, count: int, box: record[x: int]]
+    greeting = choice$make_text("hi")
+    copied = choice$copy(greeting)
+    matches = choice$is_text(copied) cand ~choice$is_box(copied)
+    same = copied = choice$make_text("h" || "i")
+    different = greeting ~= choice$make_text("bye") cand
+                ~choice$similar(greeting, choice$make_label("hi"))
+    skipped = true cor choice$value_count(greeting) = 0
+    text = choice$value_text(copied)
+
+    flags: sequence[bool] := sequence[bool]$[matches, same, different, skipped]
+    s: string := text
+    c: choice := copied
+end start_up

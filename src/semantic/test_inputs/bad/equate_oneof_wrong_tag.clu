@@ -1,0 +1,5 @@
+start_up = proc()
+    choice = oneof[n: int, empty: null]
+    c = choice$make_empty(nil)
+    n = 2 + choice$value_n(c)
+end start_up

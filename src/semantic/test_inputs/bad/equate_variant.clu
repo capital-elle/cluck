@@ -1,0 +1,4 @@
+start_up = proc()
+    cell = variant[n: int]
+    c = cell$make_n(1)
+end start_up

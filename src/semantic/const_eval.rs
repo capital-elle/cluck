@@ -13,7 +13,8 @@ use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
 use super::builtins::{
-    self, BoolOp, BuiltinType, CharOp, Implementation, InlineOp, IntOp, NullOp, RealOp, ResolvedOp,
+    self, BoolOp, BuiltinType, CharOp, HelperOp, Implementation, InlineOp, IntOp, NullOp, RealOp,
+    ResolvedOp, UnionOp,
 };
 use super::error::SemanticError;
 use super::sem_tree::{Expression, Primary, TypeSpec, TypedExpression};
@@ -33,11 +34,16 @@ pub enum ConstValue {
         elem_type: TypeSpec,
         elems: Arc<[ConstValue]>,
     },
+    Oneof {
+        constructor: Arc<ResolvedOp>,
+        payload: Arc<ConstValue>,
+    },
 }
 
 impl ConstValue {
     pub fn typ(&self) -> TypeSpec {
         match self {
+            ConstValue::Oneof { constructor, .. } => constructor.owner().clone(),
             ConstValue::Null => TypeSpec::Null,
             ConstValue::Bool(_) => TypeSpec::Bool,
             ConstValue::Int(_) => TypeSpec::Int,
@@ -52,6 +58,16 @@ impl ConstValue {
 
     pub fn to_primary(&self) -> Primary {
         match self {
+            ConstValue::Oneof {
+                constructor,
+                payload,
+            } => Primary::BuiltinCall {
+                op: constructor.as_ref().clone(),
+                args: vec![TypedExpression {
+                    typ: payload.typ(),
+                    exp: Expression::Primary(payload.to_primary()),
+                }],
+            },
             ConstValue::Null => Primary::Nil,
             ConstValue::Bool(b) => Primary::BoolLiteral(*b),
             ConstValue::Int(i) => Primary::IntLiteral(*i),
@@ -90,6 +106,7 @@ pub fn is_constant_type(typ: &TypeSpec) -> bool {
             | TypeSpec::Char
             | TypeSpec::String
             | TypeSpec::Sequence(_)
+            | TypeSpec::Oneof(_)
     )
 }
 
@@ -621,9 +638,9 @@ impl Evaluator<'_, '_> {
                 .map_err(|error| error.at(val.span))?;
             if let Outcome::Value(value) = outcome {
                 // Checked per element, so repeating a large equate can't pile up copies first.
-                total += nested_elements(&value) + 1;
-                if total > MAX_CONSTANT_SEQUENCE_ELEMENTS {
-                    return Err(sequence_too_large());
+                total += expansion_size(&value, 1)? + 1;
+                if total > MAX_CONSTANT_EXPANSION_SIZE {
+                    return Err(expansion_too_large());
                 }
                 elems.push(value);
             }
@@ -794,13 +811,49 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         }
         Implementation::Inline(InlineOp::Real(real_op)) => apply_real(real_op, values),
         Implementation::Inline(InlineOp::Char(char_op)) => apply_char(char_op, values),
-        // Constant evaluation does not yet support structs or oneofs.
+        Implementation::Inline(InlineOp::Union(_)) | Implementation::Helper(_)
+            if matches!(op.owner(), TypeSpec::Oneof(_)) =>
+        {
+            apply_oneof(op, values)
+        }
         Implementation::Inline(
             InlineOp::Component(_) | InlineOp::Union(_) | InlineOp::Identity,
         )
         | Implementation::Iterator(_)
         | Implementation::Helper(_) => Err(SemanticError::InvalidState),
         Implementation::Runtime(_) => apply_runtime(op, values),
+    }
+}
+
+fn apply_oneof(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ConstValue::{Bool, Oneof};
+    use Implementation::{Helper, Inline};
+    use InlineOp::Union;
+
+    match (op.op().implementation, values) {
+        (Inline(Union(UnionOp::Make)), [payload]) => check_expansion(Oneof {
+            constructor: Arc::new(op.clone()),
+            payload: Arc::new(payload.clone()),
+        }),
+        (Inline(Union(UnionOp::Is)), [Oneof { constructor, .. }]) => {
+            Ok(Bool(constructor.selector() == op.selector()))
+        }
+        (
+            Inline(Union(UnionOp::Value)),
+            [Oneof {
+                constructor,
+                payload,
+            }],
+        ) => {
+            if constructor.selector() != op.selector() {
+                return Err(signal(&op.to_string(), "wrong_tag"));
+            }
+            Ok(payload.as_ref().clone())
+        }
+        // For constant payloads that support both comparisons, equal and similar agree.
+        (Helper(HelperOp::Compare(_)), [a, b]) => Ok(Bool(a == b)),
+        (Helper(HelperOp::Copy), [value]) => Ok(value.clone()),
+        _ => Err(SemanticError::InvalidState),
     }
 }
 
@@ -898,11 +951,10 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
     }
 }
 
-/// The most elements, counting those of nested sequences, that a constant sequence may hold.
-/// Every use of an equate rebuilds its sequence one element at a time, so without a limit a
-/// short equate such as `sequence[int]$fill(1000000000, 0)` would exhaust the compiler's memory
-/// and emit a call per element at each use.
-const MAX_CONSTANT_SEQUENCE_ELEMENTS: usize = 65_536;
+/// Each use rebuilds the constant with one call per sequence element and oneof constructor.
+const MAX_CONSTANT_EXPANSION_SIZE: usize = 65_536;
+/// Bound recursion when evaluating and lowering values built across multiple equates.
+const MAX_CONSTANT_NESTING: usize = 64;
 
 /// Apply a sequence operation, as libcluck's sequence.cpp does.
 fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
@@ -917,14 +969,17 @@ fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, 
             if *size < 0 {
                 return Err(signal("sequence$fill", "negative_size"));
             }
-            let total = u64::try_from(nested_elements(elem) + 1)
+            if *size == 0 {
+                return make(vec![]);
+            }
+            let total = u64::try_from(expansion_size(elem, 1)? + 1)
                 .ok()
                 .and_then(|each| each.checked_mul(*size as u64));
             match total {
-                Some(total) if total <= MAX_CONSTANT_SEQUENCE_ELEMENTS as u64 => {
+                Some(total) if total <= MAX_CONSTANT_EXPANSION_SIZE as u64 => {
                     make(vec![elem.clone(); *size as usize])
                 }
-                _ => Err(sequence_too_large()),
+                _ => Err(expansion_too_large()),
             }
         }
         ("e2s", [elem]) => make(vec![elem.clone()]),
@@ -986,29 +1041,42 @@ fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, 
 }
 
 fn new_sequence(elem_type: &TypeSpec, elems: Vec<ConstValue>) -> Result<ConstValue, SemanticError> {
-    let total: usize = elems.iter().map(|elem| nested_elements(elem) + 1).sum();
-    if total > MAX_CONSTANT_SEQUENCE_ELEMENTS {
-        return Err(sequence_too_large());
-    }
-    Ok(ConstValue::Sequence {
+    check_expansion(ConstValue::Sequence {
         elem_type: elem_type.clone(),
         elems: elems.into(),
     })
 }
 
-/// The elements of a sequence, counting those of nested sequences, or 0 for any other value.
-fn nested_elements(value: &ConstValue) -> usize {
-    match value {
-        ConstValue::Sequence { elems, .. } => {
-            elems.iter().map(|elem| nested_elements(elem) + 1).sum()
-        }
-        _ => 0,
-    }
+fn check_expansion(value: ConstValue) -> Result<ConstValue, SemanticError> {
+    expansion_size(&value, 0)?;
+    Ok(value)
 }
 
-fn sequence_too_large() -> SemanticError {
+fn expansion_size(value: &ConstValue, depth: usize) -> Result<usize, SemanticError> {
+    // A oneof expands to one constructor call, a sequence to one addh call per element.
+    let children = match value {
+        ConstValue::Oneof { payload, .. } => std::slice::from_ref(payload.as_ref()),
+        ConstValue::Sequence { elems, .. } => elems.as_ref(),
+        _ => return Ok(0),
+    };
+    if depth == MAX_CONSTANT_NESTING {
+        return Err(SemanticError::ConstantEvaluation(format!(
+            "constant nesting exceeds {MAX_CONSTANT_NESTING} levels of sequence and oneof values"
+        )));
+    }
+    let mut size = 0;
+    for child in children {
+        size += expansion_size(child, depth + 1)? + 1;
+        if size > MAX_CONSTANT_EXPANSION_SIZE {
+            return Err(expansion_too_large());
+        }
+    }
+    Ok(size)
+}
+
+fn expansion_too_large() -> SemanticError {
     SemanticError::ConstantEvaluation(format!(
-        "a constant sequence holds at most {MAX_CONSTANT_SEQUENCE_ELEMENTS} elements"
+        "expansion exceeds {MAX_CONSTANT_EXPANSION_SIZE} sequence elements and oneof constructors combined"
     ))
 }
 
@@ -1682,13 +1750,19 @@ mod tests {
     }
 
     #[test]
-    fn constant_sequences_are_limited_in_their_total_elements() {
+    fn constant_expansion_counts_sequence_elements_and_oneof_constructors() {
         let fits = [
             "sequence[int]$fill(65536, 0)",
+            "oneof[s: sequence[int]]$make_s(sequence[int]$fill(65535, 0))",
+            "sequence[oneof[n: int]]$fill(32768, oneof[n: int]$make_n(0))",
             "sequence[sequence[int]]$fill(255, sequence[int]$fill(256, 0))",
         ];
         let too_large = [
             "sequence[int]$fill(65537, 0)",
+            "oneof[s: sequence[int]]$make_s(sequence[int]$fill(65536, 0))",
+            "sequence[oneof[n: int]]$fill(32769, oneof[n: int]$make_n(0))",
+            "sequence[oneof[v: oneof[n: int]]]$fill(32768, \
+             oneof[v: oneof[n: int]]$make_v(oneof[n: int]$make_n(0)))",
             "sequence[int]$fill(9223372036854775807, 0)",
             "sequence[sequence[int]]$fill(300, sequence[int]$fill(300, 0))",
             "sequence[int]$addh(sequence[int]$fill(65536, 0), 1)",
@@ -1708,8 +1782,40 @@ mod tests {
             let error = analyze(expression).expect_err(expression);
             assert_eq!(
                 error.to_string(),
-                "constant evaluation failed: a constant sequence holds at most 65536 elements",
+                "constant evaluation failed: expansion exceeds 65536 sequence elements and oneof constructors combined",
                 "{expression}"
+            );
+        }
+    }
+
+    #[test]
+    fn constant_nesting_counts_sequences_and_oneofs_across_equates() {
+        let mut src = String::from("start_up = proc()\nt1 = sequence[int]\nv1 = t1$new()\n");
+        for i in 2..=64 {
+            let prev = i - 1;
+            if i % 2 == 0 {
+                src.push_str(&format!(
+                    "t{i} = sequence[t{prev}]\nv{i} = t{i}$[v{prev}]\n"
+                ));
+            } else {
+                src.push_str(&format!(
+                    "t{i} = oneof[n: t{prev}]\nv{i} = t{i}$make_n(v{prev})\n"
+                ));
+            }
+        }
+        let analyze = |body: &str| analyze_str(&format!("{src}{body}\nend start_up")).0;
+        analyze("x: t64 := v64").unwrap();
+        analyze("x = sequence[t64]$fill(0, v64)").unwrap();
+        for body in [
+            "x = oneof[n: t64]$make_n(v64)",
+            "x = sequence[t64]$[v64]",
+            "x = sequence[t64]$fill(1, v64)",
+            "x = sequence[t64]$e2s(v64)",
+            "x = sequence[t64]$addh(sequence[t64]$new(), v64)",
+        ] {
+            assert_eq!(
+                analyze(body).unwrap_err().to_string(),
+                "constant evaluation failed: constant nesting exceeds 64 levels of sequence and oneof values"
             );
         }
     }

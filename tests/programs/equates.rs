@@ -351,3 +351,27 @@ fn sequence_equates_are_folded_at_compile_time() {
     assert_eq!(stdout, "3\n20\n40\n2\n30\n0\n4\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn equated_oneofs_keep_their_tags_and_nested_payloads() {
+    let (stdout, code) = build_and_run(
+        r#"choice = oneof[text: string, empty: null, data: record[x: int]]
+           wrapper = oneof[wrapped: choice, count: int]
+           missing = choice$make_empty(nil)
+           message = wrapper$make_wrapped(choice$make_text("cl" || "uck"))
+           read = proc(w: wrapper) returns (string)
+               return (choice$value_text(wrapper$value_wrapped(w)))
+           end read
+
+           start_up = proc() returns (int)
+               messages = sequence[wrapper]$[wrapper$copy(message)]
+               same = messages[1] = wrapper$make_wrapped(choice$make_text("cluck"))
+               xs: sequence[wrapper] := messages
+               if ~same cor ~choice$is_empty(missing) then return (1) end
+               stream$putl(stream$primary_output(), read(xs[1]))
+               return (0)
+           end start_up"#,
+    );
+    assert_eq!(stdout, "cluck\n");
+    assert_eq!(code, Some(0));
+}

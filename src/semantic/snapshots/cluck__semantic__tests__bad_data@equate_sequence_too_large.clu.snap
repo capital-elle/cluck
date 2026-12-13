@@ -9,4 +9,4 @@ src: |
       q = sequence[int]$fill(65537, 0)
   end start_up
 err: |
-  constant evaluation failed: a constant sequence holds at most 65536 elements at line 2, columns 9-37
+  constant evaluation failed: expansion exceeds 65536 sequence elements and oneof constructors combined at line 2, columns 9-37
