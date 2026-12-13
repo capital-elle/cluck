@@ -1,0 +1,192 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/union_conversions.clu
+---
+src: |
+  choice = oneof[out: stream, n: int]
+  cell = variant[n: int, out: stream]
+  round_trip = proc(c: choice) returns (choice)
+      v: cell := choice$o2v(c)
+      return (choice$v2o(cell$copy1(v)))
+  end round_trip
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "round_trip",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "c",
+                          ],
+                          typ: Oneof(
+                              {
+                                  n: Int,
+                                  out: Stream,
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Oneof(
+                          {
+                              n: Int,
+                              out: Stream,
+                          },
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "v",
+                              typ: Variant(
+                                  {
+                                      n: Int,
+                                      out: Stream,
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Variant(
+                                      {
+                                          n: Int,
+                                          out: Stream,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              oneof$o2v,
+                                              Oneof(
+                                                  {
+                                                      n: Int,
+                                                      out: Stream,
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Oneof(
+                                                      {
+                                                          n: Int,
+                                                          out: Stream,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "c",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Oneof(
+                                          {
+                                              n: Int,
+                                              out: Stream,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  oneof$v2o,
+                                                  Oneof(
+                                                      {
+                                                          n: Int,
+                                                          out: Stream,
+                                                      },
+                                                  ),
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Variant(
+                                                          {
+                                                              n: Int,
+                                                              out: Stream,
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  variant$copy1,
+                                                                  Variant(
+                                                                      {
+                                                                          n: Int,
+                                                                          out: Stream,
+                                                                      },
+                                                                  ),
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Variant(
+                                                                          {
+                                                                              n: Int,
+                                                                              out: Stream,
+                                                                          },
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "v",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "round_trip",
+          Proc {
+              name: "round_trip",
+              args: [
+                  Oneof(
+                      {
+                          n: Int,
+                          out: Stream,
+                      },
+                  ),
+              ],
+              returns: [
+                  Oneof(
+                      {
+                          n: Int,
+                          out: Stream,
+                      },
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "round_trip",
+          "test_module",
+      ),
+  ]

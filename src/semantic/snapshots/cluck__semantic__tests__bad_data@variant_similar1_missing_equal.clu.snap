@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/variant_similar1_missing_equal.clu
+---
+src: |
+  % Valid CLU once stream$equal (Appendix III.4) is implemented.
+  cell = variant[n: int, out: stream]
+  check = proc() returns (bool)
+      v: cell := cell$make_n(1)
+      return (cell$similar1(v, v))
+  end check
+err: |
+  type Variant({n: Int, out: Stream}) has no operation 'similar1' at line 5, columns 13-32

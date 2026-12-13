@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/oneof_v2o_tags.clu
+---
+src: |
+  choice = oneof[n: int]
+  convert = proc(v: variant[m: int]) returns (choice)
+      return (choice$v2o(v))
+  end convert
+err: |
+  type mismatch: expected Variant({n: Int}), got Variant({m: Int}) at line 3, columns 24-25

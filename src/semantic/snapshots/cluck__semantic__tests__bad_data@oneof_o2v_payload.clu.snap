@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/oneof_o2v_payload.clu
+---
+src: |
+  choice = oneof[n: int]
+  convert = proc(c: choice) returns (variant[n: string])
+      return (choice$o2v(c))
+  end convert
+err: |
+  type mismatch: expected Variant({n: String}), got Variant({n: Int}) at line 3, columns 13-26

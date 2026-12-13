@@ -344,6 +344,8 @@ pub enum OpType {
     OwnerRecord,
     /// The `oneof[...]` with the same tags and payload types as the owning `variant[...]`.
     OwnerOneof,
+    /// The `variant[...]` with the same tags and payload types as the owning `oneof[...]`.
+    OwnerVariant,
 }
 
 /// One built-in operation, as the reference manual's Appendix II defines it.
@@ -378,8 +380,7 @@ pub enum Implementation {
     Runtime(RuntimeFn),
     /// The runtime calls the loop body with the types in `returns` on each yield.
     Iterator(&'static str),
-    /// Code generation emits a private function for each record or struct type the operation is
-    /// applied to, because what it does depends on the type's fields.
+    /// Code generation emits a private function specialized to the owner's fields or tags.
     Helper(HelperOp),
 }
 
@@ -413,13 +414,13 @@ pub enum ComponentOp {
     Set,
 }
 
-/// The record and struct operations that code generation emits as helper functions.
+/// Operations on records, structs and tagged unions emitted as helper functions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HelperOp {
-    /// Compares corresponding components in canonical order with the named operation of each
-    /// component's type, and stops at the first false.
+    /// Compare fields in canonical order or, for matching tags, compare the active payload
+    /// using the named operation.
     Compare(&'static str),
-    /// A new object of the result type, holding the same components.
+    /// A new object of the result type with the same fields or tag and payload.
     ShallowCopy,
     /// A new object holding each component's type's `copy` of that component.
     Copy,
@@ -853,6 +854,20 @@ const fn union_op(
 static UNION_OPS: &[Operation] = &[
     helper_op(
         BuiltinType::Oneof,
+        "o2v",
+        OWNER,
+        &[OpType::OwnerVariant],
+        HelperOp::ShallowCopy,
+    ),
+    helper_op(
+        BuiltinType::Oneof,
+        "v2o",
+        &[OpType::OwnerVariant],
+        OWNER,
+        HelperOp::ShallowCopy,
+    ),
+    helper_op(
+        BuiltinType::Oneof,
         "equal",
         OWNERS,
         BOOL,
@@ -881,7 +896,21 @@ static UNION_OPS: &[Operation] = &[
         BOOL,
         HelperOp::Compare("similar"),
     ),
+    helper_op(
+        BuiltinType::Variant,
+        "similar1",
+        OWNERS,
+        BOOL,
+        HelperOp::Compare("equal"),
+    ),
     helper_op(BuiltinType::Variant, "copy", OWNER, OWNER, HelperOp::Copy),
+    helper_op(
+        BuiltinType::Variant,
+        "copy1",
+        OWNER,
+        OWNER,
+        HelperOp::ShallowCopy,
+    ),
     union_op(
         BuiltinType::Variant,
         "v_gets_v",
@@ -1639,6 +1668,10 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
             Some(TypeSpec::Oneof(Arc::clone(fields)))
         }
         (OpType::OwnerOneof, _) => None,
+        (OpType::OwnerVariant, TypeSpec::Oneof(fields)) => {
+            Some(TypeSpec::Variant(Arc::clone(fields)))
+        }
+        (OpType::OwnerVariant, _) => None,
     }
 }
 

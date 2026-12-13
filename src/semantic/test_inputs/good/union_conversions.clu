@@ -1,0 +1,6 @@
+choice = oneof[out: stream, n: int]
+cell = variant[n: int, out: stream]
+round_trip = proc(c: choice) returns (choice)
+    v: cell := choice$o2v(c)
+    return (choice$v2o(cell$copy1(v)))
+end round_trip

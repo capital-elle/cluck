@@ -1,0 +1,6 @@
+% Valid CLU once stream$equal (Appendix III.4) is implemented.
+cell = variant[n: int, out: stream]
+check = proc() returns (bool)
+    v: cell := cell$make_n(1)
+    return (cell$similar1(v, v))
+end check

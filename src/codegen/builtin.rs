@@ -254,6 +254,7 @@ fn emit_runtime_call<'ctx>(
             | OpType::ElemArray
             | OpType::Owner
             | OpType::OwnerOneof
+            | OpType::OwnerVariant
             | OpType::OwnerRecord => to_call_arg(val),
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -303,6 +304,7 @@ fn runtime_function<'ctx>(
                 | OpType::ElemArray
                 | OpType::Owner
                 | OpType::OwnerOneof
+                | OpType::OwnerVariant
                 | OpType::OwnerRecord => typ.to_basic_type(context),
             })
         })
