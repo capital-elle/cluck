@@ -229,6 +229,11 @@ pub enum Statement {
         condition: SpannedExpression,
         body: Body,
     },
+    /// `tagcase expression tag_arm { tag_arm } end` (CLU §11.6).
+    TagCase {
+        subject: SpannedExpression,
+        arms: Vec<Spanned<TagArm>>,
+    },
     Break,
     Continue,
     /// `begin <body> end`: groups statements in a new scope.
@@ -271,6 +276,14 @@ pub enum Statement {
         target: Primary,
         args: Vec<SpannedExpression>,
     },
+}
+
+/// One `tag name, ... [ ( idn : type_spec ) ] : body` arm of a `tagcase` statement (CLU §11.6).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TagArm {
+    pub tags: Vec<String>,
+    pub binding: Option<(String, TypeSpec)>,
+    pub body: Body,
 }
 
 /// Arguments accepted by a `when` handler: typed declarations, or `(*)` to discard any values

@@ -1,0 +1,12 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/tagcase_no_arms.clu
+---
+src: |
+  p = proc(s: oneof[a: int])
+      tagcase s
+      end
+  end p
+err: |
+  unexpected token end, expected tag at line 3, columns 5-8
