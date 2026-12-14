@@ -134,6 +134,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           TagCase {
                               subject: TypedExpression {
@@ -161,6 +162,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           TagCase {
                               subject: TypedExpression {
@@ -242,6 +244,7 @@ res: |-
                                       },
                                   },
                               ],
+                              others: None,
                           },
                           Return(
                               [

@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/tagcase_others_all_covered.clu
+---
+src: |
+  p = proc(s: oneof[a: int, b, c: null])
+      tagcase s
+          tag a:
+          tag b, c:
+          others:
+      end
+  end p
+err: |
+  tagcase names every tag of type Oneof({a: Int, b: Null, c: Null}), so it cannot have an others arm at line 5, columns 9-15
