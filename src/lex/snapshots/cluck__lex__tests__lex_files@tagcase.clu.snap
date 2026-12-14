@@ -1,0 +1,22 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/tagcase.clu
+---
+src: |
+  tagcase TAG Tag tags tagcases tag_arm
+tokens: |-
+  [
+      Tagcase,
+      Tag,
+      Tag,
+      Identifier(
+          "tags",
+      ),
+      Identifier(
+          "tagcases",
+      ),
+      Identifier(
+          "tag_arm",
+      ),
+  ]

@@ -111,3 +111,102 @@ fn similar1_uses_nested_equality_without_requiring_copy_or_similar() {
     );
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn tagcase_selects_the_arm_by_canonical_tag_and_binds_its_value() {
+    // Declaration order, canonical (alphabetical) order and arm order all differ, so an arm
+    // keyed by source position would pick the wrong body.
+    let (_, code) = build_and_run(
+        r#"shape = oneof[square: int, circle: real, dot, none: null]
+           describe = proc(s: shape) returns (int)
+               n: int := 0
+               tagcase s
+                   tag none, dot: n := 1
+                   tag circle (r: real): if r > 1.5 then n := 20 else n := 2 end
+                   tag square (w: int): n := 300 + w
+               end
+               return (n + 1000)
+           end describe
+           start_up = proc() returns (int)
+               if describe(shape$make_none(nil)) ~= 1001 then return (1) end
+               if describe(shape$make_dot(nil)) ~= 1001 then return (2) end
+               if describe(shape$make_circle(2.5)) ~= 1020 then return (3) end
+               if describe(shape$make_square(7)) ~= 1307 then return (4) end
+               return (0)
+           end start_up"#,
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn tagcase_reads_its_subject_once_and_composes_with_control_flow() {
+    let (_, code) = build_and_run(
+        r#"cell = variant[n: int, text: string]
+           counter = record[calls: int]
+           pick = proc(k: counter, v: cell) returns (cell)
+               k.calls := k.calls + 1
+               return (v)
+           end pick
+           name = proc(v: cell) returns (string)
+               tagcase v
+                   tag n: return ("number")
+                   tag text (s: string): return (s)
+               end
+           end name
+           start_up = proc() returns (int)
+               k: counter := counter${calls: 0}
+               v: cell := cell$make_n(5)
+               tagcase pick(k, v)
+                   tag n (x: int):
+                       cell$change_text(v, "changed")
+                       if x ~= 5 then return (1) end
+                   tag text: return (2)
+               end
+               if k.calls ~= 1 cor name(v) ~= "changed" then return (3) end
+               total: int := 0
+               i: int := 0
+               while true do
+                   i := i + 1
+                   if int$mod(i, 2) = 0 then cell$change_n(v, i) else cell$change_text(v, "odd") end
+                   tagcase v
+                       tag n (x: int):
+                           if x > 6 then break end
+                           total := total + x
+                       tag text:
+                           continue
+                   end
+               end
+               if total ~= 2 + 4 + 6 then return (4) end
+               tagcase v
+                   tag n: if cell$value_text(v) = "never" then return (7) end
+                   tag text: return (5)
+               end except when wrong_tag: return (0) end
+               return (6)
+           end start_up"#,
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn tagcase_arms_can_yield_inside_a_for_body() {
+    let (_, code) = build_and_run(
+        r#"cell = variant[n: int, text: string]
+           numbers = iter(xs: array[cell]) yields (int)
+               for c: cell in array[cell]$elements(xs) do
+                   tagcase c
+                       tag n (x: int): yield (x)
+                       tag text:
+                   end
+               end
+           end numbers
+           start_up = proc() returns (int)
+               xs: array[cell] := array[cell]$[cell$make_n(1), cell$make_text("a"), cell$make_n(40)]
+               total: int := 0
+               for x: int in numbers(xs) do
+                   total := total + x
+               end
+               return (total)
+           end start_up"#,
+    );
+    assert_eq!(code, Some(41));
+}

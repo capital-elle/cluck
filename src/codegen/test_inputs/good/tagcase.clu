@@ -1,0 +1,22 @@
+shape = oneof[square: int, circle: real, dot, none: null]
+size = proc(s: shape) returns (int)
+    tagcase s
+        tag none, dot: return (0)
+        tag circle (r: real):
+            if r > 1.0 then return (2) end
+        tag square (w: int): return (w)
+    end
+    return (1)
+end size
+triple = proc() returns (int, int, int)
+    return (1, 2, 3)
+end triple
+count = proc(s: shape) returns (int)
+    tagcase s
+        tag square, circle: return (0)
+        tag dot, none:
+            a, b, c: int := triple()
+            return (a + b + c)
+    end
+    return (9)
+end count

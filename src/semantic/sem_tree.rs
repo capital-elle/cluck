@@ -641,6 +641,12 @@ pub enum Statement {
         condition: TypedExpression,
         body: Body,
     },
+    /// `tagcase subject tag_arm ... end` (§11.6). The arms name every tag of the subject's type
+    /// exactly once.
+    TagCase {
+        subject: TypedExpression,
+        arms: Vec<TagArm>,
+    },
     Break,
     Continue,
     /// `begin <body> end`. The body's declarations are local to the block.
@@ -660,6 +666,17 @@ pub enum Statement {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {
     pub statements: Vec<Statement>,
+}
+
+/// One `tag name, ... [ ( idn : type_spec ) ] : body` arm of a `tagcase` statement (§11.6).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TagArm {
+    /// The canonical indices of the arm's tags, the numbers a oneof or variant object stores as
+    /// its tag.
+    pub tags: Vec<usize>,
+    /// The variable that receives the value component, and its type.
+    pub binding: Option<(String, TypeSpec)>,
+    pub body: Body,
 }
 
 /// Arguments bound by a `when` handler: typed variables, or `(*)` discarding carried values
@@ -805,6 +822,8 @@ impl Statement {
                     && handlers.iter().all(|handler| handler.body.terminates())
                     && others.as_ref().is_none_or(|o| o.body.terminates())
             }
+            // The arms cover every tag, so control leaves the statement through one of them.
+            Statement::TagCase { arms, .. } => arms.iter().all(|arm| arm.body.terminates()),
             _ => false,
         }
     }

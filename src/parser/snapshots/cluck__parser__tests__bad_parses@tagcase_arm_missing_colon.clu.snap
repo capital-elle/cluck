@@ -1,0 +1,13 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/tagcase_arm_missing_colon.clu
+---
+src: |
+  p = proc(s: oneof[a: int])
+      tagcase s
+          tag a (x: int) return
+      end
+  end p
+err: |
+  unexpected token return, expected : at line 3, columns 24-30

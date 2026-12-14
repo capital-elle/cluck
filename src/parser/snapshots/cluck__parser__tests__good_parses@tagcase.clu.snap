@@ -1,0 +1,207 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/tagcase.clu
+---
+src: |
+  shape = oneof[circle: real, square, rect: null]
+  area = proc(s: shape) returns (real)
+      tagcase s
+          tag circle (r: real):
+              n = 3
+              return (3.14 * r * r)
+          tag square, rect:
+              tagcase shape$make_rect(nil)
+                  tag circle: return (1.0)
+                  tag square, rect:
+              end
+      end
+      return (0.0)
+  end area
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "shape",
+              value: Type(
+                  Oneof(
+                      [
+                          FieldSpec {
+                              names: [
+                                  "circle",
+                              ],
+                              typ: Real,
+                          },
+                          FieldSpec {
+                              names: [
+                                  "square",
+                                  "rect",
+                              ],
+                              typ: Null,
+                          },
+                      ],
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "area",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Named(
+                              "shape",
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Real,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          TagCase {
+                              subject: Primary(
+                                  Identifier(
+                                      "s",
+                                  ),
+                              ),
+                              arms: [
+                                  TagArm {
+                                      tags: [
+                                          "circle",
+                                      ],
+                                      binding: Some(
+                                          (
+                                              "r",
+                                              Real,
+                                          ),
+                                      ),
+                                      body: Body {
+                                          equates: [
+                                              Equate {
+                                                  name: "n",
+                                                  value: Expression(
+                                                      Primary(
+                                                          IntLiteral(
+                                                              3,
+                                                          ),
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                          statements: [
+                                              Return(
+                                                  [
+                                                      BinaryExp {
+                                                          op: Mul,
+                                                          left: BinaryExp {
+                                                              op: Mul,
+                                                              left: Primary(
+                                                                  RealLiteral(
+                                                                      3.14,
+                                                                  ),
+                                                              ),
+                                                              right: Primary(
+                                                                  Identifier(
+                                                                      "r",
+                                                                  ),
+                                                              ),
+                                                          },
+                                                          right: Primary(
+                                                              Identifier(
+                                                                  "r",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              ),
+                                          ],
+                                      },
+                                  },
+                                  TagArm {
+                                      tags: [
+                                          "square",
+                                          "rect",
+                                      ],
+                                      binding: None,
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              TagCase {
+                                                  subject: Primary(
+                                                      Invocation {
+                                                          target: TypeOperation {
+                                                              typ: Named(
+                                                                  "shape",
+                                                              ),
+                                                              name: "make_rect",
+                                                              parameters: [],
+                                                          },
+                                                          args: [
+                                                              Primary(
+                                                                  Nil,
+                                                              ),
+                                                          ],
+                                                      },
+                                                  ),
+                                                  arms: [
+                                                      TagArm {
+                                                          tags: [
+                                                              "circle",
+                                                          ],
+                                                          binding: None,
+                                                          body: Body {
+                                                              equates: [],
+                                                              statements: [
+                                                                  Return(
+                                                                      [
+                                                                          Primary(
+                                                                              RealLiteral(
+                                                                                  1.0,
+                                                                              ),
+                                                                          ),
+                                                                      ],
+                                                                  ),
+                                                              ],
+                                                          },
+                                                      },
+                                                      TagArm {
+                                                          tags: [
+                                                              "square",
+                                                              "rect",
+                                                          ],
+                                                          binding: None,
+                                                          body: Body {
+                                                              equates: [],
+                                                              statements: [],
+                                                          },
+                                                      },
+                                                  ],
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                          },
+                          Return(
+                              [
+                                  Primary(
+                                      RealLiteral(
+                                          0.0,
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

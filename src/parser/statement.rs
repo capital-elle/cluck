@@ -103,6 +103,10 @@ fn parse_statement_inner(ts: &mut TokenStream) -> Result<Option<ast::Statement>,
             ts.advance();
             parse_while(ts)?
         }
+        Token::Tagcase => {
+            ts.advance();
+            parse_tagcase(ts)?
+        }
         Token::Break => {
             ts.advance();
             ast::Statement::Break
@@ -229,6 +233,47 @@ fn parse_while(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
     Ok(ast::Statement::While { condition, body })
 }
 
+/// After `tagcase`: `expression tag_arm { tag_arm } "end"`.
+fn parse_tagcase(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
+    let subject = parse_expression(ts)?;
+    let mut arms = vec![parse_tag_arm(ts)?];
+    while ts.is_next(&Token::Tag) {
+        arms.push(parse_tag_arm(ts)?);
+    }
+    ts.expect_next(&Token::End)?;
+    Ok(ast::Statement::TagCase { subject, arms })
+}
+
+/// Parse `tag name, ... [ "(" idn ":" type_spec ")" ] ":" body`.
+fn parse_tag_arm(ts: &mut TokenStream) -> Result<ast::Spanned<ast::TagArm>, ParseError> {
+    let span = ts.current_span();
+    ts.expect_next(&Token::Tag)?;
+    let tags = parse_name_list(ts)?;
+    let binding = parse_opt_binding(ts)?;
+    ts.expect_next(&Token::Colon)?;
+    let body = parse_body(ts)?;
+    Ok(ast::Spanned::new(
+        ast::TagArm {
+            tags,
+            binding,
+            body,
+        },
+        span,
+    ))
+}
+
+/// Parse an optional `"(" idn ":" type_spec ")"`, as a tag arm or an `others` handler binds.
+fn parse_opt_binding(ts: &mut TokenStream) -> Result<Option<(String, ast::TypeSpec)>, ParseError> {
+    if !ts.eat_if(&Token::LParen) {
+        return Ok(None);
+    }
+    let name = parse_identifier(ts)?;
+    ts.expect_next(&Token::Colon)?;
+    let typ = parse_typespec(ts)?;
+    ts.expect_next(&Token::RParen)?;
+    Ok(Some((name, typ)))
+}
+
 /// Parse `body "end"`, used by `while` and `begin` blocks.
 fn parse_body_then_end(ts: &mut TokenStream) -> Result<ast::Body, ParseError> {
     let body = parse_body(ts)?;
@@ -294,15 +339,7 @@ fn parse_others_handler(
 ) -> Result<ast::Spanned<ast::OthersHandler>, ParseError> {
     let span = ts.current_span();
     ts.expect_next(&Token::Others)?;
-    let var = if ts.eat_if(&Token::LParen) {
-        let name = parse_identifier(ts)?;
-        ts.expect_next(&Token::Colon)?;
-        let typ = parse_typespec(ts)?;
-        ts.expect_next(&Token::RParen)?;
-        Some((name, typ))
-    } else {
-        None
-    };
+    let var = parse_opt_binding(ts)?;
     ts.expect_next(&Token::Colon)?;
     let body = parse_body(ts)?;
     Ok(ast::Spanned::new(ast::OthersHandler { var, body }, span))

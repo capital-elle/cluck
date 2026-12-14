@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/tagcase_binding_shadows_local.clu
+---
+src: |
+  p = proc(s: oneof[a: int])
+      x: int := 0
+      tagcase s
+          tag a (x: int):
+      end
+  end p
+err: |
+  duplicate symbol 'x' at line 4, columns 9-12

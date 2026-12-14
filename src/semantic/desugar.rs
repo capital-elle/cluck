@@ -18,7 +18,7 @@ use super::builtins::{
 };
 use super::sem_tree::{
     Body, Cluster, Expression, FieldInit, Iter, Module, OthersHandler, OwnVar, Primary, Procedure,
-    Routine, RoutineBody, Statement, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    Routine, RoutineBody, Statement, TagArm, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 use crate::parser::ast;
 
@@ -172,6 +172,16 @@ fn desugar_statement(statement: Statement) -> Statement {
         Statement::While { condition, body } => Statement::While {
             condition: desugar_expression(condition),
             body: desugar_body(body),
+        },
+        Statement::TagCase { subject, arms } => Statement::TagCase {
+            subject: desugar_expression(subject),
+            arms: arms
+                .into_iter()
+                .map(|arm| TagArm {
+                    body: desugar_body(arm.body),
+                    ..arm
+                })
+                .collect(),
         },
         Statement::Block(body) => Statement::Block(desugar_body(body)),
         Statement::Invocation { target, args } => Statement::Invocation {

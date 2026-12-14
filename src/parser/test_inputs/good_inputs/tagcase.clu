@@ -1,0 +1,14 @@
+shape = oneof[circle: real, square, rect: null]
+area = proc(s: shape) returns (real)
+    tagcase s
+        tag circle (r: real):
+            n = 3
+            return (3.14 * r * r)
+        tag square, rect:
+            tagcase shape$make_rect(nil)
+                tag circle: return (1.0)
+                tag square, rect:
+            end
+    end
+    return (0.0)
+end area

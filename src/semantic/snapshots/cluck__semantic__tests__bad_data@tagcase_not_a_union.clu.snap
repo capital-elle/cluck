@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/tagcase_not_a_union.clu
+---
+src: |
+  p = proc(n: int)
+      tagcase n
+          tag a:
+      end
+  end p
+err: |
+  tagcase needs a oneof or variant, but got type Int at line 2, columns 13-14

@@ -1,0 +1,5 @@
+p = proc(n: int)
+    tagcase n
+        tag a:
+    end
+end p

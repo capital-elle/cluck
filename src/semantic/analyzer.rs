@@ -15,9 +15,9 @@ use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, ClusterRoutine, Library};
 use super::sem_tree::{
-    Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, HandlerArgs, Iter, IteratorTarget,
-    Module, OthersHandler, OwnVar, Primary, Procedure, Prototype, Routine, RoutineBody, Statement,
-    TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, Fields, HandlerArgs, Iter,
+    IteratorTarget, Module, OthersHandler, OwnVar, Primary, Procedure, Prototype, Routine,
+    RoutineBody, Statement, TagArm, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 
 /// A symbol bound in a lexical scope.
@@ -927,6 +927,7 @@ impl<'lib> Analyzer<'lib> {
                 body,
             } => self.process_for(bindings, call, body),
             ast::Statement::While { condition, body } => self.process_while(condition, body),
+            ast::Statement::TagCase { subject, arms } => self.process_tagcase(subject, arms),
             ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
             ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
@@ -1432,6 +1433,85 @@ impl<'lib> Analyzer<'lib> {
             condition: cond,
             then,
             else_,
+        })
+    }
+
+    fn process_tagcase(
+        &mut self,
+        subject: &ast::SpannedExpression,
+        arms: &[ast::Spanned<ast::TagArm>],
+    ) -> Result<Statement, SemanticError> {
+        let span = subject.span;
+        let subject = self.process_expression(subject)?;
+        let (TypeSpec::Oneof(tags) | TypeSpec::Variant(tags)) = &subject.typ else {
+            return Err(SemanticError::NotATaggedUnion(subject.typ.to_string()).at(span));
+        };
+        let tags = Arc::clone(tags);
+        let mut covered = vec![false; tags.as_slice().len()];
+        let mut resolved = Vec::with_capacity(arms.len());
+        for arm in arms {
+            resolved.push(
+                self.process_tag_arm(&subject.typ, &tags, &mut covered, &arm.node)
+                    .map_err(|error| error.at(arm.span))?,
+            );
+        }
+        if let Some((field, _)) = tags.iter().zip(&covered).find(|(_, &covered)| !covered) {
+            return Err(SemanticError::MissingTag {
+                typ: subject.typ.to_string(),
+                name: field.name.clone(),
+            });
+        }
+        Ok(Statement::TagCase {
+            subject,
+            arms: resolved,
+        })
+    }
+
+    /// Resolve one arm's tags, marking each in `covered`, and analyze the arm in its own scope.
+    fn process_tag_arm(
+        &mut self,
+        typ: &TypeSpec,
+        tags: &Fields,
+        covered: &mut [bool],
+        arm: &ast::TagArm,
+    ) -> Result<TagArm, SemanticError> {
+        let mut indices = Vec::with_capacity(arm.tags.len());
+        for name in &arm.tags {
+            let index = tags
+                .position(name)
+                .ok_or_else(|| SemanticError::UnknownTag {
+                    typ: typ.to_string(),
+                    name: name.clone(),
+                })?;
+            if std::mem::replace(&mut covered[index], true) {
+                return Err(SemanticError::DuplicateTag(name.clone()));
+            }
+            indices.push(index);
+        }
+        self.with_scope(|analyzer| {
+            // The arm's scope starts at `tag` (§8.1), so the binding's type can use the body's
+            // equates. Bind the name first so that no equate can reuse it, as `when` handlers do.
+            if let Some((name, _)) = &arm.binding {
+                analyzer.bind_variable(name, TypeSpec::Null)?;
+            }
+            analyzer.process_equates(&arm.body.equates)?;
+            let binding = match &arm.binding {
+                Some((name, typ)) => {
+                    let typ = analyzer.process_typespec(typ)?;
+                    for &index in &indices {
+                        check_expression_type(&typ, &tags.as_slice()[index].typ)?;
+                    }
+                    analyzer.insert_variable_binding(name.clone(), typ.clone());
+                    Some((name.clone(), typ))
+                }
+                None => None,
+            };
+            let statements = analyzer.process_statements(&arm.body.statements)?;
+            Ok(TagArm {
+                tags: indices,
+                binding,
+                body: Body { statements },
+            })
         })
     }
 

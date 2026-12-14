@@ -139,6 +139,10 @@ impl BufferSizer<'_, '_> {
                 )?;
                 self.expressions(args)
             }
+            Statement::TagCase { subject, arms } => {
+                self.expression(subject)?;
+                arms.iter().try_for_each(|arm| self.body(&arm.body))
+            }
             Statement::While { condition, body } => {
                 self.expression(condition)?;
                 self.body(body)

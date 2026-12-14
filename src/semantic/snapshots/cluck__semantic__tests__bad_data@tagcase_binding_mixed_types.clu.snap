@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/tagcase_binding_mixed_types.clu
+---
+src: |
+  p = proc(s: oneof[a: int, b: string])
+      tagcase s
+          tag a, b (x: int):
+      end
+  end p
+err: |
+  type mismatch: expected String, got Int at line 3, columns 9-12
