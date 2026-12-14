@@ -99,7 +99,7 @@ mod tests {
         let read = |expr| {
             let src = format!(
                 "inner = struct[x: int, name: string]\n\
-                 outer = record[inner: inner, tag: bool]\n\
+                 outer = record[inner: inner, title: bool]\n\
                  read = proc(o: outer) returns (int)\n\
                      return ({expr})\n\
                  end read"
@@ -114,7 +114,7 @@ mod tests {
         let update = |statement| {
             let src = format!(
                 "point = record[y, x: int]\n\
-                 outer = record[pt: point, tag: bool]\n\
+                 outer = record[pt: point, title: bool]\n\
                  update = proc(o: outer)\n\
                      {statement}\n\
                  end update"

@@ -6,8 +6,8 @@ input_file: src/codegen/test_inputs/good/record_struct_component_ops.clu
 src: |
   point = record[y, x: int]
   label = struct[text: string, size: int]
-  box = record[pt: point, tag: label, count: int]
-  bag = struct[tag: label, pt: point, flag: bool]
+  box = record[pt: point, title: label, count: int]
+  bag = struct[title: label, pt: point, flag: bool]
 
   cmp_box = proc(a, b: box) returns (bool)
       return (box$similar(a, b) cand box$similar(b, a) cand box$similar1(a, b))
@@ -374,10 +374,10 @@ ir: |
 
   next4:                                            ; preds = %call.ok
     %slot5 = getelementptr inbounds i64, ptr %arg1, i64 2
-    %tag = load ptr, ptr %slot5, align 8
+    %title = load ptr, ptr %slot5, align 8
     %slot6 = getelementptr inbounds i64, ptr %arg2, i64 2
-    %tag7 = load ptr, ptr %slot6, align 8
-    %status8 = call i32 @CLU_helper_struct_similar.0(ptr %buffer, ptr %tag, ptr %tag7)
+    %title7 = load ptr, ptr %slot6, align 8
+    %status8 = call i32 @CLU_helper_struct_similar.0(ptr %buffer, ptr %title, ptr %title7)
     switch i32 %status8, label %call.bad_status10 [
       i32 0, label %call.ok11
       i32 1, label %call.failure9
@@ -466,10 +466,10 @@ ir: |
 
   next4:                                            ; preds = %next
     %slot5 = getelementptr inbounds i64, ptr %arg1, i64 2
-    %tag = load ptr, ptr %slot5, align 8
+    %title = load ptr, ptr %slot5, align 8
     %slot6 = getelementptr inbounds i64, ptr %arg2, i64 2
-    %tag7 = load ptr, ptr %slot6, align 8
-    %status = call i32 @CLU_helper_struct_equal.3(ptr %buffer, ptr %tag, ptr %tag7)
+    %title7 = load ptr, ptr %slot6, align 8
+    %status = call i32 @CLU_helper_struct_equal.3(ptr %buffer, ptr %title, ptr %title7)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -625,8 +625,8 @@ ir: |
     %slot7 = getelementptr inbounds i64, ptr %result, i64 1
     store ptr %result6, ptr %slot7, align 8
     %slot8 = getelementptr inbounds i64, ptr %arg1, i64 2
-    %tag = load ptr, ptr %slot8, align 8
-    %status9 = call i32 @CLU_helper_struct_copy.5(ptr %buffer, ptr %tag)
+    %title = load ptr, ptr %slot8, align 8
+    %status9 = call i32 @CLU_helper_struct_copy.5(ptr %buffer, ptr %title)
     switch i32 %status9, label %call.bad_status11 [
       i32 0, label %call.ok12
       i32 1, label %call.failure10
@@ -669,10 +669,10 @@ ir: |
 
   next5:                                            ; preds = %next
     %slot6 = getelementptr inbounds i64, ptr %arg1, i64 2
-    %tag = load ptr, ptr %slot6, align 8
+    %title = load ptr, ptr %slot6, align 8
     %slot7 = getelementptr inbounds i64, ptr %arg2, i64 2
-    %tag8 = load ptr, ptr %slot7, align 8
-    %status = call i32 @CLU_helper_struct_equal.3(ptr %buffer, ptr %tag, ptr %tag8)
+    %title8 = load ptr, ptr %slot7, align 8
+    %status = call i32 @CLU_helper_struct_equal.3(ptr %buffer, ptr %title, ptr %title8)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -738,10 +738,10 @@ ir: |
 
   next7:                                            ; preds = %call.ok
     %slot8 = getelementptr inbounds i64, ptr %arg1, i64 2
-    %tag = load ptr, ptr %slot8, align 8
+    %title = load ptr, ptr %slot8, align 8
     %slot9 = getelementptr inbounds i64, ptr %arg2, i64 2
-    %tag10 = load ptr, ptr %slot9, align 8
-    %status11 = call i32 @CLU_helper_struct_similar.0(ptr %buffer, ptr %tag, ptr %tag10)
+    %title10 = load ptr, ptr %slot9, align 8
+    %status11 = call i32 @CLU_helper_struct_similar.0(ptr %buffer, ptr %title, ptr %title10)
     switch i32 %status11, label %call.bad_status13 [
       i32 0, label %call.ok14
       i32 1, label %call.failure12
@@ -816,8 +816,8 @@ ir: |
     %slot8 = getelementptr inbounds i64, ptr %result, i64 1
     store ptr %result7, ptr %slot8, align 8
     %slot9 = getelementptr inbounds i64, ptr %arg1, i64 2
-    %tag = load ptr, ptr %slot9, align 8
-    %status10 = call i32 @CLU_helper_struct_copy.5(ptr %buffer, ptr %tag)
+    %title = load ptr, ptr %slot9, align 8
+    %status10 = call i32 @CLU_helper_struct_copy.5(ptr %buffer, ptr %title)
     switch i32 %status10, label %call.bad_status12 [
       i32 0, label %call.ok13
       i32 1, label %call.failure11

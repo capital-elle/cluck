@@ -56,6 +56,8 @@ pub enum TokenKind {
     Then,
     Else,
     ElseIf,
+    Tagcase,
+    Tag,
     While,
     For,
     In,
@@ -151,6 +153,8 @@ impl TokenKind {
             TokenKind::Then => "then",
             TokenKind::Else => "else",
             TokenKind::ElseIf => "elseif",
+            TokenKind::Tagcase => "tagcase",
+            TokenKind::Tag => "tag",
             TokenKind::While => "while",
             TokenKind::For => "for",
             TokenKind::In => "in",
@@ -340,6 +344,10 @@ pub enum Token {
     Else,
     #[regex("(?i)elseif")]
     ElseIf,
+    #[regex("(?i)tagcase")]
+    Tagcase,
+    #[regex("(?i)tag")]
+    Tag,
 
     // Loops
     #[regex("(?i)while")]
@@ -545,6 +553,8 @@ impl Token {
             Token::Then => TokenKind::Then,
             Token::Else => TokenKind::Else,
             Token::ElseIf => TokenKind::ElseIf,
+            Token::Tagcase => TokenKind::Tagcase,
+            Token::Tag => TokenKind::Tag,
             Token::While => TokenKind::While,
             Token::For => TokenKind::For,
             Token::In => TokenKind::In,

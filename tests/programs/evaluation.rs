@@ -28,18 +28,18 @@ fn arguments_to_an_output_operation_are_evaluated_once_from_left_to_right() {
 #[test]
 fn operators_evaluate_operands_once_left_to_right_and_short_circuit() {
     let (stdout, code) = build_and_run(
-        "log_int = proc (tag: string, v: int) returns (int)
-             stream$putl(stream$primary_output(), tag)
+        "log_int = proc (title: string, v: int) returns (int)
+             stream$putl(stream$primary_output(), title)
              return (v)
          end log_int
 
-         log_str = proc (tag, v: string) returns (string)
-             stream$putl(stream$primary_output(), tag)
+         log_str = proc (title, v: string) returns (string)
+             stream$putl(stream$primary_output(), title)
              return (v)
          end log_str
 
-         log_bool = proc (tag: string, v: bool) returns (bool)
-             stream$putl(stream$primary_output(), tag)
+         log_bool = proc (title: string, v: bool) returns (bool)
+             stream$putl(stream$primary_output(), title)
              return (v)
          end log_bool
 

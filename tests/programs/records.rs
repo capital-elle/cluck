@@ -49,8 +49,8 @@ fn record_and_struct_constructors_evaluate_in_source_order_and_once_per_name() {
         "point = record[x, y: int]
          box = struct[origin: point, ok: bool, label: string]
 
-         log_int = proc (tag: string, n: int) returns (int)
-             stream$putl(stream$primary_output(), tag)
+         log_int = proc (title: string, n: int) returns (int)
+             stream$putl(stream$primary_output(), title)
              return (n)
          end log_int
 
@@ -61,8 +61,8 @@ fn record_and_struct_constructors_evaluate_in_source_order_and_once_per_name() {
              return (n)
          end next_val
 
-         log_bool = proc (tag: string, b: bool) returns (bool)
-             stream$putl(stream$primary_output(), tag)
+         log_bool = proc (title: string, b: bool) returns (bool)
+             stream$putl(stream$primary_output(), title)
              return (b)
          end log_bool
 
@@ -168,13 +168,13 @@ fn field_reads_chain_with_indexing_calls_constructors_and_short_circuit() {
          holder = struct[xs: array[int], pt: point, ok: bool]
          outer = record[inner: holder]
 
-         make_holder = proc (tag: string, ok: bool) returns (holder)
-             stream$putl(stream$primary_output(), \"make:\" || tag)
+         make_holder = proc (title: string, ok: bool) returns (holder)
+             stream$putl(stream$primary_output(), \"make:\" || title)
              return (holder${ok: ok, pt: point${x: 11, y: 22}, xs: array[int]$[10, 20]})
          end make_holder
 
-         log_int = proc (tag: string, n: int) returns (int)
-             stream$putl(stream$primary_output(), tag)
+         log_int = proc (title: string, n: int) returns (int)
+             stream$putl(stream$primary_output(), title)
              return (n)
          end log_int
 
@@ -335,18 +335,18 @@ fn field_writes_preserve_left_to_right_order_and_chain_with_reads_and_indexing()
          holder = struct[pt: point, xs: array[int]]
          outer = record[inner: holder, flag: bool]
 
-         pick_point = proc (tag: string, p: point) returns (point)
-             stream$putl(stream$primary_output(), \"lhs:\" || tag)
+         pick_point = proc (title: string, p: point) returns (point)
+             stream$putl(stream$primary_output(), \"lhs:\" || title)
              return (p)
          end pick_point
 
-         log_int = proc (tag: string, n: int) returns (int)
-             stream$putl(stream$primary_output(), \"rhs:\" || tag)
+         log_int = proc (title: string, n: int) returns (int)
+             stream$putl(stream$primary_output(), \"rhs:\" || title)
              return (n)
          end log_int
 
-         log_bool = proc (tag: string, v: bool) returns (bool)
-             stream$putl(stream$primary_output(), \"bool:\" || tag)
+         log_bool = proc (title: string, v: bool) returns (bool)
+             stream$putl(stream$primary_output(), \"bool:\" || title)
              return (v)
          end log_bool
 
@@ -464,11 +464,11 @@ fn record_equal_is_identity_and_copy1_is_a_shallow_copy() {
         "point = record[x, y: int]
          boxed = record[corner: point, name: string]
 
-         show = proc (tag: string, b: bool)
+         show = proc (title: string, b: bool)
              if b then
-                 stream$putl(stream$primary_output(), tag || \": yes\")
+                 stream$putl(stream$primary_output(), title || \": yes\")
              else
-                 stream$putl(stream$primary_output(), tag || \": no\")
+                 stream$putl(stream$primary_output(), title || \": no\")
              end
          end show
 
@@ -536,23 +536,23 @@ fn struct_replace_s2r_and_r2s_make_new_objects() {
 fn record_similar_recurses_while_similar1_uses_component_equal() {
     let (stdout, code) = build_and_run(
         "inner = record[x: int]
-         outer = record[tag: string, cell: inner]
+         outer = record[title: string, cell: inner]
 
-         show = proc (tag: string, b: bool)
+         show = proc (title: string, b: bool)
              if b then
-                 stream$putl(stream$primary_output(), tag || \": yes\")
+                 stream$putl(stream$primary_output(), title || \": yes\")
              else
-                 stream$putl(stream$primary_output(), tag || \": no\")
+                 stream$putl(stream$primary_output(), title || \": no\")
              end
          end show
 
          start_up = proc () returns (int)
              i1: inner := inner${x: 1}
              i2: inner := inner${x: 1}
-             a: outer := outer${tag: \"ok\", cell: i1}
-             b: outer := outer${tag: \"ok\", cell: i2}
-             c: outer := outer${tag: \"ok\", cell: i1}
-             d: outer := outer${tag: \"no\", cell: i1}
+             a: outer := outer${title: \"ok\", cell: i1}
+             b: outer := outer${title: \"ok\", cell: i2}
+             c: outer := outer${title: \"ok\", cell: i1}
+             d: outer := outer${title: \"no\", cell: i1}
              show(\"distinct inner similar\", outer$similar(a, b))
              show(\"distinct inner similar1\", outer$similar1(a, b))
              show(\"same inner similar\", outer$similar(a, c))
@@ -577,11 +577,11 @@ fn struct_equal_and_similar_compare_components_and_record_identity() {
          pair = struct[a, b: int]
          box = struct[pt: point, n: int]
 
-         show = proc (tag: string, b: bool)
+         show = proc (title: string, b: bool)
              if b then
-                 stream$putl(stream$primary_output(), tag || \": yes\")
+                 stream$putl(stream$primary_output(), title || \": yes\")
              else
-                 stream$putl(stream$primary_output(), tag || \": no\")
+                 stream$putl(stream$primary_output(), title || \": no\")
              end
          end show
 
@@ -620,11 +620,11 @@ fn record_and_struct_copy_are_component_wise_while_copy1_is_shallow() {
          outer = record[cell: inner, n: int]
          holder = struct[cell: inner, n: int]
 
-         show = proc (tag: string, b: bool)
+         show = proc (title: string, b: bool)
              if b then
-                 stream$putl(stream$primary_output(), tag || \": yes\")
+                 stream$putl(stream$primary_output(), title || \": yes\")
              else
-                 stream$putl(stream$primary_output(), tag || \": no\")
+                 stream$putl(stream$primary_output(), title || \": no\")
              end
          end show
 
@@ -668,11 +668,11 @@ fn record_and_struct_compare_string_components_by_value() {
              return (a || b)
          end join
 
-         show = proc (tag: string, b: bool)
+         show = proc (title: string, b: bool)
              if b then
-                 stream$putl(stream$primary_output(), tag || \": yes\")
+                 stream$putl(stream$primary_output(), title || \": yes\")
              else
-                 stream$putl(stream$primary_output(), tag || \": no\")
+                 stream$putl(stream$primary_output(), title || \": no\")
              end
          end show
 

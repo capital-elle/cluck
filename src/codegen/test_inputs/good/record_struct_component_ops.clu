@@ -1,7 +1,7 @@
 point = record[y, x: int]
 label = struct[text: string, size: int]
-box = record[pt: point, tag: label, count: int]
-bag = struct[tag: label, pt: point, flag: bool]
+box = record[pt: point, title: label, count: int]
+bag = struct[title: label, pt: point, flag: bool]
 
 cmp_box = proc(a, b: box) returns (bool)
     return (box$similar(a, b) cand box$similar(b, a) cand box$similar1(a, b))

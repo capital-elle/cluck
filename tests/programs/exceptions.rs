@@ -128,14 +128,14 @@ fn non_terminating_others_reaches_after_except_when_attached_returns() {
          end two_results
 
          run_case = proc (fail: bool) returns (string)
-             tag: string := \"init\"
+             title: string := \"init\"
              return (may_signal(fail))
                  except
                      others (s: string):
-                         tag := s
+                         title := s
                  end
              a: int, b: string := two_results(41)
-             return (tag || \":\" || int$unparse(a) || \":\" || b)
+             return (title || \":\" || int$unparse(a) || \":\" || b)
          end run_case
 
          start_up = proc () returns (int)
@@ -250,12 +250,12 @@ fn exit_composition_outer_handler_name_list_and_failure() {
                      exit trigger
                  end except
                      when trigger:
-                         exit tag(\"from inner handler\")
-                     when tag (s: string):
+                         exit title(\"from inner handler\")
+                     when title (s: string):
                          stream$putl(po, \"wrong inner: \" || s)
                  end
              end except
-                 when tag (s: string):
+                 when title (s: string):
                      stream$putl(po, \"outer: \" || s)
              end
 
