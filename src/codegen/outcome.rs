@@ -139,6 +139,7 @@ impl BufferSizer<'_, '_> {
                 )?;
                 self.expressions(args)
             }
+            Statement::TagCase { .. } => Err(CodeGenError::Unimplemented),
             Statement::While { condition, body } => {
                 self.expression(condition)?;
                 self.body(body)

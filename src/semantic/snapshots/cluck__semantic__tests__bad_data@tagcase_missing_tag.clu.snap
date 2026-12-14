@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/tagcase_missing_tag.clu
+---
+src: |
+  p = proc(s: variant[a: int, b, c: null])
+      tagcase s
+          tag a:
+          tag c:
+      end
+  end p
+err: |
+  tagcase has no arm for tag 'b' of type Variant({a: Int, b: Null, c: Null}) at line 2, columns 5-12

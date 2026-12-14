@@ -1,0 +1,6 @@
+p = proc(s: variant[a: int, b, c: null])
+    tagcase s
+        tag a:
+        tag c:
+    end
+end p

@@ -1,0 +1,299 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/tagcase.clu
+---
+src: |
+  shape = oneof[circle: real, square, rect: null]
+  cell = variant[n: int, text: string]
+  area = proc(s: shape, c: cell) returns (real)
+      tagcase c
+          tag n (x: int):
+              y: int := x
+          tag text (x: string):
+              y: string := x
+      end
+      tagcase c
+          tag n, text:
+      end
+      tagcase s
+          tag square, rect (u: null):
+          tag circle (r: rad):
+              rad = real
+              return (r * r)
+      end
+      return (0.0)
+  end area
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "area",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Oneof(
+                              {
+                                  circle: Real,
+                                  rect: Null,
+                                  square: Null,
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "c",
+                          ],
+                          typ: Variant(
+                              {
+                                  n: Int,
+                                  text: String,
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Real,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          TagCase {
+                              subject: TypedExpression {
+                                  typ: Variant(
+                                      {
+                                          n: Int,
+                                          text: String,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Identifier(
+                                          "c",
+                                      ),
+                                  ),
+                              },
+                              arms: [
+                                  TagArm {
+                                      tags: [
+                                          0,
+                                      ],
+                                      binding: Some(
+                                          (
+                                              "x",
+                                              Int,
+                                          ),
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              InitializeVariable {
+                                                  name: "y",
+                                                  typ: Int,
+                                                  exp: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "x",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  },
+                                  TagArm {
+                                      tags: [
+                                          1,
+                                      ],
+                                      binding: Some(
+                                          (
+                                              "x",
+                                              String,
+                                          ),
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              InitializeVariable {
+                                                  name: "y",
+                                                  typ: String,
+                                                  exp: TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "x",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                          },
+                          TagCase {
+                              subject: TypedExpression {
+                                  typ: Variant(
+                                      {
+                                          n: Int,
+                                          text: String,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Identifier(
+                                          "c",
+                                      ),
+                                  ),
+                              },
+                              arms: [
+                                  TagArm {
+                                      tags: [
+                                          0,
+                                          1,
+                                      ],
+                                      binding: None,
+                                      body: Body {
+                                          statements: [],
+                                      },
+                                  },
+                              ],
+                          },
+                          TagCase {
+                              subject: TypedExpression {
+                                  typ: Oneof(
+                                      {
+                                          circle: Real,
+                                          rect: Null,
+                                          square: Null,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Identifier(
+                                          "s",
+                                      ),
+                                  ),
+                              },
+                              arms: [
+                                  TagArm {
+                                      tags: [
+                                          2,
+                                          1,
+                                      ],
+                                      binding: Some(
+                                          (
+                                              "u",
+                                              Null,
+                                          ),
+                                      ),
+                                      body: Body {
+                                          statements: [],
+                                      },
+                                  },
+                                  TagArm {
+                                      tags: [
+                                          0,
+                                      ],
+                                      binding: Some(
+                                          (
+                                              "r",
+                                              Real,
+                                          ),
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Return(
+                                                  [
+                                                      TypedExpression {
+                                                          typ: Real,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      real$mul,
+                                                                      Real,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Real,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "r",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Real,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "r",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ],
+                                              ),
+                                          ],
+                                      },
+                                  },
+                              ],
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Real,
+                                      exp: Primary(
+                                          RealLiteral(
+                                              0.0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "area",
+          Proc {
+              name: "area",
+              args: [
+                  Oneof(
+                      {
+                          circle: Real,
+                          rect: Null,
+                          square: Null,
+                      },
+                  ),
+                  Variant(
+                      {
+                          n: Int,
+                          text: String,
+                      },
+                  ),
+              ],
+              returns: [
+                  Real,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "area",
+          "test_module",
+      ),
+  ]

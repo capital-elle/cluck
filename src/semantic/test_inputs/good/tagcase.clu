@@ -1,0 +1,20 @@
+shape = oneof[circle: real, square, rect: null]
+cell = variant[n: int, text: string]
+area = proc(s: shape, c: cell) returns (real)
+    tagcase c
+        tag n (x: int):
+            y: int := x
+        tag text (x: string):
+            y: string := x
+    end
+    tagcase c
+        tag n, text:
+    end
+    tagcase s
+        tag square, rect (u: null):
+        tag circle (r: rad):
+            rad = real
+            return (r * r)
+    end
+    return (0.0)
+end area

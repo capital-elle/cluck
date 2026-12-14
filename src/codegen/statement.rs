@@ -96,6 +96,7 @@ impl Statement {
                 super::for_loop::codegen_for(*declares, vars, iterator, args, body, context)
             }),
             Statement::While { condition, body } => codegen_while(condition, body, context),
+            Statement::TagCase { .. } => Err(CodeGenError::Unimplemented),
             Statement::If {
                 condition,
                 then,

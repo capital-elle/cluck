@@ -1,0 +1,6 @@
+p = proc(s: oneof[a: int]) returns (int)
+    tagcase s
+        tag a (x: int):
+    end
+    return (x)
+end p

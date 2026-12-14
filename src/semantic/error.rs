@@ -13,6 +13,18 @@ pub enum SemanticError {
     DuplicateSymbol(String),
     DuplicateField(String),
     DuplicateTag(String),
+    /// A `tagcase` arm names a tag that the subject's type doesn't have (§11.6).
+    UnknownTag {
+        typ: String,
+        name: String,
+    },
+    /// A `tagcase` has no arm for one of its subject type's tags (§11.6).
+    MissingTag {
+        typ: String,
+        name: String,
+    },
+    /// The subject of a `tagcase` is not a oneof or variant (§11.6).
+    NotATaggedUnion(String),
     /// A signals clause lists the same exception name twice (§13.1).
     DuplicateException(String),
     /// A signals clause lists `failure`, which every routine can signal without listing (§13.1).
@@ -145,6 +157,15 @@ impl fmt::Display for SemanticError {
             SemanticError::UndefinedSymbol(name) => write!(f, "undefined symbol '{name}'"),
             SemanticError::DuplicateSymbol(name) => write!(f, "duplicate symbol '{name}'"),
             SemanticError::DuplicateTag(name) => write!(f, "duplicate tag '{name}'"),
+            SemanticError::UnknownTag { typ, name } => {
+                write!(f, "type {typ} has no tag '{name}'")
+            }
+            SemanticError::MissingTag { typ, name } => {
+                write!(f, "tagcase has no arm for tag '{name}' of type {typ}")
+            }
+            SemanticError::NotATaggedUnion(typ) => {
+                write!(f, "tagcase needs a oneof or variant, but got type {typ}")
+            }
             SemanticError::DuplicateField(name) => write!(f, "duplicate field '{name}'"),
             SemanticError::DuplicateException(name) => {
                 write!(f, "duplicate exception '{name}' in signals clause")
