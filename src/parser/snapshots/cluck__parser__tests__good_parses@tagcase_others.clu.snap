@@ -1,0 +1,179 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/tagcase_others.clu
+---
+src: |
+  shape = oneof[circle: real, square, rect: null]
+  area = proc(s: shape) returns (real)
+      tagcase s
+          tag circle (r: real): return (r)
+          others:
+              n = 2
+              x: real := 1.5
+              return (x)
+      end
+      tagcase s
+          tag square: return (0.0)
+          others:
+      end
+  end area
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "shape",
+              value: Type(
+                  Oneof(
+                      [
+                          FieldSpec {
+                              names: [
+                                  "circle",
+                              ],
+                              typ: Real,
+                          },
+                          FieldSpec {
+                              names: [
+                                  "square",
+                                  "rect",
+                              ],
+                              typ: Null,
+                          },
+                      ],
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "area",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Named(
+                              "shape",
+                          ),
+                      },
+                  ],
+                  returns: [
+                      Real,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          TagCase {
+                              subject: Primary(
+                                  Identifier(
+                                      "s",
+                                  ),
+                              ),
+                              arms: [
+                                  TagArm {
+                                      tags: [
+                                          "circle",
+                                      ],
+                                      binding: Some(
+                                          (
+                                              "r",
+                                              Real,
+                                          ),
+                                      ),
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Return(
+                                                  [
+                                                      Primary(
+                                                          Identifier(
+                                                              "r",
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: Some(
+                                  Body {
+                                      equates: [
+                                          Equate {
+                                              name: "n",
+                                              value: Expression(
+                                                  Primary(
+                                                      IntLiteral(
+                                                          2,
+                                                      ),
+                                                  ),
+                                              ),
+                                          },
+                                      ],
+                                      statements: [
+                                          InitializeVariable {
+                                              name: "x",
+                                              typ: Real,
+                                              exp: Primary(
+                                                  RealLiteral(
+                                                      1.5,
+                                                  ),
+                                              ),
+                                          },
+                                          Return(
+                                              [
+                                                  Primary(
+                                                      Identifier(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                              ],
+                                          ),
+                                      ],
+                                  },
+                              ),
+                          },
+                          TagCase {
+                              subject: Primary(
+                                  Identifier(
+                                      "s",
+                                  ),
+                              ),
+                              arms: [
+                                  TagArm {
+                                      tags: [
+                                          "square",
+                                      ],
+                                      binding: None,
+                                      body: Body {
+                                          equates: [],
+                                          statements: [
+                                              Return(
+                                                  [
+                                                      Primary(
+                                                          RealLiteral(
+                                                              0.0,
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: Some(
+                                  Body {
+                                      equates: [],
+                                      statements: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

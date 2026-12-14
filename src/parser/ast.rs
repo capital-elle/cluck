@@ -229,10 +229,11 @@ pub enum Statement {
         condition: SpannedExpression,
         body: Body,
     },
-    /// `tagcase expression tag_arm { tag_arm } end` (CLU §11.6).
+    /// `tagcase expression tag_arm { tag_arm } [ others : body ] end` (CLU §11.6).
     TagCase {
         subject: SpannedExpression,
         arms: Vec<Spanned<TagArm>>,
+        others: Option<Spanned<Body>>,
     },
     Break,
     Continue,

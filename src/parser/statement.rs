@@ -233,15 +233,27 @@ fn parse_while(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
     Ok(ast::Statement::While { condition, body })
 }
 
-/// After `tagcase`: `expression tag_arm { tag_arm } "end"`.
+/// After `tagcase`: `expression tag_arm { tag_arm } [ "others" ":" body ] "end"`.
 fn parse_tagcase(ts: &mut TokenStream) -> Result<ast::Statement, ParseError> {
     let subject = parse_expression(ts)?;
     let mut arms = vec![parse_tag_arm(ts)?];
     while ts.is_next(&Token::Tag) {
         arms.push(parse_tag_arm(ts)?);
     }
+    let others = if ts.is_next(&Token::Others) {
+        let span = ts.current_span();
+        ts.advance();
+        ts.expect_next(&Token::Colon)?;
+        Some(ast::Spanned::new(parse_body(ts)?, span))
+    } else {
+        None
+    };
     ts.expect_next(&Token::End)?;
-    Ok(ast::Statement::TagCase { subject, arms })
+    Ok(ast::Statement::TagCase {
+        subject,
+        arms,
+        others,
+    })
 }
 
 /// Parse `tag name, ... [ "(" idn ":" type_spec ")" ] ":" body`.
@@ -262,7 +274,8 @@ fn parse_tag_arm(ts: &mut TokenStream) -> Result<ast::Spanned<ast::TagArm>, Pars
     ))
 }
 
-/// Parse an optional `"(" idn ":" type_spec ")"`, as a tag arm or an `others` handler binds.
+/// Parse an optional `"(" idn ":" type_spec ")"`, as a tag arm or an `except` statement's
+/// `others` handler binds.
 fn parse_opt_binding(ts: &mut TokenStream) -> Result<Option<(String, ast::TypeSpec)>, ParseError> {
     if !ts.eat_if(&Token::LParen) {
         return Ok(None);

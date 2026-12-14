@@ -1,0 +1,7 @@
+p = proc(s: oneof[a, b, c: int])
+    tagcase s
+        tag a:
+        others:
+        tag b:
+    end
+end p

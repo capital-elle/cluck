@@ -1,0 +1,14 @@
+shape = oneof[circle: real, square, rect: null]
+area = proc(s: shape) returns (real)
+    tagcase s
+        tag circle (r: real): return (r)
+        others:
+            n = 2
+            x: real := 1.5
+            return (x)
+    end
+    tagcase s
+        tag square: return (0.0)
+        others:
+    end
+end area

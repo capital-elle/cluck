@@ -927,7 +927,10 @@ impl<'lib> Analyzer<'lib> {
                 body,
             } => self.process_for(bindings, call, body),
             ast::Statement::While { condition, body } => self.process_while(condition, body),
-            ast::Statement::TagCase { subject, arms } => self.process_tagcase(subject, arms),
+            ast::Statement::TagCase {
+                others: Some(_), ..
+            } => Err(SemanticError::Unsupported("tagcase others arm".to_owned())),
+            ast::Statement::TagCase { subject, arms, .. } => self.process_tagcase(subject, arms),
             ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
             ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
