@@ -1,0 +1,171 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/tagcase_others.clu
+---
+src: |
+  shape = oneof[square: int, circle: real, dot, none: null]
+  triple = proc() returns (int, int, int)
+      return (1, 2, 3)
+  end triple
+  size = proc(s: shape) returns (int)
+      n: int := 0
+      tagcase s
+          tag square (w: int): return (w)
+          tag circle: return (2)
+          others:
+              a, b, c: int := triple()
+              n := a + b + c
+      end
+      a: int := n
+      return (a)
+  end size
+  pick = proc(s: shape) returns (int)
+      tagcase s
+          tag square (w: int): return (w)
+          others: return (0)
+      end
+      return (1)
+  end pick
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+
+  define i32 @CLU_proc_triple(ptr %out) {
+  entry:
+    store i64 1, ptr %out, align 8
+    %slot = getelementptr inbounds i64, ptr %out, i64 1
+    store i64 2, ptr %slot, align 8
+    %slot1 = getelementptr inbounds i64, ptr %out, i64 2
+    store i64 3, ptr %slot1, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_size(ptr %out, ptr %s) {
+  entry:
+    %buffer = alloca [3 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %n = alloca i64, align 8
+    store i64 0, ptr %n, align 8
+    %s2 = load ptr, ptr %s1, align 8
+    %tag = load i64, ptr %s2, align 8
+    %w = alloca i64, align 8
+    %a = alloca i64, align 8
+    %b = alloca i64, align 8
+    %c = alloca i64, align 8
+    %a16 = alloca i64, align 8
+    switch i64 %tag, label %others [
+      i64 3, label %tag.square
+      i64 0, label %tag.circle
+    ]
+
+  tag.square:                                       ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %s2, i64 1
+    %payload = load i64, ptr %slot, align 8
+    store i64 %payload, ptr %w, align 8
+    %w3 = load i64, ptr %w, align 8
+    store i64 %w3, ptr %out, align 8
+    ret i32 0
+
+  tag.circle:                                       ; preds = %entry
+    store i64 2, ptr %out, align 8
+    ret i32 0
+
+  others:                                           ; preds = %entry
+    %status = call i32 @CLU_proc_triple(ptr %buffer)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %others
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %others
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %others
+    %result = load i64, ptr %buffer, align 8
+    %slot4 = getelementptr inbounds i64, ptr %buffer, i64 1
+    %result5 = load i64, ptr %slot4, align 8
+    %slot6 = getelementptr inbounds i64, ptr %buffer, i64 2
+    %result7 = load i64, ptr %slot6, align 8
+    store i64 %result, ptr %a, align 8
+    store i64 %result5, ptr %b, align 8
+    store i64 %result7, ptr %c, align 8
+    %a8 = load i64, ptr %a, align 8
+    %b9 = load i64, ptr %b, align 8
+    %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %a8, i64 %b9)
+    %add.result = extractvalue { i64, i1 } %add, 0
+    %add.overflowed = extractvalue { i64, i1 } %add, 1
+    br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
+
+  add.overflow:                                     ; preds = %call.ok
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok:                                  ; preds = %call.ok
+    %c10 = load i64, ptr %c, align 8
+    %add11 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %add.result, i64 %c10)
+    %add.result12 = extractvalue { i64, i1 } %add11, 0
+    %add.overflowed13 = extractvalue { i64, i1 } %add11, 1
+    br i1 %add.overflowed13, label %add.overflow14, label %add.overflow.ok15
+
+  add.overflow14:                                   ; preds = %add.overflow.ok
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok15:                                ; preds = %add.overflow.ok
+    store i64 %add.result12, ptr %n, align 8
+    br label %tagcase_end
+
+  tagcase_end:                                      ; preds = %add.overflow.ok15
+    %n17 = load i64, ptr %n, align 8
+    store i64 %n17, ptr %a16, align 8
+    %a18 = load i64, ptr %a16, align 8
+    store i64 %a18, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_pick(ptr %out, ptr %s) {
+  entry:
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %s2 = load ptr, ptr %s1, align 8
+    %tag = load i64, ptr %s2, align 8
+    %w = alloca i64, align 8
+    switch i64 %tag, label %others [
+      i64 3, label %tag.square
+    ]
+
+  tag.square:                                       ; preds = %entry
+    %slot = getelementptr inbounds i64, ptr %s2, i64 1
+    %payload = load i64, ptr %slot, align 8
+    store i64 %payload, ptr %w, align 8
+    %w3 = load i64, ptr %w, align 8
+    store i64 %w3, ptr %out, align 8
+    ret i32 0
+
+  others:                                           ; preds = %entry
+    store i64 0, ptr %out, align 8
+    ret i32 0
+
+  tagcase_end:                                      ; No predecessors!
+    unreachable
+  }
+
+  declare void @CLU_RT_bad_status(i32)
+
+  ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
+  declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

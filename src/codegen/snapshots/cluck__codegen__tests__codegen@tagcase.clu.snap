@@ -50,9 +50,6 @@ ir: |
       i64 3, label %tag.square
     ]
 
-  invalid_tag:                                      ; preds = %entry
-    unreachable
-
   tag.none_dot:                                     ; preds = %entry, %entry
     store i64 0, ptr %out, align 8
     ret i32 0
@@ -85,6 +82,9 @@ ir: |
     store i64 %w6, ptr %out, align 8
     ret i32 0
 
+  invalid_tag:                                      ; preds = %entry
+    unreachable
+
   tagcase_end:                                      ; preds = %ifcont
     store i64 1, ptr %out, align 8
     ret i32 0
@@ -116,9 +116,6 @@ ir: |
       i64 1, label %tag.dot_none
       i64 2, label %tag.dot_none
     ]
-
-  invalid_tag:                                      ; preds = %entry
-    unreachable
 
   tag.square_circle:                                ; preds = %entry, %entry
     store i64 0, ptr %out, align 8
@@ -174,6 +171,9 @@ ir: |
   add.overflow.ok13:                                ; preds = %add.overflow.ok
     store i64 %add.result10, ptr %out, align 8
     ret i32 0
+
+  invalid_tag:                                      ; preds = %entry
+    unreachable
 
   tagcase_end:                                      ; No predecessors!
     unreachable

@@ -210,3 +210,56 @@ fn tagcase_arms_can_yield_inside_a_for_body() {
     );
     assert_eq!(code, Some(41));
 }
+
+#[test]
+fn tagcase_others_runs_for_every_tag_without_an_arm() {
+    // The arms name tags that sit between the uncovered ones in canonical order, so a default
+    // keyed to the wrong tags would send some object to the wrong body.
+    let (_, code) = build_and_run(
+        r#"shape = oneof[square: int, circle: real, dot, none: null, line: int]
+           describe = proc(s: shape) returns (int)
+               n: int := 0
+               tagcase s
+                   tag none: n := 1
+                   tag line (k: int): n := 20 + k
+                   others: n := 300
+               end
+               return (n)
+           end describe
+           start_up = proc() returns (int)
+               if describe(shape$make_none(nil)) ~= 1 then return (1) end
+               if describe(shape$make_line(4)) ~= 24 then return (2) end
+               if describe(shape$make_square(7)) ~= 300 then return (3) end
+               if describe(shape$make_circle(2.5)) ~= 300 then return (4) end
+               if describe(shape$make_dot(nil)) ~= 300 then return (5) end
+               return (0)
+           end start_up"#,
+    );
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn tagcase_others_composes_with_return_and_loop_control() {
+    let (_, code) = build_and_run(
+        r#"cell = variant[n: int, text: string, empty: null]
+           first_text = proc(xs: array[cell]) returns (string)
+               for c: cell in array[cell]$elements(xs) do
+                   tagcase c
+                       tag n (x: int): if x < 0 then break end
+                       others:
+                           if cell$is_empty(c) then continue end
+                           return (cell$value_text(c))
+                   end
+               end
+               return ("none")
+           end first_text
+           start_up = proc() returns (int)
+               xs: array[cell] := array[cell]$[cell$make_empty(nil), cell$make_n(1), cell$make_text("hi")]
+               if first_text(xs) ~= "hi" then return (1) end
+               ys: array[cell] := array[cell]$[cell$make_n(-1), cell$make_text("late")]
+               if first_text(ys) ~= "none" then return (2) end
+               return (0)
+           end start_up"#,
+    );
+    assert_eq!(code, Some(0));
+}
