@@ -173,7 +173,11 @@ fn desugar_statement(statement: Statement) -> Statement {
             condition: desugar_expression(condition),
             body: desugar_body(body),
         },
-        Statement::TagCase { subject, arms } => Statement::TagCase {
+        Statement::TagCase {
+            subject,
+            arms,
+            others,
+        } => Statement::TagCase {
             subject: desugar_expression(subject),
             arms: arms
                 .into_iter()
@@ -182,6 +186,7 @@ fn desugar_statement(statement: Statement) -> Statement {
                     ..arm
                 })
                 .collect(),
+            others: others.map(desugar_body),
         },
         Statement::Block(body) => Statement::Block(desugar_body(body)),
         Statement::Invocation { target, args } => Statement::Invocation {

@@ -641,11 +641,12 @@ pub enum Statement {
         condition: TypedExpression,
         body: Body,
     },
-    /// `tagcase subject tag_arm ... end` (§11.6). The arms name every tag of the subject's type
-    /// exactly once.
+    /// `tagcase subject tag_arm ... [ others : body ] end` (§11.6). The arms name each tag of the
+    /// subject's type at most once, and `others` is present exactly when some tag has no arm.
     TagCase {
         subject: TypedExpression,
         arms: Vec<TagArm>,
+        others: Option<Body>,
     },
     Break,
     Continue,
@@ -822,8 +823,11 @@ impl Statement {
                     && handlers.iter().all(|handler| handler.body.terminates())
                     && others.as_ref().is_none_or(|o| o.body.terminates())
             }
-            // The arms cover every tag, so control leaves the statement through one of them.
-            Statement::TagCase { arms, .. } => arms.iter().all(|arm| arm.body.terminates()),
+            // Every tag reaches an arm or `others`, so control leaves through one of their bodies.
+            Statement::TagCase { arms, others, .. } => {
+                arms.iter().all(|arm| arm.body.terminates())
+                    && others.as_ref().is_none_or(Body::terminates)
+            }
             _ => false,
         }
     }

@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/tagcase_others_scope.clu
+---
+src: |
+  p = proc(s: oneof[a: int, b: null])
+      tagcase s
+          tag a:
+          others:
+              x: int := 1
+      end
+      y: int := x
+  end p
+err: |
+  undefined symbol 'x' at line 7, columns 15-16

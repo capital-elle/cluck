@@ -97,7 +97,11 @@ impl Statement {
                 super::for_loop::codegen_for(*declares, vars, iterator, args, body, context)
             }),
             Statement::While { condition, body } => codegen_while(condition, body, context),
-            Statement::TagCase { subject, arms } => codegen_tagcase(subject, arms, context),
+            Statement::TagCase {
+                subject,
+                arms,
+                others,
+            } => codegen_tagcase(subject, arms, others.as_ref(), context),
             Statement::If {
                 condition,
                 then,
@@ -485,10 +489,11 @@ fn codegen_if<'ctx>(
     Ok(())
 }
 
-/// Evaluate the subject once, then switch on its tag to the arm that names it.
+/// Evaluate the subject once, then switch on its tag to the arm that names it, or to `others`.
 fn codegen_tagcase<'ctx>(
     subject: &TypedExpression,
     arms: &[TagArm],
+    others: Option<&Body>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
     let (TypeSpec::Oneof(tag_types) | TypeSpec::Variant(tag_types)) = &subject.typ else {
@@ -522,13 +527,14 @@ fn codegen_tagcase<'ctx>(
         }
         arm_blocks.push(block);
     }
-    let invalid_bb = context.context.append_basic_block(function, "invalid_tag");
+    let default_name = if others.is_some() {
+        "others"
+    } else {
+        "invalid_tag"
+    };
+    let default_bb = context.context.append_basic_block(function, default_name);
     let merge_bb = context.context.append_basic_block(function, "tagcase_end");
-    context.builder.build_switch(tag, invalid_bb, &cases)?;
-
-    // Semantic analysis requires an arm for every tag, so no object reaches the default case.
-    context.builder.position_at_end(invalid_bb);
-    context.builder.build_unreachable()?;
+    context.builder.build_switch(tag, default_bb, &cases)?;
 
     let mut reaches_merge = false;
     for (arm, block) in arms.iter().zip(arm_blocks) {
@@ -545,6 +551,22 @@ fn codegen_tagcase<'ctx>(
         if !arm.body.terminates() {
             context.builder.build_unconditional_branch(merge_bb)?;
             reaches_merge = true;
+        }
+    }
+
+    move_block_to_end(function, default_bb)?;
+    context.builder.position_at_end(default_bb);
+    match others {
+        Some(body) => {
+            context.with_scope(|| body.codegen(context))?;
+            if !body.terminates() {
+                context.builder.build_unconditional_branch(merge_bb)?;
+                reaches_merge = true;
+            }
+        }
+        // Semantic analysis allows no `others` only when the arms name every tag.
+        None => {
+            context.builder.build_unreachable()?;
         }
     }
 

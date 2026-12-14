@@ -927,7 +927,11 @@ impl<'lib> Analyzer<'lib> {
                 body,
             } => self.process_for(bindings, call, body),
             ast::Statement::While { condition, body } => self.process_while(condition, body),
-            ast::Statement::TagCase { subject, arms } => self.process_tagcase(subject, arms),
+            ast::Statement::TagCase {
+                subject,
+                arms,
+                others,
+            } => self.process_tagcase(subject, arms, others.as_ref()),
             ast::Statement::Break if self.loop_depth > 0 => Ok(Statement::Break),
             ast::Statement::Continue if self.loop_depth > 0 => Ok(Statement::Continue),
             ast::Statement::Break => Err(SemanticError::OutsideLoop("break".to_owned())),
@@ -1440,6 +1444,7 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         subject: &ast::SpannedExpression,
         arms: &[ast::Spanned<ast::TagArm>],
+        others: Option<&ast::Spanned<ast::Body>>,
     ) -> Result<Statement, SemanticError> {
         let span = subject.span;
         let subject = self.process_expression(subject)?;
@@ -1455,15 +1460,29 @@ impl<'lib> Analyzer<'lib> {
                     .map_err(|error| error.at(arm.span))?,
             );
         }
-        if let Some((field, _)) = tags.iter().zip(&covered).find(|(_, &covered)| !covered) {
-            return Err(SemanticError::MissingTag {
-                typ: subject.typ.to_string(),
-                name: field.name.clone(),
-            });
-        }
+        let uncovered = tags.iter().zip(&covered).find(|(_, &covered)| !covered);
+        let others = match (others, uncovered) {
+            (Some(others), Some(_)) => Some(
+                self.process_body(&others.node)
+                    .map_err(|error| error.at(others.span))?,
+            ),
+            (Some(others), None) => {
+                return Err(
+                    SemanticError::UnreachableOthers(subject.typ.to_string()).at(others.span)
+                )
+            }
+            (None, Some((field, _))) => {
+                return Err(SemanticError::MissingTag {
+                    typ: subject.typ.to_string(),
+                    name: field.name.clone(),
+                })
+            }
+            (None, None) => None,
+        };
         Ok(Statement::TagCase {
             subject,
             arms: resolved,
+            others,
         })
     }
 

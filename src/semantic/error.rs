@@ -23,6 +23,8 @@ pub enum SemanticError {
         typ: String,
         name: String,
     },
+    /// A `tagcase` has an `others` arm although its arms name every tag of this type (§11.6).
+    UnreachableOthers(String),
     /// The subject of a `tagcase` is not a oneof or variant (§11.6).
     NotATaggedUnion(String),
     /// A signals clause lists the same exception name twice (§13.1).
@@ -162,6 +164,9 @@ impl fmt::Display for SemanticError {
             }
             SemanticError::MissingTag { typ, name } => {
                 write!(f, "tagcase has no arm for tag '{name}' of type {typ}")
+            }
+            SemanticError::UnreachableOthers(typ) => {
+                write!(f, "tagcase names every tag of type {typ}, so it cannot have an others arm")
             }
             SemanticError::NotATaggedUnion(typ) => {
                 write!(f, "tagcase needs a oneof or variant, but got type {typ}")

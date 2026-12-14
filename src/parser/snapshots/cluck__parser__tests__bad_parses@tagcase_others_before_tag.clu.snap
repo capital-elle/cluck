@@ -1,0 +1,15 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/tagcase_others_before_tag.clu
+---
+src: |
+  p = proc(s: oneof[a, b, c: int])
+      tagcase s
+          tag a:
+          others:
+          tag b:
+      end
+  end p
+err: |
+  unexpected token tag, expected end at line 5, columns 9-12
