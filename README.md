@@ -4,14 +4,14 @@
 
 Welcome to cluck -- the **CLU Compiler (kinda)**, a compiler for the
 [CLU programing](<https://en.wikipedia.org/wiki/CLU_(programming_language)>) language, a programming
-language developed by Turning Award winner Barbara Liskov in the 1970's at MIT. The language did not
+language developed by Turing Award winner Barbara Liskov in the 1970's at MIT. The language did not
 see much usage outside of MIT, but still introduced a number of key concepts that influenced later
 languages - including data abstractions, iterators, generic types, and others.
 
 Although there are limited practical reasons to use the language today, it's role in the history of
 software makes it an interesting option to play with to see how language concepts evolved over time.
 However, there are limited compiler options that exist - most notably
-[PCLU](https://github.com/nbuwe/pclu) (which was what we used when I learned CLU at school)and
+[PCLU](https://github.com/nbuwe/pclu) (which was what we used when I learned CLU at school) and
 [clu2c](http://woodsheep.jp/clu2c.html) both of which compile to C first. However they are not
 maintained, and can be difficult to get working on your own system. This project is an attempt to
 make CLU work in a modern compiler environment by building a LLVM front end for the language.
