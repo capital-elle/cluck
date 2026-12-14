@@ -30,6 +30,23 @@ fn word<'ctx>(
     .into_int_value())
 }
 
+/// Load the canonical tag index of a oneof or variant object.
+pub(super) fn load_tag<'ctx>(
+    object: PointerValue<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<IntValue<'ctx>, CodeGenError> {
+    word(object, 0, context)
+}
+
+/// Load the value component of a oneof or variant object whose tag has type `typ`.
+pub(super) fn load_value<'ctx>(
+    object: PointerValue<'ctx>,
+    typ: &TypeSpec,
+    context: &CodeGenContext<'ctx>,
+) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+    decode_word(word(object, 1, context)?, typ, context)
+}
+
 fn write_pair<'ctx>(
     object: PointerValue<'ctx>,
     tag: IntValue<'ctx>,

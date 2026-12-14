@@ -6,13 +6,14 @@ use super::for_loop::Destination;
 use super::outcome::{
     caller_buffer, return_status, store_slot, yield_target, FAILURE, FIRST_SIGNAL, NORMAL,
 };
+use super::tagged_union::{load_tag, load_value};
 use super::typespec::LLVMTypes;
 use super::{
     codegen_call, CodeGen, CodeGenContext, HandlerBinding, HandlerFrame, HandlerTarget,
     LoopTargets, WhenTarget,
 };
 use crate::semantic::sem_tree::{
-    Body, HandlerArgs, OthersHandler, Statement, TypeSpec, TypedExpression, WhenHandler,
+    Body, HandlerArgs, OthersHandler, Statement, TagArm, TypeSpec, TypedExpression, WhenHandler,
 };
 
 use inkwell::basic_block::BasicBlock;
@@ -96,7 +97,7 @@ impl Statement {
                 super::for_loop::codegen_for(*declares, vars, iterator, args, body, context)
             }),
             Statement::While { condition, body } => codegen_while(condition, body, context),
-            Statement::TagCase { .. } => Err(CodeGenError::Unimplemented),
+            Statement::TagCase { subject, arms } => codegen_tagcase(subject, arms, context),
             Statement::If {
                 condition,
                 then,
@@ -479,6 +480,77 @@ fn codegen_if<'ctx>(
 
     context.builder.position_at_end(merge_bb);
     if !then_reaches_merge && !else_reaches_merge {
+        context.builder.build_unreachable()?;
+    }
+    Ok(())
+}
+
+/// Evaluate the subject once, then switch on its tag to the arm that names it.
+fn codegen_tagcase<'ctx>(
+    subject: &TypedExpression,
+    arms: &[TagArm],
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let (TypeSpec::Oneof(tag_types) | TypeSpec::Variant(tag_types)) = &subject.typ else {
+        return Err(CodeGenError::UnsupportedType);
+    };
+    let BasicValueEnum::PointerValue(object) = evaluate(subject, context)? else {
+        return Err(CodeGenError::UnsupportedType);
+    };
+    let tag = load_tag(object, context)?;
+
+    let function = context.current_function()?;
+    let mut cases = Vec::new();
+    let mut arm_blocks = Vec::with_capacity(arms.len());
+    for arm in arms {
+        let names = arm
+            .tags
+            .iter()
+            .map(|&index| {
+                let field = tag_types.as_slice().get(index).ok_or_else(|| {
+                    CodeGenError::BuildFailed(format!("tag index {index} is out of range"))
+                })?;
+                Ok(field.name.as_str())
+            })
+            .collect::<Result<Vec<_>, CodeGenError>>()?;
+        let block = context
+            .context
+            .append_basic_block(function, &format!("tag.{}", names.join("_")));
+        for &index in &arm.tags {
+            let value = context.context.i64_type().const_int(index as u64, false);
+            cases.push((value, block));
+        }
+        arm_blocks.push(block);
+    }
+    let invalid_bb = context.context.append_basic_block(function, "invalid_tag");
+    let merge_bb = context.context.append_basic_block(function, "tagcase_end");
+    context.builder.build_switch(tag, invalid_bb, &cases)?;
+
+    // Semantic analysis requires an arm for every tag, so no object reaches the default case.
+    context.builder.position_at_end(invalid_bb);
+    context.builder.build_unreachable()?;
+
+    let mut reaches_merge = false;
+    for (arm, block) in arms.iter().zip(arm_blocks) {
+        move_block_to_end(function, block)?;
+        context.builder.position_at_end(block);
+        context.with_scope(|| {
+            if let Some((name, typ)) = &arm.binding {
+                let var = declare(name, typ, context)?;
+                let value = load_value(object, typ, context)?;
+                context.builder.build_store(var, value)?;
+            }
+            arm.body.codegen(context)
+        })?;
+        if !arm.body.terminates() {
+            context.builder.build_unconditional_branch(merge_bb)?;
+            reaches_merge = true;
+        }
+    }
+
+    move_block_to_end(function, merge_bb)?;
+    context.builder.position_at_end(merge_bb);
+    if !reaches_merge {
         context.builder.build_unreachable()?;
     }
     Ok(())
