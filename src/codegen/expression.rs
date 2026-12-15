@@ -91,6 +91,11 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                     .as_global_value()
                     .as_pointer_value(),
             )),
+            sem_tree::Primary::BuiltinRef(op) => Ok(AnyValueEnum::PointerValue(
+                super::builtin_value::entry_point(op, context)?
+                    .as_global_value()
+                    .as_pointer_value(),
+            )),
             sem_tree::Primary::Indirect(_) => Err(CodeGenError::UnsupportedType),
             sem_tree::Primary::Identifier(var_name) => {
                 Ok(context.load_for_symbol(var_name)?.as_any_value_enum())

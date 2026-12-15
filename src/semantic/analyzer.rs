@@ -1822,10 +1822,7 @@ impl<'lib> Analyzer<'lib> {
                     let routine = self.cluster_operation(&cluster, name, parameters)?;
                     return self.cluster_value(&cluster, name, routine);
                 }
-                lookup_builtin(&owner, name, parameters)?;
-                Err(SemanticError::Unsupported(
-                    "a type operation used as a value".to_owned(),
-                ))
+                builtin_value(lookup_builtin(&owner, name, parameters)?)
             }
             ast::Primary::Up(operand) => self.process_conversion(operand, Conversion::Up),
             ast::Primary::Down(operand) => self.process_conversion(operand, Conversion::Down),
@@ -2949,6 +2946,22 @@ fn unary_expression(
             },
         },
     }
+}
+
+fn builtin_value(op: ResolvedOp) -> Result<TypedExpression, SemanticError> {
+    if matches!(
+        op.op().implementation,
+        builtins::Implementation::Iterator(_)
+    ) {
+        return Err(SemanticError::IteratorValue(op.to_string()));
+    }
+    if op.entry_symbol().is_none() {
+        return Err(SemanticError::ProcedureValueTooLarge(op.to_string()));
+    }
+    Ok(TypedExpression {
+        typ: TypeSpec::Procedure(Arc::new(op.procedure_type())),
+        exp: Expression::Primary(Primary::BuiltinRef(op)),
+    })
 }
 
 fn procedure_ref(

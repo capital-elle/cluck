@@ -9,4 +9,4 @@ src: |
       return (0)
   end start_up
 err: |
-  unsupported: a type operation used as a value at line 2, columns 22-39
+  type mismatch: expected Array(Int), got proctype(Int) returns(Array(Int)) at line 2, columns 5-6

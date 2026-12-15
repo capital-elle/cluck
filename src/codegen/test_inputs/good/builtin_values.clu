@@ -1,0 +1,15 @@
+pair = record[b: string, a: int]
+check = proctype (int) returns (bool) signals (not_possible(string), bad)
+
+apply = proc (f: proctype (int, int) returns (int) signals (overflow, zero_divide), x, y: int)
+          returns (int)
+    return (f(x, y))
+end apply
+
+run = proc (out: stream) returns (bool)
+    puts: proctype (stream, string) signals (not_possible(string)) := stream$puts
+    puts(out, "x")
+    get_a: proctype (pair) returns (int) := pair$get_a
+    same: proctype (check, check) returns (bool) := check$equal
+    return (apply(int$div, get_a(pair${a: 2, b: ""}), 1) = 2 cand int$div = int$div)
+end run

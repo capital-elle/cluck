@@ -191,7 +191,7 @@ impl BufferSizer<'_, '_> {
     fn primary(&mut self, primary: &Primary) -> Result<(), CodeGenError> {
         match primary {
             Primary::Indirect(value) => self.expression(value),
-            Primary::ProcedureRef(_) => Ok(()),
+            Primary::ProcedureRef(_) | Primary::BuiltinRef(_) => Ok(()),
             Primary::Nil
             | Primary::BoolLiteral(_)
             | Primary::IntLiteral(_)

@@ -130,17 +130,17 @@ impl sem_tree::Iter {
 }
 
 /// The parts of a procedure or iterator that emitting its body reads.
-struct RoutineDef<'a> {
-    name: &'a str,
-    arg_list: &'a [sem_tree::Decl],
-    returns: &'a [sem_tree::TypeSpec],
-    signals: &'a [sem_tree::ExceptionSpec],
-    body: &'a sem_tree::RoutineBody,
+pub(super) struct RoutineDef<'a> {
+    pub(super) name: &'a str,
+    pub(super) arg_list: &'a [sem_tree::Decl],
+    pub(super) returns: &'a [sem_tree::TypeSpec],
+    pub(super) signals: &'a [sem_tree::ExceptionSpec],
+    pub(super) body: &'a sem_tree::RoutineBody,
 }
 
 impl RoutineDef<'_> {
     /// Emit the routine into `fn_val`, its declared function.
-    fn codegen<'ctx>(
+    pub(super) fn codegen<'ctx>(
         &self,
         fn_val: FunctionValue<'ctx>,
         cluster: Option<&sem_tree::Cluster>,

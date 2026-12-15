@@ -123,6 +123,9 @@ pub(super) fn actual_expression_type(
                         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))?;
                     return Ok(TypeSpec::Procedure(signature.into()));
                 }
+                Primary::BuiltinRef(op) => {
+                    return Ok(TypeSpec::Procedure(op.procedure_type().into()))
+                }
                 Primary::Indirect(_) => return Err(CodeGenError::UnsupportedType),
                 Primary::Nil => return Ok(TypeSpec::Null),
                 Primary::BoolLiteral(_) => return Ok(TypeSpec::Bool),

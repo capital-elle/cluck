@@ -1,0 +1,1033 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/builtin_values.clu
+---
+src: |
+  pair = record[b: string, a: int]
+  maybe = oneof[none: null, some: int]
+  same = proctype (int) returns (int)
+
+  apply = proc (f: proctype (int, int) returns (int) signals (overflow, zero_divide), x, y: int)
+            returns (int) signals (overflow, zero_divide)
+      return (f(x, y)) resignal overflow, zero_divide
+  end apply
+
+  joiner = proc () returns (proctype (string, string) returns (string))
+      return (string$concat)
+  end joiner
+
+  start_up = proc () returns (int)
+      neg: proctype (int) returns (int) signals (overflow) := int$minus
+      get_a: proctype (pair) returns (int) := pair$get_a
+      some: proctype (int) returns (maybe) := maybe$make_some
+      fill: proctype (int, int, char) returns (array[char]) signals (negative_size) := array[char]$fill
+      puts: proctype (stream, string) signals (not_possible(string)) := stream$puts
+      eq: proctype (same, same) returns (bool) := same$equal
+      if neg = int$minus then puts(stream$primary_output(), joiner()("a", "b")) end
+      return (apply(int$div, neg(1), get_a(pair${a: 2, b: ""})))
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "apply",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "f",
+                          ],
+                          typ: Procedure(
+                              ProcedureType {
+                                  args: [
+                                      Int,
+                                      Int,
+                                  ],
+                                  returns: [
+                                      Int,
+                                  ],
+                                  signals: [
+                                      ExceptionSpec {
+                                          name: "overflow",
+                                          types: [],
+                                      },
+                                      ExceptionSpec {
+                                          name: "zero_divide",
+                                          types: [],
+                                      },
+                                  ],
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "x",
+                              "y",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "overflow",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "zero_divide",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Except {
+                              statement: Return(
+                                  [
+                                      TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Invocation {
+                                                  target: Indirect(
+                                                      TypedExpression {
+                                                          typ: Procedure(
+                                                              ProcedureType {
+                                                                  args: [
+                                                                      Int,
+                                                                      Int,
+                                                                  ],
+                                                                  returns: [
+                                                                      Int,
+                                                                  ],
+                                                                  signals: [
+                                                                      ExceptionSpec {
+                                                                          name: "overflow",
+                                                                          types: [],
+                                                                      },
+                                                                      ExceptionSpec {
+                                                                          name: "zero_divide",
+                                                                          types: [],
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "f",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                                  args: [
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "x",
+                                                              ),
+                                                          ),
+                                                      },
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "y",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              ),
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "overflow",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "overflow",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                                  WhenHandler {
+                                      names: [
+                                          "zero_divide",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "zero_divide",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "joiner",
+                  arg_list: [],
+                  returns: [
+                      Procedure(
+                          ProcedureType {
+                              args: [
+                                  String,
+                                  String,
+                              ],
+                              returns: [
+                                  String,
+                              ],
+                              signals: [],
+                          },
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Procedure(
+                                          ProcedureType {
+                                              args: [
+                                                  String,
+                                                  String,
+                                              ],
+                                              returns: [
+                                                  String,
+                                              ],
+                                              signals: [],
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          BuiltinRef(
+                                              ResolvedOp(
+                                                  string$concat,
+                                                  String,
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "neg",
+                              typ: Procedure(
+                                  ProcedureType {
+                                      args: [
+                                          Int,
+                                      ],
+                                      returns: [
+                                          Int,
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "overflow",
+                                              types: [],
+                                          },
+                                      ],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      ProcedureType {
+                                          args: [
+                                              Int,
+                                          ],
+                                          returns: [
+                                              Int,
+                                          ],
+                                          signals: [
+                                              ExceptionSpec {
+                                                  name: "overflow",
+                                                  types: [],
+                                              },
+                                          ],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              int$minus,
+                                              Int,
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "get_a",
+                              typ: Procedure(
+                                  ProcedureType {
+                                      args: [
+                                          Record(
+                                              {
+                                                  a: Int,
+                                                  b: String,
+                                              },
+                                          ),
+                                      ],
+                                      returns: [
+                                          Int,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      ProcedureType {
+                                          args: [
+                                              Record(
+                                                  {
+                                                      a: Int,
+                                                      b: String,
+                                                  },
+                                              ),
+                                          ],
+                                          returns: [
+                                              Int,
+                                          ],
+                                          signals: [],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              record$get_a,
+                                              Record(
+                                                  {
+                                                      a: Int,
+                                                      b: String,
+                                                  },
+                                              ),
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "some",
+                              typ: Procedure(
+                                  ProcedureType {
+                                      args: [
+                                          Int,
+                                      ],
+                                      returns: [
+                                          Oneof(
+                                              {
+                                                  none: Null,
+                                                  some: Int,
+                                              },
+                                          ),
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      ProcedureType {
+                                          args: [
+                                              Int,
+                                          ],
+                                          returns: [
+                                              Oneof(
+                                                  {
+                                                      none: Null,
+                                                      some: Int,
+                                                  },
+                                              ),
+                                          ],
+                                          signals: [],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              oneof$make_some,
+                                              Oneof(
+                                                  {
+                                                      none: Null,
+                                                      some: Int,
+                                                  },
+                                              ),
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "fill",
+                              typ: Procedure(
+                                  ProcedureType {
+                                      args: [
+                                          Int,
+                                          Int,
+                                          Char,
+                                      ],
+                                      returns: [
+                                          Array(
+                                              Char,
+                                          ),
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "negative_size",
+                                              types: [],
+                                          },
+                                      ],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      ProcedureType {
+                                          args: [
+                                              Int,
+                                              Int,
+                                              Char,
+                                          ],
+                                          returns: [
+                                              Array(
+                                                  Char,
+                                              ),
+                                          ],
+                                          signals: [
+                                              ExceptionSpec {
+                                                  name: "negative_size",
+                                                  types: [],
+                                              },
+                                          ],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              array$fill,
+                                              Array(
+                                                  Char,
+                                              ),
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "puts",
+                              typ: Procedure(
+                                  ProcedureType {
+                                      args: [
+                                          Stream,
+                                          String,
+                                      ],
+                                      returns: [],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "not_possible",
+                                              types: [
+                                                  String,
+                                              ],
+                                          },
+                                      ],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      ProcedureType {
+                                          args: [
+                                              Stream,
+                                              String,
+                                          ],
+                                          returns: [],
+                                          signals: [
+                                              ExceptionSpec {
+                                                  name: "not_possible",
+                                                  types: [
+                                                      String,
+                                                  ],
+                                              },
+                                          ],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              stream$puts,
+                                              Stream,
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "eq",
+                              typ: Procedure(
+                                  ProcedureType {
+                                      args: [
+                                          Procedure(
+                                              ProcedureType {
+                                                  args: [
+                                                      Int,
+                                                  ],
+                                                  returns: [
+                                                      Int,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
+                                          Procedure(
+                                              ProcedureType {
+                                                  args: [
+                                                      Int,
+                                                  ],
+                                                  returns: [
+                                                      Int,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
+                                      ],
+                                      returns: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      ProcedureType {
+                                          args: [
+                                              Procedure(
+                                                  ProcedureType {
+                                                      args: [
+                                                          Int,
+                                                      ],
+                                                      returns: [
+                                                          Int,
+                                                      ],
+                                                      signals: [],
+                                                  },
+                                              ),
+                                              Procedure(
+                                                  ProcedureType {
+                                                      args: [
+                                                          Int,
+                                                      ],
+                                                      returns: [
+                                                          Int,
+                                                      ],
+                                                      signals: [],
+                                                  },
+                                              ),
+                                          ],
+                                          returns: [
+                                              Bool,
+                                          ],
+                                          signals: [],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              proctype$equal,
+                                              Procedure(
+                                                  ProcedureType {
+                                                      args: [
+                                                          Int,
+                                                      ],
+                                                      returns: [
+                                                          Int,
+                                                      ],
+                                                      signals: [],
+                                                  },
+                                              ),
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              proctype$equal,
+                                              Procedure(
+                                                  ProcedureType {
+                                                      args: [
+                                                          Int,
+                                                      ],
+                                                      returns: [
+                                                          Int,
+                                                      ],
+                                                      signals: [
+                                                          ExceptionSpec {
+                                                              name: "overflow",
+                                                              types: [],
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      ProcedureType {
+                                                          args: [
+                                                              Int,
+                                                          ],
+                                                          returns: [
+                                                              Int,
+                                                          ],
+                                                          signals: [
+                                                              ExceptionSpec {
+                                                                  name: "overflow",
+                                                                  types: [],
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "neg",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      ProcedureType {
+                                                          args: [
+                                                              Int,
+                                                          ],
+                                                          returns: [
+                                                              Int,
+                                                          ],
+                                                          signals: [
+                                                              ExceptionSpec {
+                                                                  name: "overflow",
+                                                                  types: [],
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinRef(
+                                                          ResolvedOp(
+                                                              int$minus,
+                                                              Int,
+                                                          ),
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Invocation {
+                                          target: Indirect(
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      ProcedureType {
+                                                          args: [
+                                                              Stream,
+                                                              String,
+                                                          ],
+                                                          returns: [],
+                                                          signals: [
+                                                              ExceptionSpec {
+                                                                  name: "not_possible",
+                                                                  types: [
+                                                                      String,
+                                                                  ],
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "puts",
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Stream,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$primary_output,
+                                                              Stream,
+                                                          ),
+                                                          args: [],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Indirect(
+                                                              TypedExpression {
+                                                                  typ: Procedure(
+                                                                      ProcedureType {
+                                                                          args: [
+                                                                              String,
+                                                                              String,
+                                                                          ],
+                                                                          returns: [
+                                                                              String,
+                                                                          ],
+                                                                          signals: [],
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Invocation {
+                                                                          target: Identifier(
+                                                                              "joiner",
+                                                                          ),
+                                                                          args: [],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: String,
+                                                                  exp: Primary(
+                                                                      StringLiteral(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: String,
+                                                                  exp: Primary(
+                                                                      StringLiteral(
+                                                                          "b",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "apply",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          ProcedureType {
+                                                              args: [
+                                                                  Int,
+                                                                  Int,
+                                                              ],
+                                                              returns: [
+                                                                  Int,
+                                                              ],
+                                                              signals: [
+                                                                  ExceptionSpec {
+                                                                      name: "overflow",
+                                                                      types: [],
+                                                                  },
+                                                                  ExceptionSpec {
+                                                                      name: "zero_divide",
+                                                                      types: [],
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          BuiltinRef(
+                                                              ResolvedOp(
+                                                                  int$div,
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Invocation {
+                                                              target: Indirect(
+                                                                  TypedExpression {
+                                                                      typ: Procedure(
+                                                                          ProcedureType {
+                                                                              args: [
+                                                                                  Int,
+                                                                              ],
+                                                                              returns: [
+                                                                                  Int,
+                                                                              ],
+                                                                              signals: [
+                                                                                  ExceptionSpec {
+                                                                                      name: "overflow",
+                                                                                      types: [],
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "neg",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          IntLiteral(
+                                                                              1,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Invocation {
+                                                              target: Indirect(
+                                                                  TypedExpression {
+                                                                      typ: Procedure(
+                                                                          ProcedureType {
+                                                                              args: [
+                                                                                  Record(
+                                                                                      {
+                                                                                          a: Int,
+                                                                                          b: String,
+                                                                                      },
+                                                                                  ),
+                                                                              ],
+                                                                              returns: [
+                                                                                  Int,
+                                                                              ],
+                                                                              signals: [],
+                                                                          },
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          Identifier(
+                                                                              "get_a",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Record(
+                                                                          {
+                                                                              a: Int,
+                                                                              b: String,
+                                                                          },
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          FieldConstructor {
+                                                                              typ: Record(
+                                                                                  {
+                                                                                      a: Int,
+                                                                                      b: String,
+                                                                                  },
+                                                                              ),
+                                                                              fields: [
+                                                                                  FieldInit {
+                                                                                      indices: [
+                                                                                          0,
+                                                                                      ],
+                                                                                      value: TypedExpression {
+                                                                                          typ: Int,
+                                                                                          exp: Primary(
+                                                                                              IntLiteral(
+                                                                                                  2,
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  },
+                                                                                  FieldInit {
+                                                                                      indices: [
+                                                                                          1,
+                                                                                      ],
+                                                                                      value: TypedExpression {
+                                                                                          typ: String,
+                                                                                          exp: Primary(
+                                                                                              StringLiteral(
+                                                                                                  "",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "apply",
+          Proc {
+              name: "apply",
+              args: [
+                  Procedure(
+                      ProcedureType {
+                          args: [
+                              Int,
+                              Int,
+                          ],
+                          returns: [
+                              Int,
+                          ],
+                          signals: [
+                              ExceptionSpec {
+                                  name: "overflow",
+                                  types: [],
+                              },
+                              ExceptionSpec {
+                                  name: "zero_divide",
+                                  types: [],
+                              },
+                          ],
+                      },
+                  ),
+                  Int,
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "overflow",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "zero_divide",
+                      types: [],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "joiner",
+          Proc {
+              name: "joiner",
+              args: [],
+              returns: [
+                  Procedure(
+                      ProcedureType {
+                          args: [
+                              String,
+                              String,
+                          ],
+                          returns: [
+                              String,
+                          ],
+                          signals: [],
+                      },
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "apply",
+          "test_module",
+      ),
+      (
+          "joiner",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

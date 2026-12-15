@@ -6,4 +6,4 @@ input_file: src/semantic/test_inputs/bad/builtin_iterator_value.clu
 src: |
   run = proc() x: int := int$from_to end run
 err: |
-  unsupported: a type operation used as a value at line 1, columns 24-35
+  iterator 'int$from_to' is not a procedure value at line 1, columns 24-35
