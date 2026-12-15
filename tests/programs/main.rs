@@ -12,6 +12,7 @@ mod failures;
 mod iterators;
 mod output;
 mod own_variables;
+mod procedures;
 mod reals;
 mod records;
 mod start_up;

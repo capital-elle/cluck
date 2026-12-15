@@ -1,0 +1,11 @@
+apply = proc (f: proctype (int) returns (int), i: int) returns (int)
+    return (f(i))
+end apply
+
+identity = proc (i: int) returns (int)
+    return (i)
+end identity
+
+run = proc () returns (int)
+    return (apply(identity, 42))
+end run

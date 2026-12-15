@@ -1,0 +1,97 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/proctype.clu
+---
+src: |
+  apply = proc (f: proctype (int) returns (int), i: int) returns (int)
+      return (f(i))
+  end apply
+
+  identity = proc (i: int) returns (int)
+      return (i)
+  end identity
+
+  run = proc () returns (int)
+      return (apply(identity, 42))
+  end run
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+
+  define i32 @CLU_proc_apply(ptr %out, ptr %f, i64 %i) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %f1 = alloca ptr, align 8
+    store ptr %f, ptr %f1, align 8
+    %i2 = alloca i64, align 8
+    store i64 %i, ptr %i2, align 8
+    %f3 = load ptr, ptr %f1, align 8
+    %unset = icmp eq ptr %f3, null
+    br i1 %unset, label %uninitialized, label %initialized
+
+  uninitialized:                                    ; preds = %entry
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  initialized:                                      ; preds = %entry
+    %i4 = load i64, ptr %i2, align 8
+    %status = call i32 %f3(ptr %buffer, i64 %i4)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %initialized
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %initialized
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %initialized
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_identity(ptr %out, i64 %i) {
+  entry:
+    %i1 = alloca i64, align 8
+    store i64 %i, ptr %i1, align 8
+    %i2 = load i64, ptr %i1, align 8
+    store i64 %i2, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_run(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %status = call i32 @CLU_proc_apply(ptr %buffer, ptr @CLU_proc_identity, i64 42)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)

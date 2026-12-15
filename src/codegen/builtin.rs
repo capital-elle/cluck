@@ -110,16 +110,20 @@ fn is_compound_op(op: &ResolvedOp) -> bool {
     )
 }
 
-fn actual_expression_type(
+pub(super) fn actual_expression_type(
     mut typed: &TypedExpression,
     context: &CodeGenContext<'_>,
 ) -> Result<TypeSpec, CodeGenError> {
     loop {
         match &typed.exp {
             Expression::Primary(primary) => match primary {
-                Primary::ProcedureRef(_) | Primary::Indirect(_) => {
-                    return Err(CodeGenError::UnsupportedType)
+                Primary::ProcedureRef(name) => {
+                    let signature = context
+                        .recorded_signature(name)
+                        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))?;
+                    return Ok(TypeSpec::Procedure(signature.into()));
                 }
+                Primary::Indirect(_) => return Err(CodeGenError::UnsupportedType),
                 Primary::Nil => return Ok(TypeSpec::Null),
                 Primary::BoolLiteral(_) => return Ok(TypeSpec::Bool),
                 Primary::IntLiteral(_) => return Ok(TypeSpec::Int),
@@ -218,7 +222,7 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Union(kind)) => {
             super::tagged_union::emit(op, kind, args, context)
         }
-        Implementation::Inline(InlineOp::ProcedureCopy) => Err(CodeGenError::UnsupportedType),
+        Implementation::Inline(InlineOp::ProcedureCopy) => Ok(args[0]),
         Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
         Implementation::Helper(_) => emit_helper_call(op, args, context),
         Implementation::Iterator(_) => Err(CodeGenError::UnsupportedType),
