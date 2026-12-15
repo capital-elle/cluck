@@ -481,6 +481,9 @@ impl TypeSpec {
         named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
     ) -> Result<Self, SemanticError> {
         Ok(match typ {
+            ast::TypeSpec::Procedure(_) => {
+                return Err(SemanticError::Unsupported("procedure type".into()))
+            }
             ast::TypeSpec::Null => TypeSpec::Null,
             ast::TypeSpec::Bool => TypeSpec::Bool,
             ast::TypeSpec::Int => TypeSpec::Int,

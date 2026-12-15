@@ -322,6 +322,16 @@ fn collect_type_references(
         ast::TypeSpec::Array(inner) | ast::TypeSpec::Sequence(inner) => {
             collect_type_references(inner, span, index, found)
         }
+        ast::TypeSpec::Procedure(proc) => {
+            for typ in proc
+                .args
+                .iter()
+                .chain(&proc.returns)
+                .chain(proc.signals.iter().flat_map(|s| &s.types))
+            {
+                collect_type_references(typ, span, index, found);
+            }
+        }
         ast::TypeSpec::Oneof(fields)
         | ast::TypeSpec::Variant(fields)
         | ast::TypeSpec::Record(fields)

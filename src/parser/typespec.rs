@@ -22,6 +22,7 @@ pub(super) fn is_type_keyword(token: &Token) -> bool {
             | Token::Oneof
             | Token::Variant
             | Token::Struct
+            | Token::Proctype
             | Token::Rep
             | Token::Cvt
     )
@@ -41,6 +42,16 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Null => Ok(TypeSpec::Null),
         Token::Char => Ok(TypeSpec::Char),
         Token::String => Ok(TypeSpec::String),
+        Token::Proctype => {
+            ts.expect_next(&Token::LParen)?;
+            let args = super::parse_optional_comma_list(ts, ListDelimiter::Paren, parse_typespec)?;
+            let (returns, signals) = super::module::parse_outputs(ts, &Token::Returns)?;
+            Ok(TypeSpec::Procedure(Box::new(super::ast::ProcedureType {
+                args,
+                returns,
+                signals,
+            })))
+        }
         Token::Array => parse_element_type(ts).map(TypeSpec::Array),
         Token::Sequence => parse_element_type(ts).map(TypeSpec::Sequence),
         Token::Record => parse_field_spec_list(ts).map(TypeSpec::Record),
