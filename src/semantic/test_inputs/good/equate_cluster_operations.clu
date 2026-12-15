@@ -1,0 +1,19 @@
+counter = cluster is make, bump
+    rep = int
+    step = add_one
+    make = proc () returns (cvt)
+        one = add_one
+        return (one(0))
+    end make
+    bump = proc (c: cvt) returns (cvt)
+        return (step(c))
+    end bump
+    add_one = proc (n: int) returns (int)
+        return (n + 1)
+    end add_one
+end counter
+
+start_up = proc ()
+    bump = counter$bump
+    c: counter := bump(counter$make())
+end start_up

@@ -10,7 +10,7 @@ use crate::lex::{CluReal, SourceSpan};
 use crate::parser::ast;
 
 use super::builtins::{self, ResolvedOp};
-use super::const_eval::{self, ConstValue, EquateValue};
+use super::const_eval::{self, ConstValue, EquateValue, RoutineName};
 use super::desugar;
 use super::error::SemanticError;
 use super::library::{Abstraction, ClusterRoutine, Library};
@@ -312,8 +312,12 @@ impl<'lib> Analyzer<'lib> {
         cluster: &ast::Cluster,
     ) -> Result<TypeSpec, SemanticError> {
         self.check_equates_not_external(&cluster.equates)?;
-        let (rep, values) =
-            const_eval::evaluate_cluster_equates(self, &cluster.rep, &cluster.equates)?;
+        let (rep, values) = const_eval::evaluate_cluster_equates(
+            self,
+            &cluster.name,
+            &cluster.rep,
+            &cluster.equates,
+        )?;
         self.bind_local_equates(values);
         Ok(rep)
     }
@@ -1790,7 +1794,9 @@ impl<'lib> Analyzer<'lib> {
                         value,
                         ConstValue::Sequence { .. } | ConstValue::Oneof { .. }
                     );
+                    let value = value.clone();
                     let expr = typed(typ.clone(), value.to_primary());
+                    self.record_routines(&value);
                     if allocates {
                         self.raise_failure();
                     }
@@ -1800,17 +1806,14 @@ impl<'lib> Analyzer<'lib> {
                 Some(Binding::Deferred) => Err(SemanticError::InvalidState),
                 None if name == "stream" => Err(SemanticError::NotAValue(name.clone())),
                 Some(Binding::Procedure) => {
-                    if let Some(cluster) = &self.cur_cluster {
-                        let routine = self
-                            .lib
-                            .cluster(&cluster.name)
-                            .and_then(|r| r.get(name))
-                            .ok_or(SemanticError::InvalidState)?;
-                        return self.cluster_value(&cluster.name.clone(), name, routine);
-                    }
-                    self.procedure_value(name, false)
+                    let value = self.bound_routine_constant(self.cur_cluster_name(), name)?;
+                    Ok(self.routine_value(value))
                 }
-                None => self.procedure_value(name, true),
+                None => {
+                    let value = self.procedure_constant(name)?;
+                    self.record_external(name)?;
+                    Ok(self.routine_value(value))
+                }
             },
             ast::Primary::Invocation { target, args } => {
                 self.process_invocation_expression(target, args)
@@ -1832,22 +1835,50 @@ impl<'lib> Analyzer<'lib> {
                 parameters,
             } => {
                 let owner = self.process_typespec(typ)?;
-                if let TypeSpec::Cluster(cluster) = owner {
-                    let routine = self.cluster_operation(&cluster, name, parameters)?;
-                    return self.cluster_value(&cluster, name, routine);
-                }
-                builtin_value(lookup_builtin(&owner, name, parameters)?)
+                let value = self.operation_constant(&owner, name, parameters)?;
+                Ok(self.routine_value(value))
             }
             ast::Primary::Up(operand) => self.process_conversion(operand, Conversion::Up),
             ast::Primary::Down(operand) => self.process_conversion(operand, Conversion::Down),
         }
     }
 
-    fn procedure_value(
-        &mut self,
-        name: &str,
-        external: bool,
-    ) -> Result<TypedExpression, SemanticError> {
+    /// A routine named as a value, recording the routines it names.
+    fn routine_value(&mut self, value: ConstValue) -> TypedExpression {
+        self.record_routines(&value);
+        TypedExpression {
+            typ: value.typ(),
+            exp: Expression::Primary(value.to_primary()),
+        }
+    }
+
+    /// Record the compiled routines a constant names, so that the module declares them.
+    fn record_routines(&mut self, value: &ConstValue) {
+        let mut work = vec![value];
+        while let Some(value) = work.pop() {
+            match value {
+                ConstValue::Procedure {
+                    routine:
+                        RoutineName::Compiled {
+                            abstraction,
+                            operation,
+                        },
+                    ..
+                } => {
+                    self.invocations.insert(Callee {
+                        abstraction: abstraction.clone(),
+                        operation: operation.clone(),
+                    });
+                }
+                ConstValue::Sequence { elems, .. } => work.extend(elems.iter()),
+                ConstValue::Oneof { payload, .. } => work.push(payload),
+                _ => {}
+            }
+        }
+    }
+
+    /// Top-level procedure `name` as a value.
+    pub(super) fn procedure_constant(&self, name: &str) -> Result<ConstValue, SemanticError> {
         let Ok(Abstraction::Proc {
             args,
             returns,
@@ -1866,42 +1897,56 @@ impl<'lib> Analyzer<'lib> {
                 "foreign procedure as a value".into(),
             ));
         }
-        if external {
-            self.record_external(name)?;
-        }
-        self.invocations.insert(Callee {
-            abstraction: name.to_owned(),
-            operation: None,
-        });
-        Ok(procedure_ref(name.to_owned(), args, returns, signals))
-    }
-
-    fn cluster_value(
-        &mut self,
-        cluster: &str,
-        name: &str,
-        routine: &ClusterRoutine,
-    ) -> Result<TypedExpression, SemanticError> {
-        let Outputs::Returns(returns) = &routine.signature.outputs else {
-            return Err(SemanticError::IteratorValue(format!("{cluster}${name}")));
-        };
-        self.invocations.insert(Callee {
-            abstraction: cluster.to_owned(),
-            operation: Some(name.to_owned()),
-        });
-        Ok(procedure_ref(
-            format!("{cluster}${name}"),
-            &routine.signature.args,
+        Ok(compiled_constant(
+            RoutineName::Compiled {
+                abstraction: name.to_owned(),
+                operation: None,
+            },
+            args,
             returns,
-            &routine.signature.signals,
+            signals,
         ))
     }
 
-    fn record_external(&mut self, name: &str) -> Result<(), SemanticError> {
+    /// A name that a scope binds as a routine, as a value: an operation of `cluster`, or else the
+    /// current procedure's own name.
+    pub(super) fn bound_routine_constant(
+        &self,
+        cluster: Option<&str>,
+        name: &str,
+    ) -> Result<ConstValue, SemanticError> {
+        let Some(cluster) = cluster else {
+            return self.procedure_constant(name);
+        };
+        let routine = self
+            .lib
+            .cluster(cluster)
+            .and_then(|r| r.get(name))
+            .ok_or(SemanticError::InvalidState)?;
+        cluster_constant(cluster, name, routine)
+    }
+
+    /// `owner$name` as a value.
+    pub(super) fn operation_constant(
+        &self,
+        owner: &TypeSpec,
+        name: &str,
+        parameters: &[ast::Constant],
+    ) -> Result<ConstValue, SemanticError> {
+        if let TypeSpec::Cluster(cluster) = owner {
+            let routine = self.cluster_operation(cluster, name, parameters)?;
+            return cluster_constant(cluster, name, routine);
+        }
+        builtin_constant(lookup_builtin(owner, name, parameters)?)
+    }
+
+    /// Record a name the current routine refers to externally, rejecting one it binds locally
+    /// (CLU §8.1). Equate evaluation only borrows the analyzer, so this does too.
+    pub(super) fn record_external(&self, name: &str) -> Result<(), SemanticError> {
         if self.proc_local_names.contains(name) {
             return Err(SemanticError::DuplicateSymbol(name.to_owned()));
         }
-        self.proc_external_refs.get_mut().insert(name.to_owned());
+        self.proc_external_refs.borrow_mut().insert(name.to_owned());
         Ok(())
     }
 
@@ -2108,7 +2153,13 @@ impl<'lib> Analyzer<'lib> {
             ast::Primary::Identifier(name) => {
                 if !matches!(
                     self.lookup(name),
-                    Some(Binding::Variable(TypeSpec::Procedure(_)))
+                    Some(
+                        Binding::Variable(TypeSpec::Procedure(_))
+                            | Binding::Constant {
+                                typ: TypeSpec::Procedure(_),
+                                ..
+                            }
+                    )
                 ) {
                     return self.process_routine_call(target, args, CallKind::Procedure);
                 }
@@ -2352,6 +2403,12 @@ impl<'lib> Analyzer<'lib> {
     /// Resolve a type spec in the current scope.
     fn process_typespec(&self, ast: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
         TypeSpec::resolve(ast, self.cur_rep(), &|name| self.named_type(name))
+    }
+
+    pub(super) fn cur_cluster_name(&self) -> Option<&str> {
+        self.cur_cluster
+            .as_ref()
+            .map(|cluster| cluster.name.as_str())
     }
 
     pub(super) fn defers_constants(&self) -> bool {
@@ -2966,7 +3023,7 @@ fn unary_expression(
     }
 }
 
-fn builtin_value(op: ResolvedOp) -> Result<TypedExpression, SemanticError> {
+fn builtin_constant(op: ResolvedOp) -> Result<ConstValue, SemanticError> {
     if matches!(
         op.op().implementation,
         builtins::Implementation::Iterator(_)
@@ -2976,25 +3033,44 @@ fn builtin_value(op: ResolvedOp) -> Result<TypedExpression, SemanticError> {
     if op.entry_symbol().is_none() {
         return Err(SemanticError::ProcedureValueTooLarge(op.to_string()));
     }
-    Ok(TypedExpression {
-        typ: TypeSpec::Procedure(Arc::new(op.procedure_type())),
-        exp: Expression::Primary(Primary::BuiltinRef(op)),
+    Ok(ConstValue::Procedure {
+        typ: Arc::new(op.procedure_type()),
+        routine: RoutineName::Builtin(Arc::new(op)),
     })
 }
 
-fn procedure_ref(
-    name: String,
+fn cluster_constant(
+    cluster: &str,
+    name: &str,
+    routine: &ClusterRoutine,
+) -> Result<ConstValue, SemanticError> {
+    let Outputs::Returns(returns) = &routine.signature.outputs else {
+        return Err(SemanticError::IteratorValue(format!("{cluster}${name}")));
+    };
+    Ok(compiled_constant(
+        RoutineName::Compiled {
+            abstraction: cluster.to_owned(),
+            operation: Some(name.to_owned()),
+        },
+        &routine.signature.args,
+        returns,
+        &routine.signature.signals,
+    ))
+}
+
+fn compiled_constant(
+    routine: RoutineName,
     args: &[TypeSpec],
     returns: &[TypeSpec],
     signals: &[ExceptionSpec],
-) -> TypedExpression {
-    TypedExpression {
-        typ: TypeSpec::Procedure(Arc::new(ProcedureType {
+) -> ConstValue {
+    ConstValue::Procedure {
+        typ: Arc::new(ProcedureType {
             args: args.to_vec(),
             returns: returns.to_vec(),
             signals: signals.to_vec(),
-        })),
-        exp: Expression::Primary(Primary::ProcedureRef(name)),
+        }),
+        routine,
     }
 }
 

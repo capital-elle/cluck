@@ -1,3 +1,0 @@
-start_up = proc()
-    add = int$add
-end start_up

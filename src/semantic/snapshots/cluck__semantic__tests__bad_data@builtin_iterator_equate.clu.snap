@@ -7,4 +7,4 @@ src: |
   ftb = int$from_to_by
   run = proc() end run
 err: |
-  unsupported: a type operation used as a value at line 1, columns 7-21
+  iterator 'int$from_to_by' is not a procedure value at line 1, columns 7-21

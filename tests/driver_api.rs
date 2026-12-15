@@ -95,3 +95,18 @@ fn specification_constant_equates_are_checked() {
         );
     }
 }
+
+#[test]
+fn specification_constants_can_name_routines_from_later_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let spec = dir.path().join("interface.spc");
+    let helper = dir.path().join("helper.clu");
+    fs::write(&spec, "f = helper\nexternal = proc()\nend external\n").unwrap();
+    fs::write(&helper, "helper = proc()\nend helper\n").unwrap();
+    assert!(driver::compile(&Cli {
+        files: vec![spec, helper],
+        no_write: true,
+        ..Cli::default()
+    })
+    .is_ok());
+}
