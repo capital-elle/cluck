@@ -32,6 +32,8 @@ pub(super) enum Binding {
     /// The current routine's own name (CLU §13), or the name of any routine of the cluster being
     /// analyzed (§13.3). Bound so nested scopes cannot redeclare it.
     Procedure,
+    /// A constant equate that resolving signatures leaves for analysis to evaluate.
+    Deferred,
 }
 
 impl From<EquateValue> for Binding {
@@ -42,6 +44,7 @@ impl From<EquateValue> for Binding {
                 value,
             },
             EquateValue::Type(typ) => Binding::Type(typ),
+            EquateValue::Deferred => Binding::Deferred,
         }
     }
 }
@@ -78,6 +81,9 @@ pub struct Analyzer<'lib> {
     /// The clusters the module being analyzed defines. The module's other routines refer to them
     /// externally, as they do to clusters in the library.
     module_clusters: HashSet<String>,
+    /// Whether constant equates are left unevaluated, because only signatures are being
+    /// resolved.
+    defer_constants: bool,
 }
 
 #[derive(Debug)]
@@ -122,6 +128,7 @@ impl<'lib> Analyzer<'lib> {
             proc_external_refs: RefCell::new(HashSet::new()),
             proc_local_names: HashSet::new(),
             module_clusters: HashSet::new(),
+            defer_constants: false,
         }
     }
 
@@ -267,6 +274,7 @@ impl<'lib> Analyzer<'lib> {
                 Err(SemanticError::AssignToConstant(name.to_owned()))
             }
             Some(Binding::Procedure) | None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
+            Some(Binding::Deferred) => Err(SemanticError::InvalidState),
         }
     }
 
@@ -352,11 +360,16 @@ impl<'lib> Analyzer<'lib> {
     /// scope. Signatures are resolved once, here, so that a caller in another module never
     /// resolves them against its own equates. A cluster contributes the signature of each of its
     /// routines, in source order.
+    ///
+    /// Signatures only need type equates. Registration defers constant equates, since they can
+    /// name routines that aren't registered yet.
     pub(super) fn resolve_signatures(
         ast: &ast::Module,
         lib: &Library,
+        defer_constants: bool,
     ) -> Result<Vec<Signature>, SemanticError> {
         let mut analyzer = Analyzer::new("", lib);
+        analyzer.defer_constants = defer_constants;
         analyzer.process_module_scope(ast)?;
         let mut signatures = Vec::with_capacity(ast.components.len());
         for item in &ast.components {
@@ -1784,6 +1797,7 @@ impl<'lib> Analyzer<'lib> {
                     Ok(expr)
                 }
                 Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.clone())),
+                Some(Binding::Deferred) => Err(SemanticError::InvalidState),
                 None if name == "stream" => Err(SemanticError::NotAValue(name.clone())),
                 Some(Binding::Procedure) => {
                     if let Some(cluster) = &self.cur_cluster {
@@ -2338,6 +2352,10 @@ impl<'lib> Analyzer<'lib> {
     /// Resolve a type spec in the current scope.
     fn process_typespec(&self, ast: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
         TypeSpec::resolve(ast, self.cur_rep(), &|name| self.named_type(name))
+    }
+
+    pub(super) fn defers_constants(&self) -> bool {
+        self.defer_constants
     }
 
     /// The rep of the cluster being analyzed, if any.
@@ -3520,12 +3538,15 @@ mod tests {
         eq_err_src.push_str("\nend start_up\n");
         let parsed = parse_str(&eq_err_src);
         let mut lib = Library::new();
+        lib.process_module("deep_eq_err", &parsed).unwrap();
         assert_eq!(
-            lib.process_module("deep_eq_err", &parsed).unwrap_err(),
-            crate::semantic::library::LibraryError::Semantic(SemanticError::UnknownOperation {
+            Analyzer::new("deep_eq_err", &lib)
+                .analyze(&parsed)
+                .unwrap_err(),
+            SemanticError::UnknownOperation {
                 typ: "Int".to_owned(),
                 name: "get_a".to_owned(),
-            })
+            }
         );
 
         // Skipped short-circuit branch checks field existence without evaluating division by zero,
@@ -3533,21 +3554,23 @@ mod tests {
         let skipped =
             parse_str("start_up = proc()\n    b = true cor int$div(1, 0).x\nend start_up");
         let mut lib = Library::new();
+        lib.process_module("skipped", &skipped).unwrap();
         assert_eq!(
-            lib.process_module("skipped", &skipped).unwrap_err(),
-            crate::semantic::library::LibraryError::Semantic(SemanticError::UnknownOperation {
+            Analyzer::new("skipped", &lib)
+                .analyze(&skipped)
+                .unwrap_err(),
+            SemanticError::UnknownOperation {
                 typ: "Int".to_owned(),
                 name: "get_x".to_owned(),
-            })
+            }
         );
 
         let direct = parse_str("start_up = proc()\n    b = int$div(1, 0).x\nend start_up");
         let mut lib = Library::new();
+        lib.process_module("direct", &direct).unwrap();
         assert_eq!(
-            lib.process_module("direct", &direct).unwrap_err(),
-            crate::semantic::library::LibraryError::Semantic(SemanticError::ConstantEvaluation(
-                "int$div signals zero_divide".to_owned()
-            ))
+            Analyzer::new("direct", &lib).analyze(&direct).unwrap_err(),
+            SemanticError::ConstantEvaluation("int$div signals zero_divide".to_owned())
         );
     }
 

@@ -145,6 +145,23 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
         return Err(CompilationFailed);
     }
 
+    // Analysis evaluates the constant equates that registration defers, but a spec file is
+    // never analyzed. This waits until every module is registered, since a constant can name a
+    // routine from any of them.
+    for m in modules.iter().filter(|m| m.kind == SourceKind::Spec) {
+        if let Err(e) = lib.check_constant_equates(&m.ast) {
+            eprintln!(
+                "Error building library entry for {}: {}",
+                m.path.display(),
+                e
+            );
+            had_error = true;
+        }
+    }
+    if had_error {
+        return Err(CompilationFailed);
+    }
+
     let mut emitted = vec![];
     let machine_target = back_end::setup_target();
     for m in &modules {

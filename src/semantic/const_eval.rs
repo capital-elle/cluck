@@ -93,6 +93,8 @@ impl ConstValue {
 pub enum EquateValue {
     Constant(ConstValue),
     Type(TypeSpec),
+    /// A constant left unevaluated while signatures are resolved.
+    Deferred,
 }
 
 /// Returns `true` for the built-in types whose values can be constants.
@@ -389,11 +391,14 @@ impl Evaluator<'_, '_> {
     /// Evaluate an equate's value. A lone name is a type when it names one, and otherwise a
     /// constant.
     fn equate(&mut self, value: &ast::Constant) -> Result<EquateValue, SemanticError> {
+        let defer = self.analyzer.defers_constants();
         match value {
             ast::Constant::Type(typ) => self.typespec(typ).map(EquateValue::Type),
+            ast::Constant::Expression(_) if defer => Ok(EquateValue::Deferred),
             ast::Constant::Expression(exp) => self.evaluate(exp).map(EquateValue::Constant),
             ast::Constant::Name(name) => match self.named_type(&name.node) {
                 Ok(typ) => Ok(EquateValue::Type(typ)),
+                Err(_) if defer => Ok(EquateValue::Deferred),
                 Err(_) => self
                     .identifier(&name.node)
                     .map(EquateValue::Constant)
@@ -423,7 +428,9 @@ impl Evaluator<'_, '_> {
         match self.index.get(name) {
             Some(&i) => match &self.values[i] {
                 Some(EquateValue::Type(typ)) => Ok(typ.clone()),
-                Some(EquateValue::Constant(_)) => Err(SemanticError::NotAType(name.to_owned())),
+                Some(EquateValue::Constant(_) | EquateValue::Deferred) => {
+                    Err(SemanticError::NotAType(name.to_owned()))
+                }
                 None => Err(SemanticError::InvalidState),
             },
             None => self.analyzer.named_type(name),
@@ -666,7 +673,7 @@ impl Evaluator<'_, '_> {
             return match &self.values[i] {
                 Some(EquateValue::Constant(value)) => Ok(value.clone()),
                 Some(EquateValue::Type(_)) => Err(SemanticError::NotAValue(name.to_owned())),
-                None => Err(SemanticError::InvalidState),
+                Some(EquateValue::Deferred) | None => Err(SemanticError::InvalidState),
             };
         }
         match self.analyzer.lookup(name) {
@@ -675,6 +682,7 @@ impl Evaluator<'_, '_> {
             Some(Binding::Variable(_) | Binding::Procedure) => {
                 Err(SemanticError::NonConstantEquate(format!("'{name}'")))
             }
+            Some(Binding::Deferred) => Err(SemanticError::InvalidState),
             None if name == "stream" => Err(SemanticError::NotAValue(name.to_owned())),
             None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
         }

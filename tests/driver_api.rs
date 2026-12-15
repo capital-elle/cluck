@@ -75,3 +75,23 @@ fn compilation_errors_do_not_return_a_partial_report() {
     })
     .is_err());
 }
+
+#[test]
+fn specification_constant_equates_are_checked() {
+    for src in [
+        "limit = 1 / 0\nexternal = proc()\nend external\n",
+        "external = proc()\nlimit = 1 / 0\nend external\n",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let spec = dir.path().join("interface.spc");
+        fs::write(&spec, src).unwrap();
+        assert!(
+            driver::compile(&Cli {
+                files: vec![spec],
+                ..Cli::default()
+            })
+            .is_err(),
+            "{src}"
+        );
+    }
+}
