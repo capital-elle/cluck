@@ -287,9 +287,9 @@ fn dependency_order(
 
 /// Collect the references to equates of the group, in source order. This includes skipped
 /// `cand` and `cor` operands, the target and index of an element selection, the target of a
-/// component selection, the type of a `T$op`, and the type, low bound and elements of an array
-/// or sequence constructor. Invoked names and record constructors are left out, since evaluation
-/// rejects them without looking up any equate.
+/// component selection, the type of a `T$op`, an invoked name and its arguments, and the type,
+/// low bound and elements of an array or sequence constructor. Record constructors are left out,
+/// since evaluation rejects them without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &HashMap<&str, usize>,
@@ -318,12 +318,19 @@ fn collect_references(
                             found.push((i, exp.span));
                         }
                     }
-                    ast::Primary::Invocation { target, args } => {
-                        if let ast::Primary::TypeOperation { typ, .. } = &**target {
+                    ast::Primary::Invocation { target, args } => match &**target {
+                        ast::Primary::TypeOperation { typ, .. } => {
                             collect_type_references(typ, exp.span, index, found);
                             work.extend(args.iter().rev());
                         }
-                    }
+                        ast::Primary::Identifier(name) => {
+                            if let Some(&i) = index.get(name.as_str()) {
+                                found.push((i, exp.span));
+                            }
+                            work.extend(args.iter().rev());
+                        }
+                        _ => {}
+                    },
                     ast::Primary::TypeOperation { typ, .. } => {
                         collect_type_references(typ, exp.span, index, found);
                     }
@@ -621,9 +628,7 @@ impl Evaluator<'_, '_> {
                     name,
                     parameters,
                 } => return self.builtin_call(typ, name, parameters, args, mode),
-                ast::Primary::Identifier(name) => {
-                    return Err(SemanticError::NonConstantEquate(format!("'{name}'")))
-                }
+                ast::Primary::Identifier(name) => return self.equate_call(name, args, mode),
                 _ => {
                     return Err(SemanticError::Unsupported(
                         "invocation of a non-identifier target".to_owned(),
@@ -729,6 +734,35 @@ impl Evaluator<'_, '_> {
                 Ok(value)
             }
         }
+    }
+
+    /// A call through an equate that names a built-in operation is that operation's call, as if
+    /// it were written `T$op(...)`. Calling any other name never gives a constant.
+    fn equate_call(
+        &mut self,
+        name: &str,
+        args: &[ast::SpannedExpression],
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        let value = match self.index.get(name) {
+            Some(&i) => match &self.values[i] {
+                Some(EquateValue::Constant(value)) => Some(value),
+                Some(EquateValue::Type(_) | EquateValue::Deferred) => None,
+                None => return Err(SemanticError::InvalidState),
+            },
+            None => match self.analyzer.lookup(name) {
+                Some(Binding::Constant { value, .. }) => Some(value),
+                _ => None,
+            },
+        };
+        let op = match value {
+            Some(ConstValue::Procedure {
+                routine: RoutineName::Builtin(op),
+                ..
+            }) => op.as_ref().clone(),
+            _ => return Err(SemanticError::NonConstantEquate(format!("'{name}'"))),
+        };
+        self.evaluate_builtin_call(op, None, args, mode)
     }
 
     fn builtin_call(

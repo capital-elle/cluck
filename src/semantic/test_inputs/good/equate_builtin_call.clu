@@ -1,0 +1,13 @@
+three = add(1, two)
+add = int$add
+two = 2
+div = int$div
+safe = false cand (div(1, 0) = 0)
+
+run = proc () returns (int)
+    four = add(three, 1)
+    if safe then
+        return (0)
+    end
+    return (four)
+end run
