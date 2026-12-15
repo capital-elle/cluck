@@ -22,6 +22,7 @@ use self::typespec::LLVMTypes;
 
 mod bool_ops;
 mod builtin;
+mod builtin_value;
 mod char_ops;
 mod error;
 pub use error::CodeGenError;

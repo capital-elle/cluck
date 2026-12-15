@@ -178,3 +178,302 @@ fn a_cluster_with_a_procedure_rep_cannot_call_an_uninitialized_address() {
         )
     );
 }
+
+#[test]
+fn builtin_int_div_and_minus_work_through_procedure_values() {
+    let div_result = build_and_run(
+        r#"div_fn = proctype (int, int) returns (int) signals (overflow, zero_divide)
+        int_min = (-2) ** 63
+
+        exercise = proc (div: div_fn) returns (string)
+            out: string := int$unparse(div(-7, 2))
+            begin
+                n: int := div(10, 0)
+                out := out || ",unexpected"
+            end
+                except when zero_divide: out := out || ",zero"
+                end
+            begin
+                n: int := div(int_min, -1)
+                out := out || ",unexpected"
+            end
+                except when overflow: out := out || ",overflow"
+                end
+            return (out)
+        end exercise
+
+        get_minus = proc () returns (proctype (int) returns (int) signals (overflow))
+            neg: proctype (int) returns (int) signals (overflow) := int$minus
+            return (neg)
+        end get_minus
+
+        start_up = proc () returns (int)
+            out: stream := stream$primary_output()
+            stream$puts(out, exercise(int$div))
+            neg: proctype (int) returns (int) signals (overflow) := get_minus()
+            stream$puts(out, "," || int$unparse(neg(42)))
+            begin
+                n: int := neg(int_min)
+                stream$puts(out, ",unexpected")
+            end
+                except when overflow: stream$puts(out, ",neg_overflow")
+                end
+            return (0)
+        end start_up"#,
+    );
+    assert_eq!(
+        div_result,
+        ("-4,zero,overflow,-42,neg_overflow".into(), Some(0))
+    );
+
+    let indirect_unhandled = common::build_and_run(
+        r#"div_fn = proctype (int, int) returns (int) signals (overflow, zero_divide)
+        run = proc (div: div_fn) returns (int)
+            return (div(10, 0))
+        end run
+        start_up = proc () returns (int)
+            return (run(int$div))
+        end start_up"#,
+    );
+    let direct_unhandled = common::build_and_run(
+        r#"run = proc () returns (int)
+            return (10 / 0)
+        end run
+        start_up = proc () returns (int)
+            return (run())
+        end start_up"#,
+    );
+    assert_eq!(indirect_unhandled.stdout, b"");
+    assert_eq!(
+        String::from_utf8_lossy(&indirect_unhandled.stderr),
+        "failure: unhandled exception: zero_divide\n"
+    );
+    assert_eq!(indirect_unhandled.status.code(), Some(1));
+    assert_eq!(indirect_unhandled.stderr, direct_unhandled.stderr);
+    assert_eq!(
+        indirect_unhandled.status.code(),
+        direct_unhandled.status.code()
+    );
+}
+
+#[test]
+fn builtin_array_operations_and_failures_work_through_procedure_values() {
+    let result = build_and_run(
+        r#"start_up = proc () returns (int)
+            fill: proctype (int, int, char) returns (array[char]) signals (negative_size) :=
+                array[char]$fill
+            chars: array[char] := fill(3, 4, 'k')
+            if chars[3] ~= 'k' cor chars[6] ~= 'k' cor string$ac2s(chars) ~= "kkkk" then return (2) end
+            begin
+                bad: array[char] := fill(1, -1, 'x')
+                return (5)
+            end
+                except when negative_size:
+                end
+
+            fetch: proctype (array[int], int) returns (int) signals (bounds) := array[int]$fetch
+            nums: array[int] := array[int]$[10, 20, 30]
+            if fetch(nums, 2) ~= 20 then return (6) end
+            begin
+                v: int := fetch(nums, 4)
+                return (7)
+            end
+                except when bounds:
+                end
+
+            a: array[int] := array[int]$create(9223372036854775807)
+            addh: proctype (array[int], int) := array[int]$addh
+            addh(a, 10)
+            if a[9223372036854775807] ~= 10 then return (8) end
+            addh(a, 20)
+                except when failure (msg: string):
+                    stream$puts(stream$primary_output(), msg)
+                    return (0)
+                end
+            return (9)
+        end start_up"#,
+    );
+    assert_eq!(result, ("high bound overflow".into(), Some(0)));
+}
+
+#[test]
+fn builtin_struct_and_oneof_operations_work_through_procedure_values() {
+    let result = build_and_run(
+        r#"pair = struct[a: int, b: string]
+        opt = oneof[none: null, some: int]
+
+        start_up = proc () returns (int)
+            eq: proctype (pair, pair) returns (bool) := pair$equal
+            p1: pair := pair${a: 7, b: "ab" || "c"}
+            p2: pair := pair${a: 7, b: "abc"}
+            p3: pair := pair${a: 7, b: "abd"}
+            p4: pair := pair${a: 8, b: "abc"}
+            if ~eq(p1, p2) cor eq(p1, p3) cor eq(p1, p4) then return (1) end
+
+            make_some: proctype (int) returns (opt) := opt$make_some
+            value_none: proctype (opt) returns (null) signals (wrong_tag) := opt$value_none
+            v: opt := make_some(42)
+            if opt$value_some(v) ~= 42 then return (2) end
+            n: null := value_none(opt$make_none(nil))
+            begin
+                n := value_none(v)
+                return (3)
+            end
+                except when wrong_tag:
+                end
+            return (0)
+        end start_up"#,
+    );
+    assert_eq!(result, (String::new(), Some(0)));
+}
+
+#[test]
+fn builtin_procedure_values_keep_identity_across_files_and_distinguish_operations() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        r#"cb = proctype (int) returns (int)
+
+        start_up = proc () returns (int)
+            m: proctype (int) returns (int) signals (overflow) := int$minus
+            f: proctype (array[int], int) returns (int) signals (bounds) := array[int]$fetch
+            g: proctype (record[a: int, b: string]) returns (int) :=
+                record[a: int, b: string]$get_a
+            if m ~= get_minus() then return (1) end
+            if f ~= get_fetch() then return (2) end
+            if g ~= get_a() then return (3) end
+            if int$lt = int$le then return (4) end
+            if cb$equal = cb$similar then return (5) end
+            eq: proctype (cb, cb) returns (bool) := cb$equal
+            if ~eq(int$copy, int$copy) then return (6) end
+            return (0)
+        end start_up"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("ops.clu"),
+        r#"get_minus = proc () returns (proctype (int) returns (int) signals (overflow))
+            return (int$minus)
+        end get_minus
+
+        get_fetch = proc () returns (proctype (array[int], int) returns (int) signals (bounds))
+            return (array[int]$fetch)
+        end get_fetch
+
+        get_a = proc () returns (proctype (record[b: string, a: int]) returns (int))
+            return (record[b: string, a: int]$get_a)
+        end get_a"#,
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu", "ops.clu"], &[]))
+        .output()
+        .unwrap();
+    assert_eq!(stdout_and_exit_code(output), (String::new(), Some(0)));
+}
+
+#[test]
+fn user_cluster_named_stream_and_equated_library_stream_procedure_values_coexist() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("sys.equ"), "sys_stream = stream\n").unwrap();
+    fs::write(
+        dir.join("stream.clu"),
+        r#"stream = cluster is create, puts, read
+            rep = array[string]
+            create = proc () returns (cvt)
+                return (rep$new())
+            end create
+            puts = proc (s: cvt, text: string)
+                rep$addh(s, text)
+            end puts
+            read = proc (s: cvt) returns (string)
+                return (rep$reml(s))
+            end read
+        end stream"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("main.clu"),
+        r#"start_up = proc () returns (int)
+            lib_puts: proctype (sys_stream, string) signals (not_possible(string)) :=
+                sys_stream$puts
+            user_puts: proctype (stream, string) := stream$puts
+            out: sys_stream := sys_stream$primary_output()
+            buf: stream := stream$create()
+            user_puts(buf, "cluster:")
+            lib_puts(out, stream$read(buf))
+            lib_puts(out, "library")
+            return (0)
+        end start_up"#,
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(
+        dir,
+        &["sys.equ", "stream.clu", "main.clu"],
+        &[],
+    ))
+    .output()
+    .unwrap();
+    assert_eq!(
+        stdout_and_exit_code(output),
+        ("cluster:library".into(), Some(0))
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn stream_puts_passes_not_possible_payload_through_procedure_value() {
+    let payload = "a".repeat(65536);
+    let indirect = {
+        let directory = tempfile::tempdir().unwrap();
+        let dir = directory.path();
+        fs::write(
+            dir.join("main.clu"),
+            format!(
+                r#"start_up = proc () returns (int)
+                    puts: proctype (stream, string) signals (not_possible(string)) := stream$puts
+                    puts(stream$primary_output(), "{payload}")
+                        except when not_possible (s: string):
+                            signal failure(s)
+                        end
+                    return (0)
+                end start_up"#
+            ),
+        )
+        .unwrap();
+        Command::new(common::build_in(dir, &["main.clu"], &[]))
+            .stdout(fs::File::create("/dev/full").unwrap())
+            .output()
+            .unwrap()
+    };
+    let direct = {
+        let directory = tempfile::tempdir().unwrap();
+        let dir = directory.path();
+        fs::write(
+            dir.join("main.clu"),
+            format!(
+                r#"start_up = proc () returns (int)
+                    stream$puts(stream$primary_output(), "{payload}")
+                        except when not_possible (s: string):
+                            signal failure(s)
+                        end
+                    return (0)
+                end start_up"#
+            ),
+        )
+        .unwrap();
+        Command::new(common::build_in(dir, &["main.clu"], &[]))
+            .stdout(fs::File::create("/dev/full").unwrap())
+            .output()
+            .unwrap()
+    };
+
+    let indirect_stderr = String::from_utf8(indirect.stderr).unwrap();
+    let direct_stderr = String::from_utf8(direct.stderr).unwrap();
+    assert!(!indirect_stderr.is_empty());
+    assert_eq!(indirect_stderr, direct_stderr);
+    assert_eq!(indirect.status.code(), Some(1));
+    assert_eq!(indirect.status.code(), direct.status.code());
+    assert_eq!(indirect_stderr, "failure: No space left on device\n");
+}
