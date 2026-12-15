@@ -1,0 +1,10 @@
+double = proc (n: int) returns (int)
+    return (n * 2)
+end double
+
+run = proc ()
+    f = double
+    begin
+        double: int := 1
+    end
+end run

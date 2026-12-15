@@ -1,0 +1,8 @@
+double = proc (n: int) returns (int)
+    return (n * 2)
+end double
+
+start_up = proc ()
+    f = double
+    four = f(2)
+end start_up

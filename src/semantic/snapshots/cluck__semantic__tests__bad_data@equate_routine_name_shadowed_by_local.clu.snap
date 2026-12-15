@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_routine_name_shadowed_by_local.clu
+---
+src: |
+  double = proc (n: int) returns (int)
+      return (n * 2)
+  end double
+
+  run = proc ()
+      f = double
+      begin
+          double: int := 1
+      end
+  end run
+err: |
+  duplicate symbol 'double' at line 8, columns 9-15

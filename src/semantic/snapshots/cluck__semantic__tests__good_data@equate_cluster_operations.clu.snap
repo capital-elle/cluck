@@ -1,0 +1,381 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equate_cluster_operations.clu
+---
+src: |
+  counter = cluster is make, bump
+      rep = int
+      step = add_one
+      make = proc () returns (cvt)
+          one = add_one
+          return (one(0))
+      end make
+      bump = proc (c: cvt) returns (cvt)
+          return (step(c))
+      end bump
+      add_one = proc (n: int) returns (int)
+          return (n + 1)
+      end add_one
+  end counter
+
+  start_up = proc ()
+      bump = counter$bump
+      c: counter := bump(counter$make())
+  end start_up
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "counter",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "counter$make",
+                              arg_list: [],
+                              returns: [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "counter",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Invocation {
+                                                                  target: Indirect(
+                                                                      TypedExpression {
+                                                                          typ: Procedure(
+                                                                              ProcedureType {
+                                                                                  args: [
+                                                                                      Int,
+                                                                                  ],
+                                                                                  returns: [
+                                                                                      Int,
+                                                                                  ],
+                                                                                  signals: [],
+                                                                              },
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              ProcedureRef(
+                                                                                  "counter$add_one",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              IntLiteral(
+                                                                                  0,
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "counter$bump",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "c",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "counter",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "counter",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Invocation {
+                                                                  target: Indirect(
+                                                                      TypedExpression {
+                                                                          typ: Procedure(
+                                                                              ProcedureType {
+                                                                                  args: [
+                                                                                      Int,
+                                                                                  ],
+                                                                                  returns: [
+                                                                                      Int,
+                                                                                  ],
+                                                                                  signals: [],
+                                                                              },
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              ProcedureRef(
+                                                                                  "counter$add_one",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "c",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "counter$add_one",
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "n",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$add,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "n",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "c",
+                              typ: Cluster(
+                                  "counter",
+                              ),
+                              exp: TypedExpression {
+                                  typ: Cluster(
+                                      "counter",
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Indirect(
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      ProcedureType {
+                                                          args: [
+                                                              Cluster(
+                                                                  "counter",
+                                                              ),
+                                                          ],
+                                                          returns: [
+                                                              Cluster(
+                                                                  "counter",
+                                                              ),
+                                                          ],
+                                                          signals: [],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      ProcedureRef(
+                                                          "counter$bump",
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "counter",
+                                                  ),
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Identifier(
+                                                              "counter$make",
+                                                          ),
+                                                          args: [],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "counter",
+          Cluster {
+              name: "counter",
+              routines: {
+                  "add_one": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Int,
+                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: false,
+                  },
+                  "bump": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "counter",
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "make": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "counter",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

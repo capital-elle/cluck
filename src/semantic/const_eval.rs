@@ -17,7 +17,7 @@ use super::builtins::{
     ResolvedOp, UnionOp,
 };
 use super::error::SemanticError;
-use super::sem_tree::{Expression, Primary, TypeSpec, TypedExpression};
+use super::sem_tree::{Expression, Primary, ProcedureType, TypeSpec, TypedExpression};
 
 /// The value of a constant expression.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,11 +38,28 @@ pub enum ConstValue {
         constructor: Arc<ResolvedOp>,
         payload: Arc<ConstValue>,
     },
+    /// A procedure or operation named as a value (§8.3.2, §10.3).
+    Procedure {
+        typ: Arc<ProcedureType>,
+        routine: RoutineName,
+    },
+}
+
+/// The routine a procedure constant names.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RoutineName {
+    /// A compiled procedure, or operation `operation` of cluster `abstraction`.
+    Compiled {
+        abstraction: String,
+        operation: Option<String>,
+    },
+    Builtin(Arc<ResolvedOp>),
 }
 
 impl ConstValue {
     pub fn typ(&self) -> TypeSpec {
         match self {
+            ConstValue::Procedure { typ, .. } => TypeSpec::Procedure(typ.clone()),
             ConstValue::Oneof { constructor, .. } => constructor.owner().clone(),
             ConstValue::Null => TypeSpec::Null,
             ConstValue::Bool(_) => TypeSpec::Bool,
@@ -58,6 +75,17 @@ impl ConstValue {
 
     pub fn to_primary(&self) -> Primary {
         match self {
+            ConstValue::Procedure { routine, .. } => match routine {
+                RoutineName::Compiled {
+                    abstraction,
+                    operation: None,
+                } => Primary::ProcedureRef(abstraction.clone()),
+                RoutineName::Compiled {
+                    abstraction,
+                    operation: Some(operation),
+                } => Primary::ProcedureRef(format!("{abstraction}${operation}")),
+                RoutineName::Builtin(op) => Primary::BuiltinRef(op.as_ref().clone()),
+            },
             ConstValue::Oneof {
                 constructor,
                 payload,
@@ -93,6 +121,8 @@ impl ConstValue {
 pub enum EquateValue {
     Constant(ConstValue),
     Type(TypeSpec),
+    /// A constant left unevaluated while signatures are resolved.
+    Deferred,
 }
 
 /// Returns `true` for the built-in types whose values can be constants.
@@ -107,6 +137,7 @@ pub fn is_constant_type(typ: &TypeSpec) -> bool {
             | TypeSpec::String
             | TypeSpec::Sequence(_)
             | TypeSpec::Oneof(_)
+            | TypeSpec::Procedure(_)
     )
 }
 
@@ -120,6 +151,16 @@ pub(super) fn evaluate_equates(
     analyzer: &Analyzer,
     equates: &[ast::SpannedEquate],
 ) -> Result<Vec<(String, EquateValue)>, SemanticError> {
+    evaluate_group(analyzer, equates, analyzer.cur_cluster_name())
+}
+
+/// Evaluate an equate group in which routine names bound in scope are routines of `cluster`, if
+/// there is one.
+fn evaluate_group(
+    analyzer: &Analyzer,
+    equates: &[ast::SpannedEquate],
+    cluster: Option<&str>,
+) -> Result<Vec<(String, EquateValue)>, SemanticError> {
     let mut index = HashMap::with_capacity(equates.len());
     for (i, equate) in equates.iter().enumerate() {
         let name = equate.node.name.as_str();
@@ -130,6 +171,7 @@ pub(super) fn evaluate_equates(
     let order = dependency_order(equates, &index)?;
     let mut evaluator = Evaluator {
         analyzer,
+        cluster,
         index,
         values: vec![None; equates.len()],
     };
@@ -153,10 +195,11 @@ pub(super) fn evaluate_equates(
 /// have this name.
 const REP: &str = "rep";
 
-/// Evaluate a cluster's equates and its rep, which form one group (CLU §8.3, §13.3), so either
-/// may refer to the other. Returns the rep and the equates in source order.
+/// Evaluate the equates and rep of cluster `name`, which form one group (CLU §8.3, §13.3), so
+/// either may refer to the other. Returns the rep and the equates in source order.
 pub(super) fn evaluate_cluster_equates(
     analyzer: &Analyzer,
+    name: &str,
     rep: &ast::Spanned<ast::TypeSpec>,
     equates: &[ast::SpannedEquate],
 ) -> Result<(TypeSpec, Vec<(String, EquateValue)>), SemanticError> {
@@ -169,7 +212,7 @@ pub(super) fn evaluate_cluster_equates(
         .cloned()
         .chain([ast::Spanned::new(rep_equate, rep.span)])
         .collect();
-    let mut values = evaluate_equates(analyzer, &group)?;
+    let mut values = evaluate_group(analyzer, &group, Some(name))?;
     match values.pop() {
         Some((_, EquateValue::Type(rep))) => Ok((rep, values)),
         _ => Err(SemanticError::InvalidState),
@@ -244,9 +287,9 @@ fn dependency_order(
 
 /// Collect the references to equates of the group, in source order. This includes skipped
 /// `cand` and `cor` operands, the target and index of an element selection, the target of a
-/// component selection, the type of a `T$op`, and the type, low bound and elements of an array
-/// or sequence constructor. Invoked names and record constructors are left out, since evaluation
-/// rejects them without looking up any equate.
+/// component selection, the type of a `T$op`, an invoked name and its arguments, and the type,
+/// low bound and elements of an array or sequence constructor. Record constructors are left out,
+/// since evaluation rejects them without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &HashMap<&str, usize>,
@@ -275,12 +318,19 @@ fn collect_references(
                             found.push((i, exp.span));
                         }
                     }
-                    ast::Primary::Invocation { target, args } => {
-                        if let ast::Primary::TypeOperation { typ, .. } = &**target {
+                    ast::Primary::Invocation { target, args } => match &**target {
+                        ast::Primary::TypeOperation { typ, .. } => {
                             collect_type_references(typ, exp.span, index, found);
                             work.extend(args.iter().rev());
                         }
-                    }
+                        ast::Primary::Identifier(name) => {
+                            if let Some(&i) = index.get(name.as_str()) {
+                                found.push((i, exp.span));
+                            }
+                            work.extend(args.iter().rev());
+                        }
+                        _ => {}
+                    },
                     ast::Primary::TypeOperation { typ, .. } => {
                         collect_type_references(typ, exp.span, index, found);
                     }
@@ -380,6 +430,8 @@ impl Outcome {
 
 struct Evaluator<'a, 'lib> {
     analyzer: &'a Analyzer<'lib>,
+    /// The cluster whose routines the names bound as routines refer to, if any.
+    cluster: Option<&'a str>,
     index: HashMap<&'a str, usize>,
     /// The values of the group's equates evaluated so far.
     values: Vec<Option<EquateValue>>,
@@ -389,11 +441,14 @@ impl Evaluator<'_, '_> {
     /// Evaluate an equate's value. A lone name is a type when it names one, and otherwise a
     /// constant.
     fn equate(&mut self, value: &ast::Constant) -> Result<EquateValue, SemanticError> {
+        let defer = self.analyzer.defers_constants();
         match value {
             ast::Constant::Type(typ) => self.typespec(typ).map(EquateValue::Type),
+            ast::Constant::Expression(_) if defer => Ok(EquateValue::Deferred),
             ast::Constant::Expression(exp) => self.evaluate(exp).map(EquateValue::Constant),
             ast::Constant::Name(name) => match self.named_type(&name.node) {
                 Ok(typ) => Ok(EquateValue::Type(typ)),
+                Err(_) if defer => Ok(EquateValue::Deferred),
                 Err(_) => self
                     .identifier(&name.node)
                     .map(EquateValue::Constant)
@@ -423,7 +478,9 @@ impl Evaluator<'_, '_> {
         match self.index.get(name) {
             Some(&i) => match &self.values[i] {
                 Some(EquateValue::Type(typ)) => Ok(typ.clone()),
-                Some(EquateValue::Constant(_)) => Err(SemanticError::NotAType(name.to_owned())),
+                Some(EquateValue::Constant(_) | EquateValue::Deferred) => {
+                    Err(SemanticError::NotAType(name.to_owned()))
+                }
                 None => Err(SemanticError::InvalidState),
             },
             None => self.analyzer.named_type(name),
@@ -571,9 +628,7 @@ impl Evaluator<'_, '_> {
                     name,
                     parameters,
                 } => return self.builtin_call(typ, name, parameters, args, mode),
-                ast::Primary::Identifier(name) => {
-                    return Err(SemanticError::NonConstantEquate(format!("'{name}'")))
-                }
+                ast::Primary::Identifier(name) => return self.equate_call(name, args, mode),
                 _ => {
                     return Err(SemanticError::Unsupported(
                         "invocation of a non-identifier target".to_owned(),
@@ -599,12 +654,7 @@ impl Evaluator<'_, '_> {
                 parameters,
             } => {
                 let owner = self.typespec(typ)?;
-                if !matches!(owner, TypeSpec::Cluster(_)) {
-                    analyzer::lookup_builtin(&owner, name, parameters)?;
-                }
-                return Err(SemanticError::Unsupported(
-                    "a type operation used as a value".to_owned(),
-                ));
+                self.analyzer.operation_constant(&owner, name, parameters)?
             }
             ast::Primary::Up(_) => return Err(SemanticError::NonConstantEquate("'up'".to_owned())),
             ast::Primary::Down(_) => {
@@ -666,18 +716,53 @@ impl Evaluator<'_, '_> {
             return match &self.values[i] {
                 Some(EquateValue::Constant(value)) => Ok(value.clone()),
                 Some(EquateValue::Type(_)) => Err(SemanticError::NotAValue(name.to_owned())),
-                None => Err(SemanticError::InvalidState),
+                Some(EquateValue::Deferred) | None => Err(SemanticError::InvalidState),
             };
         }
         match self.analyzer.lookup(name) {
             Some(Binding::Constant { value, .. }) => Ok(value.clone()),
             Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.to_owned())),
-            Some(Binding::Variable(_) | Binding::Procedure) => {
+            Some(Binding::Variable(_)) => {
                 Err(SemanticError::NonConstantEquate(format!("'{name}'")))
             }
+            Some(Binding::Procedure) => self.analyzer.bound_routine_constant(self.cluster, name),
+            Some(Binding::Deferred) => Err(SemanticError::InvalidState),
             None if name == "stream" => Err(SemanticError::NotAValue(name.to_owned())),
-            None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
+            None => {
+                let value = self.analyzer.procedure_constant(name)?;
+                self.analyzer.record_external(name)?;
+                Ok(value)
+            }
         }
+    }
+
+    /// A call through an equate that names a built-in operation is that operation's call, as if
+    /// it were written `T$op(...)`. Calling any other name never gives a constant.
+    fn equate_call(
+        &mut self,
+        name: &str,
+        args: &[ast::SpannedExpression],
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        let value = match self.index.get(name) {
+            Some(&i) => match &self.values[i] {
+                Some(EquateValue::Constant(value)) => Some(value),
+                Some(EquateValue::Type(_) | EquateValue::Deferred) => None,
+                None => return Err(SemanticError::InvalidState),
+            },
+            None => match self.analyzer.lookup(name) {
+                Some(Binding::Constant { value, .. }) => Some(value),
+                _ => None,
+            },
+        };
+        let op = match value {
+            Some(ConstValue::Procedure {
+                routine: RoutineName::Builtin(op),
+                ..
+            }) => op.as_ref().clone(),
+            _ => return Err(SemanticError::NonConstantEquate(format!("'{name}'"))),
+        };
+        self.evaluate_builtin_call(op, None, args, mode)
     }
 
     fn builtin_call(
@@ -688,8 +773,7 @@ impl Evaluator<'_, '_> {
         args: &[ast::SpannedExpression],
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        // A cluster's operations are never constant. They can't be looked up here either, since
-        // equates are evaluated while the cluster's own module is being registered.
+        // Invoking a cluster's operation never gives a constant.
         let owner = self.typespec(typ)?;
         if let TypeSpec::Cluster(cluster) = &owner {
             return Err(SemanticError::NonConstantEquate(format!(
@@ -826,11 +910,21 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         {
             apply_oneof(op, values)
         }
+        // A procedure constant names one routine, so identity is equality.
+        Implementation::Inline(InlineOp::Identity)
+            if matches!(op.owner(), TypeSpec::Procedure(_)) =>
+        {
+            match values {
+                [a, b] => Ok(ConstValue::Bool(a == b)),
+                _ => Err(SemanticError::InvalidState),
+            }
+        }
+        Implementation::Inline(InlineOp::ProcedureCopy) => match values {
+            [value] => Ok(value.clone()),
+            _ => Err(SemanticError::InvalidState),
+        },
         Implementation::Inline(
-            InlineOp::Component(_)
-            | InlineOp::Union(_)
-            | InlineOp::Identity
-            | InlineOp::ProcedureCopy,
+            InlineOp::Component(_) | InlineOp::Union(_) | InlineOp::Identity,
         )
         | Implementation::Iterator(_)
         | Implementation::Helper(_) => Err(SemanticError::InvalidState),

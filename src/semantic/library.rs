@@ -283,7 +283,7 @@ impl Library {
             }
         }
 
-        let mut signatures = Analyzer::resolve_signatures(module, self)
+        let mut signatures = Analyzer::resolve_signatures(module, self, true)
             .map_err(LibraryError::Semantic)?
             .into_iter();
         let mut next_signature = || {
@@ -341,6 +341,14 @@ impl Library {
             self.definitions.insert(name.clone(), mod_name.to_owned());
         }
         Ok(())
+    }
+
+    /// Evaluate the constant equates of a module that `process_module` registered, which it
+    /// defers. A spec file is never analyzed, so this is the only check of its constants.
+    pub fn check_constant_equates(&self, module: &ast::Module) -> Result<(), LibraryError> {
+        Analyzer::resolve_signatures(module, self, false)
+            .map(|_| ())
+            .map_err(LibraryError::Semantic)
     }
 
     /// Whether `declare_clusters` added cluster `name` for module `mod_name`, and

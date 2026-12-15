@@ -1,0 +1,22 @@
+twice = int$mul
+apply = double
+pt = proctype (int) returns (int)
+
+run = proc (n: int) returns (int)
+    f = later
+    self = run
+    pick = sequence[pt]$[f, apply]
+    same = pt$equal(pick[1], later)
+    if n = 0 cand same then
+        return (0)
+    end
+    return (twice(f(n), pick[2](n)) + self(n - 1))
+end run
+
+double = proc (n: int) returns (int)
+    return (n * 2)
+end double
+
+later = proc (n: int) returns (int)
+    return (n)
+end later

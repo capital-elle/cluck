@@ -1,0 +1,10 @@
+bag = cluster is items
+    rep = int
+    items = iter () yields (int)
+        yield (1)
+    end items
+end bag
+
+run = proc ()
+    f = bag$items
+end run
