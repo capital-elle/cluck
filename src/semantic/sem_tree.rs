@@ -871,6 +871,8 @@ pub enum Primary {
     StringLiteral(CluString),
     Identifier(String),
     ProcedureRef(String),
+    /// A built-in operation used as a procedure value (§10.3).
+    BuiltinRef(ResolvedOp),
     /// An invocation target evaluated before the arguments (§10.4).
     Indirect(Box<TypedExpression>),
     Invocation {

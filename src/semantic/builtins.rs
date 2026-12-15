@@ -253,12 +253,28 @@
 //!
 //! Every call to a compiled CLU routine or a runtime function calls `CLU_RT_bad_status` for a
 //! status other than normal return or `failure`.
+//!
+//! ## Operations as procedure values
+//!
+//! A built-in operation used as a value (§10.3) is the address of an entry point that follows the
+//! routine calling convention and makes a direct call to the operation. Every object file that
+//! uses one emits it as a `linkonce_odr` function, so the linker keeps one copy and the operation
+//! has one identity in the program. Its symbol is `CLU_builtin_` followed by the operation spelled
+//! out in full, with built-in type names capitalized so that no cluster name can match one, and
+//! `.` between list items because GNU `as` rejects a comma in a symbol:
+//!
+//! ```text
+//! CLU_builtin_Int$minus
+//! CLU_builtin_Array[intset]$fetch
+//! CLU_builtin_Record[a:Int.b:String]$get_a
+//! CLU_builtin_Proctype(Int.Int)Returns(Bool)Signals(not_possible(String).overflow)$equal
+//! ```
 
 use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
-use super::sem_tree::TypeSpec;
+use super::sem_tree::{ExceptionSpec, ProcedureType, TypeSpec};
 use crate::parser::ast;
 
 /// The built-in types that operations belong to. A parameterised type has one entry for every
@@ -1642,6 +1658,128 @@ impl ResolvedOp {
             };
             (name, types)
         })
+    }
+}
+
+/// The longest entry point symbol for an operation used as a value. Equates can share a type's
+/// subtrees, so its spelling can be exponentially longer than its source.
+const ENTRY_SYMBOL_LIMIT: usize = 4096;
+
+impl ResolvedOp {
+    /// The operation's type as a procedure value, with its signals in name order as the routine
+    /// calling convention numbers them.
+    pub fn procedure_type(&self) -> ProcedureType {
+        let mut signals: Vec<ExceptionSpec> = self
+            .signals()
+            .map(|(name, types)| ExceptionSpec {
+                name: name.to_owned(),
+                types: types.to_vec(),
+            })
+            .collect();
+        signals.sort_by(|a, b| a.name.cmp(&b.name));
+        ProcedureType {
+            args: self.args.clone(),
+            returns: self.returns.clone(),
+            signals,
+        }
+    }
+
+    /// The symbol of the operation's entry point as a procedure value, or `None` if it would be
+    /// longer than `ENTRY_SYMBOL_LIMIT`.
+    pub fn entry_symbol(&self) -> Option<String> {
+        enum Piece<'a> {
+            Text(&'a str),
+            Type(&'a TypeSpec),
+            Types(&'a [TypeSpec]),
+        }
+        let selector = self
+            .selector
+            .and_then(|index| Some(self.owner.fields()?.as_slice().get(index)?.name.as_str()));
+        let mut symbol = String::from("CLU_builtin_");
+        let mut pending = vec![
+            Piece::Text(selector.unwrap_or_default()),
+            Piece::Text(self.op.name),
+            Piece::Text("$"),
+            Piece::Type(&self.owner),
+        ];
+        while let Some(piece) = pending.pop() {
+            if symbol.len() > ENTRY_SYMBOL_LIMIT {
+                return None;
+            }
+            let typ = match piece {
+                Piece::Text(text) => {
+                    symbol.push_str(text);
+                    continue;
+                }
+                Piece::Types(types) => {
+                    pending.push(Piece::Text(")"));
+                    for (i, typ) in types.iter().enumerate().rev() {
+                        pending.push(Piece::Type(typ));
+                        if i > 0 {
+                            pending.push(Piece::Text("."));
+                        }
+                    }
+                    symbol.push('(');
+                    continue;
+                }
+                Piece::Type(typ) => typ,
+            };
+            let (name, fields) = match typ {
+                TypeSpec::Null => ("Null", None),
+                TypeSpec::Bool => ("Bool", None),
+                TypeSpec::Int => ("Int", None),
+                TypeSpec::Real => ("Real", None),
+                TypeSpec::Char => ("Char", None),
+                TypeSpec::String => ("String", None),
+                TypeSpec::Stream => ("Stream", None),
+                TypeSpec::Cluster(name) => (name.as_str(), None),
+                TypeSpec::Array(elem) | TypeSpec::Sequence(elem) => {
+                    pending.extend([Piece::Text("]"), Piece::Type(elem)]);
+                    let name = if matches!(typ, TypeSpec::Array(_)) {
+                        "Array["
+                    } else {
+                        "Sequence["
+                    };
+                    (name, None)
+                }
+                TypeSpec::Record(fields) => ("Record[", Some(fields)),
+                TypeSpec::Struct(fields) => ("Struct[", Some(fields)),
+                TypeSpec::Oneof(fields) => ("Oneof[", Some(fields)),
+                TypeSpec::Variant(fields) => ("Variant[", Some(fields)),
+                TypeSpec::Procedure(proc) => {
+                    if !proc.signals.is_empty() {
+                        pending.push(Piece::Text(")"));
+                        for (i, signal) in proc.signals.iter().enumerate().rev() {
+                            if !signal.types.is_empty() {
+                                pending.push(Piece::Types(&signal.types));
+                            }
+                            pending.push(Piece::Text(&signal.name));
+                            if i > 0 {
+                                pending.push(Piece::Text("."));
+                            }
+                        }
+                        pending.push(Piece::Text("Signals("));
+                    }
+                    if !proc.returns.is_empty() {
+                        pending.extend([Piece::Types(&proc.returns), Piece::Text("Returns")]);
+                    }
+                    pending.push(Piece::Types(&proc.args));
+                    ("Proctype", None)
+                }
+            };
+            if let Some(fields) = fields {
+                pending.push(Piece::Text("]"));
+                for (i, field) in fields.iter().enumerate().rev() {
+                    pending.extend([Piece::Type(&field.typ), Piece::Text(":")]);
+                    pending.push(Piece::Text(&field.name));
+                    if i > 0 {
+                        pending.push(Piece::Text("."));
+                    }
+                }
+            }
+            symbol.push_str(name);
+        }
+        (symbol.len() <= ENTRY_SYMBOL_LIMIT).then_some(symbol)
     }
 }
 

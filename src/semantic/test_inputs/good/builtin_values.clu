@@ -1,0 +1,23 @@
+pair = record[b: string, a: int]
+maybe = oneof[none: null, some: int]
+same = proctype (int) returns (int)
+
+apply = proc (f: proctype (int, int) returns (int) signals (overflow, zero_divide), x, y: int)
+          returns (int) signals (overflow, zero_divide)
+    return (f(x, y)) resignal overflow, zero_divide
+end apply
+
+joiner = proc () returns (proctype (string, string) returns (string))
+    return (string$concat)
+end joiner
+
+start_up = proc () returns (int)
+    neg: proctype (int) returns (int) signals (overflow) := int$minus
+    get_a: proctype (pair) returns (int) := pair$get_a
+    some: proctype (int) returns (maybe) := maybe$make_some
+    fill: proctype (int, int, char) returns (array[char]) signals (negative_size) := array[char]$fill
+    puts: proctype (stream, string) signals (not_possible(string)) := stream$puts
+    eq: proctype (same, same) returns (bool) := same$equal
+    if neg = int$minus then puts(stream$primary_output(), joiner()("a", "b")) end
+    return (apply(int$div, neg(1), get_a(pair${a: 2, b: ""})))
+end start_up

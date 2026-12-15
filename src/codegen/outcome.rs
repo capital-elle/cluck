@@ -192,6 +192,7 @@ impl BufferSizer<'_, '_> {
         match primary {
             Primary::Indirect(value) => self.expression(value),
             Primary::ProcedureRef(_) => Ok(()),
+            Primary::BuiltinRef(_) => Err(CodeGenError::UnsupportedType),
             Primary::Nil
             | Primary::BoolLiteral(_)
             | Primary::IntLiteral(_)
