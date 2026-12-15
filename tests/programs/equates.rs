@@ -375,3 +375,78 @@ fn equated_oneofs_keep_their_tags_and_nested_payloads() {
     assert_eq!(stdout, "cluck\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn equated_routines_behave_like_their_names() {
+    let (stdout, code) = build_and_run(
+        r#"pt = proctype (int) returns (int)
+           grow = double
+           quot = int$div
+
+           start_up = proc () returns (int)
+               bump = counter$bump
+               table = sequence[pt]$[grow, counter$read]
+               out: stream := stream$primary_output()
+               saved: pt := double
+               if saved ~= grow cor ~pt$equal(table[1], double) then return (1) end
+               stream$putl(out, int$unparse(table[1](grow(5))))
+               stream$putl(out, int$unparse(table[2](bump(bump(3)))))
+               stream$putl(out, int$unparse(quot(7, 2)))
+               stream$putl(out, int$unparse(quot(1, 0)))
+                   except when zero_divide: stream$putl(out, "zero_divide") end
+               return (0)
+           end start_up
+
+           double = proc (n: int) returns (int)
+               return (n * 2)
+           end double
+
+           counter = cluster is bump, read
+               rep = int
+               step = add_one
+               bump = proc (n: int) returns (int)
+                   return (step(n))
+               end bump
+               read = proc (n: int) returns (int)
+                   return (n)
+               end read
+               add_one = proc (n: int) returns (int)
+                   return (n + 1)
+               end add_one
+           end counter"#,
+    );
+    assert_eq!(stdout, "20\n5\n3\nzero_divide\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn equated_routines_from_other_files_are_declared() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        "table = sequence[proctype (int) returns (int)]$[double]
+         start_up = proc () returns (int)
+             read = number$read
+             return (read(table[1](21)))
+         end start_up\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("ops.clu"),
+        "double = proc (n: int) returns (int)
+             return (n * 2)
+         end double
+         number = cluster is read
+             rep = int
+             read = proc (n: int) returns (int)
+                 return (n)
+             end read
+         end number\n",
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu", "ops.clu"], &[]))
+        .output()
+        .unwrap();
+    assert_eq!(stdout_and_exit_code(output), (String::new(), Some(42)));
+}

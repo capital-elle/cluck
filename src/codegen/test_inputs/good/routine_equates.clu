@@ -1,0 +1,10 @@
+add = int$add
+twice = double
+
+double = proc (n: int) returns (int)
+    return (n * 2)
+end double
+
+run = proc () returns (int)
+    return (add(twice(20), 2))
+end run
