@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_payload.clu
+---
+src: |
+  bad = proc (f: proctype (int) returns (int) signals (x(int)))
+      g: proctype (int) returns (int) signals (x(bool)) := f
+  end bad
+err: |
+  type mismatch: expected proctype(Int) returns(Int) signals(x(Bool)), got proctype(Int) returns(Int) signals(x(Int)) at line 2, columns 5-6

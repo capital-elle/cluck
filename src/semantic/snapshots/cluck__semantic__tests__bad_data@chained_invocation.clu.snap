@@ -12,4 +12,4 @@ src: |
     v : int := f()()
   end start_up
 err: |
-  unsupported: invocation of a non-identifier target at line 6, columns 14-19
+  cannot call a value of type Int at line 6, columns 14-19

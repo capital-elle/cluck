@@ -1,0 +1,7 @@
+items = iter () yields (int)
+    yield (1)
+end items
+
+run = proc ()
+    f: proctype () returns (int) := items
+end run

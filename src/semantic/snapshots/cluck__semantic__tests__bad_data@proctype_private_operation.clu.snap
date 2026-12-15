@@ -1,0 +1,21 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_private_operation.clu
+---
+src: |
+  counter = cluster is double
+      rep = int
+      double = proc (n: int) returns (int)
+          return (helper(n))
+      end double
+      helper = proc (n: int) returns (int)
+          return (n * 2)
+      end helper
+  end counter
+
+  run = proc ()
+      f: proctype (int) returns (int) := counter$helper
+  end run
+err: |
+  type counter has no operation 'helper' at line 12, columns 40-54

@@ -16,8 +16,8 @@ use super::error::SemanticError;
 use super::library::{Abstraction, ClusterRoutine, Library};
 use super::sem_tree::{
     Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, Fields, HandlerArgs, Iter,
-    IteratorTarget, Module, OthersHandler, OwnVar, Primary, Procedure, Prototype, Routine,
-    RoutineBody, Statement, TagArm, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    IteratorTarget, Module, OthersHandler, OwnVar, Primary, Procedure, ProcedureType, Prototype,
+    Routine, RoutineBody, Statement, TagArm, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
 };
 
 /// A symbol bound in a lexical scope.
@@ -30,8 +30,7 @@ pub(super) enum Binding {
     /// A name an equate binds to a type (CLU §8.3.1), usable wherever a type spec is.
     Type(TypeSpec),
     /// The current routine's own name (CLU §13), or the name of any routine of the cluster being
-    /// analyzed (§13.3). Bound so nested scopes cannot redeclare it, while remaining distinct from
-    /// typed variables until routines can be used as values.
+    /// analyzed (§13.3). Bound so nested scopes cannot redeclare it.
     Procedure,
 }
 
@@ -786,12 +785,7 @@ impl<'lib> Analyzer<'lib> {
         let mut names = HashSet::new();
         let mut signals = Vec::with_capacity(ast.signals.len());
         for exception in ast.signals {
-            if exception.name == "failure" {
-                return Err(SemanticError::FailureInSignals);
-            }
-            if !names.insert(exception.name.as_str()) {
-                return Err(SemanticError::DuplicateException(exception.name.clone()));
-            }
+            super::sem_tree::check_signal_name(&mut names, &exception.name)?;
             let mut types = Vec::with_capacity(exception.types.len());
             let mut cvt_values = Vec::with_capacity(exception.types.len());
             for typ in &exception.types {
@@ -1579,6 +1573,7 @@ impl<'lib> Analyzer<'lib> {
                 check_expression_type(yielded, typ)?;
             }
             let (iterator, args) = match call {
+                Call::Indirect { .. } => return Err(SemanticError::InvalidState),
                 Call::Routine { name, args, .. } => (IteratorTarget::Routine(name), args),
                 Call::Builtin { op, args } => (IteratorTarget::Builtin(op), args),
             };
@@ -1716,6 +1711,15 @@ impl<'lib> Analyzer<'lib> {
         let mut suffixes = Vec::new();
         loop {
             match root {
+                ast::Primary::Invocation { target, args }
+                    if !matches!(
+                        target.as_ref(),
+                        ast::Primary::Identifier(_) | ast::Primary::TypeOperation { .. }
+                    ) =>
+                {
+                    suffixes.push(PrimarySuffix::Call(args));
+                    root = target;
+                }
                 ast::Primary::Index { target, index } => {
                     suffixes.push(PrimarySuffix::Index(index));
                     root = target;
@@ -1730,6 +1734,9 @@ impl<'lib> Analyzer<'lib> {
         let mut current = self.process_primary_root(root)?;
         for suffix in suffixes.into_iter().rev() {
             current = match suffix {
+                PrimarySuffix::Call(args) => self
+                    .indirect_call(current, args, "expression")?
+                    .into_expression()?,
                 PrimarySuffix::Index(index) => self.apply_index_suffix(current, index)?,
                 PrimarySuffix::Field(name) => self.apply_field_suffix(current, name)?,
             };
@@ -1759,7 +1766,11 @@ impl<'lib> Analyzer<'lib> {
             ast::Primary::Nil => Ok(typed(TypeSpec::Null, Primary::Nil)),
             ast::Primary::Identifier(name) => match self.lookup(name) {
                 Some(Binding::Variable(typ)) => {
-                    Ok(typed(typ.clone(), Primary::Identifier(name.clone())))
+                    let typ = typ.clone();
+                    if matches!(typ, TypeSpec::Procedure(_)) {
+                        self.raise_failure();
+                    }
+                    Ok(typed(typ, Primary::Identifier(name.clone())))
                 }
                 Some(Binding::Constant { typ, value }) => {
                     let allocates = matches!(
@@ -1774,9 +1785,18 @@ impl<'lib> Analyzer<'lib> {
                 }
                 Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.clone())),
                 None if name == "stream" => Err(SemanticError::NotAValue(name.clone())),
-                Some(Binding::Procedure) | None => {
-                    Err(SemanticError::UndefinedSymbol(name.clone()))
+                Some(Binding::Procedure) => {
+                    if let Some(cluster) = &self.cur_cluster {
+                        let routine = self
+                            .lib
+                            .cluster(&cluster.name)
+                            .and_then(|r| r.get(name))
+                            .ok_or(SemanticError::InvalidState)?;
+                        return self.cluster_value(&cluster.name.clone(), name, routine);
+                    }
+                    self.procedure_value(name, false)
                 }
+                None => self.procedure_value(name, true),
             },
             ast::Primary::Invocation { target, args } => {
                 self.process_invocation_expression(target, args)
@@ -1799,10 +1819,10 @@ impl<'lib> Analyzer<'lib> {
             } => {
                 let owner = self.process_typespec(typ)?;
                 if let TypeSpec::Cluster(cluster) = owner {
-                    self.cluster_operation(&cluster, name, parameters)?;
-                } else {
-                    lookup_builtin(&owner, name, parameters)?;
+                    let routine = self.cluster_operation(&cluster, name, parameters)?;
+                    return self.cluster_value(&cluster, name, routine);
                 }
+                lookup_builtin(&owner, name, parameters)?;
                 Err(SemanticError::Unsupported(
                     "a type operation used as a value".to_owned(),
                 ))
@@ -1810,6 +1830,68 @@ impl<'lib> Analyzer<'lib> {
             ast::Primary::Up(operand) => self.process_conversion(operand, Conversion::Up),
             ast::Primary::Down(operand) => self.process_conversion(operand, Conversion::Down),
         }
+    }
+
+    fn procedure_value(
+        &mut self,
+        name: &str,
+        external: bool,
+    ) -> Result<TypedExpression, SemanticError> {
+        let Ok(Abstraction::Proc {
+            args,
+            returns,
+            signals,
+            convention,
+            ..
+        }) = self.lib.get_proc(name)
+        else {
+            if self.lib.get_iter(name).is_ok() {
+                return Err(SemanticError::IteratorValue(name.to_owned()));
+            }
+            return Err(SemanticError::UndefinedSymbol(name.to_owned()));
+        };
+        if *convention != super::library::Convention::Native {
+            return Err(SemanticError::Unsupported(
+                "foreign procedure as a value".into(),
+            ));
+        }
+        if external {
+            self.record_external(name)?;
+        }
+        self.invocations.insert(Callee {
+            abstraction: name.to_owned(),
+            operation: None,
+        });
+        Ok(procedure_ref(name.to_owned(), args, returns, signals))
+    }
+
+    fn cluster_value(
+        &mut self,
+        cluster: &str,
+        name: &str,
+        routine: &ClusterRoutine,
+    ) -> Result<TypedExpression, SemanticError> {
+        let Outputs::Returns(returns) = &routine.signature.outputs else {
+            return Err(SemanticError::IteratorValue(format!("{cluster}${name}")));
+        };
+        self.invocations.insert(Callee {
+            abstraction: cluster.to_owned(),
+            operation: Some(name.to_owned()),
+        });
+        Ok(procedure_ref(
+            format!("{cluster}${name}"),
+            &routine.signature.args,
+            returns,
+            &routine.signature.signals,
+        ))
+    }
+
+    fn record_external(&mut self, name: &str) -> Result<(), SemanticError> {
+        if self.proc_local_names.contains(name) {
+            return Err(SemanticError::DuplicateSymbol(name.to_owned()));
+        }
+        self.proc_external_refs.get_mut().insert(name.to_owned());
+        Ok(())
     }
 
     /// Analyze `up(operand)` or `down(operand)` (CLU §10.10). This is kept out of
@@ -1831,6 +1913,9 @@ impl<'lib> Analyzer<'lib> {
             ))?;
         let abstract_typ = TypeSpec::Cluster(cluster.name.clone());
         let rep = cluster.rep.clone();
+        if matches!(conversion, Conversion::Down) && matches!(rep, TypeSpec::Procedure(_)) {
+            self.raise_failure();
+        }
         Ok(match conversion {
             Conversion::Up => TypedExpression {
                 exp: Expression::Up(Box::new(self.process_expression_of_type(operand, &rep)?)),
@@ -2005,7 +2090,44 @@ impl<'lib> Analyzer<'lib> {
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
     ) -> Result<Call<'lib>, SemanticError> {
-        self.process_routine_call(target, args, CallKind::Procedure)
+        let label = match target {
+            ast::Primary::TypeOperation { .. } => {
+                return self.process_routine_call(target, args, CallKind::Procedure)
+            }
+            ast::Primary::Identifier(name) => {
+                if !matches!(
+                    self.lookup(name),
+                    Some(Binding::Variable(TypeSpec::Procedure(_)))
+                ) {
+                    return self.process_routine_call(target, args, CallKind::Procedure);
+                }
+                name.as_str()
+            }
+            _ => "expression",
+        };
+        let target = self.process_primary(target)?;
+        self.indirect_call(target, args, label)
+    }
+
+    fn indirect_call(
+        &mut self,
+        target: TypedExpression,
+        args: &[ast::SpannedExpression],
+        label: &str,
+    ) -> Result<Call<'lib>, SemanticError> {
+        let TypeSpec::Procedure(signature) = &target.typ else {
+            return Err(SemanticError::NotProcedureType(target.typ.to_string()));
+        };
+        let args = self.process_call_arguments(label, args, &signature.args)?;
+        self.raise_failure();
+        for signal in &signature.signals {
+            self.raise(&signal.name, &signal.types);
+        }
+        Ok(Call::Indirect {
+            signature: signature.clone(),
+            target: Box::new(target),
+            args,
+        })
     }
 
     fn process_routine_call(
@@ -2078,10 +2200,7 @@ impl<'lib> Analyzer<'lib> {
                 _ => return Err(SemanticError::UndefinedSymbol(name.clone())),
             };
         if is_external {
-            if self.proc_local_names.contains(name) {
-                return Err(SemanticError::DuplicateSymbol(name.clone()));
-            }
-            self.proc_external_refs.get_mut().insert(name.clone());
+            self.record_external(name)?;
         }
         let args = self.process_call_arguments(name, args, formals)?;
         self.invocations.insert(Callee {
@@ -2395,6 +2514,7 @@ fn format_type_list<'a>(types: impl IntoIterator<Item = &'a TypeSpec>) -> String
 /// A peeled postfix operation on an AST primary, processed iteratively so deep chains don't
 /// overflow the stack.
 enum PrimarySuffix<'a> {
+    Call(&'a [ast::SpannedExpression]),
     Index(&'a ast::SpannedExpression),
     Field(&'a str),
 }
@@ -2408,6 +2528,11 @@ enum CallKind {
 /// A resolved and argument-checked call, ready to be wrapped as an expression, statement, or
 /// multiple assignment.
 enum Call<'lib> {
+    Indirect {
+        signature: Arc<ProcedureType>,
+        target: Box<TypedExpression>,
+        args: Vec<TypedExpression>,
+    },
     Builtin {
         op: ResolvedOp,
         args: Vec<TypedExpression>,
@@ -2423,6 +2548,7 @@ impl Call<'_> {
     fn returns(&self) -> &[TypeSpec] {
         match self {
             Call::Builtin { op, .. } => op.returns(),
+            Call::Indirect { signature, .. } => &signature.returns,
             Call::Routine { results, .. } => results,
         }
     }
@@ -2430,6 +2556,24 @@ impl Call<'_> {
     fn into_expression(self) -> Result<TypedExpression, SemanticError> {
         match self {
             Call::Builtin { op, args } => typed_builtin_call(op, args),
+            Call::Indirect {
+                signature,
+                target,
+                args,
+            } => {
+                let label = match &target.exp {
+                    Expression::Primary(Primary::Identifier(name)) => name.as_str(),
+                    _ => "procedure value",
+                };
+                let typ = single_result(label, &signature.returns)?.clone();
+                Ok(TypedExpression {
+                    typ,
+                    exp: Expression::Primary(Primary::Invocation {
+                        target: Box::new(Primary::Indirect(target)),
+                        args,
+                    }),
+                })
+            }
             Call::Routine {
                 name,
                 args,
@@ -2444,6 +2588,10 @@ impl Call<'_> {
     fn into_statement(self) -> Statement {
         match self {
             Call::Builtin { op, args } => Statement::BuiltinCall { op, args },
+            Call::Indirect { target, args, .. } => Statement::Invocation {
+                target: Primary::Indirect(target),
+                args,
+            },
             Call::Routine { name, args, .. } => Statement::Invocation {
                 target: Primary::Identifier(name),
                 args,
@@ -2454,6 +2602,11 @@ impl Call<'_> {
     fn into_multi_assign(self, names: Vec<String>) -> Statement {
         match self {
             Call::Builtin { op, args } => Statement::MultiAssignBuiltinCall { names, op, args },
+            Call::Indirect { target, args, .. } => Statement::MultiAssignInvocation {
+                names,
+                target: Primary::Indirect(target),
+                args,
+            },
             Call::Routine { name, args, .. } => Statement::MultiAssignInvocation {
                 names,
                 target: Primary::Identifier(name),
@@ -2795,6 +2948,22 @@ fn unary_expression(
                 exp: Box::new(operand),
             },
         },
+    }
+}
+
+fn procedure_ref(
+    name: String,
+    args: &[TypeSpec],
+    returns: &[TypeSpec],
+    signals: &[ExceptionSpec],
+) -> TypedExpression {
+    TypedExpression {
+        typ: TypeSpec::Procedure(Arc::new(ProcedureType {
+            args: args.to_vec(),
+            returns: returns.to_vec(),
+            signals: signals.to_vec(),
+        })),
+        exp: Expression::Primary(Primary::ProcedureRef(name)),
     }
 }
 
@@ -3239,6 +3408,21 @@ mod tests {
                 got: 1,
             }
         );
+    }
+
+    #[test]
+    fn a_long_call_chain_reports_the_first_non_procedure() {
+        let src = format!(
+            "run = proc (f: proctype () returns (int)) f{} end run",
+            "()".repeat(1000)
+        );
+        let parsed = parse_str(&src);
+        let mut lib = Library::new();
+        lib.process_module("chain", &parsed).unwrap();
+        let error = Analyzer::new("chain", &lib).analyze(&parsed).unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("cannot call a value of type Int"));
     }
 
     #[test]

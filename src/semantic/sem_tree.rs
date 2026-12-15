@@ -29,6 +29,19 @@ pub struct Prototype {
     pub signals: Vec<ExceptionSpec>,
 }
 
+pub(super) fn check_signal_name<'a>(
+    names: &mut HashSet<&'a str>,
+    name: &'a str,
+) -> Result<(), SemanticError> {
+    if name == "failure" {
+        return Err(SemanticError::FailureInSignals);
+    }
+    if !names.insert(name) {
+        return Err(SemanticError::DuplicateException(name.to_owned()));
+    }
+    Ok(())
+}
+
 /// One exception a routine can signal, with the types of the values it carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExceptionSpec {
@@ -230,6 +243,14 @@ impl PartialEq for Fields {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcedureType {
+    pub args: Vec<TypeSpec>,
+    pub returns: Vec<TypeSpec>,
+    /// Sorted by name, as in the routine calling convention.
+    pub signals: Vec<ExceptionSpec>,
+}
+
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
 /// CLU's built-in types, or a user defined one (i.e. a cluster)
 #[derive(Debug, Clone, Eq)]
@@ -240,6 +261,7 @@ pub enum TypeSpec {
     Real,
     Char,
     String,
+    Procedure(Arc<ProcedureType>),
     Array(Arc<TypeSpec>),
     Sequence(Arc<TypeSpec>),
     Record(Arc<Fields>),
@@ -259,6 +281,7 @@ impl PartialEq for TypeSpec {
             return true;
         }
         match self {
+            TypeSpec::Procedure(_) => types_eq_worklist(vec![(self, other)]),
             TypeSpec::Null => matches!(other, TypeSpec::Null),
             TypeSpec::Bool => matches!(other, TypeSpec::Bool),
             TypeSpec::Int => matches!(other, TypeSpec::Int),
@@ -338,6 +361,7 @@ fn push_arc_fields<'a>(
 // Share subtrees across grouped fields and type equates via Arc, so structural equality
 // memoizes visited Arc pairs to stay linear in DAG node count rather than tree-unrolling them.
 fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> bool {
+    let mut seen_procs = HashSet::new();
     let mut seen_elems = HashSet::new();
     let mut seen_fields = HashSet::new();
     while let Some((lhs, rhs)) = worklist.pop() {
@@ -345,6 +369,29 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             continue;
         }
         let equal_node = match lhs {
+            TypeSpec::Procedure(a) => {
+                let TypeSpec::Procedure(b) = rhs else {
+                    return false;
+                };
+                if Arc::ptr_eq(a, b) || !seen_procs.insert(unordered_addrs(a, b)) {
+                    continue;
+                }
+                if a.args.len() != b.args.len()
+                    || a.returns.len() != b.returns.len()
+                    || a.signals.len() != b.signals.len()
+                {
+                    return false;
+                }
+                worklist.extend(a.args.iter().zip(&b.args));
+                worklist.extend(a.returns.iter().zip(&b.returns));
+                for (x, y) in a.signals.iter().zip(&b.signals) {
+                    if x.name != y.name || x.types.len() != y.types.len() {
+                        return false;
+                    }
+                    worklist.extend(x.types.iter().zip(&y.types));
+                }
+                true
+            }
             TypeSpec::Null => matches!(rhs, TypeSpec::Null),
             TypeSpec::Bool => matches!(rhs, TypeSpec::Bool),
             TypeSpec::Int => matches!(rhs, TypeSpec::Int),
@@ -404,6 +451,33 @@ fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> f
     }
     *budget -= 1;
     match typ {
+        TypeSpec::Procedure(proc) => {
+            f.write_str("proctype")?;
+            fmt_types(&proc.args, f, budget)?;
+            if !proc.returns.is_empty() {
+                f.write_str(" returns")?;
+                fmt_types(&proc.returns, f, budget)?;
+            }
+            if !proc.signals.is_empty() {
+                f.write_str(" signals(")?;
+                for (i, signal) in proc.signals.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(", ")?;
+                    }
+                    if *budget == 0 {
+                        f.write_str("...")?;
+                        break;
+                    }
+                    *budget -= 1;
+                    f.write_str(&signal.name)?;
+                    if !signal.types.is_empty() {
+                        fmt_types(&signal.types, f, budget)?;
+                    }
+                }
+                f.write_str(")")?;
+            }
+            Ok(())
+        }
         TypeSpec::Null => f.write_str("Null"),
         TypeSpec::Bool => f.write_str("Bool"),
         TypeSpec::Int => f.write_str("Int"),
@@ -445,6 +519,21 @@ fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> f
     }
 }
 
+fn fmt_types(types: &[TypeSpec], f: &mut fmt::Formatter<'_>, budget: &mut usize) -> fmt::Result {
+    f.write_str("(")?;
+    for (i, typ) in types.iter().enumerate() {
+        if i > 0 {
+            f.write_str(", ")?;
+        }
+        if *budget == 0 {
+            f.write_str("...")?;
+            break;
+        }
+        fmt_type(typ, f, budget)?;
+    }
+    f.write_str(")")
+}
+
 fn fmt_fields(fields: &Fields, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> fmt::Result {
     f.write_str("{")?;
     for (i, field) in fields.0.iter().enumerate() {
@@ -481,8 +570,30 @@ impl TypeSpec {
         named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
     ) -> Result<Self, SemanticError> {
         Ok(match typ {
-            ast::TypeSpec::Procedure(_) => {
-                return Err(SemanticError::Unsupported("procedure type".into()))
+            ast::TypeSpec::Procedure(proc) => {
+                let resolve = |types: &[ast::TypeSpec]| {
+                    types
+                        .iter()
+                        .map(|t| Self::resolve(t, rep, named))
+                        .collect::<Result<Vec<_>, _>>()
+                };
+                let args = resolve(&proc.args)?;
+                let returns = resolve(&proc.returns)?;
+                let mut signals = Vec::new();
+                let mut names = HashSet::new();
+                for signal in &proc.signals {
+                    check_signal_name(&mut names, &signal.name)?;
+                    signals.push(ExceptionSpec {
+                        name: signal.name.clone(),
+                        types: resolve(&signal.types)?,
+                    });
+                }
+                signals.sort_by(|a, b| a.name.cmp(&b.name));
+                TypeSpec::Procedure(Arc::new(ProcedureType {
+                    args,
+                    returns,
+                    signals,
+                }))
             }
             ast::TypeSpec::Null => TypeSpec::Null,
             ast::TypeSpec::Bool => TypeSpec::Bool,
@@ -759,6 +870,9 @@ pub enum Primary {
     CharLiteral(CluChar),
     StringLiteral(CluString),
     Identifier(String),
+    ProcedureRef(String),
+    /// An invocation target evaluated before the arguments (§10.4).
+    Indirect(Box<TypedExpression>),
     Invocation {
         target: Box<Primary>,
         args: Vec<TypedExpression>,

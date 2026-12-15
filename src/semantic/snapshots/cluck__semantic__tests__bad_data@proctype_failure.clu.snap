@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_failure.clu
+---
+src: |
+  bad = proc (f: proctype () signals (failure)) end bad
+err: |
+  'failure' is implicit and can't be listed in a signals clause at line 1, columns 1-4

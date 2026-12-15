@@ -10,4 +10,4 @@ src: |
       return (p.x(1))
   end start_up
 err: |
-  unsupported: invocation of a non-identifier target at line 4, columns 13-19
+  cannot call a value of type Int at line 4, columns 13-19

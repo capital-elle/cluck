@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_duplicate.clu
+---
+src: |
+  bad = proc (f: proctype () signals (x, x)) end bad
+err: |
+  duplicate exception 'x' in signals clause at line 1, columns 1-4

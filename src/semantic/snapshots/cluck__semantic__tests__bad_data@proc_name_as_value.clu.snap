@@ -8,4 +8,4 @@ src: |
       return (f)
   end f
 err: |
-  undefined symbol 'f' at line 2, columns 13-14
+  type mismatch: expected Int, got proctype() returns(Int) at line 2, columns 13-14

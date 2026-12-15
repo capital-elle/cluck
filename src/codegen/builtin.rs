@@ -117,6 +117,9 @@ fn actual_expression_type(
     loop {
         match &typed.exp {
             Expression::Primary(primary) => match primary {
+                Primary::ProcedureRef(_) | Primary::Indirect(_) => {
+                    return Err(CodeGenError::UnsupportedType)
+                }
                 Primary::Nil => return Ok(TypeSpec::Null),
                 Primary::BoolLiteral(_) => return Ok(TypeSpec::Bool),
                 Primary::IntLiteral(_) => return Ok(TypeSpec::Int),
@@ -215,6 +218,7 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Union(kind)) => {
             super::tagged_union::emit(op, kind, args, context)
         }
+        Implementation::Inline(InlineOp::ProcedureCopy) => Err(CodeGenError::UnsupportedType),
         Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
         Implementation::Helper(_) => emit_helper_call(op, args, context),
         Implementation::Iterator(_) => Err(CodeGenError::UnsupportedType),
@@ -348,6 +352,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Oneof(_)
         | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
+        | TypeSpec::Procedure(_)
         | TypeSpec::Stream
         | TypeSpec::Cluster(_) => 8,
     }
@@ -380,6 +385,7 @@ pub(super) fn encode_word<'ctx>(
         | TypeSpec::Oneof(_)
         | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
+        | TypeSpec::Procedure(_)
         | TypeSpec::Stream => context
             .builder
             .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
@@ -411,6 +417,7 @@ pub(super) fn decode_word<'ctx>(
         | TypeSpec::Oneof(_)
         | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
+        | TypeSpec::Procedure(_)
         | TypeSpec::Stream => context
             .builder
             .build_int_to_ptr(word, llvm_type.into_pointer_type(), "value")?

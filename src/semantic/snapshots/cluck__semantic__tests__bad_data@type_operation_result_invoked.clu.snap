@@ -9,4 +9,4 @@ src: |
       return (0)
   end start_up
 err: |
-  unsupported: invocation of a non-identifier target at line 2, columns 22-45
+  cannot call a value of type Array(Int) at line 2, columns 22-45

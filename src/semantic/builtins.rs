@@ -277,6 +277,7 @@ pub enum BuiltinType {
     Oneof,
     Variant,
     Struct,
+    Procedure,
     Stream,
 }
 
@@ -297,6 +298,7 @@ impl BuiltinType {
             TypeSpec::Oneof(_) => BuiltinType::Oneof,
             TypeSpec::Variant(_) => BuiltinType::Variant,
             TypeSpec::Struct(_) => BuiltinType::Struct,
+            TypeSpec::Procedure(_) => BuiltinType::Procedure,
             TypeSpec::Stream => BuiltinType::Stream,
             TypeSpec::Cluster(_) => return None,
         })
@@ -316,6 +318,7 @@ impl BuiltinType {
             BuiltinType::Oneof => "oneof",
             BuiltinType::Variant => "variant",
             BuiltinType::Struct => "struct",
+            BuiltinType::Procedure => "proctype",
             BuiltinType::Stream => "stream",
         }
     }
@@ -394,7 +397,8 @@ pub enum InlineOp {
     Char(CharOp),
     Component(ComponentOp),
     Union(UnionOp),
-    /// Whether two objects of a mutable type are the same object.
+    ProcedureCopy,
+    /// Compare the addresses of two objects.
     Identity,
 }
 
@@ -1218,6 +1222,33 @@ static STRING_OPS: &[Operation] = &[
     ),
 ];
 
+static PROCEDURE_OPS: &[Operation] = &[
+    Operation {
+        owner: BuiltinType::Procedure,
+        name: "equal",
+        args: OWNERS,
+        returns: BOOL,
+        signals: &[],
+        implementation: Implementation::Inline(InlineOp::Identity),
+    },
+    Operation {
+        owner: BuiltinType::Procedure,
+        name: "similar",
+        args: OWNERS,
+        returns: BOOL,
+        signals: &[],
+        implementation: Implementation::Inline(InlineOp::Identity),
+    },
+    Operation {
+        owner: BuiltinType::Procedure,
+        name: "copy",
+        args: OWNER,
+        returns: OWNER,
+        signals: &[],
+        implementation: Implementation::Inline(InlineOp::ProcedureCopy),
+    },
+];
+
 static STREAM_OPS: &[Operation] = &[
     runtime_op(
         BuiltinType::Stream,
@@ -1494,6 +1525,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(CHAR_OPS)
         .chain(CONVERSION_OPS)
         .chain(STRING_OPS)
+        .chain(PROCEDURE_OPS)
         .chain(STREAM_OPS)
         .chain(std::iter::once(&SEQUENCE_NEW))
         .chain(SEQUENCE_OPS)

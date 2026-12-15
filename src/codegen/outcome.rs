@@ -182,6 +182,7 @@ impl BufferSizer<'_, '_> {
 
     fn primary(&mut self, primary: &Primary) -> Result<(), CodeGenError> {
         match primary {
+            Primary::ProcedureRef(_) | Primary::Indirect(_) => Err(CodeGenError::UnsupportedType),
             Primary::Nil
             | Primary::BoolLiteral(_)
             | Primary::IntLiteral(_)

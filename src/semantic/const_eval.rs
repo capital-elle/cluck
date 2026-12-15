@@ -827,7 +827,10 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
             apply_oneof(op, values)
         }
         Implementation::Inline(
-            InlineOp::Component(_) | InlineOp::Union(_) | InlineOp::Identity,
+            InlineOp::Component(_)
+            | InlineOp::Union(_)
+            | InlineOp::Identity
+            | InlineOp::ProcedureCopy,
         )
         | Implementation::Iterator(_)
         | Implementation::Helper(_) => Err(SemanticError::InvalidState),

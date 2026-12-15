@@ -78,6 +78,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 .const_int(ch.0.into(), false)
                 .as_any_value_enum()),
             sem_tree::Primary::StringLiteral(str) => Ok(codegen_string_literal(&str.0, context)),
+            sem_tree::Primary::ProcedureRef(_) | sem_tree::Primary::Indirect(_) => {
+                Err(CodeGenError::UnsupportedType)
+            }
             sem_tree::Primary::Identifier(var_name) => {
                 Ok(context.load_for_symbol(var_name)?.as_any_value_enum())
             }

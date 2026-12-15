@@ -10,4 +10,4 @@ src: |
       n: int := point${x: 1, y: 2}(3)
   end start_up
 err: |
-  unsupported: invocation of a non-identifier target at line 4, columns 15-36
+  cannot call a value of type Record({x: Int, y: Int}) at line 4, columns 15-36

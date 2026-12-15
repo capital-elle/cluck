@@ -1,0 +1,317 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/proctype.clu
+---
+src: |
+  callback = proctype (item) returns (int) signals (z(int), a)
+  item = int
+
+  apply = proc (f: callback) returns (int)
+      return (f(42))
+  end apply
+
+  echo = proc (i: int) returns (int) signals (a, z(int))
+      return (i)
+  end echo
+
+  run = proc () returns (int)
+      return (apply(echo))
+  end run
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "apply",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "f",
+                          ],
+                          typ: Procedure(
+                              ProcedureType {
+                                  args: [
+                                      Int,
+                                  ],
+                                  returns: [
+                                      Int,
+                                  ],
+                                  signals: [
+                                      ExceptionSpec {
+                                          name: "a",
+                                          types: [],
+                                      },
+                                      ExceptionSpec {
+                                          name: "z",
+                                          types: [
+                                              Int,
+                                          ],
+                                      },
+                                  ],
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          ProcedureType {
+                                                              args: [
+                                                                  Int,
+                                                              ],
+                                                              returns: [
+                                                                  Int,
+                                                              ],
+                                                              signals: [
+                                                                  ExceptionSpec {
+                                                                      name: "a",
+                                                                      types: [],
+                                                                  },
+                                                                  ExceptionSpec {
+                                                                      name: "z",
+                                                                      types: [
+                                                                          Int,
+                                                                      ],
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "f",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              42,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "echo",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "i",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "a",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "z",
+                          types: [
+                              Int,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "i",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "run",
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "apply",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          ProcedureType {
+                                                              args: [
+                                                                  Int,
+                                                              ],
+                                                              returns: [
+                                                                  Int,
+                                                              ],
+                                                              signals: [
+                                                                  ExceptionSpec {
+                                                                      name: "a",
+                                                                      types: [],
+                                                                  },
+                                                                  ExceptionSpec {
+                                                                      name: "z",
+                                                                      types: [
+                                                                          Int,
+                                                                      ],
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          ProcedureRef(
+                                                              "echo",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "apply",
+          Proc {
+              name: "apply",
+              args: [
+                  Procedure(
+                      ProcedureType {
+                          args: [
+                              Int,
+                          ],
+                          returns: [
+                              Int,
+                          ],
+                          signals: [
+                              ExceptionSpec {
+                                  name: "a",
+                                  types: [],
+                              },
+                              ExceptionSpec {
+                                  name: "z",
+                                  types: [
+                                      Int,
+                                  ],
+                              },
+                          ],
+                      },
+                  ),
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "echo",
+          Proc {
+              name: "echo",
+              args: [
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "a",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "z",
+                      types: [
+                          Int,
+                      ],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "apply",
+          "test_module",
+      ),
+      (
+          "echo",
+          "test_module",
+      ),
+      (
+          "run",
+          "test_module",
+      ),
+  ]

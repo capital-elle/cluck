@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_arity.clu
+---
+src: |
+  bad = proc (f: proctype (int)) f() end bad
+err: |
+  'f' takes 1 arguments, but was given 0 at line 1, columns 32-33

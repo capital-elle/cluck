@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_result_count.clu
+---
+src: |
+  bad = proc (f: proctype ()) x: int := f() end bad
+err: |
+  'f' returns 0 values, but a call used as an expression must return exactly one at line 1, columns 39-42
