@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_argument.clu
+---
+src: |
+  bad = proc (f: proctype (int)) f(true) end bad
+err: |
+  type mismatch: expected Int, got Bool at line 1, columns 34-38

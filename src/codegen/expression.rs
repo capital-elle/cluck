@@ -42,7 +42,14 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                     )));
                 }
                 let word = value.codegen(context)?.into_int_value();
-                Ok(decode_word(word, &self.typ, context)?.as_any_value_enum())
+                let value = decode_word(word, &self.typ, context)?;
+                if matches!(self.typ, sem_tree::TypeSpec::Procedure(_)) {
+                    super::outcome::uninitialized_variable(
+                        context,
+                        Some(value.into_pointer_value()),
+                    )?;
+                }
+                Ok(value.as_any_value_enum())
             }
             sem_tree::Expression::UnaryExp { .. } | sem_tree::Expression::BinaryExp { .. } => Err(
                 CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
@@ -78,6 +85,13 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 .const_int(ch.0.into(), false)
                 .as_any_value_enum()),
             sem_tree::Primary::StringLiteral(str) => Ok(codegen_string_literal(&str.0, context)),
+            // as_any_value_enum would classify the address as a non-argument FunctionValue.
+            sem_tree::Primary::ProcedureRef(name) => Ok(AnyValueEnum::PointerValue(
+                super::lookup_function(name, context)?
+                    .as_global_value()
+                    .as_pointer_value(),
+            )),
+            sem_tree::Primary::Indirect(_) => Err(CodeGenError::UnsupportedType),
             sem_tree::Primary::Identifier(var_name) => {
                 Ok(context.load_for_symbol(var_name)?.as_any_value_enum())
             }
@@ -234,6 +248,53 @@ mod tests {
             })],
             external_prototypes: vec![],
         }
+    }
+
+    #[test]
+    fn invalid_indirect_calls_leave_the_builder_usable() {
+        use crate::semantic::sem_tree::ProcedureType;
+        let llvm = Context::create();
+        let ctx = snapshot_codegen_context(&llvm, "test");
+        let function = ctx
+            .module
+            .add_function("f", llvm.void_type().fn_type(&[], false), None);
+        let entry = llvm.append_basic_block(function, "entry");
+        ctx.builder.position_at_end(entry);
+        let ptr = llvm.ptr_type(AddressSpace::default());
+        let var = ctx.builder.build_alloca(ptr, "callback").unwrap();
+        let signature = |result| {
+            TypeSpec::Procedure(
+                ProcedureType {
+                    args: vec![TypeSpec::Int],
+                    returns: vec![result],
+                    signals: vec![],
+                }
+                .into(),
+            )
+        };
+        ctx.add_symbol("callback", var, &signature(TypeSpec::Int))
+            .unwrap();
+        let target = |result| {
+            Primary::Indirect(Box::new(typed(
+                signature(result),
+                Expression::Primary(Primary::Identifier("callback".into())),
+            )))
+        };
+        let before = ctx.get_ir();
+        for (result, args, count) in [
+            (TypeSpec::Int, vec![int_lit(1)], 2),
+            (TypeSpec::Int, vec![], 1),
+            (TypeSpec::Int, vec![bool_lit(true)], 1),
+            (TypeSpec::Bool, vec![int_lit(1)], 1),
+        ] {
+            assert!(codegen_call(&target(result), &args, Some(count), &ctx).is_err());
+            assert_eq!(ctx.get_ir(), before);
+        }
+        // This function has no output buffer to receive a failure.
+        assert!(ctx.load_for_symbol("callback").is_err());
+        assert_eq!(ctx.current_block().unwrap(), entry);
+        ctx.builder.build_return(None).unwrap();
+        ctx.module.verify().unwrap();
     }
 
     #[test]

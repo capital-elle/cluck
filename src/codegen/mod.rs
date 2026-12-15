@@ -50,21 +50,56 @@ fn codegen_call<'ctx>(
     expected_results: Option<usize>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<Vec<BasicValueEnum<'ctx>>, CodeGenError> {
-    let func_name = match target {
-        sem_tree::Primary::Identifier(name) => name,
-        _ => return Err(CodeGenError::UnsupportedType),
-    };
-    let func = lookup_function(func_name, context)?;
     let signature = context.proc_signature(target)?;
     let results = signature.returns;
     if let Some(expected) = expected_results {
         if results.len() != expected {
+            let label = match target {
+                sem_tree::Primary::Identifier(name) => name,
+                _ => "procedure value",
+            };
             return Err(CodeGenError::BuildFailed(format!(
-                "{func_name} returns {} results, expected {expected}",
+                "{label} returns {} results, expected {expected}",
                 results.len()
             )));
         }
     }
+    let func = match target {
+        sem_tree::Primary::Identifier(name) => {
+            outcome::Callee::Direct(lookup_function(name, context)?)
+        }
+        sem_tree::Primary::Indirect(value) => {
+            if builtin::actual_expression_type(value, context)? != value.typ {
+                return Err(CodeGenError::BuildFailed(
+                    "indirect call target does not match its signature".into(),
+                ));
+            }
+            if args.len() != signature.args.len() {
+                return Err(CodeGenError::BuildFailed(
+                    "wrong number of indirect call arguments".into(),
+                ));
+            }
+            for (arg, expected) in args.iter().zip(&signature.args) {
+                if &arg.typ != expected
+                    || &builtin::actual_expression_type(arg, context)? != expected
+                {
+                    return Err(CodeGenError::BuildFailed(format!(
+                        "indirect call argument does not match {expected}"
+                    )));
+                }
+            }
+            let AnyValueEnum::PointerValue(pointer) = value.codegen(context)? else {
+                return Err(CodeGenError::UnsupportedType);
+            };
+            let types = signature
+                .args
+                .iter()
+                .map(|t| t.to_basic_type(context))
+                .collect::<Vec<_>>();
+            outcome::Callee::Indirect(outcome::routine_type(&types, context), pointer)
+        }
+        _ => return Err(CodeGenError::UnsupportedType),
+    };
     let arg_vals = args
         .iter()
         .map(|arg| to_call_arg(arg.codegen(context)?))
@@ -121,16 +156,7 @@ struct Symbol<'ctx> {
     awaiting_yield: bool,
 }
 
-/// What a call site needs to know about a CLU procedure beyond its LLVM type, which is the same
-/// for every routine with the same arguments.
-#[derive(Debug, Clone, PartialEq)]
-struct ProcSignature {
-    returns: Vec<sem_tree::TypeSpec>,
-    /// Sorted by name.
-    signals: Vec<sem_tree::ExceptionSpec>,
-}
-
-impl ProcSignature {
+impl sem_tree::ProcedureType {
     /// The most values any one of the procedure's exceptions carries.
     fn max_signal_values(&self) -> usize {
         self.signals
@@ -387,25 +413,36 @@ impl<'ctx> CodeGenContext<'ctx> {
         }
     }
 
-    fn recorded_signature(&self, name: &str) -> Option<ProcSignature> {
+    fn recorded_signature(&self, name: &str) -> Option<sem_tree::ProcedureType> {
         let signatures = self.signatures.borrow();
         let signature = signatures.get(name)?;
         let Outputs::Returns(returns) = &signature.outputs else {
             return None;
         };
-        Some(ProcSignature {
+        Some(sem_tree::ProcedureType {
+            args: signature.args.clone(),
             returns: returns.clone(),
             signals: signature.signals.clone(),
         })
     }
 
     /// The signature of the procedure that a call targets.
-    fn proc_signature(&self, target: &sem_tree::Primary) -> Result<ProcSignature, CodeGenError> {
-        let sem_tree::Primary::Identifier(name) = target else {
-            return Err(CodeGenError::UnsupportedType);
-        };
-        self.recorded_signature(name)
-            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
+    fn proc_signature(
+        &self,
+        target: &sem_tree::Primary,
+    ) -> Result<sem_tree::ProcedureType, CodeGenError> {
+        match target {
+            sem_tree::Primary::Identifier(name) => self
+                .recorded_signature(name)
+                .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone())),
+            sem_tree::Primary::Indirect(value) => {
+                let sem_tree::TypeSpec::Procedure(proc) = &value.typ else {
+                    return Err(CodeGenError::UnsupportedType);
+                };
+                Ok(proc.as_ref().clone())
+            }
+            _ => Err(CodeGenError::UnsupportedType),
+        }
     }
 
     /// The outcome buffer of the routine being emitted, if any.
@@ -590,10 +627,19 @@ impl<'ctx> CodeGenContext<'ctx> {
 
         let typ = symbol.typ.to_basic_type(self);
         if symbol.awaiting_yield {
-            outcome::uninitialized_variable(self)?;
+            outcome::uninitialized_variable(self, None)?;
+            // Finish generating the expression in an unreachable block.
+            let dead = self
+                .context
+                .append_basic_block(self.current_function()?, "uninitialized.dead");
+            self.builder.position_at_end(dead);
             return Ok(typ.const_zero());
         }
-        Ok(self.builder.build_load(typ, symbol.ptr, name)?)
+        let value = self.builder.build_load(typ, symbol.ptr, name)?;
+        if matches!(symbol.typ, sem_tree::TypeSpec::Procedure(_)) {
+            outcome::uninitialized_variable(self, Some(value.into_pointer_value()))?;
+        }
+        Ok(value)
     }
 
     /// Get the storage pointer for a symbol by name.

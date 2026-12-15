@@ -163,6 +163,14 @@ impl BufferSizer<'_, '_> {
     }
 
     fn expression(&mut self, exp: &TypedExpression) -> Result<(), CodeGenError> {
+        if matches!(exp.typ, TypeSpec::Procedure(_))
+            && matches!(
+                exp.exp,
+                Expression::Primary(Primary::Identifier(_)) | Expression::Down(_)
+            )
+        {
+            self.call(1)?;
+        }
         match &exp.exp {
             Expression::Primary(primary) => self.primary(primary),
             Expression::BinaryExp {
@@ -182,6 +190,8 @@ impl BufferSizer<'_, '_> {
 
     fn primary(&mut self, primary: &Primary) -> Result<(), CodeGenError> {
         match primary {
+            Primary::Indirect(value) => self.expression(value),
+            Primary::ProcedureRef(_) => Ok(()),
             Primary::Nil
             | Primary::BoolLiteral(_)
             | Primary::IntLiteral(_)
@@ -267,6 +277,7 @@ impl BufferSizer<'_, '_> {
         target: &Primary,
         args: &[TypedExpression],
     ) -> Result<(), CodeGenError> {
+        self.primary(target)?;
         let signature = self.context.proc_signature(target)?;
         self.call(signature.returns.len().max(signature.max_signal_values()))?;
         self.expressions(args)
@@ -431,25 +442,46 @@ fn check_handler_types(
     Ok(())
 }
 
-/// A read in an iterator argument can be skipped by `cand` or `cor`. Fail only
-/// on the path that actually evaluates the read (§8.2.1).
-pub(super) fn uninitialized_variable(context: &CodeGenContext<'_>) -> Result<(), CodeGenError> {
+/// An iterator variable awaiting its first yield always fails on read. A procedure
+/// variable fails only when its address is null (§8.2.1).
+pub(super) fn uninitialized_variable<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    procedure: Option<PointerValue<'ctx>>,
+) -> Result<(), CodeGenError> {
+    let handler = context.resolve_handler("failure");
+    let buffer = if let Some(handler) = &handler {
+        check_handler_types("failure", &[TypeSpec::String], handler)?;
+        context.outcome_buffer()?
+    } else {
+        caller_buffer(context)?
+    };
+    let ready = if let Some(pointer) = procedure {
+        let unset = context.builder.build_is_null(pointer, "unset")?;
+        let function = context.current_function()?;
+        let failure = context
+            .context
+            .append_basic_block(function, "uninitialized");
+        let ready = context.context.append_basic_block(function, "initialized");
+        context
+            .builder
+            .build_conditional_branch(unset, failure, ready)?;
+        context.builder.position_at_end(failure);
+        Some(ready)
+    } else {
+        None
+    };
     let message = codegen_string_literal(b"uninitialized variable", context)
         .into_pointer_value()
         .into();
-    if let Some(handler) = context.resolve_handler("failure") {
-        check_handler_types("failure", &[TypeSpec::String], &handler)?;
-        let buffer = context.outcome_buffer()?;
-        store_slot(buffer, 0, message, &TypeSpec::String, context)?;
+    store_slot(buffer, 0, message, &TypeSpec::String, context)?;
+    if let Some(handler) = handler {
         emit_handler_landing(Some(buffer), "failure", &handler, context)?;
     } else {
-        return_failure(message, context)?;
+        return_status(FAILURE, context)?;
     }
-    // Finish generating the expression in an unreachable block.
-    let dead = context
-        .context
-        .append_basic_block(context.current_function()?, "uninitialized.dead");
-    context.builder.position_at_end(dead);
+    if let Some(ready) = ready {
+        context.builder.position_at_end(ready);
+    }
     Ok(())
 }
 
@@ -534,6 +566,17 @@ pub(super) fn raise_if<'ctx>(
     Ok(())
 }
 
+pub(super) enum Callee<'ctx> {
+    Direct(FunctionValue<'ctx>),
+    Indirect(inkwell::types::FunctionType<'ctx>, PointerValue<'ctx>),
+}
+
+impl<'ctx> From<FunctionValue<'ctx>> for Callee<'ctx> {
+    fn from(value: FunctionValue<'ctx>) -> Self {
+        Self::Direct(value)
+    }
+}
+
 /// Call a routine under the convention, passing the current routine's buffer, and dispatch on
 /// its status. The builder continues in the block for a normal return, where the results are in
 /// the buffer, which this returns.
@@ -544,7 +587,7 @@ pub(super) fn raise_if<'ctx>(
 /// `failure` to its caller unchanged and turns each declared signal into
 /// `failure("unhandled exception: <name>")`.
 pub(super) fn call_routine<'ctx>(
-    function: FunctionValue<'ctx>,
+    function: impl Into<Callee<'ctx>>,
     args: &[BasicMetadataValueEnum<'ctx>],
     signals: &[ExceptionSpec],
     context: &CodeGenContext<'ctx>,
@@ -570,13 +613,16 @@ pub(super) fn call_routine<'ctx>(
 
     let mut call_args = vec![buffer.into()];
     call_args.extend_from_slice(args);
-    let status = context
-        .builder
-        .build_call(function, &call_args, "status")?
-        .try_as_basic_value()
-        .basic()
-        .ok_or_else(|| CodeGenError::BuildFailed("routine returned no status".to_owned()))?
-        .into_int_value();
+    let status = match function.into() {
+        Callee::Direct(function) => context.builder.build_call(function, &call_args, "status")?,
+        Callee::Indirect(typ, pointer) => context
+            .builder
+            .build_indirect_call(typ, pointer, &call_args, "status")?,
+    }
+    .try_as_basic_value()
+    .basic()
+    .ok_or_else(|| CodeGenError::BuildFailed("routine returned no status".to_owned()))?
+    .into_int_value();
 
     let failure_bb = context.context.append_basic_block(current, "call.failure");
     let bad_status_bb = context

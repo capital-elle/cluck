@@ -1,0 +1,1 @@
+bad = proc (f: proctype () signals (failure)) end bad

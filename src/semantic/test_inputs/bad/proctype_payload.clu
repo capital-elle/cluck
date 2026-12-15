@@ -1,0 +1,3 @@
+bad = proc (f: proctype (int) returns (int) signals (x(int)))
+    g: proctype (int) returns (int) signals (x(bool)) := f
+end bad

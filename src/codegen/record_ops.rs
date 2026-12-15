@@ -18,7 +18,7 @@ use super::{to_call_arg, CodeGenContext};
 use crate::semantic::builtins::{lookup, HelperOp, Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{Fields, TypeSpec};
 
-/// `record$equal`: whether both arguments are the same record.
+/// Address identity for records, variants and procedures.
 pub(super) fn emit_identity<'ctx>(
     op: &ResolvedOp,
     args: &[AnyValueEnum<'ctx>],

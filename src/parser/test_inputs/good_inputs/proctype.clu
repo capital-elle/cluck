@@ -1,0 +1,3 @@
+factory = proctype () returns (proctype (int, bool) returns (int) signals (bad(string), empty))
+run = proc (f: factory, done: proctype ())
+end run

@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_cluster_iterator.clu
+---
+src: |
+  bag = cluster is items
+      rep = int
+      items = iter () yields (int)
+          yield (1)
+      end items
+  end bag
+
+  run = proc ()
+      f: proctype () returns (int) := bag$items
+  end run
+err: |
+  iterator 'bag$items' is not a procedure value at line 9, columns 37-46

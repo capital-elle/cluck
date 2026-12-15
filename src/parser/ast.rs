@@ -159,6 +159,7 @@ pub enum TypeSpec {
     Real,
     Char,
     String,
+    Procedure(Box<ProcedureType>),
     Array(Box<TypeSpec>),
     Sequence(Box<TypeSpec>),
     Record(Vec<FieldSpec>),
@@ -171,6 +172,13 @@ pub enum TypeSpec {
     Rep,
     /// `cvt`: the cluster's type outside a routine and `rep` inside it.
     Cvt,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcedureType {
+    pub args: Vec<TypeSpec>,
+    pub returns: Vec<TypeSpec>,
+    pub signals: Vec<ExceptionSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -1,0 +1,86 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/proctype.clu
+---
+src: |
+  factory = proctype () returns (proctype (int, bool) returns (int) signals (bad(string), empty))
+  run = proc (f: factory, done: proctype ())
+  end run
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "factory",
+              value: Type(
+                  Procedure(
+                      ProcedureType {
+                          args: [],
+                          returns: [
+                              Procedure(
+                                  ProcedureType {
+                                      args: [
+                                          Int,
+                                          Bool,
+                                      ],
+                                      returns: [
+                                          Int,
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "bad",
+                                              types: [
+                                                  String,
+                                              ],
+                                          },
+                                          ExceptionSpec {
+                                              name: "empty",
+                                              types: [],
+                                          },
+                                      ],
+                                  },
+                              ),
+                          ],
+                          signals: [],
+                      },
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "run",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "f",
+                          ],
+                          typ: Named(
+                              "factory",
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "done",
+                          ],
+                          typ: Procedure(
+                              ProcedureType {
+                                  args: [],
+                                  returns: [],
+                                  signals: [],
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+  }

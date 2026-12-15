@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/proctype.clu
+---
+src: |
+  bad = proc (f: proctype (int,) returns (bool)) end bad
+err: |
+  unexpected token ), expected type specifier at line 1, columns 30-31

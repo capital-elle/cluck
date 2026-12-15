@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/proctype_iterator.clu
+---
+src: |
+  items = iter () yields (int)
+      yield (1)
+  end items
+
+  run = proc ()
+      f: proctype () returns (int) := items
+  end run
+err: |
+  iterator 'items' is not a procedure value at line 6, columns 37-42

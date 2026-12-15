@@ -1,0 +1,14 @@
+callback = proctype (item) returns (int) signals (z(int), a)
+item = int
+
+apply = proc (f: callback) returns (int)
+    return (f(42))
+end apply
+
+echo = proc (i: int) returns (int) signals (a, z(int))
+    return (i)
+end echo
+
+run = proc () returns (int)
+    return (apply(echo))
+end run

@@ -110,8 +110,7 @@ pub enum SemanticError {
         expected: usize,
         got: usize,
     },
-    /// Syntax that parses fine but isn't handled by semantic analysis yet (e.g. invoking a
-    /// non-identifier target).
+    /// Syntax that parses but isn't handled by semantic analysis yet.
     Unsupported(String),
     /// A `break` or `continue` that is not inside a loop.
     OutsideLoop(String),
@@ -129,8 +128,10 @@ pub enum SemanticError {
     RealLiteralUnderflow,
     /// An invocation names something that isn't a procedure, such as a variable or an equate.
     NotCallable(String),
+    NotProcedureType(String),
     /// An iterator was invoked outside a `for` statement (§13.2).
     IteratorCall(String),
+    IteratorValue(String),
     NotAnIterator(String),
     ForVariableCountMismatch {
         expected: usize,
@@ -274,10 +275,12 @@ impl fmt::Display for SemanticError {
             }
             SemanticError::RealLiteralOverflow => write!(f, "real literal overflows"),
             SemanticError::RealLiteralUnderflow => write!(f, "real literal underflows"),
+            SemanticError::NotProcedureType(typ) => write!(f, "cannot call a value of type {typ}"),
             SemanticError::NotCallable(name) => write!(f, "'{name}' is not a procedure"),
             SemanticError::NotAnIterator(name) => write!(f, "'{name}' is not an iterator"),
             SemanticError::ForVariableCountMismatch { expected, got } =>
                 write!(f, "wrong number of loop variables: expected {expected}, got {got}"),
+            SemanticError::IteratorValue(name) => write!(f, "iterator '{name}' is not a procedure value"),
             SemanticError::IteratorCall(name) => {
                 write!(f, "iterator '{name}' can only be invoked by a for statement")
             }

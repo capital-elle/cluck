@@ -141,16 +141,7 @@ fn parse_routine_parts(
     let arg_list = parse_arg_list(ts)?;
     ts.expect_next(&Token::RParen)?;
 
-    let results = if ts.eat_if(results_keyword) {
-        parse_parenthesized_list(ts, parse_typespec)?
-    } else {
-        Vec::new()
-    };
-    let signals = if ts.eat_if(&Token::Signals) {
-        parse_parenthesized_list(ts, parse_exception_spec)?
-    } else {
-        Vec::new()
-    };
+    let (results, signals) = parse_outputs(ts, results_keyword)?;
     ts.skip_semi();
 
     let body = parse_routine_body(ts)?;
@@ -185,6 +176,23 @@ fn parse_end_name(ts: &mut TokenStream, name: &str) -> Result<(), ParseError> {
     }
     ts.skip_semi();
     Ok(())
+}
+
+pub(super) fn parse_outputs(
+    ts: &mut TokenStream,
+    results_keyword: &Token,
+) -> Result<(Vec<ast::TypeSpec>, Vec<ast::ExceptionSpec>), ParseError> {
+    let results = if ts.eat_if(results_keyword) {
+        parse_parenthesized_list(ts, parse_typespec)?
+    } else {
+        Vec::new()
+    };
+    let signals = if ts.eat_if(&Token::Signals) {
+        parse_parenthesized_list(ts, parse_exception_spec)?
+    } else {
+        Vec::new()
+    };
+    Ok((results, signals))
 }
 
 /// Parse one `name [ ( type_spec, ... ) ]` entry of a signals clause.
