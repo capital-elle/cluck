@@ -9,7 +9,6 @@ use super::{
     HandlerBinding, LoopTargets, Symbol,
 };
 use crate::semantic::analyzer::Outputs;
-use crate::semantic::builtins::Implementation;
 use crate::semantic::sem_tree::{Body, IteratorTarget, TypeSpec, TypedExpression};
 
 #[derive(Debug)]
@@ -34,19 +33,6 @@ pub(super) fn codegen_for<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
     let signature = context.iterator_signature(iterator)?;
-    let function = match iterator {
-        IteratorTarget::Indirect(_) => return Err(CodeGenError::Unimplemented),
-        IteratorTarget::Routine(name) => context
-            .module
-            .get_function(&iter_symbol(name))
-            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?,
-        IteratorTarget::Builtin(op) => {
-            let Implementation::Iterator(symbol) = op.op().implementation else {
-                return Err(CodeGenError::UnsupportedType);
-            };
-            context.runtime_function(symbol, super::module::signature_type(&signature, context))?
-        }
-    };
     let Outputs::Yields(yields) = &signature.outputs else {
         return Err(CodeGenError::UnsupportedType);
     };
@@ -70,6 +56,18 @@ pub(super) fn codegen_for<'ctx>(
             )?;
         }
     }
+    let function = match iterator {
+        IteratorTarget::Indirect(target) => {
+            let pointer = super::indirect_target(target, args, &signature.args, context)?;
+            outcome::Callee::Indirect(super::module::signature_type(&signature, context), pointer)
+        }
+        IteratorTarget::Routine(name) => context
+            .module
+            .get_function(&iter_symbol(name))
+            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?
+            .into(),
+        IteratorTarget::Builtin(op) => super::builtin_value::entry_point(op, context)?.into(),
+    };
     let arguments = args
         .iter()
         .map(|arg| to_call_arg(arg.codegen(context)?))

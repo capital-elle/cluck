@@ -70,28 +70,7 @@ fn codegen_call<'ctx>(
             outcome::Callee::Direct(lookup_function(name, context)?)
         }
         sem_tree::Primary::Indirect(value) => {
-            if builtin::actual_expression_type(value, context)? != value.typ {
-                return Err(CodeGenError::BuildFailed(
-                    "indirect call target does not match its signature".into(),
-                ));
-            }
-            if args.len() != signature.args.len() {
-                return Err(CodeGenError::BuildFailed(
-                    "wrong number of indirect call arguments".into(),
-                ));
-            }
-            for (arg, expected) in args.iter().zip(&signature.args) {
-                if &arg.typ != expected
-                    || &builtin::actual_expression_type(arg, context)? != expected
-                {
-                    return Err(CodeGenError::BuildFailed(format!(
-                        "indirect call argument does not match {expected}"
-                    )));
-                }
-            }
-            let AnyValueEnum::PointerValue(pointer) = value.codegen(context)? else {
-                return Err(CodeGenError::UnsupportedType);
-            };
+            let pointer = indirect_target(value, args, &signature.args, context)?;
             let types = signature
                 .args
                 .iter()
@@ -116,6 +95,35 @@ fn codegen_call<'ctx>(
         .zip(0u32..)
         .map(|(typ, slot)| outcome::load_slot(buffer, slot, typ, "result", context))
         .collect()
+}
+
+fn indirect_target<'ctx>(
+    value: &sem_tree::TypedExpression,
+    args: &[sem_tree::TypedExpression],
+    formals: &[sem_tree::TypeSpec],
+    context: &CodeGenContext<'ctx>,
+) -> Result<PointerValue<'ctx>, CodeGenError> {
+    if builtin::actual_expression_type(value, context)? != value.typ {
+        return Err(CodeGenError::BuildFailed(
+            "indirect call target does not match its signature".into(),
+        ));
+    }
+    if args.len() != formals.len() {
+        return Err(CodeGenError::BuildFailed(
+            "wrong number of indirect call arguments".into(),
+        ));
+    }
+    for (arg, expected) in args.iter().zip(formals) {
+        if &arg.typ != expected || &builtin::actual_expression_type(arg, context)? != expected {
+            return Err(CodeGenError::BuildFailed(format!(
+                "indirect call argument does not match {expected}"
+            )));
+        }
+    }
+    let AnyValueEnum::PointerValue(pointer) = value.codegen(context)? else {
+        return Err(CodeGenError::UnsupportedType);
+    };
+    Ok(pointer)
 }
 
 /// The symbol of a CLU procedure. The lexer lowercases every identifier, so the uppercase prefix
@@ -400,32 +408,30 @@ impl<'ctx> CodeGenContext<'ctx> {
         iterator: &sem_tree::IteratorTarget,
     ) -> Result<Signature, CodeGenError> {
         match iterator {
-            sem_tree::IteratorTarget::Indirect(_) => Err(CodeGenError::Unimplemented),
+            sem_tree::IteratorTarget::Indirect(target) => {
+                let sem_tree::TypeSpec::Iterator(it) = &target.typ else {
+                    return Err(CodeGenError::UnsupportedType);
+                };
+                Ok(Signature {
+                    args: it.args.clone(),
+                    outputs: Outputs::Yields(it.results.clone()),
+                    signals: it.signals.clone(),
+                })
+            }
             sem_tree::IteratorTarget::Routine(name) => self
                 .signatures
                 .borrow()
                 .get(name)
                 .cloned()
                 .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned())),
-            sem_tree::IteratorTarget::Builtin(op) => Ok(Signature {
-                args: op.args().to_vec(),
-                outputs: Outputs::Yields(op.returns().to_vec()),
-                signals: vec![],
-            }),
+            sem_tree::IteratorTarget::Builtin(op) => builtin_value::iterator_signature(op),
         }
     }
 
     fn recorded_signature(&self, name: &str) -> Option<sem_tree::RoutineType> {
         let signatures = self.signatures.borrow();
         let signature = signatures.get(name)?;
-        let Outputs::Returns(returns) = &signature.outputs else {
-            return None;
-        };
-        Some(sem_tree::RoutineType {
-            args: signature.args.clone(),
-            results: returns.clone(),
-            signals: signature.signals.clone(),
-        })
+        matches!(signature.outputs, Outputs::Returns(_)).then(|| signature.routine_type())
     }
 
     /// The signature of the procedure that a call targets.

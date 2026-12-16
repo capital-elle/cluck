@@ -397,3 +397,108 @@ fn removing_the_next_element_raises_failure_at_the_for_statement() {
         ("unhandled exception: bounds\n".to_owned(), Some(0))
     );
 }
+
+#[test]
+fn iterator_values_share_the_callback_and_signal_convention() {
+    let result = build_and_run(
+        "source = itertype (int) yields (int, bool) signals (z, done(int, int))
+         rows = iter (n: int) yields (int, bool) signals (done(int, int), z)
+            yield (n, true)
+            signal done(20, 19)
+         end rows
+
+         sum = proc (it: source) returns (int)
+            total: int := 0
+            for i: int, take: bool in it(3) do
+                if take then total := total + i end
+            end except when done(a, b: int): total := total + a + b end
+            return (total)
+         end sum
+
+         start_up = proc () returns (int)
+            return (sum(rows))
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn iterator_target_is_evaluated_once_before_arguments() {
+    let result = build_and_run(
+        "source = itertype (int, int) yields (int)
+         choose = proc (state: array[int]) returns (source)
+            state[1] := state[1] + 1
+            return (int$from_to)
+         end choose
+
+         start_up = proc () returns (int)
+            state: array[int] := array[int]$[3]
+            total: int := 0
+            for i: int in choose(state)(state[1], 6) do
+                total := total + i
+            end
+            return (total)
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(15)));
+}
+
+#[test]
+fn iterator_equates_keep_identity_and_work_through_sequences() {
+    let result = build_and_run(
+        "counter = cluster is items
+            rep = int
+            items = iter () yields (int)
+                yield (42)
+                signal failure(\"continued after return\")
+            end items
+         end counter
+
+         start_up = proc () returns (int)
+            source = itertype () yields (int)
+            items = counter$items
+            sources = sequence[source]$[items]
+            same = source$equal(sources[1], items)
+            i: int := 0
+            if same cand source$similar(source$copy(items), counter$items) then
+                for n: int in sources[i + 1]() do return (n) end
+            end
+            return (0)
+         end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn an_uninitialized_iterator_fails_before_its_arguments_run() {
+    let result = build_and_run(
+        r#"mark = proc () returns (int)
+            stream$puts(stream$primary_output(), "unexpected")
+            return (0)
+         end mark
+         start_up = proc ()
+            it: itertype (int)
+            for in it(mark()) do end
+                except when failure (s: string): stream$puts(stream$primary_output(), s) end
+         end start_up"#,
+    );
+    assert_eq!(result, ("uninitialized variable".into(), Some(0)));
+}
+
+#[test]
+fn indirect_builtin_iterator_preserves_character_bytes() {
+    let result = build_and_run(
+        r#"sum = proc (chars: itertype (string) yields (char)) returns (int)
+            total: int := 0
+            for c: char in chars("\200A") do
+                total := total + char$c2i(c)
+            end
+            return (total)
+         end sum
+
+         start_up = proc () returns (int)
+            return (sum(string$chars))
+         end start_up"#,
+    );
+    assert_eq!(result, (String::new(), Some(193)));
+}

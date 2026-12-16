@@ -118,14 +118,14 @@ pub(super) fn actual_expression_type(
         match &typed.exp {
             Expression::Primary(primary) => match primary {
                 Primary::RoutineRef(name) => {
-                    let signature = context
-                        .recorded_signature(name)
-                        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))?;
-                    return Ok(TypeSpec::Procedure(signature.into()));
+                    return context
+                        .signatures
+                        .borrow()
+                        .get(name)
+                        .map(|signature| signature.value_type())
+                        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
                 }
-                Primary::BuiltinRef(op) => {
-                    return Ok(TypeSpec::Procedure(op.routine_type().into()))
-                }
+                Primary::BuiltinRef(op) => return Ok(op.value_type()),
                 Primary::Indirect(_) => return Err(CodeGenError::UnsupportedType),
                 Primary::Nil => return Ok(TypeSpec::Null),
                 Primary::BoolLiteral(_) => return Ok(TypeSpec::Bool),

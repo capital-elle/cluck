@@ -412,6 +412,14 @@ list as optional.
 Keep `for` and `yield` in the semantic tree. Desugar their argument and yield expressions and the
 loop body as usual, so buffer sizing sees every call introduced by desugaring.
 
+## Iterator values
+
+An `itertype` value holds the address of a compiled iterator or a built-in iterator in libcluck.
+Both use the same calling convention. In `for i: int in choose()(n) do ... end`, the caller
+evaluates `choose()` once, before evaluating `n` (§9.3). It calls the resulting pointer with the
+outcome buffer, body function, environment and `n`. The loop supplies a fresh environment on
+each invocation, so passing an iterator around never captures a running loop.
+
 ## Built-in iterators in libcluck
 
 A built-in iterator in libcluck is a C++ function with C linkage using the same calling convention:
@@ -682,8 +690,6 @@ Use execution tests to check the following cases.
 
 ## Left to other work
 
-- **Iterator values.** An `itertype` value is a pointer to an iterator, and a `for` statement calls
-  it with the same calling convention. This belongs with the procedure values work.
 - **Type parameters.** A parameterized iterator follows whatever convention the type parameter work
   chooses for parameterized procedures.
 

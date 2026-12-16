@@ -18,8 +18,8 @@ use super::{CodeGenContext, HandlerBinding, HandlerTarget};
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, InlineOp, ResolvedOp, UnionOp};
 use crate::semantic::sem_tree::{
-    Body, ExceptionSpec, Expression, OwnVar, Primary, RoutineBody, Statement, TypeSpec,
-    TypedExpression,
+    Body, ExceptionSpec, Expression, IteratorTarget, OwnVar, Primary, RoutineBody, Statement,
+    TypeSpec, TypedExpression,
 };
 
 /// The routine returned normally.
@@ -128,6 +128,9 @@ impl BufferSizer<'_, '_> {
                 else_.iter().try_for_each(|e| self.body(e))
             }
             Statement::For { iterator, args, .. } => {
+                if let IteratorTarget::Indirect(value) = iterator {
+                    self.expression(value)?;
+                }
                 let signature = self.context.iterator_signature(iterator)?;
                 self.call(
                     signature

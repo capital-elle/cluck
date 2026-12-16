@@ -89,11 +89,20 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 .as_any_value_enum()),
             sem_tree::Primary::StringLiteral(str) => Ok(codegen_string_literal(&str.0, context)),
             // as_any_value_enum would classify the address as a non-argument FunctionValue.
-            sem_tree::Primary::RoutineRef(name) => Ok(AnyValueEnum::PointerValue(
-                super::lookup_function(name, context)?
-                    .as_global_value()
-                    .as_pointer_value(),
-            )),
+            sem_tree::Primary::RoutineRef(name) => {
+                let signatures = context.signatures.borrow();
+                let signature = signatures
+                    .get(name)
+                    .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))?;
+                let symbol = super::module::routine_symbol(name, signature);
+                let function = context
+                    .module
+                    .get_function(&symbol)
+                    .ok_or(CodeGenError::SymbolNotFoundInScope(symbol))?;
+                Ok(AnyValueEnum::PointerValue(
+                    function.as_global_value().as_pointer_value(),
+                ))
+            }
             sem_tree::Primary::BuiltinRef(op) => Ok(AnyValueEnum::PointerValue(
                 super::builtin_value::entry_point(op, context)?
                     .as_global_value()
