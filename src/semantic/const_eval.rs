@@ -287,8 +287,8 @@ fn dependency_order(
 
 /// Collect the references to equates of the group, in source order. This includes skipped
 /// `cand` and `cor` operands, the target and index of an element selection, the target of a
-/// component selection, the type of a `T$op`, an invoked name and its arguments, and the type,
-/// low bound and elements of an array or sequence constructor. Record constructors are left out,
+/// component selection, the type of a `T$op`, the target and arguments of an invocation, and the
+/// type, low bound and elements of an array or sequence constructor. Record constructors are left out,
 /// since evaluation rejects them without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
@@ -309,6 +309,10 @@ fn collect_references(
                         ast::Primary::FieldSelection { target, .. } => {
                             primary = target;
                         }
+                        ast::Primary::Invocation { target, args } => {
+                            work.extend(args.iter().rev());
+                            primary = target;
+                        }
                         _ => break,
                     }
                 }
@@ -318,19 +322,6 @@ fn collect_references(
                             found.push((i, exp.span));
                         }
                     }
-                    ast::Primary::Invocation { target, args } => match &**target {
-                        ast::Primary::TypeOperation { typ, .. } => {
-                            collect_type_references(typ, exp.span, index, found);
-                            work.extend(args.iter().rev());
-                        }
-                        ast::Primary::Identifier(name) => {
-                            if let Some(&i) = index.get(name.as_str()) {
-                                found.push((i, exp.span));
-                            }
-                            work.extend(args.iter().rev());
-                        }
-                        _ => {}
-                    },
                     ast::Primary::TypeOperation { typ, .. } => {
                         collect_type_references(typ, exp.span, index, found);
                     }
@@ -571,6 +562,7 @@ impl Evaluator<'_, '_> {
         enum Suffix<'a> {
             Index(&'a ast::SpannedExpression),
             Field(&'a str),
+            Call(&'a [ast::SpannedExpression]),
         }
 
         let mut root = primary;
@@ -583,6 +575,16 @@ impl Evaluator<'_, '_> {
                 }
                 ast::Primary::FieldSelection { target, name } => {
                     suffixes.push(Suffix::Field(name));
+                    root = target;
+                }
+                // A call of a name or `T$op` stays a root, so its diagnostics name the routine.
+                ast::Primary::Invocation { target, args }
+                    if !matches!(
+                        **target,
+                        ast::Primary::Identifier(_) | ast::Primary::TypeOperation { .. }
+                    ) =>
+                {
+                    suffixes.push(Suffix::Call(args));
                     root = target;
                 }
                 _ => break,
@@ -604,6 +606,7 @@ impl Evaluator<'_, '_> {
                     let op = analyzer::resolve_component_get(&current.typ(), name)?;
                     self.evaluate_builtin_call(op, Some((current, None)), &[], mode)?
                 }
+                Suffix::Call(args) => self.value_call(current, args, mode)?,
             };
         }
         Ok(current)
@@ -629,11 +632,7 @@ impl Evaluator<'_, '_> {
                     parameters,
                 } => return self.builtin_call(typ, name, parameters, args, mode),
                 ast::Primary::Identifier(name) => return self.equate_call(name, args, mode),
-                _ => {
-                    return Err(SemanticError::Unsupported(
-                        "invocation of a non-identifier target".to_owned(),
-                    ))
-                }
+                _ => unreachable!("calls through other targets are peeled before primary_root"),
             },
             ast::Primary::Index { .. } | ast::Primary::FieldSelection { .. } => {
                 unreachable!("suffixes are peeled before primary_root")
@@ -763,6 +762,65 @@ impl Evaluator<'_, '_> {
             _ => return Err(SemanticError::NonConstantEquate(format!("'{name}'"))),
         };
         self.evaluate_builtin_call(op, None, args, mode)
+    }
+
+    /// A call through any other expression is a call of the routine its target gives, which is
+    /// constant only for a built-in operation.
+    fn value_call(
+        &mut self,
+        target: Outcome,
+        args: &[ast::SpannedExpression],
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        match target {
+            Outcome::Value(ConstValue::Procedure {
+                routine: RoutineName::Builtin(op),
+                ..
+            }) => self.evaluate_builtin_call(op.as_ref().clone(), None, args, mode),
+            Outcome::Value(ConstValue::Procedure {
+                routine:
+                    RoutineName::Compiled {
+                        abstraction,
+                        operation,
+                    },
+                ..
+            }) => Err(SemanticError::NonConstantEquate(match operation {
+                Some(operation) => format!("'{abstraction}${operation}'"),
+                None => format!("'{abstraction}'"),
+            })),
+            Outcome::Checked(TypeSpec::Procedure(signature)) => {
+                self.check_value_call(&signature, args)
+            }
+            other => Err(SemanticError::NotProcedureType(other.typ().to_string())),
+        }
+    }
+
+    /// Check a call in a skipped operand, where the target wasn't evaluated, so only its type is
+    /// known. The call is accepted when that type could be a built-in operation's.
+    fn check_value_call(
+        &mut self,
+        signature: &ProcedureType,
+        args: &[ast::SpannedExpression],
+    ) -> Result<Outcome, SemanticError> {
+        analyzer::check_argument_count("expression", args.len(), signature.args.len())?;
+        if !signature
+            .args
+            .iter()
+            .chain(&signature.returns)
+            .all(is_constant_type)
+        {
+            return Err(SemanticError::NonConstantEquate(format!(
+                "a call of type '{}'",
+                TypeSpec::Procedure(Arc::new(signature.clone()))
+            )));
+        }
+        let result = analyzer::single_result("expression", &signature.returns)?.clone();
+        for (arg, want) in args.iter().zip(&signature.args) {
+            let outcome = self.expression(arg, Mode::Check)?;
+            analyzer::check_expression_type(&outcome.typ(), want)
+                .map_err(|error| error.at(arg.span))?;
+        }
+        Ok(Outcome::Checked(result))
     }
 
     fn builtin_call(

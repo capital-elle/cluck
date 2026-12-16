@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_calls_non_procedure_element.clu
+---
+src: |
+  start_up = proc ()
+      nums = sequence[int]$[1]
+      two = nums[1](2)
+  end start_up
+err: |
+  cannot call a value of type Int at line 3, columns 11-21

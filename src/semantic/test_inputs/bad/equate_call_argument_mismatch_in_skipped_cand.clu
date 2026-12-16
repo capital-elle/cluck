@@ -1,0 +1,6 @@
+pt = proctype (int, int) returns (int) signals (overflow)
+ops = sequence[pt]$[int$add]
+safe = false cand (ops[1](true, 2) = 3)
+
+start_up = proc ()
+end start_up

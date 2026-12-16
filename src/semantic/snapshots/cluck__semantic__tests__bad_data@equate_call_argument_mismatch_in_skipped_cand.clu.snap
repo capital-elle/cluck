@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_call_argument_mismatch_in_skipped_cand.clu
+---
+src: |
+  pt = proctype (int, int) returns (int) signals (overflow)
+  ops = sequence[pt]$[int$add]
+  safe = false cand (ops[1](true, 2) = 3)
+
+  start_up = proc ()
+  end start_up
+err: |
+  type mismatch: expected Int, got Bool at line 3, columns 27-31
