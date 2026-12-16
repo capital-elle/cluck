@@ -163,7 +163,7 @@ impl BufferSizer<'_, '_> {
     }
 
     fn expression(&mut self, exp: &TypedExpression) -> Result<(), CodeGenError> {
-        if matches!(exp.typ, TypeSpec::Procedure(_))
+        if matches!(exp.typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_))
             && matches!(
                 exp.exp,
                 Expression::Primary(Primary::Identifier(_)) | Expression::Down(_)
@@ -191,7 +191,7 @@ impl BufferSizer<'_, '_> {
     fn primary(&mut self, primary: &Primary) -> Result<(), CodeGenError> {
         match primary {
             Primary::Indirect(value) => self.expression(value),
-            Primary::ProcedureRef(_) | Primary::BuiltinRef(_) => Ok(()),
+            Primary::RoutineRef(_) | Primary::BuiltinRef(_) => Ok(()),
             Primary::Nil
             | Primary::BoolLiteral(_)
             | Primary::IntLiteral(_)
@@ -279,7 +279,7 @@ impl BufferSizer<'_, '_> {
     ) -> Result<(), CodeGenError> {
         self.primary(target)?;
         let signature = self.context.proc_signature(target)?;
-        self.call(signature.returns.len().max(signature.max_signal_values()))?;
+        self.call(signature.results.len().max(signature.max_signal_values()))?;
         self.expressions(args)
     }
 }

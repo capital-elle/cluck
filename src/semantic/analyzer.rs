@@ -16,8 +16,9 @@ use super::error::SemanticError;
 use super::library::{Abstraction, ClusterRoutine, Library};
 use super::sem_tree::{
     Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, Fields, HandlerArgs, Iter,
-    IteratorTarget, Module, OthersHandler, OwnVar, Primary, Procedure, ProcedureType, Prototype,
-    Routine, RoutineBody, Statement, TagArm, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    IteratorTarget, Module, OthersHandler, OwnVar, Primary, Procedure, Prototype, Routine,
+    RoutineBody, RoutineType, Statement, TagArm, TopLevelItem, TypeSpec, TypedExpression,
+    WhenHandler,
 };
 
 /// A symbol bound in a lexical scope.
@@ -1393,7 +1394,7 @@ impl<'lib> Analyzer<'lib> {
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
     ) -> Result<Statement, SemanticError> {
-        let call = self.process_call(target, args)?;
+        let call = self.process_call(target, args, CallKind::Procedure)?;
         check_assignment_count(names.len(), call.returns().len())?;
         let target_types = self.resolve_assignment_targets(names)?;
         check_result_types(call.returns(), &target_types)?;
@@ -1420,7 +1421,7 @@ impl<'lib> Analyzer<'lib> {
         }
         // Like a single-variable initialization, the invocation can't refer to the
         // variables it initializes.
-        let call = self.process_call(target, args)?;
+        let call = self.process_call(target, args, CallKind::Procedure)?;
         check_assignment_count(vars.len(), call.returns().len())?;
         let var_types: Vec<TypeSpec> = vars.iter().map(|(_, typ)| typ.clone()).collect();
         check_result_types(call.returns(), &var_types)?;
@@ -1577,7 +1578,7 @@ impl<'lib> Analyzer<'lib> {
                 ));
             };
             let call = analyzer
-                .process_routine_call(target, args, CallKind::Iterator)
+                .process_call(target, args, CallKind::Iterator)
                 .map_err(|error| error.at(call.span))?;
             let results = call.returns();
             if vars.len() != results.len() {
@@ -1590,7 +1591,7 @@ impl<'lib> Analyzer<'lib> {
                 check_expression_type(yielded, typ)?;
             }
             let (iterator, args) = match call {
-                Call::Indirect { .. } => return Err(SemanticError::InvalidState),
+                Call::Indirect { target, args, .. } => (IteratorTarget::Indirect(target), args),
                 Call::Routine { name, args, .. } => (IteratorTarget::Routine(name), args),
                 Call::Builtin { op, args } => (IteratorTarget::Builtin(op), args),
             };
@@ -1630,7 +1631,9 @@ impl<'lib> Analyzer<'lib> {
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
     ) -> Result<Statement, SemanticError> {
-        Ok(self.process_call(target, args)?.into_statement())
+        Ok(self
+            .process_call(target, args, CallKind::Procedure)?
+            .into_statement())
     }
 
     fn process_statements(
@@ -1752,7 +1755,7 @@ impl<'lib> Analyzer<'lib> {
         for suffix in suffixes.into_iter().rev() {
             current = match suffix {
                 PrimarySuffix::Call(args) => self
-                    .indirect_call(current, args, "expression")?
+                    .indirect_call(current, args, None, CallKind::Procedure)?
                     .into_expression()?,
                 PrimarySuffix::Index(index) => self.apply_index_suffix(current, index)?,
                 PrimarySuffix::Field(name) => self.apply_field_suffix(current, name)?,
@@ -1784,7 +1787,7 @@ impl<'lib> Analyzer<'lib> {
             ast::Primary::Identifier(name) => match self.lookup(name) {
                 Some(Binding::Variable(typ)) => {
                     let typ = typ.clone();
-                    if matches!(typ, TypeSpec::Procedure(_)) {
+                    if matches!(typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) {
                         self.raise_failure();
                     }
                     Ok(typed(typ, Primary::Identifier(name.clone())))
@@ -1810,7 +1813,7 @@ impl<'lib> Analyzer<'lib> {
                     Ok(self.routine_value(value))
                 }
                 None => {
-                    let value = self.procedure_constant(name)?;
+                    let value = self.routine_constant(name)?;
                     self.record_external(name)?;
                     Ok(self.routine_value(value))
                 }
@@ -1857,7 +1860,7 @@ impl<'lib> Analyzer<'lib> {
         let mut work = vec![value];
         while let Some(value) = work.pop() {
             match value {
-                ConstValue::Procedure {
+                ConstValue::Routine {
                     routine:
                         RoutineName::Compiled {
                             abstraction,
@@ -1877,24 +1880,29 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
-    /// Top-level procedure `name` as a value.
-    pub(super) fn procedure_constant(&self, name: &str) -> Result<ConstValue, SemanticError> {
-        let Ok(Abstraction::Proc {
-            args,
-            returns,
-            signals,
-            convention,
-            ..
-        }) = self.lib.get_proc(name)
-        else {
-            if self.lib.get_iter(name).is_ok() {
-                return Err(SemanticError::IteratorValue(name.to_owned()));
-            }
-            return Err(SemanticError::UndefinedSymbol(name.to_owned()));
-        };
+    /// Top-level routine `name` as a value.
+    pub(super) fn routine_constant(&self, name: &str) -> Result<ConstValue, SemanticError> {
+        let (args, results, signals, convention, kind) =
+            match self.lib.get_proc(name).or_else(|_| self.lib.get_iter(name)) {
+                Ok(Abstraction::Proc {
+                    args,
+                    returns,
+                    signals,
+                    convention,
+                    ..
+                }) => (args, returns, signals, convention, CallKind::Procedure),
+                Ok(Abstraction::Iter {
+                    args,
+                    yields,
+                    signals,
+                    convention,
+                    ..
+                }) => (args, yields, signals, convention, CallKind::Iterator),
+                _ => return Err(SemanticError::UndefinedSymbol(name.to_owned())),
+            };
         if *convention != super::library::Convention::Native {
             return Err(SemanticError::Unsupported(
-                "foreign procedure as a value".into(),
+                "foreign routine as a value".into(),
             ));
         }
         Ok(compiled_constant(
@@ -1902,28 +1910,29 @@ impl<'lib> Analyzer<'lib> {
                 abstraction: name.to_owned(),
                 operation: None,
             },
+            kind,
             args,
-            returns,
+            results,
             signals,
         ))
     }
 
     /// A name that a scope binds as a routine, as a value: an operation of `cluster`, or else the
-    /// current procedure's own name.
+    /// current routine's own name.
     pub(super) fn bound_routine_constant(
         &self,
         cluster: Option<&str>,
         name: &str,
     ) -> Result<ConstValue, SemanticError> {
         let Some(cluster) = cluster else {
-            return self.procedure_constant(name);
+            return self.routine_constant(name);
         };
         let routine = self
             .lib
             .cluster(cluster)
             .and_then(|r| r.get(name))
             .ok_or(SemanticError::InvalidState)?;
-        cluster_constant(cluster, name, routine)
+        Ok(cluster_constant(cluster, name, routine))
     }
 
     /// `owner$name` as a value.
@@ -1935,7 +1944,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<ConstValue, SemanticError> {
         if let TypeSpec::Cluster(cluster) = owner {
             let routine = self.cluster_operation(cluster, name, parameters)?;
-            return cluster_constant(cluster, name, routine);
+            return Ok(cluster_constant(cluster, name, routine));
         }
         builtin_constant(lookup_builtin(owner, name, parameters)?)
     }
@@ -1969,7 +1978,9 @@ impl<'lib> Analyzer<'lib> {
             ))?;
         let abstract_typ = TypeSpec::Cluster(cluster.name.clone());
         let rep = cluster.rep.clone();
-        if matches!(conversion, Conversion::Down) && matches!(rep, TypeSpec::Procedure(_)) {
+        if matches!(conversion, Conversion::Down)
+            && matches!(rep, TypeSpec::Procedure(_) | TypeSpec::Iterator(_))
+        {
             self.raise_failure();
         }
         Ok(match conversion {
@@ -2136,51 +2147,64 @@ impl<'lib> Analyzer<'lib> {
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
     ) -> Result<TypedExpression, SemanticError> {
-        self.process_call(target, args)?.into_expression()
+        self.process_call(target, args, CallKind::Procedure)?
+            .into_expression()
     }
 
-    /// Resolve a call target as either a built-in type operation or a procedure, and check its
-    /// arguments.
+    /// Prefer a direct call for routine names and type operations. Other targets are values.
     fn process_call(
         &mut self,
         target: &ast::Primary,
         args: &[ast::SpannedExpression],
+        kind: CallKind,
     ) -> Result<Call<'lib>, SemanticError> {
         let label = match target {
             ast::Primary::TypeOperation { .. } => {
-                return self.process_routine_call(target, args, CallKind::Procedure)
+                return self.process_routine_call(target, args, kind)
             }
             ast::Primary::Identifier(name) => {
                 if !matches!(
                     self.lookup(name),
                     Some(
-                        Binding::Variable(TypeSpec::Procedure(_))
+                        Binding::Variable(TypeSpec::Procedure(_) | TypeSpec::Iterator(_))
                             | Binding::Constant {
-                                typ: TypeSpec::Procedure(_),
+                                typ: TypeSpec::Procedure(_) | TypeSpec::Iterator(_),
                                 ..
                             }
                     )
                 ) {
-                    return self.process_routine_call(target, args, CallKind::Procedure);
+                    return self.process_routine_call(target, args, kind);
                 }
-                name.as_str()
+                Some(name.as_str())
             }
-            _ => "expression",
+            _ => None,
         };
         let target = self.process_primary(target)?;
-        self.indirect_call(target, args, label)
+        self.indirect_call(target, args, label, kind)
     }
 
     fn indirect_call(
         &mut self,
         target: TypedExpression,
         args: &[ast::SpannedExpression],
-        label: &str,
+        label: Option<&str>,
+        kind: CallKind,
     ) -> Result<Call<'lib>, SemanticError> {
-        let TypeSpec::Procedure(signature) = &target.typ else {
-            return Err(SemanticError::NotProcedureType(target.typ.to_string()));
+        let signature = match (&target.typ, kind, label) {
+            (TypeSpec::Procedure(sig), CallKind::Procedure, _)
+            | (TypeSpec::Iterator(sig), CallKind::Iterator, _) => sig,
+            (_, CallKind::Iterator, name) => {
+                return Err(SemanticError::NotAnIterator(
+                    name.unwrap_or("expression").into(),
+                ))
+            }
+            (TypeSpec::Iterator(_), _, Some(name)) => {
+                return Err(SemanticError::IteratorCall(name.into()))
+            }
+            _ => return Err(SemanticError::NotProcedureType(target.typ.to_string())),
         };
-        let args = self.process_call_arguments(label, args, &signature.args)?;
+        let args =
+            self.process_call_arguments(label.unwrap_or("expression"), args, &signature.args)?;
         self.raise_failure();
         for signal in &signature.signals {
             self.raise(&signal.name, &signal.types);
@@ -2601,7 +2625,7 @@ enum CallKind {
 /// multiple assignment.
 enum Call<'lib> {
     Indirect {
-        signature: Arc<ProcedureType>,
+        signature: Arc<RoutineType>,
         target: Box<TypedExpression>,
         args: Vec<TypedExpression>,
     },
@@ -2620,7 +2644,7 @@ impl Call<'_> {
     fn returns(&self) -> &[TypeSpec] {
         match self {
             Call::Builtin { op, .. } => op.returns(),
-            Call::Indirect { signature, .. } => &signature.returns,
+            Call::Indirect { signature, .. } => &signature.results,
             Call::Routine { results, .. } => results,
         }
     }
@@ -2637,7 +2661,7 @@ impl Call<'_> {
                     Expression::Primary(Primary::Identifier(name)) => name.as_str(),
                     _ => "procedure value",
                 };
-                let typ = single_result(label, &signature.returns)?.clone();
+                let typ = single_result(label, &signature.results)?.clone();
                 Ok(TypedExpression {
                     typ,
                     exp: Expression::Primary(Primary::Invocation {
@@ -2898,6 +2922,26 @@ pub struct Signature {
     pub signals: Vec<ExceptionSpec>,
 }
 
+impl Signature {
+    pub(crate) fn routine_type(&self) -> RoutineType {
+        RoutineType {
+            args: self.args.clone(),
+            results: match &self.outputs {
+                Outputs::Returns(r) | Outputs::Yields(r) => r.clone(),
+            },
+            signals: self.signals.clone(),
+        }
+    }
+
+    pub(crate) fn value_type(&self) -> TypeSpec {
+        let signature = self.routine_type().into();
+        match self.outputs {
+            Outputs::Returns(_) => TypeSpec::Procedure(signature),
+            Outputs::Yields(_) => TypeSpec::Iterator(signature),
+        }
+    }
+}
+
 /// What a routine passes to its caller when it doesn't signal: a procedure's results, or the
 /// values in each item an iterator yields (CLU §13.1, §13.2).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -3024,52 +3068,46 @@ fn unary_expression(
 }
 
 fn builtin_constant(op: ResolvedOp) -> Result<ConstValue, SemanticError> {
-    if matches!(
+    if !matches!(
         op.op().implementation,
         builtins::Implementation::Iterator(_)
-    ) {
-        return Err(SemanticError::IteratorValue(op.to_string()));
-    }
-    if op.entry_symbol().is_none() {
+    ) && op.entry_symbol().is_none()
+    {
         return Err(SemanticError::ProcedureValueTooLarge(op.to_string()));
     }
-    Ok(ConstValue::Procedure {
-        typ: Arc::new(op.procedure_type()),
+    Ok(ConstValue::Routine {
+        typ: op.value_type(),
         routine: RoutineName::Builtin(Arc::new(op)),
     })
 }
 
-fn cluster_constant(
-    cluster: &str,
-    name: &str,
-    routine: &ClusterRoutine,
-) -> Result<ConstValue, SemanticError> {
-    let Outputs::Returns(returns) = &routine.signature.outputs else {
-        return Err(SemanticError::IteratorValue(format!("{cluster}${name}")));
-    };
-    Ok(compiled_constant(
-        RoutineName::Compiled {
+fn cluster_constant(cluster: &str, name: &str, routine: &ClusterRoutine) -> ConstValue {
+    ConstValue::Routine {
+        typ: routine.signature.value_type(),
+        routine: RoutineName::Compiled {
             abstraction: cluster.to_owned(),
             operation: Some(name.to_owned()),
         },
-        &routine.signature.args,
-        returns,
-        &routine.signature.signals,
-    ))
+    }
 }
 
 fn compiled_constant(
     routine: RoutineName,
+    kind: CallKind,
     args: &[TypeSpec],
-    returns: &[TypeSpec],
+    results: &[TypeSpec],
     signals: &[ExceptionSpec],
 ) -> ConstValue {
-    ConstValue::Procedure {
-        typ: Arc::new(ProcedureType {
-            args: args.to_vec(),
-            returns: returns.to_vec(),
-            signals: signals.to_vec(),
-        }),
+    let signature = Arc::new(RoutineType {
+        args: args.to_vec(),
+        results: results.to_vec(),
+        signals: signals.to_vec(),
+    });
+    ConstValue::Routine {
+        typ: match kind {
+            CallKind::Procedure => TypeSpec::Procedure(signature),
+            CallKind::Iterator => TypeSpec::Iterator(signature),
+        },
         routine,
     }
 }

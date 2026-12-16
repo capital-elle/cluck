@@ -35,6 +35,7 @@ pub(super) fn codegen_for<'ctx>(
 ) -> Result<(), CodeGenError> {
     let signature = context.iterator_signature(iterator)?;
     let function = match iterator {
+        IteratorTarget::Indirect(_) => return Err(CodeGenError::Unimplemented),
         IteratorTarget::Routine(name) => context
             .module
             .get_function(&iter_symbol(name))

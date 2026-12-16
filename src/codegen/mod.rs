@@ -52,7 +52,7 @@ fn codegen_call<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<Vec<BasicValueEnum<'ctx>>, CodeGenError> {
     let signature = context.proc_signature(target)?;
-    let results = signature.returns;
+    let results = signature.results;
     if let Some(expected) = expected_results {
         if results.len() != expected {
             let label = match target {
@@ -157,7 +157,7 @@ struct Symbol<'ctx> {
     awaiting_yield: bool,
 }
 
-impl sem_tree::ProcedureType {
+impl sem_tree::RoutineType {
     /// The most values any one of the procedure's exceptions carries.
     fn max_signal_values(&self) -> usize {
         self.signals
@@ -400,6 +400,7 @@ impl<'ctx> CodeGenContext<'ctx> {
         iterator: &sem_tree::IteratorTarget,
     ) -> Result<Signature, CodeGenError> {
         match iterator {
+            sem_tree::IteratorTarget::Indirect(_) => Err(CodeGenError::Unimplemented),
             sem_tree::IteratorTarget::Routine(name) => self
                 .signatures
                 .borrow()
@@ -414,15 +415,15 @@ impl<'ctx> CodeGenContext<'ctx> {
         }
     }
 
-    fn recorded_signature(&self, name: &str) -> Option<sem_tree::ProcedureType> {
+    fn recorded_signature(&self, name: &str) -> Option<sem_tree::RoutineType> {
         let signatures = self.signatures.borrow();
         let signature = signatures.get(name)?;
         let Outputs::Returns(returns) = &signature.outputs else {
             return None;
         };
-        Some(sem_tree::ProcedureType {
+        Some(sem_tree::RoutineType {
             args: signature.args.clone(),
-            returns: returns.clone(),
+            results: returns.clone(),
             signals: signature.signals.clone(),
         })
     }
@@ -431,7 +432,7 @@ impl<'ctx> CodeGenContext<'ctx> {
     fn proc_signature(
         &self,
         target: &sem_tree::Primary,
-    ) -> Result<sem_tree::ProcedureType, CodeGenError> {
+    ) -> Result<sem_tree::RoutineType, CodeGenError> {
         match target {
             sem_tree::Primary::Identifier(name) => self
                 .recorded_signature(name)
@@ -637,7 +638,10 @@ impl<'ctx> CodeGenContext<'ctx> {
             return Ok(typ.const_zero());
         }
         let value = self.builder.build_load(typ, symbol.ptr, name)?;
-        if matches!(symbol.typ, sem_tree::TypeSpec::Procedure(_)) {
+        if matches!(
+            symbol.typ,
+            sem_tree::TypeSpec::Procedure(_) | sem_tree::TypeSpec::Iterator(_)
+        ) {
             outcome::uninitialized_variable(self, Some(value.into_pointer_value()))?;
         }
         Ok(value)

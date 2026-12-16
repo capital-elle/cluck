@@ -1,0 +1,45 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/builtin_iterator_equate.clu
+---
+src: |
+  ftb = int$from_to_by
+  run = proc() end run
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "run",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "run",
+          "test_module",
+      ),
+  ]

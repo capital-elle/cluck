@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/itertype_skipped_call.clu
+---
+src: |
+  ranges = sequence[itertype (int, int) yields (int)]$[int$from_to]
+  bad = true cor (ranges[1](1, 2) = 1)
+  run = proc () end run
+err: |
+  cannot call a value of type itertype(Int, Int) yields(Int) at line 2, columns 17-32

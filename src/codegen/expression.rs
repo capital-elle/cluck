@@ -43,7 +43,10 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 }
                 let word = value.codegen(context)?.into_int_value();
                 let value = decode_word(word, &self.typ, context)?;
-                if matches!(self.typ, sem_tree::TypeSpec::Procedure(_)) {
+                if matches!(
+                    self.typ,
+                    sem_tree::TypeSpec::Procedure(_) | sem_tree::TypeSpec::Iterator(_)
+                ) {
                     super::outcome::uninitialized_variable(
                         context,
                         Some(value.into_pointer_value()),
@@ -86,7 +89,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 .as_any_value_enum()),
             sem_tree::Primary::StringLiteral(str) => Ok(codegen_string_literal(&str.0, context)),
             // as_any_value_enum would classify the address as a non-argument FunctionValue.
-            sem_tree::Primary::ProcedureRef(name) => Ok(AnyValueEnum::PointerValue(
+            sem_tree::Primary::RoutineRef(name) => Ok(AnyValueEnum::PointerValue(
                 super::lookup_function(name, context)?
                     .as_global_value()
                     .as_pointer_value(),
@@ -257,7 +260,7 @@ mod tests {
 
     #[test]
     fn invalid_indirect_calls_leave_the_builder_usable() {
-        use crate::semantic::sem_tree::ProcedureType;
+        use crate::semantic::sem_tree::RoutineType;
         let llvm = Context::create();
         let ctx = snapshot_codegen_context(&llvm, "test");
         let function = ctx
@@ -269,9 +272,9 @@ mod tests {
         let var = ctx.builder.build_alloca(ptr, "callback").unwrap();
         let signature = |result| {
             TypeSpec::Procedure(
-                ProcedureType {
+                RoutineType {
                     args: vec![TypeSpec::Int],
-                    returns: vec![result],
+                    results: vec![result],
                     signals: vec![],
                 }
                 .into(),

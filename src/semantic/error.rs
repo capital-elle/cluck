@@ -131,7 +131,6 @@ pub enum SemanticError {
     NotProcedureType(String),
     /// An iterator was invoked outside a `for` statement (§13.2).
     IteratorCall(String),
-    IteratorValue(String),
     ProcedureValueTooLarge(String),
     NotAnIterator(String),
     ForVariableCountMismatch {
@@ -281,7 +280,6 @@ impl fmt::Display for SemanticError {
             SemanticError::NotAnIterator(name) => write!(f, "'{name}' is not an iterator"),
             SemanticError::ForVariableCountMismatch { expected, got } =>
                 write!(f, "wrong number of loop variables: expected {expected}, got {got}"),
-            SemanticError::IteratorValue(name) => write!(f, "iterator '{name}' is not a procedure value"),
             SemanticError::ProcedureValueTooLarge(name) => {
                 write!(f, "the type of procedure value '{name}' is too large")
             }

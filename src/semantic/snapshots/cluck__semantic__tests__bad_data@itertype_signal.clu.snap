@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/itertype_signal.clu
+---
+src: |
+  run = proc (it: itertype () signals (bad, bad(int))) end run
+err: |
+  duplicate exception 'bad' in signals clause at line 1, columns 1-4

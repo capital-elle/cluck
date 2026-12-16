@@ -1,0 +1,112 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equate_cluster_iterator_name.clu
+---
+src: |
+  bag = cluster is items
+      rep = int
+      items = iter () yields (int)
+          yield (1)
+      end items
+  end bag
+
+  run = proc ()
+      f = bag$items
+  end run
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "bag",
+                  own_vars: [],
+                  routines: [
+                      Iterator(
+                          Iter {
+                              name: "bag$items",
+                              arg_list: [],
+                              yields: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Yield(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "run",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "bag",
+          Cluster {
+              name: "bag",
+              routines: {
+                  "items": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Yields(
+                              [
+                                  Int,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "bag",
+          "test_module",
+      ),
+      (
+          "run",
+          "test_module",
+      ),
+  ]

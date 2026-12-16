@@ -17,7 +17,7 @@ use super::builtins::{
     ResolvedOp, UnionOp,
 };
 use super::error::SemanticError;
-use super::sem_tree::{Expression, Primary, ProcedureType, TypeSpec, TypedExpression};
+use super::sem_tree::{Expression, Primary, RoutineType, TypeSpec, TypedExpression};
 
 /// The value of a constant expression.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,17 +38,17 @@ pub enum ConstValue {
         constructor: Arc<ResolvedOp>,
         payload: Arc<ConstValue>,
     },
-    /// A procedure or operation named as a value (§8.3.2, §10.3).
-    Procedure {
-        typ: Arc<ProcedureType>,
+    /// A routine named as a value (§8.3.2, §10.3).
+    Routine {
+        typ: TypeSpec,
         routine: RoutineName,
     },
 }
 
-/// The routine a procedure constant names.
+/// The routine named by a constant.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RoutineName {
-    /// A compiled procedure, or operation `operation` of cluster `abstraction`.
+    /// A compiled routine, or operation `operation` of cluster `abstraction`.
     Compiled {
         abstraction: String,
         operation: Option<String>,
@@ -59,7 +59,7 @@ pub enum RoutineName {
 impl ConstValue {
     pub fn typ(&self) -> TypeSpec {
         match self {
-            ConstValue::Procedure { typ, .. } => TypeSpec::Procedure(typ.clone()),
+            ConstValue::Routine { typ, .. } => typ.clone(),
             ConstValue::Oneof { constructor, .. } => constructor.owner().clone(),
             ConstValue::Null => TypeSpec::Null,
             ConstValue::Bool(_) => TypeSpec::Bool,
@@ -75,15 +75,15 @@ impl ConstValue {
 
     pub fn to_primary(&self) -> Primary {
         match self {
-            ConstValue::Procedure { routine, .. } => match routine {
+            ConstValue::Routine { routine, .. } => match routine {
                 RoutineName::Compiled {
                     abstraction,
                     operation: None,
-                } => Primary::ProcedureRef(abstraction.clone()),
+                } => Primary::RoutineRef(abstraction.clone()),
                 RoutineName::Compiled {
                     abstraction,
                     operation: Some(operation),
-                } => Primary::ProcedureRef(format!("{abstraction}${operation}")),
+                } => Primary::RoutineRef(format!("{abstraction}${operation}")),
                 RoutineName::Builtin(op) => Primary::BuiltinRef(op.as_ref().clone()),
             },
             ConstValue::Oneof {
@@ -138,6 +138,7 @@ pub fn is_constant_type(typ: &TypeSpec) -> bool {
             | TypeSpec::Sequence(_)
             | TypeSpec::Oneof(_)
             | TypeSpec::Procedure(_)
+            | TypeSpec::Iterator(_)
     )
 }
 
@@ -738,7 +739,7 @@ impl Evaluator<'_, '_> {
             Some(Binding::Deferred) => Err(SemanticError::InvalidState),
             None if name == "stream" => Err(SemanticError::NotAValue(name.to_owned())),
             None => {
-                let value = self.analyzer.procedure_constant(name)?;
+                let value = self.analyzer.routine_constant(name)?;
                 self.analyzer.record_external(name)?;
                 Ok(value)
             }
@@ -765,7 +766,11 @@ impl Evaluator<'_, '_> {
             },
         };
         let op = match value {
-            Some(ConstValue::Procedure {
+            Some(ConstValue::Routine {
+                typ: TypeSpec::Iterator(_),
+                ..
+            }) => return Err(SemanticError::IteratorCall(name.to_owned())),
+            Some(ConstValue::Routine {
                 routine: RoutineName::Builtin(op),
                 ..
             }) => op.as_ref().clone(),
@@ -783,11 +788,15 @@ impl Evaluator<'_, '_> {
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
         match target {
-            Outcome::Value(ConstValue::Procedure {
+            Outcome::Value(ConstValue::Routine {
+                typ: typ @ TypeSpec::Iterator(_),
+                ..
+            }) => Err(SemanticError::NotProcedureType(typ.to_string())),
+            Outcome::Value(ConstValue::Routine {
                 routine: RoutineName::Builtin(op),
                 ..
             }) => self.evaluate_builtin_call(op.as_ref().clone(), None, args, mode),
-            Outcome::Value(ConstValue::Procedure {
+            Outcome::Value(ConstValue::Routine {
                 routine:
                     RoutineName::Compiled {
                         abstraction,
@@ -809,14 +818,14 @@ impl Evaluator<'_, '_> {
     /// known. The call is accepted when that type could be a built-in operation's.
     fn check_value_call(
         &mut self,
-        signature: &ProcedureType,
+        signature: &RoutineType,
         args: &[ast::SpannedExpression],
     ) -> Result<Outcome, SemanticError> {
         analyzer::check_argument_count("expression", args.len(), signature.args.len())?;
         if !signature
             .args
             .iter()
-            .chain(&signature.returns)
+            .chain(&signature.results)
             .all(is_constant_type)
         {
             return Err(SemanticError::NonConstantEquate(format!(
@@ -824,7 +833,7 @@ impl Evaluator<'_, '_> {
                 TypeSpec::Procedure(Arc::new(signature.clone()))
             )));
         }
-        let result = analyzer::single_result("expression", &signature.returns)?.clone();
+        let result = analyzer::single_result("expression", &signature.results)?.clone();
         for (arg, want) in args.iter().zip(&signature.args) {
             let outcome = self.expression(arg, Mode::Check)?;
             analyzer::check_expression_type(&outcome.typ(), want)
@@ -978,16 +987,16 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         {
             apply_oneof(op, values)
         }
-        // A procedure constant names one routine, so identity is equality.
+        // A routine constant names one routine, so identity is equality.
         Implementation::Inline(InlineOp::Identity)
-            if matches!(op.owner(), TypeSpec::Procedure(_)) =>
+            if matches!(op.owner(), TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) =>
         {
             match values {
                 [a, b] => Ok(ConstValue::Bool(a == b)),
                 _ => Err(SemanticError::InvalidState),
             }
         }
-        Implementation::Inline(InlineOp::ProcedureCopy) => match values {
+        Implementation::Inline(InlineOp::RoutineCopy) => match values {
             [value] => Ok(value.clone()),
             _ => Err(SemanticError::InvalidState),
         },

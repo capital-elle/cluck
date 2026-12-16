@@ -1,0 +1,1 @@
+run = proc (it: itertype () signals (bad, bad(int))) end run

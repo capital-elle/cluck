@@ -1,0 +1,1 @@
+run = proc (it: itertype () yields (int)) it() end run

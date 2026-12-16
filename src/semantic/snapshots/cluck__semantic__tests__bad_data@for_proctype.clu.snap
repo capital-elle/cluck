@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/for_proctype.clu
+---
+src: |
+  run = proc (p: proctype () returns (int)) for i: int in p() do end end run
+err: |
+  'p' is not an iterator at line 1, columns 57-60

@@ -1,0 +1,8 @@
+source = itertype (int) yields (int, bool) signals (z, a(int))
+rows = iter (n: int) yields (int, bool) signals (a(int), z)
+    yield (n, true)
+end rows
+run = proc (it: source)
+    for n: int, b: bool in it(2) do end
+end run
+test = proc () run(rows) end test

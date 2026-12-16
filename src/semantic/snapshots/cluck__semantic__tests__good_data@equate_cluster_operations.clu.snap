@@ -58,18 +58,18 @@ res: |-
                                                                   target: Indirect(
                                                                       TypedExpression {
                                                                           typ: Procedure(
-                                                                              ProcedureType {
+                                                                              RoutineType {
                                                                                   args: [
                                                                                       Int,
                                                                                   ],
-                                                                                  returns: [
+                                                                                  results: [
                                                                                       Int,
                                                                                   ],
                                                                                   signals: [],
                                                                               },
                                                                           ),
                                                                           exp: Primary(
-                                                                              ProcedureRef(
+                                                                              RoutineRef(
                                                                                   "counter$add_one",
                                                                               ),
                                                                           ),
@@ -135,18 +135,18 @@ res: |-
                                                                   target: Indirect(
                                                                       TypedExpression {
                                                                           typ: Procedure(
-                                                                              ProcedureType {
+                                                                              RoutineType {
                                                                                   args: [
                                                                                       Int,
                                                                                   ],
-                                                                                  returns: [
+                                                                                  results: [
                                                                                       Int,
                                                                                   ],
                                                                                   signals: [],
                                                                               },
                                                                           ),
                                                                           exp: Primary(
-                                                                              ProcedureRef(
+                                                                              RoutineRef(
                                                                                   "counter$add_one",
                                                                               ),
                                                                           ),
@@ -255,13 +255,13 @@ res: |-
                                           target: Indirect(
                                               TypedExpression {
                                                   typ: Procedure(
-                                                      ProcedureType {
+                                                      RoutineType {
                                                           args: [
                                                               Cluster(
                                                                   "counter",
                                                               ),
                                                           ],
-                                                          returns: [
+                                                          results: [
                                                               Cluster(
                                                                   "counter",
                                                               ),
@@ -270,7 +270,7 @@ res: |-
                                                       },
                                                   ),
                                                   exp: Primary(
-                                                      ProcedureRef(
+                                                      RoutineRef(
                                                           "counter$bump",
                                                       ),
                                                   ),

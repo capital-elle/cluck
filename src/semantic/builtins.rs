@@ -274,7 +274,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
-use super::sem_tree::{ExceptionSpec, ProcedureType, TypeSpec};
+use super::sem_tree::{ExceptionSpec, RoutineType, TypeSpec};
 use crate::parser::ast;
 
 /// The built-in types that operations belong to. A parameterised type has one entry for every
@@ -294,6 +294,7 @@ pub enum BuiltinType {
     Variant,
     Struct,
     Procedure,
+    Iterator,
     Stream,
 }
 
@@ -315,6 +316,7 @@ impl BuiltinType {
             TypeSpec::Variant(_) => BuiltinType::Variant,
             TypeSpec::Struct(_) => BuiltinType::Struct,
             TypeSpec::Procedure(_) => BuiltinType::Procedure,
+            TypeSpec::Iterator(_) => BuiltinType::Iterator,
             TypeSpec::Stream => BuiltinType::Stream,
             TypeSpec::Cluster(_) => return None,
         })
@@ -335,6 +337,7 @@ impl BuiltinType {
             BuiltinType::Variant => "variant",
             BuiltinType::Struct => "struct",
             BuiltinType::Procedure => "proctype",
+            BuiltinType::Iterator => "itertype",
             BuiltinType::Stream => "stream",
         }
     }
@@ -413,7 +416,7 @@ pub enum InlineOp {
     Char(CharOp),
     Component(ComponentOp),
     Union(UnionOp),
-    ProcedureCopy,
+    RoutineCopy,
     /// Compare the addresses of two objects.
     Identity,
 }
@@ -1238,32 +1241,37 @@ static STRING_OPS: &[Operation] = &[
     ),
 ];
 
-static PROCEDURE_OPS: &[Operation] = &[
-    Operation {
-        owner: BuiltinType::Procedure,
-        name: "equal",
-        args: OWNERS,
-        returns: BOOL,
-        signals: &[],
-        implementation: Implementation::Inline(InlineOp::Identity),
-    },
-    Operation {
-        owner: BuiltinType::Procedure,
-        name: "similar",
-        args: OWNERS,
-        returns: BOOL,
-        signals: &[],
-        implementation: Implementation::Inline(InlineOp::Identity),
-    },
-    Operation {
-        owner: BuiltinType::Procedure,
-        name: "copy",
-        args: OWNER,
-        returns: OWNER,
-        signals: &[],
-        implementation: Implementation::Inline(InlineOp::ProcedureCopy),
-    },
-];
+static PROCEDURE_OPS: &[Operation] = &routine_ops(BuiltinType::Procedure);
+static ITERATOR_TYPE_OPS: &[Operation] = &routine_ops(BuiltinType::Iterator);
+
+const fn routine_ops(owner: BuiltinType) -> [Operation; 3] {
+    [
+        Operation {
+            owner,
+            name: "equal",
+            args: OWNERS,
+            returns: BOOL,
+            signals: &[],
+            implementation: Implementation::Inline(InlineOp::Identity),
+        },
+        Operation {
+            owner,
+            name: "similar",
+            args: OWNERS,
+            returns: BOOL,
+            signals: &[],
+            implementation: Implementation::Inline(InlineOp::Identity),
+        },
+        Operation {
+            owner,
+            name: "copy",
+            args: OWNER,
+            returns: OWNER,
+            signals: &[],
+            implementation: Implementation::Inline(InlineOp::RoutineCopy),
+        },
+    ]
+}
 
 static STREAM_OPS: &[Operation] = &[
     runtime_op(
@@ -1542,6 +1550,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(CONVERSION_OPS)
         .chain(STRING_OPS)
         .chain(PROCEDURE_OPS)
+        .chain(ITERATOR_TYPE_OPS)
         .chain(STREAM_OPS)
         .chain(std::iter::once(&SEQUENCE_NEW))
         .chain(SEQUENCE_OPS)
@@ -1666,9 +1675,17 @@ impl ResolvedOp {
 const ENTRY_SYMBOL_LIMIT: usize = 4096;
 
 impl ResolvedOp {
-    /// The operation's type as a procedure value, with its signals in name order as the routine
+    pub fn value_type(&self) -> TypeSpec {
+        let signature = self.routine_type().into();
+        match self.op.implementation {
+            Implementation::Iterator(_) => TypeSpec::Iterator(signature),
+            _ => TypeSpec::Procedure(signature),
+        }
+    }
+
+    /// The operation's type as a routine value, with its signals in name order as the routine
     /// calling convention numbers them.
-    pub fn procedure_type(&self) -> ProcedureType {
+    pub fn routine_type(&self) -> RoutineType {
         let mut signals: Vec<ExceptionSpec> = self
             .signals()
             .map(|(name, types)| ExceptionSpec {
@@ -1677,9 +1694,9 @@ impl ResolvedOp {
             })
             .collect();
         signals.sort_by(|a, b| a.name.cmp(&b.name));
-        ProcedureType {
+        RoutineType {
             args: self.args.clone(),
-            returns: self.returns.clone(),
+            results: self.returns.clone(),
             signals,
         }
     }
@@ -1746,7 +1763,8 @@ impl ResolvedOp {
                 TypeSpec::Struct(fields) => ("Struct[", Some(fields)),
                 TypeSpec::Oneof(fields) => ("Oneof[", Some(fields)),
                 TypeSpec::Variant(fields) => ("Variant[", Some(fields)),
-                TypeSpec::Procedure(proc) => {
+                TypeSpec::Procedure(proc) | TypeSpec::Iterator(proc) => {
+                    let iterator = matches!(typ, TypeSpec::Iterator(_));
                     if !proc.signals.is_empty() {
                         pending.push(Piece::Text(")"));
                         for (i, signal) in proc.signals.iter().enumerate().rev() {
@@ -1760,11 +1778,14 @@ impl ResolvedOp {
                         }
                         pending.push(Piece::Text("Signals("));
                     }
-                    if !proc.returns.is_empty() {
-                        pending.extend([Piece::Types(&proc.returns), Piece::Text("Returns")]);
+                    if !proc.results.is_empty() {
+                        pending.extend([
+                            Piece::Types(&proc.results),
+                            Piece::Text(if iterator { "Yields" } else { "Returns" }),
+                        ]);
                     }
                     pending.push(Piece::Types(&proc.args));
-                    ("Proctype", None)
+                    (if iterator { "Itertype" } else { "Proctype" }, None)
                 }
             };
             if let Some(fields) = fields {

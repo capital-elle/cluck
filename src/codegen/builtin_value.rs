@@ -29,7 +29,7 @@ pub(super) fn entry_point<'ctx>(
     let symbol = op
         .entry_symbol()
         .ok_or_else(|| CodeGenError::BuildFailed(format!("{op} has too large a type")))?;
-    let signature = op.procedure_type();
+    let signature = op.routine_type();
     let types: Vec<_> = signature
         .args
         .iter()
@@ -43,7 +43,7 @@ pub(super) fn entry_point<'ctx>(
         return Ok(function);
     }
     // No built-in operation returns more than one result.
-    if signature.returns.len() > 1 {
+    if signature.results.len() > 1 {
         return Err(CodeGenError::Unimplemented);
     }
     let arg_list: Vec<Decl> = (1..)
@@ -61,7 +61,7 @@ pub(super) fn entry_point<'ctx>(
             exp: Expression::Primary(Primary::Identifier(decl.names[0].clone())),
         })
         .collect();
-    let call = match signature.returns.first() {
+    let call = match signature.results.first() {
         None => Statement::BuiltinCall {
             op: op.clone(),
             args,
@@ -98,7 +98,7 @@ pub(super) fn entry_point<'ctx>(
     let routine = RoutineDef {
         name: &symbol,
         arg_list: &arg_list,
-        returns: &signature.returns,
+        returns: &signature.results,
         signals: &signature.signals,
         body: &body,
     };

@@ -17,8 +17,9 @@ use super::builtins::{
     SEQUENCE_NEW,
 };
 use super::sem_tree::{
-    Body, Cluster, Expression, FieldInit, Iter, Module, OthersHandler, OwnVar, Primary, Procedure,
-    Routine, RoutineBody, Statement, TagArm, TopLevelItem, TypeSpec, TypedExpression, WhenHandler,
+    Body, Cluster, Expression, FieldInit, Iter, IteratorTarget, Module, OthersHandler, OwnVar,
+    Primary, Procedure, Routine, RoutineBody, Statement, TagArm, TopLevelItem, TypeSpec,
+    TypedExpression, WhenHandler,
 };
 use crate::parser::ast;
 
@@ -165,7 +166,12 @@ fn desugar_statement(statement: Statement) -> Statement {
         } => Statement::For {
             declares,
             vars,
-            iterator,
+            iterator: match iterator {
+                IteratorTarget::Indirect(value) => {
+                    IteratorTarget::Indirect(Box::new(desugar_expression(*value)))
+                }
+                other => other,
+            },
             args: desugar_expressions(args),
             body: desugar_body(body),
         },
@@ -333,7 +339,7 @@ fn desugar_binary(
 fn desugar_primary(primary: Primary) -> Primary {
     match primary {
         Primary::Indirect(target) => Primary::Indirect(Box::new(desugar_expression(*target))),
-        Primary::ProcedureRef(_) | Primary::BuiltinRef(_) => primary,
+        Primary::RoutineRef(_) | Primary::BuiltinRef(_) => primary,
         Primary::Invocation { target, args } => Primary::Invocation {
             target: Box::new(desugar_primary(*target)),
             args: desugar_expressions(args),

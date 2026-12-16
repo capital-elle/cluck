@@ -117,14 +117,14 @@ pub(super) fn actual_expression_type(
     loop {
         match &typed.exp {
             Expression::Primary(primary) => match primary {
-                Primary::ProcedureRef(name) => {
+                Primary::RoutineRef(name) => {
                     let signature = context
                         .recorded_signature(name)
                         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))?;
                     return Ok(TypeSpec::Procedure(signature.into()));
                 }
                 Primary::BuiltinRef(op) => {
-                    return Ok(TypeSpec::Procedure(op.procedure_type().into()))
+                    return Ok(TypeSpec::Procedure(op.routine_type().into()))
                 }
                 Primary::Indirect(_) => return Err(CodeGenError::UnsupportedType),
                 Primary::Nil => return Ok(TypeSpec::Null),
@@ -135,7 +135,7 @@ pub(super) fn actual_expression_type(
                 Primary::StringLiteral(_) => return Ok(TypeSpec::String),
                 Primary::Identifier(name) => return context.symbol_type(name),
                 Primary::Invocation { target, .. } => {
-                    return match context.proc_signature(target)?.returns.as_slice() {
+                    return match context.proc_signature(target)?.results.as_slice() {
                         [result] => Ok(result.clone()),
                         _ => Err(CodeGenError::BuildFailed(
                             "call used as component argument does not return a single value"
@@ -225,7 +225,7 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Union(kind)) => {
             super::tagged_union::emit(op, kind, args, context)
         }
-        Implementation::Inline(InlineOp::ProcedureCopy) => Ok(args[0]),
+        Implementation::Inline(InlineOp::RoutineCopy) => Ok(args[0]),
         Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
         Implementation::Helper(_) => emit_helper_call(op, args, context),
         Implementation::Iterator(_) => Err(CodeGenError::UnsupportedType),
@@ -360,6 +360,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
+        | TypeSpec::Iterator(_)
         | TypeSpec::Stream
         | TypeSpec::Cluster(_) => 8,
     }
@@ -393,6 +394,7 @@ pub(super) fn encode_word<'ctx>(
         | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
+        | TypeSpec::Iterator(_)
         | TypeSpec::Stream => context
             .builder
             .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
@@ -425,6 +427,7 @@ pub(super) fn decode_word<'ctx>(
         | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
+        | TypeSpec::Iterator(_)
         | TypeSpec::Stream => context
             .builder
             .build_int_to_ptr(word, llvm_type.into_pointer_type(), "value")?
