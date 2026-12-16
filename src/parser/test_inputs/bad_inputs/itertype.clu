@@ -1,0 +1,1 @@
+bad = proc (it: itertype () returns (int)) end bad

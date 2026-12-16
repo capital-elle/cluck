@@ -570,6 +570,9 @@ impl TypeSpec {
         named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
     ) -> Result<Self, SemanticError> {
         Ok(match typ {
+            ast::TypeSpec::Iterator(_) => {
+                return Err(SemanticError::Unsupported("iterator type".into()))
+            }
             ast::TypeSpec::Procedure(proc) => {
                 let resolve = |types: &[ast::TypeSpec]| {
                     types

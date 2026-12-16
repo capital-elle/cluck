@@ -1,0 +1,78 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/itertype.clu
+---
+src: |
+  items = itertype (int, bool) yields (int, string) signals (bad(int), empty)
+  run = proc (f: items, tick: itertype ()) end run
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "items",
+              value: Type(
+                  Iterator(
+                      IteratorType {
+                          args: [
+                              Int,
+                              Bool,
+                          ],
+                          yields: [
+                              Int,
+                              String,
+                          ],
+                          signals: [
+                              ExceptionSpec {
+                                  name: "bad",
+                                  types: [
+                                      Int,
+                                  ],
+                              },
+                              ExceptionSpec {
+                                  name: "empty",
+                                  types: [],
+                              },
+                          ],
+                      },
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "run",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "f",
+                          ],
+                          typ: Named(
+                              "items",
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "tick",
+                          ],
+                          typ: Iterator(
+                              IteratorType {
+                                  args: [],
+                                  yields: [],
+                                  signals: [],
+                              },
+                          ),
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+  }
