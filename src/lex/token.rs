@@ -28,6 +28,7 @@ pub enum TokenKind {
     Struct,
     Proc,
     Proctype,
+    Itertype,
     Iter,
     Return,
     Returns,
@@ -126,6 +127,7 @@ impl TokenKind {
             TokenKind::Struct => "struct",
             TokenKind::Proc => "proc",
             TokenKind::Proctype => "proctype",
+            TokenKind::Itertype => "itertype",
             TokenKind::Iter => "iter",
             TokenKind::Return => "return",
             TokenKind::Returns => "returns",
@@ -284,6 +286,8 @@ pub enum Token {
     Proc,
     #[regex("(?i)proctype")]
     Proctype,
+    #[regex("(?i)itertype")]
+    Itertype,
     #[regex("(?i)iter")]
     Iter,
     #[regex("(?i)return")]
@@ -529,6 +533,7 @@ impl Token {
             Token::Struct => TokenKind::Struct,
             Token::Proc => TokenKind::Proc,
             Token::Proctype => TokenKind::Proctype,
+            Token::Itertype => TokenKind::Itertype,
             Token::Iter => TokenKind::Iter,
             Token::Return => TokenKind::Return,
             Token::Returns => TokenKind::Returns,
