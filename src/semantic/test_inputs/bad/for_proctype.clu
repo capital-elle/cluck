@@ -1,0 +1,1 @@
+run = proc (p: proctype () returns (int)) for i: int in p() do end end run

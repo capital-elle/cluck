@@ -30,11 +30,11 @@ res: |-
                               "f",
                           ],
                           typ: Procedure(
-                              ProcedureType {
+                              RoutineType {
                                   args: [
                                       Int,
                                   ],
-                                  returns: [
+                                  results: [
                                       Int,
                                   ],
                                   signals: [
@@ -70,11 +70,11 @@ res: |-
                                               target: Indirect(
                                                   TypedExpression {
                                                       typ: Procedure(
-                                                          ProcedureType {
+                                                          RoutineType {
                                                               args: [
                                                                   Int,
                                                               ],
-                                                              returns: [
+                                                              results: [
                                                                   Int,
                                                               ],
                                                               signals: [
@@ -186,11 +186,11 @@ res: |-
                                               args: [
                                                   TypedExpression {
                                                       typ: Procedure(
-                                                          ProcedureType {
+                                                          RoutineType {
                                                               args: [
                                                                   Int,
                                                               ],
-                                                              returns: [
+                                                              results: [
                                                                   Int,
                                                               ],
                                                               signals: [
@@ -208,7 +208,7 @@ res: |-
                                                           },
                                                       ),
                                                       exp: Primary(
-                                                          ProcedureRef(
+                                                          RoutineRef(
                                                               "echo",
                                                           ),
                                                       ),
@@ -234,11 +234,11 @@ lib: |-
               name: "apply",
               args: [
                   Procedure(
-                      ProcedureType {
+                      RoutineType {
                           args: [
                               Int,
                           ],
-                          returns: [
+                          results: [
                               Int,
                           ],
                           signals: [

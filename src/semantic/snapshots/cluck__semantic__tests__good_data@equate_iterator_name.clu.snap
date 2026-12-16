@@ -1,0 +1,93 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equate_iterator_name.clu
+---
+src: |
+  items = iter () yields (int)
+      yield (1)
+  end items
+
+  run = proc ()
+      f = items
+  end run
+res: |-
+  Module {
+      components: [
+          Iterator(
+              Iter {
+                  name: "items",
+                  arg_list: [],
+                  yields: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Yield(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "run",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "items",
+          Iter {
+              name: "items",
+              args: [],
+              yields: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "items",
+          "test_module",
+      ),
+      (
+          "run",
+          "test_module",
+      ),
+  ]

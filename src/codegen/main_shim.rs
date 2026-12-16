@@ -34,7 +34,7 @@ impl CodeGenContext<'_> {
         if arg_count > 0 {
             return Err(CodeGenError::StartUpTakesArguments(arg_count));
         }
-        let returns_int = match signature.returns.as_slice() {
+        let returns_int = match signature.results.as_slice() {
             [] => false,
             [sem_tree::TypeSpec::Int] => true,
             [other] => return Err(CodeGenError::NonIntStartUpReturn(other.clone())),

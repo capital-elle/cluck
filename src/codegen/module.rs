@@ -296,15 +296,19 @@ pub(super) fn signature_type<'ctx>(
     routine_type(&llvm_args, context)
 }
 
+pub(super) fn routine_symbol(name: &str, signature: &Signature) -> String {
+    match signature.outputs {
+        Outputs::Returns(_) => proc_symbol(name),
+        Outputs::Yields(_) => iter_symbol(name),
+    }
+}
+
 fn declare_function<'ctx>(
     name: &str,
     signature: Signature,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    let symbol = match signature.outputs {
-        Outputs::Returns(_) => proc_symbol(name),
-        Outputs::Yields(_) => iter_symbol(name),
-    };
+    let symbol = routine_symbol(name, &signature);
     let fn_type = signature_type(&signature, context);
     let mut signatures = context.signatures.borrow_mut();
     match (signatures.get(name), context.module.get_function(&symbol)) {

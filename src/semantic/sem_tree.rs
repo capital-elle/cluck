@@ -244,9 +244,9 @@ impl PartialEq for Fields {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProcedureType {
+pub struct RoutineType {
     pub args: Vec<TypeSpec>,
-    pub returns: Vec<TypeSpec>,
+    pub results: Vec<TypeSpec>,
     /// Sorted by name, as in the routine calling convention.
     pub signals: Vec<ExceptionSpec>,
 }
@@ -261,7 +261,8 @@ pub enum TypeSpec {
     Real,
     Char,
     String,
-    Procedure(Arc<ProcedureType>),
+    Procedure(Arc<RoutineType>),
+    Iterator(Arc<RoutineType>),
     Array(Arc<TypeSpec>),
     Sequence(Arc<TypeSpec>),
     Record(Arc<Fields>),
@@ -281,7 +282,9 @@ impl PartialEq for TypeSpec {
             return true;
         }
         match self {
-            TypeSpec::Procedure(_) => types_eq_worklist(vec![(self, other)]),
+            TypeSpec::Procedure(_) | TypeSpec::Iterator(_) => {
+                types_eq_worklist(vec![(self, other)])
+            }
             TypeSpec::Null => matches!(other, TypeSpec::Null),
             TypeSpec::Bool => matches!(other, TypeSpec::Bool),
             TypeSpec::Int => matches!(other, TypeSpec::Int),
@@ -369,21 +372,24 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             continue;
         }
         let equal_node = match lhs {
-            TypeSpec::Procedure(a) => {
-                let TypeSpec::Procedure(b) = rhs else {
-                    return false;
+            TypeSpec::Procedure(a) | TypeSpec::Iterator(a) => {
+                let b = match (lhs, rhs) {
+                    (TypeSpec::Procedure(_), TypeSpec::Procedure(b))
+                    | (TypeSpec::Iterator(_), TypeSpec::Iterator(b)) => b,
+                    _ => return false,
                 };
+
                 if Arc::ptr_eq(a, b) || !seen_procs.insert(unordered_addrs(a, b)) {
                     continue;
                 }
                 if a.args.len() != b.args.len()
-                    || a.returns.len() != b.returns.len()
+                    || a.results.len() != b.results.len()
                     || a.signals.len() != b.signals.len()
                 {
                     return false;
                 }
                 worklist.extend(a.args.iter().zip(&b.args));
-                worklist.extend(a.returns.iter().zip(&b.returns));
+                worklist.extend(a.results.iter().zip(&b.results));
                 for (x, y) in a.signals.iter().zip(&b.signals) {
                     if x.name != y.name || x.types.len() != y.types.len() {
                         return false;
@@ -451,12 +457,13 @@ fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> f
     }
     *budget -= 1;
     match typ {
-        TypeSpec::Procedure(proc) => {
-            f.write_str("proctype")?;
+        TypeSpec::Procedure(proc) | TypeSpec::Iterator(proc) => {
+            let iterator = matches!(typ, TypeSpec::Iterator(_));
+            f.write_str(if iterator { "itertype" } else { "proctype" })?;
             fmt_types(&proc.args, f, budget)?;
-            if !proc.returns.is_empty() {
-                f.write_str(" returns")?;
-                fmt_types(&proc.returns, f, budget)?;
+            if !proc.results.is_empty() {
+                f.write_str(if iterator { " yields" } else { " returns" })?;
+                fmt_types(&proc.results, f, budget)?;
             }
             if !proc.signals.is_empty() {
                 f.write_str(" signals(")?;
@@ -569,32 +576,39 @@ impl TypeSpec {
         rep: Option<&TypeSpec>,
         named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
     ) -> Result<Self, SemanticError> {
-        Ok(match typ {
-            ast::TypeSpec::Procedure(proc) => {
-                let resolve = |types: &[ast::TypeSpec]| {
-                    types
-                        .iter()
-                        .map(|t| Self::resolve(t, rep, named))
-                        .collect::<Result<Vec<_>, _>>()
-                };
-                let args = resolve(&proc.args)?;
-                let returns = resolve(&proc.returns)?;
-                let mut signals = Vec::new();
-                let mut names = HashSet::new();
-                for signal in &proc.signals {
-                    check_signal_name(&mut names, &signal.name)?;
-                    signals.push(ExceptionSpec {
-                        name: signal.name.clone(),
-                        types: resolve(&signal.types)?,
-                    });
-                }
-                signals.sort_by(|a, b| a.name.cmp(&b.name));
-                TypeSpec::Procedure(Arc::new(ProcedureType {
-                    args,
-                    returns,
-                    signals,
-                }))
+        let routine = |args: &[ast::TypeSpec],
+                       results: &[ast::TypeSpec],
+                       exceptions: &[ast::ExceptionSpec]|
+         -> Result<_, SemanticError> {
+            let resolve = |types: &[ast::TypeSpec]| {
+                types
+                    .iter()
+                    .map(|t| Self::resolve(t, rep, named))
+                    .collect::<Result<Vec<_>, _>>()
+            };
+            let args = resolve(args)?;
+            let results = resolve(results)?;
+            let mut signals = Vec::new();
+            let mut names = HashSet::new();
+            for signal in exceptions {
+                check_signal_name(&mut names, &signal.name)?;
+                signals.push(ExceptionSpec {
+                    name: signal.name.clone(),
+                    types: resolve(&signal.types)?,
+                });
             }
+            signals.sort_by(|a, b| a.name.cmp(&b.name));
+            Ok(Arc::new(RoutineType {
+                args,
+                results,
+                signals,
+            }))
+        };
+        Ok(match typ {
+            ast::TypeSpec::Procedure(p) => {
+                Self::Procedure(routine(&p.args, &p.returns, &p.signals)?)
+            }
+            ast::TypeSpec::Iterator(i) => Self::Iterator(routine(&i.args, &i.yields, &i.signals)?),
             ast::TypeSpec::Null => TypeSpec::Null,
             ast::TypeSpec::Bool => TypeSpec::Bool,
             ast::TypeSpec::Int => TypeSpec::Int,
@@ -679,6 +693,7 @@ impl TypeSpec {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum IteratorTarget {
+    Indirect(Box<TypedExpression>),
     Routine(String),
     Builtin(ResolvedOp),
 }
@@ -870,8 +885,8 @@ pub enum Primary {
     CharLiteral(CluChar),
     StringLiteral(CluString),
     Identifier(String),
-    ProcedureRef(String),
-    /// A built-in operation used as a procedure value (§10.3).
+    RoutineRef(String),
+    /// A built-in operation used as a routine value (§10.3).
     BuiltinRef(ResolvedOp),
     /// An invocation target evaluated before the arguments (§10.4).
     Indirect(Box<TypedExpression>),

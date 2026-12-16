@@ -12,4 +12,4 @@ src: |
       f: proctype () returns (int) := items
   end run
 err: |
-  iterator 'items' is not a procedure value at line 6, columns 37-42
+  type mismatch: expected proctype() returns(Int), got itertype() yields(Int) at line 6, columns 5-6

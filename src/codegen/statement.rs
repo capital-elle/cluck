@@ -616,7 +616,10 @@ fn declare<'ctx>(
 ) -> Result<PointerValue<'ctx>, CodeGenError> {
     let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
     // A cluster can hide a procedure address in its representation word.
-    if matches!(typ, TypeSpec::Procedure(_) | TypeSpec::Cluster(_)) {
+    if matches!(
+        typ,
+        TypeSpec::Procedure(_) | TypeSpec::Iterator(_) | TypeSpec::Cluster(_)
+    ) {
         context
             .builder
             .build_store(var, typ.to_basic_type(context).const_zero())?;

@@ -1,0 +1,10 @@
+first = proc (it: itertype (int, int) yields (int)) returns (int)
+    for n: int in it(4, 6) do
+        return (n)
+    end
+    return (0)
+end first
+
+run = proc () returns (int)
+    return (first(int$from_to))
+end run

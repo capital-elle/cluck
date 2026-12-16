@@ -1,0 +1,2 @@
+items = itertype (int, bool) yields (int, string) signals (bad(int), empty)
+run = proc (f: items, tick: itertype ()) end run

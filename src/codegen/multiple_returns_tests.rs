@@ -458,7 +458,7 @@ fn a_conflicting_declaration_is_rejected_without_changing_the_signature() {
     assert_eq!(
         codegen_ctx
             .recorded_signature("pair")
-            .map(|signature| signature.returns),
+            .map(|signature| signature.results),
         Some(vec![crate::semantic::sem_tree::TypeSpec::Int; 2])
     );
 }

@@ -27,6 +27,7 @@ pub(super) fn is_pointer_free(fields: &Fields) -> bool {
         | TypeSpec::Variant(_)
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
+        | TypeSpec::Iterator(_)
         | TypeSpec::Stream => false,
         // A cluster value's word can hold a pointer to its rep object.
         TypeSpec::Cluster(_) => false,

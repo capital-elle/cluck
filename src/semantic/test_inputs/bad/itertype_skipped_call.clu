@@ -1,0 +1,3 @@
+ranges = sequence[itertype (int, int) yields (int)]$[int$from_to]
+bad = true cor (ranges[1](1, 2) = 1)
+run = proc () end run

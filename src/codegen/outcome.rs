@@ -18,8 +18,8 @@ use super::{CodeGenContext, HandlerBinding, HandlerTarget};
 use crate::parser::ast;
 use crate::semantic::builtins::{Implementation, InlineOp, ResolvedOp, UnionOp};
 use crate::semantic::sem_tree::{
-    Body, ExceptionSpec, Expression, OwnVar, Primary, RoutineBody, Statement, TypeSpec,
-    TypedExpression,
+    Body, ExceptionSpec, Expression, IteratorTarget, OwnVar, Primary, RoutineBody, Statement,
+    TypeSpec, TypedExpression,
 };
 
 /// The routine returned normally.
@@ -128,6 +128,9 @@ impl BufferSizer<'_, '_> {
                 else_.iter().try_for_each(|e| self.body(e))
             }
             Statement::For { iterator, args, .. } => {
+                if let IteratorTarget::Indirect(value) = iterator {
+                    self.expression(value)?;
+                }
                 let signature = self.context.iterator_signature(iterator)?;
                 self.call(
                     signature
@@ -163,7 +166,7 @@ impl BufferSizer<'_, '_> {
     }
 
     fn expression(&mut self, exp: &TypedExpression) -> Result<(), CodeGenError> {
-        if matches!(exp.typ, TypeSpec::Procedure(_))
+        if matches!(exp.typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_))
             && matches!(
                 exp.exp,
                 Expression::Primary(Primary::Identifier(_)) | Expression::Down(_)
@@ -191,7 +194,7 @@ impl BufferSizer<'_, '_> {
     fn primary(&mut self, primary: &Primary) -> Result<(), CodeGenError> {
         match primary {
             Primary::Indirect(value) => self.expression(value),
-            Primary::ProcedureRef(_) | Primary::BuiltinRef(_) => Ok(()),
+            Primary::RoutineRef(_) | Primary::BuiltinRef(_) => Ok(()),
             Primary::Nil
             | Primary::BoolLiteral(_)
             | Primary::IntLiteral(_)
@@ -279,7 +282,7 @@ impl BufferSizer<'_, '_> {
     ) -> Result<(), CodeGenError> {
         self.primary(target)?;
         let signature = self.context.proc_signature(target)?;
-        self.call(signature.returns.len().max(signature.max_signal_values()))?;
+        self.call(signature.results.len().max(signature.max_signal_values()))?;
         self.expressions(args)
     }
 }

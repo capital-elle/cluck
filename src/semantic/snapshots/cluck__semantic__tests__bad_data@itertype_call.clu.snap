@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/itertype_call.clu
+---
+src: |
+  run = proc (it: itertype () yields (int)) it() end run
+err: |
+  iterator 'it' can only be invoked by a for statement at line 1, columns 43-45

@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/itertype_copy.clu
+---
+src: |
+  run = proc () itertype ()$copy() end run
+err: |
+  'itertype$copy' takes 1 arguments, but was given 0 at line 1, columns 15-23

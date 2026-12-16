@@ -1,7 +1,5 @@
-//! Built-in operations used as procedure values (§10.3).
-//!
-//! Each operation's entry point is a CLU procedure that calls the operation and signals what it
-//! signals, emitted through the same path as a compiled routine.
+//! Built-in routine values (§10.3). Iterators already use the CLU calling convention.
+//! Procedures need an entry point that calls the operation and re-signals its exceptions.
 
 use inkwell::module::Linkage;
 use inkwell::values::FunctionValue;
@@ -10,26 +8,42 @@ use super::error::CodeGenError;
 use super::module::RoutineDef;
 use super::outcome::routine_type;
 use super::typespec::LLVMTypes;
-use super::CodeGenContext;
-use crate::semantic::builtins::ResolvedOp;
+use super::{CodeGenContext, Outputs, Signature};
+use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
     Body, Decl, Expression, HandlerArgs, Primary, RoutineBody, Statement, TypedExpression,
     WhenHandler,
 };
 
+pub(super) fn iterator_signature(op: &ResolvedOp) -> Result<Signature, CodeGenError> {
+    if !matches!(op.op().implementation, Implementation::Iterator(_)) {
+        return Err(CodeGenError::UnsupportedType);
+    }
+    Ok(Signature {
+        args: op.args().to_vec(),
+        outputs: Outputs::Yields(op.returns().to_vec()),
+        signals: vec![],
+    })
+}
+
 /// The entry point of `op`, emitting it first if the module doesn't have it yet.
 ///
-/// Every module that uses `op` emits its own `linkonce_odr` copy, and the linker keeps one, so
+/// Each module emits a `linkonce_odr` copy of a built-in procedure. The linker keeps one, so
 /// the operation has one address in the program. Nothing may mark it `unnamed_addr`, which would
 /// let distinct operations with identical code share an address.
 pub(super) fn entry_point<'ctx>(
     op: &ResolvedOp,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    if let Implementation::Iterator(symbol) = op.op().implementation {
+        let signature = iterator_signature(op)?;
+        return context
+            .runtime_function(symbol, super::module::signature_type(&signature, context));
+    }
     let symbol = op
         .entry_symbol()
         .ok_or_else(|| CodeGenError::BuildFailed(format!("{op} has too large a type")))?;
-    let signature = op.procedure_type();
+    let signature = op.routine_type();
     let types: Vec<_> = signature
         .args
         .iter()
@@ -43,7 +57,7 @@ pub(super) fn entry_point<'ctx>(
         return Ok(function);
     }
     // No built-in operation returns more than one result.
-    if signature.returns.len() > 1 {
+    if signature.results.len() > 1 {
         return Err(CodeGenError::Unimplemented);
     }
     let arg_list: Vec<Decl> = (1..)
@@ -61,7 +75,7 @@ pub(super) fn entry_point<'ctx>(
             exp: Expression::Primary(Primary::Identifier(decl.names[0].clone())),
         })
         .collect();
-    let call = match signature.returns.first() {
+    let call = match signature.results.first() {
         None => Statement::BuiltinCall {
             op: op.clone(),
             args,
@@ -98,7 +112,7 @@ pub(super) fn entry_point<'ctx>(
     let routine = RoutineDef {
         name: &symbol,
         arg_list: &arg_list,
-        returns: &signature.returns,
+        returns: &signature.results,
         signals: &signature.signals,
         body: &body,
     };
