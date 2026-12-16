@@ -1,0 +1,4 @@
+start_up = proc ()
+    nums = sequence[int]$[1]
+    two = nums[1](2)
+end start_up

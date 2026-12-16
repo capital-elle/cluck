@@ -1,0 +1,10 @@
+pt = proctype (int) returns (int)
+
+double = proc (n: int) returns (int)
+    return (n * 2)
+end double
+
+start_up = proc ()
+    procs = sequence[pt]$[double]
+    four = procs[1](2)
+end start_up

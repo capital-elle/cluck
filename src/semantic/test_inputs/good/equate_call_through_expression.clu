@@ -1,0 +1,15 @@
+three = ops[1](1, two)
+pt = proctype (int, int) returns (int) signals (overflow)
+ops = sequence[pt]$[int$add, int$sub]
+two = 2
+one = sequence[pt]$fetch(ops, 2)(three, two)
+st = proctype (string, string) returns (string)
+second = sequence[st]$[string$concat][1]("ab", "cd")[2]
+safe = false cand (ops[3](1, 2) = 0)
+
+run = proc () returns (int, char)
+    if safe then
+        return (0, second)
+    end
+    return (three + one, second)
+end run
