@@ -52,7 +52,7 @@ signal at every call site. There is no handler search or stack unwinding at run 
 
 ## The calling convention
 
-Compiled CLU procedures and their libcluck counterparts use this signature.
+Direct calls to ordinary CLU procedures and their libcluck counterparts use this signature.
 
 ```llvm
 define i32 @name(ptr %out, <the routine's arguments>)
@@ -64,11 +64,12 @@ Iterators use the same status and `%out` convention with two extra arguments, a 
 its environment, before the CLU arguments. Compiled procedures and iterators use the prefixes
 `CLU_proc_` and `CLU_iter_` respectively. The examples here omit those prefixes for readability.
 
-The convention also changes the signature of every libcluck function behind a CLU operation, but not
-its name. If the compiler and libcluck come from different commits, the program still links, and a
-callee writes through an argument it mistakes for the buffer pointer. libcluck lives in the compiler
-repository, in `runtime/`, so both sides are built and tested together, and the calling convention
-change updates both at once.
+[Generic and indirect calls](type-parameters.md#calling-conventions-and-routine-values) insert
+`%inst` before the source arguments and pass each argument as a word. The status and outcome
+buffer stay the same. A lookup that can allocate an instance or routine value can itself signal
+`failure`. Reserve a slot for its message and dispatch the status at the lookup, even if the
+expression never calls the routine. The compiler and libcluck must agree on this convention.
+The [ABI version](type-parameters.md#compatibility) makes incompatible builds fail to link.
 
 ### Status numbers
 
@@ -540,10 +541,9 @@ runtime prints a message on stderr and calls `abort()`, which CLU code can't cat
 
 ## Native procedures
 
-A native procedure is a C function that uses this same convention. `native-abi.md` specifies it.
-Compiled code calls a native procedure the way it calls a libcluck function, with no wrapper
-function between them, so the rest of this document applies to native calls unchanged. Two things
-differ:
+Compiled code calls ordinary native procedures directly. For a
+[generic native routine](native-abi.md#generic-native-routines), the generated entry checks the
+C result before returning it to CLU. Both paths use the status numbers and slot rules above.
 
 - Native code reaches CLU values through the functions in `include/clu/abi.h`, not through
   libcluck's internal layouts.
@@ -551,6 +551,12 @@ differ:
   and it reads a `bool` as zero or nonzero. `native-abi.md` lists these checks.
 
 Running out of memory inside native code is `failure("out of memory")`, as it is everywhere else.
+
+When C calls back into CLU, the callback has its own outcome buffer and its own signal numbers.
+For example, `missing` is 2 in `signals (missing(int))` and 3 in
+`signals (closed, missing(int))`. To report that signal to its caller, C copies the integer into
+its own buffer and returns 3. A `where` operation matches its required signature exactly, but
+the enclosing native routine can have a different signature.
 
 ## Worked example
 
@@ -692,15 +698,13 @@ If that last `failure` reaches `start_up` and nothing catches it, the program pr
 
 - **Iterators.** `iterators.md` describes how iterators use these status numbers and the outcome
   buffer. It also describes how leaving a `for` statement's body stops the iterator.
-- **Type parameters.** In the manual, a `where` clause specifies the full type of each required
-  operation (§13.4), so a matching operation has the same signals and status numbers. If the type
-  parameter design ever lets an operation declare fewer signals than its `where` clause, it will
-  have to remap the status numbers.
+- **Type parameters.** A [`where` clause](type-parameters.md#static-checking-and-where-clauses)
+  specifies the full type of each required operation (§13.4), including every signal and payload.
 - **Procedure values.** Calls through procedure values use this same convention, with status numbers
   taken from the `proctype`. Every CLU value has to fit in one slot, so a procedure value is a
   single pointer.
-- **Native procedures.** The compiler side of `native-abi.md` decides how an interface declares a
-  native procedure, and adds the checks on its results.
+- **Native procedures.** The [native ABI](native-abi.md) specifies interface declarations,
+  callbacks and checks on results.
 - **Uninitialized variables.** Under §8.2.1, reading an uninitialized variable signals
   `failure("uninitialized variable")` at run time if the compiler doesn't reject it. Unless the work
   on uninitialized variables rejects every uninitialized read at compile time, it needs a runtime

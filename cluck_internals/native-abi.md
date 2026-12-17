@@ -1,9 +1,9 @@
 # The native ABI
 
-This is how a C library provides CLU procedures and iterators to a cluck program. Native procedures
-and iterators use the same calling conventions as compiled CLU and libcluck. `exceptions.md` and
-`iterators.md` describe them. Compiled code calls a native procedure or iterator directly, the way
-it calls a `CLU_RT_*` function, with no wrapper function between them.
+This is how a C library provides CLU procedures and iterators to a cluck program. Compiled code
+calls ordinary native routines directly. [Generic native routines](#generic-native-routines)
+use the shared body convention from [Type Parameters in cluck](type-parameters.md). Both use
+the same [outcome buffer](exceptions.md) and [iterator body](iterators.md).
 
 `include/clu/abi.h` declares the C side. Native code includes it as:
 
@@ -11,8 +11,9 @@ it calls a `CLU_RT_*` function, with no wrapper function between them.
 #include <clu/abi.h>
 ```
 
-libcluck defines the `clu_*` functions in `runtime/src/native_abi.cpp`. The compiler has no way to
-declare a native procedure or iterator yet. This document is the specification for both.
+Today libcluck implements the base API in `runtime/src/native_abi.cpp`. The interface syntax,
+`cluck native` command, generic API and callbacks below are the design for the compiler and
+runtime. They aren't available in the current toolchain.
 
 ## Scope
 
@@ -21,42 +22,60 @@ into the program, alongside libcluck. The ABI relies on cluck's non-moving garba
 does not work with other CLU implementations. That is deliberate. The ABI matches cluck so native
 code and compiled code share one convention.
 
-Nothing outside the cluck repository uses the ABI yet, so it changes in place rather than by version
-number.
+Cluck supports one ABI version at a time. A change to `CLU_ABI_VERSION` requires rebuilding
+the generated bindings and their C implementations. There is no runtime version negotiation.
 
-The ABI omits these until a language feature or a native library needs them:
+Native code can forward an array as an opaque value of type `t`. Direct access to arrays and
+byte buffers, loading a library at run time and calling CLU from multiple threads remain
+outside this interface. CLU code chooses the actual parameters and supplies the routine values.
+C cannot construct a new instantiation or routine value.
 
-- arrays and byte buffers;
-- calling a CLU procedure value from C, which depends on procedure values;
-- parameterized native procedures and iterators;
-- loading a native library at run time;
-- calling into CLU from more than one thread.
+## Declaring a native routine
+
+In a `.spc` file, put `native` and a quoted C name after the signature, including any `signals`
+and `where` clauses, just before `end`. The native declaration replaces the body. For example,
+the [file library](#example) could declare its open operation like this.
+
+```clu
+log_file = foreign
+
+log_open = proc (path: string) returns (log_file) signals (cant_open(string))
+    native "log_open"
+end log_open
+```
+
+`native` and `foreign` are contextual in specifications. Ordinary CLU identifiers keep their
+meaning. A foreign declaration introduces a nominal type in the module's namespace. Two names
+remain distinct even if their C payloads have identical layouts. The library uses one static
+`clu_foreign_type` per declaration for the [payload check](#foreign-objects).
+
+The compiler resolves the CLU name like any other specification. It preserves the exact case
+of the C name and requires a portable ASCII C identifier. Reject reserved `CLU_` and `clu_`
+prefixes, conflicting bindings, duplicate providers, and native declarations with CLU bodies.
+Keep the declaration in scope when compiling callers. Supply native object files to `cluck link`
+or static archives through `--library`. A normal compilation of a `.spc` file emits no object.
 
 ## A native procedure
 
-A native procedure is a C function with external linkage:
+An ordinary native procedure is a C function with external linkage:
 
 ```c
 clu_status name(clu_slot *out, <arguments>);
 ```
 
-The interface that declares a native procedure to the compiler gives its CLU name, its CLU type and
-its C symbol. The interface's syntax isn't designed yet. A native symbol must not start with `CLU_`
-or `clu_`. Compiled CLU procedures use `CLU_proc_`, compiled CLU iterators use `CLU_iter_`, libcluck
-uses `CLU_RT_`, and the ABI uses `clu_`.
-
 Arguments follow `out`, the outcome buffer, in the order of the CLU parameters. This table shows the
 C argument type and `clu_slot` member for each CLU type:
 
-| CLU type       | C argument           | Slot member | Value                                                |
-| -------------- | -------------------- | ----------- | ---------------------------------------------------- |
-| `int`          | `int64_t`            | `i`         | The integer.                                         |
-| `real`         | `double`             | `r`         | Zero of either sign, or a normal finite number.      |
-| `bool`         | `uint8_t`            | `b`         | 0 or 1.                                              |
-| `char`         | `uint8_t`            | `b`         | The character's byte, 0 to 255.                      |
-| `null`         | `uint8_t`            | `b`         | 0. It carries no information.                        |
-| `string`       | `const clu_string *` | `p`         | A CLU string. It is never null.                      |
-| a foreign type | `clu_foreign *`      | `p`         | A foreign object, described below. It is never null. |
+| CLU type               | C argument            | Slot member | Value                                                       |
+| ---------------------- | --------------------- | ----------- | ----------------------------------------------------------- |
+| `int`                  | `int64_t`             | `i`         | The integer.                                                |
+| `real`                 | `double`              | `r`         | Zero of either sign, or a normal finite number.             |
+| `bool`                 | `uint8_t`             | `b`         | 0 or 1.                                                     |
+| `char`                 | `uint8_t`             | `b`         | The character's byte, 0 to 255.                             |
+| `null`                 | `uint8_t`             | `b`         | 0. It carries no information.                               |
+| `string`               | `const clu_string *`  | `p`         | A CLU string. It is never null.                             |
+| a foreign type         | `clu_foreign *`       | `p`         | A foreign object, described below. It is never null.        |
+| `proctype`, `itertype` | `const clu_routine *` | `p`         | Opaque routine record for [callbacks](#calling-clu-from-c). |
 
 `clu_slot` is the same union that compiled code uses:
 
@@ -69,8 +88,8 @@ typedef union clu_slot {
 } clu_slot;
 ```
 
-The `p` member of `clu_slot` is not `const`, so a native procedure that returns a string argument
-casts `const` away. Strings are immutable, so native code must not write through the pointer.
+The `p` member of `clu_slot` is not `const`, so a native procedure that returns a string or
+routine argument casts `const` away. Native code must never write through either pointer.
 
 ## Returning and signalling
 
@@ -127,7 +146,7 @@ a caller can cause or recover from as a signal. `message` is a NUL-terminated C 
 
 ## A native iterator
 
-A native iterator is a C function with external linkage:
+An ordinary native iterator is a C function with external linkage:
 
 ```c
 clu_status name(clu_slot *out, clu_body body, void *env, <arguments>);
@@ -187,6 +206,197 @@ pointer into memory that the loop body can free or move.
 
 CLU values in the iterator's local variables, including the item's slots, stay alive across calls to
 the body function because the collector scans the stack.
+
+## Generic native routines
+
+Suppose a C library implements [`max[t]`](type-parameters.md#example). Its author knows the
+two arguments have the same type and that the type has an `lt` operation. Only the CLU caller
+knows which type and which `lt`. The compiler connects them using this specification in
+`demo.spc`.
+
+```clu
+max = proc [t: type] (a, b: t) returns (t)
+    where t has lt: proctype (t, t) returns (bool)
+    native "demo_max"
+end max
+```
+
+Cluck checks the signature, actual parameters and restrictions exactly as for a CLU definition.
+It cannot check the C body. The generated header gives the author names for the operations the
+signature promises. There is no lookup by string at run time.
+
+### Building the binding
+
+The proposed build for a library with C source `impl.c` and a CLU client `main.clu` is
+
+```sh
+cluck native demo.spc
+cc -Iinclude -c impl.c -o impl.o
+cluck compile main.clu demo.spc
+cluck link main.clu.o demo.o impl.o --runtime-dir runtime/build -o main
+```
+
+Only `cluck native` emits `demo.h` and `demo.o`. The library builds them once for the target.
+Include `demo.h` in `impl.c`. It includes `<clu/abi.h>` and declares the C functions with C linkage.
+The library can ship the two objects together in one archive. Clients need the specification
+and the library. They need neither the C source nor a list of permitted instantiations.
+
+The binding object defines the shared CLU entry and callback helpers. Require a binding for a
+generic routine, a native cluster and any native routine whose signature uses routine values.
+Ordinary scalar and foreign calls such as `log_open` still call their C symbols directly.
+The generated header checks `CLU_ABI_VERSION` from `clu/abi.h` at compile time. For bindings it
+maps the source name to a symbol such as `demo_max_clu_a1b2c3d4e5f60718` with a macro. The
+object calls that exact symbol. Include the native binding kind, case-sensitive C name and ABI
+version in the [interface fingerprint](type-parameters.md#symbols-interning-and-own-storage).
+Use the fingerprint on the CLU entry and generated helpers too. A stale caller, binding object
+or C implementation then fails to link. Reject collisions among exported C names and generated
+identifiers. Keep all generated names out of the CLU namespace.
+
+### What the C function receives
+
+These are additions to `clu/abi.h` and declarations generated in `demo.h` for the example.
+
+```c
+/* clu/abi.h */
+typedef uint64_t clu_word;
+typedef struct clu_instance clu_instance;
+typedef struct clu_type clu_type;
+typedef struct clu_routine clu_routine;
+
+clu_word clu_load_word(const clu_slot *slot, const clu_type *type);
+void clu_store_word(clu_slot *slot, const clu_type *type, clu_word value);
+
+/* demo.h */
+clu_status demo_max(clu_slot *out, const clu_instance *inst, clu_word a, clu_word b);
+const clu_type *demo_max_type_t(const clu_instance *inst);
+enum { demo_max_call_t_lt_out_slots = 1 };
+clu_status demo_max_call_t_lt(clu_slot *out, const clu_instance *inst,
+                              clu_word a, clu_word b);
+```
+
+A procedure receives `inst` right after `out`. An iterator takes `out, body, env, inst`, in that
+order. The instance is non-null whenever the routine or its enclosing cluster takes parameters.
+Ordinary C entries omit it. The CLU side of a generic binding takes one word per argument.
+On the C side a bare type parameter uses `clu_word`. Concrete arguments keep their ordinary
+C types. For example, a generic iterator over `n` copies of `x: t` receives `int64_t n` and
+`clu_word x`. The generated entry decodes concrete arguments and applies the same byte extension
+rules as an ordinary native call.
+
+A word holds integer bits, the bits of a double, a zero-extended byte, a pointer encoded through
+`uintptr_t`, or an opaque cluster word. C can pass a value of `t` on, save it, or submit it to
+an operation declared for `t`. It must preserve the bits and the type. Comparing the bits cannot
+implement `t$equal`. Use `clu_load_word` and `clu_store_word` for results, signal payloads and
+yielded values of type `t`. They use the descriptor to read or write just the defined bytes
+of a slot, zero-extend a byte on load, and preserve all eight bytes of a cluster value. They
+never allocate. Never read the high seven bytes of a byte slot.
+
+The generator emits a type accessor for each type formal and a typed constant accessor for
+each constant formal. For example, `demo_next_const_n(inst)` returns `int64_t` for `n: int`.
+A string constant is a borrowed `const clu_string *`, including any embedded zero bytes.
+These accessors and the operation helpers use the compiler's canonical positions, including
+inherited requirements. Link symbols use positions, so changing a formal's spelling only
+changes its source alias. For requirements with the same name and different constant arguments,
+append the canonical slot number to distinguish the helpers. If two aliases still coincide,
+as with `t_a$b` and `t$a_b`, diagnose both declarations and ask the author to rename a formal.
+
+An argument of type `t` can carry any legal actual type, including an array or a CLU cluster.
+C can forward it without knowing its representation. Directly naming a constructed type in a C
+signature requires an ABI mapping. Reject unmapped positions when checking the specification.
+The word API grants no access to the contents of an array.
+
+### Calling CLU from C
+
+For each `where` operation and each routine-valued argument the compiler emits a helper with
+the exact call signature. For example, `demo_max_call_t_lt` selects the required routine through
+`inst`. For a parameter `f: proctype(t) returns (t)` of a generic `demo_apply`, the header declares
+
+```c
+clu_status demo_apply_call_f(clu_slot *out, const clu_instance *inst,
+                             const clu_routine *f, clu_word x);
+```
+
+The C caller supplies `f` as received. The helper uses the outer instance for the signature
+and loads the target's own entry and instance from `f` for the call. The latter may be null for
+an ordinary target. The helper encodes concrete arguments and makes a fixed-arity indirect
+call. No C code casts a function pointer or constructs a routine record. A routine value may
+also be returned unchanged in slot member `p`. A callback must match the full declared routine
+type, including the actual types and signals. Native code is trusted to obey that contract.
+
+For an iterator callback insert `clu_body body, void *env` after `out`. Supply a synchronous body
+and handle [stops](iterators.md#native-iterators) in its environment. Generated helpers also
+cover ordinary native callers, which omit the outer `inst`. Run callbacks only on the active
+CLU thread, never in a finalizer. A callback can re-enter the same native routine. Re-read
+mutable state after it returns, including any storage a callback can move or close. Never use
+`longjmp` or unwind a C++ exception across this boundary.
+
+Allocate a separate `clu_slot` array of the helper's generated `_out_slots` count. The compiler
+computes this count from the callback's results and signals, including one slot for failure.
+An iterator's yielded slots belong to its body call. The helper checks the returned status
+and requires a non-null message for `CLU_FAILURE`. Read only the slots that status defines.
+
+- On `CLU_NORMAL`, consume the results.
+- On `CLU_FAILURE`, handle the failure or call `clu_fail(out, tmp[0].p)` and return its status.
+  In C++ cast the pointer to `clu_string *` first.
+- For each declared signal the header supplies a named status constant and its payload types.
+  Handle it locally or copy its payload into the outer buffer and return the outer declaration's
+  number for that signal. [Signal numbers](exceptions.md#native-procedures) depend on the whole
+  signature. For an unhandled signal, report `failure("unhandled exception: <name>")` through
+  `clu_fail`. Do not pass an arbitrary status through.
+
+### Checking the boundary
+
+The generated entry checks C results and signal payloads before CLU reads them. It switches
+on status before reading any slot. It uses the actual type descriptor for a bare formal, checks
+reals, normalizes booleans and rejects invalid statuses as for an ordinary call. It rejects
+null strings, failure messages, routine records and foreign pointers. A CLU cluster with a
+private representation can legitimately encode zero in its word. A native iterator
+gets a body function that checks each item before forwarding it and returns the caller's
+`CLU_NEXT` or `CLU_STOP` unchanged. The same checks apply to callback arguments that C sends
+into CLU. A violation of the value contract is a native bug. These checks cannot make forged
+pointers safe.
+
+Direct and indirect calls to a generic native routine use the same checked entry. An ordinary
+native routine used as a value or required operation gets the same checks in its word adapter,
+including the iterator body check. The canonical routine record names that entry. The compiler
+can use a typed libcluck function internally, for example by passing an element width and a
+copy routine to an array operation. It supplies the same information from the instance when
+the operation is used as a value.
+
+### Native clusters and persistent state
+
+In a native cluster specification omit `rep` and give every exported operation a `native`
+clause. Reject mixed CLU and C bodies in a cluster. The binding object defines the cluster's
+instance function for a parameterized cluster. An operation gets the cluster's parameters
+through its own instance, even when it has no parameters of its own. A native cluster value
+is a `clu_foreign *` on the C side and a full cluster word on the CLU side. One static foreign
+descriptor checks the cluster declaration. Cluck distinguishes its actual parameters and C must
+keep each value with the correct instance.
+
+```c
+const clu_instance *clu_instance_cluster(const clu_instance *inst);
+void *clu_instance_state(const clu_instance *inst, size_t bytes);
+```
+
+Use `clu_instance_state(inst, sizeof(struct counters))` for a routine's persistent counters.
+For state shared among operations of a parameterized cluster, pass the enclosing instance from
+`clu_instance_cluster(inst)`. That accessor returns null without a parameterized owner. A
+nonparameterized cluster has one set of shared variables, which its C implementation can keep
+in file scope.
+
+On the first request for a positive size, libcluck allocates a zeroed, aligned, GC-scanned
+block and attaches it to that instance. Keep this pointer separate from compiler caches.
+Subsequent calls for that instance return the same block. The library must agree on one layout
+per owner. A size mismatch, zero size or null owner is a panic. Allocation failure returns
+`NULL` and leaves the block unallocated for retry. Return `clu_fail(out, NULL)` in that case.
+Taking a routine value runs no initialization. If initialization calls back into CLU, mark the
+block as started before the call and track which fields have been assigned. A recursive call
+that reads an unset field must signal `failure("uninitialized variable")`.
+
+Instances, type descriptors, canonical routine records and attached state live until program
+exit. Never free them. Release external resources explicitly. Use [collected memory](#collected-memory)
+for saved generic words. To keep one in unscanned memory, store it in a `clu_alloc` block and
+root that block. An arbitrary word can be zero or an integer, so it cannot itself be a root.
+Never save `out`, a callback's scratch buffer, `body` or `env` beyond the call.
 
 ## Strings
 
@@ -476,7 +686,9 @@ the text before `clu_string_new` copies it.
 
 ## What the compiler does
 
-When the compiler supports native procedures and iterators, it:
+For ordinary direct calls the compiler performs the checks below at the call site. For
+[generic bindings](#checking-the-boundary) and indirect calls it performs them in the entry
+or adapter, where the target is known. In both cases the compiler
 
 1. calls a native procedure like a libcluck function, with an outcome buffer and a switch on the
    status, and numbers the declared exceptions by name;

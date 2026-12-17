@@ -55,13 +55,18 @@ generated for the `for` statement.
 
 ### An iterator
 
-Every compiled iterator and every libcluck iterator uses this signature:
+Direct calls to ordinary compiled and libcluck iterators use this signature:
 
 ```llvm
 define i32 @name(ptr %out, ptr %body, ptr %env, <the iterator's arguments>)
 ```
 
 Here `i32` is a 32-bit integer and `ptr` is a pointer.
+
+[Parameterized iterators and calls through iterator values](type-parameters.md#calling-conventions-and-routine-values)
+insert `ptr %inst` after `%env` and pass one `i64` per source argument. The iterator gets its
+own instance. If the enclosing routine is generic, the compiler captures that routine's instance
+in `%env` for the loop body. Nesting loops never changes which instance a body sees.
 
 - `%out` is the outcome buffer from `exceptions.md`, which the iterator writes to if it signals.
 - `%body` is a pointer to the body function for the `for` statement.
@@ -90,9 +95,10 @@ preserving the order of each exception's payload. Check this information when re
 For example, two iterators with the same arguments that yield an `int` and a `string` respectively
 have identical LLVM function types, but their body functions would read the same slot differently.
 
-Keep the existing `CLU_iter_` and `CLU_proc_` symbols. The iterator call passes `%body` and `%env`
-before the source arguments to `call_routine`, which supplies `%out` and dispatches the status as
-usual. Only its normal return reaches the stop-code switch.
+Ordinary entries use `CLU_iter_` and `CLU_proc_`. Generic entries use the
+[fingerprinted symbols](type-parameters.md#symbols-interning-and-own-storage). The iterator call
+passes `%body` and `%env` before any instance or source arguments to `call_routine`, which
+supplies `%out` and dispatches the status. Only its normal return reaches the stop-code switch.
 
 ### The body function
 
@@ -465,9 +471,16 @@ iterator runs in libcluck. Code generation does not expand any built-in iterator
 
 ## Native iterators
 
-`native-abi.md` specifies native iterators. A native iterator is a C function with the same
-signature as a libcluck iterator, and it takes `clu_body`, `CLU_NEXT`, and `CLU_STOP` from
-`clu/abi.h`.
+[Native iterators](native-abi.md#a-native-iterator) take `clu_body`, `CLU_NEXT`, and `CLU_STOP`
+from `clu/abi.h`. A [generic native iterator](native-abi.md#generic-native-routines) takes
+`const clu_instance *inst` after `env`. The body function still takes just the environment
+and the yielded slots.
+
+When C drives a CLU iterator, the C body acts as the body of a `for` statement. To leave the loop
+on an error, it saves the error in its environment and returns `CLU_STOP`. The iterator returns
+`CLU_NORMAL` and the C caller handles the saved error. If a native iterator forwards items from
+an inner iterator, it must remember an outer stop and stop both loops. A normal return from the
+inner iterator alone cannot tell it whether the outer body asked to stop.
 
 Because the compiler cannot verify native code, the body function checks each `real` and `bool` that
 a native iterator yields, as a call checks a native procedure's results. A native iterator that
@@ -687,11 +700,6 @@ Use execution tests to check the following cases.
 - A recursive iterator whose caller stops it partway through.
 - An iterator's own signal and an exception raised in the loop body, both caught by handlers
   attached to the `for` statement.
-
-## Left to other work
-
-- **Type parameters.** A parameterized iterator follows whatever convention the type parameter work
-  chooses for parameterized procedures.
 
 ## Rejected alternatives
 

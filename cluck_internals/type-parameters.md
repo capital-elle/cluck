@@ -71,10 +71,11 @@ indirectly through `op_name` constants.
 
 ## Calling conventions and routine values
 
-Direct calls to ordinary compiled routines, libcluck, and native routines keep today's typed
-signatures, as described in [exceptions](exceptions.md), [iterators](iterators.md), and
-[native ABI](native-abi.md). Generic entries and calls through CLU routine values, including
-`where` operations, pass one `i64` per argument. Two-argument generic signatures look like this.
+Direct calls to ordinary compiled routines, unparameterized libcluck operations, and
+unparameterized native routines keep today's typed signatures, as described in
+[exceptions](exceptions.md), [iterators](iterators.md), and [native ABI](native-abi.md). Generic
+entries and calls through CLU routine values, including `where` operations, pass one `i64` per
+argument. Two-argument generic signatures look like this.
 
 ```llvm
 declare i32 @generic_proc(ptr %out, ptr %inst, i64 %a, i64 %b)
@@ -113,8 +114,9 @@ use a full word, including `cvt` results even when `rep = bool`. Payloads of `on
 `variant` always use a full word as well.
 
 Type descriptors also give the element size for `array[t]` and `sequence[t]` and tell libcluck
-whether storage can hold pointers. Cluster words always require GC scanning. Libcluck allocates
-scanned storage with `GC_MALLOC` and pointer-free storage with `GC_MALLOC_ATOMIC`.
+whether storage can hold pointers. Cluster words always require GC scanning. Libcluck uses
+`GC_MALLOC` for scanned storage and `GC_MALLOC_ATOMIC` for pointer-free storage. Arrays keep
+the current rule that all eight-byte element storage is scanned, even for `int`.
 
 When compiling either a `.spc` file or the defining module, cluck expands type sets, rejects
 conflicting signatures for the same operation, and drops duplicates. A cluster routine reuses
@@ -147,8 +149,9 @@ the symbol, so `max[int]` and `max[real]` reference the same entry.
 
 The fingerprint covers the internal ABI version, parameter kinds and positions, the enclosing
 cluster's parameters and restrictions, the public signature, and the ordered operation slots with
-their signatures. Cluck sorts signals by name and identifies cluster types in signatures by name
-and actuals. Instantiating a cluster references its fingerprinted symbol, so adding an unrelated
+their signatures. For native bindings it also covers the binding kind and C name. Cluck sorts
+signals by name and identifies cluster types in signatures by name and actuals.
+Instantiating a cluster references its fingerprinted symbol, so adding an unrelated
 operation to a cluster leaves the symbols of routines that only accept its values unchanged.
 
 Semantic analysis and libcluck use the same canonical keys. Scalar actuals carry a type tag.
@@ -197,12 +200,181 @@ assignment. An unset read signals `failure("uninitialized variable")` (§§8.2.1
 value can be used, including as a routine pointer. Today an unset `own` integer can still read as
 zero.
 
+## Generic operations in libcluck and native C
+
+The CLU expression `max[int](7, 42)` looks the same whether CLU or C implements the procedure.
+The compiler reads the binding from the specification and passes the instance and two words.
+The difference is how C gets `int$lt` and writes the result. The
+[native ABI](native-abi.md#generic-native-routines) specifies the proposed interface.
+The compiler and runtime don't implement it yet.
+
+### Native interface declarations and code generation
+
+A library declares the [earlier example](#example) in `demo.spc`. Put the C name after the
+`where` clause and before `end`. The word `native` has this meaning only in a specification.
+
+```clu
+max = proc [t: type] (a, b: t) returns (t)
+    where t has lt: proctype (t, t) returns (bool)
+    native "demo_max"
+end max
+```
+
+The proposed `cluck native demo.spc` command checks the interface and emits two files.
+
+- `demo.h` includes `<clu/abi.h>`, declares accessors and callback helpers, and maps `demo_max`
+  to a C symbol that includes the routine's interface fingerprint.
+- `demo.o` defines those helpers and the shared CLU entry. The entry calls the C implementation
+  and checks its status and the slots that status defines. Direct calls, routine values and
+  `where` operations all reach the same checks.
+
+The CLU entry takes one word per argument. It passes a bare `t` to C as a `clu_word`, a
+64-bit unsigned integer. It decodes concrete arguments to their usual C types. The opaque
+instance pointer follows `out` for procedures and `env` for iterators. Operations on a generic
+cluster receive it even when they declare no additional parameters.
+
+### A generic native procedure
+
+The C library includes `demo.h` and defines `demo_max` against the generated helpers.
+
+```c
+#include "demo.h"
+
+clu_status demo_max(clu_slot *out, const clu_instance *inst, clu_word a, clu_word b)
+{
+    clu_slot tmp[demo_max_call_t_lt_out_slots];
+    clu_status s = demo_max_call_t_lt(tmp, inst, a, b);
+    if (s == CLU_FAILURE) {
+        out[0].p = tmp[0].p;
+        return s;
+    }
+    clu_store_word(out, demo_max_type_t(inst), tmp[0].b ? b : a);
+    return CLU_NORMAL;
+}
+```
+
+`demo_max_call_t_lt` loads the required routine from the slot the compiler assigned to `lt`.
+It calls that routine with its own instance and checks the returned status. Since `lt` declares
+no signals, only `CLU_NORMAL` and `CLU_FAILURE` are valid. On failure the message in
+`tmp[0].p` goes straight to the caller. On success `tmp[0].b` selects the larger word.
+
+`demo_max_type_t(inst)` returns the opaque descriptor for `t`. With it, `clu_store_word` writes
+one byte for `max[char]` or eight for `max[real]`. The reverse operation, `clu_load_word`, reads
+a callback result of type `t` without touching undefined bytes.
+
+### A generic native iterator
+
+A generic native iterator adds `body` and `env` before `inst` and yields values of type `t` through
+`clu_store_word`. Here is `pair` in `demo.spc` and C.
+
+```clu
+pair = iter [t: type] (a, b: t) yields (t)
+    native "demo_pair"
+end pair
+```
+
+```c
+#include "demo.h"
+
+clu_status demo_pair(
+    clu_slot *out, clu_body body, void *env, const clu_instance *inst, clu_word a, clu_word b)
+{
+    (void)out;
+    clu_slot values[1];
+    clu_store_word(values, demo_pair_type_t(inst), a);
+    if (body(env, values) == CLU_STOP) {
+        return CLU_NORMAL;
+    }
+    clu_store_word(values, demo_pair_type_t(inst), b);
+    (void)body(env, values);
+    return CLU_NORMAL;
+}
+```
+
+The canonical entry in `demo.o` passes a checking body function to `demo_pair` so the wrapper
+validates every yielded slot against `t` before the caller's loop body runs. When the loop leaves
+early with `break`, `return`, `signal`, or an uncaught exception, `body(env, values)` returns
+`CLU_STOP`. `demo_pair` skips the second yield, writes nothing to `out`, and returns `CLU_NORMAL`.
+
+### Constant actuals and per-instance state
+
+When a generic native routine or cluster takes constant parameters of `int`, `real`, `bool`,
+`char`, `string`, or `null`, `cluck native` emits a typed accessor in `demo.h` for each constant
+parameter, such as `demo_next_const_n(inst)` returning `int64_t` for `n: int`. Native code never
+decodes tagged parameter slots directly.
+
+CLU scopes `own` variables to each parameter instantiation (§13.5). Process-wide C globals and
+`static` variables share state across every instantiation and violate that rule. Instead, native C
+requests private per-instance storage through `clu_instance_state(inst, bytes)` keyed by `inst`.
+For state shared across operations of a parameterized cluster, C passes the enclosing instance from
+`clu_instance_cluster(inst)`. On first use for a given instance, libcluck allocates zeroed,
+GC-scanned storage and attaches it to that instance. Later calls on the same instance receive the
+same pointer. Because the collector scans that block, CLU values stored in it stay alive without
+manual roots. If first-use allocation fails, `clu_instance_state` returns null and leaves the
+pointer unset so the routine can return `clu_fail(out, NULL)` and a later call can retry. See
+[native ABI](native-abi.md#generic-native-routines) for the full API, panic conditions, and
+lifetime rules.
+
+### Tracing `array[t]$copy` in libcluck
+
+Built-in generic operations in libcluck share the same descriptor and routine-record model without
+needing third-party `.spc` wrappers. Consider `array[t]$copy`, which requires
+`where t has copy: proctype (t) returns (t)` and declares no signals.
+
+1. At compile time, cluck checks that `t` provides `copy` with the required signature. On a direct
+   call, the compiler passes `out`, the source array `a`, `t`'s type descriptor, and `t$copy`'s
+   canonical `{entry, inst}` routine record to libcluck. When `array[t]$copy` is used as a routine
+   value or passed in a `where` slot, libcluck interns a routine record whose word-ABI generic
+   entry extracts that descriptor and `t$copy` record from its instance.
+2. Following Appendix II.7, libcluck first makes a shallow copy with the same low bound and
+   size. It allocates a scanned header, scanned eight-byte storage or pointer-free byte storage,
+   and copies the live elements. An empty array needs no element calls. Allocation failure
+   signals `failure("out of memory")`.
+3. Libcluck walks that private copy in index order. A callback can mutate the original through
+   an alias, even reallocating its storage. The private copy keeps the remaining elements alive
+   and preserves their order.
+4. For each element, libcluck loads one word, zero-extending a byte if needed. It calls the
+   supplied entry with a local `clu_slot elem_out[1]`, the copy routine's instance and the word.
+   On `CLU_NORMAL` it reads the result at the descriptor's width and replaces that element.
+5. On `CLU_FAILURE`, libcluck forwards the message from `elem_out[0].p` and abandons the partial
+   copy. Any other nonzero status calls `CLU_RT_bad_status`. Only after all elements succeed
+   does libcluck publish the new array in `out[0].p` and return `CLU_NORMAL`.
+
+### Acceptance cases
+
+- Call `max[int](7, 42)` and `max[char]('a', 'z')` to cover eight-byte and one-byte `clu_store_word`
+  stores. Reject `max[bool]` at compile time, and propagate a `failure` raised inside `t$lt` with
+  its original message intact.
+- Assign `max[int]` to a `proctype` variable, call it indirectly, and verify that `=` and `similar`
+  identify two evaluations of `max[int]` across files. Compare `next[1]` with `next[2]` to check
+  distinct instances with the same signature. An indirect call to `max[real]` must still abort
+  on an invalid C status or an invalid `real` result.
+- Iterate over `pair[char]` and `pair[string]`, leave a loop with `break` after the first yield to
+  verify `CLU_STOP` skips the second yield and returns normally, and nest two `for` loops over
+  `pair` to verify re-entrancy.
+- Instantiate a generic native routine with two distinct constant actuals and with two distinct
+  types. Verify that each instance reads its own constant actual, allocates its own zeroed
+  GC-scanned state block on first use, and keeps CLU pointers in that block alive across garbage
+  collection. Confirm that distinct instances have separate state and repeated calls to the same
+  instance share state.
+- Change the signature of `max` in `demo.spc`, rebuild `demo.o`, and link against an old C object
+  compiled with the previous `demo.h`. Confirm that the link fails because the fingerprinted
+  C symbol no longer matches.
+- Run `array[t]$copy` on an empty `array[int]`, an `array[char]` in pointer-free storage, an
+  `array[string]` in scanned storage, and a nested `array[array[int]]`, and verify that mutating an
+  inner copied array leaves the original unchanged. Also test a cluster whose `t$copy` mutates the
+  source array through an alias or signals `failure` mid-copy, and verify the failure propagates
+  without corrupting memory.
+
 ## Compatibility
 
 Today a routine value is a bare function pointer. Changing it to a pointer to a record means
 rebuilding all compiled CLU objects and libcluck together. Cluck will add a version to ordinary
 routine symbols and the runtime initialization symbol so incompatible callers, callees, and
-runtimes fail to link. The native ABI in `include/clu/abi.h` stays unparameterized and unchanged.
+runtimes fail to link. Existing unparameterized native routines keep their typed calling convention
+and declarations in `include/clu/abi.h`. Parameterized native routines add opaque types and helpers
+to `include/clu/abi.h` and require rebuilding generated native headers and binding objects when the
+internal ABI version changes.
 
 ## How Portable CLU implements type parameters
 
