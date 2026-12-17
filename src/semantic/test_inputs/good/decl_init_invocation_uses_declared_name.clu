@@ -1,0 +1,19 @@
+divmod = proc(a, b: int) returns (int, int)
+    return (a / b, a // b)
+end divmod
+
+start_up = proc()
+    q, r: int := divmod(q, 2)
+end start_up
+
+pair = proc(b: bool) returns (bool, int)
+    return (b, 0)
+end pair
+
+skipped = proc()
+    a: bool := false cand a
+    b: bool, i: int := pair(true cor b)
+    x: int
+    if a then x := 1 else x := i end
+    return_value: int := x except when failure (n: int): end
+end skipped

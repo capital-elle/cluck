@@ -1,0 +1,5 @@
+read = proc(set: bool) returns (int)
+    n: int
+    if set then n := 0 end
+    return (n) except when failure (wrong: int): return (wrong) end
+end read

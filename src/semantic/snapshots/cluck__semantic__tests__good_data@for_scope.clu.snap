@@ -60,7 +60,7 @@ res: |-
                                                   TypedExpression {
                                                       typ: Int,
                                                       exp: Primary(
-                                                          Identifier(
+                                                          CheckedIdentifier(
                                                               "i",
                                                           ),
                                                       ),
@@ -173,7 +173,7 @@ res: |-
                               exp: TypedExpression {
                                   typ: Int,
                                   exp: Primary(
-                                      Identifier(
+                                      CheckedIdentifier(
                                           "j",
                                       ),
                                   ),

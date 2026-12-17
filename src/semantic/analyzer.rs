@@ -61,6 +61,8 @@ pub struct Analyzer<'lib> {
     /// `signal`.
     cur_signals: Option<&'lib [ExceptionSpec]>,
     scope_list: Vec<HashMap<String, Binding>>,
+    /// Variables assigned on every path to the current statement. Active names are unique (§8.1).
+    assigned: HashSet<String>,
     /// The cluster whose headings or routines are being analyzed, if any.
     cur_cluster: Option<CurrentCluster>,
     /// Which of the current routine's results and exception values its heading declares `cvt`.
@@ -90,7 +92,7 @@ pub struct Analyzer<'lib> {
 #[derive(Debug)]
 struct HandlerFrame {
     handlers: Vec<HandlerEntry>,
-    has_others: bool,
+    others: Option<Join>,
 }
 
 #[derive(Debug)]
@@ -98,6 +100,26 @@ struct HandlerEntry {
     names: Vec<String>,
     accepts_exit: bool,
     caught: Vec<(String, Vec<TypeSpec>)>,
+    incoming: Join,
+}
+
+/// Intersect assignments from paths that reach the same point. None means no incoming path.
+#[derive(Debug, Default)]
+struct Join(Option<HashSet<String>>);
+
+impl Join {
+    fn include(&mut self, assigned: &HashSet<String>) {
+        match &mut self.0 {
+            Some(common) => common.retain(|name| assigned.contains(name)),
+            None => self.0 = Some(assigned.clone()),
+        }
+    }
+
+    fn fallthrough(&mut self, body: &Body, assigned: &HashSet<String>) {
+        if !body.terminates() {
+            self.include(assigned);
+        }
+    }
 }
 
 impl HandlerEntry {
@@ -121,6 +143,7 @@ impl<'lib> Analyzer<'lib> {
             cur_outputs: None,
             cur_signals: None,
             scope_list: vec![HashMap::new()],
+            assigned: HashSet::new(),
             cur_cluster: None,
             cur_cvt: CvtResults::default(),
             invocations: BTreeSet::new(),
@@ -140,7 +163,9 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<T, SemanticError> {
         self.scope_list.push(HashMap::new());
         let result = analyze(self);
-        self.scope_list.pop();
+        for name in self.scope_list.pop().unwrap().keys() {
+            self.assigned.remove(name);
+        }
         result
     }
 
@@ -159,9 +184,10 @@ impl<'lib> Analyzer<'lib> {
                     names,
                     accepts_exit,
                     caught: Vec::new(),
+                    incoming: Join::default(),
                 })
                 .collect(),
-            has_others,
+            others: has_others.then(Join::default),
         };
         self.handler_frames.push(frame);
         let result = analyze(self);
@@ -181,9 +207,11 @@ impl<'lib> Analyzer<'lib> {
                 .iter_mut()
                 .find(|entry| entry.names.iter().any(|n| n == name))
             {
+                entry.incoming.include(&self.assigned);
                 return Some(entry);
             }
-            if frame.has_others {
+            if let Some(others) = &mut frame.others {
+                others.include(&self.assigned);
                 return None;
             }
         }
@@ -589,6 +617,7 @@ impl<'lib> Analyzer<'lib> {
         outputs: RoutineOutputs<'lib>,
         signals: &'lib [ExceptionSpec],
     ) -> Result<Routine, SemanticError> {
+        let outer = std::mem::take(&mut self.assigned);
         let prev_outputs = self.cur_outputs.replace(outputs);
         let prev_signals = self.cur_signals.replace(signals);
         let result = self.in_routine_scope(ast, |analyzer, heading| {
@@ -613,6 +642,7 @@ impl<'lib> Analyzer<'lib> {
                 }),
             })
         });
+        self.assigned = outer;
         self.cur_outputs = prev_outputs;
         self.cur_signals = prev_signals;
         result
@@ -781,6 +811,7 @@ impl<'lib> Analyzer<'lib> {
             let (typ, abstract_typ) = self.heading_type(&decl.typ)?;
             for name in &decl.names {
                 self.insert_variable_binding(name.clone(), typ.clone());
+                self.assigned.insert(name.clone());
             }
             args.push(Decl {
                 names: decl.names.clone(),
@@ -847,7 +878,10 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         ast: &ast::RoutineBody,
     ) -> Result<RoutineBody, SemanticError> {
+        // A recursive or later call can skip incomplete own initializers (§13.5).
+        let formals = self.assigned.clone();
         let own_vars = self.process_own_vars(&ast.own_vars)?;
+        self.assigned = formals;
         let statements = self.process_statements(&ast.statements)?;
         Ok(RoutineBody {
             own_vars,
@@ -889,7 +923,7 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn process_statement(&mut self, ast: &ast::Statement) -> Result<Statement, SemanticError> {
-        match ast {
+        let statement = match ast {
             ast::Statement::Return(exprs) => self.process_return(exprs),
             ast::Statement::Yield(exprs) => self.process_yield(exprs),
             ast::Statement::Signal { name, values } => self.process_signal(name, values),
@@ -952,7 +986,23 @@ impl<'lib> Analyzer<'lib> {
             ast::Statement::Invocation { target, args } => {
                 self.process_invocation_statement(target, args)
             }
+        }?;
+        // A failing right-hand side reaches its handler before any target is written.
+        match &statement {
+            Statement::InitializeVariable { name, .. } | Statement::Assign { name, .. } => {
+                self.assigned.insert(name.clone());
+            }
+            Statement::DeclInit { vars, .. } => {
+                self.assigned.extend(vars.iter().map(|(n, _)| n.clone()))
+            }
+            Statement::MultiAssign { names, .. }
+            | Statement::MultiAssignInvocation { names, .. }
+            | Statement::MultiAssignBuiltinCall { names, .. } => {
+                self.assigned.extend(names.iter().cloned())
+            }
+            _ => {}
         }
+        Ok(statement)
     }
 
     /// `return` passes back the procedure's results. An iterator's `return` just finishes it, so
@@ -1167,6 +1217,7 @@ impl<'lib> Analyzer<'lib> {
         handlers: &[ast::Spanned<ast::WhenHandler>],
         others: Option<&ast::Spanned<ast::OthersHandler>>,
     ) -> Result<Statement, SemanticError> {
+        let before = self.assigned.clone();
         // The attached statement is not a scoping unit (§8.1), so declarations in it remain
         // visible in the handlers and after the `except` statement.
         let (statement, frame) = self.with_handler_frame(
@@ -1182,24 +1233,49 @@ impl<'lib> Analyzer<'lib> {
             },
         )?;
         check_duplicate_handlers(handlers)?;
+        let mut after = Join::default();
+        if !statement.terminates() {
+            after.include(&self.assigned);
+        }
         let mut resolved_handlers = Vec::with_capacity(handlers.len());
         for (handler, entry) in handlers.iter().zip(frame.handlers) {
-            resolved_handlers.push(
-                self.process_when_handler(&handler.node, &entry.caught)
-                    .map_err(|error| error.at(handler.span))?,
-            );
+            let reachable = entry.incoming.0.is_some();
+            self.enter_handler(entry.incoming, &before);
+            let resolved = self
+                .process_when_handler(&handler.node, &entry.caught)
+                .map_err(|error| error.at(handler.span))?;
+            if reachable {
+                after.fallthrough(&resolved.body, &self.assigned);
+            }
+            resolved_handlers.push(resolved);
         }
-        let others = others
-            .map(|others| {
-                self.process_others_handler(&others.node)
-                    .map_err(|error| error.at(others.span))
-            })
-            .transpose()?;
+        let others = if let Some(handler) = others {
+            let incoming = frame.others.unwrap();
+            let reachable = incoming.0.is_some();
+            self.enter_handler(incoming, &before);
+            let resolved = self
+                .process_others_handler(&handler.node)
+                .map_err(|error| error.at(handler.span))?;
+            if reachable {
+                after.fallthrough(&resolved.body, &self.assigned);
+            }
+            Some(resolved)
+        } else {
+            None
+        };
+        self.assigned = after.0.unwrap_or(before);
         Ok(Statement::Except {
             statement: Box::new(statement),
             handlers: resolved_handlers,
             others,
         })
+    }
+
+    fn enter_handler(&mut self, incoming: Join, before: &HashSet<String>) {
+        // A nested block can have locals that have gone out of scope at the handler.
+        let mut assigned = incoming.0.unwrap_or_else(|| before.clone());
+        assigned.retain(|name| self.in_scope(name));
+        self.assigned = assigned;
     }
 
     fn process_when_handler(
@@ -1224,6 +1300,7 @@ impl<'lib> Analyzer<'lib> {
                         let decl = analyzer.process_declaration(decl)?;
                         for name in &decl.names {
                             analyzer.insert_variable_binding(name.clone(), decl.typ.clone());
+                            analyzer.assigned.insert(name.clone());
                             vars.push((name.clone(), decl.typ.clone()));
                         }
                     }
@@ -1259,6 +1336,7 @@ impl<'lib> Analyzer<'lib> {
                 let typ = analyzer.process_typespec(typ)?;
                 check_expression_type(&typ, &TypeSpec::String)?;
                 analyzer.insert_variable_binding(name.clone(), typ);
+                analyzer.assigned.insert(name.clone());
                 Some(name.clone())
             } else {
                 None
@@ -1279,9 +1357,9 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Statement, SemanticError> {
         self.ensure_no_lexical_binding(name)?;
         let typ = self.process_typespec(typ)?;
+        self.bind_variable(name, typ.clone())?;
         let initializer = self.process_expression(exp)?;
         check_expression_type(&initializer.typ, &typ)?;
-        self.bind_variable(name, typ.clone())?;
         Ok(Statement::InitializeVariable {
             name: name.to_owned(),
             typ,
@@ -1419,15 +1497,13 @@ impl<'lib> Analyzer<'lib> {
             let typ = self.process_typespec(&decl.typ)?;
             vars.extend(decl.names.iter().map(|name| (name.clone(), typ.clone())));
         }
-        // Like a single-variable initialization, the invocation can't refer to the
-        // variables it initializes.
+        for (name, typ) in &vars {
+            self.bind_variable(name, typ.clone())?;
+        }
         let call = self.process_call(target, args, CallKind::Procedure)?;
         check_assignment_count(vars.len(), call.returns().len())?;
         let var_types: Vec<TypeSpec> = vars.iter().map(|(_, typ)| typ.clone()).collect();
         check_result_types(call.returns(), &var_types)?;
-        for (name, typ) in &vars {
-            self.bind_variable(name, typ.clone())?;
-        }
         let names = vars.iter().map(|(name, _)| name.clone()).collect();
         Ok(Statement::DeclInit {
             vars,
@@ -1443,8 +1519,18 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Statement, SemanticError> {
         let cond = self.process_expression(condition)?;
         check_expression_type(&cond.typ, &TypeSpec::Bool)?;
+        let before = self.assigned.clone();
+        let mut after = Join::default();
         let then = self.process_body(then)?;
+        after.fallthrough(&then, &self.assigned);
+        self.assigned.clone_from(&before);
         let else_ = else_.map(|b| self.process_body(b)).transpose()?;
+        if let Some(body) = &else_ {
+            after.fallthrough(body, &self.assigned);
+        } else {
+            after.include(&before);
+        }
+        self.assigned = after.0.unwrap_or(before);
         Ok(Statement::If {
             condition: cond,
             then,
@@ -1466,12 +1552,17 @@ impl<'lib> Analyzer<'lib> {
         let tags = Arc::clone(tags);
         let mut covered = vec![false; tags.as_slice().len()];
         let mut resolved = Vec::with_capacity(arms.len());
+        let before = self.assigned.clone();
+        let mut after = Join::default();
         for arm in arms {
-            resolved.push(
-                self.process_tag_arm(&subject.typ, &tags, &mut covered, &arm.node)
-                    .map_err(|error| error.at(arm.span))?,
-            );
+            self.assigned.clone_from(&before);
+            let resolved_arm = self
+                .process_tag_arm(&subject.typ, &tags, &mut covered, &arm.node)
+                .map_err(|error| error.at(arm.span))?;
+            after.fallthrough(&resolved_arm.body, &self.assigned);
+            resolved.push(resolved_arm);
         }
+        self.assigned.clone_from(&before);
         let uncovered = tags.iter().zip(&covered).find(|(_, &covered)| !covered);
         let others = match (others, uncovered) {
             (Some(others), Some(_)) => Some(
@@ -1491,6 +1582,10 @@ impl<'lib> Analyzer<'lib> {
             }
             (None, None) => None,
         };
+        if let Some(body) = &others {
+            after.fallthrough(body, &self.assigned);
+        }
+        self.assigned = after.0.unwrap_or(before);
         Ok(Statement::TagCase {
             subject,
             arms: resolved,
@@ -1533,6 +1628,7 @@ impl<'lib> Analyzer<'lib> {
                         check_expression_type(&typ, &tags.as_slice()[index].typ)?;
                     }
                     analyzer.insert_variable_binding(name.clone(), typ.clone());
+                    analyzer.assigned.insert(name.clone());
                     Some((name.clone(), typ))
                 }
                 None => None,
@@ -1595,9 +1691,14 @@ impl<'lib> Analyzer<'lib> {
                 Call::Routine { name, args, .. } => (IteratorTarget::Routine(name), args),
                 Call::Builtin { op, args } => (IteratorTarget::Builtin(op), args),
             };
+            let before = analyzer.assigned.clone();
+            analyzer
+                .assigned
+                .extend(vars.iter().map(|(name, _)| name.clone()));
             analyzer.loop_depth += 1;
             let statements = analyzer.process_statements(&body.statements);
             analyzer.loop_depth -= 1;
+            analyzer.assigned = before;
             Ok(Statement::For {
                 declares: matches!(bindings, ast::ForBindings::Declarations(_)),
                 vars,
@@ -1617,9 +1718,12 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Statement, SemanticError> {
         let cond = self.process_expression(condition)?;
         check_expression_type(&cond.typ, &TypeSpec::Bool)?;
+        // Outer bindings can only gain assignments, and the loop may run zero times.
+        let before = self.assigned.clone();
         self.loop_depth += 1;
         let body = self.process_body(body);
         self.loop_depth -= 1;
+        self.assigned = before;
         Ok(Statement::While {
             condition: cond,
             body: body?,
@@ -1787,10 +1891,13 @@ impl<'lib> Analyzer<'lib> {
             ast::Primary::Identifier(name) => match self.lookup(name) {
                 Some(Binding::Variable(typ)) => {
                     let typ = typ.clone();
-                    if matches!(typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) {
+                    let read = if self.assigned.contains(name) {
+                        Primary::Identifier(name.clone())
+                    } else {
                         self.raise_failure();
-                    }
-                    Ok(typed(typ, Primary::Identifier(name.clone())))
+                        Primary::CheckedIdentifier(name.clone())
+                    };
+                    Ok(typed(typ, read))
                 }
                 Some(Binding::Constant { typ, value }) => {
                     let allocates = matches!(
@@ -1978,11 +2085,6 @@ impl<'lib> Analyzer<'lib> {
             ))?;
         let abstract_typ = TypeSpec::Cluster(cluster.name.clone());
         let rep = cluster.rep.clone();
-        if matches!(conversion, Conversion::Down)
-            && matches!(rep, TypeSpec::Procedure(_) | TypeSpec::Iterator(_))
-        {
-            self.raise_failure();
-        }
         Ok(match conversion {
             Conversion::Up => TypedExpression {
                 exp: Expression::Up(Box::new(self.process_expression_of_type(operand, &rep)?)),
@@ -2658,7 +2760,9 @@ impl Call<'_> {
                 args,
             } => {
                 let label = match &target.exp {
-                    Expression::Primary(Primary::Identifier(name)) => name.as_str(),
+                    Expression::Primary(
+                        Primary::Identifier(name) | Primary::CheckedIdentifier(name),
+                    ) => name.as_str(),
                     _ => "procedure value",
                 };
                 let typ = single_result(label, &signature.results)?.clone();
@@ -3741,6 +3845,43 @@ mod tests {
                 got: String::new(),
             })
         };
+
+        // A mismatched failure handler is legal only if the read is definitely assigned.
+        for body in [
+            "while false do x := 1 end",
+            "for x in int$from_to(2, 1) do end",
+            "tagcase t tag a: x := 1 tag b: end",
+        ] {
+            check(
+                &format!(
+                    "p = proc(t: oneof[a, b: null]) x: int {body}
+                          y: int := x except when failure (n: int): end end p"
+                ),
+                failure_mismatch(),
+            );
+        }
+        check(
+            "p = proc(t: oneof[a, b: null]) x: int
+                tagcase t tag a: x := 1 tag b: x := 2 end
+                y: int := x except when failure (n: int): end
+             end p",
+            Ok(()),
+        );
+        check(
+            "p = proc() x: int
+                begin x := 42 exit done end except when done:
+                    y: int := x except when failure (n: int): end
+                end
+             end p",
+            Ok(()),
+        );
+        check(
+            "p = proc() begin x: int := 42 exit done end except when done:
+                x: int
+                y: int := x except when failure (n: int): end
+             end end p",
+            failure_mismatch(),
+        );
 
         // Constructors raise `failure(string)`.
         check(

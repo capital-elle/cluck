@@ -125,7 +125,7 @@ res: |-
                                                           TypedExpression {
                                                               typ: Int,
                                                               exp: Primary(
-                                                                  Identifier(
+                                                                  CheckedIdentifier(
                                                                       "count",
                                                                   ),
                                                               ),
@@ -167,7 +167,7 @@ res: |-
                                                       Int,
                                                   ),
                                                   exp: Primary(
-                                                      Identifier(
+                                                      CheckedIdentifier(
                                                           "seen",
                                                       ),
                                                   ),
@@ -209,7 +209,7 @@ res: |-
                                                   exp: TypedExpression {
                                                       typ: Int,
                                                       exp: Primary(
-                                                          Identifier(
+                                                          CheckedIdentifier(
                                                               "count",
                                                           ),
                                                       ),
@@ -233,7 +233,7 @@ res: |-
                                                               TypedExpression {
                                                                   typ: Int,
                                                                   exp: Primary(
-                                                                      Identifier(
+                                                                      CheckedIdentifier(
                                                                           "count",
                                                                       ),
                                                                   ),
@@ -241,7 +241,7 @@ res: |-
                                                               TypedExpression {
                                                                   typ: Int,
                                                                   exp: Primary(
-                                                                      Identifier(
+                                                                      CheckedIdentifier(
                                                                           "first",
                                                                       ),
                                                                   ),

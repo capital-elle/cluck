@@ -109,7 +109,8 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                     .as_pointer_value(),
             )),
             sem_tree::Primary::Indirect(_) => Err(CodeGenError::UnsupportedType),
-            sem_tree::Primary::Identifier(var_name) => {
+            sem_tree::Primary::Identifier(var_name)
+            | sem_tree::Primary::CheckedIdentifier(var_name) => {
                 Ok(context.load_for_symbol(var_name)?.as_any_value_enum())
             }
             sem_tree::Primary::Invocation { target, args } => {

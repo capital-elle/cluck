@@ -374,7 +374,8 @@ fn desugar_primary(primary: Primary) -> Primary {
         | Primary::RealLiteral(_)
         | Primary::CharLiteral(_)
         | Primary::StringLiteral(_)
-        | Primary::Identifier(_) => primary,
+        | Primary::Identifier(_)
+        | Primary::CheckedIdentifier(_) => primary,
     }
 }
 

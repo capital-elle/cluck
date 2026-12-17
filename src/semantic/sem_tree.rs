@@ -885,6 +885,8 @@ pub enum Primary {
     CharLiteral(CluChar),
     StringLiteral(CluString),
     Identifier(String),
+    /// A variable read that may raise failure("uninitialized variable") (§8.2.1).
+    CheckedIdentifier(String),
     RoutineRef(String),
     /// A built-in operation used as a routine value (§10.3).
     BuiltinRef(ResolvedOp),

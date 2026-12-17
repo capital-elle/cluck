@@ -201,7 +201,8 @@ impl BufferSizer<'_, '_> {
             | Primary::RealLiteral(_)
             | Primary::CharLiteral(_)
             | Primary::StringLiteral(_)
-            | Primary::Identifier(_) => Ok(()),
+            | Primary::Identifier(_)
+            | Primary::CheckedIdentifier(_) => Ok(()),
             Primary::Invocation { target, args } => self.invocation(target, args),
             Primary::BuiltinCall { op, args } => self.builtin(op, args),
             Primary::ChainedCall { op, first, rest } => {

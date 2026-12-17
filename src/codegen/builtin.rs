@@ -133,7 +133,9 @@ pub(super) fn actual_expression_type(
                 Primary::RealLiteral(_) => return Ok(TypeSpec::Real),
                 Primary::CharLiteral(_) => return Ok(TypeSpec::Char),
                 Primary::StringLiteral(_) => return Ok(TypeSpec::String),
-                Primary::Identifier(name) => return context.symbol_type(name),
+                Primary::Identifier(name) | Primary::CheckedIdentifier(name) => {
+                    return context.symbol_type(name)
+                }
                 Primary::Invocation { target, .. } => {
                     return match context.proc_signature(target)?.results.as_slice() {
                         [result] => Ok(result.clone()),
