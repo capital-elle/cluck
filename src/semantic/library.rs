@@ -383,6 +383,7 @@ mod tests {
     fn procedure(name: &str, arg_list: Vec<Decl>) -> Spanned<TopLevelItem> {
         Spanned::new(
             TopLevelItem::Procedure(Procedure {
+                parameters: Vec::new(),
                 name: name.to_owned(),
                 arg_list,
                 returns: Vec::new(),

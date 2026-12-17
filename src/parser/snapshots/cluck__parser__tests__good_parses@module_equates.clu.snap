@@ -70,6 +70,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -102,6 +103,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "check_limit",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Bool,

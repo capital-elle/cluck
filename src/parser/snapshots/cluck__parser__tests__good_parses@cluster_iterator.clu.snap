@@ -20,6 +20,7 @@ res: |-
           Cluster(
               Cluster {
                   name: "bag",
+                  parameters: [],
                   operations: [
                       "create",
                       "elements",
@@ -33,6 +34,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "create",
+                              parameters: [],
                               arg_list: [],
                               returns: [
                                   Cvt,
@@ -63,6 +65,7 @@ res: |-
                       Iterator(
                           Iter {
                               name: "elements",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [

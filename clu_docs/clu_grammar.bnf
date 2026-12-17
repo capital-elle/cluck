@@ -20,8 +20,7 @@
 <cluster> ::= <idn> "=" "cluster" <opt-parms> "is" <idn-list> <opt-where> <opt-semicolon> <cluster-body> "end" <idn> <opt-semicolon>
 
 <opt-parms> ::= <parms> | <empty>
-<parms> ::= "[" <opt-parm-list> "]"
-<opt-parm-list> ::= <parm-list> | <empty>
+<parms> ::= "[" <parm-list> "]"
 <parm-list> ::= <parm> | <parm-list> "," <parm>
 <parm> ::= <idn-list> ":" "type"
          | <idn-list> ":" <type-spec>

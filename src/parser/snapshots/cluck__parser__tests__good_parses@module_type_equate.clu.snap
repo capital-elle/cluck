@@ -20,6 +20,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "f",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

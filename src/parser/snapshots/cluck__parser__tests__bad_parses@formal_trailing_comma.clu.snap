@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/formal_trailing_comma.clu
+---
+src: |
+  bad = iter [t: type,] () end bad
+err: |
+  unexpected token ], expected identifier at line 1, columns 21-22

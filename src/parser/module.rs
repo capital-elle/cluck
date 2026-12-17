@@ -7,9 +7,9 @@ use super::{
     body::{parse_own_vars, parse_routine_body},
     cover,
     equate::parse_module_equate_list,
-    parse_parenthesized_list,
+    parse_comma_list, parse_parenthesized_list,
     typespec::{parse_identifier, parse_typespec},
-    unexpected_syntax, ParseError, SyntaxExpectation,
+    unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
 
 /// This is the normal way and the normal entry point for compiling a CLU program
@@ -46,9 +46,10 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
 }
 
 /// Parse a cluster definition after `name = cluster`:
-/// cluster      = idn "=" "cluster" "is" idn, ... cluster_body "end" idn
+/// cluster      = idn "=" "cluster" [parms] "is" idn, ... cluster_body "end" idn
 /// cluster_body = { equate } "rep" "=" type_spec { equate } { own_var } routine { routine }
 fn parse_cluster(ts: &mut TokenStream, name: String) -> Result<ast::Cluster, ParseError> {
+    let parameters = parse_parameters(ts)?;
     ts.expect_next(&Token::Is)?;
     let mut operations = vec![parse_spanned_identifier(ts)?];
     while ts.eat_if(&Token::Comma) {
@@ -87,6 +88,7 @@ fn parse_cluster(ts: &mut TokenStream, name: String) -> Result<ast::Cluster, Par
     parse_end_name(ts, &name)?;
     Ok(ast::Cluster {
         name,
+        parameters,
         operations,
         equates,
         rep,
@@ -101,7 +103,27 @@ fn parse_spanned_identifier(ts: &mut TokenStream) -> Result<ast::Spanned<String>
     Ok(ast::Spanned::new(name, span))
 }
 
+fn parse_parameters(ts: &mut TokenStream) -> Result<Vec<ast::Parameter>, ParseError> {
+    if !ts.eat_if(&Token::LBracket) {
+        return Ok(vec![]);
+    }
+    parse_comma_list(ts, ListDelimiter::Bracket, |ts| {
+        let mut names = vec![parse_spanned_identifier(ts)?];
+        while ts.eat_if(&Token::Comma) {
+            names.push(parse_spanned_identifier(ts)?);
+        }
+        ts.expect_next(&Token::Colon)?;
+        let kind = if ts.eat_if(&Token::Type) {
+            ast::ParameterKind::Type
+        } else {
+            ast::ParameterKind::Constant(parse_typespec(ts)?)
+        };
+        Ok(ast::Parameter { names, kind })
+    })
+}
+
 struct RoutineParts {
+    parameters: Vec<ast::Parameter>,
     arg_list: Vec<ast::Decl>,
     results: Vec<ast::TypeSpec>,
     signals: Vec<ast::ExceptionSpec>,
@@ -113,6 +135,7 @@ fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::Procedure, Pars
     let parts = parse_routine_parts(ts, &name, &Token::Returns)?;
     Ok(ast::Procedure {
         name,
+        parameters: parts.parameters,
         arg_list: parts.arg_list,
         returns: parts.results,
         signals: parts.signals,
@@ -125,6 +148,7 @@ fn parse_iter(ts: &mut TokenStream, name: String) -> Result<ast::Iter, ParseErro
     let parts = parse_routine_parts(ts, &name, &Token::Yields)?;
     Ok(ast::Iter {
         name,
+        parameters: parts.parameters,
         arg_list: parts.arg_list,
         yields: parts.results,
         signals: parts.signals,
@@ -137,6 +161,7 @@ fn parse_routine_parts(
     name: &str,
     results_keyword: &Token,
 ) -> Result<RoutineParts, ParseError> {
+    let parameters = parse_parameters(ts)?;
     ts.expect_next(&Token::LParen)?;
     let arg_list = parse_arg_list(ts)?;
     ts.expect_next(&Token::RParen)?;
@@ -148,6 +173,7 @@ fn parse_routine_parts(
 
     parse_end_name(ts, name)?;
     Ok(RoutineParts {
+        parameters,
         arg_list,
         results,
         signals,

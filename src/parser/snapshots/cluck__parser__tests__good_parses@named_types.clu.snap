@@ -19,6 +19,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "echo",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

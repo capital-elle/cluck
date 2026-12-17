@@ -17,6 +17,7 @@ res: |-
           Iterator(
               Iter {
                   name: "it",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

@@ -39,6 +39,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "p",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,

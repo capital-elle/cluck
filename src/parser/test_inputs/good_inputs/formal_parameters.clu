@@ -1,0 +1,15 @@
+first = proc [t, u: type, n: int] (a: t, b: u) returns (t)
+    return (a)
+end first
+
+count = iter [lo, hi: limit] () yields (int)
+    limit = int
+    yield (lo)
+end count
+
+box = cluster [t: type] is get
+    rep = t
+    get = proc [flag: bool] (x: cvt) returns (t)
+        return (x)
+    end get
+end box
