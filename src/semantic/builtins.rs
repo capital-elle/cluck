@@ -1701,7 +1701,7 @@ impl ResolvedOp {
         }
     }
 
-    /// The symbol of the operation's entry point as a procedure value, or `None` if it would be
+    /// The symbol of the operation's entry point as a routine value, or `None` if it would be
     /// longer than `ENTRY_SYMBOL_LIMIT`.
     pub fn entry_symbol(&self) -> Option<String> {
         enum Piece<'a> {

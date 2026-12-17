@@ -1,0 +1,16 @@
+t0 = record[a, b: int]
+t1 = record[a, b: t0]
+t2 = record[a, b: t1]
+t3 = record[a, b: t2]
+t4 = record[a, b: t3]
+t5 = record[a, b: t4]
+t6 = record[a, b: t5]
+t7 = record[a, b: t6]
+t8 = record[a, b: t7]
+t9 = record[a, b: t8]
+t10 = record[a, b: t9]
+t11 = record[a, b: t10]
+t12 = record[a, b: t11]
+start_up = proc ()
+    it: itertype (array[t12]) yields (t12) := array[t12]$elements
+end start_up
