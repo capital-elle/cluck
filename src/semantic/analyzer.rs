@@ -481,22 +481,36 @@ impl<'lib> Analyzer<'lib> {
         owner: &str,
         parameters: &[ast::Parameter],
     ) -> Result<(), SemanticError> {
-        if !self.defer_constants && !parameters.is_empty() && self.lib.parameters(owner).is_none() {
-            return Err(SemanticError::InvalidState);
-        }
+        let mut registered = self.lib.parameters(owner).unwrap_or_default().iter();
         for group in parameters {
             for name in &group.names {
                 self.ensure_no_lexical_binding(&name.node)
                     .and_then(|()| self.declare_local(&name.node))
                     .map_err(|e| e.at(name.span))?;
-                let binding = match group.kind {
-                    ast::ParameterKind::Type => {
+                let binding = match (&group.kind, registered.next()) {
+                    (ast::ParameterKind::Type, None) if self.defer_constants => {
                         Binding::Type(TypeSpec::Parameter(Arc::new(FormalId {
                             owner: owner.to_owned(),
                             name: name.node.clone(),
                         })))
                     }
-                    ast::ParameterKind::Constant(_) => Binding::Deferred,
+                    (ast::ParameterKind::Constant(_), None) if self.defer_constants => {
+                        Binding::Deferred
+                    }
+                    (ast::ParameterKind::Type, Some(Parameter::Type(id)))
+                        if id.name == name.node =>
+                    {
+                        Binding::Type(TypeSpec::Parameter(id.clone()))
+                    }
+                    (ast::ParameterKind::Constant(_), Some(Parameter::Constant(id, typ)))
+                        if id.name == name.node =>
+                    {
+                        Binding::Constant {
+                            typ: typ.clone(),
+                            value: ConstValue::Parameter(id.clone(), typ.clone()),
+                        }
+                    }
+                    _ => return Err(SemanticError::InvalidState),
                 };
                 self.cur_scope().insert(name.node.clone(), binding);
             }

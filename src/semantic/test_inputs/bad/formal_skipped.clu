@@ -1,0 +1,3 @@
+f = proc [flag: bool] ()
+    bad = true cor flag
+end f

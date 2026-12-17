@@ -895,6 +895,7 @@ pub struct FieldInit {
 /// syntheses of multiple expressions,
 #[derive(Debug, Clone, PartialEq)]
 pub enum Primary {
+    Parameter(Arc<FormalId>),
     Nil,
     BoolLiteral(bool),
     IntLiteral(i64),

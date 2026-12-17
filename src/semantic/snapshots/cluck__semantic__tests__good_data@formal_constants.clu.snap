@@ -1,0 +1,232 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/formal_constants.clu
+---
+src: |
+  next = proc [n: size] () returns (int)
+      offset = limit
+      limit = (n)
+      size = int
+      return (offset + 1)
+  end next
+
+  range = cluster [lo: index] is bounds
+      index = int
+      rep = index
+      low = lo
+      bounds = iter [hi: index] () yields (index)
+          upper = hi
+          yield (low)
+          yield (upper)
+      end bounds
+  end range
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "next",
+                  parameters: [
+                      Constant(
+                          FormalId {
+                              owner: "next",
+                              name: "n",
+                          },
+                          Int,
+                      ),
+                  ],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$add,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "next",
+                                                                  name: "n",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "range",
+                  own_vars: [],
+                  routines: [
+                      Iterator(
+                          Iter {
+                              name: "range$bounds",
+                              parameters: [
+                                  Constant(
+                                      FormalId {
+                                          owner: "range",
+                                          name: "lo",
+                                      },
+                                      Int,
+                                  ),
+                                  Constant(
+                                      FormalId {
+                                          owner: "range$bounds",
+                                          name: "hi",
+                                      },
+                                      Int,
+                                  ),
+                              ],
+                              arg_list: [],
+                              yields: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Yield(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "range",
+                                                              name: "lo",
+                                                          },
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                      Yield(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "range$bounds",
+                                                              name: "hi",
+                                                          },
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "next",
+          Proc {
+              name: "next",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "range",
+          Cluster {
+              name: "range",
+              routines: {
+                  "bounds": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Yields(
+                              [
+                                  Int,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "next",
+          "test_module",
+      ),
+      (
+          "range",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "next": [
+          Constant(
+              FormalId {
+                  owner: "next",
+                  name: "n",
+              },
+              Int,
+          ),
+      ],
+      "range": [
+          Constant(
+              FormalId {
+                  owner: "range",
+                  name: "lo",
+              },
+              Int,
+          ),
+      ],
+      "range$bounds": [
+          Constant(
+              FormalId {
+                  owner: "range$bounds",
+                  name: "hi",
+              },
+              Int,
+          ),
+      ],
+  }

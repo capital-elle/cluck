@@ -1,0 +1,4 @@
+f = proc [n: int] ()
+    m = n
+    bad = m + 1
+end f

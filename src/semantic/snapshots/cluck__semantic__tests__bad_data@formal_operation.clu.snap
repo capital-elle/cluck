@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_operation.clu
+---
+src: |
+  f = proc [t: type] (x: t) returns (bool)
+      return (x = x)
+  end f
+err: |
+  type t has no operation 'equal' at line 2, columns 13-18

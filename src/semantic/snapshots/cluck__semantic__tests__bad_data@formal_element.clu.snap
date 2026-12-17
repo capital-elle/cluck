@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_element.clu
+---
+src: |
+  f = proc [n: int] ()
+      bad = sequence[int]$[n]
+  end f
+err: |
+  parameter 'n' cannot be an operand in a constant expression at line 2, columns 26-27

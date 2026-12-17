@@ -1,0 +1,3 @@
+f = proc [t: type] (x: t) returns (bool)
+    return (x = x)
+end f

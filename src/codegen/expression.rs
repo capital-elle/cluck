@@ -99,7 +99,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                     .as_global_value()
                     .as_pointer_value(),
             )),
-            sem_tree::Primary::Indirect(_) => Err(CodeGenError::UnsupportedType),
+            sem_tree::Primary::Parameter(_) | sem_tree::Primary::Indirect(_) => {
+                Err(CodeGenError::UnsupportedType)
+            }
             sem_tree::Primary::Identifier(name) => Ok(context
                 .variable(name)?
                 .load(name, context)?

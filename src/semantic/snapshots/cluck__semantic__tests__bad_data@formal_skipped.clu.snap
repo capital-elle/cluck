@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_skipped.clu
+---
+src: |
+  f = proc [flag: bool] ()
+      bad = true cor flag
+  end f
+err: |
+  parameter 'flag' cannot be an operand in a constant expression at line 2, columns 20-24

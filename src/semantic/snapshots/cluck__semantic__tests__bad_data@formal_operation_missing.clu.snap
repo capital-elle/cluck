@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_operation_missing.clu
+---
+src: |
+  bag = cluster is get
+      rep = int
+      get = proc [n: int] () returns (int) return (n) end get
+  end bag
+  read = proc () x: int := bag$get() end read
+err: |
+  'bag$get' requires parameters at line 5, columns 26-35

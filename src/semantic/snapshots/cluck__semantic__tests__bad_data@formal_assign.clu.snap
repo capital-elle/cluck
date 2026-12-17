@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_assign.clu
+---
+src: |
+  f = proc [n: int] () n := 2 end f
+err: |
+  cannot assign to constant 'n' at line 1, columns 22-23

@@ -17,11 +17,12 @@ use super::builtins::{
     ResolvedOp, UnionOp,
 };
 use super::error::SemanticError;
-use super::sem_tree::{Expression, Primary, RoutineType, TypeSpec, TypedExpression};
+use super::sem_tree::{Expression, FormalId, Primary, RoutineType, TypeSpec, TypedExpression};
 
 /// The value of a constant expression.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConstValue {
+    Parameter(Arc<FormalId>, TypeSpec),
     Null,
     Bool(bool),
     Int(i64),
@@ -59,7 +60,7 @@ pub enum RoutineName {
 impl ConstValue {
     pub fn typ(&self) -> TypeSpec {
         match self {
-            ConstValue::Routine { typ, .. } => typ.clone(),
+            ConstValue::Parameter(_, typ) | ConstValue::Routine { typ, .. } => typ.clone(),
             ConstValue::Oneof { constructor, .. } => constructor.owner().clone(),
             ConstValue::Null => TypeSpec::Null,
             ConstValue::Bool(_) => TypeSpec::Bool,
@@ -75,6 +76,7 @@ impl ConstValue {
 
     pub fn to_primary(&self) -> Primary {
         match self {
+            ConstValue::Parameter(id, _) => Primary::Parameter(id.clone()),
             ConstValue::Routine { routine, .. } => match routine {
                 RoutineName::Compiled {
                     abstraction,
@@ -491,6 +493,11 @@ impl Evaluator<'_, '_> {
     }
 
     fn evaluate(&mut self, exp: &ast::SpannedExpression) -> Result<ConstValue, SemanticError> {
+        // A parenthesized name can alias a formal too. All other references in
+        // expressions are operands, even when short-circuiting skips them (§8.3.2).
+        if let ast::Expression::Primary(ast::Primary::Identifier(name)) = &exp.node {
+            return self.identifier(name).map_err(|e| e.at(exp.span));
+        }
         match self.expression(exp, Mode::Evaluate)? {
             Outcome::Value(value) => Ok(value),
             Outcome::Checked(_) => Err(SemanticError::InvalidState),
@@ -636,7 +643,12 @@ impl Evaluator<'_, '_> {
             ast::Primary::RealLiteral(r) => ConstValue::Real(analyzer::check_real_literal(*r)?),
             ast::Primary::CharLiteral(c) => ConstValue::Char(*c),
             ast::Primary::StringLiteral(s) => ConstValue::String(s.clone()),
-            ast::Primary::Identifier(name) => self.identifier(name)?,
+            ast::Primary::Identifier(name) => match self.identifier(name)? {
+                ConstValue::Parameter(id, _) => {
+                    return Err(SemanticError::ParameterOperand(id.name.clone()))
+                }
+                value => value,
+            },
             ast::Primary::Invocation { target, args } => match &**target {
                 ast::Primary::TypeOperation {
                     typ,

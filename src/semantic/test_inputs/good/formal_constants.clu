@@ -1,0 +1,17 @@
+next = proc [n: size] () returns (int)
+    offset = limit
+    limit = (n)
+    size = int
+    return (offset + 1)
+end next
+
+range = cluster [lo: index] is bounds
+    index = int
+    rep = index
+    low = lo
+    bounds = iter [hi: index] () yields (index)
+        upper = hi
+        yield (low)
+        yield (upper)
+    end bounds
+end range

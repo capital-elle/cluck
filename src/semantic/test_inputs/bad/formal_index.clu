@@ -1,0 +1,3 @@
+f = proc [s: string] ()
+    bad = s[1]
+end f
