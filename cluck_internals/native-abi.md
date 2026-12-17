@@ -74,6 +74,7 @@ C argument type and `clu_slot` member for each CLU type:
 | `char`                 | `uint8_t`             | `b`         | The character's byte, 0 to 255.                             |
 | `null`                 | `uint8_t`             | `b`         | 0. It carries no information.                               |
 | `string`               | `const clu_string *`  | `p`         | A CLU string. It is never null.                             |
+| `any`                  | `const clu_any *`     | `p`         | A non-null pointer to an immutable box.                     |
 | a foreign type         | `clu_foreign *`       | `p`         | A foreign object, described below. It is never null.        |
 | `proctype`, `itertype` | `const clu_routine *` | `p`         | Opaque routine record for [callbacks](#calling-clu-from-c). |
 
@@ -88,8 +89,8 @@ typedef union clu_slot {
 } clu_slot;
 ```
 
-The `p` member of `clu_slot` is not `const`, so a native procedure that returns a string or
-routine argument casts `const` away. Native code must never write through either pointer.
+The `p` member of `clu_slot` is not `const`, so a native procedure that returns a string,
+routine or `any` argument casts `const` away. Native code must never write through these pointers.
 
 ## Returning and signalling
 
@@ -252,6 +253,12 @@ Use the fingerprint on the CLU entry and generated helpers too. A stale caller, 
 or C implementation then fails to link. Reject collisions among exported C names and generated
 identifiers. Keep all generated names out of the CLU namespace.
 
+An unparameterized routine can need a binding because it takes a callback or belongs to a
+native cluster. Direct calls still use the typed C symbol with its fingerprint and omit
+`inst`. The binding object exports one fingerprinted `{adapter, null}` record for use as a
+routine value or required operation. The adapter calls the same C symbol. All clients use
+that record, so routine identity survives separate compilation.
+
 ### What the C function receives
 
 These are additions to `clu/abi.h` and declarations generated in `demo.h` for the example.
@@ -262,6 +269,7 @@ typedef uint64_t clu_word;
 typedef struct clu_instance clu_instance;
 typedef struct clu_type clu_type;
 typedef struct clu_routine clu_routine;
+typedef struct clu_any clu_any;
 
 clu_word clu_load_word(const clu_slot *slot, const clu_type *type);
 void clu_store_word(clu_slot *slot, const clu_type *type, clu_word value);
@@ -304,6 +312,15 @@ C can forward it without knowing its representation. Directly naming a construct
 signature requires an ABI mapping. Reject unmapped positions when checking the specification.
 The word API grants no access to the contents of an array.
 
+For an explicit [`any` parameter](type-parameters.md#type-inclusion-and-any) the CLU caller
+boxes the value before entering C. If a bare `t` stands for `any`, its word already contains
+that box pointer. In either case C can keep the box alive, return it or pass it on unchanged.
+To extract a `t`, declare a callback of type
+`proctype (any) returns (t) signals (wrong_type)` and have the CLU caller pass `force[t]`.
+The generated helper takes the box pointer and returns the result at the width of `t`.
+A mismatch returns the callback's `wrong_type` status without writing any payload. C cannot
+construct a box from raw bits or inspect the descriptor inside it.
+
 ### Calling CLU from C
 
 For each `where` operation and each routine-valued argument the compiler emits a helper with
@@ -345,15 +362,18 @@ and requires a non-null message for `CLU_FAILURE`. Read only the slots that stat
 
 ### Checking the boundary
 
-The generated entry checks C results and signal payloads before CLU reads them. It switches
-on status before reading any slot. It uses the actual type descriptor for a bare formal, checks
-reals, normalizes booleans and rejects invalid statuses as for an ordinary call. It rejects
-null strings, failure messages, routine records and foreign pointers. A CLU cluster with a
-private representation can legitimately encode zero in its word. A native iterator
-gets a body function that checks each item before forwarding it and returns the caller's
-`CLU_NEXT` or `CLU_STOP` unchanged. The same checks apply to callback arguments that C sends
-into CLU. A violation of the value contract is a native bug. These checks cannot make forged
-pointers safe.
+Every path from C into CLU checks the same values. For a result or signal, check the status
+first and read only the slots it defines. For a yield, check the item before running the loop
+body. For a callback, check the arguments before entering CLU. Use the actual type descriptor
+for a bare formal. Normalize booleans and abort on invalid reals, undeclared statuses or a
+null pointer where the type requires an object. This includes strings, failure messages,
+`any` boxes, routine records, foreign objects and native cluster values. A CLU cluster with
+a private representation can legitimately encode zero in its word. These checks cannot
+make forged pointers safe.
+
+For example, if `env_get` returns `CLU_NORMAL` with a null string, both a direct call and a
+call through a procedure value abort. If it returns `ENV_NOT_FOUND`, the caller reads no
+slots. Calling `clu_fail(out, NULL)` is valid because the helper stores a non-null message.
 
 Direct and indirect calls to a generic native routine use the same checked entry. An ordinary
 native routine used as a value or required operation gets the same checks in its word adapter,
@@ -365,10 +385,13 @@ the operation is used as a value.
 ### Native clusters and persistent state
 
 In a native cluster specification omit `rep` and give every exported operation a `native`
-clause. Reject mixed CLU and C bodies in a cluster. The binding object defines the cluster's
+clause. Reject `cvt` because there is no CLU representation type. Use the abstract type in
+the signature. Reject mixed CLU and C bodies in a cluster. The binding object defines the cluster's
 instance function for a parameterized cluster. An operation gets the cluster's parameters
 through its own instance, even when it has no parameters of its own. A native cluster value
-is a `clu_foreign *` on the C side and a full cluster word on the CLU side. One static foreign
+is a `clu_foreign *` on the C side and a full cluster word on the CLU side. The mapping also
+applies when a separate native routine names a native cluster type such as `box[int]`.
+Taking a `box[int]` argument alone does not give that routine an instance. One static foreign
 descriptor checks the cluster declaration. Cluck distinguishes its actual parameters and C must
 keep each value with the correct instance.
 
@@ -471,8 +494,10 @@ void *clu_root_get(const clu_root *root);
 void clu_root_free(clu_root *root);
 ```
 
-`clu_root_new` keeps `value` alive until `clu_root_free` frees the root. `value` is a string, a
-foreign object or memory from `clu_alloc`. If `value` is null, `clu_root_new` panics. It returns
+`clu_root_new` keeps `value` alive until `clu_root_free` frees the root. The base ABI accepts
+a string, a foreign object or memory from `clu_alloc`. The generic ABI also accepts a
+`const clu_any *`. The collector traces the box's contents. Treat a recovered box as immutable
+even though `clu_root_get` returns `void *`. If `value` is null, `clu_root_new` panics. It returns
 null if allocation fails. Store the `clu_root *` wherever the C library needs it, and use
 `clu_root_get` to recover the value. A root that is never freed keeps its value alive for the rest
 of the program. `clu_root_free(NULL)` does nothing. Using a root after `clu_root_free`, or freeing
@@ -698,11 +723,12 @@ or adapter, where the target is known. In both cases the compiler
    invalid `i1`;
 4. checks every `real` it reads from a native call's slots, and aborts if the value isn't zero or a
    normal finite number, because libcluck's `real` operations rely on that;
-5. reads only the slots that the returned status implies;
-6. calls a native iterator the way it calls a compiled iterator, as `iterators.md` describes, with
-   an outcome buffer, the body function, the environment and a switch on the status;
-7. in the body function, reads each `bool` a native iterator yields as nonzero or zero and checks
-   each `real` it yields, as items 3 and 4 do for a native procedure's results.
+5. reads only the slots that the returned status implies and aborts on a null pointer in
+   any slot that requires a non-null value, including the message for `CLU_FAILURE`.
+
+For a native iterator, the compiler passes a body function and environment after the outcome
+buffer. The body function applies the same value checks to each item before forwarding it
+and returns the caller's `CLU_NEXT` or `CLU_STOP` unchanged.
 
 ## What libcluck does
 

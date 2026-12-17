@@ -102,8 +102,10 @@ this LLVM type: an `i64` for `int`, a `double` for `real`, an `i8` for `bool`, `
 and a `ptr` for `string`, `array` and `stream`. Narrower values leave the rest of the slot
 undefined, so the reader loads only that width.
 
-Every CLU type must fit in one slot. That includes the types cluck doesn't have yet, such as `any`,
-`oneof`, records and procedure values, so a value bigger than 8 bytes is a pointer.
+Every CLU value fits in one slot. An `any` is a pointer to a box, a routine value is a pointer
+to a record, and a cluster value is one opaque word. For a formal type `t`, the
+[type descriptor](type-parameters.md#type-descriptors-and-operation-tables) supplies the width
+for both successful results and signal payloads.
 
 `bool` and `null` are `i1` in registers, but a slot holds them as `i8`. The writer widens `i1` with
 `zext`, and the reader converts the byte back to `i1` with `icmp ne i8 %b, 0`. LLVM only defines an
@@ -125,7 +127,9 @@ and yields. A function that needs no slots, like `signaller` in the worked examp
 buffer. To size it, take the largest of the following counts.
 
 - For each call, one slot for `failure`, the number of procedure results, or the largest signal
-  payload, whichever is greatest. An iterator call has no normal results.
+  payload, whichever is greatest. An iterator call has no normal results. Include calls to
+  obtain an instance, allocate private storage or box a value, even when the source has no
+  explicit invocation.
 - For each `yield`, the number of values in the item. A zero-value item can use a null pointer.
 
 Size a `for` statement's arguments and iterator call in the enclosing function. Size its body
@@ -133,14 +137,16 @@ separately because it runs in another LLVM function. Code generation works out `
 desugared body, the same tree it compiles. That way the pass sees calls that desugaring adds, such
 as the `array$create` and `addh` calls an array literal turns into.
 
-Sharing one buffer is safe because the caller reads it straight after each call, before any other
-call can run. A buffer for each call would make the stack frame grow with the number of calls. An
-array literal makes one `array$addh` call per element, so a literal with 100,000 elements would
-reserve 800 KB of stack.
+Before another call can reuse the buffer, load every live result into a temporary. For
+example, assigning two results to two `any` variables may need two calls to libcluck. Load
+both results before the first allocation and keep the first box live during the second.
+Sharing the buffer keeps the stack frame small. An array literal makes one `array$addh` call
+per element, so a separate slot at each of 100,000 call sites would reserve 800 KB of stack.
 
-The buffer is on the stack, and the garbage collector scans the stack, so any string or array in a
-slot stays alive. Generated code never allocates CLU objects for passing results or signals. Every
-message the compiler generates is a constant string literal.
+The collector scans the stack and registers, so values in slots and live temporaries survive
+allocation. Passing an existing value needs no heap storage. If the declared type requires a
+new `any` box, libcluck allocates it before the callee writes the outcome. Every message the
+compiler generates is a constant string literal.
 
 ### What the callee does
 
@@ -156,9 +162,9 @@ message the compiler generates is a constant string literal.
 
 A value only has to be of a type _included_ in the declared type (§9.1, §12.1). Before a value goes
 into a slot, the callee converts it to the declared result or signal type. With
-`signals (value(any))`, `signal value(3)` stores an `any` holding the int 3, not a bare `i64`. The
-`any` type work defines that representation and conversion. Until `any` exists, included means
-equal.
+`signals (value(any))`, `signal value(3)` stores a pointer to a box holding the descriptor for
+`int` and the word 3. If that allocation fails, the `signal` statement raises `failure` locally
+while preparing its arguments. No `value` signal reaches the caller.
 
 The callee writes only the slots implied by its return status, and the caller reads only those
 slots.
@@ -239,10 +245,10 @@ the caller.
 
 A "raise site" is any point where an exception can be raised:
 
-- a call to a routine;
-- a call to a libcluck function;
-- an inline operation that can signal, such as `int$add` signalling `overflow`;
-- an `exit` statement.
+- A call to a routine or libcluck function, including an implicit allocation.
+- A [read of an unset variable](type-parameters.md#reading-a-variable-before-assignment).
+- An inline operation that can signal, such as `int$add` signalling `overflow`.
+- An `exit` statement.
 
 ### Compiling an `except` statement
 
@@ -314,8 +320,14 @@ Semantic analysis checks these rules before code generation runs:
   exception caught by a closer handler doesn't count, so an inner `when e (x: int)` and an outer
   `when e (s: string)` can both be legal. Semantic analysis still checks a handler that no exception
   can reach. Its variable declarations and body must be valid. A read of an uninitialized variable
-  can also raise `failure` (§8.2.1). The work on uninitialized variables decides when semantic
-  analysis counts that. Semantic analysis searches handlers in the same order as code generation.
+  can also raise `failure` (§8.2.1). For handler checking, start with arguments assigned,
+  local declarations unset and `own` variables possibly unset on entry. Mark targets assigned
+  on successful stores, including loop and handler bindings. At each join keep only assignments
+  common to every incoming path. Include the zero-iteration path and the state before a failing
+  assignment on its exception edge. Iterate loops until these sets stop changing. Count each
+  read outside the assigned set and each potentially allocating lookup or conversion to `any`
+  as a source of `failure(string)`. Use source control flow before optimization, even when
+  code generation can remove the check.
 - An `others` handler's variable must be a `string` (§12.2).
 - A handler's variables can't reuse a name that is already in scope, because CLU forbids redefining
   a name in a nested scope (§8.1).
@@ -330,14 +342,14 @@ Semantic analysis checks these rules before code generation runs:
   (§12.4).
 
 Checking `when` and `resignal` needs the value types of every built-in operation's signals, such as
-the `string` that `stream$putl`'s `not_possible` carries. `src/semantic/builtins.rs` lists only the
-signal names today, so the `except` and `when` handler work adds their value types.
+the `string` that `stream$putl`'s `not_possible` carries. Substitute type arguments into the
+whole signature, including these payloads, before checking a call's handlers.
 
 ### Inline operations
 
-The `int` operations in `src/codegen/int_ops.rs` currently call `llvm.trap` when they would signal.
-Under this design they branch to the landing block for their exception instead. These exceptions
-carry no values, so they don't use a buffer.
+The inline `int` operations in `src/codegen/int_ops.rs` branch to the landing block for their
+exception. These exceptions carry no values, so they don't use a buffer. An adapter supplying
+one of these operations to a generic routine returns the corresponding status to its caller.
 
 Infix and prefix `int` operators desugar to the built-in operation table, so they go through
 `int_ops.rs` and raise exceptions like the named operations.
@@ -346,7 +358,8 @@ Infix and prefix `int` operators desugar to the built-in operation table, so the
 
 `exit name(e1, ..., en)` evaluates all its expressions from left to right, then stores them directly
 into the target handler's variables and branches to the handler's body. It doesn't use a buffer or a
-status.
+status. The types must match exactly (§12.4). For example, `exit found(3)` cannot target
+`when found (x: any)`.
 
 The manual says an `exit` can't go to the implicit handler of a `resignal` or to the implicit
 `failure` handler (§12.4). It doesn't say whether an `exit` skips past those, or past an `others`
@@ -367,16 +380,17 @@ nothing else could reach a handler that declares other types.
 
 `resignal` is lowered directly into an `except` statement during semantic analysis (which has the
 routine's signature), so there is no `resignal` node in the semantic tree. Semantic analysis checks
-the values a `resignal` catches before building the handlers, and a future `exit` check can still
-reject an `exit` aimed at a `resignal` by marking resignal frames in the analyzer's handler frames.
+the values a `resignal` catches before building the handlers. Marking these handler frames
+lets the analyzer reject an `exit` aimed at a `resignal`.
 The handler variables it adds are named `resignal.<i>`, which no CLU identifier can spell, because
 CLU forbids redefining a name in a nested scope (§8.1).
 
 An exception raised during an own variable's initialization goes directly to the routine's implicit
 handler (§13.5). The manual doesn't say whether the next call retries that initialization or finds
 the variable uninitialized. cluck treats initialization as part of the routine's first call only, as
-§13.5 describes it. Each routine with initialized own variables has one flag, which its first call
-sets before running any initializer. So:
+§13.5 describes it. [Each instance](type-parameters.md#allocation-and-initialization) has its own
+start flag. An allocation failure before the flag is set allows a retry. Once initialization starts,
+the following rules apply.
 
 - When an initializer fails, the own variables initialized before it keep their values, and the rest
   stay uninitialized.
@@ -547,8 +561,10 @@ C result before returning it to CLU. Both paths use the status numbers and slot 
 
 - Native code reaches CLU values through the functions in `include/clu/abi.h`, not through
   libcluck's internal layouts.
-- The compiler can't check native code, so it checks each `real` that a native call puts in a slot,
-  and it reads a `bool` as zero or nonzero. `native-abi.md` lists these checks.
+- Direct calls, generated entries and adapters all apply the
+  [native value checks](native-abi.md#checking-the-boundary) to results and signal payloads.
+  They normalize booleans and abort on invalid reals or missing required pointers. A null
+  message for `CLU_FAILURE` is a native bug, even if the handler discards the payload.
 
 Running out of memory inside native code is `failure("out of memory")`, as it is everywhere else.
 
@@ -694,33 +710,36 @@ The table below traces `classify` for different arguments:
 If that last `failure` reaches `start_up` and nothing catches it, the program prints
 `failure: unhandled exception: overflow` on stderr and exits with status 1.
 
-## Left to other work
+## Signals across parameterized calls
 
-- **Iterators.** `iterators.md` describes how iterators use these status numbers and the outcome
-  buffer. It also describes how leaving a `for` statement's body stops the iterator.
-- **Type parameters.** A [`where` clause](type-parameters.md#static-checking-and-where-clauses)
-  specifies the full type of each required operation (§13.4), including every signal and payload.
-- **Procedure values.** Calls through procedure values use this same convention, with status numbers
-  taken from the `proctype`. Every CLU value has to fit in one slot, so a procedure value is a
-  single pointer.
-- **Native procedures.** The [native ABI](native-abi.md) specifies interface declarations,
-  callbacks and checks on results.
-- **Uninitialized variables.** Under §8.2.1, reading an uninitialized variable signals
-  `failure("uninitialized variable")` at run time if the compiler doesn't reject it. Unless the work
-  on uninitialized variables rejects every uninitialized read at compile time, it needs a runtime
-  check that signals `failure` through this convention.
-- **Constant expressions.** Under §8.3.2, a program is illegal if evaluating a constant expression
-  would signal, such as an equate `bad = 1 / 0`, even if nothing uses it. Constant evaluation
-  rejects it at compile time. The equates work handles this.
-- **`cvt` in a cluster operation's signals clause.** Inside a cluster operation, `cvt` means the
-  representation type, and outside it means the abstract type (§13.3). Because `resignal` needs
-  equal types, semantic analysis rejects `helper(up(x)) resignal bad` when `helper` signals
-  `bad(box)` and the operation declares `bad(cvt)`. The operation has to catch `bad`, convert the
-  value with `down`, and signal it instead. Don't add an implicit conversion. This belongs to the
-  cluster work.
-- **`force[T]`.** It has type `proctype (any) returns (T) signals (wrong_type)` (§10.11), so
-  `wrong_type` is status 2 with no values. Code can call it directly or use it as a procedure value.
-  It belongs with the `any` type and procedure values work.
+Suppose a generic procedure requires `t$read` with type
+`proctype () returns (t) signals (bad(t))`. Cluck checks the body with the symbolic type `t`.
+A handler for `bad` can bind a variable of type `t` or discard the payload. A handler declaring
+`int` would make the body invalid even if the only caller instantiates it with `int`.
+
+At the call site, the [restriction](type-parameters.md#static-checking-and-where-clauses)
+must match the entire substituted signature. The shared body calls the record in the required
+operation slot. Status 0 and status 2 both carry one `t`, so either path uses the same descriptor
+to read slot 0. Status 1 always carries a string. A call through a `proctype` value follows
+the same rule. An [iterator](iterators.md#the-environment) passes its normal items separately
+and uses the outcome buffer only for signals.
+
+If the enclosing routine declares `signals (absent, bad(t))`, a `resignal bad` reads status 2
+from the call and returns status 3 to its own caller. The generated handler stores the value
+using the enclosing signature. A [C callback](native-abi.md#calling-clu-from-c) uses the same
+mapping. Passing status 2 through would signal `absent` and lose the payload.
+
+In the [`cell[t]` example](type-parameters.md#cluster-boundaries-with-up-down-and-cvt),
+`rep = t` and `signals (bad(cvt))` give the implicit handler a payload of type `t`. The
+operation converts the value to the abstract cluster word on the way out. If a helper
+already signals `bad(cell[t])`, `resignal bad` fails the exact type check. Catch the
+abstract value and signal `bad(down(x))` explicitly (§13.3).
+
+Two expressions that look similar have different failure paths. Naming `force[t]` is legal in
+an [equate](type-parameters.md#equates-and-constant-arguments).
+[Invoking it](type-parameters.md#recovering-the-value-with-forcet) at run time can signal
+`wrong_type`, status 2 with no payload. An invocation that would signal during constant
+evaluation makes the program illegal, even in an unused equate (§8.3.2). No handler runs.
 
 ## Rejected alternatives
 
