@@ -37,6 +37,7 @@ mod real_ops;
 mod record;
 mod record_ops;
 mod routine;
+mod routine_value;
 mod statement;
 mod tagged_union;
 mod typespec;

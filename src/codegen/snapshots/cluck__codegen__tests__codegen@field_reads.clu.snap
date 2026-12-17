@@ -25,7 +25,10 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_sum_point.value = constant { ptr, ptr } { ptr @CLU_v1_proc_sum_point.word, ptr null }
+  @CLU_v1_proc_read_entry.value = constant { ptr, ptr } { ptr @CLU_v1_proc_read_entry.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_indexed_read.value = constant { ptr, ptr } { ptr @CLU_v1_proc_indexed_read.word, ptr null }
 
   define i32 @CLU_v1_proc_sum_point(ptr %out, ptr %p) {
   entry:
@@ -125,8 +128,29 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
+  define private i32 @CLU_v1_proc_sum_point.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_sum_point(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_read_entry.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_read_entry(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_array_fetch(ptr, ptr, i64)
 
   declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @CLU_v1_proc_indexed_read.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_indexed_read(ptr %out, ptr %value)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

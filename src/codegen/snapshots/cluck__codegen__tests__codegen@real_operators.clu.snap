@@ -37,21 +37,27 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_op_add.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_add.word, ptr null }
   @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.5 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_op_sub.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_sub.word, ptr null }
   @str.6 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.7 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.8 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.9 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_op_mul.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_mul.word, ptr null }
   @str.10 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.11 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.12 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.13 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_op_div.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_div.word, ptr null }
   @str.14 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.15 = private unnamed_addr constant { i64, [35 x i8] } { i64 35, [35 x i8] c"unhandled exception: complex_result" }, align 8
   @str.16 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.17 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_op_power.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_power.word, ptr null }
+  @CLU_v1_proc_op_minus.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_minus.word, ptr null }
 
   define i32 @CLU_v1_proc_op_add(ptr %out, double %a, double %b) {
   entry:
@@ -374,13 +380,60 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.minnum.f64(double, double) #0
 
+  define private i32 @CLU_v1_proc_op_add.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = bitcast i64 %word to double
+    %value2 = bitcast i64 %word1 to double
+    %status = call i32 @CLU_v1_proc_op_add(ptr %out, double %value, double %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_op_sub.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = bitcast i64 %word to double
+    %value2 = bitcast i64 %word1 to double
+    %status = call i32 @CLU_v1_proc_op_sub(ptr %out, double %value, double %value2)
+    ret i32 %status
+  }
+
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.fma.f64(double, double, double) #0
+
+  define private i32 @CLU_v1_proc_op_mul.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = bitcast i64 %word to double
+    %value2 = bitcast i64 %word1 to double
+    %status = call i32 @CLU_v1_proc_op_mul(ptr %out, double %value, double %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_op_div.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = bitcast i64 %word to double
+    %value2 = bitcast i64 %word1 to double
+    %status = call i32 @CLU_v1_proc_op_div(ptr %out, double %value, double %value2)
+    ret i32 %status
+  }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.pow.f64(double, double) #0
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.trunc.f64(double) #0
+
+  define private i32 @CLU_v1_proc_op_power.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = bitcast i64 %word to double
+    %value2 = bitcast i64 %word1 to double
+    %status = call i32 @CLU_v1_proc_op_power(ptr %out, double %value, double %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_op_minus.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = bitcast i64 %word to double
+    %status = call i32 @CLU_v1_proc_op_minus(ptr %out, double %value)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

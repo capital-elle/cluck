@@ -64,12 +64,16 @@ ir: |
   @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.6 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.7 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_area.value = constant { ptr, ptr } { ptr @CLU_v1_proc_area.word, ptr null }
+  @CLU_v1_proc_flags.value = constant { ptr, ptr } { ptr @CLU_v1_proc_flags.word, ptr null }
+  @CLU_v1_proc_empty.value = constant { ptr, ptr } { ptr @CLU_v1_proc_empty.word, ptr null }
   @str.8 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.9 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.10 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.11 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"hi\00\FF" }, align 8
   @str.12 = private unnamed_addr constant { i64, [20 x i8] } { i64 20, [20 x i8] c"-9223372036854775808" }, align 8
   @str.13 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
   define i32 @CLU_v1_proc_area(ptr %out, double %r) {
   entry:
@@ -369,6 +373,25 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.fma.f64(double, double, double) #0
 
+  define private i32 @CLU_v1_proc_area.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = bitcast i64 %word to double
+    %status = call i32 @CLU_v1_proc_area(ptr %out, double %value)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_flags.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_flags(ptr %out)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_empty.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_empty(ptr %out)
+    ret i32 %status
+  }
+
   declare void @CLU_RT_bad_status(i32)
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
@@ -379,5 +402,11 @@ ir: |
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

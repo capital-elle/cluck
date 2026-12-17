@@ -23,7 +23,9 @@ ir: |
   $"CLU_v1_builtin_Int$add" = comdat any
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_double.value = constant { ptr, ptr } { ptr @CLU_v1_proc_double.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
 
   define i32 @CLU_v1_proc_double(ptr %out, i64 %n) {
   entry:
@@ -93,6 +95,12 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
 
+  define private i32 @CLU_v1_proc_double.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_double(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
   define linkonce_odr i32 @"CLU_v1_builtin_Int$add"(ptr %out, i64 %arg.1, i64 %arg.2) comdat {
   entry:
     %arg.11 = alloca i64, align 8
@@ -124,5 +132,11 @@ ir: |
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
   declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_run(ptr %out)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

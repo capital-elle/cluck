@@ -29,6 +29,7 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @CLU_v1_proc_divmod.value = constant { ptr, ptr } { ptr @CLU_v1_proc_divmod.word, ptr null }
   @CLU_own_counter.n = internal global i64 0
   @CLU_own_counter.n.assigned = internal global i1 false
   @CLU_own_counter.name = internal global ptr null
@@ -44,8 +45,10 @@ ir: |
   @str.6 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.7 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
   @str.8 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_counter.value = constant { ptr, ptr } { ptr @CLU_v1_proc_counter.word, ptr null }
   @CLU_own_uninitialized_only.hits = internal global i64 0
   @CLU_own_uninitialized_only.hits.assigned = internal global i1 false
+  @CLU_v1_proc_uninitialized_only.value = constant { ptr, ptr } { ptr @CLU_v1_proc_uninitialized_only.word, ptr null }
 
   define i32 @CLU_v1_proc_divmod(ptr %out, i64 %a, i64 %b) {
   entry:
@@ -216,9 +219,27 @@ ir: |
     ret i32 0
   }
 
+  define private i32 @CLU_v1_proc_divmod.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @CLU_v1_proc_divmod(ptr %out, i64 %word, i64 %word1)
+    ret i32 %status
+  }
+
   declare void @CLU_RT_bad_status(i32)
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  define private i32 @CLU_v1_proc_counter.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_counter(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_uninitialized_only.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_uninitialized_only(ptr %out)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

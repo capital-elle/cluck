@@ -21,6 +21,10 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_apply.value = constant { ptr, ptr } { ptr @CLU_v1_proc_apply.word, ptr null }
+  @CLU_v1_proc_identity.value = constant { ptr, ptr } { ptr @CLU_v1_proc_identity.word, ptr null }
+  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
+
   define i32 @CLU_v1_proc_apply(ptr %out, ptr %f, i64 %i) {
   entry:
     %buffer = alloca [1 x i64], align 8
@@ -85,3 +89,22 @@ ir: |
   }
 
   declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @CLU_v1_proc_apply.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_apply(ptr %out, ptr %value, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_identity.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_identity(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_run(ptr %out)
+    ret i32 %status
+  }

@@ -29,6 +29,12 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_invert.value = constant { ptr, ptr } { ptr @CLU_v1_proc_invert.word, ptr null }
+  @CLU_v1_proc_composed.value = constant { ptr, ptr } { ptr @CLU_v1_proc_composed.word, ptr null }
+  @CLU_v1_proc_literals.value = constant { ptr, ptr } { ptr @CLU_v1_proc_literals.word, ptr null }
+  @CLU_v1_proc_nested_cand.value = constant { ptr, ptr } { ptr @CLU_v1_proc_nested_cand.word, ptr null }
+  @CLU_v1_proc_nested_cor.value = constant { ptr, ptr } { ptr @CLU_v1_proc_nested_cor.word, ptr null }
+
   define i32 @CLU_v1_proc_invert(ptr %out, i1 %value) {
   entry:
     %value1 = alloca i1, align 1
@@ -141,4 +147,41 @@ ir: |
     %and_res = phi i1 [ %not, %true5 ], [ false, %false6 ]
     %not9 = xor i1 %and_res, true
     br label %merge
+  }
+
+  define private i32 @CLU_v1_proc_invert.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = trunc i64 %word to i1
+    %status = call i32 @CLU_v1_proc_invert(ptr %out, i1 %value)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_composed.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = trunc i64 %word to i1
+    %value2 = trunc i64 %word1 to i1
+    %status = call i32 @CLU_v1_proc_composed(ptr %out, i1 %value, i1 %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_literals.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_literals(ptr %out)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_nested_cand.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = trunc i64 %word to i1
+    %value2 = trunc i64 %word1 to i1
+    %status = call i32 @CLU_v1_proc_nested_cand(ptr %out, i1 %value, i1 %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_nested_cor.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = trunc i64 %word to i1
+    %value2 = trunc i64 %word1 to i1
+    %status = call i32 @CLU_v1_proc_nested_cor(ptr %out, i1 %value, i1 %value2)
+    ret i32 %status
   }

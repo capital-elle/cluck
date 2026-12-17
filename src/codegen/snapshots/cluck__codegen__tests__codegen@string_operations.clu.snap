@@ -66,9 +66,23 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_size.value = constant { ptr, ptr } { ptr @CLU_v1_proc_size.word, ptr null }
+  @CLU_v1_proc_empty.value = constant { ptr, ptr } { ptr @CLU_v1_proc_empty.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_fetch.value = constant { ptr, ptr } { ptr @CLU_v1_proc_fetch.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_index.value = constant { ptr, ptr } { ptr @CLU_v1_proc_index.word, ptr null }
+  @CLU_v1_proc_indexc.value = constant { ptr, ptr } { ptr @CLU_v1_proc_indexc.word, ptr null }
+  @CLU_v1_proc_indexs.value = constant { ptr, ptr } { ptr @CLU_v1_proc_indexs.word, ptr null }
+  @CLU_v1_proc_lt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_lt.word, ptr null }
+  @CLU_v1_proc_le.value = constant { ptr, ptr } { ptr @CLU_v1_proc_le.word, ptr null }
+  @CLU_v1_proc_ge.value = constant { ptr, ptr } { ptr @CLU_v1_proc_ge.word, ptr null }
+  @CLU_v1_proc_gt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_gt.word, ptr null }
+  @CLU_v1_proc_equal.value = constant { ptr, ptr } { ptr @CLU_v1_proc_equal.word, ptr null }
+  @CLU_v1_proc_similar.value = constant { ptr, ptr } { ptr @CLU_v1_proc_similar.word, ptr null }
+  @CLU_v1_proc_copy.value = constant { ptr, ptr } { ptr @CLU_v1_proc_copy.word, ptr null }
   @str.2 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"a\00b" }, align 8
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
   define i32 @CLU_v1_proc_size(ptr %out, ptr %s) {
   entry:
@@ -503,22 +517,127 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
+  define private i32 @CLU_v1_proc_size.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_size(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_empty(ptr, ptr)
+
+  define private i32 @CLU_v1_proc_empty.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_empty(ptr %out, ptr %value)
+    ret i32 %status
+  }
 
   declare i32 @CLU_RT_string_fetch(ptr, ptr, i64)
 
+  define private i32 @CLU_v1_proc_fetch.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_fetch(ptr %out, ptr %value, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_index.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_index(ptr %out, ptr %value, i64 %word1)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_indexc(ptr, i8 zeroext, ptr)
+
+  define private i32 @CLU_v1_proc_indexc.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = trunc i64 %word to i8
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_indexc(ptr %out, i8 %value, ptr %value2)
+    ret i32 %status
+  }
 
   declare i32 @CLU_RT_string_indexs(ptr, ptr, ptr)
 
+  define private i32 @CLU_v1_proc_indexs.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_indexs(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_lt(ptr, ptr, ptr)
+
+  define private i32 @CLU_v1_proc_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_lt(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
 
   declare i32 @CLU_RT_string_le(ptr, ptr, ptr)
 
+  define private i32 @CLU_v1_proc_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_le(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_ge(ptr, ptr, ptr)
+
+  define private i32 @CLU_v1_proc_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_ge(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
 
   declare i32 @CLU_RT_string_gt(ptr, ptr, ptr)
 
+  define private i32 @CLU_v1_proc_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_gt(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_equal(ptr, ptr, ptr)
 
+  define private i32 @CLU_v1_proc_equal.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_equal(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_similar.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_similar(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_copy(ptr, ptr)
+
+  define private i32 @CLU_v1_proc_copy.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_copy(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    ret i32 %status
+  }

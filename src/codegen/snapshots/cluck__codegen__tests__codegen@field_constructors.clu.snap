@@ -30,7 +30,11 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_next_val.value = constant { ptr, ptr } { ptr @CLU_v1_proc_next_val.word, ptr null }
+  @CLU_v1_proc_literal_only.value = constant { ptr, ptr } { ptr @CLU_v1_proc_literal_only.word, ptr null }
+  @CLU_v1_proc_reordered_and_grouped.value = constant { ptr, ptr } { ptr @CLU_v1_proc_reordered_and_grouped.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"ada" }, align 8
+  @CLU_v1_proc_mixed_struct.value = constant { ptr, ptr } { ptr @CLU_v1_proc_mixed_struct.word, ptr null }
 
   define i32 @CLU_v1_proc_next_val(ptr %out) {
   entry:
@@ -214,8 +218,33 @@ ir: |
     ret i32 0
   }
 
+  define private i32 @CLU_v1_proc_next_val.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_next_val(ptr %out)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_record_constructor_new(ptr, i64, i1 zeroext)
 
   declare void @CLU_RT_bad_status(i32)
 
+  define private i32 @CLU_v1_proc_literal_only.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_literal_only(ptr %out)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_reordered_and_grouped.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_reordered_and_grouped(ptr %out)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_struct_constructor_new(ptr, i64, i1 zeroext)
+
+  define private i32 @CLU_v1_proc_mixed_struct.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = trunc i64 %word to i1
+    %status = call i32 @CLU_v1_proc_mixed_struct(ptr %out, i1 %value)
+    ret i32 %status
+  }

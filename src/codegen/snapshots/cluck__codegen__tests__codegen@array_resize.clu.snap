@@ -29,11 +29,15 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_grow.value = constant { ptr, ptr } { ptr @CLU_v1_proc_grow.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
   @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_shrink_bools.value = constant { ptr, ptr } { ptr @CLU_v1_proc_shrink_bools.word, ptr null }
   @str.2 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_top_string.value = constant { ptr, ptr } { ptr @CLU_v1_proc_top_string.word, ptr null }
   @str.3 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
   @str.4 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+  @CLU_v1_proc_renumber.value = constant { ptr, ptr } { ptr @CLU_v1_proc_renumber.word, ptr null }
 
   define i32 @CLU_v1_proc_grow(ptr %out, ptr %a, double %r) {
   entry:
@@ -281,10 +285,39 @@ ir: |
 
   declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 
+  define private i32 @CLU_v1_proc_grow.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = bitcast i64 %word1 to double
+    %status = call i32 @CLU_v1_proc_grow(ptr %out, ptr %value, double %value2)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_array_reml(ptr, ptr)
 
   declare i32 @CLU_RT_array_remh(ptr, ptr)
 
+  define private i32 @CLU_v1_proc_shrink_bools.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_shrink_bools(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_top_string.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_top_string(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_array_set_low(ptr, ptr, i64)
 
   declare i32 @CLU_RT_array_trim(ptr, ptr, i64, i64)
+
+  define private i32 @CLU_v1_proc_renumber.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_renumber(ptr %out, ptr %value, i64 %word1, i64 %word2)
+    ret i32 %status
+  }

@@ -41,11 +41,14 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"hi" }, align 8
   @str.1 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"boom" }, align 8
+  @CLU_v1_proc_callee.value = constant { ptr, ptr } { ptr @CLU_v1_proc_callee.word, ptr null }
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_handle_star.value = constant { ptr, ptr } { ptr @CLU_v1_proc_handle_star.word, ptr null }
   @str.3 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"ok" }, align 8
   @str.4 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"empty" }, align 8
   @str.5 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"pair" }, align 8
   @str.6 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"failure" }, align 8
+  @CLU_v1_proc_handle_others.value = constant { ptr, ptr } { ptr @CLU_v1_proc_handle_others.word, ptr null }
 
   define i32 @CLU_v1_proc_callee(ptr %out, i64 %mode) {
   entry:
@@ -201,9 +204,27 @@ ir: |
     ret i32 0
   }
 
+  define private i32 @CLU_v1_proc_callee.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_callee(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
   declare void @CLU_RT_bad_status(i32)
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  define private i32 @CLU_v1_proc_handle_star.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_handle_star(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_handle_others.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_handle_others(ptr %out, i64 %word)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

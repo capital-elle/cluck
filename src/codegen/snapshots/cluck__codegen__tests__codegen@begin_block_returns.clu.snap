@@ -32,7 +32,9 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_pick.value = constant { ptr, ptr } { ptr @CLU_v1_proc_pick.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
   define i32 @CLU_v1_proc_pick(ptr %out, i1 %b) {
   entry:
@@ -105,9 +107,22 @@ ir: |
     ret i32 0
   }
 
+  define private i32 @CLU_v1_proc_pick.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = trunc i64 %word to i1
+    %status = call i32 @CLU_v1_proc_pick(ptr %out, i1 %value)
+    ret i32 %status
+  }
+
   declare void @CLU_RT_bad_status(i32)
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

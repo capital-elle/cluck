@@ -26,7 +26,11 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @"CLU_v1_proc_counter$double.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_counter$double.word", ptr null }
+  @"CLU_v1_proc_counter$same.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_counter$same.word", ptr null }
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @"CLU_v1_proc_counter$add.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_counter$add.word", ptr null }
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
   define i32 @"CLU_v1_proc_counter$double"(ptr %out, i64 %n) {
   entry:
@@ -114,7 +118,31 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
+  define private i32 @"CLU_v1_proc_counter$double.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_counter$double"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_counter$same.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_counter$same"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  define private i32 @"CLU_v1_proc_counter$add.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_counter$add"(ptr %out, i64 %word, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

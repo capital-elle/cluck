@@ -12,6 +12,7 @@ use super::outcome::{
     caller_buffer, return_status, routine_storage, routine_type, store_slot, FAILURE, NORMAL,
 };
 use super::routine::bind_own_vars;
+use super::routine_value::{define_record, emit_adapter, routine_record};
 use super::typespec::LLVMTypes;
 use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, FunctionState, Outputs, Signature};
 use crate::semantic::sem_tree;
@@ -112,7 +113,9 @@ impl sem_tree::Procedure {
             signals: &self.signals,
             body: &self.body,
         };
-        routine.codegen(fn_val, cluster, context)
+        let value = routine.codegen(fn_val, cluster, context)?;
+        define_value(&self.name, fn_val, context)?;
+        Ok(value)
     }
 }
 
@@ -133,8 +136,24 @@ impl sem_tree::Iter {
             signals: &self.signals,
             body: &self.body,
         };
-        routine.codegen(fn_val, cluster, context)
+        let value = routine.codegen(fn_val, cluster, context)?;
+        define_value(&self.name, fn_val, context)?;
+        Ok(value)
     }
+}
+
+/// Define the record and entry that let `function`, the routine `name`, be used as a value. Any
+/// module may do so, so the module that defines the routine always emits them.
+fn define_value<'ctx>(
+    name: &str,
+    function: FunctionValue<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let symbol = function.get_name().to_string_lossy();
+    let signature = &context.signatures.borrow()[name];
+    let entry = emit_adapter(&format!("{symbol}.word"), function, signature, context)?;
+    define_record(routine_record(&symbol, context), entry, context);
+    Ok(())
 }
 
 /// The parts of a procedure or iterator that emitting its body reads.
@@ -488,7 +507,8 @@ mod tests {
         );
         definition.unwrap().codegen(&context).unwrap();
         assert!(function.get_first_basic_block().is_some());
-        assert_eq!(context.module.get_functions().count(), 3);
+        // `caller` and `bag$elements` each have an adapter too.
+        assert_eq!(context.module.get_functions().count(), 5);
         context.module.verify().unwrap();
     }
 

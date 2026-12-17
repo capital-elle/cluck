@@ -28,6 +28,8 @@ ir: |
 
   @str.1 = private unnamed_addr constant { i64, [24 x i8] } { i64 24, [24 x i8] c"unhandled exception: bad" }, align 8
   @str.3 = private unnamed_addr constant { i64, [24 x i8] } { i64 24, [24 x i8] c"unhandled exception: bad" }, align 8
+  @CLU_v1_proc_last.value = constant { ptr, ptr } { ptr @CLU_v1_proc_last.word, ptr null }
+  @CLU_v1_iter_items.value = constant { ptr, ptr } { ptr @CLU_v1_iter_items.word, ptr null }
 
   define i32 @CLU_v1_proc_last(ptr %out, i64 %n) {
   entry:
@@ -258,4 +260,16 @@ ir: |
 
   for.break:                                        ; No predecessors!
     ret i32 1
+  }
+
+  define private i32 @CLU_v1_proc_last.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_last(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_iter_items.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_iter_items(ptr %out, ptr %body, ptr %env, i64 %word)
+    ret i32 %status
   }

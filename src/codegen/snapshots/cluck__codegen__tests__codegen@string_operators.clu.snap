@@ -1,6 +1,5 @@
 ---
 source: src/codegen/mod.rs
-assertion_line: 555
 expression: s
 input_file: src/codegen/test_inputs/good/string_operators.clu
 ---
@@ -58,8 +57,19 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_op_string_eq.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_eq.word, ptr null }
+  @CLU_v1_proc_op_string_ne.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_ne.word, ptr null }
+  @CLU_v1_proc_op_string_lt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_lt.word, ptr null }
+  @CLU_v1_proc_op_string_le.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_le.word, ptr null }
+  @CLU_v1_proc_op_string_ge.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_ge.word, ptr null }
+  @CLU_v1_proc_op_string_gt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_gt.word, ptr null }
+  @CLU_v1_proc_op_string_not_lt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_not_lt.word, ptr null }
+  @CLU_v1_proc_op_string_not_le.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_not_le.word, ptr null }
+  @CLU_v1_proc_op_string_not_ge.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_not_ge.word, ptr null }
+  @CLU_v1_proc_op_string_not_gt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_string_not_gt.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"a" }, align 8
   @str.1 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"b" }, align 8
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
   define i32 @CLU_v1_proc_op_string_eq(ptr %out, ptr %a, ptr %b) {
   entry:
@@ -426,10 +436,96 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
+  define private i32 @CLU_v1_proc_op_string_eq.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_eq(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_op_string_ne.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_ne(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_lt(ptr, ptr, ptr)
+
+  define private i32 @CLU_v1_proc_op_string_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_lt(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
 
   declare i32 @CLU_RT_string_le(ptr, ptr, ptr)
 
+  define private i32 @CLU_v1_proc_op_string_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_le(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_ge(ptr, ptr, ptr)
 
+  define private i32 @CLU_v1_proc_op_string_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_ge(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_gt(ptr, ptr, ptr)
+
+  define private i32 @CLU_v1_proc_op_string_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_gt(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_op_string_not_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_not_lt(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_op_string_not_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_not_le(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_op_string_not_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_not_ge(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_op_string_not_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = inttoptr i64 %word1 to ptr
+    %status = call i32 @CLU_v1_proc_op_string_not_gt(ptr %out, ptr %value, ptr %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    ret i32 %status
+  }

@@ -32,6 +32,8 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_signaller.value = constant { ptr, ptr } { ptr @CLU_v1_proc_signaller.word, ptr null }
+  @CLU_v1_proc_classify.value = constant { ptr, ptr } { ptr @CLU_v1_proc_classify.word, ptr null }
 
   define i32 @CLU_v1_proc_signaller(ptr %out, i64 %i) {
   entry:
@@ -134,6 +136,18 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
+  define private i32 @CLU_v1_proc_signaller.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_signaller(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
   declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @CLU_v1_proc_classify.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_classify(ptr %out, i64 %word)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

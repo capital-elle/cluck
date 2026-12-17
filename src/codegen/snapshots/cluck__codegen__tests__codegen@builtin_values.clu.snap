@@ -35,9 +35,11 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+  @CLU_v1_proc_apply.value = constant { ptr, ptr } { ptr @CLU_v1_proc_apply.word, ptr null }
   @str.2 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"x" }, align 8
   @str.3 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
   @str.4 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
+  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
 
   define i32 @CLU_v1_proc_apply(ptr %out, ptr %f, i64 %x, i64 %y) {
   entry:
@@ -189,6 +191,13 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
+  define private i32 @CLU_v1_proc_apply.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_apply(ptr %out, ptr %value, i64 %word1, i64 %word2)
+    ret i32 %status
+  }
+
   define linkonce_odr i32 @"CLU_v1_builtin_Stream$puts"(ptr %out, ptr %arg.1, ptr %arg.2) comdat {
   entry:
     %buffer = alloca [1 x i64], align 8
@@ -303,3 +312,10 @@ ir: |
   }
 
   declare i32 @CLU_RT_record_constructor_new(ptr, i64, i1 zeroext)
+
+  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_run(ptr %out, ptr %value)
+    ret i32 %status
+  }

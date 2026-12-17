@@ -21,7 +21,10 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_build.value = constant { ptr, ptr } { ptr @CLU_v1_proc_build.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_with_low_bound.value = constant { ptr, ptr } { ptr @CLU_v1_proc_with_low_bound.word, ptr null }
+  @CLU_v1_proc_empty.value = constant { ptr, ptr } { ptr @CLU_v1_proc_empty.word, ptr null }
 
   define i32 @CLU_v1_proc_build(ptr %out) {
   entry:
@@ -165,7 +168,25 @@ ir: |
 
   declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 
+  define private i32 @CLU_v1_proc_build.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_build(ptr %out)
+    ret i32 %status
+  }
+
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  define private i32 @CLU_v1_proc_with_low_bound.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_with_low_bound(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_empty.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_empty(ptr %out)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

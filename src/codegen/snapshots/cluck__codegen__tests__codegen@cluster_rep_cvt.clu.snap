@@ -50,7 +50,14 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @"CLU_v1_proc_point$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_point$create.word", ptr null }
+  @"CLU_v1_proc_point$get_x.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_point$get_x.word", ptr null }
+  @"CLU_v1_proc_meters$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_meters$create.word", ptr null }
+  @"CLU_v1_proc_meters$value.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_meters$value.word", ptr null }
+  @"CLU_v1_proc_flag$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_flag$create.word", ptr null }
+  @"CLU_v1_proc_flag$is_set.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_flag$is_set.word", ptr null }
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: negative" }, align 8
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
   define i32 @"CLU_v1_proc_point$create"(ptr %out, i64 %x, i64 %y) {
   entry:
@@ -276,3 +283,47 @@ ir: |
   declare i32 @CLU_RT_record_constructor_new(ptr, i64, i1 zeroext)
 
   declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @"CLU_v1_proc_point$create.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_point$create"(ptr %out, i64 %word, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_point$get_x.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_point$get_x"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_meters$create.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = bitcast i64 %word to double
+    %status = call i32 @"CLU_v1_proc_meters$create"(ptr %out, double %value)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_meters$value.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_meters$value"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_flag$create.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = trunc i64 %word to i1
+    %status = call i32 @"CLU_v1_proc_flag$create"(ptr %out, i1 %value)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_flag$is_set.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_flag$is_set"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    ret i32 %status
+  }

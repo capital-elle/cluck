@@ -125,10 +125,18 @@ fn start_up_returning_int_emits_verified_i32_main() {
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
+    @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+
     define i32 @CLU_v1_proc_start_up(ptr %out) {
     entry:
       store i64 42, ptr %out, align 8
       ret i32 0
+    }
+
+    define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+    entry:
+      %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+      ret i32 %status
     }
 
     declare void @CLU_RT_init_v1()
