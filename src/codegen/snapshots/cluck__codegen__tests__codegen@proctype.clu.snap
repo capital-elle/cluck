@@ -33,8 +33,11 @@ ir: |
     %i2 = alloca i64, align 8
     store i64 %i, ptr %i2, align 8
     %f3 = load ptr, ptr %f1, align 8
-    %i4 = load i64, ptr %i2, align 8
-    %status = call i32 %f3(ptr %buffer, i64 %i4)
+    %entry4 = load ptr, ptr %f3, align 8
+    %inst.address = getelementptr inbounds nuw { ptr, ptr }, ptr %f3, i32 0, i32 1
+    %inst = load ptr, ptr %inst.address, align 8
+    %i5 = load i64, ptr %i2, align 8
+    %status = call i32 %entry4(ptr %buffer, ptr %inst, i64 %i5)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -67,7 +70,7 @@ ir: |
   define i32 @CLU_v1_proc_run(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
-    %status = call i32 @CLU_v1_proc_apply(ptr %buffer, ptr @CLU_v1_proc_identity, i64 42)
+    %status = call i32 @CLU_v1_proc_apply(ptr %buffer, ptr @CLU_v1_proc_identity.value, i64 42)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure

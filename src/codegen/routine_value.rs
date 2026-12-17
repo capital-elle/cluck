@@ -6,13 +6,14 @@
 //! argument as a word, so a caller needs to know only the routine's signature.
 
 use inkwell::types::{BasicTypeEnum, FunctionType, StructType};
-use inkwell::values::{BasicMetadataValueEnum, FunctionValue, GlobalValue};
+use inkwell::values::{BasicMetadataValueEnum, FunctionValue, GlobalValue, PointerValue};
 use inkwell::AddressSpace;
 
 use super::builtin::decode_word;
 use super::error::CodeGenError;
-use super::outcome::routine_type;
+use super::outcome::{routine_type, Callee};
 use super::{CodeGenContext, Outputs, Signature};
+use crate::semantic::sem_tree::TypeSpec;
 
 fn record_type<'ctx>(context: &CodeGenContext<'ctx>) -> StructType<'ctx> {
     let ptr = context.context.ptr_type(AddressSpace::default());
@@ -23,7 +24,7 @@ fn record_type<'ctx>(context: &CodeGenContext<'ctx>) -> StructType<'ctx> {
 
 /// The type of an entry that takes `args` arguments: `i32 (ptr %out, ptr %inst, i64...)`, or
 /// `i32 (ptr %out, ptr %body, ptr %env, ptr %inst, i64...)` for an iterator.
-fn entry_type<'ctx>(
+pub(super) fn entry_type<'ctx>(
     is_iterator: bool,
     args: usize,
     context: &CodeGenContext<'ctx>,
@@ -32,6 +33,29 @@ fn entry_type<'ctx>(
     let mut params = vec![ptr; if is_iterator { 3 } else { 1 }];
     params.resize(params.len() + args, context.context.i64_type().into());
     routine_type(&params, context)
+}
+
+/// Load what a call through a routine value of type `typ` needs: the entry to call, and the
+/// instance to pass it.
+pub(super) fn load_callee<'ctx>(
+    value: PointerValue<'ctx>,
+    typ: &TypeSpec,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(Callee<'ctx>, PointerValue<'ctx>), CodeGenError> {
+    let entry_type = match typ {
+        TypeSpec::Procedure(routine) => entry_type(false, routine.args.len(), context),
+        TypeSpec::Iterator(routine) => entry_type(true, routine.args.len(), context),
+        _ => return Err(CodeGenError::UnsupportedType),
+    };
+    let ptr = context.context.ptr_type(AddressSpace::default());
+    let builder = &context.builder;
+    let entry = builder.build_load(ptr, value, "entry")?;
+    let address = builder.build_struct_gep(record_type(context), value, 1, "inst.address")?;
+    let inst = builder.build_load(ptr, address, "inst")?;
+    Ok((
+        Callee::Indirect(entry_type, entry.into_pointer_value()),
+        inst.into_pointer_value(),
+    ))
 }
 
 /// The record of the routine `symbol`, which another module may define.

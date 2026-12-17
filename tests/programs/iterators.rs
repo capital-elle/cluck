@@ -470,6 +470,69 @@ fn iterator_equates_keep_identity_and_work_through_sequences() {
 }
 
 #[test]
+fn iterator_values_keep_their_identity_across_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        "walk = itertype (array[int]) yields (int)
+         start_up = proc () returns (int)
+            if each ~= get_each() cor ~walk$similar(each, get_each()) then return (1) end
+            elements: walk := array[int]$elements
+            if elements ~= get_elements() then return (2) end
+            if ~walk$similar(elements, get_elements()) then return (3) end
+            if elements = array[int]$indexes cor elements = each then return (4) end
+            return (0)
+         end start_up",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("ops.clu"),
+        "walk = itertype (array[int]) yields (int)
+         each = iter (a: array[int]) yields (int)
+            for i: int in array[int]$elements(a) do yield (i) end
+         end each
+         get_each = proc () returns (walk)
+            return (each)
+         end get_each
+         get_elements = proc () returns (walk)
+            return (array[int]$elements)
+         end get_elements",
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu", "ops.clu"], &[]))
+        .output()
+        .unwrap();
+    assert_eq!(stdout_and_exit_code(output), (String::new(), Some(0)));
+}
+
+#[test]
+fn returning_from_nested_loops_stops_both_iterator_values() {
+    let result = build_and_run(
+        r#"source = itertype (real) yields (real)
+         two = iter (r: real) yields (real)
+            yield (r)
+            yield (r + 1.0)
+            stream$puts(stream$primary_output(), "finished ")
+         end two
+         find = proc (outer, inner: source) returns (real)
+            for a: real in outer(0.5) do
+                for b: real in inner(a) do
+                    if a + b > 2.5 then return (a * 10.0 + b) end
+                end
+            end
+            return (0.0)
+         end find
+         start_up = proc () returns (int)
+            if find(two, two) ~= 16.5 then return (1) end
+            return (0)
+         end start_up"#,
+    );
+    // Only the first inner loop runs to the end of its iterator.
+    assert_eq!(result, ("finished ".into(), Some(0)));
+}
+
+#[test]
 fn an_uninitialized_iterator_fails_before_its_arguments_run() {
     let result = build_and_run(
         r#"mark = proc () returns (int)

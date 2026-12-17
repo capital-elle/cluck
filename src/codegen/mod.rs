@@ -66,25 +66,15 @@ fn codegen_call<'ctx>(
             )));
         }
     }
-    let func = match target {
-        sem_tree::Primary::Identifier(name) => {
-            outcome::Callee::Direct(lookup_function(name, context)?)
-        }
+    let (func, inst) = match target {
+        sem_tree::Primary::Identifier(name) => (lookup_function(name, context)?.into(), None),
         sem_tree::Primary::Indirect(value) => {
-            let pointer = indirect_target(value, args, &signature.args, context)?;
-            let types = signature
-                .args
-                .iter()
-                .map(|t| t.to_basic_type(context))
-                .collect::<Vec<_>>();
-            outcome::Callee::Indirect(outcome::routine_type(&types, context), pointer)
+            let (callee, inst) = indirect_target(value, args, context)?;
+            (callee, Some(inst))
         }
         _ => return Err(CodeGenError::UnsupportedType),
     };
-    let arg_vals = args
-        .iter()
-        .map(|arg| to_call_arg(arg.codegen(context)?))
-        .collect::<Result<Vec<_>, _>>()?;
+    let arg_vals = codegen_args(args, inst, context)?;
 
     let buffer = outcome::call_routine(func, &arg_vals, &signature.signals, context)?;
     if expected_results.is_none() {
@@ -98,12 +88,35 @@ fn codegen_call<'ctx>(
         .collect()
 }
 
+/// Evaluate a call's arguments from left to right. A call through a routine value passes `inst`
+/// first and then every argument as a word.
+fn codegen_args<'ctx>(
+    args: &[sem_tree::TypedExpression],
+    inst: Option<PointerValue<'ctx>>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<Vec<BasicMetadataValueEnum<'ctx>>, CodeGenError> {
+    let mut values: Vec<_> = inst.into_iter().map(Into::into).collect();
+    for arg in args {
+        let mut value = arg.codegen(context)?;
+        if inst.is_some() {
+            value = builtin::encode_word(value, &arg.typ, context)?;
+        }
+        values.push(to_call_arg(value)?);
+    }
+    Ok(values)
+}
+
+/// Evaluate the routine value that a call with `args` targets, returning what to call and the
+/// instance to pass it.
 fn indirect_target<'ctx>(
     value: &sem_tree::TypedExpression,
     args: &[sem_tree::TypedExpression],
-    formals: &[sem_tree::TypeSpec],
     context: &CodeGenContext<'ctx>,
-) -> Result<PointerValue<'ctx>, CodeGenError> {
+) -> Result<(outcome::Callee<'ctx>, PointerValue<'ctx>), CodeGenError> {
+    let formals = match &value.typ {
+        sem_tree::TypeSpec::Procedure(typ) | sem_tree::TypeSpec::Iterator(typ) => &typ.args,
+        _ => return Err(CodeGenError::UnsupportedType),
+    };
     if builtin::actual_expression_type(value, context)? != value.typ {
         return Err(CodeGenError::BuildFailed(
             "indirect call target does not match its signature".into(),
@@ -124,7 +137,7 @@ fn indirect_target<'ctx>(
     let AnyValueEnum::PointerValue(pointer) = value.codegen(context)? else {
         return Err(CodeGenError::UnsupportedType);
     };
-    Ok(pointer)
+    routine_value::load_callee(pointer, &value.typ, context)
 }
 
 /// The symbol of a CLU procedure. The lexer lowercases every identifier, so the uppercase prefix

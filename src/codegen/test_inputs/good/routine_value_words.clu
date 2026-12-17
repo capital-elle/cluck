@@ -1,0 +1,25 @@
+mix = proctype (real, char, bool, null, string, meters) returns (real)
+
+meters = cluster is create
+    rep = real
+    create = proc (r: real) returns (cvt)
+        return (r)
+    end create
+end meters
+
+apply = proc (f: mix, m: meters) returns (real)
+    return (f(1.5, 'c', true, nil, "s", m))
+end apply
+
+scale = proc (r: real, c: char, b: bool, n: null, s: string, m: meters) returns (real)
+    return (r)
+end scale
+
+each = iter (r: real, c: char) yields (char)
+    yield (c)
+end each
+
+run = proc (it: itertype (real, char) yields (char)) returns (real)
+    for c: char in it(2.5, 'x') do end
+    return (apply(scale, meters$create(1.0)))
+end run

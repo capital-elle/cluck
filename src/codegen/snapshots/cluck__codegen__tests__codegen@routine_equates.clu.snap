@@ -20,10 +20,11 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  $"CLU_v1_builtin_Int$add" = comdat any
+  $"CLU_v1_builtin_Int$add.value" = comdat any
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @CLU_v1_proc_double.value = constant { ptr, ptr } { ptr @CLU_v1_proc_double.word, ptr null }
+  @"CLU_v1_builtin_Int$add.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Int$add.word", ptr null }, comdat
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
 
@@ -49,7 +50,11 @@ ir: |
   define i32 @CLU_v1_proc_run(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
-    %status = call i32 @CLU_v1_proc_double(ptr %buffer, i64 20)
+    %entry1 = load ptr, ptr @"CLU_v1_builtin_Int$add.value", align 8
+    %inst = load ptr, ptr getelementptr inbounds nuw ({ ptr, ptr }, ptr @"CLU_v1_builtin_Int$add.value", i32 0, i32 1), align 8
+    %entry2 = load ptr, ptr @CLU_v1_proc_double.value, align 8
+    %inst3 = load ptr, ptr getelementptr inbounds nuw ({ ptr, ptr }, ptr @CLU_v1_proc_double.value, i32 0, i32 1), align 8
+    %status = call i32 %entry2(ptr %buffer, ptr %inst3, i64 20)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -66,29 +71,29 @@ ir: |
 
   call.ok:                                          ; preds = %entry
     %result = load i64, ptr %buffer, align 8
-    %status1 = call i32 @"CLU_v1_builtin_Int$add"(ptr %buffer, i64 %result, i64 2)
-    switch i32 %status1, label %call.bad_status3 [
-      i32 0, label %call.ok4
-      i32 1, label %call.failure2
+    %status4 = call i32 %entry1(ptr %buffer, ptr %inst, i64 %result, i64 2)
+    switch i32 %status4, label %call.bad_status6 [
+      i32 0, label %call.ok7
+      i32 1, label %call.failure5
       i32 2, label %call.unhandled.overflow
     ]
 
-  call.failure2:                                    ; preds = %call.ok
-    %message5 = load ptr, ptr %buffer, align 8
-    store ptr %message5, ptr %out, align 8
+  call.failure5:                                    ; preds = %call.ok
+    %message8 = load ptr, ptr %buffer, align 8
+    store ptr %message8, ptr %out, align 8
     ret i32 1
 
-  call.bad_status3:                                 ; preds = %call.ok
-    call void @CLU_RT_bad_status(i32 %status1)
+  call.bad_status6:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status4)
     unreachable
 
   call.unhandled.overflow:                          ; preds = %call.ok
     store ptr @str.1, ptr %out, align 8
     ret i32 1
 
-  call.ok4:                                         ; preds = %call.ok
-    %result6 = load i64, ptr %buffer, align 8
-    store i64 %result6, ptr %out, align 8
+  call.ok7:                                         ; preds = %call.ok
+    %result9 = load i64, ptr %buffer, align 8
+    store i64 %result9, ptr %out, align 8
     ret i32 0
   }
 
@@ -101,7 +106,7 @@ ir: |
     ret i32 %status
   }
 
-  define linkonce_odr i32 @"CLU_v1_builtin_Int$add"(ptr %out, i64 %arg.1, i64 %arg.2) comdat {
+  define private i32 @"CLU_v1_builtin_Int$add.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v1_builtin_Int$add.value") {
   entry:
     %arg.11 = alloca i64, align 8
     store i64 %arg.1, ptr %arg.11, align 8

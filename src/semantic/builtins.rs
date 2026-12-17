@@ -254,20 +254,28 @@
 //! Every call to a compiled CLU routine or a runtime function calls `CLU_RT_bad_status` for a
 //! status other than normal return or `failure`.
 //!
-//! ## Operations as procedure values
+//! ## Operations as routine values
 //!
-//! A built-in operation used as a value (§10.3) is the address of an entry point that follows the
-//! routine calling convention and makes a direct call to the operation. Every object file that
-//! uses one emits it as a `linkonce_odr` function, so the linker keeps one copy and the operation
-//! has one identity in the program. Its symbol is `CLU_v1_builtin_` followed by the operation
-//! spelled out in full, with built-in type names capitalized so that no cluster name can match
-//! one, and `.` between list items because GNU `as` rejects a comma in a symbol:
+//! A built-in procedure or iterator used as a value (§10.3) is a pointer to a constant
+//! `{entry, inst}` record, with a null `inst`. `entry` takes `%out` (and, for an iterator, `%body`
+//! and `%env`), then `%inst`, then every argument as an `i64` word. A procedure's entry calls the
+//! operation and re-signals its exceptions. An iterator's entry calls its libcluck function.
+//!
+//! Every object file that uses an operation as a value emits its record as `linkonce_odr` and its
+//! entry as a private function. The linker keeps one record, so the operation has one identity in
+//! the program. On ELF the two share a COMDAT, so a duplicate record's entry is dropped with it.
+//! Mach-O has no COMDATs and keeps the extra entries, unused.
+//!
+//! The record's symbol is `CLU_v1_builtin_` followed by the operation spelled out in full, ending
+//! in `.value`. The entry has the same name ending in `.word`. Built-in type names are capitalized
+//! so that no cluster name can match one, and `.` separates list items because GNU `as` rejects a
+//! comma in a symbol:
 //!
 //! ```text
-//! CLU_v1_builtin_Int$minus
-//! CLU_v1_builtin_Array[intset]$fetch
-//! CLU_v1_builtin_Record[a:Int.b:String]$get_a
-//! CLU_v1_builtin_Proctype(Int.Int)Returns(Bool)Signals(not_possible(String).overflow)$equal
+//! CLU_v1_builtin_Int$minus.value
+//! CLU_v1_builtin_Array[intset]$fetch.value
+//! CLU_v1_builtin_Record[a:Int.b:String]$get_a.value
+//! CLU_v1_builtin_Proctype(Int.Int)Returns(Bool)Signals(not_possible(String).overflow)$equal.value
 //! ```
 
 use std::collections::HashSet;
@@ -1701,8 +1709,8 @@ impl ResolvedOp {
         }
     }
 
-    /// The symbol of the operation's entry point as a routine value, or `None` if it would be
-    /// longer than `ENTRY_SYMBOL_LIMIT`.
+    /// The symbol that the operation's record and entry as a routine value are named after, or
+    /// `None` if it would be longer than `ENTRY_SYMBOL_LIMIT`.
     pub fn entry_symbol(&self) -> Option<String> {
         enum Piece<'a> {
             Text(&'a str),

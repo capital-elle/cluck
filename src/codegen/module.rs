@@ -108,6 +108,7 @@ impl sem_tree::Procedure {
         let fn_val = declare_procedure(self, context)?;
         let routine = RoutineDef {
             name: &self.name,
+            word_args: false,
             arg_list: &self.arg_list,
             returns: &self.returns,
             signals: &self.signals,
@@ -131,6 +132,7 @@ impl sem_tree::Iter {
         // (cluck_internals/iterators.md).
         let routine = RoutineDef {
             name: &self.name,
+            word_args: false,
             arg_list: &self.arg_list,
             returns: &[],
             signals: &self.signals,
@@ -159,6 +161,8 @@ fn define_value<'ctx>(
 /// The parts of a procedure or iterator that emitting its body reads.
 pub(super) struct RoutineDef<'a> {
     pub(super) name: &'a str,
+    /// Whether the function is the entry of a routine value, which takes its arguments as words.
+    pub(super) word_args: bool,
     pub(super) arg_list: &'a [sem_tree::Decl],
     pub(super) returns: &'a [sem_tree::TypeSpec],
     pub(super) signals: &'a [sem_tree::ExceptionSpec],
@@ -202,8 +206,8 @@ impl RoutineDef<'_> {
             .arg_list
             .iter()
             .flat_map(|decl| decl.names.iter().map(move |name| (name, decl)));
-        // The formals come last, after the caller's outcome buffer and, in an iterator, the body
-        // function and its environment.
+        // The formals come last, after the caller's outcome buffer and either an iterator's body
+        // function and environment or an entry's instance.
         let leading = fn_val.count_params() as usize - params.clone().count();
         if leading == 3 {
             context.function.borrow_mut().yield_target = Some((
@@ -213,6 +217,7 @@ impl RoutineDef<'_> {
         }
         for ((name, decl), arg) in params.zip(fn_val.get_param_iter().skip(leading)) {
             let value = match &decl.abstract_typ {
+                None if self.word_args => decode_word(arg.into_int_value(), &decl.typ, context)?,
                 None => arg,
                 // A `cvt` formal arrives as a cluster word, which the body sees as the rep.
                 Some(sem_tree::TypeSpec::Cluster(_)) => {
