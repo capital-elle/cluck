@@ -1,13 +1,13 @@
-//! Built-in routine values (§10.3). Iterators already use the CLU calling convention.
-//! Procedures need an entry point that calls the operation and re-signals its exceptions.
+//! Built-in routine values (§10.3): the records of built-in operations, and the entries they
+//! point to. An iterator's entry adapts its libcluck function. A procedure's entry calls the
+//! operation and re-signals its exceptions.
 
 use inkwell::module::Linkage;
-use inkwell::values::FunctionValue;
+use inkwell::values::{FunctionValue, GlobalValue};
 
 use super::error::CodeGenError;
-use super::module::RoutineDef;
-use super::outcome::routine_type;
-use super::typespec::LLVMTypes;
+use super::module::{signature_type, RoutineDef};
+use super::routine_value::{define_record, emit_adapter, entry_type, routine_record};
 use super::{CodeGenContext, Outputs, Signature};
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
@@ -26,36 +26,65 @@ pub(super) fn iterator_signature(op: &ResolvedOp) -> Result<Signature, CodeGenEr
     })
 }
 
-/// The entry point of `op`, emitting it first if the module doesn't have it yet.
-///
-/// Each module emits a `linkonce_odr` copy of a built-in procedure. The linker keeps one, so
-/// the operation has one address in the program. Nothing may mark it `unnamed_addr`, which would
-/// let distinct operations with identical code share an address.
-pub(super) fn entry_point<'ctx>(
+/// The libcluck function that implements the built-in iterator `op`.
+pub(super) fn iterator_function<'ctx>(
     op: &ResolvedOp,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    if let Implementation::Iterator(symbol) = op.op().implementation {
-        let signature = iterator_signature(op)?;
-        return context
-            .runtime_function(symbol, super::module::signature_type(&signature, context));
-    }
+    let Implementation::Iterator(symbol) = op.op().implementation else {
+        return Err(CodeGenError::UnsupportedType);
+    };
+    context.runtime_function(symbol, signature_type(&iterator_signature(op)?, context))
+}
+
+/// The record of `op`, emitting it first if the module doesn't have it yet.
+///
+/// Every module that uses the operation as a value emits its record as `linkonce_odr`. The linker
+/// keeps one, so the operation has one record in the program.
+pub(super) fn builtin_record<'ctx>(
+    op: &ResolvedOp,
+    context: &CodeGenContext<'ctx>,
+) -> Result<GlobalValue<'ctx>, CodeGenError> {
     let symbol = op
         .entry_symbol()
         .ok_or_else(|| CodeGenError::BuildFailed(format!("{op} has too large a type")))?;
-    let signature = op.routine_type();
-    let types: Vec<_> = signature
-        .args
-        .iter()
-        .map(|typ| typ.to_basic_type(context))
-        .collect();
-    let typ = routine_type(&types, context);
-    if let Some(function) = context.module.get_function(&symbol) {
-        if function.get_type() != typ || function.get_first_basic_block().is_none() {
-            return Err(CodeGenError::SymbolAlreadyDefined(symbol));
-        }
-        return Ok(function);
+    if let Some(record) = context.module.get_global(&format!("{symbol}.value")) {
+        return Ok(record);
     }
+    let name = format!("{symbol}.word");
+    let entry = match op.op().implementation {
+        Implementation::Iterator(_) => {
+            let function = iterator_function(op, context)?;
+            emit_adapter(&name, function, &iterator_signature(op)?, context)?
+        }
+        _ => emit_procedure_entry(op, &name, context)?,
+    };
+    let record = routine_record(&symbol, context);
+    define_record(record, entry, context);
+    record.set_linkage(Linkage::LinkOnceODR);
+    // Sharing a COMDAT makes the linker drop a duplicate record's entry along with it. Mach-O has
+    // no COMDATs. Its linker merges weak definitions, and leaves the extra entries unused.
+    if !context
+        .module
+        .get_triple()
+        .as_str()
+        .to_string_lossy()
+        .contains("-apple-")
+    {
+        let name = record.get_name().to_string_lossy();
+        let comdat = context.module.get_or_insert_comdat(&name);
+        record.set_comdat(comdat);
+        entry.as_global_value().set_comdat(comdat);
+    }
+    Ok(record)
+}
+
+fn emit_procedure_entry<'ctx>(
+    op: &ResolvedOp,
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    let signature = op.routine_type();
     // No built-in operation returns more than one result.
     if signature.results.len() > 1 {
         return Err(CodeGenError::Unimplemented);
@@ -102,15 +131,18 @@ pub(super) fn entry_point<'ctx>(
         statements: vec![statement],
     };
 
+    let typ = entry_type(false, arg_list.len(), context);
     let function = context
         .module
-        .add_function(&symbol, typ, Some(Linkage::LinkOnceODR));
-    let names = std::iter::once("out").chain(arg_list.iter().map(|decl| decl.names[0].as_str()));
-    for (param, name) in function.get_param_iter().zip(names) {
+        .add_function(name, typ, Some(Linkage::Private));
+    let params = ["out", "inst"].into_iter();
+    let params = params.chain(arg_list.iter().map(|decl| decl.names[0].as_str()));
+    for (param, name) in function.get_param_iter().zip(params) {
         param.set_name(name);
     }
     let routine = RoutineDef {
-        name: &symbol,
+        name,
+        word_args: true,
         arg_list: &arg_list,
         returns: &signature.results,
         signals: &signature.signals,
@@ -120,17 +152,6 @@ pub(super) fn entry_point<'ctx>(
         // SAFETY: emitting the routine restored the builder, and nothing has used the function.
         unsafe { function.delete() };
         return Err(error);
-    }
-    // Mach-O has no COMDATs. Its linker merges weak definitions instead.
-    if !context
-        .module
-        .get_triple()
-        .as_str()
-        .to_string_lossy()
-        .contains("-apple-")
-    {
-        let comdat = context.module.get_or_insert_comdat(&symbol);
-        function.as_global_value().set_comdat(comdat);
     }
     Ok(function)
 }

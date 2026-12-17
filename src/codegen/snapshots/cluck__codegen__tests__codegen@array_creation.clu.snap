@@ -29,12 +29,17 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_empty_ints.value = constant { ptr, ptr } { ptr @CLU_v1_proc_empty_ints.word, ptr null }
+  @CLU_v1_proc_predicted_reals.value = constant { ptr, ptr } { ptr @CLU_v1_proc_predicted_reals.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+  @CLU_v1_proc_filled_reals.value = constant { ptr, ptr } { ptr @CLU_v1_proc_filled_reals.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+  @CLU_v1_proc_filled_bools.value = constant { ptr, ptr } { ptr @CLU_v1_proc_filled_bools.word, ptr null }
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.3 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+  @CLU_v1_proc_filled_strings.value = constant { ptr, ptr } { ptr @CLU_v1_proc_filled_strings.word, ptr null }
 
-  define i32 @CLU_proc_empty_ints(ptr %out) {
+  define i32 @CLU_v1_proc_empty_ints(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_array_new(ptr %buffer, i64 8)
@@ -58,7 +63,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_predicted_reals(ptr %out, i64 %low, i64 %size) {
+  define i32 @CLU_v1_proc_predicted_reals(ptr %out, i64 %low, i64 %size) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %low1 = alloca i64, align 8
@@ -88,7 +93,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_filled_reals(ptr %out, i64 %size) {
+  define i32 @CLU_v1_proc_filled_reals(ptr %out, i64 %size) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %size1 = alloca i64, align 8
@@ -120,7 +125,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_filled_bools(ptr %out, i1 %b) {
+  define i32 @CLU_v1_proc_filled_bools(ptr %out, i1 %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %b1 = alloca i1, align 1
@@ -153,7 +158,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_filled_strings(ptr %out, ptr %s) {
+  define i32 @CLU_v1_proc_filled_strings(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -200,11 +205,43 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
+  define private i32 @CLU_v1_proc_empty_ints.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_empty_ints(ptr %out)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_array_predict(ptr, i64, i64, i64)
+
+  define private i32 @CLU_v1_proc_predicted_reals.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @CLU_v1_proc_predicted_reals(ptr %out, i64 %word, i64 %word1)
+    ret i32 %status
+  }
 
   declare i32 @CLU_RT_array_fill(ptr, i64, i64, i64, i64)
 
+  define private i32 @CLU_v1_proc_filled_reals.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_filled_reals(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_filled_bools.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = trunc i64 %word to i1
+    %status = call i32 @CLU_v1_proc_filled_bools(ptr %out, i1 %value)
+    ret i32 %status
+  }
+
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  define private i32 @CLU_v1_proc_filled_strings.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_filled_strings(ptr %out, ptr %value)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

@@ -3316,12 +3316,8 @@ fn unary_expression(
 }
 
 fn builtin_constant(op: ResolvedOp) -> Result<ConstValue, SemanticError> {
-    if !matches!(
-        op.op().implementation,
-        builtins::Implementation::Iterator(_)
-    ) && op.entry_symbol().is_none()
-    {
-        return Err(SemanticError::ProcedureValueTooLarge(op.to_string()));
+    if op.entry_symbol().is_none() {
+        return Err(SemanticError::RoutineValueTooLarge(op.to_string()));
     }
     Ok(ConstValue::Routine {
         typ: op.value_type(),

@@ -187,7 +187,7 @@ fn a_status_the_callee_cannot_return_aborts() {
     fs::write(
         dir.join("liar.c"),
         "#include <stdint.h>\n\
-         uint32_t CLU_proc_liar(uint64_t *out) { out[0] = 5; return 7; }\n",
+         uint32_t CLU_v1_proc_liar(uint64_t *out) { out[0] = 5; return 7; }\n",
     )
     .unwrap();
     let compiled = Command::new("cc")
@@ -212,6 +212,44 @@ fn a_status_the_callee_cannot_return_aborts() {
         "cluck: internal error: invalid status 7\n"
     );
     assert_eq!(output.status.signal(), Some(6));
+}
+
+// Objects from before routine values became records use symbols without an ABI version.
+#[cfg(unix)]
+#[test]
+fn objects_built_for_another_abi_version_fail_to_link() {
+    for (stale, main, undefined) in [
+        (
+            "unsigned CLU_proc_helper(void *out) { return 0; }",
+            "start_up = proc () helper() end start_up",
+            "CLU_v1_proc_helper",
+        ),
+        (
+            "void CLU_RT_init(void); int main(void) { CLU_RT_init(); return 0; }",
+            "other = proc () end other",
+            "CLU_RT_init",
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let dir = directory.path();
+        fs::write(dir.join("stale.c"), stale).unwrap();
+        fs::write(dir.join("helper.spc"), "helper = proc () end helper").unwrap();
+        fs::write(dir.join("main.clu"), main).unwrap();
+        let compiled = Command::new("cc")
+            .current_dir(dir)
+            .args(["-c", "stale.c", "-o", "stale.o"])
+            .status()
+            .unwrap();
+        assert!(compiled.success());
+        let (built, _) = common::try_build_in(
+            dir,
+            &["main.clu", "helper.spc"],
+            &["--library".as_ref(), "stale.o".as_ref()],
+        );
+        assert!(!built.status.success(), "{undefined} should be undefined");
+        let stderr = String::from_utf8_lossy(&built.stderr);
+        assert!(stderr.contains(undefined), "{stderr}");
+    }
 }
 
 #[test]

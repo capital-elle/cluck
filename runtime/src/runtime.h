@@ -6,9 +6,11 @@
 extern "C"
 {
     // Private compiler/runtime entry points, not for native code. The
-    // compiler's main() calls CLU_RT_init once, before start_up, then one of
-    // the others with start_up's outcome. It returns what they return.
-    void CLU_RT_init(void);
+    // compiler's main() calls CLU_RT_init_v1 once, before start_up, then one of
+    // the others with start_up's outcome. It returns what they return. The
+    // version in CLU_RT_init_v1 is the compiler's ABI version, so a program
+    // built for another one fails to link.
+    void CLU_RT_init_v1(void);
 
     // start_up returned normally with exit status `status`.
     int32_t CLU_RT_finish(int32_t status);

@@ -4,8 +4,9 @@ use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicMetadataValueEnum, FunctionValue, PointerValue};
 use inkwell::AddressSpace;
 
+use super::builtin_value::iterator_function;
 use super::{
-    iter_symbol, outcome, statement::declare, to_call_arg, Assignment, CodeGen, CodeGenContext,
+    codegen_args, iter_symbol, outcome, statement::declare, Assignment, CodeGenContext,
     CodeGenError, HandlerBinding, LoopTargets,
 };
 use crate::semantic::analyzer::Outputs;
@@ -46,22 +47,21 @@ pub(super) fn codegen_for<'ctx>(
             declare(name, typ, context)?;
         }
     }
-    let function = match iterator {
+    let (function, inst) = match iterator {
         IteratorTarget::Indirect(target) => {
-            let pointer = super::indirect_target(target, args, &signature.args, context)?;
-            outcome::Callee::Indirect(super::module::signature_type(&signature, context), pointer)
+            let (callee, inst) = super::indirect_target(target, args, context)?;
+            (callee, Some(inst))
         }
-        IteratorTarget::Routine(name) => context
-            .module
-            .get_function(&iter_symbol(name))
-            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?
-            .into(),
-        IteratorTarget::Builtin(op) => super::builtin_value::entry_point(op, context)?.into(),
+        IteratorTarget::Routine(name) => {
+            let function = context
+                .module
+                .get_function(&iter_symbol(name))
+                .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?;
+            (function.into(), None)
+        }
+        IteratorTarget::Builtin(op) => (iterator_function(op, context)?.into(), None),
     };
-    let arguments = args
-        .iter()
-        .map(|arg| to_call_arg(arg.codegen(context)?))
-        .collect::<Result<Vec<_>, _>>()?;
+    let arguments = codegen_args(args, inst, context)?;
     let int = context.context.i32_type();
     let stop = context.build_entry_alloca(int.into(), "for.stop")?;
     let mut destinations = vec![];

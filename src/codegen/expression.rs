@@ -1,8 +1,11 @@
 //! Code generation for expressions: literals, variables, calls and short-circuit `cand`/`cor`.
 
 use super::builtin::{codegen_builtin_call, codegen_builtin_chain, decode_word, encode_word};
+use super::builtin_value::builtin_record;
 use super::error::CodeGenError;
+use super::module::routine_symbol;
 use super::record::codegen_field_constructor;
+use super::routine_value::routine_record;
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
@@ -79,26 +82,17 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 .const_int(ch.0.into(), false)
                 .as_any_value_enum()),
             sem_tree::Primary::StringLiteral(str) => Ok(codegen_string_literal(&str.0, context)),
-            // as_any_value_enum would classify the address as a non-argument FunctionValue.
             sem_tree::Primary::RoutineRef(name) => {
                 let signatures = context.signatures.borrow();
                 let signature = signatures
                     .get(name)
                     .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))?;
-                let symbol = super::module::routine_symbol(name, signature);
-                let function = context
-                    .module
-                    .get_function(&symbol)
-                    .ok_or(CodeGenError::SymbolNotFoundInScope(symbol))?;
-                Ok(AnyValueEnum::PointerValue(
-                    function.as_global_value().as_pointer_value(),
-                ))
+                let record = routine_record(&routine_symbol(name, signature), context);
+                Ok(record.as_pointer_value().as_any_value_enum())
             }
-            sem_tree::Primary::BuiltinRef(op) => Ok(AnyValueEnum::PointerValue(
-                super::builtin_value::entry_point(op, context)?
-                    .as_global_value()
-                    .as_pointer_value(),
-            )),
+            sem_tree::Primary::BuiltinRef(op) => Ok(builtin_record(op, context)?
+                .as_pointer_value()
+                .as_any_value_enum()),
             sem_tree::Primary::Parameter(_) | sem_tree::Primary::Indirect(_) => {
                 Err(CodeGenError::UnsupportedType)
             }

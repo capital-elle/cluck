@@ -131,8 +131,9 @@ fn ir_stores_each_result_in_its_own_slot() {
     @str.0 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
     @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
     @str.2 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
+    @CLU_v1_proc_divmod.value = constant { ptr, ptr } { ptr @CLU_v1_proc_divmod.word, ptr null }
 
-    define i32 @CLU_proc_divmod(ptr %out, i64 %a, i64 %b) {
+    define i32 @CLU_v1_proc_divmod(ptr %out, i64 %a, i64 %b) {
     entry:
       %a1 = alloca i64, align 8
       store i64 %a, ptr %a1, align 8
@@ -189,6 +190,12 @@ fn ir_stores_each_result_in_its_own_slot() {
       store i64 %mod, ptr %slot, align 8
       ret i32 0
     }
+
+    define private i32 @CLU_v1_proc_divmod.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+    entry:
+      %status = call i32 @CLU_v1_proc_divmod(ptr %out, i64 %word, i64 %word1)
+      ret i32 %status
+    }
     "###);
 }
 
@@ -228,12 +235,14 @@ fn external_multi_result_procs_take_an_outcome_buffer() {
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    declare i32 @CLU_proc_pair(ptr)
+    @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
-    define i32 @CLU_proc_start_up(ptr %out) {
+    declare i32 @CLU_v1_proc_pair(ptr)
+
+    define i32 @CLU_v1_proc_start_up(ptr %out) {
     entry:
       %buffer = alloca [2 x i64], align 8
-      %status = call i32 @CLU_proc_pair(ptr %buffer)
+      %status = call i32 @CLU_v1_proc_pair(ptr %buffer)
       switch i32 %status, label %call.bad_status [
         i32 0, label %call.ok
         i32 1, label %call.failure
@@ -254,6 +263,12 @@ fn external_multi_result_procs_take_an_outcome_buffer() {
     }
 
     declare void @CLU_RT_bad_status(i32)
+
+    define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+    entry:
+      %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+      ret i32 %status
+    }
     "###);
 }
 

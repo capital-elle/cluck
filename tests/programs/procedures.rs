@@ -17,6 +17,7 @@ fn procedures_keep_their_identity_in_containers_and_across_files() {
             a: array[callback] := array[callback]$[callback$copy(r.f), other]
             if a[1] ~= get_twice() cor callback$similar(a[1], a[2]) then return (1) end
             if ~callback$similar(a[1], twice) cor twice = other then return (2) end
+            if ~callback$similar(twice, get_twice()) then return (3) end
             make: proctype (int) returns (number) := number$make
             read: proctype (number) returns (int) := number$read
             return (read(make(a[1](r.f(10)) + 2)))
@@ -53,6 +54,28 @@ fn procedures_keep_their_identity_in_containers_and_across_files() {
         .output()
         .unwrap();
     assert_eq!(stdout_and_exit_code(output), (String::new(), Some(42)));
+}
+
+#[test]
+fn real_and_byte_arguments_keep_their_bits_through_values_in_a_collection() {
+    let result = build_and_run(
+        r#"scale = proctype (real, char, bool) returns (real)
+        double = proc (r: real, c: char, b: bool) returns (real)
+            if c ~= '\377' cor ~b then return (0.0) end
+            return (r * 2.0)
+        end double
+        halve = proc (r: real, c: char, b: bool) returns (real)
+            if c ~= '\377' cor b then return (0.0) end
+            return (r / 2.0)
+        end halve
+        start_up = proc () returns (int)
+            scales: array[scale] := array[scale]$[double, halve]
+            if scales[1](-1.25, '\377', true) ~= -2.5 then return (1) end
+            if scales[2](-1.25, '\377', false) ~= -0.625 then return (2) end
+            return (0)
+        end start_up"#,
+    );
+    assert_eq!(result, (String::new(), Some(0)));
 }
 
 #[test]
@@ -359,13 +382,14 @@ fn builtin_procedure_values_keep_identity_across_files_and_distinguish_operation
     fs::write(
         dir.join("main.clu"),
         r#"cb = proctype (int) returns (int)
+        minus = proctype (int) returns (int) signals (overflow)
 
         start_up = proc () returns (int)
             m: proctype (int) returns (int) signals (overflow) := int$minus
             f: proctype (array[int], int) returns (int) signals (bounds) := array[int]$fetch
             g: proctype (record[a: int, b: string]) returns (int) :=
                 record[a: int, b: string]$get_a
-            if m ~= get_minus() then return (1) end
+            if m ~= get_minus() cor ~minus$similar(m, get_minus()) then return (1) end
             if f ~= get_fetch() then return (2) end
             if g ~= get_a() then return (3) end
             if int$lt = int$le then return (4) end

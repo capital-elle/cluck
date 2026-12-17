@@ -25,12 +25,16 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_neg.value = constant { ptr, ptr } { ptr @CLU_v1_proc_neg.word, ptr null }
+  @CLU_v1_proc_literal.value = constant { ptr, ptr } { ptr @CLU_v1_proc_literal.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.1 = private unnamed_addr constant { i64, [35 x i8] } { i64 35, [35 x i8] c"unhandled exception: complex_result" }, align 8
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.3 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_inv_square.value = constant { ptr, ptr } { ptr @CLU_v1_proc_inv_square.word, ptr null }
+  @CLU_v1_proc_double_neg.value = constant { ptr, ptr } { ptr @CLU_v1_proc_double_neg.word, ptr null }
 
-  define i32 @CLU_proc_neg(ptr %out, double %x) {
+  define i32 @CLU_v1_proc_neg(ptr %out, double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -40,13 +44,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_literal(ptr %out) {
+  define i32 @CLU_v1_proc_literal(ptr %out) {
   entry:
     store double -2.000000e+00, ptr %out, align 8
     ret i32 0
   }
 
-  define i32 @CLU_proc_inv_square(ptr %out, double %x) {
+  define i32 @CLU_v1_proc_inv_square(ptr %out, double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -95,7 +99,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_double_neg(ptr %out, double %x) {
+  define i32 @CLU_v1_proc_double_neg(ptr %out, double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -106,6 +110,19 @@ ir: |
     ret i32 0
   }
 
+  define private i32 @CLU_v1_proc_neg.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = bitcast i64 %word to double
+    %status = call i32 @CLU_v1_proc_neg(ptr %out, double %value)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_literal.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_literal(ptr %out)
+    ret i32 %status
+  }
+
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.pow.f64(double, double) #0
 
@@ -114,5 +131,19 @@ ir: |
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.fabs.f64(double) #0
+
+  define private i32 @CLU_v1_proc_inv_square.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = bitcast i64 %word to double
+    %status = call i32 @CLU_v1_proc_inv_square(ptr %out, double %value)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_double_neg.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = bitcast i64 %word to double
+    %status = call i32 @CLU_v1_proc_double_neg(ptr %out, double %value)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

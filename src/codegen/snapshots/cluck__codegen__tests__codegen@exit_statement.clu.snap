@@ -27,8 +27,9 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_find_match.value = constant { ptr, ptr } { ptr @CLU_v1_proc_find_match.word, ptr null }
 
-  define i32 @CLU_proc_find_match(ptr %out, i64 %limit, i64 %target) {
+  define i32 @CLU_v1_proc_find_match(ptr %out, i64 %limit, i64 %target) {
   entry:
     %limit1 = alloca i64, align 8
     store i64 %limit, ptr %limit1, align 8
@@ -104,5 +105,11 @@ ir: |
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
+
+  define private i32 @CLU_v1_proc_find_match.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @CLU_v1_proc_find_match(ptr %out, i64 %word, i64 %word1)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

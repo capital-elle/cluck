@@ -10,7 +10,7 @@ class RuntimeEnvironment : public ::testing::Environment
   public:
     void SetUp() override
     {
-        CLU_RT_init();
+        CLU_RT_init_v1();
     }
 };
 

@@ -12,6 +12,7 @@ use super::outcome::{
     caller_buffer, return_status, routine_storage, routine_type, store_slot, FAILURE, NORMAL,
 };
 use super::routine::bind_own_vars;
+use super::routine_value::{define_record, emit_adapter, routine_record};
 use super::typespec::LLVMTypes;
 use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, FunctionState, Outputs, Signature};
 use crate::semantic::sem_tree;
@@ -107,12 +108,15 @@ impl sem_tree::Procedure {
         let fn_val = declare_procedure(self, context)?;
         let routine = RoutineDef {
             name: &self.name,
+            word_args: false,
             arg_list: &self.arg_list,
             returns: &self.returns,
             signals: &self.signals,
             body: &self.body,
         };
-        routine.codegen(fn_val, cluster, context)
+        let value = routine.codegen(fn_val, cluster, context)?;
+        define_value(&self.name, fn_val, context)?;
+        Ok(value)
     }
 }
 
@@ -128,18 +132,37 @@ impl sem_tree::Iter {
         // (cluck_internals/iterators.md).
         let routine = RoutineDef {
             name: &self.name,
+            word_args: false,
             arg_list: &self.arg_list,
             returns: &[],
             signals: &self.signals,
             body: &self.body,
         };
-        routine.codegen(fn_val, cluster, context)
+        let value = routine.codegen(fn_val, cluster, context)?;
+        define_value(&self.name, fn_val, context)?;
+        Ok(value)
     }
+}
+
+/// Define the record and entry that let `function`, the routine `name`, be used as a value. Any
+/// module may do so, so the module that defines the routine always emits them.
+fn define_value<'ctx>(
+    name: &str,
+    function: FunctionValue<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<(), CodeGenError> {
+    let symbol = function.get_name().to_string_lossy();
+    let signature = &context.signatures.borrow()[name];
+    let entry = emit_adapter(&format!("{symbol}.word"), function, signature, context)?;
+    define_record(routine_record(&symbol, context), entry, context);
+    Ok(())
 }
 
 /// The parts of a procedure or iterator that emitting its body reads.
 pub(super) struct RoutineDef<'a> {
     pub(super) name: &'a str,
+    /// Whether the function is the entry of a routine value, which takes its arguments as words.
+    pub(super) word_args: bool,
     pub(super) arg_list: &'a [sem_tree::Decl],
     pub(super) returns: &'a [sem_tree::TypeSpec],
     pub(super) signals: &'a [sem_tree::ExceptionSpec],
@@ -183,8 +206,8 @@ impl RoutineDef<'_> {
             .arg_list
             .iter()
             .flat_map(|decl| decl.names.iter().map(move |name| (name, decl)));
-        // The formals come last, after the caller's outcome buffer and, in an iterator, the body
-        // function and its environment.
+        // The formals come last, after the caller's outcome buffer and either an iterator's body
+        // function and environment or an entry's instance.
         let leading = fn_val.count_params() as usize - params.clone().count();
         if leading == 3 {
             context.function.borrow_mut().yield_target = Some((
@@ -194,6 +217,7 @@ impl RoutineDef<'_> {
         }
         for ((name, decl), arg) in params.zip(fn_val.get_param_iter().skip(leading)) {
             let value = match &decl.abstract_typ {
+                None if self.word_args => decode_word(arg.into_int_value(), &decl.typ, context)?,
                 None => arg,
                 // A `cvt` formal arrives as a cluster word, which the body sees as the rep.
                 Some(sem_tree::TypeSpec::Cluster(_)) => {
@@ -488,7 +512,8 @@ mod tests {
         );
         definition.unwrap().codegen(&context).unwrap();
         assert!(function.get_first_basic_block().is_some());
-        assert_eq!(context.module.get_functions().count(), 3);
+        // `caller` and `bag$elements` each have an adapter too.
+        assert_eq!(context.module.get_functions().count(), 5);
         context.module.verify().unwrap();
     }
 

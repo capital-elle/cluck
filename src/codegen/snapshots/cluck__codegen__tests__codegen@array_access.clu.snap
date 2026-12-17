@@ -42,15 +42,23 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_fetch_int.value = constant { ptr, ptr } { ptr @CLU_v1_proc_fetch_int.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_fetch_bool.value = constant { ptr, ptr } { ptr @CLU_v1_proc_fetch_bool.word, ptr null }
   @str.2 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_fetch_null.value = constant { ptr, ptr } { ptr @CLU_v1_proc_fetch_null.word, ptr null }
   @str.3 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_bottom_char.value = constant { ptr, ptr } { ptr @CLU_v1_proc_bottom_char.word, ptr null }
   @str.4 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_top_real.value = constant { ptr, ptr } { ptr @CLU_v1_proc_top_real.word, ptr null }
   @str.5 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_top_string.value = constant { ptr, ptr } { ptr @CLU_v1_proc_top_string.word, ptr null }
   @str.6 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_store_real.value = constant { ptr, ptr } { ptr @CLU_v1_proc_store_real.word, ptr null }
   @str.7 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @CLU_v1_proc_store_bool.value = constant { ptr, ptr } { ptr @CLU_v1_proc_store_bool.word, ptr null }
 
-  define i32 @CLU_proc_fetch_int(ptr %out, ptr %a, i64 %i) {
+  define i32 @CLU_v1_proc_fetch_int(ptr %out, ptr %a, i64 %i) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -85,7 +93,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_fetch_bool(ptr %out, ptr %a, i64 %i) {
+  define i32 @CLU_v1_proc_fetch_bool(ptr %out, ptr %a, i64 %i) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -122,7 +130,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_fetch_null(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_fetch_null(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -156,7 +164,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_bottom_char(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_bottom_char(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -188,7 +196,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_top_real(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_top_real(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -220,7 +228,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_top_string(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_top_string(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -252,7 +260,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_store_real(ptr %out, ptr %a, i64 %i, double %r) {
+  define i32 @CLU_v1_proc_store_real(ptr %out, ptr %a, i64 %i, double %r) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -289,7 +297,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_store_bool(ptr %out, ptr %a, i1 %b) {
+  define i32 @CLU_v1_proc_store_bool(ptr %out, ptr %a, i1 %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -327,8 +335,66 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
+  define private i32 @CLU_v1_proc_fetch_int.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_fetch_int(ptr %out, ptr %value, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_fetch_bool.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_fetch_bool(ptr %out, ptr %value, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_fetch_null.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_fetch_null(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_array_bottom(ptr, ptr)
+
+  define private i32 @CLU_v1_proc_bottom_char.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_bottom_char(ptr %out, ptr %value)
+    ret i32 %status
+  }
 
   declare i32 @CLU_RT_array_top(ptr, ptr)
 
+  define private i32 @CLU_v1_proc_top_real.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_top_real(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_top_string.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_top_string(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_array_store(ptr, ptr, i64, i64)
+
+  define private i32 @CLU_v1_proc_store_real.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value3 = bitcast i64 %word2 to double
+    %status = call i32 @CLU_v1_proc_store_real(ptr %out, ptr %value, i64 %word1, double %value3)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_store_bool.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %value2 = trunc i64 %word1 to i1
+    %status = call i32 @CLU_v1_proc_store_bool(ptr %out, ptr %value, i1 %value2)
+    ret i32 %status
+  }

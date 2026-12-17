@@ -21,4 +21,4 @@ src: |
       get: proctype (t12) returns (t11) := t12$get_a
   end start_up
 err: |
-  the type of procedure value 'record$get_a' is too large at line 15, columns 42-51
+  the type of routine value 'record$get_a' is too large at line 15, columns 42-51

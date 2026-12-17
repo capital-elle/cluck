@@ -15,8 +15,9 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @CLU_v1_proc_my_test.value = constant { ptr, ptr } { ptr @CLU_v1_proc_my_test.word, ptr null }
 
-  define i32 @CLU_proc_my_test(ptr %out) {
+  define i32 @CLU_v1_proc_my_test(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %foo = alloca ptr, align 8
@@ -33,4 +34,10 @@ ir: |
     %foo1 = load ptr, ptr %foo, align 8
     store ptr %foo1, ptr %out, align 8
     ret i32 0
+  }
+
+  define private i32 @CLU_v1_proc_my_test.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_my_test(ptr %out)
+    ret i32 %status
   }

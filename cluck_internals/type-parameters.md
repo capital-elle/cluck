@@ -719,12 +719,15 @@ needing third-party `.spc` wrappers. Consider `array[t]$copy`, which requires
 
 ## Compatibility
 
-Today a routine value is a bare function pointer. Changing it to a pointer to a record means
-rebuilding all compiled CLU objects and libcluck together. Cluck will add a version to ordinary
-routine symbols and the runtime initialization symbol so incompatible callers, callees, and
-runtimes fail to link. Existing unparameterized native routines keep their typed calling
-convention. The [ABI rebuild rule](native-abi.md#scope) also covers their C implementations,
-even when they have no generated binding and the linker accepts the old symbol.
+The symbols of compiled routines (`CLU_v1_proc_` and `CLU_v1_iter_`), built-in operation records
+(`CLU_v1_builtin_`) and the runtime initializer `CLU_RT_init_v1` carry the ABI version. A call to a
+routine built for another version, or a program linked with another version's libcluck, fails to
+link. Change all four together when the calling convention changes, then rebuild all compiled CLU
+objects and libcluck.
+
+Existing unparameterized native routines keep their typed calling convention. The
+[ABI rebuild rule](native-abi.md#scope) also covers their C implementations, even when they have no
+generated binding and the linker accepts the old symbol.
 
 ## How Portable CLU implements type parameters
 

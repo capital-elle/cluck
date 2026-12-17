@@ -39,14 +39,17 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_iter_count.value = constant { ptr, ptr } { ptr @CLU_v1_iter_count.word, ptr null }
   @CLU_own_bag.made = internal global i64 0
   @CLU_own_bag.made.assigned = internal global i1 false
   @CLU_own_init_bag = internal global i1 false
   @str.1 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.3 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
+  @"CLU_v1_proc_bag$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_bag$create.word", ptr null }
+  @"CLU_v1_iter_bag$elements.value" = constant { ptr, ptr } { ptr @"CLU_v1_iter_bag$elements.word", ptr null }
 
-  define i32 @CLU_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
+  define i32 @CLU_v1_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
   entry:
     %from1 = alloca i64, align 8
     store i64 %from, ptr %from1, align 8
@@ -110,7 +113,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_proc_bag$create"(ptr %out) {
+  define i32 @"CLU_v1_proc_bag$create"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %own.started = load i1, ptr @CLU_own_init_bag, align 1
@@ -148,7 +151,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_iter_bag$elements"(ptr %out, ptr %body, ptr %env, i64 %b) {
+  define i32 @"CLU_v1_iter_bag$elements"(ptr %out, ptr %body, ptr %env, i64 %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %value = inttoptr i64 %b to ptr
@@ -202,8 +205,26 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
+  define private i32 @CLU_v1_iter_count.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @CLU_v1_iter_count(ptr %out, ptr %body, ptr %env, i64 %word, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_bag$create.word"(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_bag$create"(ptr %out)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_string_empty(ptr, ptr)
 
   declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @"CLU_v1_iter_bag$elements.word"(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_iter_bag$elements"(ptr %out, ptr %body, ptr %env, i64 %word)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }

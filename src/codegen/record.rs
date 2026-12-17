@@ -638,11 +638,11 @@ mod tests {
         });
 
         let mut out = [0u64; 1];
-        // SAFETY: `CLU_proc_build` takes `ptr %out` and returns `i32` status.
+        // SAFETY: `CLU_v1_proc_build` takes `ptr %out` and returns `i32` status.
         let status = unsafe {
             engine
-                .get_function::<unsafe extern "C" fn(*mut u64) -> u32>("CLU_proc_build")
-                .expect("CLU_proc_build should exist")
+                .get_function::<unsafe extern "C" fn(*mut u64) -> u32>("CLU_v1_proc_build")
+                .expect("CLU_v1_proc_build should exist")
                 .call(out.as_mut_ptr())
         };
         let calls = MOCK.with_borrow(|state| state.calls.clone());

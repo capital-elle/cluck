@@ -83,7 +83,7 @@ life of the program.
   scan, such as `malloc`'d storage or a pointer-free GC object. The collector
   would free it while it is still in use.
 - Generated code must not allocate CLU objects itself. It calls libcluck.
-- `CLU_RT_init` starts the collector. The generated `main` calls it before
+- `CLU_RT_init_v1` starts the collector. The generated `main` calls it before
   `start_up`, and each runtime test binary calls it through
   `runtime/src/test_runtime.cpp`.
 - Runtime tests check allocation kinds with `cluck::test::gc_kind` from

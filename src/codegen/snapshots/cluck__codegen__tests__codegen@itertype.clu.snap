@@ -20,25 +20,34 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i32 @CLU_proc_first(ptr %out, ptr %it) {
+  $"CLU_v1_builtin_Int$from_to.value" = comdat any
+
+  @CLU_v1_proc_first.value = constant { ptr, ptr } { ptr @CLU_v1_proc_first.word, ptr null }
+  @"CLU_v1_builtin_Int$from_to.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Int$from_to.word", ptr null }, comdat
+  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
+
+  define i32 @CLU_v1_proc_first(ptr %out, ptr %it) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %it1 = alloca ptr, align 8
     store ptr %it, ptr %it1, align 8
     %n = alloca i64, align 8
     %it2 = load ptr, ptr %it1, align 8
+    %entry3 = load ptr, ptr %it2, align 8
+    %inst.address = getelementptr inbounds nuw { ptr, ptr }, ptr %it2, i32 0, i32 1
+    %inst = load ptr, ptr %inst.address, align 8
     %for.stop = alloca i32, align 4
     %for.env = alloca [4 x ptr], align 8
     %env.slot = getelementptr inbounds ptr, ptr %for.env, i64 0
     store ptr %for.stop, ptr %env.slot, align 8
-    %env.slot3 = getelementptr inbounds ptr, ptr %for.env, i64 1
-    store ptr %out, ptr %env.slot3, align 8
-    %env.slot4 = getelementptr inbounds ptr, ptr %for.env, i64 2
-    store ptr %it1, ptr %env.slot4, align 8
-    %env.slot5 = getelementptr inbounds ptr, ptr %for.env, i64 3
-    store ptr %n, ptr %env.slot5, align 8
+    %env.slot4 = getelementptr inbounds ptr, ptr %for.env, i64 1
+    store ptr %out, ptr %env.slot4, align 8
+    %env.slot5 = getelementptr inbounds ptr, ptr %for.env, i64 2
+    store ptr %it1, ptr %env.slot5, align 8
+    %env.slot6 = getelementptr inbounds ptr, ptr %for.env, i64 3
+    store ptr %n, ptr %env.slot6, align 8
     store i32 0, ptr %for.stop, align 4
-    %status = call i32 %it2(ptr %buffer, ptr @CLU_proc_first.for.0, ptr %for.env, i64 4, i64 6)
+    %status = call i32 %entry3(ptr %buffer, ptr @CLU_v1_proc_first.for.0, ptr %for.env, ptr %inst, i64 4, i64 6)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -71,10 +80,10 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_run(ptr %out) {
+  define i32 @CLU_v1_proc_run(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
-    %status = call i32 @CLU_proc_first(ptr %buffer, ptr @CLU_RT_int_from_to)
+    %status = call i32 @CLU_v1_proc_first(ptr %buffer, ptr @"CLU_v1_builtin_Int$from_to.value")
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -95,7 +104,7 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_proc_first.for.0(ptr %env, ptr %values) {
+  define private i32 @CLU_v1_proc_first.for.0(ptr %env, ptr %values) {
   entry:
     %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
     %stop = load ptr, ptr %env.slot, align 8
@@ -124,4 +133,23 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
+  define private i32 @CLU_v1_proc_first.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_first(ptr %out, ptr %value)
+    ret i32 %status
+  }
+
   declare i32 @CLU_RT_int_from_to(ptr, ptr, ptr, i64, i64)
+
+  define private i32 @"CLU_v1_builtin_Int$from_to.word"(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word, i64 %word1) comdat($"CLU_v1_builtin_Int$from_to.value") {
+  entry:
+    %status = call i32 @CLU_RT_int_from_to(ptr %out, ptr %body, ptr %env, i64 %word, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_run(ptr %out)
+    ret i32 %status
+  }

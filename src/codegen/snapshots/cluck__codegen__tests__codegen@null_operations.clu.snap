@@ -44,27 +44,35 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
+  @CLU_v1_proc_null_equal.value = constant { ptr, ptr } { ptr @CLU_v1_proc_null_equal.word, ptr null }
+  @CLU_v1_proc_null_similar.value = constant { ptr, ptr } { ptr @CLU_v1_proc_null_similar.word, ptr null }
+  @CLU_v1_proc_null_copy_is_equal.value = constant { ptr, ptr } { ptr @CLU_v1_proc_null_copy_is_equal.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
+  @CLU_v1_proc_trap_null.value = constant { ptr, ptr } { ptr @CLU_v1_proc_trap_null.word, ptr null }
+  @CLU_v1_proc_null_equal_trap_lhs.value = constant { ptr, ptr } { ptr @CLU_v1_proc_null_equal_trap_lhs.word, ptr null }
+  @CLU_v1_proc_null_equal_trap_rhs.value = constant { ptr, ptr } { ptr @CLU_v1_proc_null_equal_trap_rhs.word, ptr null }
+  @CLU_v1_proc_null_similar_trap_rhs.value = constant { ptr, ptr } { ptr @CLU_v1_proc_null_similar_trap_rhs.word, ptr null }
+  @CLU_v1_proc_null_copy_trap.value = constant { ptr, ptr } { ptr @CLU_v1_proc_null_copy_trap.word, ptr null }
 
-  define i32 @CLU_proc_null_equal(ptr %out) {
+  define i32 @CLU_v1_proc_null_equal(ptr %out) {
   entry:
     store i8 1, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_proc_null_similar(ptr %out) {
+  define i32 @CLU_v1_proc_null_similar(ptr %out) {
   entry:
     store i8 1, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_proc_null_copy_is_equal(ptr %out) {
+  define i32 @CLU_v1_proc_null_copy_is_equal(ptr %out) {
   entry:
     store i8 1, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_proc_trap_null(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_trap_null(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -82,13 +90,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_null_equal_trap_lhs(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_null_equal_trap_lhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -110,13 +118,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_null_equal_trap_rhs(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_null_equal_trap_rhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -138,13 +146,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_null_similar_trap_rhs(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_null_similar_trap_rhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -166,13 +174,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_null_copy_trap(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_null_copy_trap(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -194,4 +202,52 @@ ir: |
     ret i32 0
   }
 
+  define private i32 @CLU_v1_proc_null_equal.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_null_equal(ptr %out)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_null_similar.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_null_similar(ptr %out)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_null_copy_is_equal.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_null_copy_is_equal(ptr %out)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_trap_null.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_trap_null(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
   declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @CLU_v1_proc_null_equal_trap_lhs.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_null_equal_trap_lhs(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_null_equal_trap_rhs.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_null_equal_trap_rhs(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_null_similar_trap_rhs.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_null_similar_trap_rhs(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_null_copy_trap.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_null_copy_trap(ptr %out, i64 %word)
+    ret i32 %status
+  }

@@ -55,21 +55,29 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_safe_div.value = constant { ptr, ptr } { ptr @CLU_v1_proc_safe_div.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [8 x i8] } { i64 8, [8 x i8] c"overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"ok" }, align 8
+  @CLU_v1_proc_add_or_name.value = constant { ptr, ptr } { ptr @CLU_v1_proc_add_or_name.word, ptr null }
   @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_resignal_div.value = constant { ptr, ptr } { ptr @CLU_v1_proc_resignal_div.word, ptr null }
   @str.4 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @CLU_v1_proc_unhandled_div.value = constant { ptr, ptr } { ptr @CLU_v1_proc_unhandled_div.word, ptr null }
   @str.6 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.7 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.8 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_safe_real_div.value = constant { ptr, ptr } { ptr @CLU_v1_proc_safe_real_div.word, ptr null }
   @str.9 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.10 = private unnamed_addr constant { i64, [35 x i8] } { i64 35, [35 x i8] c"unhandled exception: complex_result" }, align 8
   @str.11 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.12 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
+  @CLU_v1_proc_unhandled_real_pow.value = constant { ptr, ptr } { ptr @CLU_v1_proc_unhandled_real_pow.word, ptr null }
+  @CLU_v1_proc_safe_i2c.value = constant { ptr, ptr } { ptr @CLU_v1_proc_safe_i2c.word, ptr null }
   @str.13 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
+  @CLU_v1_proc_unhandled_i2c.value = constant { ptr, ptr } { ptr @CLU_v1_proc_unhandled_i2c.word, ptr null }
 
-  define i32 @CLU_proc_safe_div(ptr %out, i64 %x, i64 %y) {
+  define i32 @CLU_v1_proc_safe_div(ptr %out, i64 %x, i64 %y) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -112,7 +120,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_add_or_name(ptr %out, i64 %x, i64 %y) {
+  define i32 @CLU_v1_proc_add_or_name(ptr %out, i64 %x, i64 %y) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -145,7 +153,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_resignal_div(ptr %out, i64 %x, i64 %y) {
+  define i32 @CLU_v1_proc_resignal_div(ptr %out, i64 %x, i64 %y) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -187,7 +195,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_unhandled_div(ptr %out, i64 %y) {
+  define i32 @CLU_v1_proc_unhandled_div(ptr %out, i64 %y) {
   entry:
     %y1 = alloca i64, align 8
     store i64 %y, ptr %y1, align 8
@@ -220,7 +228,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_safe_real_div(ptr %out, double %x, double %y) {
+  define i32 @CLU_v1_proc_safe_real_div(ptr %out, double %x, double %y) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -285,7 +293,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_unhandled_real_pow(ptr %out, double %x, double %y) {
+  define i32 @CLU_v1_proc_unhandled_real_pow(ptr %out, double %x, double %y) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -338,7 +346,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_safe_i2c(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_safe_i2c(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -362,7 +370,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_unhandled_i2c(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_unhandled_i2c(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -380,8 +388,32 @@ ir: |
     ret i32 0
   }
 
+  define private i32 @CLU_v1_proc_safe_div.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @CLU_v1_proc_safe_div(ptr %out, i64 %word, i64 %word1)
+    ret i32 %status
+  }
+
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
+
+  define private i32 @CLU_v1_proc_add_or_name.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @CLU_v1_proc_add_or_name(ptr %out, i64 %word, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_resignal_div.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %status = call i32 @CLU_v1_proc_resignal_div(ptr %out, i64 %word, i64 %word1)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_unhandled_div.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_unhandled_div(ptr %out, i64 %word)
+    ret i32 %status
+  }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.fabs.f64(double) #0
@@ -389,10 +421,38 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.fma.f64(double, double, double) #0
 
+  define private i32 @CLU_v1_proc_safe_real_div.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = bitcast i64 %word to double
+    %value2 = bitcast i64 %word1 to double
+    %status = call i32 @CLU_v1_proc_safe_real_div(ptr %out, double %value, double %value2)
+    ret i32 %status
+  }
+
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.pow.f64(double, double) #0
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.trunc.f64(double) #0
+
+  define private i32 @CLU_v1_proc_unhandled_real_pow.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  entry:
+    %value = bitcast i64 %word to double
+    %value2 = bitcast i64 %word1 to double
+    %status = call i32 @CLU_v1_proc_unhandled_real_pow(ptr %out, double %value, double %value2)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_safe_i2c.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_safe_i2c(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_unhandled_i2c.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @CLU_v1_proc_unhandled_i2c(ptr %out, i64 %word)
+    ret i32 %status
+  }
 
   attributes #0 = { nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none) }
