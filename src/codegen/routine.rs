@@ -54,7 +54,19 @@ pub(super) fn bind_own_vars<'ctx>(
             &format!("CLU_own_{owner}.{name}"),
             context,
         );
-        context.add_symbol(name, global.as_pointer_value(), typ)?;
+        let assigned = internal_global(
+            context.context.bool_type(),
+            &format!("CLU_own_{owner}.{name}.assigned"),
+            context,
+        );
+        context.bind_symbol(
+            name,
+            super::Symbol {
+                ptr: global.as_pointer_value(),
+                typ: typ.clone(),
+                assignment: super::Assignment::Tracked(assigned.as_pointer_value()),
+            },
+        )?;
     }
     Ok(())
 }

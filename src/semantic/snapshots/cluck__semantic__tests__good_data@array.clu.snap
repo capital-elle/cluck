@@ -39,7 +39,7 @@ res: |-
                                           Int,
                                       ),
                                       exp: Primary(
-                                          Identifier(
+                                          CheckedIdentifier(
                                               "foo",
                                           ),
                                       ),

@@ -308,7 +308,7 @@ res: |-
                                               TypedExpression {
                                                   typ: Int,
                                                   exp: Primary(
-                                                      Identifier(
+                                                      CheckedIdentifier(
                                                           "n",
                                                       ),
                                                   ),
@@ -357,7 +357,7 @@ res: |-
                                                                   TypedExpression {
                                                                       typ: Int,
                                                                       exp: Primary(
-                                                                          Identifier(
+                                                                          CheckedIdentifier(
                                                                               "q",
                                                                           ),
                                                                       ),
@@ -369,7 +369,7 @@ res: |-
                                                   TypedExpression {
                                                       typ: Int,
                                                       exp: Primary(
-                                                          Identifier(
+                                                          CheckedIdentifier(
                                                               "r",
                                                           ),
                                                       ),

@@ -32,18 +32,28 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @CLU_own_tally.count = internal global i64 0
+  @CLU_own_tally.count.assigned = internal global i1 false
   @CLU_own_tally.base = internal global i64 0
+  @CLU_own_tally.base.assigned = internal global i1 false
   @CLU_own_init_tally = internal global i1 false
-  @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @"CLU_own_tally$total.first" = internal global i64 0
-  @"CLU_own_init_tally$total" = internal global i1 false
+  @str.0 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @"CLU_own_tally$own_init.calls" = internal global i64 0
-  @"CLU_own_init_tally$own_init" = internal global i1 false
+  @"CLU_own_tally$total.first" = internal global i64 0
+  @"CLU_own_tally$total.first.assigned" = internal global i1 false
+  @"CLU_own_init_tally$total" = internal global i1 false
+  @str.2 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
   @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @str.6 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.7 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @str.8 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @"CLU_own_tally$own_init.calls" = internal global i64 0
+  @"CLU_own_tally$own_init.calls.assigned" = internal global i1 false
+  @"CLU_own_init_tally$own_init" = internal global i1 false
+  @str.9 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @str.10 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.11 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
   define i32 @"CLU_proc_tally$bump"(ptr %out, i64 %n) {
   entry:
@@ -73,9 +83,18 @@ ir: |
   call.ok:                                          ; preds = %own.init
     %result = load i64, ptr %buffer, align 8
     store i64 %result, ptr @CLU_own_tally.count, align 8
+    store i1 true, ptr @CLU_own_tally.count.assigned, align 1
     br label %own.done
 
   own.done:                                         ; preds = %entry, %call.ok
+    %assigned = load i1, ptr @CLU_own_tally.count.assigned, align 1
+    br i1 %assigned, label %initialized, label %uninitialized
+
+  uninitialized:                                    ; preds = %own.done
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  initialized:                                      ; preds = %own.done
     %count = load i64, ptr @CLU_own_tally.count, align 8
     %n2 = load i64, ptr %n1, align 8
     %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %count, i64 %n2)
@@ -83,12 +102,13 @@ ir: |
     %add.overflowed = extractvalue { i64, i1 } %add, 1
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
-  add.overflow:                                     ; preds = %own.done
-    store ptr @str.0, ptr %out, align 8
+  add.overflow:                                     ; preds = %initialized
+    store ptr @str.1, ptr %out, align 8
     ret i32 1
 
-  add.overflow.ok:                                  ; preds = %own.done
+  add.overflow.ok:                                  ; preds = %initialized
     store i64 %add.result, ptr @CLU_own_tally.count, align 8
+    store i1 true, ptr @CLU_own_tally.count.assigned, align 1
     %count3 = load i64, ptr @CLU_own_tally.count, align 8
     store i64 %count3, ptr %out, align 8
     ret i32 0
@@ -122,51 +142,85 @@ ir: |
   call.ok:                                          ; preds = %own.init
     %result = load i64, ptr %buffer, align 8
     store i64 %result, ptr @CLU_own_tally.count, align 8
+    store i1 true, ptr @CLU_own_tally.count.assigned, align 1
     br label %own.done
 
   own.done:                                         ; preds = %entry, %call.ok
-    br i1 %own.started, label %own.done3, label %own.init2
+    br i1 %own.started, label %own.done6, label %own.init2
 
   own.init2:                                        ; preds = %own.done
+    %assigned = load i1, ptr @CLU_own_tally.count.assigned, align 1
+    br i1 %assigned, label %initialized, label %uninitialized
+
+  uninitialized:                                    ; preds = %own.init2
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
+  initialized:                                      ; preds = %own.init2
     %count = load i64, ptr @CLU_own_tally.count, align 8
+    %assigned3 = load i1, ptr @CLU_own_tally.base.assigned, align 1
+    br i1 %assigned3, label %initialized5, label %uninitialized4
+
+  uninitialized4:                                   ; preds = %initialized
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
+
+  initialized5:                                     ; preds = %initialized
     %base = load i64, ptr @CLU_own_tally.base, align 8
     %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %count, i64 %base)
     %add.result = extractvalue { i64, i1 } %add, 0
     %add.overflowed = extractvalue { i64, i1 } %add, 1
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
-  add.overflow:                                     ; preds = %own.init2
-    store ptr @str.1, ptr %out, align 8
+  add.overflow:                                     ; preds = %initialized5
+    store ptr @str.4, ptr %out, align 8
     ret i32 1
 
-  add.overflow.ok:                                  ; preds = %own.init2
+  add.overflow.ok:                                  ; preds = %initialized5
     store i64 %add.result, ptr @"CLU_own_tally$total.first", align 8
-    br label %own.done3
+    store i1 true, ptr @"CLU_own_tally$total.first.assigned", align 1
+    br label %own.done6
 
-  own.done3:                                        ; preds = %own.done, %add.overflow.ok
-    %count4 = load i64, ptr @CLU_own_tally.count, align 8
-    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %count4, i64 100)
+  own.done6:                                        ; preds = %own.done, %add.overflow.ok
+    %assigned7 = load i1, ptr @CLU_own_tally.count.assigned, align 1
+    br i1 %assigned7, label %initialized9, label %uninitialized8
+
+  uninitialized8:                                   ; preds = %own.done6
+    store ptr @str.5, ptr %out, align 8
+    ret i32 1
+
+  initialized9:                                     ; preds = %own.done6
+    %count10 = load i64, ptr @CLU_own_tally.count, align 8
+    %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %count10, i64 100)
     %mul.result = extractvalue { i64, i1 } %mul, 0
     %mul.overflowed = extractvalue { i64, i1 } %mul, 1
     br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
 
-  mul.overflow:                                     ; preds = %own.done3
-    store ptr @str.2, ptr %out, align 8
+  mul.overflow:                                     ; preds = %initialized9
+    store ptr @str.6, ptr %out, align 8
     ret i32 1
 
-  mul.overflow.ok:                                  ; preds = %own.done3
+  mul.overflow.ok:                                  ; preds = %initialized9
+    %assigned11 = load i1, ptr @"CLU_own_tally$total.first.assigned", align 1
+    br i1 %assigned11, label %initialized13, label %uninitialized12
+
+  uninitialized12:                                  ; preds = %mul.overflow.ok
+    store ptr @str.7, ptr %out, align 8
+    ret i32 1
+
+  initialized13:                                    ; preds = %mul.overflow.ok
     %first = load i64, ptr @"CLU_own_tally$total.first", align 8
-    %add5 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %mul.result, i64 %first)
-    %add.result6 = extractvalue { i64, i1 } %add5, 0
-    %add.overflowed7 = extractvalue { i64, i1 } %add5, 1
-    br i1 %add.overflowed7, label %add.overflow8, label %add.overflow.ok9
+    %add14 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %mul.result, i64 %first)
+    %add.result15 = extractvalue { i64, i1 } %add14, 0
+    %add.overflowed16 = extractvalue { i64, i1 } %add14, 1
+    br i1 %add.overflowed16, label %add.overflow17, label %add.overflow.ok18
 
-  add.overflow8:                                    ; preds = %mul.overflow.ok
-    store ptr @str.3, ptr %out, align 8
+  add.overflow17:                                   ; preds = %initialized13
+    store ptr @str.8, ptr %out, align 8
     ret i32 1
 
-  add.overflow.ok9:                                 ; preds = %mul.overflow.ok
-    store i64 %add.result6, ptr %out, align 8
+  add.overflow.ok18:                                ; preds = %initialized13
+    store i64 %add.result15, ptr %out, align 8
     ret i32 0
   }
 
@@ -198,6 +252,7 @@ ir: |
   call.ok:                                          ; preds = %own.init
     %result = load i64, ptr %buffer, align 8
     store i64 %result, ptr @CLU_own_tally.count, align 8
+    store i1 true, ptr @CLU_own_tally.count.assigned, align 1
     br label %own.done
 
   own.done:                                         ; preds = %entry, %call.ok
@@ -205,22 +260,33 @@ ir: |
 
   own.init2:                                        ; preds = %own.done
     store i64 0, ptr @"CLU_own_tally$own_init.calls", align 8
+    store i1 true, ptr @"CLU_own_tally$own_init.calls.assigned", align 1
     br label %own.done3
 
   own.done3:                                        ; preds = %own.done, %own.init2
+    %assigned = load i1, ptr @"CLU_own_tally$own_init.calls.assigned", align 1
+    br i1 %assigned, label %initialized, label %uninitialized
+
+  uninitialized:                                    ; preds = %own.done3
+    store ptr @str.9, ptr %out, align 8
+    ret i32 1
+
+  initialized:                                      ; preds = %own.done3
     %calls = load i64, ptr @"CLU_own_tally$own_init.calls", align 8
     %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %calls, i64 1)
     %add.result = extractvalue { i64, i1 } %add, 0
     %add.overflowed = extractvalue { i64, i1 } %add, 1
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
-  add.overflow:                                     ; preds = %own.done3
-    store ptr @str.4, ptr %out, align 8
+  add.overflow:                                     ; preds = %initialized
+    store ptr @str.10, ptr %out, align 8
     ret i32 1
 
-  add.overflow.ok:                                  ; preds = %own.done3
+  add.overflow.ok:                                  ; preds = %initialized
     store i64 %add.result, ptr @"CLU_own_tally$own_init.calls", align 8
+    store i1 true, ptr @"CLU_own_tally$own_init.calls.assigned", align 1
     store i64 5, ptr @CLU_own_tally.base, align 8
+    store i1 true, ptr @CLU_own_tally.base.assigned, align 1
     %calls4 = load i64, ptr @"CLU_own_tally$own_init.calls", align 8
     %mul = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %calls4, i64 10)
     %mul.result = extractvalue { i64, i1 } %mul, 0
@@ -228,7 +294,7 @@ ir: |
     br i1 %mul.overflowed, label %mul.overflow, label %mul.overflow.ok
 
   mul.overflow:                                     ; preds = %add.overflow.ok
-    store ptr @str.5, ptr %out, align 8
+    store ptr @str.11, ptr %out, align 8
     ret i32 1
 
   mul.overflow.ok:                                  ; preds = %add.overflow.ok

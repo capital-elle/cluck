@@ -4,6 +4,8 @@
 //! points to the caller's buffer of 8-byte slots, which holds the results of a normal return or
 //! the values of a signal.
 
+use std::collections::HashSet;
+
 use inkwell::types::{BasicMetadataTypeEnum, BasicTypeEnum};
 use inkwell::values::{
     BasicMetadataValueEnum, BasicValueEnum, FunctionValue, IntValue, PointerValue,
@@ -29,16 +31,20 @@ pub(super) const FAILURE: u64 = 1;
 /// The routine signalled the first of its declared exceptions in name order. The rest follow.
 pub(super) const FIRST_SIGNAL: u64 = 2;
 
-/// The number of slots a routine's buffer needs for the calls in its body, or 0 if it makes none.
+/// Outcome buffer size and names whose reads need an assignment bit.
 ///
 /// This runs over the desugared body, so it sees calls that desugaring adds, such as the ones an
 /// array constructor becomes.
-pub(super) fn buffer_slots(
+pub(super) fn routine_storage(
     cluster_own_vars: &[OwnVar],
     body: &RoutineBody,
     context: &CodeGenContext<'_>,
-) -> Result<u32, CodeGenError> {
-    let mut sizer = BufferSizer { slots: 0, context };
+) -> Result<(u32, HashSet<String>), CodeGenError> {
+    let mut sizer = BufferSizer {
+        slots: 0,
+        checked: HashSet::new(),
+        context,
+    };
     for init in cluster_own_vars
         .iter()
         .chain(&body.own_vars)
@@ -47,17 +53,25 @@ pub(super) fn buffer_slots(
         sizer.statement(init)?;
     }
     sizer.statements(&body.statements)?;
-    Ok(sizer.slots)
+    Ok((sizer.slots, sizer.checked))
 }
 
-pub(super) fn body_slots(body: &Body, context: &CodeGenContext<'_>) -> Result<u32, CodeGenError> {
-    let mut sizer = BufferSizer { slots: 0, context };
+pub(super) fn body_storage(
+    body: &Body,
+    context: &CodeGenContext<'_>,
+) -> Result<(u32, HashSet<String>), CodeGenError> {
+    let mut sizer = BufferSizer {
+        slots: 0,
+        checked: HashSet::new(),
+        context,
+    };
     sizer.body(body)?;
-    Ok(sizer.slots)
+    Ok((sizer.slots, sizer.checked))
 }
 
 struct BufferSizer<'a, 'ctx> {
     slots: u32,
+    checked: HashSet<String>,
     context: &'a CodeGenContext<'ctx>,
 }
 
@@ -127,7 +141,16 @@ impl BufferSizer<'_, '_> {
                 self.body(then)?;
                 else_.iter().try_for_each(|e| self.body(e))
             }
-            Statement::For { iterator, args, .. } => {
+            Statement::For {
+                iterator,
+                args,
+                body,
+                ..
+            } => {
+                // The callback has its own buffer, but may check a captured variable.
+                let parent_slots = self.slots;
+                self.body(body)?;
+                self.slots = parent_slots;
                 if let IteratorTarget::Indirect(value) = iterator {
                     self.expression(value)?;
                 }
@@ -166,14 +189,6 @@ impl BufferSizer<'_, '_> {
     }
 
     fn expression(&mut self, exp: &TypedExpression) -> Result<(), CodeGenError> {
-        if matches!(exp.typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_))
-            && matches!(
-                exp.exp,
-                Expression::Primary(Primary::Identifier(_)) | Expression::Down(_)
-            )
-        {
-            self.call(1)?;
-        }
         match &exp.exp {
             Expression::Primary(primary) => self.primary(primary),
             Expression::BinaryExp {
@@ -202,6 +217,10 @@ impl BufferSizer<'_, '_> {
             | Primary::CharLiteral(_)
             | Primary::StringLiteral(_)
             | Primary::Identifier(_) => Ok(()),
+            Primary::CheckedIdentifier(name) => {
+                self.checked.insert(name.clone());
+                self.call(1)
+            }
             Primary::Invocation { target, args } => self.invocation(target, args),
             Primary::BuiltinCall { op, args } => self.builtin(op, args),
             Primary::ChainedCall { op, first, rest } => {
@@ -445,11 +464,10 @@ fn check_handler_types(
     Ok(())
 }
 
-/// An iterator variable awaiting its first yield always fails on read. A procedure
-/// variable fails only when its address is null (§8.2.1).
-pub(super) fn uninitialized_variable<'ctx>(
+/// Raise failure before reading an unset value, continuing only on the assigned path.
+pub(super) fn require_initialized<'ctx>(
     context: &CodeGenContext<'ctx>,
-    procedure: Option<PointerValue<'ctx>>,
+    assigned: IntValue<'ctx>,
 ) -> Result<(), CodeGenError> {
     let handler = context.resolve_handler("failure");
     let buffer = if let Some(handler) = &handler {
@@ -458,21 +476,15 @@ pub(super) fn uninitialized_variable<'ctx>(
     } else {
         caller_buffer(context)?
     };
-    let ready = if let Some(pointer) = procedure {
-        let unset = context.builder.build_is_null(pointer, "unset")?;
-        let function = context.current_function()?;
-        let failure = context
-            .context
-            .append_basic_block(function, "uninitialized");
-        let ready = context.context.append_basic_block(function, "initialized");
-        context
-            .builder
-            .build_conditional_branch(unset, failure, ready)?;
-        context.builder.position_at_end(failure);
-        Some(ready)
-    } else {
-        None
-    };
+    let function = context.current_function()?;
+    let failure = context
+        .context
+        .append_basic_block(function, "uninitialized");
+    let ready = context.context.append_basic_block(function, "initialized");
+    context
+        .builder
+        .build_conditional_branch(assigned, ready, failure)?;
+    context.builder.position_at_end(failure);
     let message = codegen_string_literal(b"uninitialized variable", context)
         .into_pointer_value()
         .into();
@@ -482,9 +494,7 @@ pub(super) fn uninitialized_variable<'ctx>(
     } else {
         return_status(FAILURE, context)?;
     }
-    if let Some(ready) = ready {
-        context.builder.position_at_end(ready);
-    }
+    context.builder.position_at_end(ready);
     Ok(())
 }
 

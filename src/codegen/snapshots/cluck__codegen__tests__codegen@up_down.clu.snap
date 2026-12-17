@@ -323,7 +323,6 @@ ir: |
   entry:
     %buffer = alloca [1 x i64], align 8
     %p = alloca i64, align 8
-    store i64 0, ptr %p, align 8
     %status = call i32 @"CLU_proc_point$create"(ptr %buffer, i64 1, i64 2)
     %x = alloca i64, align 8
     %r = alloca double, align 8

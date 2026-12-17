@@ -1,0 +1,451 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/decl_init_invocation_uses_declared_name.clu
+---
+src: |
+  divmod = proc(a, b: int) returns (int, int)
+      return (a / b, a // b)
+  end divmod
+
+  start_up = proc()
+      q, r: int := divmod(q, 2)
+  end start_up
+
+  pair = proc(b: bool) returns (bool, int)
+      return (b, 0)
+  end pair
+
+  skipped = proc()
+      a: bool := false cand a
+      b: bool, i: int := pair(true cor b)
+      x: int
+      if a then x := 1 else x := i end
+      return_value: int := x except when failure (n: int): end
+  end skipped
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "divmod",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$div,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "a",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "b",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$mod,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "a",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "b",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          DeclInit {
+                              vars: [
+                                  (
+                                      "q",
+                                      Int,
+                                  ),
+                                  (
+                                      "r",
+                                      Int,
+                                  ),
+                              ],
+                              assign: MultiAssignInvocation {
+                                  names: [
+                                      "q",
+                                      "r",
+                                  ],
+                                  target: Identifier(
+                                      "divmod",
+                                  ),
+                                  args: [
+                                      TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              CheckedIdentifier(
+                                                  "q",
+                                              ),
+                                          ),
+                                      },
+                                      TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  2,
+                                              ),
+                                          ),
+                                      },
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "pair",
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "b",
+                          ],
+                          typ: Bool,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              0,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "skipped",
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "a",
+                              typ: Bool,
+                              exp: TypedExpression {
+                                  typ: Bool,
+                                  exp: BinaryExp {
+                                      op: Cand,
+                                      left: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              BoolLiteral(
+                                                  false,
+                                              ),
+                                          ),
+                                      },
+                                      right: TypedExpression {
+                                          typ: Bool,
+                                          exp: Primary(
+                                              CheckedIdentifier(
+                                                  "a",
+                                              ),
+                                          ),
+                                      },
+                                  },
+                              },
+                          },
+                          DeclInit {
+                              vars: [
+                                  (
+                                      "b",
+                                      Bool,
+                                  ),
+                                  (
+                                      "i",
+                                      Int,
+                                  ),
+                              ],
+                              assign: MultiAssignInvocation {
+                                  names: [
+                                      "b",
+                                      "i",
+                                  ],
+                                  target: Identifier(
+                                      "pair",
+                                  ),
+                                  args: [
+                                      TypedExpression {
+                                          typ: Bool,
+                                          exp: BinaryExp {
+                                              op: Cor,
+                                              left: TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              right: TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      CheckedIdentifier(
+                                                          "b",
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                          Decl {
+                              vars: [
+                                  "x",
+                              ],
+                              typ: Int,
+                          },
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      Identifier(
+                                          "a",
+                                      ),
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Assign {
+                                          name: "x",
+                                          exp: TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                              else_: Some(
+                                  Body {
+                                      statements: [
+                                          Assign {
+                                              name: "x",
+                                              exp: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                      ],
+                                  },
+                              ),
+                          },
+                          Except {
+                              statement: InitializeVariable {
+                                  name: "return_value",
+                                  typ: Int,
+                                  exp: TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "x",
+                                          ),
+                                      ),
+                                  },
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "failure",
+                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "n",
+                                                  Int,
+                                              ),
+                                          ],
+                                      ),
+                                      body: Body {
+                                          statements: [],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "divmod",
+          Proc {
+              name: "divmod",
+              args: [
+                  Int,
+                  Int,
+              ],
+              returns: [
+                  Int,
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "pair",
+          Proc {
+              name: "pair",
+              args: [
+                  Bool,
+              ],
+              returns: [
+                  Bool,
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "skipped",
+          Proc {
+              name: "skipped",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "divmod",
+          "test_module",
+      ),
+      (
+          "pair",
+          "test_module",
+      ),
+      (
+          "skipped",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

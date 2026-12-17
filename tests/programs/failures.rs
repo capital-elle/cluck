@@ -213,3 +213,76 @@ fn a_status_the_callee_cannot_return_aborts() {
     );
     assert_eq!(output.status.signal(), Some(6));
 }
+
+#[test]
+fn uninitialized_arguments_fail_before_the_runtime_call() {
+    for body in [
+        "s: string return (int$parse(s))",
+        "out: stream stream$putl(out, \"unexpected\") return (0)",
+        "a: array[int] return (a[1])",
+    ] {
+        let output = common::build_and_run(&format!(
+            "start_up = proc() returns (int)\n{body}\nend start_up"
+        ));
+        assert_eq!(output.status.code(), Some(1), "{body}");
+        assert_eq!(
+            output.stderr, b"failure: uninitialized variable\n",
+            "{body}"
+        );
+        assert!(output.stdout.is_empty());
+    }
+}
+
+#[test]
+fn only_evaluated_reads_of_unset_initializers_fail() {
+    let result = super::build_and_run(
+        r#"pair = proc(b: bool) returns (bool, int)
+            return (b, 42)
+        end pair
+        start_up = proc() returns (int)
+            a: bool := false cand a
+            b: bool, n: int := pair(true cor b)
+            if a cor ~b then return (1) end
+            x: bool, y: int := pair(x)
+                except when failure (s: string): stream$putl(stream$primary_output(), s) end
+            return (y)
+                except when failure (s: string): return (n) end
+        end start_up"#,
+    );
+    assert_eq!(result, ("uninitialized variable\n".into(), Some(42)));
+}
+
+#[test]
+fn a_failed_multiple_assignment_preserves_values_and_assignment_bits() {
+    let result = super::build_and_run(
+        r#"start_up = proc() returns (int)
+            a: int := 42
+            b, c: int
+            a, b, c := 1, 2, c
+                except when failure (*): end
+            return (b)
+                except when failure (*): return (a) end
+        end start_up"#,
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn a_conditional_store_only_initializes_this_iteration() {
+    let result = super::build_and_run(
+        r#"start_up = proc() returns (int)
+            i: int := 0
+            while i < 2 do
+                s: string
+                if i = 0 then s := "first" end
+                stream$putl(stream$primary_output(), s)
+                    except when failure (why: string):
+                        stream$putl(stream$primary_output(), why)
+                    end
+                i := i + 1
+            end
+            return (0)
+        end start_up"#,
+    );
+    assert_eq!(result, ("first\nuninitialized variable\n".into(), Some(0)));
+}

@@ -1,0 +1,11 @@
+parse = proc(set: bool) returns (int)
+    s: string
+    if set then s := "42" end
+    return (int$parse(s))
+end parse
+
+recover = proc() returns (int)
+    n: int
+    return (n)
+        except when failure (message: string): return (0) end
+end recover

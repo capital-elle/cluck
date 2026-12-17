@@ -1,7 +1,7 @@
 //! Structures and traits for generating LLVM IR from the semantic tree.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use inkwell::basic_block::BasicBlock;
 use inkwell::builder::Builder;
@@ -162,7 +162,60 @@ fn to_call_arg(value: AnyValueEnum<'_>) -> Result<BasicMetadataValueEnum<'_>, Co
 struct Symbol<'ctx> {
     ptr: PointerValue<'ctx>,
     typ: sem_tree::TypeSpec,
-    awaiting_yield: bool,
+    assignment: Assignment<'ctx>,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Assignment<'ctx> {
+    Tracked(PointerValue<'ctx>),
+    /// Only reads proved safe by semantic analysis may omit the bit.
+    Elided,
+    /// The caller of `add_symbol` supplies initialized storage.
+    CallerProvided,
+}
+
+impl<'ctx> Symbol<'ctx> {
+    fn load(
+        &self,
+        name: &str,
+        context: &CodeGenContext<'ctx>,
+    ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+        Ok(context
+            .builder
+            .build_load(self.typ.to_basic_type(context), self.ptr, name)?)
+    }
+
+    fn load_checked(
+        &self,
+        name: &str,
+        context: &CodeGenContext<'ctx>,
+    ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+        let Assignment::Tracked(bit) = self.assignment else {
+            return Err(CodeGenError::BuildFailed(format!(
+                "missing assignment bit for '{name}'"
+            )));
+        };
+        let assigned = context
+            .builder
+            .build_load(context.context.bool_type(), bit, "assigned")?
+            .into_int_value();
+        outcome::require_initialized(context, assigned)?;
+        self.load(name, context)
+    }
+
+    fn store(
+        &self,
+        value: BasicValueEnum<'ctx>,
+        context: &CodeGenContext<'ctx>,
+    ) -> Result<(), CodeGenError> {
+        context.builder.build_store(self.ptr, value)?;
+        if let Assignment::Tracked(bit) = self.assignment {
+            context
+                .builder
+                .build_store(bit, context.context.bool_type().const_all_ones())?;
+        }
+        Ok(())
+    }
 }
 
 impl sem_tree::RoutineType {
@@ -217,6 +270,7 @@ pub(super) struct HandlerFrame<'ctx> {
 #[derive(Debug)]
 struct FunctionState<'ctx> {
     scopes: Vec<HashMap<String, Symbol<'ctx>>>,
+    checked: HashSet<String>,
     yield_target: Option<(PointerValue<'ctx>, PointerValue<'ctx>)>,
     for_body: Option<for_loop::BodyState<'ctx>>,
     loops: Vec<LoopTargets<'ctx>>,
@@ -231,6 +285,7 @@ impl FunctionState<'_> {
     fn new(routine_signals: Vec<sem_tree::ExceptionSpec>) -> Self {
         Self {
             scopes: vec![HashMap::new()],
+            checked: HashSet::new(),
             yield_target: None,
             for_body: None,
             loops: vec![],
@@ -583,7 +638,8 @@ impl<'ctx> CodeGenContext<'ctx> {
         )
     }
 
-    /// Add a new symbol to the current scope.
+    /// Bind caller-managed storage. The caller must store a value before any read.
+    /// Use declaration codegen for CLU locals that can start unset.
     pub fn add_symbol(
         &self,
         name: &str,
@@ -595,7 +651,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             Symbol {
                 ptr,
                 typ: typ.clone(),
-                awaiting_yield: false,
+                assignment: Assignment::CallerProvided,
             },
         )
     }
@@ -611,45 +667,42 @@ impl<'ctx> CodeGenContext<'ctx> {
     }
 
     /// Look up a symbol by name in the scope stack, searching from innermost to outermost.
-    fn lookup(&self, name: &str) -> Option<Symbol<'ctx>> {
+    fn variable(&self, name: &str) -> Result<Symbol<'ctx>, CodeGenError> {
         self.function
             .borrow()
             .scopes
             .iter()
             .rev()
             .find_map(|scope| scope.get(name).cloned())
+            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
     }
 
     /// Return the semantic type of a symbol in scope.
     pub(super) fn symbol_type(&self, name: &str) -> Result<sem_tree::TypeSpec, CodeGenError> {
-        self.lookup(name)
-            .map(|symbol| symbol.typ)
-            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
+        Ok(self.variable(name)?.typ)
     }
 
-    /// Load the value of a symbol by name, using the symbol's type to determine the LLVM type.
+    /// Check tracked variables before loading. Slots supplied via `add_symbol` must already
+    /// contain a value, with null denoting an unset procedure or iterator.
     pub fn load_for_symbol(&self, name: &str) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
-        let symbol = self
-            .lookup(name)
-            .ok_or(CodeGenError::SymbolNotFoundInScope(name.to_string()))?;
-
-        let typ = symbol.typ.to_basic_type(self);
-        if symbol.awaiting_yield {
-            outcome::uninitialized_variable(self, None)?;
-            // Finish generating the expression in an unreachable block.
-            let dead = self
-                .context
-                .append_basic_block(self.current_function()?, "uninitialized.dead");
-            self.builder.position_at_end(dead);
-            return Ok(typ.const_zero());
+        let symbol = self.variable(name)?;
+        if !matches!(symbol.assignment, Assignment::CallerProvided) {
+            return symbol.load_checked(name, self);
         }
-        let value = self.builder.build_load(typ, symbol.ptr, name)?;
-        if matches!(
+        if !matches!(
             symbol.typ,
             sem_tree::TypeSpec::Procedure(_) | sem_tree::TypeSpec::Iterator(_)
         ) {
-            outcome::uninitialized_variable(self, Some(value.into_pointer_value()))?;
+            return symbol.load(name, self);
         }
+        // Preserve the null check for caller-supplied routine slots. Check the
+        // failure destination before emitting any instructions into the caller.
+        outcome::caller_buffer(self)?;
+        let value = symbol.load(name, self)?;
+        let valid = self
+            .builder
+            .build_is_not_null(value.into_pointer_value(), "valid")?;
+        outcome::require_initialized(self, valid)?;
         Ok(value)
     }
 
