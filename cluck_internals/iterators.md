@@ -55,13 +55,18 @@ generated for the `for` statement.
 
 ### An iterator
 
-Every compiled iterator and every libcluck iterator uses this signature:
+Direct calls to ordinary compiled and libcluck iterators use this signature:
 
 ```llvm
 define i32 @name(ptr %out, ptr %body, ptr %env, <the iterator's arguments>)
 ```
 
 Here `i32` is a 32-bit integer and `ptr` is a pointer.
+
+[Parameterized iterators and calls through iterator values](type-parameters.md#calling-conventions-and-routine-values)
+insert `ptr %inst` after `%env` and pass one `i64` per source argument. The iterator gets its
+own instance. If the enclosing routine is generic, the compiler captures that routine's instance
+in `%env` for the loop body. Nesting loops never changes which instance a body sees.
 
 - `%out` is the outcome buffer from `exceptions.md`, which the iterator writes to if it signals.
 - `%body` is a pointer to the body function for the `for` statement.
@@ -90,9 +95,10 @@ preserving the order of each exception's payload. Check this information when re
 For example, two iterators with the same arguments that yield an `int` and a `string` respectively
 have identical LLVM function types, but their body functions would read the same slot differently.
 
-Keep the existing `CLU_iter_` and `CLU_proc_` symbols. The iterator call passes `%body` and `%env`
-before the source arguments to `call_routine`, which supplies `%out` and dispatches the status as
-usual. Only its normal return reaches the stop-code switch.
+Ordinary entries use `CLU_iter_` and `CLU_proc_`. Generic entries use the
+[fingerprinted symbols](type-parameters.md#symbols-interning-and-own-storage). The iterator call
+passes `%body` and `%env` before any instance or source arguments to `call_routine`, which
+supplies `%out` and dispatches the status. Only its normal return reaches the stop-code switch.
 
 ### The body function
 
@@ -132,8 +138,8 @@ Four rules apply to `yield`:
 - **Buffer sharing and sizing.** Because the body function reads the item from `%values` before
   making any calls, reusing the current function's outcome buffer is safe for the same reason calls
   share it in `exceptions.md`. Take the maximum of the item size and the space required by any call
-  in the yield expressions. All expressions finish before the first item slot is written. For an
-  empty item pass null if the function has no buffer.
+  in the yield expressions or conversions. All expressions and conversions finish before the
+  first item slot is written. For an empty item pass null if the function has no buffer.
 - **Type conversions.** Each yielded value must have a type included in the declared yield type
   (§11.8). Like `return`, `yield` converts each value to the declared type before storing it in a
   slot. In a cluster operation declaring `yields (cvt)`, the expression has the representation type
@@ -143,7 +149,7 @@ Four rules apply to `yield`:
   body runs. The iterator's own handlers or its implicit handler catch it.
 - **Stopping on yield.** When `%body` returns 1, `%yield.stop` returns status 0 from the iterator,
   like a `return` with no values. Nothing else in the iterator runs, including its handlers. A
-  `yield` is not a raise site, so nothing in the loop body can reach a handler inside the iterator.
+  failure in the body function follows the caller's handlers. The iterator sees only stop.
 
 ### Rules for iterators
 
@@ -164,12 +170,13 @@ To compile `for x: int in it(a, b) do body end`, code generation performs seven 
 
 1. Open a new variable scope for the `for` statement. In the `decl` form, reserve stack space for
    the loop variables in that scope with `alloca` in the current function's entry block.
-2. Evaluate the iterator's arguments, `a` and `b`, from left to right, as for any call.
+2. Evaluate the iterator primary once, including any instance lookup. Evaluate `a` and `b` from
+   left to right, then convert them to the declared argument types (§9.3).
 3. Plan the environment layout and compile `body` into a new body function.
 4. Fill the environment array using that same layout.
 5. Store `0` into the `for` statement's stop code variable.
-6. Call the iterator with the current function's outcome buffer, the body function, the environment,
-   and the evaluated arguments. Branch on the returned status with `switch`, a multi-way branch, as
+6. Pass the outcome buffer, body function, environment, any required instance and the arguments.
+   Branch on the returned status with `switch`, a multi-way branch, as
    after any procedure call. Any exception the iterator signals goes to the handlers around the
    `for` statement, never to handlers inside the loop body.
 7. In the status-0 case, use `switch` on the stop code to transfer control to the target, then close
@@ -190,10 +197,13 @@ enclosing function. Instead, the enclosing function stores the needed addresses 
 | 0        | The address of the `for` statement's stop code variable.                                                                                            |
 | 1        | The enclosing routine's `%out` buffer, where `return` and `signal` write values.                                                                    |
 | 2, 3     | In an iterator only, the iterator's own `%body` and `%env`, so a `yield` inside the loop body can call the iterator's caller.                       |
-| The rest | The address of every local variable in scope, including the loop variables, and of every variable belonging to handlers around the `for` statement. |
+| Next     | In a generic routine, the enclosing routine's `%inst`.                                                                                            |
+| The rest | Addresses of locals, loop variables and enclosing handler variables. Each variable's initialized bit, when needed, follows its address by reference. |
 
-Own variables are module globals, so the body function accesses them as globals without putting them
-in the environment.
+The body reaches a generic routine's `own` variables through the captured instance and the
+cluster's through its enclosing instance. This includes their initialized bits. A nested loop
+forwards the same instance, even if the inner iterator has a different one. Variables owned by
+an unparameterized module still live in globals.
 
 Build the layout once. After the fixed entries, list locals from outermost scope to innermost,
 sorting names within each scope because the scope maps have no stable iteration order. Then list
@@ -219,15 +229,17 @@ The body function's entry block loads the environment and the yielded item:
    inside a handler's body, that handler's parameters are ordinary locals. Variables belonging to
    handlers that could catch an exception from the loop are out of scope. Put their addresses only
    into the handler frames rebuilt for the body function.
-3. Load each value of the item from `%values`, convert it to the matching loop variable's declared
-   type, and store it into that variable. Because a loop variable's type only needs to include its
-   yield type (§11.5.2), a variable declared `any` can hold a yielded `int`. This conversion matches
-   how `yield` converts to the yield type and how assignment converts to a variable's type. Until
-   cluck implements `any`, inclusion means equality, so no conversion code runs yet.
+3. Load the whole item from `%values` using the iterator's declared yield widths. Convert each
+   value to the corresponding loop variable's type (§11.5.2). For example, an `int` yielded to
+   an `any` variable needs a box. Only after all conversions succeed does the body store the
+   values and set their initialized bits. If boxing fails, the old bindings survive. The body
+   saves the transfer to the handler around the loop and returns stop before running any user
+   statements. An exception evaluating a `yield` inside the iterator follows the iterator's
+   handlers instead.
 
-Code generation sizes each function's outcome buffer from the calls and `yield` statements in that
-function. The enclosing function's buffer does not count statements inside its loop bodies. It does
-count each `for` statement's argument expressions and the call to the iterator. That call needs room
+Code generation counts calls, including implicit lookups and boxing, and `yield` statements in
+each function. The enclosing function counts the iterator primary, the argument expressions
+and the iterator call. The loop body has a separate buffer. The iterator call needs room
 for `failure` and for any values carried by the iterator's declared signals.
 
 ### Emitting a function inside another function
@@ -414,11 +426,13 @@ loop body as usual, so buffer sizing sees every call introduced by desugaring.
 
 ## Iterator values
 
-An `itertype` value holds the address of a compiled iterator or a built-in iterator in libcluck.
-Both use the same calling convention. In `for i: int in choose()(n) do ... end`, the caller
-evaluates `choose()` once, before evaluating `n` (§9.3). It calls the resulting pointer with the
-outcome buffer, body function, environment and `n`. The loop supplies a fresh environment on
-each invocation, so passing an iterator around never captures a running loop.
+An `itertype` value points to a canonical
+[`{entry, inst}` record](type-parameters.md#calling-conventions-and-routine-values).
+In `for i: int in choose()(n) do ... end`, the caller evaluates `choose()` once, saves the
+record and then evaluates `n` (§9.3). It loads both fields and calls
+`entry(out, body, env, inst, word(n))`. An ordinary iterator's entry is an adapter and its
+`inst` is null. A generic iterator's entry uses its own instance. The loop supplies a fresh
+environment on each invocation, so the iterator value never captures a running loop.
 
 ## Built-in iterators in libcluck
 
@@ -465,14 +479,22 @@ iterator runs in libcluck. Code generation does not expand any built-in iterator
 
 ## Native iterators
 
-`native-abi.md` specifies native iterators. A native iterator is a C function with the same
-signature as a libcluck iterator, and it takes `clu_body`, `CLU_NEXT`, and `CLU_STOP` from
-`clu/abi.h`.
+[Native iterators](native-abi.md#a-native-iterator) take `clu_body`, `CLU_NEXT`, and `CLU_STOP`
+from `clu/abi.h`. A [generic native iterator](native-abi.md#generic-native-routines) takes
+`const clu_instance *inst` after `env`. The body function still takes just the environment
+and the yielded slots.
 
-Because the compiler cannot verify native code, the body function checks each `real` and `bool` that
-a native iterator yields, as a call checks a native procedure's results. A native iterator that
-holds a resource, such as an open file, must release it before it returns, whether it finished
-normally or the body function returned stop.
+When C drives a CLU iterator, the C body acts as the body of a `for` statement. To leave the loop
+on an error, it saves the error in its environment and returns `CLU_STOP`. The iterator returns
+`CLU_NORMAL` and the C caller handles the saved error. If a native iterator forwards items from
+an inner iterator, it must remember an outer stop and stop both loops. A normal return from the
+inner iterator alone cannot tell it whether the outer body asked to stop.
+
+Before the loop body runs, the generated body function applies the
+[native value checks](native-abi.md#checking-the-boundary) to each item. Direct, generic
+and indirect calls all normalize booleans and abort on invalid reals or missing required
+pointers. A native iterator that holds a resource, such as an open file, must release it
+before it returns, whether it finished normally or the body function returned stop.
 
 ## Worked example
 
@@ -687,11 +709,6 @@ Use execution tests to check the following cases.
 - A recursive iterator whose caller stops it partway through.
 - An iterator's own signal and an exception raised in the loop body, both caught by handlers
   attached to the `for` statement.
-
-## Left to other work
-
-- **Type parameters.** A parameterized iterator follows whatever convention the type parameter work
-  chooses for parameterized procedures.
 
 ## Rejected alternatives
 
