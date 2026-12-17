@@ -50,7 +50,7 @@ ir: |
   @str.6 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
   @str.7 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
 
-  define i32 @CLU_proc_fetch_int(ptr %out, ptr %a, i64 %i) {
+  define i32 @CLU_v1_proc_fetch_int(ptr %out, ptr %a, i64 %i) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -85,7 +85,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_fetch_bool(ptr %out, ptr %a, i64 %i) {
+  define i32 @CLU_v1_proc_fetch_bool(ptr %out, ptr %a, i64 %i) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -122,7 +122,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_fetch_null(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_fetch_null(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -156,7 +156,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_bottom_char(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_bottom_char(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -188,7 +188,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_top_real(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_top_real(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -220,7 +220,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_top_string(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_top_string(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -252,7 +252,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_store_real(ptr %out, ptr %a, i64 %i, double %r) {
+  define i32 @CLU_v1_proc_store_real(ptr %out, ptr %a, i64 %i, double %r) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -289,7 +289,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_store_bool(ptr %out, ptr %a, i1 %b) {
+  define i32 @CLU_v1_proc_store_bool(ptr %out, ptr %a, i1 %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8

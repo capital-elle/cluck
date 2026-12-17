@@ -60,7 +60,7 @@ ir: |
   @str.15 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.16 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_raise(ptr %out, i64 %base, i64 %exponent) {
+  define i32 @CLU_v1_proc_raise(ptr %out, i64 %base, i64 %exponent) {
   entry:
     %base1 = alloca i64, align 8
     store i64 %base, ptr %base1, align 8
@@ -114,7 +114,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i32 @CLU_proc_cube(ptr %out, i64 %x) {
+  define i32 @CLU_v1_proc_cube(ptr %out, i64 %x) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -164,7 +164,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i32 @CLU_proc_tower(ptr %out) {
+  define i32 @CLU_v1_proc_tower(ptr %out) {
   entry:
     br i1 false, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
@@ -253,7 +253,7 @@ ir: |
     br label %pow.loop3
   }
 
-  define i32 @CLU_proc_nested_exponent(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_nested_exponent(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -355,7 +355,7 @@ ir: |
     br label %pow.loop5
   }
 
-  define i32 @CLU_proc_sum_of_squares(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_sum_of_squares(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -447,10 +447,10 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
-    %status = call i32 @CLU_proc_tower(ptr %buffer)
+    %status = call i32 @CLU_v1_proc_tower(ptr %buffer)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure

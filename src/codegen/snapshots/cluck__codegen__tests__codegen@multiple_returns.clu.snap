@@ -24,7 +24,7 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [16 x i8] } { i64 16, [16 x i8] c"no return values" }, align 8
 
-  define i32 @CLU_proc_sign_and_size(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_sign_and_size(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -74,7 +74,7 @@ ir: |
     br label %ifcont
   }
 
-  define i32 @CLU_proc_stop(ptr %out) {
+  define i32 @CLU_v1_proc_stop(ptr %out) {
   entry:
     ret i32 0
   }

@@ -32,7 +32,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
 
-  define i32 @CLU_proc_set_point(ptr %out, ptr %p, i64 %x, i64 %y) {
+  define i32 @CLU_v1_proc_set_point(ptr %out, ptr %p, i64 %x, i64 %y) {
   entry:
     %p1 = alloca ptr, align 8
     store ptr %p, ptr %p1, align 8
@@ -50,7 +50,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_write_bag(ptr %out, ptr %b, i1 %active, i8 %grade, i64 %count, i1 %empty, double %score, ptr %name) {
+  define i32 @CLU_v1_proc_write_bag(ptr %out, ptr %b, i1 %active, i8 %grade, i64 %count, i1 %empty, double %score, ptr %name) {
   entry:
     %b1 = alloca ptr, align 8
     store ptr %b, ptr %b1, align 8
@@ -94,7 +94,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_indexed_write(ptr %out, ptr %ps, i64 %v) {
+  define i32 @CLU_v1_proc_indexed_write(ptr %out, ptr %ps, i64 %v) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %ps1 = alloca ptr, align 8

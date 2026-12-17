@@ -35,7 +35,7 @@ ir: |
   @str.3 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
   @str.4 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
 
-  define i32 @CLU_proc_grow(ptr %out, ptr %a, double %r) {
+  define i32 @CLU_v1_proc_grow(ptr %out, ptr %a, double %r) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -120,7 +120,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_shrink_bools(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_shrink_bools(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -180,7 +180,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_top_string(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_top_string(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -212,7 +212,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_renumber(ptr %out, ptr %a, i64 %low, i64 %size) {
+  define i32 @CLU_v1_proc_renumber(ptr %out, ptr %a, i64 %low, i64 %size) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8

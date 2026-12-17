@@ -24,7 +24,7 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_factorial(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_factorial(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
@@ -54,7 +54,7 @@ ir: |
     ret i32 1
 
   sub.overflow.ok:                                  ; preds = %ifcont
-    %status = call i32 @CLU_proc_factorial(ptr %buffer, i64 %sub.result)
+    %status = call i32 @CLU_v1_proc_factorial(ptr %buffer, i64 %sub.result)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -85,11 +85,11 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %f = alloca i64, align 8
-    %status = call i32 @CLU_proc_factorial(ptr %buffer, i64 5)
+    %status = call i32 @CLU_v1_proc_factorial(ptr %buffer, i64 5)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure

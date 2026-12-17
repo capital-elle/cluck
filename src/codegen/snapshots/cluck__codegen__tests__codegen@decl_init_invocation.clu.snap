@@ -30,7 +30,7 @@ ir: |
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_lookup(ptr %out, i64 %k) {
+  define i32 @CLU_v1_proc_lookup(ptr %out, i64 %k) {
   entry:
     %k1 = alloca i64, align 8
     store i64 %k, ptr %k1, align 8
@@ -54,7 +54,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %total = alloca i64, align 8
@@ -73,7 +73,7 @@ ir: |
 
   whilebody:                                        ; preds = %whilecond
     %i3 = load i64, ptr %i, align 8
-    %status = call i32 @CLU_proc_lookup(ptr %buffer, i64 %i3)
+    %status = call i32 @CLU_v1_proc_lookup(ptr %buffer, i64 %i3)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure

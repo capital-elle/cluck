@@ -26,7 +26,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %foo = alloca i1, align 1
     store i1 true, ptr %foo, align 1

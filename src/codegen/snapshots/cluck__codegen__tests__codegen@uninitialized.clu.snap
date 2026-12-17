@@ -27,7 +27,7 @@ ir: |
   @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.4 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
 
-  define i32 @CLU_proc_parse(ptr %out, i1 %set) {
+  define i32 @CLU_v1_proc_parse(ptr %out, i1 %set) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %set1 = alloca i1, align 1
@@ -88,7 +88,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_recover(ptr %out) {
+  define i32 @CLU_v1_proc_recover(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n = alloca i64, align 8

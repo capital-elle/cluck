@@ -16,7 +16,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
 
-  define i32 @CLU_proc_my_test(ptr %out) {
+  define i32 @CLU_v1_proc_my_test(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %foo = alloca ptr, align 8

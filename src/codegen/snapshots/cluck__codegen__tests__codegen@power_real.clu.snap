@@ -43,7 +43,7 @@ ir: |
   @str.14 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.15 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
 
-  define i32 @CLU_proc_square(ptr %out, double %x) {
+  define i32 @CLU_v1_proc_square(ptr %out, double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -92,7 +92,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_root(ptr %out, double %x) {
+  define i32 @CLU_v1_proc_root(ptr %out, double %x) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -141,7 +141,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_tower(ptr %out) {
+  define i32 @CLU_v1_proc_tower(ptr %out) {
   entry:
     br i1 false, label %pow.zero_divide, label %pow.zero_divide.ok
 
@@ -221,7 +221,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     store i64 0, ptr %out, align 8
     ret i32 0

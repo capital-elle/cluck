@@ -18,7 +18,7 @@ ir: |
 
   @str.1 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
 
-  define i32 @CLU_proc_first(ptr %out, ptr %a) {
+  define i32 @CLU_v1_proc_first(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -36,7 +36,7 @@ ir: |
     %env.slot5 = getelementptr inbounds ptr, ptr %for.env, i64 3
     store ptr %text, ptr %env.slot5, align 8
     store i32 0, ptr %for.stop, align 4
-    %status = call i32 @CLU_RT_array_elements(ptr %buffer, ptr @CLU_proc_first.for.0, ptr %for.env, ptr %a2)
+    %status = call i32 @CLU_RT_array_elements(ptr %buffer, ptr @CLU_v1_proc_first.for.0, ptr %for.env, ptr %a2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -71,7 +71,7 @@ ir: |
 
   declare i32 @CLU_RT_array_elements(ptr, ptr, ptr, ptr)
 
-  define private i32 @CLU_proc_first.for.0(ptr %env, ptr %values) {
+  define private i32 @CLU_v1_proc_first.for.0(ptr %env, ptr %values) {
   entry:
     %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
     %stop = load ptr, ptr %env.slot, align 8

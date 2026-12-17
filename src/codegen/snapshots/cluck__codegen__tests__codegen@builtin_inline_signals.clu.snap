@@ -69,7 +69,7 @@ ir: |
   @str.12 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.13 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
 
-  define i32 @CLU_proc_safe_div(ptr %out, i64 %x, i64 %y) {
+  define i32 @CLU_v1_proc_safe_div(ptr %out, i64 %x, i64 %y) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -112,7 +112,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_add_or_name(ptr %out, i64 %x, i64 %y) {
+  define i32 @CLU_v1_proc_add_or_name(ptr %out, i64 %x, i64 %y) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -145,7 +145,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_resignal_div(ptr %out, i64 %x, i64 %y) {
+  define i32 @CLU_v1_proc_resignal_div(ptr %out, i64 %x, i64 %y) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -187,7 +187,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_unhandled_div(ptr %out, i64 %y) {
+  define i32 @CLU_v1_proc_unhandled_div(ptr %out, i64 %y) {
   entry:
     %y1 = alloca i64, align 8
     store i64 %y, ptr %y1, align 8
@@ -220,7 +220,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_safe_real_div(ptr %out, double %x, double %y) {
+  define i32 @CLU_v1_proc_safe_real_div(ptr %out, double %x, double %y) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -285,7 +285,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_unhandled_real_pow(ptr %out, double %x, double %y) {
+  define i32 @CLU_v1_proc_unhandled_real_pow(ptr %out, double %x, double %y) {
   entry:
     %x1 = alloca double, align 8
     store double %x, ptr %x1, align 8
@@ -338,7 +338,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_safe_i2c(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_safe_i2c(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -362,7 +362,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_unhandled_i2c(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_unhandled_i2c(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8

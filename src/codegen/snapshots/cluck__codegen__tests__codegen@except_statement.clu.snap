@@ -33,7 +33,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_signaller(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_signaller(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -78,7 +78,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_proc_classify(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_classify(ptr %out, i64 %i) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %i1 = alloca i64, align 8
@@ -86,7 +86,7 @@ ir: |
     %n = alloca i64, align 8
     %m = alloca i64, align 8
     %i2 = load i64, ptr %i1, align 8
-    %status = call i32 @CLU_proc_signaller(ptr %buffer, i64 %i2)
+    %status = call i32 @CLU_v1_proc_signaller(ptr %buffer, i64 %i2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure

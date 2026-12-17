@@ -47,7 +47,7 @@ ir: |
   @CLU_own_uninitialized_only.hits = internal global i64 0
   @CLU_own_uninitialized_only.hits.assigned = internal global i1 false
 
-  define i32 @CLU_proc_divmod(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_divmod(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -105,7 +105,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_counter(ptr %out, i64 %step) {
+  define i32 @CLU_v1_proc_counter(ptr %out, i64 %step) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %step1 = alloca i64, align 8
@@ -119,7 +119,7 @@ ir: |
     store i64 %step2, ptr @CLU_own_counter.n, align 8
     store i1 true, ptr @CLU_own_counter.n.assigned, align 1
     %n = load i64, ptr @CLU_own_counter.n, align 8
-    %status = call i32 @CLU_proc_divmod(ptr %buffer, i64 %n, i64 3)
+    %status = call i32 @CLU_v1_proc_divmod(ptr %buffer, i64 %n, i64 3)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -210,7 +210,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_uninitialized_only(ptr %out) {
+  define i32 @CLU_v1_proc_uninitialized_only(ptr %out) {
   entry:
     store i64 0, ptr %out, align 8
     ret i32 0

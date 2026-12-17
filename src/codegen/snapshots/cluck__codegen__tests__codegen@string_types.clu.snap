@@ -22,7 +22,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [12 x i8] } { i64 12, [12 x i8] c"Test String." }, align 8
 
-  define i32 @CLU_proc_test_proc(ptr %out, ptr %str) {
+  define i32 @CLU_v1_proc_test_proc(ptr %out, ptr %str) {
   entry:
     %str1 = alloca ptr, align 8
     store ptr %str, ptr %str1, align 8
@@ -31,14 +31,14 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %foo = alloca ptr, align 8
     store ptr @str.0, ptr %foo, align 8
     %bar = alloca ptr, align 8
     %foo1 = load ptr, ptr %foo, align 8
-    %status = call i32 @CLU_proc_test_proc(ptr %buffer, ptr %foo1)
+    %status = call i32 @CLU_v1_proc_test_proc(ptr %buffer, ptr %foo1)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure

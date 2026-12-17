@@ -61,7 +61,7 @@ ir: |
   @str.1 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
   @str.2 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
 
-  define i32 @CLU_proc_char_i2c(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_char_i2c(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -79,7 +79,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_char_c2i(ptr %out, i8 %c) {
+  define i32 @CLU_v1_proc_char_c2i(ptr %out, i8 %c) {
   entry:
     %c1 = alloca i8, align 1
     store i8 %c, ptr %c1, align 1
@@ -89,7 +89,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_char_copy(ptr %out, i8 %c) {
+  define i32 @CLU_v1_proc_char_copy(ptr %out, i8 %c) {
   entry:
     %c1 = alloca i8, align 1
     store i8 %c, ptr %c1, align 1
@@ -98,7 +98,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_char_lt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_char_lt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -112,7 +112,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_char_le(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_char_le(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -126,7 +126,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_char_ge(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_char_ge(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -140,7 +140,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_char_gt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_char_gt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -154,7 +154,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_char_equal(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_char_equal(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -168,7 +168,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_char_similar(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_char_similar(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -182,7 +182,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_i2c_discarded(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_i2c_discarded(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -200,7 +200,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_safe_roundtrip(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_safe_roundtrip(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8

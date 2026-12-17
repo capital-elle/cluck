@@ -37,13 +37,13 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [12 x i8] } { i64 12, [12 x i8] c"module limit" }, align 8
   @str.1 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
 
-  define i32 @CLU_proc_scale_factor(ptr %out) {
+  define i32 @CLU_v1_proc_scale_factor(ptr %out) {
   entry:
     store double 5.000000e-01, ptr %out, align 8
     ret i32 0
   }
 
-  define i32 @CLU_proc_bounds(ptr %out) {
+  define i32 @CLU_v1_proc_bounds(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 100, i64 8)
@@ -101,7 +101,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     br i1 true, label %then, label %else

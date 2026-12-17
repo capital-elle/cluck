@@ -126,7 +126,7 @@ ir: |
   @str.31 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.32 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_op_add(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_op_add(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -148,7 +148,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_sub(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_op_sub(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -170,7 +170,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_mul(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_op_mul(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -192,7 +192,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_div(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_op_div(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -229,7 +229,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_mod(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_op_mod(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -258,7 +258,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_minus(ptr %out, i64 %a) {
+  define i32 @CLU_v1_proc_op_minus(ptr %out, i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -277,7 +277,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_neg_seven_div_two(ptr %out) {
+  define i32 @CLU_v1_proc_neg_seven_div_two(ptr %out) {
   entry:
     %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 7)
     %minus.result = extractvalue { i64, i1 } %minus, 0
@@ -314,7 +314,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_neg_seven_mod_two(ptr %out) {
+  define i32 @CLU_v1_proc_neg_seven_mod_two(ptr %out) {
   entry:
     %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 7)
     %minus.result = extractvalue { i64, i1 } %minus, 0
@@ -343,7 +343,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_seven_div_neg_two(ptr %out) {
+  define i32 @CLU_v1_proc_seven_div_neg_two(ptr %out) {
   entry:
     %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 2)
     %minus.result = extractvalue { i64, i1 } %minus, 0
@@ -383,7 +383,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_seven_mod_neg_two(ptr %out) {
+  define i32 @CLU_v1_proc_seven_mod_neg_two(ptr %out) {
   entry:
     %minus = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 2)
     %minus.result = extractvalue { i64, i1 } %minus, 0
@@ -416,7 +416,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_sum_of_abs_below_op(ptr %out, i64 %n, i64 %limit) {
+  define i32 @CLU_v1_proc_sum_of_abs_below_op(ptr %out, i64 %n, i64 %limit) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -551,7 +551,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_divides_op(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_divides_op(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -605,7 +605,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_quotient_or_zero_op(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_quotient_or_zero_op(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -693,7 +693,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_sum_odd_squares_below(ptr %out, i64 %limit) {
+  define i32 @CLU_v1_proc_sum_odd_squares_below(ptr %out, i64 %limit) {
   entry:
     %limit1 = alloca i64, align 8
     store i64 %limit, ptr %limit1, align 8

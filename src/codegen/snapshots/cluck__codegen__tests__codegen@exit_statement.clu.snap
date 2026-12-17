@@ -28,7 +28,7 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_find_match(ptr %out, i64 %limit, i64 %target) {
+  define i32 @CLU_v1_proc_find_match(ptr %out, i64 %limit, i64 %target) {
   entry:
     %limit1 = alloca i64, align 8
     store i64 %limit, ptr %limit1, align 8

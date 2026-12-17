@@ -5,7 +5,7 @@ if(NOT result EQUAL 0)
 endif()
 
 foreach(symbol
-    CLU_RT_init CLU_RT_finish CLU_RT_uncaught_failure CLU_RT_bad_status
+    CLU_RT_init_v1 CLU_RT_finish CLU_RT_uncaught_failure CLU_RT_bad_status
     CLU_RT_array_create CLU_RT_array_new CLU_RT_array_predict CLU_RT_array_fill
     CLU_RT_array_constructor_addh CLU_RT_array_fetch CLU_RT_array_store CLU_RT_array_bottom
     CLU_RT_array_top CLU_RT_array_addh CLU_RT_array_addl CLU_RT_array_remh CLU_RT_array_reml

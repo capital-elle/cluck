@@ -51,7 +51,7 @@ ir: |
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [24 x i8] } { i64 24, [24 x i8] c"unhandled exception: bad" }, align 8
 
-  define i32 @CLU_proc_helper(ptr %out, i64 %x) {
+  define i32 @CLU_v1_proc_helper(ptr %out, i64 %x) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -90,7 +90,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
+  define i32 @CLU_v1_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %from1 = alloca i64, align 8
@@ -138,7 +138,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_iter_twice(ptr %out, ptr %body, ptr %env) {
+  define i32 @CLU_v1_iter_twice(ptr %out, ptr %body, ptr %env) {
   entry:
     %next = call i32 %body(ptr %env, ptr null)
     %stop = icmp ne i32 %next, 0
@@ -159,7 +159,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_iter_pairs(ptr %out, ptr %body, ptr %env, i64 %n, i1 %flag) {
+  define i32 @CLU_v1_iter_pairs(ptr %out, ptr %body, ptr %env, i64 %n, i1 %flag) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %n1 = alloca i64, align 8
@@ -183,13 +183,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_iter_with_call(ptr %out, ptr %body, ptr %env, i64 %x) {
+  define i32 @CLU_v1_iter_with_call(ptr %out, ptr %body, ptr %env, i64 %x) {
   entry:
     %buffer = alloca [3 x i64], align 8
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
     %x2 = load i64, ptr %x1, align 8
-    %status = call i32 @CLU_proc_helper(ptr %buffer, i64 %x2)
+    %status = call i32 @CLU_v1_proc_helper(ptr %buffer, i64 %x2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -223,7 +223,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_proc_bag$create"(ptr %out, i64 %x) {
+  define i32 @"CLU_v1_proc_bag$create"(ptr %out, i64 %x) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -232,7 +232,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_iter_bag$items"(ptr %out, ptr %body, ptr %env, i64 %b) {
+  define i32 @"CLU_v1_iter_bag$items"(ptr %out, ptr %body, ptr %env, i64 %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %b1 = alloca i64, align 8

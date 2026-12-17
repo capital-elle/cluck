@@ -44,7 +44,7 @@ ir: |
   @str.2 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
   @str.3 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"b" }, align 8
 
-  define i32 @CLU_proc_c2s(ptr %out, i8 %c) {
+  define i32 @CLU_v1_proc_c2s(ptr %out, i8 %c) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %c1 = alloca i8, align 1
@@ -71,7 +71,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_concat(ptr %out, ptr %a, ptr %b) {
+  define i32 @CLU_v1_proc_concat(ptr %out, ptr %a, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -101,7 +101,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_concat_op(ptr %out, ptr %a, ptr %b) {
+  define i32 @CLU_v1_proc_concat_op(ptr %out, ptr %a, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -131,7 +131,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_append(ptr %out, ptr %s, i8 %c) {
+  define i32 @CLU_v1_proc_append(ptr %out, ptr %s, i8 %c) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -161,7 +161,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_rest(ptr %out, ptr %s, i64 %i) {
+  define i32 @CLU_v1_proc_rest(ptr %out, ptr %s, i64 %i) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -196,7 +196,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_substr(ptr %out, ptr %s, i64 %i, i64 %count) {
+  define i32 @CLU_v1_proc_substr(ptr %out, ptr %s, i64 %i, i64 %count) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -239,11 +239,11 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s = alloca ptr, align 8
-    %status = call i32 @CLU_proc_c2s(ptr %buffer, i8 97)
+    %status = call i32 @CLU_v1_proc_c2s(ptr %buffer, i8 97)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -260,7 +260,7 @@ ir: |
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
-    %status1 = call i32 @CLU_proc_append(ptr %buffer, ptr @str.3, i8 99)
+    %status1 = call i32 @CLU_v1_proc_append(ptr %buffer, ptr @str.3, i8 99)
     switch i32 %status1, label %call.bad_status3 [
       i32 0, label %call.ok4
       i32 1, label %call.failure2
@@ -277,7 +277,7 @@ ir: |
 
   call.ok4:                                         ; preds = %call.ok
     %result6 = load ptr, ptr %buffer, align 8
-    %status7 = call i32 @CLU_proc_concat_op(ptr %buffer, ptr %result, ptr %result6)
+    %status7 = call i32 @CLU_v1_proc_concat_op(ptr %buffer, ptr %result, ptr %result6)
     switch i32 %status7, label %call.bad_status9 [
       i32 0, label %call.ok10
       i32 1, label %call.failure8
@@ -296,7 +296,7 @@ ir: |
     %result12 = load ptr, ptr %buffer, align 8
     store ptr %result12, ptr %s, align 8
     %s13 = load ptr, ptr %s, align 8
-    %status14 = call i32 @CLU_proc_rest(ptr %buffer, ptr %s13, i64 2)
+    %status14 = call i32 @CLU_v1_proc_rest(ptr %buffer, ptr %s13, i64 2)
     switch i32 %status14, label %call.bad_status16 [
       i32 0, label %call.ok17
       i32 1, label %call.failure15
@@ -313,7 +313,7 @@ ir: |
 
   call.ok17:                                        ; preds = %call.ok10
     %result19 = load ptr, ptr %buffer, align 8
-    %status20 = call i32 @CLU_proc_substr(ptr %buffer, ptr %result19, i64 1, i64 1)
+    %status20 = call i32 @CLU_v1_proc_substr(ptr %buffer, ptr %result19, i64 1, i64 1)
     switch i32 %status20, label %call.bad_status22 [
       i32 0, label %call.ok23
       i32 1, label %call.failure21

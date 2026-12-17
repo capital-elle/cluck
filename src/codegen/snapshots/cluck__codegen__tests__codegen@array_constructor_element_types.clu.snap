@@ -31,7 +31,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"hi" }, align 8
 
-  define i32 @CLU_proc_reals(ptr %out, double %foo) {
+  define i32 @CLU_v1_proc_reals(ptr %out, double %foo) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %foo1 = alloca double, align 8
@@ -93,7 +93,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_bools(ptr %out, i1 %foo) {
+  define i32 @CLU_v1_proc_bools(ptr %out, i1 %foo) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %foo1 = alloca i1, align 1
@@ -155,7 +155,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_chars(ptr %out, i8 %foo) {
+  define i32 @CLU_v1_proc_chars(ptr %out, i8 %foo) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %foo1 = alloca i8, align 1
@@ -217,7 +217,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_strings(ptr %out, ptr %foo) {
+  define i32 @CLU_v1_proc_strings(ptr %out, ptr %foo) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %foo1 = alloca ptr, align 8
@@ -279,7 +279,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_nulls(ptr %out) {
+  define i32 @CLU_v1_proc_nulls(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 1)

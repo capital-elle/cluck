@@ -46,7 +46,7 @@ ir: |
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.3 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
 
-  define i32 @CLU_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
+  define i32 @CLU_v1_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
   entry:
     %from1 = alloca i64, align 8
     store i64 %from, ptr %from1, align 8
@@ -110,7 +110,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_proc_bag$create"(ptr %out) {
+  define i32 @"CLU_v1_proc_bag$create"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %own.started = load i1, ptr @CLU_own_init_bag, align 1
@@ -148,7 +148,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_iter_bag$elements"(ptr %out, ptr %body, ptr %env, i64 %b) {
+  define i32 @"CLU_v1_iter_bag$elements"(ptr %out, ptr %body, ptr %env, i64 %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %value = inttoptr i64 %b to ptr

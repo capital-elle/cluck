@@ -228,7 +228,7 @@
 //!
 //! CLU has no way to free an object, so every string, array, record and struct that libcluck
 //! returns comes from
-//! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init(void)`
+//! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init_v1(void)`
 //! before `start_up`, so the collector is running before anything is allocated. The collector
 //! finds pointers on the stack, in registers and in global data. String literals are constants
 //! outside the collected heap, which the collector ignores. The outcome buffers that calls share
@@ -259,15 +259,15 @@
 //! A built-in operation used as a value (§10.3) is the address of an entry point that follows the
 //! routine calling convention and makes a direct call to the operation. Every object file that
 //! uses one emits it as a `linkonce_odr` function, so the linker keeps one copy and the operation
-//! has one identity in the program. Its symbol is `CLU_builtin_` followed by the operation spelled
-//! out in full, with built-in type names capitalized so that no cluster name can match one, and
-//! `.` between list items because GNU `as` rejects a comma in a symbol:
+//! has one identity in the program. Its symbol is `CLU_v1_builtin_` followed by the operation
+//! spelled out in full, with built-in type names capitalized so that no cluster name can match
+//! one, and `.` between list items because GNU `as` rejects a comma in a symbol:
 //!
 //! ```text
-//! CLU_builtin_Int$minus
-//! CLU_builtin_Array[intset]$fetch
-//! CLU_builtin_Record[a:Int.b:String]$get_a
-//! CLU_builtin_Proctype(Int.Int)Returns(Bool)Signals(not_possible(String).overflow)$equal
+//! CLU_v1_builtin_Int$minus
+//! CLU_v1_builtin_Array[intset]$fetch
+//! CLU_v1_builtin_Record[a:Int.b:String]$get_a
+//! CLU_v1_builtin_Proctype(Int.Int)Returns(Bool)Signals(not_possible(String).overflow)$equal
 //! ```
 
 use std::collections::HashSet;
@@ -1712,7 +1712,7 @@ impl ResolvedOp {
         let selector = self
             .selector
             .and_then(|index| Some(self.owner.fields()?.as_slice().get(index)?.name.as_str()));
-        let mut symbol = String::from("CLU_builtin_");
+        let mut symbol = String::from("CLU_v1_builtin_");
         let mut pending = vec![
             Piece::Text(selector.unwrap_or_default()),
             Piece::Text(self.op.name),

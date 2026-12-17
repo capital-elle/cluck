@@ -115,7 +115,7 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
   @str.1 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
 
-  define i32 @CLU_proc_op_char_eq(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_eq(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -129,7 +129,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_ne(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_ne(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -144,7 +144,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_lt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_lt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -158,7 +158,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_le(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_le(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -172,7 +172,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_ge(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_ge(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -186,7 +186,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_gt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_gt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -200,7 +200,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_not_lt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_not_lt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -215,7 +215,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_not_le(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_not_le(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -230,7 +230,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_not_ge(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_not_ge(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -245,7 +245,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_char_not_gt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v1_proc_op_char_not_gt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -260,13 +260,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_high_char_gt_a(ptr %out) {
+  define i32 @CLU_v1_proc_high_char_gt_a(ptr %out) {
   entry:
     store i8 1, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_bool_eq(ptr %out, i1 %a, i1 %b) {
+  define i32 @CLU_v1_proc_op_bool_eq(ptr %out, i1 %a, i1 %b) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -280,7 +280,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_bool_ne(ptr %out, i1 %a, i1 %b) {
+  define i32 @CLU_v1_proc_op_bool_ne(ptr %out, i1 %a, i1 %b) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -295,7 +295,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_bool_and(ptr %out, i1 %a, i1 %b) {
+  define i32 @CLU_v1_proc_op_bool_and(ptr %out, i1 %a, i1 %b) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -309,7 +309,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_bool_or(ptr %out, i1 %a, i1 %b) {
+  define i32 @CLU_v1_proc_op_bool_or(ptr %out, i1 %a, i1 %b) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -323,7 +323,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_bool_not(ptr %out, i1 %a) {
+  define i32 @CLU_v1_proc_op_bool_not(ptr %out, i1 %a) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -334,19 +334,19 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_null_eq(ptr %out) {
+  define i32 @CLU_v1_proc_op_null_eq(ptr %out) {
   entry:
     store i8 1, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_null_ne(ptr %out) {
+  define i32 @CLU_v1_proc_op_null_ne(ptr %out) {
   entry:
     store i8 0, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_proc_trap_null(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_trap_null(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -364,13 +364,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_null_eq_trap_lhs(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_op_null_eq_trap_lhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -392,13 +392,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_null_eq_trap_rhs(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_op_null_eq_trap_rhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -420,13 +420,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_null_ne_trap_rhs(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_op_null_ne_trap_rhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -448,7 +448,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_trap_bool(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_trap_bool(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -466,13 +466,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_bool_and_eager(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_op_bool_and_eager(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_bool(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_bool(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -496,13 +496,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_op_bool_or_eager(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_op_bool_or_eager(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_proc_trap_bool(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v1_proc_trap_bool(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure

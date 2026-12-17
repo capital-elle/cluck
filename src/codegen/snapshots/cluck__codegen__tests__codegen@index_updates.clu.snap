@@ -26,7 +26,7 @@ ir: |
   @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.5 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
 
-  define i32 @CLU_proc_identity(ptr %out, ptr %xs) {
+  define i32 @CLU_v1_proc_identity(ptr %out, ptr %xs) {
   entry:
     %xs1 = alloca ptr, align 8
     store ptr %xs, ptr %xs1, align 8
@@ -35,7 +35,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_update(ptr %out, ptr %xs, ptr %m, i64 %i, i64 %j, i64 %value) {
+  define i32 @CLU_v1_proc_update(ptr %out, ptr %xs, ptr %m, i64 %i, i64 %j, i64 %value) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %xs1 = alloca ptr, align 8
@@ -120,7 +120,7 @@ ir: |
 
   call.ok23:                                        ; preds = %call.ok15
     %xs25 = load ptr, ptr %xs1, align 8
-    %status26 = call i32 @CLU_proc_identity(ptr %buffer, ptr %xs25)
+    %status26 = call i32 @CLU_v1_proc_identity(ptr %buffer, ptr %xs25)
     switch i32 %status26, label %call.bad_status28 [
       i32 0, label %call.ok29
       i32 1, label %call.failure27

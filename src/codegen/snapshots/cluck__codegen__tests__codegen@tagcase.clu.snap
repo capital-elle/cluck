@@ -35,7 +35,7 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_size(ptr %out, ptr %s) {
+  define i32 @CLU_v1_proc_size(ptr %out, ptr %s) {
   entry:
     %s1 = alloca ptr, align 8
     store ptr %s, ptr %s1, align 8
@@ -90,7 +90,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_triple(ptr %out) {
+  define i32 @CLU_v1_proc_triple(ptr %out) {
   entry:
     store i64 1, ptr %out, align 8
     %slot = getelementptr inbounds i64, ptr %out, i64 1
@@ -100,7 +100,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_count(ptr %out, ptr %s) {
+  define i32 @CLU_v1_proc_count(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [3 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -122,7 +122,7 @@ ir: |
     ret i32 0
 
   tag.dot_none:                                     ; preds = %entry, %entry
-    %status = call i32 @CLU_proc_triple(ptr %buffer)
+    %status = call i32 @CLU_v1_proc_triple(ptr %buffer)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure

@@ -136,7 +136,7 @@ ir: |
   @str.21 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.22 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_int_add(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_add(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -158,7 +158,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_sub(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_sub(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -180,7 +180,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_mul(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_mul(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -202,7 +202,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_div(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_div(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -239,7 +239,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_mod(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_mod(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -268,7 +268,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_power(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_power(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -322,7 +322,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i32 @CLU_proc_power_operator(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_power_operator(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -376,7 +376,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i32 @CLU_proc_int_minus(ptr %out, i64 %a) {
+  define i32 @CLU_v1_proc_int_minus(ptr %out, i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -395,7 +395,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_copy(ptr %out, i64 %a) {
+  define i32 @CLU_v1_proc_int_copy(ptr %out, i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -404,7 +404,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_lt(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_lt(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -428,7 +428,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_le(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_le(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -452,7 +452,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_ge(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_ge(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -476,7 +476,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_gt(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_gt(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -500,7 +500,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_equal(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_equal(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -524,7 +524,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_int_similar(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_int_similar(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -548,7 +548,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_add_discarded(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_add_discarded(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -570,7 +570,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_sum_of_abs_below(ptr %out, i64 %n, i64 %limit) {
+  define i32 @CLU_v1_proc_sum_of_abs_below(ptr %out, i64 %n, i64 %limit) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -705,7 +705,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_divides(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_divides(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -759,7 +759,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_quotient_or_zero(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v1_proc_quotient_or_zero(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8

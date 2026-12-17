@@ -30,7 +30,7 @@ ir: |
   @str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"world" }, align 8
   @str.4 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
 
-  define i32 @CLU_proc_greet(ptr %out, ptr %out1, ptr %name) {
+  define i32 @CLU_v1_proc_greet(ptr %out, ptr %out1, ptr %name) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %out2 = alloca ptr, align 8
@@ -87,7 +87,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %out1 = alloca ptr, align 8
@@ -109,7 +109,7 @@ ir: |
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
-    %status2 = call i32 @CLU_proc_greet(ptr %buffer, ptr %result, ptr @str.3)
+    %status2 = call i32 @CLU_v1_proc_greet(ptr %buffer, ptr %result, ptr @str.3)
     switch i32 %status2, label %call.bad_status4 [
       i32 0, label %call.ok5
       i32 1, label %call.failure3

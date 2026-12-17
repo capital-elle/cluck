@@ -27,6 +27,17 @@ fn runtime_dir() -> PathBuf {
 /// Compile and link the CLU files in `dir` with `cluck build` against the real libcluck, passing
 /// `extra` after them, and return the executable's path.
 pub fn build_in(dir: &Path, files: &[&str], extra: &[&OsStr]) -> PathBuf {
+    let (built, executable) = try_build_in(dir, files, extra);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    executable
+}
+
+/// Like `build_in`, but return what `cluck build` did, which may be to fail.
+pub fn try_build_in(dir: &Path, files: &[&str], extra: &[&OsStr]) -> (Output, PathBuf) {
     let executable = dir.join("program");
     let built = Command::new(env!("CARGO_BIN_EXE_cluck"))
         .current_dir(dir)
@@ -39,12 +50,7 @@ pub fn build_in(dir: &Path, files: &[&str], extra: &[&OsStr]) -> PathBuf {
         .arg(&executable)
         .output()
         .expect("cluck should execute");
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
-    executable
+    (built, executable)
 }
 
 /// Compile and link a program with `cluck build` against the real libcluck, then run it.

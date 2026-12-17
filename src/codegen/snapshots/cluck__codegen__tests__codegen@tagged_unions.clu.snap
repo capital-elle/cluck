@@ -16,7 +16,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: wrong_tag" }, align 8
 
-  define i32 @CLU_proc_wrap(ptr %out, ptr %s) {
+  define i32 @CLU_v1_proc_wrap(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8

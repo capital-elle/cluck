@@ -23,7 +23,7 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_build(ptr %out) {
+  define i32 @CLU_v1_proc_build(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)
@@ -81,7 +81,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_with_low_bound(ptr %out, i64 %low) {
+  define i32 @CLU_v1_proc_with_low_bound(ptr %out, i64 %low) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %low1 = alloca i64, align 8
@@ -135,7 +135,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_empty(ptr %out) {
+  define i32 @CLU_v1_proc_empty(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 1, i64 8)

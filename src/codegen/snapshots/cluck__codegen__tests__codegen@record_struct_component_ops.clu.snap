@@ -30,7 +30,7 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  define i32 @CLU_proc_cmp_box(ptr %out, ptr %a, ptr %b) {
+  define i32 @CLU_v1_proc_cmp_box(ptr %out, ptr %a, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -122,7 +122,7 @@ ir: |
     br label %merge16
   }
 
-  define i32 @CLU_proc_copy_box(ptr %out, ptr %b) {
+  define i32 @CLU_v1_proc_copy_box(ptr %out, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %b1 = alloca ptr, align 8
@@ -149,7 +149,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_cmp_bag(ptr %out, ptr %a, ptr %b) {
+  define i32 @CLU_v1_proc_cmp_bag(ptr %out, ptr %a, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -241,7 +241,7 @@ ir: |
     br label %merge16
   }
 
-  define i32 @CLU_proc_copy_bag(ptr %out, ptr %b) {
+  define i32 @CLU_v1_proc_copy_bag(ptr %out, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %b1 = alloca ptr, align 8

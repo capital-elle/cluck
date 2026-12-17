@@ -146,7 +146,7 @@ ir: |
   @str.39 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.40 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_real_add(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_add(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -204,7 +204,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_sub(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_sub(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -263,7 +263,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_mul(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_mul(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -336,7 +336,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_div(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_div(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -395,7 +395,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_power(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_power(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -448,7 +448,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_minus(ptr %out, double %a) {
+  define i32 @CLU_v1_proc_real_minus(ptr %out, double %a) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -458,7 +458,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_copy(ptr %out, double %a) {
+  define i32 @CLU_v1_proc_real_copy(ptr %out, double %a) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -467,7 +467,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_i2r(ptr %out, i64 %i) {
+  define i32 @CLU_v1_proc_real_i2r(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -477,7 +477,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_r2i(ptr %out, double %r) {
+  define i32 @CLU_v1_proc_real_r2i(ptr %out, double %r) {
   entry:
     %r1 = alloca double, align 8
     store double %r, ptr %r1, align 8
@@ -505,7 +505,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_trunc(ptr %out, double %r) {
+  define i32 @CLU_v1_proc_real_trunc(ptr %out, double %r) {
   entry:
     %r1 = alloca double, align 8
     store double %r, ptr %r1, align 8
@@ -527,7 +527,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_lt(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_lt(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -551,7 +551,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_le(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_le(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -575,7 +575,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_ge(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_ge(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -599,7 +599,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_gt(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_gt(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -623,7 +623,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_equal(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_equal(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -647,7 +647,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_real_similar(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_real_similar(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -671,7 +671,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_mul_discarded(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_mul_discarded(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -744,7 +744,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_quotient_or_zero(ptr %out, double %a, double %b) {
+  define i32 @CLU_v1_proc_quotient_or_zero(ptr %out, double %a, double %b) {
   entry:
     %a1 = alloca double, align 8
     store double %a, ptr %a1, align 8
@@ -876,7 +876,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_mean_up_to(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_mean_up_to(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8

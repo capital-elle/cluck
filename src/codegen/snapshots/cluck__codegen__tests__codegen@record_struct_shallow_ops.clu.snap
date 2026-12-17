@@ -32,7 +32,7 @@ ir: |
 
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
 
-  define i32 @CLU_proc_same(ptr %out, ptr %p, ptr %q) {
+  define i32 @CLU_v1_proc_same(ptr %out, ptr %p, ptr %q) {
   entry:
     %p1 = alloca ptr, align 8
     store ptr %p, ptr %p1, align 8
@@ -59,7 +59,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_shallow(ptr %out, ptr %p) {
+  define i32 @CLU_v1_proc_shallow(ptr %out, ptr %p) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %p1 = alloca ptr, align 8
@@ -103,7 +103,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_grow(ptr %out, ptr %s) {
+  define i32 @CLU_v1_proc_grow(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -160,7 +160,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_proc_round_trip(ptr %out, ptr %s) {
+  define i32 @CLU_v1_proc_round_trip(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
