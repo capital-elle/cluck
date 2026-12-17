@@ -450,6 +450,7 @@ impl Evaluator<'_, '_> {
             ast::Constant::Expression(exp) => self.evaluate(exp).map(EquateValue::Constant),
             ast::Constant::Name(name) => match self.named_type(&name.node) {
                 Ok(typ) => Ok(EquateValue::Type(typ)),
+                Err(error @ SemanticError::MissingParameters(_)) => Err(error.at(name.span)),
                 Err(_) if defer => Ok(EquateValue::Deferred),
                 Err(_) => self
                     .identifier(&name.node)

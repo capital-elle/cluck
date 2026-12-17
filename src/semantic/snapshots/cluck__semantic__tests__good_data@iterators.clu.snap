@@ -25,6 +25,7 @@ res: |-
           Iterator(
               Iter {
                   name: "count",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -224,6 +225,7 @@ res: |-
           Iterator(
               Iter {
                   name: "empty",
+                  parameters: [],
                   arg_list: [],
                   yields: [],
                   signals: [],

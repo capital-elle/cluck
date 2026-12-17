@@ -250,6 +250,7 @@ mod tests {
     fn returning(exp: TypedExpression) -> Module {
         Module {
             components: vec![TopLevelItem::Procedure(Procedure {
+                parameters: vec![],
                 name: "build".to_owned(),
                 arg_list: vec![],
                 returns: vec![exp.typ.clone()],

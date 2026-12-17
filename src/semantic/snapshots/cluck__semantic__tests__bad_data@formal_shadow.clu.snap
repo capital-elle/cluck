@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_shadow.clu
+---
+src: |
+  box = cluster [t: type] is get
+      rep = t
+      get = proc [t: type] (x: cvt) returns (t) return (x) end get
+  end box
+err: |
+  duplicate symbol 't' at line 3, columns 17-18

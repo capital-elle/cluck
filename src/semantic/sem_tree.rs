@@ -94,11 +94,11 @@ pub enum Routine {
 }
 
 /// This represents a Procedure definition. It has a name, an optional argument list, a return
-/// list and the exceptions it signals, along with its body. This does not yet model type
-/// parameters.
+/// list and the exceptions it signals, along with its body.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Procedure {
     pub name: String,
+    pub parameters: Vec<Parameter>,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
     /// Sorted by name.
@@ -107,10 +107,11 @@ pub struct Procedure {
 }
 
 /// An iterator definition (CLU §13.2). It has a name, an optional argument list, a yields list,
-/// the exceptions it signals, and a body. This does not yet model type parameters.
+/// the exceptions it signals, and a body.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Iter {
     pub name: String,
+    pub parameters: Vec<Parameter>,
     pub arg_list: Vec<Decl>,
     pub yields: Vec<TypeSpec>,
     /// Sorted by name.
@@ -251,10 +252,23 @@ pub struct RoutineType {
     pub signals: Vec<ExceptionSpec>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormalId {
+    pub owner: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Parameter {
+    Type(Arc<FormalId>),
+    Constant(Arc<FormalId>, TypeSpec),
+}
+
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
 /// CLU's built-in types, or a user defined one (i.e. a cluster)
 #[derive(Debug, Clone, Eq)]
 pub enum TypeSpec {
+    Parameter(Arc<FormalId>),
     Null,
     Bool,
     Int,
@@ -293,6 +307,7 @@ impl PartialEq for TypeSpec {
             TypeSpec::String => matches!(other, TypeSpec::String),
             TypeSpec::Stream => matches!(other, TypeSpec::Stream),
             TypeSpec::Cluster(a) => matches!(other, TypeSpec::Cluster(b) if a == b),
+            TypeSpec::Parameter(a) => matches!(other, TypeSpec::Parameter(b) if a == b),
             TypeSpec::Array(a) => matches!(
                 other,
                 TypeSpec::Array(b)
@@ -406,6 +421,7 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             TypeSpec::String => matches!(rhs, TypeSpec::String),
             TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
             TypeSpec::Cluster(a) => matches!(rhs, TypeSpec::Cluster(b) if a == b),
+            TypeSpec::Parameter(a) => matches!(rhs, TypeSpec::Parameter(b) if a == b),
             TypeSpec::Array(a) | TypeSpec::Sequence(a) => match (lhs, rhs) {
                 (TypeSpec::Array(_), TypeSpec::Array(b))
                 | (TypeSpec::Sequence(_), TypeSpec::Sequence(b)) => {
@@ -493,6 +509,7 @@ fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> f
         TypeSpec::String => f.write_str("String"),
         TypeSpec::Stream => f.write_str("Stream"),
         TypeSpec::Cluster(name) => f.write_str(name),
+        TypeSpec::Parameter(id) => f.write_str(&id.name),
         TypeSpec::Array(inner) => {
             f.write_str("Array(")?;
             fmt_type(inner, f, budget)?;

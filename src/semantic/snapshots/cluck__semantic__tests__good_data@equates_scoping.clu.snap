@@ -51,6 +51,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],
@@ -384,6 +385,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "empty",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

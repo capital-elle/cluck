@@ -33,6 +33,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "make_point",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Record(
@@ -103,6 +104,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

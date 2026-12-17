@@ -28,6 +28,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "bag$create",
+                              parameters: [],
                               arg_list: [],
                               returns: [
                                   Cluster(
@@ -72,6 +73,7 @@ res: |-
                       Iterator(
                           Iter {
                               name: "bag$elements",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [

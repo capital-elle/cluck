@@ -42,6 +42,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "record_ops",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -622,6 +623,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "struct_ops",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -1334,6 +1336,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "holder_equal",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

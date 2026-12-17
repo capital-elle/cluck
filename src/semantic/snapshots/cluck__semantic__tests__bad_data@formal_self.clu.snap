@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_self.clu
+---
+src: |
+  box = cluster [t: type] is get
+      rep = t
+      alias = box
+      get = proc () end get
+  end box
+err: |
+  'box' requires parameters at line 3, columns 13-16

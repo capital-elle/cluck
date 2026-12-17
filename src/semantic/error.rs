@@ -11,6 +11,8 @@ pub enum SemanticError {
     },
     UndefinedSymbol(String),
     DuplicateSymbol(String),
+    MissingParameters(String),
+    InvalidParameterType(String),
     DuplicateField(String),
     DuplicateTag(String),
     /// A `tagcase` arm names a tag that the subject's type doesn't have (§11.6).
@@ -158,6 +160,8 @@ impl fmt::Display for SemanticError {
         match self {
             SemanticError::Located { error, span } => write!(f, "{error} at {span}"),
             SemanticError::UndefinedSymbol(name) => write!(f, "undefined symbol '{name}'"),
+            SemanticError::MissingParameters(name) => write!(f, "'{name}' requires parameters"),
+            SemanticError::InvalidParameterType(typ) => write!(f, "invalid parameter type {typ}, expected type, int, real, bool, char, string or null"),
             SemanticError::DuplicateSymbol(name) => write!(f, "duplicate symbol '{name}'"),
             SemanticError::DuplicateTag(name) => write!(f, "duplicate tag '{name}'"),
             SemanticError::UnknownTag { typ, name } => {

@@ -1,0 +1,5 @@
+box = cluster [t: type] is get
+    rep = t
+    alias = box
+    get = proc () end get
+end box

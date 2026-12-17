@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/bad/formal_external.clu
+---
+equ: |
+  size = int
+src: |
+  f = proc [n: size] ()
+      size: int := 1
+  end f
+res: |
+  duplicate symbol 'size' at line 2, columns 5-9

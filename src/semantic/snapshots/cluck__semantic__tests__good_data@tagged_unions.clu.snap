@@ -20,6 +20,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "read",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

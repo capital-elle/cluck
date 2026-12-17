@@ -1,0 +1,1 @@
+f = proc [xs: sequence[int]] () end f

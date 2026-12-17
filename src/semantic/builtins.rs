@@ -318,7 +318,7 @@ impl BuiltinType {
             TypeSpec::Procedure(_) => BuiltinType::Procedure,
             TypeSpec::Iterator(_) => BuiltinType::Iterator,
             TypeSpec::Stream => BuiltinType::Stream,
-            TypeSpec::Cluster(_) => return None,
+            TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => return None,
         })
     }
 
@@ -1750,6 +1750,7 @@ impl ResolvedOp {
                 TypeSpec::String => ("String", None),
                 TypeSpec::Stream => ("Stream", None),
                 TypeSpec::Cluster(name) => (name.as_str(), None),
+                TypeSpec::Parameter(id) => (&*id.name, None),
                 TypeSpec::Array(elem) | TypeSpec::Sequence(elem) => {
                     pending.extend([Piece::Text("]"), Piece::Type(elem)]);
                     let name = if matches!(typ, TypeSpec::Array(_)) {

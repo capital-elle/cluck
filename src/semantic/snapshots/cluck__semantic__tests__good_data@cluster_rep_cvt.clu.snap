@@ -60,6 +60,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "point$create",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -165,6 +166,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "point$get_x",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -232,6 +234,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "point$shift",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -397,6 +400,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "point$same_x",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -509,6 +513,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "point$origin_or",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -683,6 +688,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "point$require_origin",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -794,6 +800,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "point$check",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -925,6 +932,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

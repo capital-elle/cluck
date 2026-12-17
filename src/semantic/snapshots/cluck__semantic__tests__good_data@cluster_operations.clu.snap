@@ -46,6 +46,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "counter$double",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -146,6 +147,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "counter$quadruple",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -205,6 +207,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "counter$same",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -246,6 +249,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "counter$add",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -306,6 +310,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],
@@ -394,6 +399,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "tally",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,

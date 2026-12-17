@@ -20,6 +20,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "write_fields",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

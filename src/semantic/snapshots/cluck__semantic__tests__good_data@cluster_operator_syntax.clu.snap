@@ -84,6 +84,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$create",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -167,6 +168,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$add",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -393,6 +395,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$minus",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -556,6 +559,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$equal",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -749,6 +753,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$get_re",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -816,6 +821,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$set_re",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -887,6 +893,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$fetch",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -1037,6 +1044,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$store",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -1190,6 +1198,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "complex$double",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -1263,6 +1272,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "trit$create",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -1307,6 +1317,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "trit$equal",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -1377,6 +1388,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "trit$not",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -1441,6 +1453,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

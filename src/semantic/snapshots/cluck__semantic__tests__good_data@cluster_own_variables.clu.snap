@@ -97,6 +97,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "tally$bump",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -189,6 +190,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "tally$total",
+                              parameters: [],
                               arg_list: [],
                               returns: [
                                   Int,
@@ -259,6 +261,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "tally$own_init",
+                              parameters: [],
                               arg_list: [],
                               returns: [
                                   Array(

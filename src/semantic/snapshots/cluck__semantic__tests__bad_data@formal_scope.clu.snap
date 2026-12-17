@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_scope.clu
+---
+src: |
+  f = proc [t: type] () end f
+  g = iter (x: t) end g
+err: |
+  undefined symbol 't' at line 2, columns 1-2

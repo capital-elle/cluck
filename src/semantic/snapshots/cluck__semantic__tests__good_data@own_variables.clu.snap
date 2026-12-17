@@ -23,6 +23,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "divmod",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -116,6 +117,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "counter",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

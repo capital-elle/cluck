@@ -18,6 +18,7 @@ res: |-
           Iterator(
               Iter {
                   name: "rows",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -73,6 +74,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "run",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -174,6 +176,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "test",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

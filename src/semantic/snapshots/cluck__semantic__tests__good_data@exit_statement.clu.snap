@@ -74,6 +74,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "find_first",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -306,6 +307,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "shared_handler",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -375,6 +377,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "skips_unrelated",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -478,6 +481,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "exit_failure",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -559,6 +563,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "exit_from_handler",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,

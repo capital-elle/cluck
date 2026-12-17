@@ -1,0 +1,12 @@
+pick = proc [t, u: type, n: size] (x: item, y: u) returns (t) signals (bad(t))
+    item = t
+    size = int
+    return (x)
+end pick
+
+box = cluster [t: type] is elements
+    rep = array[t]
+    elements = iter [u: type] (xs: cvt, y: u) yields (t, u)
+        yield (xs[1], y)
+    end elements
+end box

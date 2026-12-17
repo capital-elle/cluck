@@ -88,6 +88,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "signaller",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -246,6 +247,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "raise_int",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [
@@ -279,6 +281,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "raise_str",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [
@@ -312,6 +315,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "raise_ab",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -392,6 +396,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,

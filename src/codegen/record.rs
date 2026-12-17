@@ -30,7 +30,7 @@ pub(super) fn is_pointer_free(fields: &Fields) -> bool {
         | TypeSpec::Iterator(_)
         | TypeSpec::Stream => false,
         // A cluster value's word can hold a pointer to its rep object.
-        TypeSpec::Cluster(_) => false,
+        TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => false,
     })
 }
 
@@ -452,6 +452,7 @@ mod tests {
         };
         let returning = |typ: TypeSpec, primary: Primary| Module {
             components: vec![TopLevelItem::Procedure(Procedure {
+                parameters: vec![],
                 name: "build".to_owned(),
                 arg_list: vec![],
                 returns: vec![typ.clone()],
@@ -755,6 +756,7 @@ mod tests {
         let make_module =
             |arg_list: Vec<Decl>, exp: TypedExpression, protos: Vec<Prototype>| Module {
                 components: vec![TopLevelItem::Procedure(Procedure {
+                    parameters: vec![],
                     name: "bad".to_owned(),
                     arg_list,
                     returns: vec![TypeSpec::Int],
@@ -947,6 +949,7 @@ mod tests {
 
         let make_module = |arg_list: Vec<Decl>, stmt: Statement| Module {
             components: vec![TopLevelItem::Procedure(Procedure {
+                parameters: vec![],
                 name: "bad".to_owned(),
                 arg_list,
                 returns: vec![],

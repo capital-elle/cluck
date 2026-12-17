@@ -1,0 +1,1 @@
+f = proc [t, u: type] (xs: array[u]) returns (array[t]) return (xs) end f

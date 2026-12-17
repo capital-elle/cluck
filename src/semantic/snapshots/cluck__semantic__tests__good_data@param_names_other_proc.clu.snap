@@ -20,6 +20,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "f",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -136,6 +137,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "g",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

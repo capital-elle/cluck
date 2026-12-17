@@ -23,6 +23,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "pair",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -59,6 +60,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "nothing",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],
@@ -75,6 +77,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,

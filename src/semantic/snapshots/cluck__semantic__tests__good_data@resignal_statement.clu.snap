@@ -54,6 +54,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "raise_none",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [
@@ -76,6 +77,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "raise_beta",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [
@@ -118,6 +120,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "raise_e_int",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -153,6 +156,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "raise_e_str",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [
@@ -186,6 +190,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "raise_ab",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -244,6 +249,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "use_resignal",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
