@@ -22,8 +22,11 @@ into the program, alongside libcluck. The ABI relies on cluck's non-moving garba
 does not work with other CLU implementations. That is deliberate. The ABI matches cluck so native
 code and compiled code share one convention.
 
-Cluck supports one ABI version at a time. A change to `CLU_ABI_VERSION` requires rebuilding
-the generated bindings and their C implementations. There is no runtime version negotiation.
+Cluck supports one ABI version at a time. When the proposed `CLU_ABI_VERSION` changes,
+rebuild libcluck and all compiled CLU objects, regenerate native headers and binding objects,
+and recompile every native C implementation against the matching headers. This includes
+ordinary native routines without generated bindings. Their C symbols carry no fingerprint,
+so a stale object can still link. There is no runtime version negotiation.
 
 Native code can forward an array as an opaque value of type `t`. Direct access to arrays and
 byte buffers, loading a library at run time and calling CLU from multiple threads remain
@@ -74,9 +77,11 @@ C argument type and `clu_slot` member for each CLU type:
 | `char`                 | `uint8_t`             | `b`         | The character's byte, 0 to 255.                             |
 | `null`                 | `uint8_t`             | `b`         | 0. It carries no information.                               |
 | `string`               | `const clu_string *`  | `p`         | A CLU string. It is never null.                             |
-| `any`                  | `const clu_any *`     | `p`         | A non-null pointer to an immutable box.                     |
+| `any`                  | `const clu_any *`     | `p`         | Proposed. A non-null pointer to an immutable box.           |
 | a foreign type         | `clu_foreign *`       | `p`         | A foreign object, described below. It is never null.        |
-| `proctype`, `itertype` | `const clu_routine *` | `p`         | Opaque routine record for [callbacks](#calling-clu-from-c). |
+| `proctype`, `itertype` | `const clu_routine *` | `p`         | Proposed. A [callback](#calling-clu-from-c) record.         |
+
+The current `include/clu/abi.h` declares neither `clu_any` nor `clu_routine`.
 
 `clu_slot` is the same union that compiled code uses:
 
@@ -362,8 +367,9 @@ and requires a non-null message for `CLU_FAILURE`. Read only the slots that stat
 
 ### Checking the boundary
 
-Every path from C into CLU checks the same values. For a result or signal, check the status
-first and read only the slots it defines. For a yield, check the item before running the loop
+The proposed native call paths must all check the same values. For a result or signal,
+check the status first and validate the slots it defines before dispatching to a handler
+or forwarding the outcome. For a yield, check the item before running the loop
 body. For a callback, check the arguments before entering CLU. Use the actual type descriptor
 for a bare formal. Normalize booleans and abort on invalid reals, undeclared statuses or a
 null pointer where the type requires an object. This includes strings, failure messages,

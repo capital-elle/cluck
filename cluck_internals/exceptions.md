@@ -555,16 +555,17 @@ runtime prints a message on stderr and calls `abort()`, which CLU code can't cat
 
 ## Native procedures
 
-Compiled code calls ordinary native procedures directly. For a
-[generic native routine](native-abi.md#generic-native-routines), the generated entry checks the
-C result before returning it to CLU. Both paths use the status numbers and slot rules above.
+Today `call_routine` in `src/codegen/outcome.rs` trusts the failure message supplied by
+compiled CLU and libcluck. It can transfer control to `when failure (*)` without reading
+slot 0. The compiler does not yet implement calls to procedures declared with `native`.
 
-- Native code reaches CLU values through the functions in `include/clu/abi.h`, not through
-  libcluck's internal layouts.
-- Direct calls, generated entries and adapters all apply the
-  [native value checks](native-abi.md#checking-the-boundary) to results and signal payloads.
-  They normalize booleans and abort on invalid reals or missing required pointers. A null
-  message for `CLU_FAILURE` is a native bug, even if the handler discards the payload.
+The [native ABI design](native-abi.md#checking-the-boundary) requires the compiler to check
+C results and signal payloads before CLU uses or discards them. For an ordinary direct native
+call, the first step in `call.failure` must be to load slot 0 and abort if the message pointer
+is null. Only then may the caller enter a handler or propagate the failure. Generic native
+entries and indirect call adapters must perform the same check before returning to CLU.
+Calling `clu_fail(out, NULL)` already meets this requirement because libcluck supplies the
+out-of-memory message.
 
 Running out of memory inside native code is `failure("out of memory")`, as it is everywhere else.
 

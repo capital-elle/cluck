@@ -690,8 +690,9 @@ needing third-party `.spc` wrappers. Consider `array[t]$copy`, which requires
 ### Native code and libcluck
 
 - Return a null string or a null failure message from C. Verify that direct and indirect
-  calls both abort. Yield a null string and verify the loop body never runs. A zero word
-  from a CLU cluster represented by `int` must pass unchanged.
+  calls both abort, even with `when failure (*)`. As a control, call `clu_fail(out, NULL)`
+  and verify that the handler runs. Yield a null string and verify the loop body never runs.
+  A zero word from a CLU cluster represented by `int` must pass unchanged.
 - Call `max[int](7, 42)` and `max[char]('a', 'z')` to cover eight-byte and one-byte `clu_store_word`
   stores. Reject `max[bool]` at compile time, and propagate a `failure` raised inside `t$lt` with
   its original message intact.
@@ -721,10 +722,9 @@ needing third-party `.spc` wrappers. Consider `array[t]$copy`, which requires
 Today a routine value is a bare function pointer. Changing it to a pointer to a record means
 rebuilding all compiled CLU objects and libcluck together. Cluck will add a version to ordinary
 routine symbols and the runtime initialization symbol so incompatible callers, callees, and
-runtimes fail to link. Existing unparameterized native routines keep their typed calling convention
-and declarations in `include/clu/abi.h`. Parameterized native routines add opaque types and helpers
-to `include/clu/abi.h` and require rebuilding generated native headers and binding objects when the
-internal ABI version changes.
+runtimes fail to link. Existing unparameterized native routines keep their typed calling
+convention. The [ABI rebuild rule](native-abi.md#scope) also covers their C implementations,
+even when they have no generated binding and the linker accepts the old symbol.
 
 ## How Portable CLU implements type parameters
 
