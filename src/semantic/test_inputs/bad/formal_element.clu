@@ -1,0 +1,3 @@
+f = proc [n: int] ()
+    bad = sequence[int]$[n]
+end f

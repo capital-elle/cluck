@@ -1,0 +1,1 @@
+f = proc [n: int] () n := 2 end f

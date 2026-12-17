@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_not_callable.clu
+---
+src: |
+  n = proc () end n
+  f = proc [n: int] ()
+      n()
+  end f
+err: |
+  'n' is not a procedure at line 3, columns 5-6

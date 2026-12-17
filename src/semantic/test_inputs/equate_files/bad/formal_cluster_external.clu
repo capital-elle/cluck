@@ -1,0 +1,6 @@
+box = cluster [n: size] is get
+    rep = int
+    get = proc ()
+        size: int := 1
+    end get
+end box

@@ -27,6 +27,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "identity",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -68,6 +69,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "update",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

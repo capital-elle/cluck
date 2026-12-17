@@ -36,6 +36,7 @@ res: |-
           Iterator(
               Iter {
                   name: "count",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -150,6 +151,7 @@ res: |-
           Iterator(
               Iter {
                   name: "twice",
+                  parameters: [],
                   arg_list: [],
                   yields: [],
                   signals: [],
@@ -169,6 +171,7 @@ res: |-
           Iterator(
               Iter {
                   name: "pairs",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -225,6 +228,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "bag$create",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -269,6 +273,7 @@ res: |-
                       Iterator(
                           Iter {
                               name: "bag$items",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [

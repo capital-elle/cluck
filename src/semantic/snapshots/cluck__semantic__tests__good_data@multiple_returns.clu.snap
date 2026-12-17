@@ -24,6 +24,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "divmod",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -111,6 +112,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "describe",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -241,6 +243,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "stop",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

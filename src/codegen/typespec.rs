@@ -36,6 +36,9 @@ impl LLVMTypes for sem_tree::TypeSpec {
             // fits with one conversion, and no scalar has to pass as a pointer. A pointer rep
             // stays visible to the garbage collector, which scans words conservatively.
             TypeSpec::Cluster(_) => context.context.i64_type().into(),
+            TypeSpec::Parameter(_) => {
+                unreachable!("parameterized routines are rejected before lowering")
+            }
         };
         llvm_type
     }

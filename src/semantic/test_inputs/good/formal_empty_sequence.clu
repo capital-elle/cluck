@@ -1,0 +1,4 @@
+empty = proc [t: type] () returns (sequence[t])
+    items = sequence[t]$new()
+    return (items)
+end empty

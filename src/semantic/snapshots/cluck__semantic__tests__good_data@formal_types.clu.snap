@@ -1,0 +1,398 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/formal_types.clu
+---
+src: |
+  pick = proc [t, u: type, n: size] (x: item, y: u) returns (t) signals (bad(t))
+      item = t
+      size = int
+      return (x)
+  end pick
+
+  box = cluster [t: type] is elements
+      rep = array[t]
+      elements = iter [u: type] (xs: cvt, y: u) yields (t, u)
+          yield (xs[1], y)
+      end elements
+  end box
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pick",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "pick",
+                              name: "t",
+                          },
+                      ),
+                      Type(
+                          FormalId {
+                              owner: "pick",
+                              name: "u",
+                          },
+                      ),
+                      Constant(
+                          FormalId {
+                              owner: "pick",
+                              name: "n",
+                          },
+                          Int,
+                      ),
+                  ],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Parameter(
+                              FormalId {
+                                  owner: "pick",
+                                  name: "t",
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "y",
+                          ],
+                          typ: Parameter(
+                              FormalId {
+                                  owner: "pick",
+                                  name: "u",
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Parameter(
+                          FormalId {
+                              owner: "pick",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad",
+                          types: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "pick",
+                                      name: "t",
+                                  },
+                              ),
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "pick",
+                                              name: "t",
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "x",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "box",
+                  own_vars: [],
+                  routines: [
+                      Iterator(
+                          Iter {
+                              name: "box$elements",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "box",
+                                          name: "t",
+                                      },
+                                  ),
+                                  Type(
+                                      FormalId {
+                                          owner: "box$elements",
+                                          name: "u",
+                                      },
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "xs",
+                                      ],
+                                      typ: Array(
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "box",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "box",
+                                          ),
+                                      ),
+                                  },
+                                  Decl {
+                                      names: [
+                                          "y",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "box$elements",
+                                              name: "u",
+                                          },
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              yields: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "box",
+                                          name: "t",
+                                      },
+                                  ),
+                                  Parameter(
+                                      FormalId {
+                                          owner: "box$elements",
+                                          name: "u",
+                                      },
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Yield(
+                                          [
+                                              TypedExpression {
+                                                  typ: Parameter(
+                                                      FormalId {
+                                                          owner: "box",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              array$fetch,
+                                                              Array(
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "box",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Array(
+                                                                      Parameter(
+                                                                          FormalId {
+                                                                              owner: "box",
+                                                                              name: "t",
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "xs",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          1,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Parameter(
+                                                      FormalId {
+                                                          owner: "box$elements",
+                                                          name: "u",
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "y",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "box",
+          Cluster {
+              name: "box",
+              routines: {
+                  "elements": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "box",
+                              ),
+                              Parameter(
+                                  FormalId {
+                                      owner: "box$elements",
+                                      name: "u",
+                                  },
+                              ),
+                          ],
+                          outputs: Yields(
+                              [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "box",
+                                          name: "t",
+                                      },
+                                  ),
+                                  Parameter(
+                                      FormalId {
+                                          owner: "box$elements",
+                                          name: "u",
+                                      },
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "pick",
+          Proc {
+              name: "pick",
+              args: [
+                  Parameter(
+                      FormalId {
+                          owner: "pick",
+                          name: "t",
+                      },
+                  ),
+                  Parameter(
+                      FormalId {
+                          owner: "pick",
+                          name: "u",
+                      },
+                  ),
+              ],
+              returns: [
+                  Parameter(
+                      FormalId {
+                          owner: "pick",
+                          name: "t",
+                      },
+                  ),
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "bad",
+                      types: [
+                          Parameter(
+                              FormalId {
+                                  owner: "pick",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "box",
+          "test_module",
+      ),
+      (
+          "pick",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "box": [
+          Type(
+              FormalId {
+                  owner: "box",
+                  name: "t",
+              },
+          ),
+      ],
+      "box$elements": [
+          Type(
+              FormalId {
+                  owner: "box$elements",
+                  name: "u",
+              },
+          ),
+      ],
+      "pick": [
+          Type(
+              FormalId {
+                  owner: "pick",
+                  name: "t",
+              },
+          ),
+          Type(
+              FormalId {
+                  owner: "pick",
+                  name: "u",
+              },
+          ),
+          Constant(
+              FormalId {
+                  owner: "pick",
+                  name: "n",
+              },
+              Int,
+          ),
+      ],
+  }

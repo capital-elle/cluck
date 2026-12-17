@@ -20,6 +20,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "pop",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -63,6 +64,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "no_results",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [
@@ -81,6 +83,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "lookup",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

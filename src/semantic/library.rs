@@ -7,7 +7,7 @@ use crate::parser::ast;
 
 use super::analyzer::{Analyzer, Binding, Outputs, Signature};
 use super::error::SemanticError;
-use super::sem_tree::{ExceptionSpec, TypeSpec};
+use super::sem_tree::{ExceptionSpec, Parameter, TypeSpec};
 
 /// The calling convention used by an abstraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,6 +93,8 @@ impl std::error::Error for LibraryError {}
 pub struct Library {
     lib: HashMap<String, Abstraction>,
     definitions: HashMap<String, String>,
+    /// Only generators have entries. A forward-declared cluster has an empty list until its signature is resolved.
+    generators: BTreeMap<String, Vec<Parameter>>,
     equates: HashMap<String, Binding>,
 }
 
@@ -185,6 +187,10 @@ impl Library {
         }
     }
 
+    pub fn parameters(&self, name: &str) -> Option<&[Parameter]> {
+        self.generators.get(name).map(Vec::as_slice)
+    }
+
     /// Retrieve the name of the module that defines the given abstraction.
     pub fn get_definition_module(&self, abs_name: &str) -> Option<&str> {
         self.definitions.get(abs_name).map(String::as_str)
@@ -228,22 +234,27 @@ impl Library {
         mod_name: &str,
         module: &ast::Module,
     ) -> Result<(), LibraryError> {
-        let clusters: Vec<&str> = module
+        let clusters: Vec<_> = module
             .components
             .iter()
             .filter_map(|item| match &item.node {
-                ast::TopLevelItem::Cluster(cluster) => Some(cluster.name.as_str()),
+                ast::TopLevelItem::Cluster(cluster) => Some(cluster),
                 ast::TopLevelItem::Procedure(_) | ast::TopLevelItem::Iterator(_) => None,
             })
             .collect();
         let mut names = HashSet::new();
-        for &name in &clusters {
+        for cluster in &clusters {
+            let name = cluster.name.as_str();
             if self.lib.contains_key(name) || self.equates.contains_key(name) || !names.insert(name)
             {
                 return Err(LibraryError::DuplicateName(name.to_owned()));
             }
         }
-        for name in clusters {
+        for cluster in clusters {
+            let name = &cluster.name;
+            if !cluster.parameters.is_empty() {
+                self.generators.insert(name.clone(), vec![]);
+            }
             self.lib.insert(
                 name.to_owned(),
                 Abstraction::Cluster {
@@ -270,10 +281,9 @@ impl Library {
             let (name, declared_here) = match &item.node {
                 ast::TopLevelItem::Procedure(procedure) => (&procedure.name, false),
                 ast::TopLevelItem::Iterator(iterator) => (&iterator.name, false),
-                ast::TopLevelItem::Cluster(cluster) => (
-                    &cluster.name,
-                    self.declared_cluster(&cluster.name, mod_name),
-                ),
+                ast::TopLevelItem::Cluster(cluster) => {
+                    (&cluster.name, self.declared_cluster(cluster, mod_name))
+                }
             };
             if (self.lib.contains_key(name) && !declared_here)
                 || self.equates.contains_key(name)
@@ -283,9 +293,9 @@ impl Library {
             }
         }
 
-        let mut signatures = Analyzer::resolve_signatures(module, self, true)
-            .map_err(LibraryError::Semantic)?
-            .into_iter();
+        let resolved =
+            Analyzer::resolve_signatures(module, self, true).map_err(LibraryError::Semantic)?;
+        let mut signatures = resolved.routines.into_iter();
         let mut next_signature = || {
             signatures
                 .next()
@@ -330,6 +340,7 @@ impl Library {
                 signature.signals,
             )?;
         }
+        self.generators.extend(resolved.generators);
         for (name, routines) in clusters {
             self.lib.insert(
                 name.clone(),
@@ -351,12 +362,14 @@ impl Library {
             .map_err(LibraryError::Semantic)
     }
 
-    /// Whether `declare_clusters` added cluster `name` for module `mod_name`, and
-    /// `process_module` hasn't added its routines yet. Every cluster has at least one routine.
-    fn declared_cluster(&self, name: &str, mod_name: &str) -> bool {
-        self.definitions
-            .get(name)
-            .is_some_and(|module| module == mod_name)
+    /// Other signatures may already depend on whether this name requires parameters.
+    fn declared_cluster(&self, cluster: &ast::Cluster, mod_name: &str) -> bool {
+        let name = &cluster.name;
+        self.parameters(name).is_none() == cluster.parameters.is_empty()
+            && self
+                .definitions
+                .get(name)
+                .is_some_and(|module| module == mod_name)
             && matches!(
                 self.lib.get(name),
                 Some(Abstraction::Cluster { routines, .. }) if routines.is_empty()
@@ -371,7 +384,11 @@ impl Library {
         let mut sorted_def: Vec<_> = self.definitions.iter().collect();
         sorted_def.sort_by(|a, b| a.0.cmp(b.0));
 
-        format!("lib: {:#?}\n definitions: {:#?}", sorted_lib, sorted_def)
+        let mut result = format!("lib: {:#?}\n definitions: {:#?}", sorted_lib, sorted_def);
+        if !self.generators.is_empty() {
+            result.push_str(&format!("\n parameters: {:#?}", self.generators));
+        }
+        result
     }
 }
 
@@ -383,6 +400,7 @@ mod tests {
     fn procedure(name: &str, arg_list: Vec<Decl>) -> Spanned<TopLevelItem> {
         Spanned::new(
             TopLevelItem::Procedure(Procedure {
+                parameters: Vec::new(),
                 name: name.to_owned(),
                 arg_list,
                 returns: Vec::new(),
@@ -582,6 +600,47 @@ mod tests {
             register_equate_file_str(&mut library, "late = 3"),
             Err(LibraryError::EquatesAfterProcedures)
         );
+    }
+
+    #[test]
+    fn bare_generic_cluster_is_rejected_before_and_after_registration() {
+        use crate::testing::utils::parse_str;
+        let mut library = Library::new();
+        let cluster = parse_str("box = cluster [t: type] is get rep = t get = proc (x: cvt) returns (t) return (x) end get end box");
+        let user = parse_str("read = proc (x: box) end read");
+        library.declare_clusters("box", &cluster).unwrap();
+        for registered in [false, true] {
+            if registered {
+                library.process_module("box", &cluster).unwrap();
+            }
+            let before = library.clone();
+            assert_eq!(
+                library.process_module("user", &user),
+                Err(LibraryError::Semantic(SemanticError::MissingParameters(
+                    "box".into()
+                )))
+            );
+            assert_eq!(library, before);
+        }
+    }
+
+    #[test]
+    fn cluster_registration_cannot_change_whether_parameters_are_required() {
+        use crate::testing::utils::parse_str;
+        let ordinary = parse_str("box = cluster is get rep = int get = proc () end get end box");
+        let generic =
+            parse_str("box = cluster [t: type] is get rep = t get = proc () end get end box");
+        for (declared, changed) in [(&ordinary, &generic), (&generic, &ordinary)] {
+            let mut library = Library::new();
+            library.declare_clusters("box", declared).unwrap();
+            let before = library.clone();
+            assert_eq!(
+                library.process_module("box", changed),
+                Err(LibraryError::DuplicateName("box".into()))
+            );
+            assert_eq!(library, before);
+            library.process_module("box", declared).unwrap();
+        }
     }
 
     #[test]

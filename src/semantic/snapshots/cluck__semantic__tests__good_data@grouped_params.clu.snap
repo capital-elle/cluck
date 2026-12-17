@@ -23,6 +23,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "sum_if",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -155,6 +156,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "other",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

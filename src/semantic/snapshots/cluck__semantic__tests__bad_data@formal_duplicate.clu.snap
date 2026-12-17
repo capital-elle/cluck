@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_duplicate.clu
+---
+src: |
+  f = proc [t, T: type] () end f
+err: |
+  duplicate symbol 't' at line 1, columns 14-15

@@ -118,6 +118,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "scale",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -183,6 +184,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

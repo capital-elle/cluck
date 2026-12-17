@@ -29,6 +29,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "divmod",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -116,6 +117,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],
@@ -168,6 +170,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "pair",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -212,6 +215,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "skipped",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

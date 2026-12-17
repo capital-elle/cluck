@@ -46,6 +46,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "int_list$cons",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -185,6 +186,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "int_list$rest",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -286,6 +288,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "int_list$set_first",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -361,6 +364,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "int_list$second",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -497,6 +501,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "int_list$wrap",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -587,6 +592,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "stack$push",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [

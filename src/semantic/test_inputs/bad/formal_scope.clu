@@ -1,0 +1,2 @@
+f = proc [t: type] () end f
+g = iter (x: t) end g

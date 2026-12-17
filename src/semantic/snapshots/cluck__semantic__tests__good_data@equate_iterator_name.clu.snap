@@ -17,6 +17,7 @@ res: |-
           Iterator(
               Iter {
                   name: "items",
+                  parameters: [],
                   arg_list: [],
                   yields: [
                       Int,
@@ -44,6 +45,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "run",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

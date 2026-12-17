@@ -1,0 +1,4 @@
+n = proc () end n
+f = proc [n: int] ()
+    n()
+end f

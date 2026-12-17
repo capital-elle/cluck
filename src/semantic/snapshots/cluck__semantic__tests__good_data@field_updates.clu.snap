@@ -39,6 +39,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "make_point",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Record(
@@ -109,6 +110,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "update",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

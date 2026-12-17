@@ -62,6 +62,14 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
 impl<'ctx> CodeGen<'ctx> for sem_tree::Cluster {
     /// Emit each routine, where the cluster's own variables are in scope.
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+        // A cluster can be emitted directly, before the module declares its routines.
+        for routine in &self.routines {
+            let (name, parameters) = match routine {
+                sem_tree::Routine::Procedure(p) => (&p.name, &p.parameters),
+                sem_tree::Routine::Iterator(i) => (&i.name, &i.parameters),
+            };
+            check_parameters(name, parameters)?;
+        }
         context.with_scope(|| {
             bind_own_vars(&self.name, &self.own_vars, context)?;
             let mut last = Err(CodeGenError::Unimplemented);
@@ -232,6 +240,7 @@ fn declare_procedure<'ctx>(
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
     declare_local(
         &proc.name,
+        &proc.parameters,
         &proc.arg_list,
         Outputs::Returns(proc.returns.clone()),
         &proc.signals,
@@ -245,6 +254,7 @@ fn declare_iterator<'ctx>(
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
     declare_local(
         &iter.name,
+        &iter.parameters,
         &iter.arg_list,
         Outputs::Yields(iter.yields.clone()),
         &iter.signals,
@@ -252,13 +262,23 @@ fn declare_iterator<'ctx>(
     )
 }
 
+fn check_parameters(name: &str, parameters: &[sem_tree::Parameter]) -> Result<(), CodeGenError> {
+    if parameters.is_empty() {
+        Ok(())
+    } else {
+        Err(CodeGenError::ParameterizedDefinition(name.to_owned()))
+    }
+}
+
 fn declare_local<'ctx>(
     name: &str,
+    parameters: &[sem_tree::Parameter],
     args: &[sem_tree::Decl],
     outputs: Outputs,
     signals: &[sem_tree::ExceptionSpec],
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
+    check_parameters(name, parameters)?;
     let leading: &[&str] = match outputs {
         Outputs::Returns(_) => &["out"],
         Outputs::Yields(_) => &["out", "body", "env"],
@@ -336,6 +356,33 @@ mod tests {
         TypedExpression,
     };
     use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+
+    #[test]
+    fn parameterized_definitions_have_no_ordinary_entry_point() {
+        for (src, name) in [
+            ("start_up = proc [n: int] () end start_up", "start_up"),
+            (
+                "box = cluster [t: type] is items
+                    rep = t
+                    own saved: t
+                    items = iter (v: cvt) yields (t) yield (v) end items
+                 end box",
+                "box$items",
+            ),
+        ] {
+            let (module, _) = analyze_str(src);
+            let llvm = inkwell::context::Context::create();
+            let context = snapshot_codegen_context(&llvm, "local");
+            let module = module.unwrap();
+            let expected = CodeGenError::ParameterizedDefinition(name.to_owned());
+            assert_eq!(module.codegen(&context).unwrap_err(), expected);
+            if let TopLevelItem::Cluster(cluster) = &module.components[0] {
+                assert_eq!(cluster.codegen(&context).unwrap_err(), expected);
+                assert!(context.module.get_first_global().is_none());
+            }
+            assert!(context.module.get_first_function().is_none());
+        }
+    }
 
     #[test]
     fn local_iterators_are_declared_before_the_first_body() {
@@ -450,6 +497,7 @@ mod tests {
         let module = sem_tree::Module {
             components: vec![
                 TopLevelItem::Procedure(Procedure {
+                    parameters: vec![],
                     name: "bad".to_owned(),
                     arg_list: vec![],
                     returns: vec![TypeSpec::Int],
@@ -463,6 +511,7 @@ mod tests {
                     },
                 }),
                 TopLevelItem::Procedure(Procedure {
+                    parameters: vec![],
                     name: "good".to_owned(),
                     arg_list: vec![],
                     returns: vec![TypeSpec::Int],

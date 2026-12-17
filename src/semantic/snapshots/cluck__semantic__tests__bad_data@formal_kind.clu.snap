@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_kind.clu
+---
+src: |
+  f = proc [xs: sequence[int]] () end f
+err: |
+  invalid parameter type Sequence(Int), expected type, int, real, bool, char, string or null at line 1, columns 11-13

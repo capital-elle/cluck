@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_distinct.clu
+---
+src: |
+  f = proc [t, u: type] (xs: array[u]) returns (array[t]) return (xs) end f
+err: |
+  type mismatch: expected Array(t), got Array(u) at line 1, columns 65-67

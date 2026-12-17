@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_missing.clu
+---
+src: |
+  f = proc [n: int] () end f
+  g = proc () f() end g
+err: |
+  'f' requires parameters at line 2, columns 13-14

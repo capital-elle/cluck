@@ -1,0 +1,114 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/formal_empty_sequence.clu
+---
+src: |
+  empty = proc [t: type] () returns (sequence[t])
+      items = sequence[t]$new()
+      return (items)
+  end empty
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "empty",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "empty",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  arg_list: [],
+                  returns: [
+                      Sequence(
+                          Parameter(
+                              FormalId {
+                                  owner: "empty",
+                                  name: "t",
+                              },
+                          ),
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Sequence(
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "empty",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ),
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  sequence$new,
+                                                  Sequence(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "empty",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ),
+                                              ),
+                                              args: [],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "empty",
+          Proc {
+              name: "empty",
+              args: [],
+              returns: [
+                  Sequence(
+                      Parameter(
+                          FormalId {
+                              owner: "empty",
+                              name: "t",
+                          },
+                      ),
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "empty",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "empty": [
+          Type(
+              FormalId {
+                  owner: "empty",
+                  name: "t",
+              },
+          ),
+      ],
+  }

@@ -11,7 +11,11 @@ fn compilation_reports_only_files_it_emitted() {
         "answer = proc() returns (int)\nreturn (42)\nend answer\n",
     )
     .unwrap();
-    fs::write(&spec, "external = proc()\nend external\n").unwrap();
+    fs::write(
+        &spec,
+        "external = proc [t: type, n: size] (x: t) size = int limit = n end external",
+    )
+    .unwrap();
     let cli = Cli {
         files: vec![implementation, spec],
         emit_assembly: true,
@@ -81,6 +85,7 @@ fn specification_constant_equates_are_checked() {
     for src in [
         "limit = 1 / 0\nexternal = proc()\nend external\n",
         "external = proc()\nlimit = 1 / 0\nend external\n",
+        "external = proc [n: int] () alias = n limit = alias + 1 end external",
     ] {
         let dir = tempfile::tempdir().unwrap();
         let spec = dir.path().join("interface.spc");

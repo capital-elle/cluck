@@ -126,7 +126,9 @@ pub(super) fn actual_expression_type(
                         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
                 }
                 Primary::BuiltinRef(op) => return Ok(op.value_type()),
-                Primary::Indirect(_) => return Err(CodeGenError::UnsupportedType),
+                Primary::Parameter(_) | Primary::Indirect(_) => {
+                    return Err(CodeGenError::UnsupportedType)
+                }
                 Primary::Nil => return Ok(TypeSpec::Null),
                 Primary::BoolLiteral(_) => return Ok(TypeSpec::Bool),
                 Primary::IntLiteral(_) => return Ok(TypeSpec::Int),
@@ -365,6 +367,9 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Iterator(_)
         | TypeSpec::Stream
         | TypeSpec::Cluster(_) => 8,
+        TypeSpec::Parameter(_) => {
+            unreachable!("parameterized routines are rejected before lowering")
+        }
     }
 }
 
@@ -377,6 +382,7 @@ pub(super) fn encode_word<'ctx>(
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let word_type = context.context.i64_type();
     let word = match typ {
+        TypeSpec::Parameter(_) => return Err(CodeGenError::UnsupportedType),
         // The zero-extension is a no-op for i64 values.
         TypeSpec::Int | TypeSpec::Bool | TypeSpec::Null | TypeSpec::Char | TypeSpec::Cluster(_) => {
             context
@@ -411,16 +417,17 @@ pub(super) fn decode_word<'ctx>(
     typ: &TypeSpec,
     context: &CodeGenContext<'ctx>,
 ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
-    let llvm_type = typ.to_basic_type(context);
+    let llvm_type = || typ.to_basic_type(context);
     let value = match typ {
+        TypeSpec::Parameter(_) => return Err(CodeGenError::UnsupportedType),
         // The truncation is a no-op for i64 values.
         TypeSpec::Int | TypeSpec::Bool | TypeSpec::Null | TypeSpec::Char | TypeSpec::Cluster(_) => {
             context
                 .builder
-                .build_int_truncate_or_bit_cast(word, llvm_type.into_int_type(), "value")?
+                .build_int_truncate_or_bit_cast(word, llvm_type().into_int_type(), "value")?
                 .into()
         }
-        TypeSpec::Real => context.builder.build_bit_cast(word, llvm_type, "value")?,
+        TypeSpec::Real => context.builder.build_bit_cast(word, llvm_type(), "value")?,
         TypeSpec::String
         | TypeSpec::Array(_)
         | TypeSpec::Sequence(_)
@@ -432,7 +439,7 @@ pub(super) fn decode_word<'ctx>(
         | TypeSpec::Iterator(_)
         | TypeSpec::Stream => context
             .builder
-            .build_int_to_ptr(word, llvm_type.into_pointer_type(), "value")?
+            .build_int_to_ptr(word, llvm_type().into_pointer_type(), "value")?
             .into(),
     };
     Ok(value)
@@ -479,6 +486,7 @@ mod tests {
     fn returning(exp: TypedExpression) -> Module {
         Module {
             components: vec![TopLevelItem::Procedure(Procedure {
+                parameters: vec![],
                 name: "build".to_owned(),
                 arg_list: vec![],
                 returns: vec![exp.typ.clone()],

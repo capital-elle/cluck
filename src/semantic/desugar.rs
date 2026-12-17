@@ -374,6 +374,7 @@ fn desugar_primary(primary: Primary) -> Primary {
         | Primary::RealLiteral(_)
         | Primary::CharLiteral(_)
         | Primary::StringLiteral(_)
+        | Primary::Parameter(_)
         | Primary::Identifier(_)
         | Primary::CheckedIdentifier(_) => primary,
     }
@@ -767,6 +768,7 @@ mod tests {
     fn desugar_leaves_unresolvable_hand_built_operators_intact() {
         let module_with_expr = |expr: TypedExpression| Module {
             components: vec![TopLevelItem::Procedure(Procedure {
+                parameters: vec![],
                 name: "f".to_owned(),
                 arg_list: vec![],
                 returns: vec![expr.typ.clone()],

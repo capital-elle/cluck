@@ -24,6 +24,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "apply",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -120,6 +121,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "echo",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -166,6 +168,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "run",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,

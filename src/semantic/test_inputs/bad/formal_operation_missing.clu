@@ -1,0 +1,5 @@
+bag = cluster is get
+    rep = int
+    get = proc [n: int] () returns (int) return (n) end get
+end bag
+read = proc () x: int := bag$get() end read

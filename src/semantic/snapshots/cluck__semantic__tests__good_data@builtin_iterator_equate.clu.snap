@@ -12,6 +12,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "run",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

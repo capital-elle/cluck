@@ -27,6 +27,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "build",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Array(
@@ -150,6 +151,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "describe",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       String,

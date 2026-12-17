@@ -55,11 +55,23 @@ pub enum TopLevelItem {
     Cluster(Cluster),
 }
 
-/// A cluster definition (CLU §13.3), which implements a new data type. This does not yet model
-/// type parameters.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Parameter {
+    pub names: Vec<Spanned<String>>,
+    pub kind: ParameterKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ParameterKind {
+    Type,
+    Constant(TypeSpec),
+}
+
+/// A cluster definition (CLU §13.3), which implements a new data type.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
     pub name: String,
+    pub parameters: Vec<Parameter>,
     /// The names in the `is` list: the type's operations, in source order.
     pub operations: Vec<Spanned<String>>,
     /// The equates before and after `rep`. They form one group (§8.3), so where each one sat
@@ -88,10 +100,11 @@ impl Routine {
 }
 
 /// This represents a Procedure definition.  It has a name, an optional argument list, a return
-/// list and a signals list, along with its body.  This does not yet model type parameters.
+/// list and a signals list, along with its body.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Procedure {
     pub name: String,
+    pub parameters: Vec<Parameter>,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
     pub signals: Vec<ExceptionSpec>,
@@ -102,6 +115,7 @@ pub struct Procedure {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Iter {
     pub name: String,
+    pub parameters: Vec<Parameter>,
     pub arg_list: Vec<Decl>,
     pub yields: Vec<TypeSpec>,
     pub signals: Vec<ExceptionSpec>,

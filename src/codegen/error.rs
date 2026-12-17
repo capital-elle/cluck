@@ -13,6 +13,7 @@ pub enum CodeGenError {
     BuildFailed(String),
     VerificationFailed,
     UnsupportedType,
+    ParameterizedDefinition(String),
     Unimplemented,
     /// `start_up` declares parameters, which the platform `main` shim cannot supply.
     StartUpTakesArguments(usize),
@@ -36,6 +37,7 @@ impl fmt::Display for CodeGenError {
             CodeGenError::BuildFailed(msg) => write!(f, "build failed: {msg}"),
             CodeGenError::VerificationFailed => write!(f, "function verification failed"),
             CodeGenError::UnsupportedType => write!(f, "unsupported type"),
+            CodeGenError::ParameterizedDefinition(name) => write!(f, "code generation for parameterized definition '{name}' is not yet supported"),
             CodeGenError::Unimplemented => write!(f, "unimplemented"),
             CodeGenError::StartUpTakesArguments(args) => {
                 let noun = if *args == 1 { "argument" } else { "arguments" };

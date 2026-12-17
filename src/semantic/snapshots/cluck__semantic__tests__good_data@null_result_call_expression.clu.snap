@@ -18,6 +18,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "unit",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Null,
@@ -43,6 +44,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "p",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,

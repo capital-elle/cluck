@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/type_argument.clu
+---
+src: |
+  bad = proc (x: type) end bad
+err: |
+  unexpected token type, expected type specifier at line 1, columns 16-20

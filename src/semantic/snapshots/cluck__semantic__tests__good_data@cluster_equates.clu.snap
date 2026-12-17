@@ -34,6 +34,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "stack$push",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -342,6 +343,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "stack$size",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [

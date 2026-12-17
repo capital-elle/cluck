@@ -32,6 +32,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "run",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -438,6 +439,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "double",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -494,6 +496,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "later",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [

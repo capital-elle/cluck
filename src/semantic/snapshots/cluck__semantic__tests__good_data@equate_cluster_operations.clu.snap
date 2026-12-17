@@ -34,6 +34,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "counter$make",
+                              parameters: [],
                               arg_list: [],
                               returns: [
                                   Cluster(
@@ -99,6 +100,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "counter$bump",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -176,6 +178,7 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "counter$add_one",
+                              parameters: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -235,6 +238,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/formal_index.clu
+---
+src: |
+  f = proc [s: string] ()
+      bad = s[1]
+  end f
+err: |
+  parameter 's' cannot be an operand in a constant expression at line 2, columns 11-15

@@ -13,6 +13,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "build",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Array(

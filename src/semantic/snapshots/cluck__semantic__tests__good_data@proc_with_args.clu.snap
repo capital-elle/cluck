@@ -10,6 +10,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "gt",
+                  parameters: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -99,6 +100,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,

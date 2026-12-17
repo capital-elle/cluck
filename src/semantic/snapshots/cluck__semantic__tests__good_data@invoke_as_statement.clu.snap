@@ -18,6 +18,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "my_fun",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -45,6 +46,7 @@ res: |-
           Procedure(
               Procedure {
                   name: "start_up",
+                  parameters: [],
                   arg_list: [],
                   returns: [
                       Int,
