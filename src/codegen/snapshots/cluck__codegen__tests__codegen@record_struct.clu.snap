@@ -33,10 +33,13 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @CLU_own_pair_up.saved_point = internal global ptr null
+  @CLU_own_pair_up.saved_point.assigned = internal global i1 false
   @CLU_own_pair_up.saved_info = internal global ptr null
+  @CLU_own_pair_up.saved_info.assigned = internal global i1 false
   @CLU_own_init_pair_up = internal global i1 false
-  @str.0 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
-  @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
+  @str.0 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
 
   define i32 @CLU_proc_swap_point(ptr %out, ptr %p) {
   entry:
@@ -64,6 +67,7 @@ ir: |
     store i1 true, ptr @CLU_own_init_pair_up, align 1
     %s3 = load ptr, ptr %s2, align 8
     store ptr %s3, ptr @CLU_own_pair_up.saved_info, align 8
+    store i1 true, ptr @CLU_own_pair_up.saved_info.assigned, align 1
     br label %own.done
 
   own.done:                                         ; preds = %entry, %own.init
@@ -86,7 +90,16 @@ ir: |
   call.ok:                                          ; preds = %own.done
     %result = load ptr, ptr %buffer, align 8
     store ptr %result, ptr @CLU_own_pair_up.saved_point, align 8
+    store i1 true, ptr @CLU_own_pair_up.saved_point.assigned, align 1
     %saved_point = load ptr, ptr @CLU_own_pair_up.saved_point, align 8
+    %assigned = load i1, ptr @CLU_own_pair_up.saved_info.assigned, align 1
+    br i1 %assigned, label %initialized, label %uninitialized
+
+  uninitialized:                                    ; preds = %call.ok
+    store ptr @str.0, ptr %out, align 8
+    ret i32 1
+
+  initialized:                                      ; preds = %call.ok
     %saved_info = load ptr, ptr @CLU_own_pair_up.saved_info, align 8
     store ptr %saved_point, ptr %out, align 8
     %slot = getelementptr inbounds i64, ptr %out, i64 1
@@ -140,7 +153,7 @@ ir: |
     unreachable
 
   call.unhandled.negative_size:                     ; preds = %call.ok
-    store ptr @str.0, ptr %out, align 8
+    store ptr @str.1, ptr %out, align 8
     ret i32 1
 
   call.ok6:                                         ; preds = %call.ok
@@ -201,7 +214,7 @@ ir: |
     unreachable
 
   call.unhandled.bounds:                            ; preds = %call.ok20
-    store ptr @str.1, ptr %out, align 8
+    store ptr @str.2, ptr %out, align 8
     ret i32 1
 
   call.ok27:                                        ; preds = %call.ok20

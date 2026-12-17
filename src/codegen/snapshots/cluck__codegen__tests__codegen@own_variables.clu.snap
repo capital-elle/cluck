@@ -30,14 +30,22 @@ ir: |
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @CLU_own_counter.n = internal global i64 0
+  @CLU_own_counter.n.assigned = internal global i1 false
   @CLU_own_counter.name = internal global ptr null
+  @CLU_own_counter.name.assigned = internal global i1 false
   @CLU_own_counter.q = internal global i64 0
+  @CLU_own_counter.q.assigned = internal global i1 false
   @CLU_own_counter.r = internal global i64 0
+  @CLU_own_counter.r.assigned = internal global i1 false
   @CLU_own_init_counter = internal global i1 false
-  @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
   @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.5 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @str.6 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.7 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @str.8 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @CLU_own_uninitialized_only.hits = internal global i64 0
+  @CLU_own_uninitialized_only.hits.assigned = internal global i1 false
 
   define i32 @CLU_proc_divmod(ptr %out, i64 %a, i64 %b) {
   entry:
@@ -109,6 +117,7 @@ ir: |
     store i1 true, ptr @CLU_own_init_counter, align 1
     %step2 = load i64, ptr %step1, align 8
     store i64 %step2, ptr @CLU_own_counter.n, align 8
+    store i1 true, ptr @CLU_own_counter.n.assigned, align 1
     %n = load i64, ptr @CLU_own_counter.n, align 8
     %status = call i32 @CLU_proc_divmod(ptr %buffer, i64 %n, i64 3)
     switch i32 %status, label %call.bad_status [
@@ -130,10 +139,20 @@ ir: |
     %slot = getelementptr inbounds i64, ptr %buffer, i64 1
     %result3 = load i64, ptr %slot, align 8
     store i64 %result, ptr @CLU_own_counter.q, align 8
+    store i1 true, ptr @CLU_own_counter.q.assigned, align 1
     store i64 %result3, ptr @CLU_own_counter.r, align 8
+    store i1 true, ptr @CLU_own_counter.r.assigned, align 1
     br label %own.done
 
   own.done:                                         ; preds = %entry, %call.ok
+    %assigned = load i1, ptr @CLU_own_counter.n.assigned, align 1
+    br i1 %assigned, label %initialized, label %uninitialized
+
+  uninitialized:                                    ; preds = %own.done
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
+
+  initialized:                                      ; preds = %own.done
     %n4 = load i64, ptr @CLU_own_counter.n, align 8
     %step5 = load i64, ptr %step1, align 8
     %add = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %n4, i64 %step5)
@@ -141,36 +160,53 @@ ir: |
     %add.overflowed = extractvalue { i64, i1 } %add, 1
     br i1 %add.overflowed, label %add.overflow, label %add.overflow.ok
 
-  add.overflow:                                     ; preds = %own.done
-    store ptr @str.3, ptr %out, align 8
-    ret i32 1
-
-  add.overflow.ok:                                  ; preds = %own.done
-    store i64 %add.result, ptr @CLU_own_counter.n, align 8
-    %n6 = load i64, ptr @CLU_own_counter.n, align 8
-    %q = load i64, ptr @CLU_own_counter.q, align 8
-    %add7 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %n6, i64 %q)
-    %add.result8 = extractvalue { i64, i1 } %add7, 0
-    %add.overflowed9 = extractvalue { i64, i1 } %add7, 1
-    br i1 %add.overflowed9, label %add.overflow10, label %add.overflow.ok11
-
-  add.overflow10:                                   ; preds = %add.overflow.ok
+  add.overflow:                                     ; preds = %initialized
     store ptr @str.4, ptr %out, align 8
     ret i32 1
 
-  add.overflow.ok11:                                ; preds = %add.overflow.ok
-    %r = load i64, ptr @CLU_own_counter.r, align 8
-    %add12 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %add.result8, i64 %r)
-    %add.result13 = extractvalue { i64, i1 } %add12, 0
-    %add.overflowed14 = extractvalue { i64, i1 } %add12, 1
-    br i1 %add.overflowed14, label %add.overflow15, label %add.overflow.ok16
+  add.overflow.ok:                                  ; preds = %initialized
+    store i64 %add.result, ptr @CLU_own_counter.n, align 8
+    store i1 true, ptr @CLU_own_counter.n.assigned, align 1
+    %n6 = load i64, ptr @CLU_own_counter.n, align 8
+    %assigned7 = load i1, ptr @CLU_own_counter.q.assigned, align 1
+    br i1 %assigned7, label %initialized9, label %uninitialized8
 
-  add.overflow15:                                   ; preds = %add.overflow.ok11
+  uninitialized8:                                   ; preds = %add.overflow.ok
     store ptr @str.5, ptr %out, align 8
     ret i32 1
 
-  add.overflow.ok16:                                ; preds = %add.overflow.ok11
-    store i64 %add.result13, ptr %out, align 8
+  initialized9:                                     ; preds = %add.overflow.ok
+    %q = load i64, ptr @CLU_own_counter.q, align 8
+    %add10 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %n6, i64 %q)
+    %add.result11 = extractvalue { i64, i1 } %add10, 0
+    %add.overflowed12 = extractvalue { i64, i1 } %add10, 1
+    br i1 %add.overflowed12, label %add.overflow13, label %add.overflow.ok14
+
+  add.overflow13:                                   ; preds = %initialized9
+    store ptr @str.6, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok14:                                ; preds = %initialized9
+    %assigned15 = load i1, ptr @CLU_own_counter.r.assigned, align 1
+    br i1 %assigned15, label %initialized17, label %uninitialized16
+
+  uninitialized16:                                  ; preds = %add.overflow.ok14
+    store ptr @str.7, ptr %out, align 8
+    ret i32 1
+
+  initialized17:                                    ; preds = %add.overflow.ok14
+    %r = load i64, ptr @CLU_own_counter.r, align 8
+    %add18 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %add.result11, i64 %r)
+    %add.result19 = extractvalue { i64, i1 } %add18, 0
+    %add.overflowed20 = extractvalue { i64, i1 } %add18, 1
+    br i1 %add.overflowed20, label %add.overflow21, label %add.overflow.ok22
+
+  add.overflow21:                                   ; preds = %initialized17
+    store ptr @str.8, ptr %out, align 8
+    ret i32 1
+
+  add.overflow.ok22:                                ; preds = %initialized17
+    store i64 %add.result19, ptr %out, align 8
     ret i32 0
   }
 

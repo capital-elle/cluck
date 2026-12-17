@@ -9,8 +9,8 @@ use super::outcome::{
 use super::tagged_union::{load_tag, load_value};
 use super::typespec::LLVMTypes;
 use super::{
-    codegen_call, CodeGen, CodeGenContext, HandlerBinding, HandlerFrame, HandlerTarget,
-    LoopTargets, WhenTarget,
+    codegen_call, Assignment, CodeGen, CodeGenContext, HandlerBinding, HandlerFrame, HandlerTarget,
+    LoopTargets, Symbol, WhenTarget,
 };
 use crate::semantic::sem_tree::{
     Body, HandlerArgs, OthersHandler, Statement, TagArm, TypeSpec, TypedExpression, WhenHandler,
@@ -60,9 +60,7 @@ impl Statement {
             }
             Statement::InitializeVariable { name, typ, exp } => {
                 let var = declare(name, typ, context)?;
-                let value = evaluate(exp, context)?;
-                context.builder.build_store(var, value)?;
-                Ok(())
+                var.store(evaluate(exp, context)?, context)
             }
             Statement::DeclInit { vars, assign } => {
                 for (name, typ) in vars {
@@ -71,10 +69,8 @@ impl Statement {
                 assign.codegen(context)
             }
             Statement::Assign { name, exp } => {
-                let var = lookup_var(name, context)?;
-                let value = evaluate(exp, context)?;
-                context.builder.build_store(var, value)?;
-                Ok(())
+                let var = context.variable(name)?;
+                var.store(evaluate(exp, context)?, context)
             }
             Statement::MultiAssign { names, exps } => codegen_multi_assign(names, exps, context),
             Statement::MultiAssignInvocation {
@@ -544,7 +540,7 @@ fn codegen_tagcase<'ctx>(
             if let Some((name, typ)) = &arm.binding {
                 let var = declare(name, typ, context)?;
                 let value = load_value(object, typ, context)?;
-                context.builder.build_store(var, value)?;
+                var.store(value, context)?;
             }
             arm.body.codegen(context)
         })?;
@@ -609,23 +605,28 @@ fn branch_condition<'ctx>(
 }
 
 /// Allocate a new variable and add it to the current scope.
-fn declare<'ctx>(
+pub(super) fn declare<'ctx>(
     name: &str,
     typ: &TypeSpec,
     context: &CodeGenContext<'ctx>,
-) -> Result<PointerValue<'ctx>, CodeGenError> {
-    let var = context.build_entry_alloca(typ.to_basic_type(context), name)?;
-    // A cluster can hide a procedure address in its representation word.
-    if matches!(
-        typ,
-        TypeSpec::Procedure(_) | TypeSpec::Iterator(_) | TypeSpec::Cluster(_)
-    ) {
-        context
-            .builder
-            .build_store(var, typ.to_basic_type(context).const_zero())?;
-    }
-    context.add_symbol(name, var, typ)?;
-    Ok(var)
+) -> Result<Symbol<'ctx>, CodeGenError> {
+    let ptr = context.build_entry_alloca(typ.to_basic_type(context), name)?;
+    let assignment = if context.function.borrow().checked.contains(name) {
+        let boolean = context.context.bool_type();
+        let bit = context.build_entry_alloca(boolean.into(), &format!("{name}.assigned"))?;
+        // The slot is reused, but each execution of the declaration starts unset.
+        context.builder.build_store(bit, boolean.const_zero())?;
+        Assignment::Tracked(bit)
+    } else {
+        Assignment::Elided
+    };
+    let symbol = Symbol {
+        ptr,
+        typ: typ.clone(),
+        assignment,
+    };
+    context.bind_symbol(name, symbol.clone())?;
+    Ok(symbol)
 }
 
 fn evaluate<'ctx>(
@@ -642,29 +643,20 @@ fn evaluate_all<'ctx>(
     exps.iter().map(|exp| evaluate(exp, context)).collect()
 }
 
-fn lookup_var<'ctx>(
-    name: &str,
-    context: &CodeGenContext<'ctx>,
-) -> Result<PointerValue<'ctx>, CodeGenError> {
-    context
-        .get_symbol(name)
-        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
-}
-
 fn lookup_vars<'ctx>(
     names: &[String],
     context: &CodeGenContext<'ctx>,
-) -> Result<Vec<PointerValue<'ctx>>, CodeGenError> {
-    names.iter().map(|name| lookup_var(name, context)).collect()
+) -> Result<Vec<Symbol<'ctx>>, CodeGenError> {
+    names.iter().map(|name| context.variable(name)).collect()
 }
 
 fn store_vars<'ctx>(
-    vars: &[PointerValue<'ctx>],
+    vars: &[Symbol<'ctx>],
     values: Vec<BasicValueEnum<'ctx>>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
-    for (&var, value) in vars.iter().zip(values) {
-        context.builder.build_store(var, value)?;
+    for (var, value) in vars.iter().zip(values) {
+        var.store(value, context)?;
     }
     Ok(())
 }
@@ -686,6 +678,24 @@ mod tests {
             vars: vec![name.to_owned()],
             typ: TypeSpec::Int,
         }
+    }
+
+    #[test]
+    fn a_read_without_an_assignment_proof_requires_a_bit() {
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "test");
+        let function = context
+            .module
+            .add_function("f", llvm.void_type().fn_type(&[], false), None);
+        context
+            .builder
+            .position_at_end(llvm.append_basic_block(function, "entry"));
+        declare("x").codegen(&context).unwrap();
+        let before = context.get_ir();
+        assert!(context.load_for_symbol("x").is_err());
+        assert_eq!(context.get_ir(), before);
+        context.builder.build_return(None).unwrap();
+        context.module.verify().unwrap();
     }
 
     #[test]

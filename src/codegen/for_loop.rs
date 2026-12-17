@@ -5,8 +5,8 @@ use inkwell::values::{BasicMetadataValueEnum, FunctionValue, PointerValue};
 use inkwell::AddressSpace;
 
 use super::{
-    iter_symbol, outcome, to_call_arg, typespec::LLVMTypes, CodeGen, CodeGenContext, CodeGenError,
-    HandlerBinding, LoopTargets, Symbol,
+    iter_symbol, outcome, statement::declare, to_call_arg, Assignment, CodeGen, CodeGenContext,
+    CodeGenError, HandlerBinding, LoopTargets,
 };
 use crate::semantic::analyzer::Outputs;
 use crate::semantic::sem_tree::{Body, IteratorTarget, TypeSpec, TypedExpression};
@@ -43,17 +43,7 @@ pub(super) fn codegen_for<'ctx>(
     }
     if declares {
         for (name, typ) in vars {
-            // Only the argument expressions see this binding. The callback rebinds
-            // the same storage as an ordinary local when the iterator yields.
-            let ptr = context.build_entry_alloca(typ.to_basic_type(context), name)?;
-            context.bind_symbol(
-                name,
-                Symbol {
-                    ptr,
-                    typ: typ.clone(),
-                    awaiting_yield: true,
-                },
-            )?;
+            declare(name, typ, context)?;
         }
     }
     let function = match iterator {
@@ -112,11 +102,12 @@ fn emit_body<'ctx>(
     drop(state);
 
     let mut captures = vec![];
+    let (slots, checked) = outcome::body_storage(body, context)?;
     let callback = context.emit_nested_function(
         &name,
         int.fn_type(&[ptr.into(), ptr.into()], false),
         signals,
-        outcome::body_slots(body, context)?,
+        slots,
         |callback| {
             let env = callback.get_nth_param(0).unwrap().into_pointer_value();
             let values = callback.get_nth_param(1).unwrap().into_pointer_value();
@@ -138,13 +129,14 @@ fn emit_body<'ctx>(
                 Some((body, env)) => Some((capture(body, "body")?, capture(env, "body.env")?)),
                 None => None,
             };
-            for (name, symbol) in locals {
-                let address = if symbol.ptr.is_const() {
-                    symbol.ptr
-                } else {
-                    capture(symbol.ptr, &name)?
-                };
-                context.add_symbol(&name, address, &symbol.typ)?;
+            for (name, mut symbol) in locals {
+                if !symbol.ptr.is_const() {
+                    symbol.ptr = capture(symbol.ptr, &name)?;
+                    if let Assignment::Tracked(bit) = &mut symbol.assignment {
+                        *bit = capture(*bit, &format!("{name}.assigned"))?;
+                    }
+                }
+                context.bind_symbol(&name, symbol)?;
             }
             for frame in &mut handlers {
                 for target in frame
@@ -168,6 +160,7 @@ fn emit_body<'ctx>(
             }
             {
                 let mut state = context.function.borrow_mut();
+                state.checked = checked;
                 state.handlers = handlers;
                 state.yield_target = yield_target;
                 state.for_body = Some(BodyState {
@@ -202,10 +195,7 @@ fn emit_item<'ctx>(
 ) -> Result<(), CodeGenError> {
     for (index, (name, typ)) in (0u32..).zip(vars) {
         let value = outcome::load_slot(values, index, typ, "item", context)?;
-        let dest = context
-            .get_symbol(name)
-            .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))?;
-        context.builder.build_store(dest, value)?;
+        context.variable(name)?.store(value, context)?;
     }
     let targets = LoopTargets {
         continue_block: context.context.append_basic_block(callback, "for.next"),

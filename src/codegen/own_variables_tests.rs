@@ -200,21 +200,22 @@ end box";
 
 #[test]
 fn a_call_from_a_clusters_initializer_skips_the_routines_initializers() {
-    // get(10) is get's first call, so first is 10, though the cluster's initializer calls get(2)
-    // before get's own initializers run.
+    // The recursive get(2) sees first unset and supplies seed. Only get(10) initializes first.
     let src = "\
 box = cluster is get
     rep = int
     own seed: int := get(2)
     get = proc (n: int) returns (int)
         own first: int := n
-        return (first)
+        value: int := first
+            except when failure (*): return (32) end
+        return (value + seed)
     end get
 end box";
     with_jit(src, |engine| {
         // SAFETY: get takes one CLU int (i64) and returns one.
         let get = unsafe { proc1::<i64>(engine, "box$get") };
-        assert_eq!(get(10), 10);
-        assert_eq!(get(3), 10);
+        assert_eq!(get(10), 42);
+        assert_eq!(get(3), 42);
     });
 }

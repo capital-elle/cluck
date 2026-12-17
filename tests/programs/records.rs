@@ -26,8 +26,8 @@ fn record_and_struct_types_interoperate_across_reordered_fields_and_arrays() {
          end pass_infos
 
          start_up = proc () returns (int)
-             own p: point
-             own s: info
+             own p: point := point${x: 12, y: 3}
+             own s: info := info${name: \"Ada\", age: 30}
              out: stream := stream$primary_output()
              points: array[point] := array[point]$fill(5, 2, p)
              infos: array[struct[age: int, name: string]] := array[info]$[s, s]
@@ -35,6 +35,7 @@ fn record_and_struct_types_interoperate_across_reordered_fields_and_arrays() {
              s := accept_info(pass_infos(infos))
              array[point]$set_low(points, 10)
              p := points[11]
+             if p.x + s.age ~= 42 then return (1) end
              stream$putl(out, \"ok\")
              return (0)
          end start_up\n",

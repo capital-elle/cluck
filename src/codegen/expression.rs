@@ -43,15 +43,6 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 }
                 let word = value.codegen(context)?.into_int_value();
                 let value = decode_word(word, &self.typ, context)?;
-                if matches!(
-                    self.typ,
-                    sem_tree::TypeSpec::Procedure(_) | sem_tree::TypeSpec::Iterator(_)
-                ) {
-                    super::outcome::uninitialized_variable(
-                        context,
-                        Some(value.into_pointer_value()),
-                    )?;
-                }
                 Ok(value.as_any_value_enum())
             }
             sem_tree::Expression::UnaryExp { .. } | sem_tree::Expression::BinaryExp { .. } => Err(
@@ -109,10 +100,14 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                     .as_pointer_value(),
             )),
             sem_tree::Primary::Indirect(_) => Err(CodeGenError::UnsupportedType),
-            sem_tree::Primary::Identifier(var_name)
-            | sem_tree::Primary::CheckedIdentifier(var_name) => {
-                Ok(context.load_for_symbol(var_name)?.as_any_value_enum())
-            }
+            sem_tree::Primary::Identifier(name) => Ok(context
+                .variable(name)?
+                .load(name, context)?
+                .as_any_value_enum()),
+            sem_tree::Primary::CheckedIdentifier(name) => Ok(context
+                .variable(name)?
+                .load_checked(name, context)?
+                .as_any_value_enum()),
             sem_tree::Primary::Invocation { target, args } => {
                 codegen_call(target, args, Some(1), context)?
                     .into_iter()
@@ -310,6 +305,7 @@ mod tests {
         }
         // This function has no output buffer to receive a failure.
         assert!(ctx.load_for_symbol("callback").is_err());
+        assert_eq!(ctx.get_ir(), before);
         assert_eq!(ctx.current_block().unwrap(), entry);
         ctx.builder.build_return(None).unwrap();
         ctx.module.verify().unwrap();

@@ -9,7 +9,7 @@ use super::builtin::decode_word;
 use super::error::CodeGenError;
 use super::expression::codegen_string_literal;
 use super::outcome::{
-    buffer_slots, caller_buffer, return_status, routine_type, store_slot, FAILURE, NORMAL,
+    caller_buffer, return_status, routine_storage, routine_type, store_slot, FAILURE, NORMAL,
 };
 use super::routine::bind_own_vars;
 use super::typespec::LLVMTypes;
@@ -150,8 +150,9 @@ impl RoutineDef<'_> {
             return Err(CodeGenError::SymbolAlreadyDefined(self.name.to_owned()));
         }
         let cluster_own_vars = cluster.map_or(&[][..], |cluster| &cluster.own_vars);
-        let slots = buffer_slots(cluster_own_vars, self.body, context)?;
+        let (slots, checked) = routine_storage(cluster_own_vars, self.body, context)?;
         let mut state = FunctionState::new(self.signals.to_vec());
+        state.checked = checked;
         if cluster.is_some() {
             // Only the cluster's own variables are shared between its routines.
             let cluster_scope = context.function.borrow().scopes.last().unwrap().clone();

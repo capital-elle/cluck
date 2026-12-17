@@ -180,6 +180,31 @@ fn a_cluster_with_a_procedure_rep_cannot_call_an_uninitialized_address() {
 }
 
 #[test]
+fn viewing_an_assigned_cluster_as_a_procedure_cannot_raise_failure() {
+    let result = build_and_run(
+        "box = cluster is wrap, unwrap
+            rep = proctype () returns (int)
+            wrap = proc (f: rep) returns (cvt)
+                return (f)
+            end wrap
+            unwrap = proc (b: box) returns (rep)
+                return (down(b))
+                    except when failure (wrong: int): signal failure(\"unexpected handler\") end
+            end unwrap
+        end box
+
+        answer = proc () returns (int)
+            return (42)
+        end answer
+
+        start_up = proc () returns (int)
+            return (box$unwrap(box$wrap(answer))())
+        end start_up",
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
 fn builtin_int_div_and_minus_work_through_procedure_values() {
     let div_result = build_and_run(
         r#"div_fn = proctype (int, int) returns (int) signals (overflow, zero_divide)

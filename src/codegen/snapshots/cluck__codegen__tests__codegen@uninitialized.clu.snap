@@ -1,0 +1,122 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/uninitialized.clu
+---
+src: |
+  parse = proc(set: bool) returns (int)
+      s: string
+      if set then s := "42" end
+      return (int$parse(s))
+  end parse
+
+  recover = proc() returns (int)
+      n: int
+      return (n)
+          except when failure (message: string): return (0) end
+  end recover
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"42" }, align 8
+  @str.1 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+  @str.2 = private unnamed_addr constant { i64, [31 x i8] } { i64 31, [31 x i8] c"unhandled exception: bad_format" }, align 8
+  @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
+  @str.4 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
+
+  define i32 @CLU_proc_parse(ptr %out, i1 %set) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %set1 = alloca i1, align 1
+    store i1 %set, ptr %set1, align 1
+    %s = alloca ptr, align 8
+    %s.assigned = alloca i1, align 1
+    store i1 false, ptr %s.assigned, align 1
+    %set2 = load i1, ptr %set1, align 1
+    %ifcond = icmp ne i1 %set2, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %entry
+    store ptr @str.0, ptr %s, align 8
+    store i1 true, ptr %s.assigned, align 1
+    br label %ifcont
+
+  else:                                             ; preds = %entry
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else, %then
+    %assigned = load i1, ptr %s.assigned, align 1
+    br i1 %assigned, label %initialized, label %uninitialized
+
+  uninitialized:                                    ; preds = %ifcont
+    store ptr @str.1, ptr %out, align 8
+    ret i32 1
+
+  initialized:                                      ; preds = %ifcont
+    %s3 = load ptr, ptr %s, align 8
+    %status = call i32 @CLU_RT_int_parse(ptr %buffer, ptr %s3)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.unhandled.bad_format
+      i32 3, label %call.unhandled.overflow
+    ]
+
+  call.failure:                                     ; preds = %initialized
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %initialized
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.unhandled.bad_format:                        ; preds = %initialized
+    store ptr @str.2, ptr %out, align 8
+    ret i32 1
+
+  call.unhandled.overflow:                          ; preds = %initialized
+    store ptr @str.3, ptr %out, align 8
+    ret i32 1
+
+  call.ok:                                          ; preds = %initialized
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  define i32 @CLU_proc_recover(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %n = alloca i64, align 8
+    %n.assigned = alloca i1, align 1
+    store i1 false, ptr %n.assigned, align 1
+    %message = alloca ptr, align 8
+    %assigned = load i1, ptr %n.assigned, align 1
+    br i1 %assigned, label %initialized, label %uninitialized
+
+  uninitialized:                                    ; preds = %entry
+    store ptr @str.4, ptr %buffer, align 8
+    %signal_value = load ptr, ptr %buffer, align 8
+    store ptr %signal_value, ptr %message, align 8
+    br label %when.failure
+
+  initialized:                                      ; preds = %entry
+    %n1 = load i64, ptr %n, align 8
+    store i64 %n1, ptr %out, align 8
+    ret i32 0
+
+  when.failure:                                     ; preds = %uninitialized
+    store i64 0, ptr %out, align 8
+    ret i32 0
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  declare i32 @CLU_RT_int_parse(ptr, ptr)
+
+  declare void @CLU_RT_bad_status(i32)

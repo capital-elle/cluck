@@ -502,3 +502,25 @@ fn indirect_builtin_iterator_preserves_character_bytes() {
     );
     assert_eq!(result, (String::new(), Some(193)));
 }
+
+#[test]
+fn nested_loop_bodies_share_assignment_bits_with_the_caller() {
+    let result = build_and_run(
+        r#"once = iter() yields (int)
+            yield (0)
+        end once
+        start_up = proc() returns (int)
+            n, item, unset: int
+            for item in once() do
+                for i: int in once() do
+                    n := unset
+                        except when failure (*): n := 42 end
+                    break
+                end
+                break
+            end
+            return (n + item)
+        end start_up"#,
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}

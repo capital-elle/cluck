@@ -59,3 +59,25 @@ fn the_collector_keeps_objects_that_only_own_variables_refer_to() {
     assert_eq!(stdout, "123456789\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn a_failed_initializer_leaves_only_completed_own_assignments_visible() {
+    let result = build_and_run(
+        r#"read = proc(text: string) returns (int)
+            own calls: int := 0
+            own value: int := int$parse(text)
+            calls := calls + 1
+            return (value)
+                except when failure (s: string):
+                    stream$putl(stream$primary_output(), s)
+                    value := 40
+                    return (calls)
+                end
+        end read
+        start_up = proc() returns (int)
+            read("bad") except when failure (*): end
+            return (read("7") + read("9") + 1)
+        end start_up"#,
+    );
+    assert_eq!(result, ("uninitialized variable\n".into(), Some(42)));
+}
