@@ -27,6 +27,7 @@ pub enum TokenKind {
     Variant,
     Struct,
     Proc,
+    Type,
     Proctype,
     Itertype,
     Iter,
@@ -126,6 +127,7 @@ impl TokenKind {
             TokenKind::Variant => "variant",
             TokenKind::Struct => "struct",
             TokenKind::Proc => "proc",
+            TokenKind::Type => "type",
             TokenKind::Proctype => "proctype",
             TokenKind::Itertype => "itertype",
             TokenKind::Iter => "iter",
@@ -257,6 +259,8 @@ pub enum Token {
     End,
 
     // Types
+    #[regex("(?i)type")]
+    Type,
     #[regex("(?i)int")]
     Int,
     #[regex("(?i)real")]
@@ -532,6 +536,7 @@ impl Token {
             Token::Variant => TokenKind::Variant,
             Token::Struct => TokenKind::Struct,
             Token::Proc => TokenKind::Proc,
+            Token::Type => TokenKind::Type,
             Token::Proctype => TokenKind::Proctype,
             Token::Itertype => TokenKind::Itertype,
             Token::Iter => TokenKind::Iter,
