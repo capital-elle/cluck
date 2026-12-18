@@ -15,6 +15,7 @@ res: |-
               Procedure {
                   name: "use",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [

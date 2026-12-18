@@ -43,6 +43,7 @@ res: |-
                           ),
                       },
                   ],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -100,6 +101,7 @@ res: |-
                           ),
                       },
                   ],
+                  restrictions: [],
                   arg_list: [],
                   yields: [
                       Int,
@@ -140,6 +142,7 @@ res: |-
                           kind: Type,
                       },
                   ],
+                  restrictions: [],
                   operations: [
                       "get",
                   ],
@@ -162,6 +165,7 @@ res: |-
                                       ),
                                   },
                               ],
+                              restrictions: [],
                               arg_list: [
                                   Decl {
                                       names: [

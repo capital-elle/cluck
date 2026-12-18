@@ -1,0 +1,234 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/where_has.clu
+---
+src: |
+  pick = proc [t, u: type, n: int] () signals (empty)
+      where t has lt, gt: proctype (t, t) returns (bool),
+                  take[n, int]: proctype (t) returns (u),
+            u has items: itertype (u) yields (t);
+  end pick
+
+  box = cluster [t: type] is elements
+      where t has copy: proctype (t) returns (t)
+      rep = t
+      elements = iter () yields (t) where t has next: proctype () returns (t)
+      end elements
+  end box
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pick",
+                  parameters: [
+                      Parameter {
+                          names: [
+                              "t",
+                              "u",
+                          ],
+                          kind: Type,
+                      },
+                      Parameter {
+                          names: [
+                              "n",
+                          ],
+                          kind: Constant(
+                              Int,
+                          ),
+                      },
+                  ],
+                  restrictions: [
+                      Restriction {
+                          parameter: "t",
+                          operations: [
+                              OperationName {
+                                  name: "lt",
+                                  arguments: [],
+                              },
+                              OperationName {
+                                  name: "gt",
+                                  arguments: [],
+                              },
+                          ],
+                          typ: Procedure(
+                              ProcedureType {
+                                  args: [
+                                      Named(
+                                          "t",
+                                      ),
+                                      Named(
+                                          "t",
+                                      ),
+                                  ],
+                                  returns: [
+                                      Bool,
+                                  ],
+                                  signals: [],
+                              },
+                          ),
+                      },
+                      Restriction {
+                          parameter: "t",
+                          operations: [
+                              OperationName {
+                                  name: "take",
+                                  arguments: [
+                                      Name(
+                                          "n",
+                                      ),
+                                      Type(
+                                          Int,
+                                      ),
+                                  ],
+                              },
+                          ],
+                          typ: Procedure(
+                              ProcedureType {
+                                  args: [
+                                      Named(
+                                          "t",
+                                      ),
+                                  ],
+                                  returns: [
+                                      Named(
+                                          "u",
+                                      ),
+                                  ],
+                                  signals: [],
+                              },
+                          ),
+                      },
+                      Restriction {
+                          parameter: "u",
+                          operations: [
+                              OperationName {
+                                  name: "items",
+                                  arguments: [],
+                              },
+                          ],
+                          typ: Iterator(
+                              IteratorType {
+                                  args: [
+                                      Named(
+                                          "u",
+                                      ),
+                                  ],
+                                  yields: [
+                                      Named(
+                                          "t",
+                                      ),
+                                  ],
+                                  signals: [],
+                              },
+                          ),
+                      },
+                  ],
+                  arg_list: [],
+                  returns: [],
+                  signals: [
+                      ExceptionSpec {
+                          name: "empty",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "box",
+                  parameters: [
+                      Parameter {
+                          names: [
+                              "t",
+                          ],
+                          kind: Type,
+                      },
+                  ],
+                  restrictions: [
+                      Restriction {
+                          parameter: "t",
+                          operations: [
+                              OperationName {
+                                  name: "copy",
+                                  arguments: [],
+                              },
+                          ],
+                          typ: Procedure(
+                              ProcedureType {
+                                  args: [
+                                      Named(
+                                          "t",
+                                      ),
+                                  ],
+                                  returns: [
+                                      Named(
+                                          "t",
+                                      ),
+                                  ],
+                                  signals: [],
+                              },
+                          ),
+                      },
+                  ],
+                  operations: [
+                      "elements",
+                  ],
+                  equates: [],
+                  rep: Named(
+                      "t",
+                  ),
+                  own_vars: [],
+                  routines: [
+                      Iterator(
+                          Iter {
+                              name: "elements",
+                              parameters: [],
+                              restrictions: [
+                                  Restriction {
+                                      parameter: "t",
+                                      operations: [
+                                          OperationName {
+                                              name: "next",
+                                              arguments: [],
+                                          },
+                                      ],
+                                      typ: Procedure(
+                                          ProcedureType {
+                                              args: [],
+                                              returns: [
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                              ],
+                                              signals: [],
+                                          },
+                                      ),
+                                  },
+                              ],
+                              arg_list: [],
+                              yields: [
+                                  Named(
+                                      "t",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+  }

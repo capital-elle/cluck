@@ -259,7 +259,7 @@ fn parse_array_constructor(
 }
 
 /// Parse an operation name's optional `[constant, ...]` suffix.
-fn parse_constant_parameters(
+pub(super) fn parse_constant_parameters(
     ts: &mut TokenStream,
 ) -> Result<Vec<ast::Spanned<ast::Constant>>, ParseError> {
     if !ts.eat_if(&Token::LBracket) {

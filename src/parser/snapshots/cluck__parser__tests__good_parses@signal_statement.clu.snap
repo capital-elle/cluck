@@ -21,6 +21,7 @@ res: |-
               Procedure {
                   name: "signaller",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [

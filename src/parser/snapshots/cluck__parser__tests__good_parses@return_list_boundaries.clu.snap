@@ -24,6 +24,7 @@ res: |-
               Procedure {
                   name: "grouped",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -50,6 +51,7 @@ res: |-
               Procedure {
                   name: "grouped_first",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -96,6 +98,7 @@ res: |-
               Procedure {
                   name: "bare_then_call",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

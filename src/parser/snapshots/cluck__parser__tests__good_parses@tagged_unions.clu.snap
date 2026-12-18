@@ -39,6 +39,7 @@ res: |-
               Procedure {
                   name: "pick",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [

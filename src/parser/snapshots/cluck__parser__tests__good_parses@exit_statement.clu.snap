@@ -31,6 +31,7 @@ res: |-
               Procedure {
                   name: "p",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [

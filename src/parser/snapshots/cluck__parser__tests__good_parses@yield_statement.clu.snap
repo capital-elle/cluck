@@ -18,6 +18,7 @@ res: |-
               Iter {
                   name: "it",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [

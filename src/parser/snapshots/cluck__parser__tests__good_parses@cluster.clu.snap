@@ -30,6 +30,7 @@ res: |-
               Cluster {
                   name: "intset",
                   parameters: [],
+                  restrictions: [],
                   operations: [
                       "create",
                       "insert",
@@ -75,6 +76,7 @@ res: |-
                           Procedure {
                               name: "create",
                               parameters: [],
+                              restrictions: [],
                               arg_list: [],
                               returns: [
                                   Cvt,
@@ -106,6 +108,7 @@ res: |-
                           Procedure {
                               name: "insert",
                               parameters: [],
+                              restrictions: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -153,6 +156,7 @@ res: |-
                           Procedure {
                               name: "count",
                               parameters: [],
+                              restrictions: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -200,6 +204,7 @@ res: |-
               Procedure {
                   name: "start_up",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

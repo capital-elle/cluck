@@ -501,6 +501,7 @@ mod tests {
         Spanned::new(
             TopLevelItem::Procedure(Procedure {
                 parameters: Vec::new(),
+                restrictions: Vec::new(),
                 name: name.to_owned(),
                 arg_list,
                 returns: Vec::new(),

@@ -1,0 +1,12 @@
+pick = proc [t, u: type, n: int] () signals (empty)
+    where t has lt, gt: proctype (t, t) returns (bool),
+                take[n, int]: proctype (t) returns (u),
+          u has items: itertype (u) yields (t);
+end pick
+
+box = cluster [t: type] is elements
+    where t has copy: proctype (t) returns (t)
+    rep = t
+    elements = iter () yields (t) where t has next: proctype () returns (t)
+    end elements
+end box

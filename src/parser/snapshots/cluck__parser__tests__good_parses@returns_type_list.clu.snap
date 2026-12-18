@@ -23,6 +23,7 @@ res: |-
               Procedure {
                   name: "pair",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -40,6 +41,7 @@ res: |-
               Procedure {
                   name: "many",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -69,6 +71,7 @@ res: |-
               Procedure {
                   name: "no_spaces",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -86,6 +89,7 @@ res: |-
               Procedure {
                   name: "one",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Null,
