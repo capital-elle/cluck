@@ -60,6 +60,16 @@ pub(super) fn emit_helper_call<'ctx>(
             )));
         }
     }
+    // Only the caller has the instance that tells us how wide a field of type t is.
+    if let (
+        Implementation::Helper(HelperOp::Replace),
+        [_, TypeSpec::Parameter(_)],
+        [object, AnyValueEnum::IntValue(value)],
+    ) = (op.op().implementation, op.args(), args)
+    {
+        let copy = replace_field(op, pointer_arg(op, *object)?, (*value).into(), context)?;
+        return Ok(copy.as_any_value_enum());
+    }
     let function = helper_function(op, context)?;
     let call_args = args
         .iter()
@@ -194,20 +204,7 @@ fn emit_helper_body<'ctx>(
             return_helper_value(copy.into(), result_type, context)
         }
         (HelperOp::Replace, &[object, value]) => {
-            let index = op.selector().ok_or_else(|| {
-                CodeGenError::BuildFailed(format!("{op} is missing its field selector"))
-            })?;
-            let field = fields_of(op.owner())?
-                .as_slice()
-                .get(index)
-                .ok_or_else(|| {
-                    CodeGenError::BuildFailed(format!("{op} field index {index} out of bounds"))
-                })?;
-            let index = u32::try_from(index).map_err(|_| {
-                CodeGenError::BuildFailed("too many record or struct fields".to_owned())
-            })?;
-            let copy = shallow_copy(pointer_arg(op, object.into())?, op.owner(), context)?;
-            store_field(copy, index, value, &field.typ, context)?;
+            let copy = replace_field(op, pointer_arg(op, object.into())?, value, context)?;
             return_helper_value(copy.into(), result_type, context)
         }
         (HelperOp::Compare(name), &[left, right]) => {
@@ -333,6 +330,28 @@ pub(super) fn return_helper_value<'ctx>(
 ) -> Result<(), CodeGenError> {
     store_slot(caller_buffer(context)?, 0, result, typ, context)?;
     return_status(NORMAL, context)
+}
+
+fn replace_field<'ctx>(
+    op: &ResolvedOp,
+    object: PointerValue<'ctx>,
+    value: BasicValueEnum<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<PointerValue<'ctx>, CodeGenError> {
+    let index = op
+        .selector()
+        .ok_or_else(|| CodeGenError::BuildFailed(format!("{op} is missing its field selector")))?;
+    let field = fields_of(op.owner())?
+        .as_slice()
+        .get(index)
+        .ok_or_else(|| {
+            CodeGenError::BuildFailed(format!("{op} field index {index} out of bounds"))
+        })?;
+    let index = u32::try_from(index)
+        .map_err(|_| CodeGenError::BuildFailed("too many record or struct fields".to_owned()))?;
+    let copy = shallow_copy(object, op.owner(), context)?;
+    store_field(copy, index, value, &field.typ, context)?;
+    Ok(copy)
 }
 
 /// A new object of type `typ` holding the same slots as `object`, which has the same fields.

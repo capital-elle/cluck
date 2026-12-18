@@ -706,3 +706,21 @@ fn record_and_struct_compare_string_components_by_value() {
     );
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn replacing_a_generic_field_preserves_the_original_and_handles_both_widths() {
+    let result = build_and_run(
+        r#"
+        change = proc [t: type] (s: struct[a: t], x: t) returns (struct[a: t])
+            return (struct[a: t]$replace_a(s, x))
+        end change
+        start_up = proc () returns (int)
+            s: struct[a: char] := struct[a: char]${a: 'a'}
+            if change[char](s, '\377').a ~= '\377' cor s.a ~= 'a' then return (1) end
+            if change[int](struct[a: int]${a: 0}, 298).a ~= 298 then return (2) end
+            return (42)
+        end start_up
+    "#,
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}

@@ -63,16 +63,23 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
 impl<'ctx> CodeGen<'ctx> for sem_tree::Cluster {
     /// Emit each routine, where the cluster's own variables are in scope.
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-        // A cluster can be emitted directly, before the module declares its routines.
-        for routine in &self.routines {
-            let (name, parameters) = match routine {
-                sem_tree::Routine::Procedure(p) => (&p.name, &p.parameters),
-                sem_tree::Routine::Iterator(i) => (&i.name, &i.parameters),
-            };
-            check_parameters(name, parameters)?;
-        }
+        let parameters = match self.routines.first() {
+            Some(sem_tree::Routine::Procedure(p)) => &p.parameters,
+            Some(sem_tree::Routine::Iterator(i)) => &i.parameters,
+            None => return Err(CodeGenError::Unimplemented),
+        };
+        let count = parameters.partition_point(|p| p.id().owner == self.name);
         context.with_scope(|| {
-            bind_own_vars(&self.name, &self.own_vars, context)?;
+            if count > 0 {
+                super::instance::define_cluster(
+                    &self.name,
+                    &parameters[..count],
+                    &self.own_vars,
+                    context,
+                )?;
+            } else {
+                bind_own_vars(&self.name, &self.own_vars, context)?;
+            }
             let mut last = Err(CodeGenError::Unimplemented);
             for routine in &self.routines {
                 last = Ok(match routine {
@@ -108,14 +115,19 @@ impl sem_tree::Procedure {
         let fn_val = declare_procedure(self, context)?;
         let routine = RoutineDef {
             name: &self.name,
-            word_args: false,
+            word_args: !self.parameters.is_empty(),
+            parameters: &self.parameters,
             arg_list: &self.arg_list,
             returns: &self.returns,
             signals: &self.signals,
             body: &self.body,
         };
         let value = routine.codegen(fn_val, cluster, context)?;
-        define_value(&self.name, fn_val, context)?;
+        if self.parameters.is_empty() {
+            define_value(&self.name, fn_val, context)?;
+        } else {
+            super::instance::define_routine(fn_val, &self.body.own_vars, context);
+        }
         Ok(value)
     }
 }
@@ -132,14 +144,19 @@ impl sem_tree::Iter {
         // (cluck_internals/iterators.md).
         let routine = RoutineDef {
             name: &self.name,
-            word_args: false,
+            word_args: !self.parameters.is_empty(),
+            parameters: &self.parameters,
             arg_list: &self.arg_list,
             returns: &[],
             signals: &self.signals,
             body: &self.body,
         };
         let value = routine.codegen(fn_val, cluster, context)?;
-        define_value(&self.name, fn_val, context)?;
+        if self.parameters.is_empty() {
+            define_value(&self.name, fn_val, context)?;
+        } else {
+            super::instance::define_routine(fn_val, &self.body.own_vars, context);
+        }
         Ok(value)
     }
 }
@@ -163,6 +180,7 @@ pub(super) struct RoutineDef<'a> {
     pub(super) name: &'a str,
     /// Whether the function is the entry of a routine value, which takes its arguments as words.
     pub(super) word_args: bool,
+    pub(super) parameters: &'a [sem_tree::Parameter],
     pub(super) arg_list: &'a [sem_tree::Decl],
     pub(super) returns: &'a [sem_tree::TypeSpec],
     pub(super) signals: &'a [sem_tree::ExceptionSpec],
@@ -182,6 +200,13 @@ impl RoutineDef<'_> {
         }
         let cluster_own_vars = cluster.map_or(&[][..], |cluster| &cluster.own_vars);
         let (slots, checked) = routine_storage(cluster_own_vars, self.body, context)?;
+        let slots = if !self.parameters.is_empty()
+            && (!self.body.own_vars.is_empty() || !cluster_own_vars.is_empty())
+        {
+            slots.max(1)
+        } else {
+            slots
+        };
         let mut state = FunctionState::new(self.signals.to_vec());
         state.checked = checked;
         if cluster.is_some() {
@@ -209,7 +234,21 @@ impl RoutineDef<'_> {
         // The formals come last, after the caller's outcome buffer and either an iterator's body
         // function and environment or an entry's instance.
         let leading = fn_val.count_params() as usize - params.clone().count();
-        if leading == 3 {
+        if !self.parameters.is_empty() {
+            let inst = fn_val
+                .get_nth_param(leading as u32 - 1)
+                .unwrap()
+                .into_pointer_value();
+            super::instance::bind(
+                inst,
+                self.name,
+                self.parameters,
+                cluster,
+                &self.body.own_vars,
+                context,
+            )?;
+        }
+        if leading >= 3 {
             context.function.borrow_mut().yield_target = Some((
                 fn_val.get_nth_param(1).unwrap().into_pointer_value(),
                 fn_val.get_nth_param(2).unwrap().into_pointer_value(),
@@ -229,9 +268,7 @@ impl RoutineDef<'_> {
                     )))
                 }
             };
-            let var = context
-                .builder
-                .build_alloca(decl.typ.to_basic_type(context), name)?;
+            let var = context.build_entry_alloca(decl.typ.to_basic_type(context), name)?;
             context.builder.build_store(var, value)?;
             context.add_symbol(name, var, &decl.typ)?;
         }
@@ -286,14 +323,6 @@ fn declare_iterator<'ctx>(
     )
 }
 
-fn check_parameters(name: &str, parameters: &[sem_tree::Parameter]) -> Result<(), CodeGenError> {
-    if parameters.is_empty() {
-        Ok(())
-    } else {
-        Err(CodeGenError::ParameterizedDefinition(name.to_owned()))
-    }
-}
-
 fn declare_local<'ctx>(
     name: &str,
     parameters: &[sem_tree::Parameter],
@@ -302,7 +331,6 @@ fn declare_local<'ctx>(
     signals: &[sem_tree::ExceptionSpec],
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    check_parameters(name, parameters)?;
     let leading: &[&str] = match outputs {
         Outputs::Returns(_) => &["out"],
         Outputs::Yields(_) => &["out", "body", "env"],
@@ -315,11 +343,27 @@ fn declare_local<'ctx>(
         outputs,
         signals: signals.to_vec(),
     };
-    let function = declare_function(name, signature, context)?;
-    let names = leading.iter().copied().chain(
-        args.iter()
-            .flat_map(|decl| decl.names.iter().map(String::as_str)),
-    );
+    let generic = !parameters.is_empty();
+    let function = if generic {
+        let ty = super::routine_value::entry_type(
+            matches!(signature.outputs, Outputs::Yields(_)),
+            signature.args.len(),
+            context,
+        );
+        let formals: Vec<_> = parameters.iter().collect();
+        let hash = crate::semantic::fingerprint::routine(name, &formals, &signature.value_type());
+        context.runtime_function(&format!("CLU_v1_generic_{name}${hash:016x}"), ty)?
+    } else {
+        declare_function(name, signature, context)?
+    };
+    let names = leading
+        .iter()
+        .copied()
+        .chain(generic.then_some("inst"))
+        .chain(
+            args.iter()
+                .flat_map(|decl| decl.names.iter().map(String::as_str)),
+        );
     for (param, name) in function.get_param_iter().zip(names) {
         if param.get_name().is_empty() {
             param.set_name(name);
@@ -399,13 +443,14 @@ mod tests {
             let llvm = inkwell::context::Context::create();
             let context = snapshot_codegen_context(&llvm, "local");
             let module = module.unwrap();
-            let expected = CodeGenError::ParameterizedDefinition(name.to_owned());
-            assert_eq!(module.codegen(&context).unwrap_err(), expected);
-            if let TopLevelItem::Cluster(cluster) = &module.components[0] {
-                assert_eq!(cluster.codegen(&context).unwrap_err(), expected);
-                assert!(context.module.get_first_global().is_none());
-            }
-            assert!(context.module.get_first_function().is_none());
+            module.codegen(&context).unwrap();
+            context.module.verify().unwrap();
+            assert!(context.module.get_function(&proc_symbol(name)).is_none());
+            assert!(context.module.get_function(&iter_symbol(name)).is_none());
+            assert!(context.module.get_functions().any(|f| f
+                .get_name()
+                .to_bytes()
+                .starts_with(format!("CLU_v1_generic_{name}$").as_bytes())));
         }
     }
 

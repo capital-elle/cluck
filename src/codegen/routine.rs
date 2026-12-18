@@ -8,7 +8,7 @@ use crate::semantic::sem_tree;
 
 use inkwell::module::Linkage;
 use inkwell::types::BasicType;
-use inkwell::values::{GlobalValue, IntValue};
+use inkwell::values::{GlobalValue, IntValue, PointerValue};
 
 impl sem_tree::RoutineBody {
     /// Emit the body of routine `routine`: the initializers of `cluster`'s own variables if it is
@@ -20,7 +20,9 @@ impl sem_tree::RoutineBody {
         cluster: Option<&sem_tree::Cluster>,
         context: &CodeGenContext<'ctx>,
     ) -> Result<(), CodeGenError> {
-        bind_own_vars(routine, &self.own_vars, context)?;
+        if context.get_symbol(&format!("{routine}.started")).is_none() {
+            bind_own_vars(routine, &self.own_vars, context)?;
+        }
         let inits = initializers(&self.own_vars);
         match cluster {
             None => initialize_once(routine, &inits, context)?,
@@ -109,36 +111,35 @@ fn claim_flag<'ctx>(
 
 /// The flag that records whether `owner`'s initializers have started. Every routine of a cluster
 /// checks the cluster's flag, so it is shared.
-fn init_flag<'ctx>(owner: &str, context: &CodeGenContext<'ctx>) -> GlobalValue<'ctx> {
+fn init_flag<'ctx>(owner: &str, context: &CodeGenContext<'ctx>) -> PointerValue<'ctx> {
+    if let Some(flag) = context.get_symbol(&format!("{owner}.started")) {
+        return flag;
+    }
     let name = format!("CLU_own_init_{owner}");
     context
         .module
         .get_global(&name)
         .unwrap_or_else(|| internal_global(context.context.bool_type(), &name, context))
+        .as_pointer_value()
 }
 
 fn load_flag<'ctx>(
-    flag: GlobalValue<'ctx>,
+    flag: PointerValue<'ctx>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<IntValue<'ctx>, CodeGenError> {
     Ok(context
         .builder
-        .build_load(
-            context.context.bool_type(),
-            flag.as_pointer_value(),
-            "own.started",
-        )?
+        .build_load(context.context.bool_type(), flag, "own.started")?
         .into_int_value())
 }
 
 fn set_flag<'ctx>(
-    flag: GlobalValue<'ctx>,
+    flag: PointerValue<'ctx>,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
-    context.builder.build_store(
-        flag.as_pointer_value(),
-        context.context.bool_type().const_all_ones(),
-    )?;
+    context
+        .builder
+        .build_store(flag, context.context.bool_type().const_all_ones())?;
     Ok(())
 }
 
@@ -146,7 +147,7 @@ fn set_flag<'ctx>(
 /// isn't already set.
 fn run_unless_started<'ctx>(
     was_started: IntValue<'ctx>,
-    flag: Option<GlobalValue<'ctx>>,
+    flag: Option<PointerValue<'ctx>>,
     inits: &[&sem_tree::Statement],
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {

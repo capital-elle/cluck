@@ -28,6 +28,7 @@ mod error;
 pub use error::CodeGenError;
 mod expression;
 mod for_loop;
+mod instance;
 mod int_ops;
 mod main_shim;
 mod module;
@@ -797,14 +798,12 @@ mod tests {
         pub ir: String,
     }
 
-    // A string is a pointer in address space 0, so its literal must be too, even when the target
-    // puts globals somewhere else by default.
     #[test]
-    fn string_literals_stay_in_address_space_zero() {
+    fn string_literals_and_instance_globals_stay_in_address_space_zero() {
         let (module, _) = analyze_str(
-            r#"greet = proc() returns (string)
-                 return ("a")
-               end greet"#,
+            r#"id = proc [t: type] (x: t) returns (t) return (x) end id
+               greet = proc() returns (string) return ("a") end greet
+               run = proc() returns (string) return (id[string](greet())) end run"#,
         );
         let llvm_ctx = inkwell::context::Context::create();
         let target = crate::back_end::setup_target();
@@ -815,6 +814,11 @@ mod tests {
             .set_data_layout(&layout.get_data_layout());
         module.unwrap().codegen(&codegen_ctx).unwrap();
         codegen_ctx.module.verify().unwrap();
+        let descriptor = codegen_ctx.module.get_global("CLU_RT_type_string").unwrap();
+        assert_eq!(
+            descriptor.as_pointer_value().get_type().get_address_space(),
+            inkwell::AddressSpace::default()
+        );
     }
 
     #[test]

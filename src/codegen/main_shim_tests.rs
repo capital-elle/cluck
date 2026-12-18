@@ -335,6 +335,15 @@ fn start_up_rejects_record_and_struct_return_types() {
 }
 
 #[test]
+fn start_up_rejects_a_generator() {
+    let llvm_ctx = Context::create();
+    let context = snapshot_codegen_context(&llvm_ctx, "clu_module");
+    let err = compile_with_shim("start_up = proc [n:int] () end start_up", &context).unwrap_err();
+    assert_eq!(err, CodeGenError::ParameterizedStartUp);
+    assert!(context.module.get_function("main").is_none());
+}
+
+#[test]
 fn start_up_rejects_parameters() {
     for (params, count) in [("x: int", 1), ("a, b: int", 2)] {
         let src = format!("start_up = proc ({params}) returns (int)\n  return (0)\nend start_up\n");

@@ -20,6 +20,9 @@ impl CodeGenContext<'_> {
     ///
     /// `main` returns what those return, rather than calling `exit`, so tests can run it in a JIT.
     pub fn emit_main_shim(&self, start_up: &sem_tree::Procedure) -> Result<(), CodeGenError> {
+        if !start_up.parameters.is_empty() {
+            return Err(CodeGenError::ParameterizedStartUp);
+        }
         // Check the signature that start_up was emitted with before main sizes its buffer.
         let not_found = || CodeGenError::SymbolNotFoundInScope(start_up.name.clone());
         let start_up_function = self

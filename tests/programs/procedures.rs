@@ -526,3 +526,142 @@ fn stream_puts_passes_not_possible_payload_through_procedure_value() {
     assert_eq!(indirect.status.code(), direct.status.code());
     assert_eq!(indirect_stderr, "failure: No space left on device\n");
 }
+
+#[test]
+fn separate_files_share_routine_instances_and_their_own_variables() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("main.clu"),
+        r#"
+        start_up = proc () returns (int)
+            a: proctype () returns (int) := next[1]
+            if a ~= from_other() cor a = next[2] then return (1) end
+            if a() ~= 11 cor next[2]() ~= 21 then return (2) end
+            return (from_other()())
+        end start_up
+    "#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("other.clu"),
+        r#"
+        from_other = proc () returns (proctype () returns (int))
+            return (next[1])
+        end from_other
+        next = proc [n: int] () returns (int)
+            own count: int := 0
+            count := count + 1
+            return (n * 10 + count)
+        end next
+    "#,
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu", "other.clu"], &[]))
+        .output()
+        .unwrap();
+    assert_eq!(stdout_and_exit_code(output), (String::new(), Some(12)));
+}
+
+#[test]
+fn generic_cluster_shares_own_storage_and_converts_signal_payloads() {
+    let result = build_and_run(
+        r#"
+        cell = cluster [t: type] is make, read, fail, step, again
+            rep = t
+            first = step[1]
+            own calls: int := 0
+            make = proc (x: t) returns (cvt) return (x) end make
+            read = proc (c: cvt) returns (t) return (c) end read
+            fail = proc (c: cvt) signals (bad(cvt)) signal bad(c) end fail
+            step = proc [n: int] () returns (int)
+                own local: int := n
+                calls := calls + 1
+                local := local + 1
+                return (calls * 100 + local)
+            end step
+            again = proc () returns (int) return (first()) end again
+        end cell
+        start_up = proc () returns (int)
+            c = cell[char]
+            if c$step[1]() ~= 102 cor c$step[2]() ~= 203 then return (1) end
+            if cell[int]$step[1]() ~= 102 cor c$again() ~= 303 then return (2) end
+            c$fail(c$make('\377'))
+                except when bad (v: c): if c$read(v) = '\377' then return (42) end end
+            return (3)
+        end start_up
+    "#,
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn forwarded_parameters_survive_iterators_and_byte_and_word_storage() {
+    let result = build_and_run(
+        r#"
+        pair = iter [t: type] (a,b:t) yields (t)
+            yield (a)
+            yield (b)
+        end pair
+        pick = proc [t: type, n: int] (a,b:t) returns (t)
+            xs: array[t] := array[t]$[]
+            for x:t in pair[t](a,b) do
+                array[t]$addh(xs, echo[t](x))
+            end
+            return (xs[n])
+        end pick
+        echo = proc [t:type] (x:t) returns (t) return (x) end echo
+        start_up = proc () returns (int)
+            if pick[char, 2]('x', '\377') ~= '\377' then return (1) end
+            if pick[real, 1](-1.25, 0.5) ~= -1.25 then return (2) end
+            if pick[string, 2]("x","yes") ~= "yes" then return (3) end
+            if pick[bool, 2](true,false) then return (4) end
+            return (pick[int, 1](42, 99))
+        end start_up
+    "#,
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn generic_cluster_resignal_converts_a_byte_back_to_a_cluster_word() {
+    let result = build_and_run(
+        r#"
+        cell = cluster [t: type] is fail, read
+            rep = t
+            fail = proc (f: proctype () signals (bad(t))) signals (bad(cvt))
+                f() resignal bad
+            end fail
+            read = proc (v:cvt) returns (t) return (v) end read
+        end cell
+        send = proc () signals (bad(char)) signal bad('\377') end send
+        start_up = proc () returns (int)
+            cell[char]$fail(send)
+                except when bad (v:cell[char]):
+                    if cell[char]$read(v) = '\377' then return (42) end
+                end
+            return (1)
+        end start_up
+    "#,
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}
+
+#[test]
+fn recursion_can_change_the_type_and_forward_constant_parameters() {
+    let result = build_and_run(
+        r#"
+        depth = proc [t:type, n:int] (remaining:int) returns (int)
+            own calls: int := 0
+            calls := calls + 1
+            if remaining = 0 then return (calls + n) end
+            return (depth[array[t], n](remaining - 1))
+        end depth
+        start_up = proc () returns (int)
+            depth[int, 40](2)
+            return (depth[array[array[int]], 40](0))
+        end start_up
+    "#,
+    );
+    assert_eq!(result, (String::new(), Some(42)));
+}

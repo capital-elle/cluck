@@ -324,3 +324,52 @@ fn a_conditional_store_only_initializes_this_iteration() {
     );
     assert_eq!(result, ("first\nuninitialized variable\n".into(), Some(0)));
 }
+
+#[test]
+fn a_stale_cluster_parameter_kind_fails_to_link_even_without_an_operation_call() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    let cluster = "marker = cluster [n: int] is get
+        rep = int
+        get = proc () returns (int) return (1) end get
+    end marker";
+    fs::write(dir.join("marker.clu"), cluster).unwrap();
+    let compiled = Command::new(env!("CARGO_BIN_EXE_cluck"))
+        .current_dir(dir)
+        .args(["compile", "marker.clu"])
+        .output()
+        .unwrap();
+    assert!(
+        compiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+    let build = |spec: &str, actual: &str| {
+        fs::write(dir.join("marker.spc"), spec).unwrap();
+        fs::write(
+            dir.join("main.clu"),
+            format!(
+                "probe = proc [t: type] () end probe
+                start_up = proc () probe[marker[{actual}]]() end start_up"
+            ),
+        )
+        .unwrap();
+        let (built, _) = common::try_build_in(
+            dir,
+            &["main.clu", "marker.spc"],
+            &["--library".as_ref(), "marker.clu.o".as_ref()],
+        );
+        built
+    };
+    let matching = build(cluster, "1");
+    assert!(
+        matching.status.success(),
+        "{}",
+        String::from_utf8_lossy(&matching.stderr)
+    );
+
+    let built = build(&cluster.replace("n: int", "u: type"), "int");
+    assert!(!built.status.success());
+    let stderr = String::from_utf8_lossy(&built.stderr);
+    assert!(stderr.contains("CLU_v1_cluster_marker"), "{stderr}");
+}

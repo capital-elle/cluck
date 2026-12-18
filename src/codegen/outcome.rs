@@ -209,10 +209,8 @@ impl BufferSizer<'_, '_> {
     fn primary(&mut self, primary: &Primary) -> Result<(), CodeGenError> {
         match primary {
             Primary::Indirect(value) => self.expression(value),
-            Primary::Instance(_)
-            | Primary::Parameter(_)
-            | Primary::RoutineRef(_)
-            | Primary::BuiltinRef(_) => Ok(()),
+            Primary::Instance(_) => self.call(1),
+            Primary::Parameter(_) | Primary::RoutineRef(_) | Primary::BuiltinRef(_) => Ok(()),
             Primary::Nil
             | Primary::BoolLiteral(_)
             | Primary::IntLiteral(_)
@@ -352,6 +350,10 @@ pub(super) fn store_slot<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
     let address = slot(buffer, index, context)?;
+    if let TypeSpec::Parameter(id) = typ {
+        super::instance::access(address, id, Some(value.into_int_value()), context)?;
+        return Ok(());
+    }
     let value: BasicValueEnum = if is_byte_flag(typ) {
         context
             .builder
@@ -373,6 +375,9 @@ pub(super) fn load_slot<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
     let address = slot(buffer, index, context)?;
+    if let TypeSpec::Parameter(id) = typ {
+        return Ok(super::instance::access(address, id, None, context)?.into());
+    }
     if is_byte_flag(typ) {
         let byte = context
             .builder
