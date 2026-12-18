@@ -15,7 +15,7 @@ foreach(symbol
     CLU_RT_array_elements CLU_RT_array_indexes CLU_RT_sequence_elements CLU_RT_sequence_indexes
     CLU_RT_real_parse CLU_RT_real_unparse CLU_RT_real_exponent CLU_RT_real_mantissa
     CLU_RT_record_constructor_new CLU_RT_struct_constructor_new
-    CLU_RT_find_instance
+    CLU_RT_find_instance CLU_RT_instance_block
     CLU_RT_sequence_new CLU_RT_sequence_constructor_addh CLU_RT_sequence_fill CLU_RT_sequence_e2s
     CLU_RT_sequence_size CLU_RT_sequence_empty CLU_RT_sequence_fetch CLU_RT_sequence_bottom
     CLU_RT_sequence_top CLU_RT_sequence_replace

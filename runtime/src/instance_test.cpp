@@ -6,6 +6,7 @@
 
 #include <bit>
 #include <cstdlib>
+#include <cstring>
 #include <initializer_list>
 #include <set>
 #include <string>
@@ -37,14 +38,14 @@ const void *entry(void (*function)())
     return reinterpret_cast<const void *>(function);
 }
 
-Definition routine(void (*function)())
+Definition routine(void (*function)(), uint64_t private_size = 0)
 {
-    return {.entry = entry(function)};
+    return {.entry = entry(function), .private_size = private_size};
 }
 
-Definition type_generator()
+Definition type_generator(uint64_t private_size = 0)
 {
-    return {.entry = nullptr};
+    return {.entry = nullptr, .private_size = private_size};
 }
 
 Actual type(const TypeDescriptor *descriptor)
@@ -81,6 +82,13 @@ Instance *find(const Definition &definition, std::initializer_list<Actual> actua
                                    operations.begin(), operations.size()),
               CLU_RT_NORMAL);
     return static_cast<Instance *>(out[0].p);
+}
+
+void *block(Instance *instance)
+{
+    clu_slot out[1] = {};
+    EXPECT_EQ(CLU_RT_instance_block(out, instance), CLU_RT_NORMAL);
+    return out[0].p;
 }
 } // namespace
 
@@ -223,6 +231,35 @@ TEST(InstanceTest, EveryInstanceSurvivesGrowthAndCollection)
     }
 }
 
+TEST(InstanceTest, ClusterAndOperationInstancesHaveSeparateStorage)
+{
+    static const Definition cluster = type_generator(24);
+    static const Definition operation = routine(entry_a, 16);
+    Instance *c = find(cluster, {type(&CLU_RT_type_int)});
+    Instance *q1 = find(operation, {integer(1)}, c);
+    Instance *q2 = find(operation, {integer(2)}, c);
+    for (const Instance *instance : {c, q1, q2}) {
+        EXPECT_EQ(instance->block, nullptr);
+        EXPECT_EQ(instance->started, 0);
+    }
+
+    void *q1_block = block(q1);
+    EXPECT_EQ(c->block, nullptr);
+    EXPECT_EQ(block(q1), q1_block);
+    EXPECT_EQ(std::set<void *>({q1_block, block(q2), block(c)}).size(), 3u);
+    EXPECT_EQ(cluck::test::gc_kind(q1_block), cluck::test::GcKind::Scanned);
+    EXPECT_GE(GC_size(q1_block), 16u);
+    EXPECT_GE(GC_size(c->block), 24u);
+    const uint8_t zeros[24] = {};
+    EXPECT_EQ(std::memcmp(q1_block, zeros, 16), 0);
+    EXPECT_EQ(std::memcmp(c->block, zeros, 24), 0);
+
+    q1->started = 1;
+    EXPECT_EQ(find(operation, {integer(1)}, c)->started, 1);
+    EXPECT_EQ(q2->started, 0);
+    EXPECT_EQ(c->started, 0);
+}
+
 #if GTEST_HAS_DEATH_TEST
 TEST(InstanceDeathTest, AFailedLookupCanBeRetried)
 {
@@ -253,6 +290,38 @@ TEST(InstanceDeathTest, AFailedLookupCanBeRetried)
             std::exit(ok ? 0 : 1);
         },
         testing::ExitedWithCode(0), "");
+}
+
+TEST(InstanceDeathTest, AFailedBlockAllocationCanBeRetried)
+{
+    // Like f[t] in the design, which needs a block only for its caches.
+    EXPECT_EXIT(
+        {
+            static const Definition f = routine(entry_a, 16);
+            Instance *instance = find(f, {type(&CLU_RT_type_int)});
+            clu_slot out[1] = {};
+
+            cluck::test::exhaust_heap();
+            bool ok = CLU_RT_instance_block(out, instance) == CLU_RT_FAILURE;
+            ok = ok && text_of(out[0].p) == "out of memory" && instance->block == nullptr;
+            ok = ok && instance->started == 0;
+
+            cluck::test::restore_heap();
+            ok = ok && CLU_RT_instance_block(out, instance) == CLU_RT_NORMAL;
+            ok = ok && out[0].p != nullptr && out[0].p == instance->block;
+            ok = ok && instance->started == 0;
+            std::exit(ok ? 0 : 1);
+        },
+        testing::ExitedWithCode(0), "");
+}
+
+TEST(InstanceDeathTest, AnInstanceWithoutABlockCantAllocateOne)
+{
+    static const Definition p = routine(entry_a);
+    Instance *instance = find(p, {integer(1)});
+    clu_slot out[1];
+    EXPECT_DEATH(CLU_RT_instance_block(out, instance),
+                 "cluck: internal error: instance has no private block");
 }
 
 TEST(InstanceDeathTest, AnActualThatIsntCanonicalAborts)

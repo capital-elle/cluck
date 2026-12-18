@@ -44,7 +44,12 @@ struct Definition
     // The shared entry of a procedure or iterator. Null for a cluster or type
     // generator, whose instances are types.
     const void *entry;
+    // The bytes in each instance's private block, which holds its own
+    // variables, their assignment bits and its caches of other instances.
+    // Only the defining module knows the layout. Zero for no block.
+    uint64_t private_size;
 };
+static_assert(sizeof(Definition) == 16);
 
 enum class ActualKind : uint64_t
 {
@@ -81,6 +86,11 @@ struct Instance
     // The routines for the definition's where clauses, in the compiler's slot
     // order. The first lookup supplies them, and later lookups ignore theirs.
     const RoutineRecord *const *operations;
+    // The private block, null until CLU_RT_instance_block allocates it.
+    void *block;
+    // The initialization flag, which is 0 in a new instance. Generated code
+    // sets it to 1 before running own initializers.
+    uint8_t started;
     // The type this instance denotes, when the definition is a cluster or type
     // generator.
     TypeDescriptor type;
@@ -128,6 +138,12 @@ extern "C"
                                   uint64_t actual_count,
                                   const cluck::RoutineRecord *const *operations,
                                   uint64_t operation_count);
+
+    // Puts in out[0].p the private block of `instance`, first allocating its
+    // definition's private_size zeroed bytes if the instance has no block yet.
+    // Signals failure("out of memory") if that allocation fails, leaving the
+    // instance without a block so that a later call can try again.
+    uint32_t CLU_RT_instance_block(clu_slot *out, cluck::Instance *instance);
 }
 
 #endif

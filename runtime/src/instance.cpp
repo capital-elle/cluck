@@ -18,14 +18,14 @@ extern "C"
     const cluck::TypeDescriptor CLU_RT_type_string = {.width = 8, .possible_pointer = 1};
     const cluck::TypeDescriptor CLU_RT_type_stream = {.width = 8, .possible_pointer = 1};
 
-    const cluck::Definition CLU_RT_definition_array = {.entry = nullptr};
-    const cluck::Definition CLU_RT_definition_sequence = {.entry = nullptr};
-    const cluck::Definition CLU_RT_definition_record = {.entry = nullptr};
-    const cluck::Definition CLU_RT_definition_struct = {.entry = nullptr};
-    const cluck::Definition CLU_RT_definition_oneof = {.entry = nullptr};
-    const cluck::Definition CLU_RT_definition_variant = {.entry = nullptr};
-    const cluck::Definition CLU_RT_definition_proctype = {.entry = nullptr};
-    const cluck::Definition CLU_RT_definition_itertype = {.entry = nullptr};
+    const cluck::Definition CLU_RT_definition_array = {.entry = nullptr, .private_size = 0};
+    const cluck::Definition CLU_RT_definition_sequence = {.entry = nullptr, .private_size = 0};
+    const cluck::Definition CLU_RT_definition_record = {.entry = nullptr, .private_size = 0};
+    const cluck::Definition CLU_RT_definition_struct = {.entry = nullptr, .private_size = 0};
+    const cluck::Definition CLU_RT_definition_oneof = {.entry = nullptr, .private_size = 0};
+    const cluck::Definition CLU_RT_definition_variant = {.entry = nullptr, .private_size = 0};
+    const cluck::Definition CLU_RT_definition_proctype = {.entry = nullptr, .private_size = 0};
+    const cluck::Definition CLU_RT_definition_itertype = {.entry = nullptr, .private_size = 0};
 }
 
 namespace
@@ -244,5 +244,23 @@ extern "C" uint32_t CLU_RT_find_instance(clu_slot *out, const cluck::Definition 
     head = instance;
     ++instance_count;
     out[0].p = instance;
+    return CLU_RT_NORMAL;
+}
+
+// The block can hold pointers to CLU values, so the collector scans it.
+extern "C" uint32_t CLU_RT_instance_block(clu_slot *out, Instance *instance)
+{
+    if (instance->block == nullptr) {
+        const uint64_t size = instance->definition->private_size;
+        if (size == 0) {
+            instance_failure("instance has no private block");
+        }
+        void *block = GC_MALLOC(size);
+        if (block == nullptr) {
+            return cluck::fail_out_of_memory(out);
+        }
+        instance->block = block;
+    }
+    out[0].p = instance->block;
     return CLU_RT_NORMAL;
 }
