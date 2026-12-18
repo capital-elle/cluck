@@ -35,3 +35,12 @@ foreach(symbol
     message(FATAL_ERROR "Missing unmangled C definition: ${symbol}")
   endif()
 endforeach()
+
+# Exported read-only data is R on ELF and S on Mach-O.
+foreach(symbol
+    CLU_RT_type_null CLU_RT_type_bool CLU_RT_type_int CLU_RT_type_real CLU_RT_type_char
+    CLU_RT_type_string CLU_RT_type_stream)
+  if(NOT symbols MATCHES "[ \t][RS][ \t]+_?${symbol}(\r?\n|$)")
+    message(FATAL_ERROR "Missing unmangled C data definition: ${symbol}")
+  endif()
+endforeach()

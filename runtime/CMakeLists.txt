@@ -77,6 +77,7 @@ target_include_directories(clu_abi_headers SYSTEM INTERFACE
 add_library(cluck
     src/array.cpp
     src/clu_string.cpp
+    src/instance.cpp
     src/int.cpp
     src/iterator.cpp
     src/native_abi.cpp
@@ -98,7 +99,7 @@ set_target_properties(gc PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 enable_testing()
 include(GoogleTest)
-set(cluck_test_suites array int iterator native_abi real record runtime sequence stream string)
+set(cluck_test_suites array instance int iterator native_abi real record runtime sequence stream string)
 foreach(suite IN LISTS cluck_test_suites)
   add_executable(${suite}_tests src/${suite}_test.cpp src/test_runtime.cpp)
   target_include_directories(${suite}_tests PRIVATE $<TARGET_PROPERTY:gc,INTERFACE_INCLUDE_DIRECTORIES>)
