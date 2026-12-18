@@ -57,6 +57,13 @@ inline void exhaust_heap()
         }
     }
 }
+
+// Undo exhaust_heap, so later allocations can collect or grow the heap.
+inline void restore_heap()
+{
+    GC_set_max_heap_size(0);
+    GC_enable();
+}
 } // namespace cluck::test
 
 #endif

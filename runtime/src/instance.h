@@ -5,10 +5,10 @@
 
 #include <cstdint>
 
-// Type descriptors, which shared generic code reads to handle a value it only
-// holds as a word. cluck_internals/type-parameters.md describes the design.
-// Generated code reads these structures directly, so their layouts are part of
-// the compiler/runtime contract.
+// Type descriptors and instances, which shared generic code reads for one
+// choice of type and constant parameters. cluck_internals/type-parameters.md
+// describes the design. Generated code reads these structures directly, so
+// their layouts are part of the compiler/runtime contract.
 namespace cluck
 {
 struct TypeDescriptor
@@ -22,6 +22,76 @@ struct TypeDescriptor
     uint8_t possible_pointer;
 };
 static_assert(sizeof(TypeDescriptor) == 2);
+
+struct Instance;
+
+// A procedure or iterator value points to its routine's one record, so
+// comparing two values compares addresses. src/codegen/routine_value.rs
+// builds the same layout.
+struct RoutineRecord
+{
+    const void *entry;
+    Instance *instance;
+};
+static_assert(sizeof(RoutineRecord) == 16);
+
+// A parameterized procedure, iterator or cluster, or a type generator such as
+// array. Its address identifies it, so each has exactly one. The module that
+// defines a CLU routine or cluster emits its definition, and libcluck supplies
+// the type generators below.
+struct Definition
+{
+    // The shared entry of a procedure or iterator. Null for a cluster or type
+    // generator, whose instances are types.
+    const void *entry;
+};
+
+enum class ActualKind : uint64_t
+{
+    Type = 0,
+    Int = 1,
+    Real = 2,
+    Bool = 3,
+    Char = 4,
+    String = 5,
+    Null = 6,
+};
+
+// One actual parameter. The word holds a TypeDescriptor pointer, a string
+// pointer, an int, the bits of a real, or a zero-extended bool, char or null.
+// A type generator's actuals are whatever the compiler uses to spell the
+// constructed type, such as field names and their types for a record.
+struct Actual
+{
+    ActualKind kind;
+    uint64_t word;
+};
+static_assert(sizeof(Actual) == 16);
+
+// One definition's instance for one choice of actuals and, for an operation
+// of a parameterized cluster, the cluster's instance. Instances live until the
+// program exits.
+struct Instance
+{
+    const Definition *definition;
+    // The cluster's instance for one of its operations, else null.
+    Instance *enclosing;
+    // A copy of the actuals in order, with a real's -0.0 stored as 0.0.
+    const Actual *actuals;
+    // The routines for the definition's where clauses, in the compiler's slot
+    // order. The first lookup supplies them, and later lookups ignore theirs.
+    const RoutineRecord *const *operations;
+    // The type this instance denotes, when the definition is a cluster or type
+    // generator.
+    TypeDescriptor type;
+    // The routine's canonical record, when the definition is a routine.
+    RoutineRecord record;
+
+    // The table's bookkeeping, which generated code doesn't read.
+    Instance *next;
+    uint64_t hash;
+    uint64_t actual_count;
+};
 } // namespace cluck
 
 extern "C"
@@ -35,6 +105,29 @@ extern "C"
     extern const cluck::TypeDescriptor CLU_RT_type_char;
     extern const cluck::TypeDescriptor CLU_RT_type_string;
     extern const cluck::TypeDescriptor CLU_RT_type_stream;
+
+    extern const cluck::Definition CLU_RT_definition_array;
+    extern const cluck::Definition CLU_RT_definition_sequence;
+    extern const cluck::Definition CLU_RT_definition_record;
+    extern const cluck::Definition CLU_RT_definition_struct;
+    extern const cluck::Definition CLU_RT_definition_oneof;
+    extern const cluck::Definition CLU_RT_definition_variant;
+    extern const cluck::Definition CLU_RT_definition_proctype;
+    extern const cluck::Definition CLU_RT_definition_itertype;
+
+    // Puts in out[0].p the instance of `definition` for `enclosing` and the
+    // `actual_count` actuals, creating it on the first lookup with the
+    // `operation_count` routines in `operations`. Two lookups return the same
+    // instance when their keys match: the same definition and enclosing
+    // instance, and actuals of the same kinds in the same order with equal
+    // values. Strings are equal when their bytes are, and 0.0 equals -0.0.
+    // Signals failure("out of memory") if a new instance can't be allocated,
+    // and a later lookup can try again.
+    uint32_t CLU_RT_find_instance(clu_slot *out, const cluck::Definition *definition,
+                                  cluck::Instance *enclosing, const cluck::Actual *actuals,
+                                  uint64_t actual_count,
+                                  const cluck::RoutineRecord *const *operations,
+                                  uint64_t operation_count);
 }
 
 #endif
