@@ -188,7 +188,7 @@ fn evaluate_group(
         let defer = analyzer.defers_constants()
             && !needed[i]
             && match &equate.node.value {
-                ast::Constant::Type(_) => false,
+                ast::Constant::Type(_) | ast::Constant::TypeSet(_) => false,
                 ast::Constant::Name(n) => !matches!(
                     evaluator.named_type(&n.node),
                     Ok(_) | Err(SemanticError::MissingParameters(_))
@@ -324,6 +324,7 @@ fn collect_constant(
     found: &mut Vec<(usize, Option<SourceSpan>)>,
 ) {
     match value {
+        ast::Constant::TypeSet(_) => {}
         ast::Constant::Type(t) => collect_type_references(t, span, index, found),
         ast::Constant::Expression(e) | ast::Constant::Bracketed(e) => {
             collect_references(e, index, found)
@@ -535,6 +536,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
 
     fn equate(&self, value: &ast::Constant) -> Result<EquateValue, SemanticError> {
         match value {
+            ast::Constant::TypeSet(_) => Err(SemanticError::Unsupported("type sets".into())),
             ast::Constant::Type(typ) => self.typespec(typ).map(EquateValue::Type),
             ast::Constant::Bracketed(exp) => {
                 if let ast::Expression::Primary(ast::Primary::Instance(name, args)) = &exp.node {

@@ -56,43 +56,48 @@ impl Analyzer<'_> {
                     .at(parameter.span))
                 }
             };
-            let span = restriction.operations.first().and_then(|op| op.name.span);
-            let typ = self
-                .process_typespec(&restriction.typ)
-                .map_err(|e| e.at(span))?;
-            if !matches!(typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) {
-                return Err(InvalidActuals(format!(
-                    "expected a routine type in where clause, got {typ}"
-                ))
-                .at(span));
-            }
-            for op in &restriction.operations {
-                let actuals = Evaluator::new(self).operation_arguments(&op.arguments)?;
-                for (actual, arg) in actuals.iter().zip(&op.arguments) {
-                    self.check_operation_argument(actual)
-                        .map_err(|e| e.at(arg.span))?;
+            let ast::RestrictionKind::Has(declarations) = &restriction.kind else {
+                return Err(SemanticError::Unsupported("type sets".into()).at(parameter.span));
+            };
+            for declaration in declarations {
+                let span = declaration.operations.first().and_then(|op| op.name.span);
+                let typ = self
+                    .process_typespec(&declaration.typ)
+                    .map_err(|e| e.at(span))?;
+                if !matches!(typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) {
+                    return Err(InvalidActuals(format!(
+                        "expected a routine type in where clause, got {typ}"
+                    ))
+                    .at(span));
                 }
-                let name = &op.name.node;
-                if let Some(prev) = inherited
-                    .iter()
-                    .chain(&result)
-                    .find(|r| r.formal == *formal && r.name == *name && r.actuals == actuals)
-                {
-                    if prev.typ != typ {
-                        return Err(InvalidActuals(format!(
-                            "conflicting signatures for '{}${name}': {} and {typ}",
-                            formal.name, prev.typ
-                        ))
-                        .at(op.name.span));
+                for op in &declaration.operations {
+                    let actuals = Evaluator::new(self).operation_arguments(&op.arguments)?;
+                    for (actual, arg) in actuals.iter().zip(&op.arguments) {
+                        self.check_operation_argument(actual)
+                            .map_err(|e| e.at(arg.span))?;
                     }
-                    continue;
+                    let name = &op.name.node;
+                    if let Some(prev) = inherited
+                        .iter()
+                        .chain(&result)
+                        .find(|r| r.formal == *formal && r.name == *name && r.actuals == actuals)
+                    {
+                        if prev.typ != typ {
+                            return Err(InvalidActuals(format!(
+                                "conflicting signatures for '{}${name}': {} and {typ}",
+                                formal.name, prev.typ
+                            ))
+                            .at(op.name.span));
+                        }
+                        continue;
+                    }
+                    result.push(Requirement {
+                        formal: formal.clone(),
+                        name: name.clone(),
+                        actuals,
+                        typ: typ.clone(),
+                    });
                 }
-                result.push(Requirement {
-                    formal: formal.clone(),
-                    name: name.clone(),
-                    actuals,
-                    typ: typ.clone(),
-                });
             }
         }
         Ok(result)

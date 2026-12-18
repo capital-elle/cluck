@@ -1,0 +1,213 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/where_in.clu
+---
+src: |
+  ordered = {s | s has lt, gt: compare; compare = proctype (s, s) returns (bool)}
+  pick = proc [t, u: type] ()
+      where t has copy: proctype (t) returns (t), t in ordered,
+            u in {v | v has f[one]: proctype (v), g: itertype () yields (v) one = 1},
+            u has done: proctype ()
+  end pick
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "ordered",
+              value: TypeSet(
+                  TypeSet {
+                      binder: "s",
+                      declarations: [
+                          OperationDecl {
+                              operations: [
+                                  OperationName {
+                                      name: "lt",
+                                      arguments: [],
+                                  },
+                                  OperationName {
+                                      name: "gt",
+                                      arguments: [],
+                                  },
+                              ],
+                              typ: Named(
+                                  "compare",
+                              ),
+                          },
+                      ],
+                      equates: [
+                          Equate {
+                              name: "compare",
+                              value: Type(
+                                  Procedure(
+                                      ProcedureType {
+                                          args: [
+                                              Named(
+                                                  "s",
+                                              ),
+                                              Named(
+                                                  "s",
+                                              ),
+                                          ],
+                                          returns: [
+                                              Bool,
+                                          ],
+                                          signals: [],
+                                      },
+                                  ),
+                              ),
+                          },
+                      ],
+                  },
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "pick",
+                  parameters: [
+                      Parameter {
+                          names: [
+                              "t",
+                              "u",
+                          ],
+                          kind: Type,
+                      },
+                  ],
+                  restrictions: [
+                      Restriction {
+                          parameter: "t",
+                          kind: Has(
+                              [
+                                  OperationDecl {
+                                      operations: [
+                                          OperationName {
+                                              name: "copy",
+                                              arguments: [],
+                                          },
+                                      ],
+                                      typ: Procedure(
+                                          ProcedureType {
+                                              args: [
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                              ],
+                                              returns: [
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                              ],
+                                              signals: [],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      },
+                      Restriction {
+                          parameter: "t",
+                          kind: InNamed(
+                              "ordered",
+                          ),
+                      },
+                      Restriction {
+                          parameter: "u",
+                          kind: InLiteral(
+                              TypeSet {
+                                  binder: "v",
+                                  declarations: [
+                                      OperationDecl {
+                                          operations: [
+                                              OperationName {
+                                                  name: "f",
+                                                  arguments: [
+                                                      Name(
+                                                          "one",
+                                                      ),
+                                                  ],
+                                              },
+                                          ],
+                                          typ: Procedure(
+                                              ProcedureType {
+                                                  args: [
+                                                      Named(
+                                                          "v",
+                                                      ),
+                                                  ],
+                                                  returns: [],
+                                                  signals: [],
+                                              },
+                                          ),
+                                      },
+                                      OperationDecl {
+                                          operations: [
+                                              OperationName {
+                                                  name: "g",
+                                                  arguments: [],
+                                              },
+                                          ],
+                                          typ: Iterator(
+                                              IteratorType {
+                                                  args: [],
+                                                  yields: [
+                                                      Named(
+                                                          "v",
+                                                      ),
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                                  equates: [
+                                      Equate {
+                                          name: "one",
+                                          value: Expression(
+                                              Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          ),
+                                      },
+                                  ],
+                              },
+                          ),
+                      },
+                      Restriction {
+                          parameter: "u",
+                          kind: Has(
+                              [
+                                  OperationDecl {
+                                      operations: [
+                                          OperationName {
+                                              name: "done",
+                                              arguments: [],
+                                          },
+                                      ],
+                                      typ: Procedure(
+                                          ProcedureType {
+                                              args: [],
+                                              returns: [],
+                                              signals: [],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      },
+                  ],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+  }

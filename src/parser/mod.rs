@@ -25,6 +25,8 @@ pub enum SyntaxExpectation {
     Constant,
     Equate,
     Expression,
+    HasOrIn,
+    TypeSet,
     OperationNameOrConstructor,
     ProcIterOrCluster,
     ProcOrIter,
@@ -41,6 +43,8 @@ impl fmt::Display for SyntaxExpectation {
             SyntaxExpectation::Constant => "constant",
             SyntaxExpectation::Equate => "equate",
             SyntaxExpectation::Expression => "expression",
+            SyntaxExpectation::HasOrIn => "has or in",
+            SyntaxExpectation::TypeSet => "type set name or left brace",
             SyntaxExpectation::OperationNameOrConstructor => {
                 "operation name, left bracket or left brace"
             }
@@ -77,6 +81,10 @@ pub enum ParseError {
         expected: String,
         got: String,
     },
+    TypeSetNameMismatch {
+        expected: String,
+        got: String,
+    },
     /// An equate file holds only equates, but this is a module header, such as a procedure's.
     ModuleInEquateFile(String),
 }
@@ -99,6 +107,10 @@ impl fmt::Display for ParseError {
             ParseError::EndNameMismatch { expected, got } => write!(
                 f,
                 "mismatched name at 'end': expected '{expected}', got '{got}'"
+            ),
+            ParseError::TypeSetNameMismatch { expected, got } => write!(
+                f,
+                "mismatched name in type set: expected '{expected}', got '{got}'"
             ),
             ParseError::ModuleInEquateFile(name) => {
                 write!(f, "module '{name}' cannot be defined in an equate file")

@@ -129,8 +129,54 @@ fn parse_where(ts: &mut TokenStream) -> Result<Vec<ast::Restriction>, ParseError
     if !ts.eat_if(&Token::Where) {
         return Ok(restrictions);
     }
-    let mut parameter = parse_spanned_identifier(ts)?;
+    loop {
+        let parameter = parse_spanned_identifier(ts)?;
+        let kind = if ts.eat_if(&Token::In) {
+            if ts.is_next(&Token::LBrace) {
+                ast::RestrictionKind::InLiteral(parse_type_set(ts)?)
+            } else if matches!(ts.peek(), Some(Token::Identifier(_))) {
+                ast::RestrictionKind::InNamed(parse_spanned_identifier(ts)?)
+            } else {
+                return Err(unexpected_syntax(ts, SyntaxExpectation::TypeSet));
+            }
+        } else if ts.eat_if(&Token::Has) {
+            ast::RestrictionKind::Has(parse_operation_decls(ts)?)
+        } else {
+            return Err(unexpected_syntax(ts, SyntaxExpectation::HasOrIn));
+        };
+        restrictions.push(ast::Restriction { parameter, kind });
+        if !ts.eat_if(&Token::Comma) {
+            return Ok(restrictions);
+        }
+    }
+}
+
+pub(super) fn parse_type_set(ts: &mut TokenStream) -> Result<ast::TypeSet, ParseError> {
+    ts.expect_next(&Token::LBrace)?;
+    let binder = parse_spanned_identifier(ts)?;
+    ts.expect_next(&Token::Or)?;
+    let subject = parse_spanned_identifier(ts)?;
+    if subject.node != binder.node {
+        return Err(ParseError::TypeSetNameMismatch {
+            expected: binder.node,
+            got: subject.node,
+        }
+        .at(subject.span));
+    }
     ts.expect_next(&Token::Has)?;
+    let declarations = parse_operation_decls(ts)?;
+    ts.skip_semi();
+    let equates = super::equate::parse_equate_list(ts)?;
+    ts.expect_next(&Token::RBrace)?;
+    Ok(ast::TypeSet {
+        binder,
+        declarations,
+        equates,
+    })
+}
+
+fn parse_operation_decls(ts: &mut TokenStream) -> Result<Vec<ast::OperationDecl>, ParseError> {
+    let mut declarations = vec![];
     loop {
         let mut operations = vec![];
         loop {
@@ -143,17 +189,16 @@ fn parse_where(ts: &mut TokenStream) -> Result<Vec<ast::Restriction>, ParseError
             }
         }
         ts.expect_next(&Token::Colon)?;
-        restrictions.push(ast::Restriction {
-            parameter: parameter.clone(),
+        declarations.push(ast::OperationDecl {
             operations,
             typ: parse_typespec(ts)?,
         });
-        if !ts.eat_if(&Token::Comma) {
-            return Ok(restrictions);
-        }
-        if matches!(ts.peek_n(2), [Token::Identifier(_), Token::Has]) {
-            parameter = parse_spanned_identifier(ts)?;
-            ts.advance();
+        if matches!(
+            ts.peek_n(3),
+            [Token::Comma, Token::Identifier(_), Token::Has | Token::In]
+        ) || !ts.eat_if(&Token::Comma)
+        {
+            return Ok(declarations);
         }
     }
 }

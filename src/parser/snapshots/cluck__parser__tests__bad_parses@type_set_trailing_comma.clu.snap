@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/type_set_trailing_comma.clu
+---
+src: |
+  p = proc [t: type] () where t in {s | s has f: proctype (),} end p
+err: |
+  unexpected token }, expected identifier at line 1, columns 60-61

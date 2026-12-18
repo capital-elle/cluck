@@ -43,86 +43,97 @@ res: |-
                   restrictions: [
                       Restriction {
                           parameter: "t",
-                          operations: [
-                              OperationName {
-                                  name: "lt",
-                                  arguments: [],
-                              },
-                              OperationName {
-                                  name: "gt",
-                                  arguments: [],
-                              },
-                          ],
-                          typ: Procedure(
-                              ProcedureType {
-                                  args: [
-                                      Named(
-                                          "t",
+                          kind: Has(
+                              [
+                                  OperationDecl {
+                                      operations: [
+                                          OperationName {
+                                              name: "lt",
+                                              arguments: [],
+                                          },
+                                          OperationName {
+                                              name: "gt",
+                                              arguments: [],
+                                          },
+                                      ],
+                                      typ: Procedure(
+                                          ProcedureType {
+                                              args: [
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                              ],
+                                              returns: [
+                                                  Bool,
+                                              ],
+                                              signals: [],
+                                          },
                                       ),
-                                      Named(
-                                          "t",
+                                  },
+                                  OperationDecl {
+                                      operations: [
+                                          OperationName {
+                                              name: "take",
+                                              arguments: [
+                                                  Name(
+                                                      "n",
+                                                  ),
+                                                  Type(
+                                                      Int,
+                                                  ),
+                                              ],
+                                          },
+                                      ],
+                                      typ: Procedure(
+                                          ProcedureType {
+                                              args: [
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                              ],
+                                              returns: [
+                                                  Named(
+                                                      "u",
+                                                  ),
+                                              ],
+                                              signals: [],
+                                          },
                                       ),
-                                  ],
-                                  returns: [
-                                      Bool,
-                                  ],
-                                  signals: [],
-                              },
-                          ),
-                      },
-                      Restriction {
-                          parameter: "t",
-                          operations: [
-                              OperationName {
-                                  name: "take",
-                                  arguments: [
-                                      Name(
-                                          "n",
-                                      ),
-                                      Type(
-                                          Int,
-                                      ),
-                                  ],
-                              },
-                          ],
-                          typ: Procedure(
-                              ProcedureType {
-                                  args: [
-                                      Named(
-                                          "t",
-                                      ),
-                                  ],
-                                  returns: [
-                                      Named(
-                                          "u",
-                                      ),
-                                  ],
-                                  signals: [],
-                              },
+                                  },
+                              ],
                           ),
                       },
                       Restriction {
                           parameter: "u",
-                          operations: [
-                              OperationName {
-                                  name: "items",
-                                  arguments: [],
-                              },
-                          ],
-                          typ: Iterator(
-                              IteratorType {
-                                  args: [
-                                      Named(
-                                          "u",
+                          kind: Has(
+                              [
+                                  OperationDecl {
+                                      operations: [
+                                          OperationName {
+                                              name: "items",
+                                              arguments: [],
+                                          },
+                                      ],
+                                      typ: Iterator(
+                                          IteratorType {
+                                              args: [
+                                                  Named(
+                                                      "u",
+                                                  ),
+                                              ],
+                                              yields: [
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                              ],
+                                              signals: [],
+                                          },
                                       ),
-                                  ],
-                                  yields: [
-                                      Named(
-                                          "t",
-                                      ),
-                                  ],
-                                  signals: [],
-                              },
+                                  },
+                              ],
                           ),
                       },
                   ],
@@ -155,26 +166,32 @@ res: |-
                   restrictions: [
                       Restriction {
                           parameter: "t",
-                          operations: [
-                              OperationName {
-                                  name: "copy",
-                                  arguments: [],
-                              },
-                          ],
-                          typ: Procedure(
-                              ProcedureType {
-                                  args: [
-                                      Named(
-                                          "t",
+                          kind: Has(
+                              [
+                                  OperationDecl {
+                                      operations: [
+                                          OperationName {
+                                              name: "copy",
+                                              arguments: [],
+                                          },
+                                      ],
+                                      typ: Procedure(
+                                          ProcedureType {
+                                              args: [
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                              ],
+                                              returns: [
+                                                  Named(
+                                                      "t",
+                                                  ),
+                                              ],
+                                              signals: [],
+                                          },
                                       ),
-                                  ],
-                                  returns: [
-                                      Named(
-                                          "t",
-                                      ),
-                                  ],
-                                  signals: [],
-                              },
+                                  },
+                              ],
                           ),
                       },
                   ],
@@ -194,22 +211,28 @@ res: |-
                               restrictions: [
                                   Restriction {
                                       parameter: "t",
-                                      operations: [
-                                          OperationName {
-                                              name: "next",
-                                              arguments: [],
-                                          },
-                                      ],
-                                      typ: Procedure(
-                                          ProcedureType {
-                                              args: [],
-                                              returns: [
-                                                  Named(
-                                                      "t",
+                                      kind: Has(
+                                          [
+                                              OperationDecl {
+                                                  operations: [
+                                                      OperationName {
+                                                          name: "next",
+                                                          arguments: [],
+                                                      },
+                                                  ],
+                                                  typ: Procedure(
+                                                      ProcedureType {
+                                                          args: [],
+                                                          returns: [
+                                                              Named(
+                                                                  "t",
+                                                              ),
+                                                          ],
+                                                          signals: [],
+                                                      },
                                                   ),
-                                              ],
-                                              signals: [],
-                                          },
+                                              },
+                                          ],
                                       ),
                                   },
                               ],
