@@ -15,6 +15,7 @@ foreach(symbol
     CLU_RT_array_elements CLU_RT_array_indexes CLU_RT_sequence_elements CLU_RT_sequence_indexes
     CLU_RT_real_parse CLU_RT_real_unparse CLU_RT_real_exponent CLU_RT_real_mantissa
     CLU_RT_record_constructor_new CLU_RT_struct_constructor_new
+    CLU_RT_find_instance CLU_RT_instance_block
     CLU_RT_sequence_new CLU_RT_sequence_constructor_addh CLU_RT_sequence_fill CLU_RT_sequence_e2s
     CLU_RT_sequence_size CLU_RT_sequence_empty CLU_RT_sequence_fetch CLU_RT_sequence_bottom
     CLU_RT_sequence_top CLU_RT_sequence_replace
@@ -33,5 +34,17 @@ foreach(symbol
   # Mach-O prefixes C symbols with one underscore; ELF does not.
   if(NOT symbols MATCHES "[ \t]T[ \t]+_?${symbol}(\r?\n|$)")
     message(FATAL_ERROR "Missing unmangled C definition: ${symbol}")
+  endif()
+endforeach()
+
+# Exported read-only data is R on ELF and S on Mach-O.
+foreach(symbol
+    CLU_RT_type_null CLU_RT_type_bool CLU_RT_type_int CLU_RT_type_real CLU_RT_type_char
+    CLU_RT_type_string CLU_RT_type_stream
+    CLU_RT_definition_array CLU_RT_definition_sequence CLU_RT_definition_record
+    CLU_RT_definition_struct CLU_RT_definition_oneof CLU_RT_definition_variant
+    CLU_RT_definition_proctype CLU_RT_definition_itertype)
+  if(NOT symbols MATCHES "[ \t][RS][ \t]+_?${symbol}(\r?\n|$)")
+    message(FATAL_ERROR "Missing unmangled C data definition: ${symbol}")
   endif()
 endforeach()

@@ -35,6 +35,35 @@ inline GcKind gc_kind(const void *object)
         return GcKind::Other;
     }
 }
+
+// Use up the collector's heap and stop it from growing or collecting, so that
+// every later allocation fails. Both kinds of object are used up, because each
+// has its own partly used blocks. So is every small size class: the collector
+// adds a byte to each request, so powers of two alone skip some classes.
+inline void exhaust_heap()
+{
+    GC_disable();
+    GC_set_max_heap_size(GC_get_heap_size());
+    for (size_t size = size_t{1} << 20; size > 0; size /= 2) {
+        while (GC_MALLOC(size) != nullptr) {
+        }
+        while (GC_MALLOC_ATOMIC(size) != nullptr) {
+        }
+    }
+    for (size_t size = 1; size <= 4096; size += 8) {
+        while (GC_MALLOC(size) != nullptr) {
+        }
+        while (GC_MALLOC_ATOMIC(size) != nullptr) {
+        }
+    }
+}
+
+// Undo exhaust_heap, so later allocations can collect or grow the heap.
+inline void restore_heap()
+{
+    GC_set_max_heap_size(0);
+    GC_enable();
+}
 } // namespace cluck::test
 
 #endif
