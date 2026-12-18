@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_cycle.clu
+---
+src: |
+  a = cluster [t: type] is f
+      rep = int
+      f = proc () where t has op[array[b[int]]]: proctype ()
+      end f
+  end a
+
+  b = cluster [t: type] is g
+      rep = int
+      g = proc () where t has op[a[int]]: proctype ()
+      end g
+  end b
+err: |
+  cluster 'a' restricts itself through an operation name at line 3, columns 32-45

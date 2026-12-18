@@ -20,6 +20,7 @@ res: |-
               Procedure {
                   name: "start_up",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

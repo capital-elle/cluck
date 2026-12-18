@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_missing.clu
+---
+src: |
+  need = proc [t: type] () where t has lt: proctype (t, t) returns (bool)
+  end need
+
+  bad = proc ()
+      need[bool]()
+  end bad
+err: |
+  'need' requires 'Bool$lt': type Bool has no operation 'lt' at line 5, columns 5-9

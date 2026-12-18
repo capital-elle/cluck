@@ -1,0 +1,12 @@
+bag = cluster [t: type] is make
+    where t has to_bag: proctype (t) returns (bag[t])
+    rep = t
+    make = proc (x: t) returns (cvt) return (x) end make
+end bag
+
+item = cluster is to_bag
+    rep = int
+    to_bag = proc (x: item) returns (bag[item])
+        return (bag[item]$make(x))
+    end to_bag
+end item

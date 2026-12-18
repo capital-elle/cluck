@@ -1,0 +1,309 @@
+//! Operations promised by a type parameter's `where` clause (CLU §13.4).
+
+use super::analyzer::{lookup_builtin, Analyzer, Binding};
+use super::const_eval::Evaluator;
+use super::error::SemanticError::{self, InvalidActuals};
+use super::instance::{substitute, Actual, Arguments};
+use super::sem_tree::{FormalId, Parameter, TypeSpec};
+use crate::parser::ast;
+use std::sync::Arc;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Requirement {
+    pub formal: Arc<FormalId>,
+    pub name: String,
+    pub actuals: Vec<Actual>,
+    pub typ: TypeSpec,
+}
+
+type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
+
+struct Check {
+    name: String,
+    bindings: Vec<(Parameter, Actual)>,
+    path: String,
+}
+
+impl Check {
+    fn new(name: &str, bindings: Bindings<'_>, path: String) -> Self {
+        Self {
+            name: name.into(),
+            bindings: bindings
+                .iter()
+                .map(|&(p, a)| (p.clone(), a.clone()))
+                .collect(),
+            path,
+        }
+    }
+}
+
+impl Analyzer<'_> {
+    pub(super) fn resolve_requirements(
+        &self,
+        restrictions: &[ast::Restriction],
+        inherited: &[Requirement],
+    ) -> Result<Vec<Requirement>, SemanticError> {
+        let mut result = vec![];
+        for restriction in restrictions {
+            let parameter = &restriction.parameter;
+            let formal = match self.lookup(&parameter.node) {
+                Some(Binding::Type(TypeSpec::Parameter(id))) if id.name == parameter.node => id,
+                _ => {
+                    return Err(InvalidActuals(format!(
+                        "'{}' in a where clause must be a type parameter",
+                        parameter.node
+                    ))
+                    .at(parameter.span))
+                }
+            };
+            let span = restriction.operations.first().and_then(|op| op.name.span);
+            let typ = self
+                .process_typespec(&restriction.typ)
+                .map_err(|e| e.at(span))?;
+            if !matches!(typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) {
+                return Err(InvalidActuals(format!(
+                    "expected a routine type in where clause, got {typ}"
+                ))
+                .at(span));
+            }
+            for op in &restriction.operations {
+                let actuals = Evaluator::new(self).operation_arguments(&op.arguments)?;
+                for (actual, arg) in actuals.iter().zip(&op.arguments) {
+                    self.check_operation_argument(actual)
+                        .map_err(|e| e.at(arg.span))?;
+                }
+                let name = &op.name.node;
+                if let Some(prev) = inherited
+                    .iter()
+                    .chain(&result)
+                    .find(|r| r.formal == *formal && r.name == *name && r.actuals == actuals)
+                {
+                    if prev.typ != typ {
+                        return Err(InvalidActuals(format!(
+                            "conflicting signatures for '{}${name}': {} and {typ}",
+                            formal.name, prev.typ
+                        ))
+                        .at(op.name.span));
+                    }
+                    continue;
+                }
+                result.push(Requirement {
+                    formal: formal.clone(),
+                    name: name.clone(),
+                    actuals,
+                    typ: typ.clone(),
+                });
+            }
+        }
+        Ok(result)
+    }
+
+    // §13.4 forbids type parameters in operation names. A cluster's public
+    // operation names also cannot depend on the cluster, even indirectly.
+    fn check_operation_argument(&self, arg: &Actual) -> Result<(), SemanticError> {
+        let Actual::Type(typ) = arg else {
+            return Ok(());
+        };
+        let owner = self.cur_cluster_name().filter(|c| {
+            self.signature_scope == *c
+                || self
+                    .signature_scope
+                    .split_once('$')
+                    .is_some_and(|(_, op)| self.exported_operation(c, op).is_ok())
+        });
+        let mut work = vec![typ];
+        let mut seen = std::collections::HashSet::new();
+        let mut clusters = std::collections::HashSet::new();
+        while let Some(t) = work.pop() {
+            if t.shared_node().is_some_and(|key| !seen.insert(key)) {
+                continue;
+            }
+            match t {
+                TypeSpec::Parameter(id) => {
+                    return Err(InvalidActuals(format!(
+                        "operation name cannot depend on type parameter '{}'",
+                        id.name
+                    )))
+                }
+                TypeSpec::Cluster(c) => {
+                    work.extend(c.actuals.iter().filter_map(Actual::as_type));
+                    if owner.is_none() || !clusters.insert(&c.name) {
+                        continue;
+                    }
+                    if owner == Some(&c.name) {
+                        return Err(InvalidActuals(format!(
+                            "cluster '{}' restricts itself through an operation name",
+                            c.name
+                        )));
+                    }
+                    let exported = self
+                        .lib
+                        .cluster(&c.name)
+                        .into_iter()
+                        .flatten()
+                        .filter(|(_, op)| op.exported)
+                        .map(|(name, _)| format!("{}${name}", c.name));
+                    for key in std::iter::once(c.name.clone()).chain(exported) {
+                        if let Some(reqs) = self.lib.requirements.get(&key) {
+                            work.extend(
+                                reqs.iter()
+                                    .flat_map(|r| &r.actuals)
+                                    .filter_map(Actual::as_type),
+                            );
+                        }
+                    }
+                }
+                TypeSpec::Array(t) | TypeSpec::Sequence(t) => work.push(t),
+                TypeSpec::Record(f)
+                | TypeSpec::Struct(f)
+                | TypeSpec::Variant(f)
+                | TypeSpec::Oneof(f) => work.extend(f.iter().map(|field| &field.typ)),
+                TypeSpec::Iterator(r) | TypeSpec::Procedure(r) => work.extend(
+                    r.args
+                        .iter()
+                        .chain(&r.results)
+                        .chain(r.signals.iter().flat_map(|s| &s.types)),
+                ),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn required_operation(
+        &self,
+        id: &FormalId,
+        name: &str,
+        actuals: &[Actual],
+    ) -> Result<&Requirement, SemanticError> {
+        [&id.owner, &self.signature_scope]
+            .into_iter()
+            .filter_map(|scope| self.lib.requirements.get(scope))
+            .flatten()
+            .find(|r| *r.formal == *id && r.name == name && r.actuals == actuals)
+            .ok_or_else(|| SemanticError::UnknownOperation {
+                typ: id.name.clone(),
+                name: format!("{name}{}", Arguments(actuals)),
+            })
+    }
+
+    pub(super) fn check_requirements(
+        &self,
+        name: &str,
+        bindings: Bindings<'_>,
+    ) -> Result<(), SemanticError> {
+        // Revisit headings after registration, when even later modules have signatures.
+        if self.defers_constants() || !self.lib.requirements.contains_key(name) {
+            return Ok(());
+        }
+
+        // Selecting a cluster operation can add more requirements. Keep these
+        // on a worklist so long chains don't grow the compiler's call stack.
+        let mut pending = vec![Check::new(name, bindings, String::new())];
+        let mut seen = vec![];
+        while let Some(check) = pending.pop() {
+            let key = (check.name, check.bindings);
+            if seen.contains(&key) {
+                continue;
+            }
+            let (name, parameters) = &key;
+            let bindings: Vec<_> = parameters.iter().map(|(p, a)| (p, a)).collect();
+            for req in &self.lib.requirements[name] {
+                let bound = |id: &FormalId| {
+                    bindings
+                        .iter()
+                        .find(|(p, _)| p.id().as_ref() == id)
+                        .map(|(_, a)| *a)
+                        .ok_or(SemanticError::InvalidState)
+                };
+                let Actual::Type(owner) = bound(&req.formal)? else {
+                    return Err(SemanticError::InvalidState);
+                };
+                let actuals = req
+                    .actuals
+                    .iter()
+                    .map(|arg| match arg {
+                        Actual::Parameter(id) => bound(id).cloned(),
+                        Actual::Type(t) => Ok(Actual::Type(substitute(t, &bindings))),
+                        _ => Ok(arg.clone()),
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                let want = substitute(&req.typ, &bindings);
+                let label = format!(
+                    "{}'{name}' requires '{owner}${}{}'",
+                    check.path,
+                    req.name,
+                    Arguments(&actuals)
+                );
+                let got = self
+                    .operation_type(owner, &req.name, &actuals, |op, args| {
+                        pending.push(Check::new(op, args, format!("{label}: ")));
+                    })
+                    .map_err(|e| InvalidActuals(format!("{label}: {e}")))?;
+                if got != want {
+                    return Err(InvalidActuals(format!(
+                        "{label} with type {want}, got {got}"
+                    )));
+                }
+            }
+            seen.push(key);
+        }
+        Ok(())
+    }
+
+    fn matches_parameter(&self, param: &Parameter, actual: &Actual) -> bool {
+        let Parameter::Constant(_, want) = param else {
+            return matches!(actual, Actual::Type(_));
+        };
+        match actual {
+            Actual::Type(_) => false,
+            Actual::Parameter(id) => self
+                .parameters(&id.owner)
+                .iter()
+                .any(|p| matches!(p, Parameter::Constant(other, t) if other == id && t == want)),
+            Actual::Int(_) => *want == TypeSpec::Int,
+            Actual::Bool(_) => *want == TypeSpec::Bool,
+            Actual::Real(_) => *want == TypeSpec::Real,
+            Actual::String(_) => *want == TypeSpec::String,
+            Actual::Char(_) => *want == TypeSpec::Char,
+            Actual::Null => *want == TypeSpec::Null,
+        }
+    }
+
+    fn operation_type(
+        &self,
+        owner: &TypeSpec,
+        name: &str,
+        actuals: &[Actual],
+        require: impl FnOnce(&str, Bindings<'_>),
+    ) -> Result<TypeSpec, SemanticError> {
+        match owner {
+            TypeSpec::Parameter(id) => Ok(self.required_operation(id, name, actuals)?.typ.clone()),
+            TypeSpec::Cluster(c) => {
+                let op = self.exported_operation(&c.name, name)?;
+                let qualified = format!("{}${name}", c.name);
+                let params = self.parameters(&qualified);
+                super::instance::check_parameter_count(&qualified, params.len(), actuals.len())?;
+                for (p, a) in params.iter().zip(actuals) {
+                    if !self.matches_parameter(p, a) {
+                        return Err(InvalidActuals(format!(
+                            "wrong kind of argument for parameter '{}'",
+                            p.id().name
+                        )));
+                    }
+                }
+                let bindings: Vec<_> = self
+                    .parameters(&c.name)
+                    .iter()
+                    .zip(&c.actuals)
+                    .chain(params.iter().zip(actuals))
+                    .collect();
+                if self.lib.requirements.contains_key(&qualified) {
+                    require(&qualified, &bindings);
+                }
+                Ok(substitute(&op.signature.value_type(), &bindings))
+            }
+            _ => Ok(lookup_builtin(owner, name, actuals.len())?.value_type()),
+        }
+    }
+}

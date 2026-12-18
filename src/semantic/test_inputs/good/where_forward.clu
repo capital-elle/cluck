@@ -1,0 +1,22 @@
+check = proc [t: type, n: int] (x: t) returns (bool)
+    where t has test[n]: predicate
+    predicate = proctype (t) returns (bool) signals (bad, other(t))
+    f = t$test[n]
+    return (f(x))
+end check
+
+forward = proc [u: type, m: int] (x: u) returns (bool)
+    where u has test[m]: proctype (u) returns (bool) signals (other(u), bad)
+    return (check[u, m](x))
+end forward
+
+flag = cluster is test
+    rep = int
+    test = proc [n: int] (x: cvt) returns (bool) signals (bad, other(cvt))
+        return (x = n)
+    end test
+end flag
+
+use = proc (x: flag) returns (bool)
+    return (forward[flag, 2](x))
+end use

@@ -1,0 +1,1 @@
+bad = proc [t: type] () where t has f[array[t]]: proctype () end bad

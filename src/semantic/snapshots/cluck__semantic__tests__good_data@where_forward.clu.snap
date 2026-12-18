@@ -1,0 +1,735 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/where_forward.clu
+---
+src: |
+  check = proc [t: type, n: int] (x: t) returns (bool)
+      where t has test[n]: predicate
+      predicate = proctype (t) returns (bool) signals (bad, other(t))
+      f = t$test[n]
+      return (f(x))
+  end check
+
+  forward = proc [u: type, m: int] (x: u) returns (bool)
+      where u has test[m]: proctype (u) returns (bool) signals (other(u), bad)
+      return (check[u, m](x))
+  end forward
+
+  flag = cluster is test
+      rep = int
+      test = proc [n: int] (x: cvt) returns (bool) signals (bad, other(cvt))
+          return (x = n)
+      end test
+  end flag
+
+  use = proc (x: flag) returns (bool)
+      return (forward[flag, 2](x))
+  end use
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "check",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "check",
+                              name: "t",
+                          },
+                      ),
+                      Constant(
+                          FormalId {
+                              owner: "check",
+                              name: "n",
+                          },
+                          Int,
+                      ),
+                  ],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Parameter(
+                              FormalId {
+                                  owner: "check",
+                                  name: "t",
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "check",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Bool,
+                                                              ],
+                                                              signals: [
+                                                                  ExceptionSpec {
+                                                                      name: "bad",
+                                                                      types: [],
+                                                                  },
+                                                                  ExceptionSpec {
+                                                                      name: "other",
+                                                                      types: [
+                                                                          Parameter(
+                                                                              FormalId {
+                                                                                  owner: "check",
+                                                                                  name: "t",
+                                                                              },
+                                                                          ),
+                                                                      ],
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Required(
+                                                              Requirement {
+                                                                  formal: FormalId {
+                                                                      owner: "check",
+                                                                      name: "t",
+                                                                  },
+                                                                  name: "test",
+                                                                  actuals: [
+                                                                      Parameter(
+                                                                          FormalId {
+                                                                              owner: "check",
+                                                                              name: "n",
+                                                                          },
+                                                                      ),
+                                                                  ],
+                                                                  typ: Procedure(
+                                                                      RoutineType {
+                                                                          args: [
+                                                                              Parameter(
+                                                                                  FormalId {
+                                                                                      owner: "check",
+                                                                                      name: "t",
+                                                                                  },
+                                                                              ),
+                                                                          ],
+                                                                          results: [
+                                                                              Bool,
+                                                                          ],
+                                                                          signals: [
+                                                                              ExceptionSpec {
+                                                                                  name: "bad",
+                                                                                  types: [],
+                                                                              },
+                                                                              ExceptionSpec {
+                                                                                  name: "other",
+                                                                                  types: [
+                                                                                      Parameter(
+                                                                                          FormalId {
+                                                                                              owner: "check",
+                                                                                              name: "t",
+                                                                                          },
+                                                                                      ),
+                                                                                  ],
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Parameter(
+                                                          FormalId {
+                                                              owner: "check",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "x",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "forward",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "forward",
+                              name: "u",
+                          },
+                      ),
+                      Constant(
+                          FormalId {
+                              owner: "forward",
+                              name: "m",
+                          },
+                          Int,
+                      ),
+                  ],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Parameter(
+                              FormalId {
+                                  owner: "forward",
+                                  name: "u",
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "forward",
+                                                                          name: "u",
+                                                                      },
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Bool,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 1080266103511099305,
+                                                                  name: "check",
+                                                                  enclosing: None,
+                                                                  actuals: [
+                                                                      Type(
+                                                                          Parameter(
+                                                                              FormalId {
+                                                                                  owner: "forward",
+                                                                                  name: "u",
+                                                                              },
+                                                                          ),
+                                                                      ),
+                                                                      Parameter(
+                                                                          FormalId {
+                                                                              owner: "forward",
+                                                                              name: "m",
+                                                                          },
+                                                                      ),
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Parameter(
+                                                          FormalId {
+                                                              owner: "forward",
+                                                              name: "u",
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "x",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "flag",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "flag$test",
+                              parameters: [
+                                  Constant(
+                                      FormalId {
+                                          owner: "flag$test",
+                                          name: "n",
+                                      },
+                                      Int,
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "flag",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Bool,
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "bad",
+                                      types: [],
+                                  },
+                                  ExceptionSpec {
+                                      name: "other",
+                                      types: [
+                                          Cluster(
+                                              "flag",
+                                          ),
+                                      ],
+                                  },
+                              ],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$equal,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "x",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Parameter(
+                                                                          FormalId {
+                                                                              owner: "flag$test",
+                                                                              name: "n",
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Cluster(
+                              "flag",
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Cluster(
+                                                                      "flag",
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Bool,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 1080266103511099305,
+                                                                  name: "forward",
+                                                                  enclosing: None,
+                                                                  actuals: [
+                                                                      Type(
+                                                                          Cluster(
+                                                                              "flag",
+                                                                          ),
+                                                                      ),
+                                                                      Int(
+                                                                          2,
+                                                                      ),
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Cluster(
+                                                          "flag",
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "x",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "check",
+          Proc {
+              name: "check",
+              args: [
+                  Parameter(
+                      FormalId {
+                          owner: "check",
+                          name: "t",
+                      },
+                  ),
+              ],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "flag",
+          Cluster {
+              name: "flag",
+              routines: {
+                  "test": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "flag",
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Bool,
+                              ],
+                          ),
+                          signals: [
+                              ExceptionSpec {
+                                  name: "bad",
+                                  types: [],
+                              },
+                              ExceptionSpec {
+                                  name: "other",
+                                  types: [
+                                      Cluster(
+                                          "flag",
+                                      ),
+                                  ],
+                              },
+                          ],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "forward",
+          Proc {
+              name: "forward",
+              args: [
+                  Parameter(
+                      FormalId {
+                          owner: "forward",
+                          name: "u",
+                      },
+                  ),
+              ],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [
+                  Cluster(
+                      "flag",
+                  ),
+              ],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "check",
+          "test_module",
+      ),
+      (
+          "flag",
+          "test_module",
+      ),
+      (
+          "forward",
+          "test_module",
+      ),
+      (
+          "use",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "check": [
+          Type(
+              FormalId {
+                  owner: "check",
+                  name: "t",
+              },
+          ),
+          Constant(
+              FormalId {
+                  owner: "check",
+                  name: "n",
+              },
+              Int,
+          ),
+      ],
+      "flag$test": [
+          Constant(
+              FormalId {
+                  owner: "flag$test",
+                  name: "n",
+              },
+              Int,
+          ),
+      ],
+      "forward": [
+          Type(
+              FormalId {
+                  owner: "forward",
+                  name: "u",
+              },
+          ),
+          Constant(
+              FormalId {
+                  owner: "forward",
+                  name: "m",
+              },
+              Int,
+          ),
+      ],
+  }
+   requirements: {
+      "check": [
+          Requirement {
+              formal: FormalId {
+                  owner: "check",
+                  name: "t",
+              },
+              name: "test",
+              actuals: [
+                  Parameter(
+                      FormalId {
+                          owner: "check",
+                          name: "n",
+                      },
+                  ),
+              ],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "check",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [
+                          ExceptionSpec {
+                              name: "bad",
+                              types: [],
+                          },
+                          ExceptionSpec {
+                              name: "other",
+                              types: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "check",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                          },
+                      ],
+                  },
+              ),
+          },
+      ],
+      "forward": [
+          Requirement {
+              formal: FormalId {
+                  owner: "forward",
+                  name: "u",
+              },
+              name: "test",
+              actuals: [
+                  Parameter(
+                      FormalId {
+                          owner: "forward",
+                          name: "m",
+                      },
+                  ),
+              ],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "forward",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [
+                          ExceptionSpec {
+                              name: "bad",
+                              types: [],
+                          },
+                          ExceptionSpec {
+                              name: "other",
+                              types: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "forward",
+                                          name: "u",
+                                      },
+                                  ),
+                              ],
+                          },
+                      ],
+                  },
+              ),
+          },
+      ],
+  }

@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_constant.clu
+---
+src: |
+  bad = proc [t: type] () where t has test: proctype () returns (bool)
+      flag = t$test()
+  end bad
+err: |
+  parameter 't' cannot be an operand in a constant expression at line 2, columns 12-20

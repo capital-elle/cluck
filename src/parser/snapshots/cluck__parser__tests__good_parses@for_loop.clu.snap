@@ -18,6 +18,7 @@ res: |-
               Procedure {
                   name: "run",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

@@ -27,6 +27,7 @@ res: |-
               Cluster {
                   name: "list",
                   parameters: [],
+                  restrictions: [],
                   operations: [
                       "cons",
                       "rest",
@@ -58,6 +59,7 @@ res: |-
                           Procedure {
                               name: "cons",
                               parameters: [],
+                              restrictions: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -127,6 +129,7 @@ res: |-
                           Procedure {
                               name: "rest",
                               parameters: [],
+                              restrictions: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -171,6 +174,7 @@ res: |-
                           Procedure {
                               name: "set_head",
                               parameters: [],
+                              restrictions: [],
                               arg_list: [
                                   Decl {
                                       names: [
@@ -216,6 +220,7 @@ res: |-
                           Procedure {
                               name: "head_of",
                               parameters: [],
+                              restrictions: [],
                               arg_list: [
                                   Decl {
                                       names: [

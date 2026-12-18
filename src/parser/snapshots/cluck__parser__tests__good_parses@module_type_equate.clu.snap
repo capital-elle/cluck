@@ -21,6 +21,7 @@ res: |-
               Procedure {
                   name: "f",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

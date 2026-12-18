@@ -30,6 +30,7 @@ res: |-
               Procedure {
                   name: "divmod",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -86,6 +87,7 @@ res: |-
               Procedure {
                   name: "mixed",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -174,6 +176,7 @@ res: |-
               Procedure {
                   name: "nested_calls",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -242,6 +245,7 @@ res: |-
               Procedure {
                   name: "stop",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [],
                   signals: [],

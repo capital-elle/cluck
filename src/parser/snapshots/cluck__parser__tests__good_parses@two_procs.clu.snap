@@ -25,6 +25,7 @@ res: |-
               Procedure {
                   name: "my_fun",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -79,6 +80,7 @@ res: |-
               Procedure {
                   name: "start_up",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Int,

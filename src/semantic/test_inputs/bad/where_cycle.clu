@@ -1,0 +1,11 @@
+a = cluster [t: type] is f
+    rep = int
+    f = proc () where t has op[array[b[int]]]: proctype ()
+    end f
+end a
+
+b = cluster [t: type] is g
+    rep = int
+    g = proc () where t has op[a[int]]: proctype ()
+    end g
+end b

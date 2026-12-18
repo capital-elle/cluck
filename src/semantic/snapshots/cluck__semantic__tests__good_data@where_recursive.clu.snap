@@ -1,0 +1,378 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/where_recursive.clu
+---
+src: |
+  bag = cluster [t: type] is make
+      where t has to_bag: proctype (t) returns (bag[t])
+      rep = t
+      make = proc (x: t) returns (cvt) return (x) end make
+  end bag
+
+  item = cluster is to_bag
+      rep = int
+      to_bag = proc (x: item) returns (bag[item])
+          return (bag[item]$make(x))
+      end to_bag
+  end item
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "bag",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "bag$make",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "bag",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "bag",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      bag(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "bag",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      bag(
+                                                          [
+                                                              Type(
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "bag",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ),
+                                                          ],
+                                                      ),
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Parameter(
+                                                              FormalId {
+                                                                  owner: "bag",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "x",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "item",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "item$to_bag",
+                              parameters: [],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Cluster(
+                                          "item",
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      bag(
+                                          [
+                                              Type(
+                                                  Cluster(
+                                                      "item",
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      bag(
+                                                          [
+                                                              Type(
+                                                                  Cluster(
+                                                                      "item",
+                                                                  ),
+                                                              ),
+                                                          ],
+                                                      ),
+                                                  ),
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Indirect(
+                                                              TypedExpression {
+                                                                  typ: Procedure(
+                                                                      RoutineType {
+                                                                          args: [
+                                                                              Cluster(
+                                                                                  "item",
+                                                                              ),
+                                                                          ],
+                                                                          results: [
+                                                                              Cluster(
+                                                                                  bag(
+                                                                                      [
+                                                                                          Type(
+                                                                                              Cluster(
+                                                                                                  "item",
+                                                                                              ),
+                                                                                          ),
+                                                                                      ],
+                                                                                  ),
+                                                                              ),
+                                                                          ],
+                                                                          signals: [],
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Instance(
+                                                                          Instance {
+                                                                              fingerprint: 9674506374612605292,
+                                                                              name: "bag$make",
+                                                                              enclosing: Some(
+                                                                                  bag(
+                                                                                      [
+                                                                                          Type(
+                                                                                              Cluster(
+                                                                                                  "item",
+                                                                                              ),
+                                                                                          ),
+                                                                                      ],
+                                                                                  ),
+                                                                              ),
+                                                                              actuals: [],
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Cluster(
+                                                                      "item",
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "x",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "bag",
+          Cluster {
+              name: "bag",
+              routines: {
+                  "make": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "bag",
+                                      name: "t",
+                                  },
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      bag(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "bag",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "item",
+          Cluster {
+              name: "item",
+              routines: {
+                  "to_bag": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "item",
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      bag(
+                                          [
+                                              Type(
+                                                  Cluster(
+                                                      "item",
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "bag",
+          "test_module",
+      ),
+      (
+          "item",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "bag": [
+          Type(
+              FormalId {
+                  owner: "bag",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "bag": [
+          Requirement {
+              formal: FormalId {
+                  owner: "bag",
+                  name: "t",
+              },
+              name: "to_bag",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "bag",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Cluster(
+                              bag(
+                                  [
+                                      Type(
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "bag",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ),
+                                  ],
+                              ),
+                          ),
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

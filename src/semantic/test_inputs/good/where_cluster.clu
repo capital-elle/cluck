@@ -1,0 +1,15 @@
+box = cluster [t: type] is smaller, same
+    where t has equal: proctype (t, t) returns (bool)
+    rep = t
+    smaller = proc (a, b: cvt) returns (bool)
+        where t has lt: proctype (t, t) returns (bool)
+        return (~t$equal(a, b) cand t$lt(a, b))
+    end smaller
+    same = proc (a, b: cvt) returns (bool)
+        return (a = b)
+    end same
+end box
+
+use = proc (a, b: box[bool]) returns (bool)
+    return (box[bool]$same(a, b))
+end use

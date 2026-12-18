@@ -1,0 +1,8 @@
+each = iter [t: type] (x: t) yields (char)
+    where t has chars: itertype (t) yields (char)
+    for c: char in t$chars(x) do yield (c) end
+end each
+
+run = proc ()
+    for c: char in each[string]("abc") do end
+end run

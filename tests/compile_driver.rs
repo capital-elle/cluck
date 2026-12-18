@@ -306,3 +306,41 @@ fn a_signature_constant_can_name_an_operation_from_a_later_file() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn where_checks_use_the_spec_even_when_it_follows_the_caller() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("max.spc"),
+        "max = proc [t: type] (a, b: t) returns (t)
+            where t has lt: proctype (t, t) returns (bool)
+        end max",
+    )
+    .unwrap();
+    let args = ["--semantic", "caller.clu", "max.spc"];
+    let caller = dir.join("caller.clu");
+    fs::write(&caller, "pick = proc () f = max[int] end pick").unwrap();
+    assert!(compile(dir, true, &args).status.success());
+    fs::write(&caller, "pick = proc () f = max[bool] end pick").unwrap();
+    let rejected = compile(dir, true, &args);
+    assert!(!rejected.status.success());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("'max' requires 'Bool$lt'"));
+}
+
+#[test]
+fn required_operation_dispatch_stops_before_object_emission() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("max.clu"),
+        include_str!("../src/semantic/test_inputs/good/where_max.clu"),
+    )
+    .unwrap();
+    let result = compile(dir, true, &["max.clu"]);
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stderr).contains("calling or loading a where operation")
+    );
+    assert!(!dir.join("max.clu.o").exists());
+}

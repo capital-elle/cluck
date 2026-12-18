@@ -1,0 +1,289 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/where_iterator.clu
+---
+src: |
+  each = iter [t: type] (x: t) yields (char)
+      where t has chars: itertype (t) yields (char)
+      for c: char in t$chars(x) do yield (c) end
+  end each
+
+  run = proc ()
+      for c: char in each[string]("abc") do end
+  end run
+res: |-
+  Module {
+      components: [
+          Iterator(
+              Iter {
+                  name: "each",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "each",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Parameter(
+                              FormalId {
+                                  owner: "each",
+                                  name: "t",
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  yields: [
+                      Char,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "c",
+                                      Char,
+                                  ),
+                              ],
+                              iterator: Indirect(
+                                  TypedExpression {
+                                      typ: Iterator(
+                                          RoutineType {
+                                              args: [
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "each",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ],
+                                              results: [
+                                                  Char,
+                                              ],
+                                              signals: [],
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Required(
+                                              Requirement {
+                                                  formal: FormalId {
+                                                      owner: "each",
+                                                      name: "t",
+                                                  },
+                                                  name: "chars",
+                                                  actuals: [],
+                                                  typ: Iterator(
+                                                      RoutineType {
+                                                          args: [
+                                                              Parameter(
+                                                                  FormalId {
+                                                                      owner: "each",
+                                                                      name: "t",
+                                                                  },
+                                                              ),
+                                                          ],
+                                                          results: [
+                                                              Char,
+                                                          ],
+                                                          signals: [],
+                                                      },
+                                                  ),
+                                              },
+                                          ),
+                                      ),
+                                  },
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "each",
+                                              name: "t",
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "x",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [
+                                      Yield(
+                                          [
+                                              TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "c",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "run",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "c",
+                                      Char,
+                                  ),
+                              ],
+                              iterator: Indirect(
+                                  TypedExpression {
+                                      typ: Iterator(
+                                          RoutineType {
+                                              args: [
+                                                  String,
+                                              ],
+                                              results: [
+                                                  Char,
+                                              ],
+                                              signals: [],
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Instance(
+                                              Instance {
+                                                  fingerprint: 9371614410819811976,
+                                                  name: "each",
+                                                  enclosing: None,
+                                                  actuals: [
+                                                      Type(
+                                                          String,
+                                                      ),
+                                                  ],
+                                              },
+                                          ),
+                                      ),
+                                  },
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          StringLiteral(
+                                              "abc",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "each",
+          Iter {
+              name: "each",
+              args: [
+                  Parameter(
+                      FormalId {
+                          owner: "each",
+                          name: "t",
+                      },
+                  ),
+              ],
+              yields: [
+                  Char,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "each",
+          "test_module",
+      ),
+      (
+          "run",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "each": [
+          Type(
+              FormalId {
+                  owner: "each",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "each": [
+          Requirement {
+              formal: FormalId {
+                  owner: "each",
+                  name: "t",
+              },
+              name: "chars",
+              actuals: [],
+              typ: Iterator(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "each",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Char,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

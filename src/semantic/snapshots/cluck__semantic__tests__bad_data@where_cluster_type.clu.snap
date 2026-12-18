@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_cluster_type.clu
+---
+src: |
+  box = cluster [t: type] is make where t has lt: proctype (t, t) returns (bool)
+      rep = t
+      make = proc (x: t) returns (cvt) return (x) end make
+  end box
+
+  bad = proc (b: box[bool])
+  end bad
+err: |
+  'box' requires 'Bool$lt': type Bool has no operation 'lt' at line 6, columns 20-24

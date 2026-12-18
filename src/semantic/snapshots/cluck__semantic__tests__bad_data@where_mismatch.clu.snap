@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_mismatch.clu
+---
+src: |
+  need = proc [t: type] () where t has add: proctype (t, t) returns (t)
+  end need
+
+  bad = proc ()
+      f = need[int]
+  end bad
+err: |
+  'need' requires 'Int$add' with type proctype(Int, Int) returns(Int), got proctype(Int, Int) returns(Int) signals(overflow) at line 5, columns 9-18

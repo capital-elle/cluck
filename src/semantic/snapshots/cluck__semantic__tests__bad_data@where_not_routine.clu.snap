@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_not_routine.clu
+---
+src: |
+  bad = proc [t: type] () where t has f: int end bad
+err: |
+  expected a routine type in where clause, got Int at line 1, columns 37-38

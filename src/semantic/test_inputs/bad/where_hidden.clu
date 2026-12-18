@@ -1,0 +1,12 @@
+item = cluster is make
+    rep = int
+    make = proc () returns (cvt) return (1) end make
+    copy = proc (x: cvt) returns (cvt) return (x) end copy
+end item
+
+need = proc [t: type] () where t has copy: proctype (t) returns (t)
+end need
+
+bad = proc ()
+    need[item]()
+end bad

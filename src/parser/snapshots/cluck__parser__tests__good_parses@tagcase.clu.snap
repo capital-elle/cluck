@@ -49,6 +49,7 @@ res: |-
               Procedure {
                   name: "area",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [

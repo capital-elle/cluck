@@ -20,6 +20,7 @@ res: |-
               Procedure {
                   name: "echo",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [

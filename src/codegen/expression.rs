@@ -93,6 +93,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             sem_tree::Primary::BuiltinRef(op) => Ok(builtin_record(op, context)?
                 .as_pointer_value()
                 .as_any_value_enum()),
+            sem_tree::Primary::Required(_) => Err(CodeGenError::RequiredOperation),
             sem_tree::Primary::Instance(instance) => {
                 Ok(super::instance::record(instance, context)?.as_any_value_enum())
             }

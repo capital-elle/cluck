@@ -1,0 +1,20 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_hidden.clu
+---
+src: |
+  item = cluster is make
+      rep = int
+      make = proc () returns (cvt) return (1) end make
+      copy = proc (x: cvt) returns (cvt) return (x) end copy
+  end item
+
+  need = proc [t: type] () where t has copy: proctype (t) returns (t)
+  end need
+
+  bad = proc ()
+      need[item]()
+  end bad
+err: |
+  'need' requires 'item$copy': type item has no operation 'copy' at line 11, columns 5-9

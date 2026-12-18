@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_wrong_argument.clu
+---
+src: |
+  need = proc [t: type] () where t has f[1]: proctype ()
+  end need
+  bad = proc [t: type] () where t has f[2]: proctype ()
+      need[t]()
+  end bad
+err: |
+  'need' requires 't$f[1]': type t has no operation 'f[1]' at line 4, columns 5-9

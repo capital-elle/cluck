@@ -77,11 +77,25 @@ pub enum ParameterKind {
     Constant(TypeSpec),
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Restriction {
+    pub parameter: Spanned<String>,
+    pub operations: Vec<OperationName>,
+    pub typ: TypeSpec,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OperationName {
+    pub name: Spanned<String>,
+    pub arguments: Vec<Spanned<Constant>>,
+}
+
 /// A cluster definition (CLU §13.3), which implements a new data type.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
     pub name: String,
     pub parameters: Vec<Parameter>,
+    pub restrictions: Vec<Restriction>,
     /// The names in the `is` list: the type's operations, in source order.
     pub operations: Vec<Spanned<String>>,
     /// The equates before and after `rep`. They form one group (§8.3), so where each one sat
@@ -115,6 +129,7 @@ impl Routine {
 pub struct Procedure {
     pub name: String,
     pub parameters: Vec<Parameter>,
+    pub restrictions: Vec<Restriction>,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
     pub signals: Vec<ExceptionSpec>,
@@ -126,6 +141,7 @@ pub struct Procedure {
 pub struct Iter {
     pub name: String,
     pub parameters: Vec<Parameter>,
+    pub restrictions: Vec<Restriction>,
     pub arg_list: Vec<Decl>,
     pub yields: Vec<TypeSpec>,
     pub signals: Vec<ExceptionSpec>,

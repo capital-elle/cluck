@@ -1,0 +1,6 @@
+need = proc [t: type] () where t has add: proctype (t, t) returns (t)
+end need
+
+bad = proc ()
+    f = need[int]
+end bad

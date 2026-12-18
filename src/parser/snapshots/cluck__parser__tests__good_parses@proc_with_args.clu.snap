@@ -12,6 +12,7 @@ res: |-
               Procedure {
                   name: "gt",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [
@@ -82,6 +83,7 @@ res: |-
               Procedure {
                   name: "start_up",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Int,

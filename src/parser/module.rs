@@ -46,7 +46,7 @@ pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
 }
 
 /// Parse a cluster definition after `name = cluster`:
-/// cluster      = idn "=" "cluster" [parms] "is" idn, ... cluster_body "end" idn
+/// cluster      = idn "=" "cluster" [parms] "is" idn, ... [where] cluster_body "end" idn
 /// cluster_body = { equate } "rep" "=" type_spec { equate } { own_var } routine { routine }
 fn parse_cluster(ts: &mut TokenStream, name: String) -> Result<ast::Cluster, ParseError> {
     let parameters = parse_parameters(ts)?;
@@ -55,6 +55,7 @@ fn parse_cluster(ts: &mut TokenStream, name: String) -> Result<ast::Cluster, Par
     while ts.eat_if(&Token::Comma) {
         operations.push(parse_spanned_identifier(ts)?);
     }
+    let restrictions = parse_where(ts)?;
     ts.skip_semi();
 
     let mut equates = parse_module_equate_list(ts)?;
@@ -89,6 +90,7 @@ fn parse_cluster(ts: &mut TokenStream, name: String) -> Result<ast::Cluster, Par
     Ok(ast::Cluster {
         name,
         parameters,
+        restrictions,
         operations,
         equates,
         rep,
@@ -122,8 +124,43 @@ fn parse_parameters(ts: &mut TokenStream) -> Result<Vec<ast::Parameter>, ParseEr
     })
 }
 
+fn parse_where(ts: &mut TokenStream) -> Result<Vec<ast::Restriction>, ParseError> {
+    let mut restrictions = vec![];
+    if !ts.eat_if(&Token::Where) {
+        return Ok(restrictions);
+    }
+    let mut parameter = parse_spanned_identifier(ts)?;
+    ts.expect_next(&Token::Has)?;
+    loop {
+        let mut operations = vec![];
+        loop {
+            operations.push(ast::OperationName {
+                name: parse_spanned_identifier(ts)?,
+                arguments: super::expression::parse_constant_parameters(ts)?,
+            });
+            if !ts.eat_if(&Token::Comma) {
+                break;
+            }
+        }
+        ts.expect_next(&Token::Colon)?;
+        restrictions.push(ast::Restriction {
+            parameter: parameter.clone(),
+            operations,
+            typ: parse_typespec(ts)?,
+        });
+        if !ts.eat_if(&Token::Comma) {
+            return Ok(restrictions);
+        }
+        if matches!(ts.peek_n(2), [Token::Identifier(_), Token::Has]) {
+            parameter = parse_spanned_identifier(ts)?;
+            ts.advance();
+        }
+    }
+}
+
 struct RoutineParts {
     parameters: Vec<ast::Parameter>,
+    restrictions: Vec<ast::Restriction>,
     arg_list: Vec<ast::Decl>,
     results: Vec<ast::TypeSpec>,
     signals: Vec<ast::ExceptionSpec>,
@@ -136,6 +173,7 @@ fn parse_proc(ts: &mut TokenStream, name: String) -> Result<ast::Procedure, Pars
     Ok(ast::Procedure {
         name,
         parameters: parts.parameters,
+        restrictions: parts.restrictions,
         arg_list: parts.arg_list,
         returns: parts.results,
         signals: parts.signals,
@@ -149,6 +187,7 @@ fn parse_iter(ts: &mut TokenStream, name: String) -> Result<ast::Iter, ParseErro
     Ok(ast::Iter {
         name,
         parameters: parts.parameters,
+        restrictions: parts.restrictions,
         arg_list: parts.arg_list,
         yields: parts.results,
         signals: parts.signals,
@@ -167,6 +206,7 @@ fn parse_routine_parts(
     ts.expect_next(&Token::RParen)?;
 
     let (results, signals) = parse_outputs(ts, results_keyword)?;
+    let restrictions = parse_where(ts)?;
     ts.skip_semi();
 
     let body = parse_routine_body(ts)?;
@@ -174,6 +214,7 @@ fn parse_routine_parts(
     parse_end_name(ts, name)?;
     Ok(RoutineParts {
         parameters,
+        restrictions,
         arg_list,
         results,
         signals,

@@ -25,6 +25,7 @@ res: |-
               Procedure {
                   name: "pair",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [],
                   returns: [
                       Int,
@@ -57,6 +58,7 @@ res: |-
               Procedure {
                   name: "counter",
                   parameters: [],
+                  restrictions: [],
                   arg_list: [
                       Decl {
                           names: [

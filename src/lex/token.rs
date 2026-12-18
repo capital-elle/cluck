@@ -39,6 +39,8 @@ pub enum TokenKind {
     Signals,
     Except,
     When,
+    Where,
+    Has,
     Others,
     Resignal,
     Exit,
@@ -139,6 +141,8 @@ impl TokenKind {
             TokenKind::Signals => "signals",
             TokenKind::Except => "except",
             TokenKind::When => "when",
+            TokenKind::Where => "where",
+            TokenKind::Has => "has",
             TokenKind::Others => "others",
             TokenKind::Resignal => "resignal",
             TokenKind::Exit => "exit",
@@ -310,6 +314,10 @@ pub enum Token {
     Except,
     #[regex("(?i)when")]
     When,
+    #[regex("(?i)where")]
+    Where,
+    #[regex("(?i)has")]
+    Has,
     #[regex("(?i)others")]
     Others,
     #[regex("(?i)resignal")]
@@ -548,6 +556,8 @@ impl Token {
             Token::Signals => TokenKind::Signals,
             Token::Except => TokenKind::Except,
             Token::When => TokenKind::When,
+            Token::Where => TokenKind::Where,
+            Token::Has => TokenKind::Has,
             Token::Others => TokenKind::Others,
             Token::Resignal => TokenKind::Resignal,
             Token::Exit => TokenKind::Exit,
