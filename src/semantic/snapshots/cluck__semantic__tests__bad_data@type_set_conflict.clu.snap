@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_conflict.clu
+---
+src: |
+  items = {s | s has f: itertype () yields (s)}
+  p = proc [t: type] () where t has f: proctype (), t in items end p
+err: |
+  conflicting signatures for 't$f': proctype() and itertype() yields(t) at line 2, columns 56-61

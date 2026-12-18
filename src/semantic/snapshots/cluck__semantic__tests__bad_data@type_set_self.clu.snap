@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_self.clu
+---
+src: |
+  needs = {s | s has op[a[int]]: proctype ()}
+  a = cluster [t: type] is f
+      rep = int
+      f = proc () where t in needs end f
+  end a
+err: |
+  cluster 'a' restricts itself through an operation name at line 4, columns 28-33

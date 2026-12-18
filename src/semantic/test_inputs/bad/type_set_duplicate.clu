@@ -1,0 +1,4 @@
+p = proc [t: type] () where t in {s | s has f: sig
+    sig = proctype (s)
+    sig = itertype (s)}
+end p

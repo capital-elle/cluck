@@ -1,0 +1,256 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/type_set_scope.clu
+---
+src: |
+  box = cluster [t: type] is convert
+      rep = t
+      outer = t
+      converts = {t | t has from: proctype (outer) returns (t)}
+      convert = proc [u: type] (x: t) returns (u) where u in converts
+          return (u$from(x))
+      end convert
+  end box
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "box",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "box$convert",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "box",
+                                          name: "t",
+                                      },
+                                  ),
+                                  Type(
+                                      FormalId {
+                                          owner: "box$convert",
+                                          name: "u",
+                                      },
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "box",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "box$convert",
+                                          name: "u",
+                                      },
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Parameter(
+                                                      FormalId {
+                                                          owner: "box$convert",
+                                                          name: "u",
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Indirect(
+                                                              TypedExpression {
+                                                                  typ: Procedure(
+                                                                      RoutineType {
+                                                                          args: [
+                                                                              Parameter(
+                                                                                  FormalId {
+                                                                                      owner: "box",
+                                                                                      name: "t",
+                                                                                  },
+                                                                              ),
+                                                                          ],
+                                                                          results: [
+                                                                              Parameter(
+                                                                                  FormalId {
+                                                                                      owner: "box$convert",
+                                                                                      name: "u",
+                                                                                  },
+                                                                              ),
+                                                                          ],
+                                                                          signals: [],
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Required(
+                                                                          Requirement {
+                                                                              formal: FormalId {
+                                                                                  owner: "box$convert",
+                                                                                  name: "u",
+                                                                              },
+                                                                              name: "from",
+                                                                              actuals: [],
+                                                                              typ: Procedure(
+                                                                                  RoutineType {
+                                                                                      args: [
+                                                                                          Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "box",
+                                                                                                  name: "t",
+                                                                                              },
+                                                                                          ),
+                                                                                      ],
+                                                                                      results: [
+                                                                                          Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "box$convert",
+                                                                                                  name: "u",
+                                                                                              },
+                                                                                          ),
+                                                                                      ],
+                                                                                      signals: [],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Parameter(
+                                                                      FormalId {
+                                                                          owner: "box",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "x",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "box",
+          Cluster {
+              name: "box",
+              routines: {
+                  "convert": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "box",
+                                      name: "t",
+                                  },
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "box$convert",
+                                          name: "u",
+                                      },
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "box",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "box": [
+          Type(
+              FormalId {
+                  owner: "box",
+                  name: "t",
+              },
+          ),
+      ],
+      "box$convert": [
+          Type(
+              FormalId {
+                  owner: "box$convert",
+                  name: "u",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "box$convert": [
+          Requirement {
+              formal: FormalId {
+                  owner: "box$convert",
+                  name: "u",
+              },
+              name: "from",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "box",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Parameter(
+                              FormalId {
+                                  owner: "box$convert",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

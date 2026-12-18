@@ -1,0 +1,8 @@
+tests = {s | s has test[n]: proctype (s)
+    n = one + 1
+    one = 1}
+other = {s | s has f: proctype (s)
+    n = later}
+
+p = proc [t: type] () where t in tests, t in other end p
+later = proc () end later

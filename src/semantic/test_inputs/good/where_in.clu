@@ -1,0 +1,18 @@
+ordered = comparable
+comparable = {s | s has lt: compare
+    compare = proctype (item, item) returns (answer)
+    item = s}
+answer = bool
+
+less = proc [t: type] (a, b: t) returns (bool) where t in ordered
+    return (a < b)
+end less
+
+check = proc [u: type] (x: u) returns (bool)
+    where u in {u | u has lt: proctype (u, u) returns (bool)}
+    return (less[u](x, x))
+end check
+
+pick = proc () returns (bool)
+    return (check[int](3))
+end pick

@@ -1,0 +1,7 @@
+bag = cluster [t: type] is make where t has lt: proctype (t, t) returns (bool)
+    rep = t
+    make = proc (x: t) returns (cvt) return (x) end make
+end bag
+p = proc [u: type] ()
+    packable = {s | s has pack: proctype (s) returns (bag[u])}
+end p

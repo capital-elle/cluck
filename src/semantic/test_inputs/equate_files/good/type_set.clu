@@ -1,0 +1,3 @@
+p = proc [t: type] () where t in local
+    local = tests
+end p

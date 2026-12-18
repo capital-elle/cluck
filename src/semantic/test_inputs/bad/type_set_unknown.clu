@@ -1,0 +1,1 @@
+p = proc [t: type] () where t in missing end p

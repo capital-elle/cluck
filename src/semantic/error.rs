@@ -146,6 +146,7 @@ pub enum SemanticError {
     NotAType(String),
     /// An expression names a type equate, which has no value.
     NotAValue(String),
+    TypeSetAsValue(String),
     /// A sequence constructor gives a low bound, which only array constructors take.
     SequenceLowBound,
     /// `rep` is used outside a cluster (CLU §13.3).
@@ -297,6 +298,7 @@ impl fmt::Display for SemanticError {
                 write!(f, "iterator '{name}' can only be invoked by a for statement")
             }
             SemanticError::NotAType(name) => write!(f, "'{name}' is not a type"),
+            SemanticError::TypeSetAsValue(name) => write!(f, "type set '{name}' cannot be used as a value"),
             SemanticError::NotAValue(name) => write!(f, "'{name}' is a type, not a value"),
             SemanticError::SequenceLowBound => {
                 f.write_str("a sequence constructor takes no low bound")

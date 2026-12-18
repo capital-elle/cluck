@@ -1,0 +1,509 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/where_in.clu
+---
+src: |
+  ordered = comparable
+  comparable = {s | s has lt: compare
+      compare = proctype (item, item) returns (answer)
+      item = s}
+  answer = bool
+
+  less = proc [t: type] (a, b: t) returns (bool) where t in ordered
+      return (a < b)
+  end less
+
+  check = proc [u: type] (x: u) returns (bool)
+      where u in {u | u has lt: proctype (u, u) returns (bool)}
+      return (less[u](x, x))
+  end check
+
+  pick = proc () returns (bool)
+      return (check[int](3))
+  end pick
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "less",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "less",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Parameter(
+                              FormalId {
+                                  owner: "less",
+                                  name: "t",
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "less",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "less",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Bool,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Required(
+                                                              Requirement {
+                                                                  formal: FormalId {
+                                                                      owner: "less",
+                                                                      name: "t",
+                                                                  },
+                                                                  name: "lt",
+                                                                  actuals: [],
+                                                                  typ: Procedure(
+                                                                      RoutineType {
+                                                                          args: [
+                                                                              Parameter(
+                                                                                  FormalId {
+                                                                                      owner: "less",
+                                                                                      name: "t",
+                                                                                  },
+                                                                              ),
+                                                                              Parameter(
+                                                                                  FormalId {
+                                                                                      owner: "less",
+                                                                                      name: "t",
+                                                                                  },
+                                                                              ),
+                                                                          ],
+                                                                          results: [
+                                                                              Bool,
+                                                                          ],
+                                                                          signals: [],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Parameter(
+                                                          FormalId {
+                                                              owner: "less",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "a",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Parameter(
+                                                          FormalId {
+                                                              owner: "less",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "b",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "check",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "check",
+                              name: "u",
+                          },
+                      ),
+                  ],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Parameter(
+                              FormalId {
+                                  owner: "check",
+                                  name: "u",
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "check",
+                                                                          name: "u",
+                                                                      },
+                                                                  ),
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "check",
+                                                                          name: "u",
+                                                                      },
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Bool,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 2004153768962810162,
+                                                                  name: "less",
+                                                                  enclosing: None,
+                                                                  actuals: [
+                                                                      Type(
+                                                                          Parameter(
+                                                                              FormalId {
+                                                                                  owner: "check",
+                                                                                  name: "u",
+                                                                              },
+                                                                          ),
+                                                                      ),
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Parameter(
+                                                          FormalId {
+                                                              owner: "check",
+                                                              name: "u",
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "x",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Parameter(
+                                                          FormalId {
+                                                              owner: "check",
+                                                              name: "u",
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "x",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "pick",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Int,
+                                                              ],
+                                                              results: [
+                                                                  Bool,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 5816816991530408423,
+                                                                  name: "check",
+                                                                  enclosing: None,
+                                                                  actuals: [
+                                                                      Type(
+                                                                          Int,
+                                                                      ),
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              3,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "check",
+          Proc {
+              name: "check",
+              args: [
+                  Parameter(
+                      FormalId {
+                          owner: "check",
+                          name: "u",
+                      },
+                  ),
+              ],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "less",
+          Proc {
+              name: "less",
+              args: [
+                  Parameter(
+                      FormalId {
+                          owner: "less",
+                          name: "t",
+                      },
+                  ),
+                  Parameter(
+                      FormalId {
+                          owner: "less",
+                          name: "t",
+                      },
+                  ),
+              ],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "pick",
+          Proc {
+              name: "pick",
+              args: [],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "check",
+          "test_module",
+      ),
+      (
+          "less",
+          "test_module",
+      ),
+      (
+          "pick",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "check": [
+          Type(
+              FormalId {
+                  owner: "check",
+                  name: "u",
+              },
+          ),
+      ],
+      "less": [
+          Type(
+              FormalId {
+                  owner: "less",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "check": [
+          Requirement {
+              formal: FormalId {
+                  owner: "check",
+                  name: "u",
+              },
+              name: "lt",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "check",
+                                  name: "u",
+                              },
+                          ),
+                          Parameter(
+                              FormalId {
+                                  owner: "check",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+      "less": [
+          Requirement {
+              formal: FormalId {
+                  owner: "less",
+                  name: "t",
+              },
+              name: "lt",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "less",
+                                  name: "t",
+                              },
+                          ),
+                          Parameter(
+                              FormalId {
+                                  owner: "less",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

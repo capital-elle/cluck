@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_value.clu
+---
+src: |
+  ordered = {s | s has lt: proctype (s, s) returns (bool)}
+  p = proc ()
+      x: int := ordered
+  end p
+err: |
+  type set 'ordered' cannot be used as a value at line 3, columns 15-22

@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_free_type.clu
+---
+src: |
+  bag = cluster [t: type] is make where t has lt: proctype (t, t) returns (bool)
+      rep = t
+      make = proc (x: t) returns (cvt) return (x) end make
+  end bag
+  p = proc [u: type] ()
+      packable = {s | s has pack: proctype (s) returns (bag[u])}
+  end p
+err: |
+  'bag' requires 'u$lt': type u has no operation 'lt' at line 6, columns 59-60

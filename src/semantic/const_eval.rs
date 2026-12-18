@@ -5,6 +5,7 @@
 //! emits for the same operations at run time: a condition that would signal at run time is a
 //! compile-time error here.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ use super::builtins::{
 };
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
+use super::requirements::TypeSet;
 use super::sem_tree::{Expression, FormalId, Primary, RoutineType, TypeSpec, TypedExpression};
 
 /// The value of a constant expression.
@@ -128,6 +130,7 @@ impl ConstValue {
 pub enum EquateValue {
     Constant(ConstValue),
     Type(TypeSpec),
+    TypeSet(Arc<TypeSet>),
     /// A constant left unevaluated while signatures are resolved.
     Deferred(String),
 }
@@ -169,44 +172,9 @@ fn evaluate_group(
     equates: &[ast::SpannedEquate],
     cluster: Option<&str>,
 ) -> Result<Vec<(String, EquateValue)>, SemanticError> {
-    let mut index = HashMap::with_capacity(equates.len());
-    for (i, equate) in equates.iter().enumerate() {
-        let name = equate.node.name.as_str();
-        if analyzer.in_scope(name) || index.insert(name, i).is_some() {
-            return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(equate.span));
-        }
-    }
-    let (order, needed) = dependency_order(equates, &index, analyzer)?;
-    let mut evaluator = Evaluator {
-        analyzer,
-        cluster,
-        index,
-        values: vec![None; equates.len()],
-    };
-    for i in order {
-        let equate = &equates[i];
-        let defer = analyzer.defers_constants()
-            && !needed[i]
-            && match &equate.node.value {
-                ast::Constant::Type(_) | ast::Constant::TypeSet(_) => false,
-                ast::Constant::Name(n) => !matches!(
-                    evaluator.named_type(&n.node),
-                    Ok(_) | Err(SemanticError::MissingParameters(_))
-                ),
-                ast::Constant::Bracketed(e) => !matches!(&e.node,
-                        ast::Expression::Primary(ast::Primary::Instance(name, _))
-                            if !evaluator.index.contains_key(name.as_str()) && analyzer.is_cluster(name)),
-                ast::Constant::Expression(_) => true,
-            };
-        let value = if defer {
-            EquateValue::Deferred(analyzer.constant_key(&equate.node.name))
-        } else {
-            evaluator
-                .equate(&equate.node.value)
-                .map_err(|e| e.at(equate.span))?
-        };
-        evaluator.values[i] = Some(value);
-    }
+    let mut evaluator = Evaluator::new(analyzer);
+    evaluator.cluster = cluster;
+    evaluator.evaluate_group(equates)?;
     equates
         .iter()
         .zip(evaluator.values)
@@ -257,7 +225,7 @@ enum Visit {
 fn dependency_order(
     equates: &[ast::SpannedEquate],
     index: &HashMap<&str, usize>,
-    analyzer: &Analyzer,
+    is_needed: impl Fn(&str) -> bool,
 ) -> Result<(Vec<usize>, Vec<bool>), SemanticError> {
     let references: Vec<_> = equates
         .iter()
@@ -299,14 +267,7 @@ fn dependency_order(
             }
         }
     }
-    let mut needed: Vec<_> = equates
-        .iter()
-        .map(|e| {
-            analyzer
-                .needed_constants
-                .contains(&analyzer.constant_key(&e.node.name))
-        })
-        .collect();
+    let mut needed: Vec<_> = equates.iter().map(|e| is_needed(&e.node.name)).collect();
     for &i in order.iter().rev() {
         if needed[i] {
             for &(j, _) in &references[i] {
@@ -324,7 +285,26 @@ fn collect_constant(
     found: &mut Vec<(usize, Option<SourceSpan>)>,
 ) {
     match value {
-        ast::Constant::TypeSet(_) => {}
+        ast::Constant::TypeSet(set) => {
+            // Only free names create dependencies on the enclosing group.
+            let mut refs = vec![];
+            for decl in &set.declarations {
+                collect_type_references(&decl.typ, span, index, &mut refs);
+                for op in &decl.operations {
+                    for arg in &op.arguments {
+                        collect_constant(&arg.node, arg.span, index, &mut refs);
+                    }
+                }
+            }
+            for eq in &set.equates {
+                collect_constant(&eq.node.value, eq.span, index, &mut refs);
+            }
+            let hidden = std::iter::once(&set.binder.node)
+                .chain(set.equates.iter().map(|eq| &eq.node.name))
+                .filter_map(|name| index.get(name.as_str()))
+                .collect::<std::collections::HashSet<_>>();
+            found.extend(refs.into_iter().filter(|(i, _)| !hidden.contains(i)));
+        }
         ast::Constant::Type(t) => collect_type_references(t, span, index, found),
         ast::Constant::Expression(e) | ast::Constant::Bracketed(e) => {
             collect_references(e, index, found)
@@ -503,6 +483,10 @@ pub(super) struct Evaluator<'a, 'lib> {
     analyzer: &'a Analyzer<'lib>,
     /// The cluster whose routines the names bound as routines refer to, if any.
     cluster: Option<&'a str>,
+    parent: Option<&'a Evaluator<'a, 'lib>>,
+    binder: Option<&'a Arc<FormalId>>,
+    // A use of the set may supply more requirements for the binder in bag[s].
+    pending_clusters: RefCell<Vec<ast::Spanned<TypeSpec>>>,
     index: HashMap<&'a str, usize>,
     /// The values of the group's equates evaluated so far.
     values: Vec<Option<EquateValue>>,
@@ -529,32 +513,135 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         Self {
             analyzer,
             cluster: analyzer.cur_cluster_name(),
+            parent: None,
+            binder: None,
+            pending_clusters: RefCell::default(),
             index: HashMap::new(),
             values: vec![],
         }
     }
 
+    fn evaluate_group(&mut self, equates: &'a [ast::SpannedEquate]) -> Result<(), SemanticError> {
+        let analyzer = self.analyzer;
+        for (i, equate) in equates.iter().enumerate() {
+            let name = equate.node.name.as_str();
+            // CLU §8.1 allows a type set to reuse names from the surrounding scope.
+            let taken = match self.binder {
+                Some(id) => name == id.name,
+                None => analyzer.in_scope(name),
+            };
+            if taken || self.index.insert(name, i).is_some() {
+                return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(equate.span));
+            }
+        }
+        let scope = self
+            .binder
+            .map_or(&analyzer.signature_scope, |id| &id.owner);
+        let key = |name: &str| format!("{scope}.{name}");
+        let (order, needed) = dependency_order(equates, &self.index, |name| {
+            analyzer.needed_constants.contains(&key(name))
+        })?;
+        self.values = vec![None; equates.len()];
+        if let Some(id) = self.binder {
+            self.index.insert(&id.name, self.values.len());
+            self.values
+                .push(Some(EquateValue::Type(TypeSpec::Parameter(id.clone()))));
+        }
+        for i in order {
+            let equate = &equates[i];
+            let defer = analyzer.defers_constants()
+                && !needed[i]
+                && match &equate.node.value {
+                    ast::Constant::Type(_) | ast::Constant::TypeSet(_) => false,
+                    ast::Constant::Name(n) => {
+                        self.named_set(&n.node).is_none()
+                            && !matches!(
+                                self.named_type(&n.node),
+                                Ok(_) | Err(SemanticError::MissingParameters(_))
+                            )
+                    }
+                    ast::Constant::Bracketed(e) => !matches!(&e.node,
+                        ast::Expression::Primary(ast::Primary::Instance(name, _))
+                            if self.local(name).is_none() && analyzer.is_cluster(name)),
+                    ast::Constant::Expression(_) => true,
+                };
+            let value = if defer {
+                EquateValue::Deferred(key(&equate.node.name))
+            } else {
+                self.equate(&equate.node.value)
+                    .map_err(|e| e.at(equate.span))?
+            };
+            self.values[i] = Some(value);
+        }
+        Ok(())
+    }
+
+    fn local(&self, name: &str) -> Option<&Option<EquateValue>> {
+        self.index
+            .get(name)
+            .map(|&i| &self.values[i])
+            .or_else(|| self.parent?.local(name))
+    }
+
+    fn named_set(&self, name: &str) -> Option<&Arc<TypeSet>> {
+        match self.local(name) {
+            Some(Some(EquateValue::TypeSet(set))) => Some(set),
+            Some(_) => None,
+            None => match self.analyzer.lookup(name) {
+                Some(Binding::TypeSet(set)) => Some(set),
+                _ => None,
+            },
+        }
+    }
+
+    pub(super) fn type_set(&self, set: &ast::TypeSet) -> Result<Arc<TypeSet>, SemanticError> {
+        let serial = self.analyzer.next_type_set.get();
+        self.analyzer.next_type_set.set(serial + 1);
+        let id = Arc::new(FormalId {
+            owner: format!("#set{serial}"),
+            name: set.binder.node.clone(),
+        });
+        let mut local = Evaluator::new(self.analyzer);
+        local.parent = Some(self);
+        local.cluster = self.cluster;
+        local.binder = Some(&id);
+        local.evaluate_group(&set.equates)?;
+        let mut result = vec![];
+        self.analyzer
+            .resolve_declarations(&local, &id, &set.declarations, &[], &mut result)?;
+        Ok(Arc::new(TypeSet {
+            binder: super::sem_tree::Parameter::Type(id.clone()),
+            requirements: result,
+            clusters: local.pending_clusters.into_inner(),
+        }))
+    }
+
     fn equate(&self, value: &ast::Constant) -> Result<EquateValue, SemanticError> {
         match value {
-            ast::Constant::TypeSet(_) => Err(SemanticError::Unsupported("type sets".into())),
+            ast::Constant::TypeSet(set) => self.type_set(set).map(EquateValue::TypeSet),
             ast::Constant::Type(typ) => self.typespec(typ).map(EquateValue::Type),
             ast::Constant::Bracketed(exp) => {
                 if let ast::Expression::Primary(ast::Primary::Instance(name, args)) = &exp.node {
-                    if !self.index.contains_key(name.as_str()) && self.analyzer.is_cluster(name) {
+                    if self.local(name).is_none() && self.analyzer.is_cluster(name) {
                         return self.cluster_type(name, args).map(EquateValue::Type);
                     }
                 }
                 self.evaluate(exp).map(EquateValue::Constant)
             }
             ast::Constant::Expression(exp) => self.evaluate(exp).map(EquateValue::Constant),
-            ast::Constant::Name(name) => match self.named_type(&name.node) {
-                Ok(typ) => Ok(EquateValue::Type(typ)),
-                Err(error @ SemanticError::MissingParameters(_)) => Err(error.at(name.span)),
-                Err(_) => self
-                    .identifier(&name.node)
-                    .map(EquateValue::Constant)
-                    .map_err(|e| e.at(name.span)),
-            },
+            ast::Constant::Name(name) => {
+                if let Some(set) = self.named_set(&name.node) {
+                    return Ok(EquateValue::TypeSet(set.clone()));
+                }
+                match self.named_type(&name.node) {
+                    Ok(typ) => Ok(EquateValue::Type(typ)),
+                    Err(error @ SemanticError::MissingParameters(_)) => Err(error.at(name.span)),
+                    Err(_) => self
+                        .identifier(&name.node)
+                        .map(EquateValue::Constant)
+                        .map_err(|e| e.at(name.span)),
+                }
+            }
         }
     }
 
@@ -569,31 +656,41 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
     }
 
     fn cluster_type(&self, name: &str, args: &[Argument]) -> Result<TypeSpec, SemanticError> {
-        if self.index.contains_key(name) || !self.analyzer.is_cluster(name) {
+        if self.local(name).is_some() || !self.analyzer.is_cluster(name) {
             return Err(SemanticError::NotAType(name.into()));
         }
         if self.analyzer.lookup(name).is_none() {
             self.analyzer.record_external(name)?;
         }
-        let actuals = self.actuals(name, args)?;
+        let cluster = Arc::new(ClusterType {
+            name: name.to_owned(),
+            actuals: self.actuals(name, args)?,
+        });
+        let span = args
+            .iter()
+            .filter_map(|arg| arg.span)
+            .reduce(SourceSpan::cover);
+        let typ = TypeSpec::Cluster(cluster.clone());
+        let mut scopes = std::iter::successors(Some(self), |scope| scope.parent);
+        if let Some(scope) = scopes.find(|scope| scope.binder.is_some_and(|id| typ.mentions(id))) {
+            scope
+                .pending_clusters
+                .borrow_mut()
+                .push(ast::Spanned::new(typ.clone(), span));
+        } else {
+            self.check_cluster(&cluster).map_err(|e| e.at(span))?;
+        }
+        Ok(typ)
+    }
+
+    pub(super) fn check_cluster(&self, cluster: &ClusterType) -> Result<(), SemanticError> {
         let bindings: Vec<_> = self
             .analyzer
-            .parameters(name)
+            .parameters(&cluster.name)
             .iter()
-            .zip(&actuals)
+            .zip(&cluster.actuals)
             .collect();
-        self.analyzer
-            .check_requirements(name, &bindings)
-            .map_err(|e| {
-                e.at(args
-                    .iter()
-                    .filter_map(|arg| arg.span)
-                    .reduce(SourceSpan::cover))
-            })?;
-        Ok(TypeSpec::Cluster(Arc::new(ClusterType {
-            name: name.to_owned(),
-            actuals,
-        })))
+        self.analyzer.check_requirements(&cluster.name, &bindings)
     }
 
     fn actuals(&self, name: &str, args: &[Argument]) -> Result<Vec<Actual>, SemanticError> {
@@ -635,6 +732,12 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                         id.name
                     )))
                 }
+                (Parameter::Constant(id, typ), EquateValue::TypeSet(_)) => {
+                    return Err(SemanticError::InvalidActuals(format!(
+                        "parameter '{}' requires a constant of type {typ}, got a type set",
+                        id.name
+                    )))
+                }
                 (Parameter::Constant(id, typ), _) => {
                     return Err(SemanticError::InvalidActuals(format!(
                         "parameter '{}' requires a constant of type {typ}, got a type",
@@ -655,6 +758,11 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 ConstValue::Null => Actual::Null,
                 _ => return Err(SemanticError::InvalidParameterType(c.typ().to_string())),
             },
+            EquateValue::TypeSet(_) => {
+                return Err(SemanticError::InvalidActuals(
+                    "a type set cannot be used as an argument".into(),
+                ))
+            }
             EquateValue::Deferred(e) => return Err(SemanticError::SignatureConstant(e)),
         })
     }
@@ -664,6 +772,9 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         name: &str,
         args: &[Argument],
     ) -> Result<ConstValue, SemanticError> {
+        if self.named_set(name).is_some() {
+            return Err(SemanticError::TypeSetAsValue(name.into()));
+        }
         if self.analyzer.is_cluster(name)
             || matches!(self.analyzer.lookup(name), Some(Binding::Type(_)))
         {
@@ -696,6 +807,12 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         params: &[Argument],
     ) -> Result<ConstValue, SemanticError> {
         if let TypeSpec::Parameter(id) = owner {
+            if self.binder == Some(id) {
+                return Err(SemanticError::Unsupported(format!(
+                    "selecting '{}${name}' inside its own type set",
+                    id.name
+                )));
+            }
             let args = self.operation_arguments(params)?;
             let op = self.analyzer.required_operation(id, name, &args)?;
             return Ok(ConstValue::Routine {
@@ -720,8 +837,8 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
     /// The rep a type in the group sees: the group's own, in a cluster's group, or else the
     /// enclosing cluster's. The group's rep is evaluated before any equate that refers to it.
     fn rep(&self) -> Option<&TypeSpec> {
-        match self.index.get(REP) {
-            Some(&i) => match &self.values[i] {
+        match self.local(REP) {
+            Some(value) => match value {
                 Some(EquateValue::Type(rep)) => Some(rep),
                 _ => None,
             },
@@ -731,12 +848,12 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
 
     /// Resolve a type name, looking in the group before the enclosing scopes.
     fn named_type(&self, name: &str) -> Result<TypeSpec, SemanticError> {
-        match self.index.get(name) {
-            Some(&i) => match &self.values[i] {
+        match self.local(name) {
+            Some(value) => match value {
                 Some(EquateValue::Type(typ)) => Ok(typ.clone()),
-                Some(EquateValue::Constant(_) | EquateValue::Deferred(_)) => {
-                    Err(SemanticError::NotAType(name.to_owned()))
-                }
+                Some(
+                    EquateValue::Constant(_) | EquateValue::TypeSet(_) | EquateValue::Deferred(_),
+                ) => Err(SemanticError::NotAType(name.to_owned())),
                 None => Err(SemanticError::InvalidState),
             },
             None => self.analyzer.named_type(name),
@@ -902,7 +1019,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
     fn primary_root(&self, primary: &ast::Primary, mode: Mode) -> Result<Outcome, SemanticError> {
         let value = match primary {
             ast::Primary::Instance(name, args) => {
-                if self.index.contains_key(name.as_str()) || self.analyzer.is_value(name) {
+                if self.local(name).is_some() || self.analyzer.is_value(name) {
                     let index = index_expression(name, args)?;
                     let target =
                         self.primary_root(&ast::Primary::Identifier(name.clone()), mode)?;
@@ -1014,10 +1131,13 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
     }
 
     fn identifier(&self, name: &str) -> Result<ConstValue, SemanticError> {
-        if let Some(&i) = self.index.get(name) {
-            return match &self.values[i] {
+        if let Some(value) = self.local(name) {
+            return match value {
                 Some(EquateValue::Constant(value)) => Ok(value.clone()),
                 Some(EquateValue::Type(_)) => Err(SemanticError::NotAValue(name.to_owned())),
+                Some(EquateValue::TypeSet(_)) => {
+                    Err(SemanticError::TypeSetAsValue(name.to_owned()))
+                }
                 Some(EquateValue::Deferred(e)) => Err(SemanticError::SignatureConstant(e.clone())),
                 None => Err(SemanticError::InvalidState),
             };
@@ -1025,6 +1145,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         match self.analyzer.lookup(name) {
             Some(Binding::Constant { value, .. }) => Ok(value.clone()),
             Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.to_owned())),
+            Some(Binding::TypeSet(_)) => Err(SemanticError::TypeSetAsValue(name.to_owned())),
             Some(Binding::Variable(_)) => {
                 Err(SemanticError::NonConstantEquate(format!("'{name}'")))
             }
@@ -1047,13 +1168,13 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         args: &[ast::SpannedExpression],
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        let value = match self.index.get(name) {
-            Some(&i) => match &self.values[i] {
+        let value = match self.local(name) {
+            Some(value) => match value {
                 Some(EquateValue::Constant(value)) => Some(value),
                 Some(EquateValue::Deferred(key)) => {
                     return Err(SemanticError::SignatureConstant(key.clone()))
                 }
-                Some(EquateValue::Type(_)) => None,
+                Some(EquateValue::Type(_) | EquateValue::TypeSet(_)) => None,
                 None => return Err(SemanticError::InvalidState),
             },
             None => match self.analyzer.lookup(name) {

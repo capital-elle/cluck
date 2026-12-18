@@ -1,0 +1,1 @@
+tests = {s | s has test[one]: proctype (s) returns (bool); one = 1}

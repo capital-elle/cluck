@@ -1,0 +1,4 @@
+ordered = {s | s has lt: proctype (s, s) returns (bool)}
+p = proc ()
+    x: int := ordered
+end p

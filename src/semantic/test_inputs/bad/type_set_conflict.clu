@@ -1,0 +1,2 @@
+items = {s | s has f: itertype () yields (s)}
+p = proc [t: type] () where t has f: proctype (), t in items end p

@@ -1,0 +1,8 @@
+box = cluster [t: type] is convert
+    rep = t
+    outer = t
+    converts = {t | t has from: proctype (outer) returns (t)}
+    convert = proc [u: type] (x: t) returns (u) where u in converts
+        return (u$from(x))
+    end convert
+end box

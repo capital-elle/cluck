@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_missing.clu
+---
+src: |
+  ordered = {s | s has lt: proctype (s, s) returns (bool)}
+  need = proc [t: type] () where t in ordered end need
+  bad = proc ()
+      need[bool]()
+  end bad
+err: |
+  'need' requires 'Bool$lt': type Bool has no operation 'lt' at line 4, columns 5-9

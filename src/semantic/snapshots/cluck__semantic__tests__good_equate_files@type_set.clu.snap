@@ -1,0 +1,97 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/good/type_set.clu
+---
+equ: |
+  tests = {s | s has test[one]: proctype (s) returns (bool); one = 1}
+src: |
+  p = proc [t: type] () where t in local
+      local = tests
+  end p
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "p",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "p",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+  lib: [
+      (
+          "p",
+          Proc {
+              name: "p",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "p",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "p": [
+          Type(
+              FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "p": [
+          Requirement {
+              formal: FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+              name: "test",
+              actuals: [
+                  Int(
+                      1,
+                  ),
+              ],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }
