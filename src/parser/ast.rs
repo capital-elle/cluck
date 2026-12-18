@@ -123,7 +123,7 @@ pub struct Iter {
 }
 
 /// One `name [ ( type_spec, ... ) ]` entry in a signals clause, in source order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ExceptionSpec {
     pub name: String,
     pub types: Vec<TypeSpec>,
@@ -132,7 +132,7 @@ pub struct ExceptionSpec {
 /// A Decl is variable declaration phrase.  In CLU this may include 1 or more identifiers that map
 /// to a single type.
 /// Example:  first, last: string
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Decl {
     pub names: Vec<String>,
     pub typ: TypeSpec,
@@ -157,7 +157,7 @@ pub struct RoutineBody {
 }
 
 /// One `name, ... : type_spec` entry in a `record`, `struct`, `oneof`, or `variant` type spec.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FieldSpec {
     pub names: Vec<String>,
     pub typ: TypeSpec,
@@ -165,7 +165,7 @@ pub struct FieldSpec {
 
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
 /// CLU's built-in types, or a user defined one (i.e. a cluster)
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TypeSpec {
     Null,
     Bool,
@@ -183,20 +183,21 @@ pub enum TypeSpec {
     Struct(Vec<FieldSpec>),
     /// A type named by an identifier rather than a reserved word, such as `stream`.
     Named(String),
+    Instance(String, Vec<Spanned<Constant>>),
     /// `rep`, a cluster's representation type.
     Rep,
     /// `cvt`: the cluster's type outside a routine and `rep` inside it.
     Cvt,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct IteratorType {
     pub args: Vec<TypeSpec>,
     pub yields: Vec<TypeSpec>,
     pub signals: Vec<ExceptionSpec>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ProcedureType {
     pub args: Vec<TypeSpec>,
     pub returns: Vec<TypeSpec>,
@@ -474,6 +475,7 @@ pub enum Primary {
     CharLiteral(CluChar),
     StringLiteral(CluString),
     Identifier(String),
+    Instance(String, Vec<Spanned<Constant>>),
     Invocation {
         target: Box<Primary>,
         args: Vec<SpannedExpression>,

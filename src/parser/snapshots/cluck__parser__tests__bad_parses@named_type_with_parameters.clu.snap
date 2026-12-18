@@ -4,10 +4,9 @@ expression: s
 input_file: src/parser/test_inputs/bad_inputs/named_type_with_parameters.clu
 ---
 src: |
-  % Parameterized named types, such as a cluster's foo[int], aren't supported yet.
   start_up = proc() returns (int)
-      x: foo[int]
+      x: foo[int,]
       return (0)
   end start_up
 err: |
-  unexpected token [, expected end at line 3, columns 11-12
+  unexpected token ], expected constant at line 2, columns 16-17

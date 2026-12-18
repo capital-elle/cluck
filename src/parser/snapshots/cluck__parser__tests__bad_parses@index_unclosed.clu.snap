@@ -8,4 +8,4 @@ src: |
     x: int := xs[1
   end start_up
 err: |
-  unexpected token end, expected ] at line 3, columns 1-4
+  unexpected token end, expected comma or right bracket at line 3, columns 1-4

@@ -662,6 +662,9 @@ impl TypeSpec {
                 named,
                 SemanticError::DuplicateField,
             )?),
+            ast::TypeSpec::Instance(name, _) => {
+                return Err(SemanticError::MissingParameters(name.clone()))
+            }
             ast::TypeSpec::Named(name) => named(name)?,
             ast::TypeSpec::Rep => rep.cloned().ok_or(SemanticError::RepOutsideCluster)?,
             // A routine's heading handles a whole `cvt` type before resolving the others.

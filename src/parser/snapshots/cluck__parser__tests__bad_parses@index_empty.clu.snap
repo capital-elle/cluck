@@ -8,4 +8,4 @@ src: |
     x: int := xs[]
   end start_up
 err: |
-  unexpected token ], expected expression at line 2, columns 16-17
+  unexpected token ], expected constant at line 2, columns 16-17

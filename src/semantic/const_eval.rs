@@ -358,7 +358,7 @@ fn collect_type_references(
     found: &mut Vec<(usize, Option<SourceSpan>)>,
 ) {
     match typ {
-        ast::TypeSpec::Named(name) => {
+        ast::TypeSpec::Instance(name, _) | ast::TypeSpec::Named(name) => {
             if let Some(&i) = index.get(name.as_str()) {
                 found.push((i, span));
             }
@@ -637,6 +637,9 @@ impl Evaluator<'_, '_> {
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
         let value = match primary {
+            ast::Primary::Instance(name, _) => {
+                return Err(SemanticError::MissingParameters(name.clone()))
+            }
             ast::Primary::Nil => ConstValue::Null,
             ast::Primary::BoolLiteral(b) => ConstValue::Bool(*b),
             ast::Primary::IntLiteral(i) => ConstValue::Int(*i),

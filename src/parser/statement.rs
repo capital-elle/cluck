@@ -391,6 +391,7 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
         | ast::Primary::RealLiteral(_)
         | ast::Primary::CharLiteral(_)
         | ast::Primary::StringLiteral(_)
+        | ast::Primary::Instance(..)
         | ast::Primary::TypeOperation { .. }
         | ast::Primary::ArrayConstructor { .. }
         | ast::Primary::FieldConstructor { .. }

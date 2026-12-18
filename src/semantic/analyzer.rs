@@ -2011,6 +2011,7 @@ impl<'lib> Analyzer<'lib> {
                 Ok(typed(TypeSpec::String, Primary::StringLiteral(s.clone())))
             }
             ast::Primary::Nil => Ok(typed(TypeSpec::Null, Primary::Nil)),
+            ast::Primary::Instance(name, _) => Err(SemanticError::MissingParameters(name.clone())),
             ast::Primary::Identifier(name) => match self.lookup(name) {
                 Some(Binding::Variable(typ)) => {
                     let typ = typ.clone();

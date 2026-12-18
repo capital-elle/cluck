@@ -1,0 +1,106 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/instances.clu
+---
+src: |
+  use = proc (s: stack[int], xs: array[int])
+      stack[int]$push(s, pick[int, 2](xs[1]))
+  end use
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Instance(
+                              "stack",
+                              [
+                                  Type(
+                                      Int,
+                                  ),
+                              ],
+                          ),
+                      },
+                      Decl {
+                          names: [
+                              "xs",
+                          ],
+                          typ: Array(
+                              Int,
+                          ),
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Invocation {
+                              target: TypeOperation {
+                                  typ: Instance(
+                                      "stack",
+                                      [
+                                          Type(
+                                              Int,
+                                          ),
+                                      ],
+                                  ),
+                                  name: "push",
+                                  parameters: [],
+                              },
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "s",
+                                      ),
+                                  ),
+                                  Primary(
+                                      Invocation {
+                                          target: Instance(
+                                              "pick",
+                                              [
+                                                  Type(
+                                                      Int,
+                                                  ),
+                                                  Expression(
+                                                      Primary(
+                                                          IntLiteral(
+                                                              2,
+                                                          ),
+                                                      ),
+                                                  ),
+                                              ],
+                                          ),
+                                          args: [
+                                              Primary(
+                                                  Index {
+                                                      target: Identifier(
+                                                          "xs",
+                                                      ),
+                                                      index: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                          ],
+                                      },
+                                  ),
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

@@ -1,0 +1,3 @@
+use = proc (s: stack[int], xs: array[int])
+    stack[int]$push(s, pick[int, 2](xs[1]))
+end use
