@@ -178,25 +178,13 @@ fn try_parse_type_primary(ts: &mut TokenStream) -> Result<Option<ast::Primary>, 
         }
         let typespec = parse_typespec(ts)?;
         if !ts.eat_if(&Token::Dollar) {
-            let ast::TypeSpec::Instance(name, mut actuals) = typespec else {
-                return Ok(None);
-            };
-            // A single expression can still be an index. Name resolution decides.
-            if actuals.len() != 1 || matches!(actuals[0].node, ast::Constant::Type(_)) {
-                return Ok(Some(ast::Primary::Instance(name, actuals)));
-            }
-            let index = match actuals.remove(0).node {
-                ast::Constant::Name(id) => ast::Spanned::new(
-                    ast::Expression::Primary(ast::Primary::Identifier(id.node)),
-                    id.span,
-                ),
-                ast::Constant::Expression(exp) => exp,
-                ast::Constant::Type(_) => unreachable!(),
-            };
-            return Ok(Some(ast::Primary::Index {
-                target: Box::new(ast::Primary::Identifier(name)),
-                index: Box::new(index),
-            }));
+            // A name followed by brackets can still be an index. Name resolution decides.
+            return Ok(match typespec {
+                ast::TypeSpec::Instance(name, actuals) => {
+                    Some(ast::Primary::Instance(name, actuals))
+                }
+                _ => None,
+            });
         }
         match ts.peek().cloned() {
             Some(Token::LBracket) => {
@@ -271,20 +259,26 @@ fn parse_array_constructor(
 }
 
 /// Parse an operation name's optional `[constant, ...]` suffix.
-fn parse_constant_parameters(ts: &mut TokenStream) -> Result<Vec<ast::Constant>, ParseError> {
+fn parse_constant_parameters(
+    ts: &mut TokenStream,
+) -> Result<Vec<ast::Spanned<ast::Constant>>, ParseError> {
     if !ts.eat_if(&Token::LBracket) {
         return Ok(vec![]);
     }
     parse_comma_list(ts, ListDelimiter::Bracket, parse_constant_parameter)
 }
 
-pub(super) fn parse_constant_parameter(ts: &mut TokenStream) -> Result<ast::Constant, ParseError> {
+pub(super) fn parse_constant_parameter(
+    ts: &mut TokenStream,
+) -> Result<ast::Spanned<ast::Constant>, ParseError> {
     // Report `expected constant` (rather than `parse_expression`'s `expected expression`) for an
     // empty parameter slot like `T$op[]` or `T$op[int,]`.
     if matches!(ts.peek(), Some(Token::RBracket | Token::Comma)) {
         return Err(unexpected_syntax(ts, SyntaxExpectation::Constant));
     }
-    parse_constant(ts)
+    let start = ts.current_span();
+    let value = parse_constant(ts)?;
+    Ok(ast::Spanned::new(value, cover([start, ts.previous_span()])))
 }
 
 /// Parse a constant, which is a type spec or an expression. The only expressions that start with a
@@ -300,6 +294,9 @@ pub(super) fn parse_constant(ts: &mut TokenStream) -> Result<ast::Constant, Pars
     Ok(match exp.node {
         ast::Expression::Primary(ast::Primary::Identifier(name)) if starts_with_identifier => {
             ast::Constant::Name(ast::Spanned::new(name, exp.span))
+        }
+        ast::Expression::Primary(ast::Primary::Instance(..)) if starts_with_identifier => {
+            ast::Constant::Bracketed(exp)
         }
         _ => ast::Constant::Expression(exp),
     })

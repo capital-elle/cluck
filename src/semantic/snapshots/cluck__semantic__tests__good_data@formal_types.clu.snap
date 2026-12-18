@@ -151,7 +151,18 @@ res: |-
                                       ),
                                       abstract_typ: Some(
                                           Cluster(
-                                              "box",
+                                              box(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "box",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
                                           ),
                                       ),
                                   },
@@ -272,7 +283,18 @@ lib: |-
                       signature: Signature {
                           args: [
                               Cluster(
-                                  "box",
+                                  box(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "box",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
                               ),
                               Parameter(
                                   FormalId {

@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_operand.clu
+---
+src: |
+  stamp = proc [t: type] () end stamp
+  test = proc [t: type] ()
+      same = true cor (stamp[t] = stamp[int])
+  end test
+err: |
+  parameter 't' cannot be an operand in a constant expression at line 3, columns 22-30

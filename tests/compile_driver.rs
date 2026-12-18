@@ -272,3 +272,37 @@ fn an_equate_file_that_fails_to_parse_stops_before_its_uses_are_checked() {
         "Error processing broken.equ: parse error: unexpected end of file at line 1, columns 5-5\n"
     );
 }
+
+#[test]
+fn a_signature_constant_can_name_an_operation_from_a_later_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("read.clu"),
+        "other = proc ()
+        same = other = other
+    end other
+    read = proc (x: flag[same])
+        same = cell[int]$get[1] = cell[int]$get[1]
+    end read",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("types.spc"),
+        "flag = cluster [on: bool] is value
+        rep = bool
+        value = proc () returns (bool) return (on) end value
+    end flag
+    cell = cluster [t: type] is get
+        rep = t
+        get = proc [n:int] (x: cvt) returns (t) return (x) end get
+    end cell",
+    )
+    .unwrap();
+    let output = compile(dir, true, &["--no-write", "read.clu", "types.spc"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

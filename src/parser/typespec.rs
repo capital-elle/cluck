@@ -70,14 +70,11 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Variant => parse_field_spec_list(ts).map(TypeSpec::Variant),
         Token::Struct => parse_field_spec_list(ts).map(TypeSpec::Struct),
         Token::Identifier(name) if ts.eat_if(&Token::LBracket) => {
-            let actuals = parse_comma_list(ts, ListDelimiter::Bracket, |ts| {
-                let start = ts.current_span();
-                let value = super::expression::parse_constant_parameter(ts)?;
-                Ok(super::ast::Spanned::new(
-                    value,
-                    super::cover([start, ts.previous_span()]),
-                ))
-            })?;
+            let actuals = parse_comma_list(
+                ts,
+                ListDelimiter::Bracket,
+                super::expression::parse_constant_parameter,
+            )?;
             Ok(TypeSpec::Instance(name, actuals))
         }
         Token::Identifier(name) => Ok(TypeSpec::Named(name)),

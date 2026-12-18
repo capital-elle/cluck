@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_signature_cycle.clu
+---
+src: |
+  flag = cluster [on: bool] is get
+      rep = bool
+      get = proc () returns (bool) return (on) end get
+  end flag
+  p = proc (x: flag[same])
+      same = p = p
+  end p
+err: |
+  cyclic signature dependency: p -> p at line 5, columns 1-2

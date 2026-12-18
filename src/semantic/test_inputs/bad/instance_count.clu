@@ -1,0 +1,2 @@
+id = proc [t: type] (x: t) returns (t) return (x) end id
+run = proc () x: int := id[int, bool](1) end run

@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_type.clu
+---
+src: |
+  cell = cluster [t: type] is make
+      rep = t
+      make = proc (x: t) returns (cvt) return (x) end make
+  end cell
+  run = proc () x: cell[int] := cell[bool]$make(true) end run
+err: |
+  type mismatch: expected cell[Int], got cell[Bool] at line 5, columns 15-16

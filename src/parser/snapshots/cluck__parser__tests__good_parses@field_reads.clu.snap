@@ -109,16 +109,18 @@ res: |-
                               typ: Int,
                               exp: Primary(
                                   FieldSelection {
-                                      target: Index {
-                                          target: Identifier(
-                                              "ps",
-                                          ),
-                                          index: Primary(
-                                              IntLiteral(
-                                                  1,
+                                      target: Instance(
+                                          "ps",
+                                          [
+                                              Expression(
+                                                  Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
                                               ),
-                                          ),
-                                      },
+                                          ],
+                                      ),
                                       name: "x",
                                   },
                               ),

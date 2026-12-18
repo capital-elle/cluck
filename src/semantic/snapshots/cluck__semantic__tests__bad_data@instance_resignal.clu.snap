@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_resignal.clu
+---
+src: |
+  cell = cluster [t: type] is fail
+      rep = t
+      send = proc (x: t) signals (bad(cvt)) signal bad(x) end send
+      fail = proc (x: t) signals (bad(cvt))
+          send(x) resignal bad
+      end fail
+  end cell
+err: |
+  handler for 'bad' expects (t) but 'bad' carries (cell[t]) at line 5, columns 17-25

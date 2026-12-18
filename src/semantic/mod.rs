@@ -5,6 +5,8 @@ pub mod builtins;
 pub mod const_eval;
 pub mod desugar;
 pub mod error;
+pub(crate) mod fingerprint;
+pub mod instance;
 pub mod library;
 pub mod sem_tree;
 

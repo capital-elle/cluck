@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_value.clu
+---
+src: |
+  stamp = proc [n: int] () end stamp
+  run = proc (x: int) stamp[x]() end run
+err: |
+  'x' cannot be used in a constant expression at line 2, columns 27-28

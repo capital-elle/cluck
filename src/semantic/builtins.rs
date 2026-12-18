@@ -1757,7 +1757,12 @@ impl ResolvedOp {
                 TypeSpec::Char => ("Char", None),
                 TypeSpec::String => ("String", None),
                 TypeSpec::Stream => ("Stream", None),
-                TypeSpec::Cluster(name) => (name.as_str(), None),
+                TypeSpec::Cluster(c) if !c.actuals.is_empty() => {
+                    let key = super::fingerprint::type_key(typ, &[], &mut Default::default());
+                    symbol.push_str(&format!("{}[{key:016x}]", c.name));
+                    continue;
+                }
+                TypeSpec::Cluster(name) => (name.name.as_str(), None),
                 TypeSpec::Parameter(id) => (&*id.name, None),
                 TypeSpec::Array(elem) | TypeSpec::Sequence(elem) => {
                     pending.extend([Piece::Text("]"), Piece::Type(elem)]);

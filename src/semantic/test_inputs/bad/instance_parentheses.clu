@@ -1,0 +1,2 @@
+stamp = proc [t: type] () end stamp
+run = proc () item = int stamp[(item)]() end run

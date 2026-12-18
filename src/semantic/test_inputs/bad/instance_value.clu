@@ -1,0 +1,2 @@
+stamp = proc [n: int] () end stamp
+run = proc (x: int) stamp[x]() end run

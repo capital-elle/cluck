@@ -47,16 +47,14 @@ res: |-
                               ),
                           },
                           ElementUpdate {
-                              target: Index {
-                                  target: Identifier(
-                                      "m",
-                                  ),
-                                  index: Primary(
-                                      Identifier(
+                              target: Instance(
+                                  "m",
+                                  [
+                                      Name(
                                           "i",
                                       ),
-                                  ),
-                              },
+                                  ],
+                              ),
                               index: Primary(
                                   Identifier(
                                       "j",

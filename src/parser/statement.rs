@@ -369,6 +369,19 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
             target: *target,
             args,
         },
+        ast::Primary::Instance(name, actuals) => {
+            let index = match actuals.as_slice() {
+                [one] => one.node.index(),
+                _ => None,
+            }
+            .ok_or_else(|| ParseError::ParseFailed("expected a single index".into()))?;
+            ts.expect_next(&Token::Assign)?;
+            ast::Statement::ElementUpdate {
+                target: ast::Primary::Identifier(name),
+                index: index.into_owned(),
+                value: parse_expression(ts)?,
+            }
+        }
         ast::Primary::Index { target, index } => {
             ts.expect_next(&Token::Assign)?;
             ast::Statement::ElementUpdate {
@@ -391,7 +404,6 @@ fn parse_primary_statement(ts: &mut TokenStream) -> Result<Option<ast::Statement
         | ast::Primary::RealLiteral(_)
         | ast::Primary::CharLiteral(_)
         | ast::Primary::StringLiteral(_)
-        | ast::Primary::Instance(..)
         | ast::Primary::TypeOperation { .. }
         | ast::Primary::ArrayConstructor { .. }
         | ast::Primary::FieldConstructor { .. }

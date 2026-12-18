@@ -244,16 +244,18 @@ res: |-
                                                       FieldSelection {
                                                           target: Down(
                                                               Primary(
-                                                                  Index {
-                                                                      target: Identifier(
-                                                                          "ls",
-                                                                      ),
-                                                                      index: Primary(
-                                                                          IntLiteral(
-                                                                              1,
+                                                                  Instance(
+                                                                      "ls",
+                                                                      [
+                                                                          Expression(
+                                                                              Primary(
+                                                                                  IntLiteral(
+                                                                                      1,
+                                                                                  ),
+                                                                              ),
                                                                           ),
-                                                                      ),
-                                                                  },
+                                                                      ],
+                                                                  ),
                                                               ),
                                                           ),
                                                           name: "head",
@@ -270,16 +272,18 @@ res: |-
                                                                       Primary(
                                                                           Down(
                                                                               Primary(
-                                                                                  Index {
-                                                                                      target: Identifier(
-                                                                                          "ls",
-                                                                                      ),
-                                                                                      index: Primary(
-                                                                                          IntLiteral(
-                                                                                              1,
+                                                                                  Instance(
+                                                                                      "ls",
+                                                                                      [
+                                                                                          Expression(
+                                                                                              Primary(
+                                                                                                  IntLiteral(
+                                                                                                      1,
+                                                                                                  ),
+                                                                                              ),
                                                                                           ),
-                                                                                      ),
-                                                                                  },
+                                                                                      ],
+                                                                                  ),
                                                                               ),
                                                                           ),
                                                                       ),

@@ -1,11 +1,12 @@
 //! CLU library support for abstractions and their calling conventions.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 
 use crate::parser::ast;
 
-use super::analyzer::{Analyzer, Binding, Outputs, Signature};
+use super::analyzer::{Analyzer, Binding, Outputs, Signature, Signatures};
 use super::error::SemanticError;
 use super::sem_tree::{ExceptionSpec, Parameter, TypeSpec};
 
@@ -96,6 +97,14 @@ pub struct Library {
     /// Only generators have entries. A forward-declared cluster has an empty list until its signature is resolved.
     generators: BTreeMap<String, Vec<Parameter>>,
     equates: HashMap<String, Binding>,
+}
+
+fn dependency(e: &SemanticError) -> Option<&str> {
+    match e.cause() {
+        SemanticError::UndefinedSymbol(name) => Some(name),
+        SemanticError::UnknownOperation { typ, .. } => Some(typ),
+        _ => None,
+    }
 }
 
 impl Library {
@@ -274,6 +283,99 @@ impl Library {
         mod_name: &str,
         module: &ast::Module,
     ) -> Result<(), LibraryError> {
+        self.register(mod_name, module, &[(Cow::Borrowed(mod_name), module)])
+    }
+
+    pub(crate) fn register(
+        &mut self,
+        mod_name: &str,
+        module: &ast::Module,
+        sources: &[(Cow<'_, str>, &ast::Module)],
+    ) -> Result<(), LibraryError> {
+        let resolved = match Analyzer::resolve_signatures(module, self, true) {
+            Err(e) if dependency(&e).is_some() => self.resolve_dependencies(module, sources, e)?,
+            result => result.map_err(LibraryError::Semantic)?,
+        };
+        self.install(mod_name, module, resolved)
+    }
+
+    // Only a constant in a signature can need another routine during registration.
+    // Resolve those dependencies in a scratch library so a failed registration is atomic.
+    fn resolve_dependencies(
+        &self,
+        module: &ast::Module,
+        sources: &[(Cow<'_, str>, &ast::Module)],
+        mut error: SemanticError,
+    ) -> Result<Signatures, LibraryError> {
+        let mut scratch = self.clone();
+        for (source, ast) in sources {
+            if ast.components.iter().any(|item| {
+                matches!(&item.node, ast::TopLevelItem::Cluster(c) if scratch.cluster(&c.name).is_none())
+            }) {
+                scratch.declare_clusters(source, ast)?;
+            }
+        }
+        let mut stack: Vec<(&str, &str, ast::Module)> = vec![];
+        loop {
+            let Some(name) = dependency(&error) else {
+                return Err(LibraryError::Semantic(error));
+            };
+            let Some((source, ast, item)) = sources.iter().find_map(|(source, ast)| {
+                ast.components
+                    .iter()
+                    .find(|item| item.node.name() == name)
+                    .map(|item| (source, ast, item))
+            }) else {
+                return Err(LibraryError::Semantic(error));
+            };
+            let key = item.node.name();
+            if let Some(i) = stack.iter().position(|(active, ..)| *active == key) {
+                let path = stack[i..]
+                    .iter()
+                    .map(|(n, ..)| *n)
+                    .chain([key])
+                    .collect::<Vec<_>>()
+                    .join(" -> ");
+                return Err(LibraryError::Semantic(
+                    SemanticError::InvalidActuals(format!("cyclic signature dependency: {path}"))
+                        .at(item.span),
+                ));
+            }
+            if scratch.lib.get(name).is_some_and(
+                |a| !matches!(a, Abstraction::Cluster { routines, .. } if routines.is_empty()),
+            ) {
+                return Err(LibraryError::Semantic(error));
+            }
+            stack.push((
+                key,
+                source,
+                ast::Module {
+                    equates: ast.equates.clone(),
+                    components: vec![item.clone()],
+                },
+            ));
+            loop {
+                let ast = stack.last().map_or(module, |(_, _, ast)| ast);
+                match Analyzer::resolve_signatures(ast, &scratch, true) {
+                    Err(e) => {
+                        error = e;
+                        break;
+                    }
+                    Ok(sigs) => match stack.pop() {
+                        None => return Ok(sigs),
+                        Some((_, source, ast)) => scratch.install(source, &ast, sigs)?,
+                    },
+                }
+            }
+        }
+    }
+
+    fn install(
+        &mut self,
+        mod_name: &str,
+        module: &ast::Module,
+        resolved: Signatures,
+    ) -> Result<(), LibraryError> {
         // Validate every name before mutating `self`, preserving the all-or-nothing guarantee
         // without cloning the library.
         let mut names = HashSet::new();
@@ -293,8 +395,6 @@ impl Library {
             }
         }
 
-        let resolved =
-            Analyzer::resolve_signatures(module, self, true).map_err(LibraryError::Semantic)?;
         let mut signatures = resolved.routines.into_iter();
         let mut next_signature = || {
             signatures
@@ -681,7 +781,7 @@ mod tests {
             library.get_iter("bag"),
             Err(LibraryError::WrongAbstraction("bag".to_owned()))
         );
-        let bag_type = TypeSpec::Cluster(Arc::new("bag".to_owned()));
+        let bag_type = TypeSpec::Cluster(Arc::new("bag".to_owned().into()));
         let routine = &library.cluster("bag").unwrap()["elements"];
         assert!(routine.exported);
         assert_eq!(

@@ -82,16 +82,18 @@ res: |-
                                           ),
                                           args: [
                                               Primary(
-                                                  Index {
-                                                      target: Identifier(
-                                                          "xs",
-                                                      ),
-                                                      index: Primary(
-                                                          IntLiteral(
-                                                              1,
+                                                  Instance(
+                                                      "xs",
+                                                      [
+                                                          Expression(
+                                                              Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
                                                           ),
-                                                      ),
-                                                  },
+                                                      ],
+                                                  ),
                                               ),
                                           ],
                                       },

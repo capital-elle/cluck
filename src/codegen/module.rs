@@ -380,6 +380,7 @@ mod tests {
         TypedExpression,
     };
     use crate::testing::utils::{analyze_str, snapshot_codegen_context};
+    use std::sync::Arc;
 
     #[test]
     fn parameterized_definitions_have_no_ordinary_entry_point() {
@@ -435,7 +436,7 @@ mod tests {
             let function = context.module.get_function(&iter_symbol(name)).unwrap();
             assert_eq!(function.count_basic_blocks(), 0);
         }
-        let bag = TypeSpec::Cluster("bag".to_owned().into());
+        let bag = TypeSpec::Cluster(Arc::new("bag".to_owned().into()));
         let signatures = context.signatures.borrow();
         let elements = &signatures["bag$elements"];
         assert_eq!(elements.args, std::slice::from_ref(&bag));
@@ -450,7 +451,7 @@ mod tests {
         let mut module = analyze_str("caller = proc () end caller").0.unwrap();
         let prototype = sem_tree::Prototype {
             name: "bag$elements".into(),
-            args: vec![TypeSpec::Cluster("bag".to_owned().into())],
+            args: vec![TypeSpec::Cluster(Arc::new("bag".to_owned().into()))],
             outputs: Outputs::Yields(vec![TypeSpec::Int]),
             signals: vec![sem_tree::ExceptionSpec {
                 name: "wide".into(),
@@ -496,7 +497,7 @@ mod tests {
         let mut renamed_signal = prototype.clone();
         renamed_signal.signals[0].name = "other".into();
         let mut wrong_arg = prototype;
-        wrong_arg.args[0] = TypeSpec::Cluster("other".to_owned().into());
+        wrong_arg.args[0] = TypeSpec::Cluster(Arc::new("other".to_owned().into()));
         for conflict in [wrong_yield, wrong_signal, renamed_signal, wrong_arg] {
             module.external_prototypes = vec![conflict];
             assert_eq!(

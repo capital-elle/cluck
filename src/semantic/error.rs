@@ -12,6 +12,8 @@ pub enum SemanticError {
     UndefinedSymbol(String),
     DuplicateSymbol(String),
     MissingParameters(String),
+    InvalidActuals(String),
+    SignatureConstant(String),
     InvalidParameterType(String),
     ParameterOperand(String),
     DuplicateField(String),
@@ -161,6 +163,8 @@ impl fmt::Display for SemanticError {
         match self {
             SemanticError::Located { error, span } => write!(f, "{error} at {span}"),
             SemanticError::UndefinedSymbol(name) => write!(f, "undefined symbol '{name}'"),
+            SemanticError::SignatureConstant(name) => write!(f, "unresolved signature constant '{name}'"),
+            SemanticError::InvalidActuals(message) => f.write_str(message),
             SemanticError::MissingParameters(name) => write!(f, "'{name}' requires parameters"),
             SemanticError::ParameterOperand(name) => write!(f, "parameter '{name}' cannot be an operand in a constant expression"),
             SemanticError::InvalidParameterType(typ) => write!(f, "invalid parameter type {typ}, expected type, int, real, bool, char, string or null"),
@@ -313,6 +317,13 @@ impl fmt::Display for SemanticError {
 impl std::error::Error for SemanticError {}
 
 impl SemanticError {
+    pub(super) fn cause(&self) -> &Self {
+        match self {
+            Self::Located { error, .. } => error,
+            other => other,
+        }
+    }
+
     /// Attach a source span to this error, unless it already has one.
     pub fn at(self, span: Option<SourceSpan>) -> Self {
         if matches!(self, SemanticError::Located { .. }) {
