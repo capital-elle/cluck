@@ -1,0 +1,33 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/where_has.clu
+---
+src: |
+  WhErE t HAS lt: proctype (t, t) returns (bool)
+tokens: |-
+  [
+      Where,
+      Identifier(
+          "t",
+      ),
+      Has,
+      Identifier(
+          "lt",
+      ),
+      Colon,
+      Proctype,
+      LParen,
+      Identifier(
+          "t",
+      ),
+      Comma,
+      Identifier(
+          "t",
+      ),
+      RParen,
+      Returns,
+      LParen,
+      Bool,
+      RParen,
+  ]
