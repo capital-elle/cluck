@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_sibling.clu
+---
+src: |
+  box = cluster [t: type] is compare, use
+      rep = t
+      compare = proc () where t has lt: proctype (t, t) returns (bool)
+      end compare
+      use = proc ()
+          compare()
+      end use
+  end box
+err: |
+  'box$compare' requires 't$lt': type t has no operation 'lt' at line 6, columns 9-16

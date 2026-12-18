@@ -96,6 +96,7 @@ pub struct Library {
     definitions: HashMap<String, String>,
     /// Only generators have entries. A forward-declared cluster has an empty list until its signature is resolved.
     generators: BTreeMap<String, Vec<Parameter>>,
+    pub(super) requirements: BTreeMap<String, Vec<super::requirements::Requirement>>,
     equates: HashMap<String, Binding>,
 }
 
@@ -441,6 +442,7 @@ impl Library {
             )?;
         }
         self.generators.extend(resolved.generators);
+        self.requirements.extend(resolved.requirements);
         for (name, routines) in clusters {
             self.lib.insert(
                 name.clone(),
@@ -487,6 +489,9 @@ impl Library {
         let mut result = format!("lib: {:#?}\n definitions: {:#?}", sorted_lib, sorted_def);
         if !self.generators.is_empty() {
             result.push_str(&format!("\n parameters: {:#?}", self.generators));
+        }
+        if !self.requirements.is_empty() {
+            result.push_str(&format!("\n requirements: {:#?}", self.requirements));
         }
         result
     }

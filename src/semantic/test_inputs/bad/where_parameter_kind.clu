@@ -1,0 +1,11 @@
+item = cluster is choose
+    rep = int
+    choose = proc [n: int] () end choose
+end item
+
+need = proc [t: type] () where t has choose[bool]: proctype ()
+end need
+
+bad = proc ()
+    need[item]()
+end bad

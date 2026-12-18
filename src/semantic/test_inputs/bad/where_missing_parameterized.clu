@@ -1,0 +1,6 @@
+need = proc [t: type] () where t has choose[1]: proctype ()
+end need
+
+bad = proc ()
+    need[int]()
+end bad

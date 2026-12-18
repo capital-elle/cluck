@@ -1,0 +1,1 @@
+bad = proc [t: type] () where t has f: proctype (), f: itertype () end bad

@@ -1,0 +1,20 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_cluster_extra.clu
+---
+src: |
+  box = cluster [t: type] is compare
+      rep = t
+      compare = proc () where t has lt: proctype (t, t) returns (bool)
+      end compare
+  end box
+
+  need = proc [u: type] () where u has compare: proctype ()
+  end need
+
+  bad = proc ()
+      need[box[bool]]()
+  end bad
+err: |
+  'need' requires 'box[Bool]$compare': 'box$compare' requires 'Bool$lt': type Bool has no operation 'lt' at line 11, columns 5-9

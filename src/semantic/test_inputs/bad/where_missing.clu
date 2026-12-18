@@ -1,0 +1,6 @@
+need = proc [t: type] () where t has lt: proctype (t, t) returns (bool)
+end need
+
+bad = proc ()
+    need[bool]()
+end bad

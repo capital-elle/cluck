@@ -8,6 +8,7 @@ pub mod error;
 pub(crate) mod fingerprint;
 pub mod instance;
 pub mod library;
+mod requirements;
 pub mod sem_tree;
 
 #[cfg(test)]
@@ -65,6 +66,30 @@ mod tests {
             };
             assert_pretty_snapshot!(r);
         })
+    }
+
+    #[test]
+    fn long_requirement_chain_reports_the_missing_operation_at_the_end() {
+        use std::fmt::Write as _;
+
+        let mut src = String::from("run = proc () c0$test[c1]() end run\n");
+        for i in 0..400 {
+            writeln!(
+                src,
+                "c{i} = cluster is test rep = int
+                    test = proc [t: type] () where t has test[c{}]: proctype ()
+                    end test
+                end c{i}",
+                i + 2
+            )
+            .unwrap();
+        }
+        src.push_str("c400 = cluster is other rep = int other = proc () end other end c400\n");
+        src.push_str("c401 = cluster is other rep = int other = proc () end other end c401\n");
+        let error = analyze_str(&src).0.unwrap_err();
+        assert!(error
+            .to_string()
+            .ends_with("type c400 has no operation 'test'"));
     }
 
     #[test]

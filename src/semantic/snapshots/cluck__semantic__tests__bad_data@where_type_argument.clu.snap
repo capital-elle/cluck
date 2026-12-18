@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_type_argument.clu
+---
+src: |
+  bad = proc [t: type] () where t has f[array[t]]: proctype () end bad
+err: |
+  operation name cannot depend on type parameter 't' at line 1, columns 39-47

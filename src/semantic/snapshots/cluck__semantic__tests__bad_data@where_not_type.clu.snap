@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_not_type.clu
+---
+src: |
+  bad = proc [n: int] () where n has f: proctype () end bad
+err: |
+  'n' in a where clause must be a type parameter at line 1, columns 30-31

@@ -16,6 +16,7 @@ use super::desugar;
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
 use super::library::{Abstraction, ClusterRoutine, Library};
+use super::requirements::Requirement;
 use super::sem_tree::{
     Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, Fields, FormalId, HandlerArgs, Iter,
     IteratorTarget, Module, OthersHandler, OwnVar, Parameter, Primary, Procedure, Prototype,
@@ -55,7 +56,7 @@ impl From<EquateValue> for Binding {
 #[derive(Debug)]
 pub struct Analyzer<'lib> {
     module_name: String,
-    lib: &'lib Library,
+    pub(super) lib: &'lib Library,
     /// What the routine currently being analyzed produces, used to validate `return` and
     /// `yield`. It is only set in a routine's body.
     cur_outputs: Option<RoutineOutputs<'lib>>,
@@ -90,7 +91,7 @@ pub struct Analyzer<'lib> {
     /// resolved.
     defer_constants: bool,
     pub(super) needed_constants: HashSet<String>,
-    signature_scope: String,
+    pub(super) signature_scope: String,
 }
 
 #[derive(Debug)]
@@ -142,6 +143,7 @@ impl HandlerEntry {
 pub(super) struct Signatures {
     pub routines: Vec<Signature>,
     pub generators: BTreeMap<String, Vec<Parameter>>,
+    pub requirements: BTreeMap<String, Vec<Requirement>>,
 }
 
 impl<'lib> Analyzer<'lib> {
@@ -447,6 +449,13 @@ impl<'lib> Analyzer<'lib> {
                 ast::TopLevelItem::Cluster(cluster) => {
                     check_cluster_heading(cluster).map_err(|error| error.at(item.span))?;
                     self.in_cluster(cluster, |analyzer, parameters| {
+                        let requirements =
+                            analyzer.resolve_requirements(&cluster.restrictions, &[])?;
+                        if !requirements.is_empty() {
+                            signatures
+                                .requirements
+                                .insert(cluster.name.clone(), requirements);
+                        }
                         if !parameters.is_empty() {
                             signatures
                                 .generators
@@ -473,6 +482,17 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<(), SemanticError> {
         let mut resolve = |analyzer: &mut Self| {
             analyzer.in_routine_scope(routine, |analyzer, heading, parameters| {
+                let inherited = analyzer
+                    .cur_cluster_name()
+                    .and_then(|c| signatures.requirements.get(c))
+                    .map_or(&[][..], Vec::as_slice);
+                let requirements =
+                    analyzer.resolve_requirements(routine.restrictions, inherited)?;
+                if !requirements.is_empty() {
+                    signatures
+                        .requirements
+                        .insert(analyzer.routine_name(routine.name), requirements);
+                }
                 if !parameters.is_empty() {
                     signatures
                         .generators
@@ -501,9 +521,7 @@ impl<'lib> Analyzer<'lib> {
         owner: &str,
         parameters: &[ast::Parameter],
     ) -> Result<(), SemanticError> {
-        if self.defer_constants {
-            self.signature_scope = owner.to_owned();
-        }
+        self.signature_scope = owner.to_owned();
         let mut registered = self.lib.parameters(owner).unwrap_or_default().iter();
         for group in parameters {
             for name in &group.names {
@@ -711,6 +729,7 @@ impl<'lib> Analyzer<'lib> {
             return Err(SemanticError::UndefinedSymbol(cluster.name.clone()));
         };
         let (own_vars, routines) = self.in_cluster(cluster, |analyzer, _| {
+            analyzer.resolve_requirements(&cluster.restrictions, &[])?;
             let own_vars = analyzer.process_own_vars(&cluster.own_vars)?;
             let routines = cluster
                 .routines
@@ -759,6 +778,7 @@ impl<'lib> Analyzer<'lib> {
         let prev_outputs = self.cur_outputs.replace(outputs);
         let prev_signals = self.cur_signals.replace(signals);
         let result = self.in_routine_scope(ast, |analyzer, heading, routine_parameters| {
+            analyzer.resolve_requirements(ast.restrictions, &[])?;
             let prev_cvt = std::mem::replace(&mut analyzer.cur_cvt, heading.cvt);
             let body = analyzer.process_routine_body(ast.body);
             analyzer.cur_cvt = prev_cvt;
@@ -900,11 +920,13 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<T, SemanticError> {
         // The module's equates belong to the procedure's module (CLU §12), so their external
         // references start the procedure's.
+        let outer_scope = std::mem::take(&mut self.signature_scope);
         let outer_external_refs = self.proc_external_refs.borrow().clone();
         let outer_local_names = std::mem::take(&mut self.proc_local_names);
         let result = analyze(self);
         let result = result.and_then(|value| self.check_external_refs().map(|()| value));
         *self.proc_external_refs.get_mut() = outer_external_refs;
+        self.signature_scope = outer_scope;
         self.proc_local_names = outer_local_names;
         result
     }
@@ -917,7 +939,8 @@ impl<'lib> Analyzer<'lib> {
         ast: RoutineSyntax<'_>,
         analyze: impl FnOnce(&mut Self, Heading, Vec<Parameter>) -> Result<T, SemanticError>,
     ) -> Result<T, SemanticError> {
-        self.with_scope(|analyzer| {
+        let outer_scope = std::mem::take(&mut self.signature_scope);
+        let result = self.with_scope(|analyzer| {
             analyzer
                 .cur_scope()
                 .insert(ast.name.to_owned(), Binding::Procedure);
@@ -927,7 +950,9 @@ impl<'lib> Analyzer<'lib> {
                     .resolve_parameters(&analyzer.routine_name(ast.name), ast.parameters)?;
                 analyze(analyzer, heading, parameters)
             })
-        })
+        });
+        self.signature_scope = outer_scope;
+        result
     }
 
     /// Reject a name the routine both binds locally and refers to externally. Most conflicts are
@@ -1579,7 +1604,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Statement, SemanticError> {
         let target = self.process_primary(target)?;
         let op = match &target.typ {
-            TypeSpec::Cluster(_) => {
+            TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => {
                 self.resolve_type_operation(target.typ.clone(), &format!("set_{name}"), &[])?
             }
             typ => TypeOperation::Builtin(resolve_component_set(typ, name)?),
@@ -2258,6 +2283,7 @@ impl<'lib> Analyzer<'lib> {
             bindings.extend(self.parameters(&c.name).iter().zip(&c.actuals));
         }
         bindings.extend(self.parameters(&qualified).iter().zip(&actuals));
+        self.check_requirements(&qualified, &bindings)?;
         let formals: Vec<_> = bindings.iter().map(|(p, _)| *p).collect();
         let fingerprint = super::fingerprint::routine(&qualified, &formals, &typ);
         let typ = super::instance::substitute(&typ, &bindings);
@@ -2358,7 +2384,7 @@ impl<'lib> Analyzer<'lib> {
             let routine = self.cluster_operation(&cluster.name, name, parameters)?;
             return Ok(cluster_constant(&cluster.name, name, routine));
         }
-        builtin_constant(lookup_builtin(owner, name, parameters)?)
+        builtin_constant(lookup_builtin(owner, name, parameters.len())?)
     }
 
     /// Record a name the current routine refers to externally, rejecting one it binds locally
@@ -2636,6 +2662,11 @@ impl<'lib> Analyzer<'lib> {
         } = target
         {
             let owner = self.process_typespec(typ)?;
+            if let TypeSpec::Parameter(_) = owner {
+                let value = Evaluator::new(self).operation(&owner, name, parameters)?;
+                let target = self.routine_value(value);
+                return self.indirect_call(target, args, Some(name), kind);
+            }
             if let TypeSpec::Cluster(cluster) = owner {
                 if !cluster.actuals.is_empty()
                     || !self
@@ -2776,7 +2807,7 @@ impl<'lib> Analyzer<'lib> {
     fn record_operation_call(&mut self, op: &TypeOperation) {
         match op {
             TypeOperation::Builtin(op) => self.raise_op(op),
-            TypeOperation::Instance(_, signature) => {
+            TypeOperation::Indirect(_, _, signature) => {
                 self.raise_failure();
                 for signal in &signature.signals {
                     self.raise(&signal.name, &signal.types);
@@ -2815,21 +2846,25 @@ impl<'lib> Analyzer<'lib> {
         name: &str,
         parameters: &[ast::Spanned<ast::Constant>],
     ) -> Result<TypeOperation<'lib>, SemanticError> {
-        let TypeSpec::Cluster(cluster) = owner else {
-            return resolve_operation(&owner, name, parameters).map(TypeOperation::Builtin);
+        let cluster = match &owner {
+            TypeSpec::Cluster(c) if c.actuals.is_empty() => c,
+            TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => {
+                let value = Evaluator::new(self).operation(&owner, name, parameters)?;
+                let TypeSpec::Procedure(signature) = value.typ() else {
+                    return Err(SemanticError::IteratorCall(name.into()));
+                };
+                let target = TypedExpression {
+                    typ: value.typ(),
+                    exp: Expression::Primary(value.to_primary()),
+                };
+                return Ok(TypeOperation::Indirect(
+                    format!("{owner}${name}"),
+                    Box::new(target),
+                    signature,
+                ));
+            }
+            _ => return resolve_operation(&owner, name, parameters).map(TypeOperation::Builtin),
         };
-        if !cluster.actuals.is_empty() {
-            let value =
-                Evaluator::new(self).operation(&TypeSpec::Cluster(cluster), name, parameters)?;
-            let ConstValue::Routine {
-                typ: TypeSpec::Procedure(signature),
-                routine: RoutineName::Instance(instance),
-            } = value
-            else {
-                return Err(SemanticError::IteratorCall(name.into()));
-            };
-            return Ok(TypeOperation::Instance(instance, signature));
-        }
         let cluster = Arc::new(cluster.name.clone());
         let routine = self.cluster_operation(&cluster, name, parameters)?;
         Ok(TypeOperation::Cluster {
@@ -2858,7 +2893,7 @@ impl<'lib> Analyzer<'lib> {
     }
 
     /// Resolve a type spec in the current scope.
-    fn process_typespec(&self, ast: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
+    pub(super) fn process_typespec(&self, ast: &ast::TypeSpec) -> Result<TypeSpec, SemanticError> {
         Evaluator::new(self).typespec(ast)
     }
 
@@ -2922,7 +2957,7 @@ impl<'lib> Analyzer<'lib> {
         name: &str,
     ) -> Result<TypedExpression, SemanticError> {
         let op = match &target.typ {
-            TypeSpec::Cluster(_) => {
+            TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => {
                 self.resolve_type_operation(target.typ.clone(), &format!("get_{name}"), &[])?
             }
             typ => TypeOperation::Builtin(resolve_component_get(typ, name)?),
@@ -3165,7 +3200,7 @@ struct Callee {
 /// What `T$name` names.
 enum TypeOperation<'lib> {
     Builtin(ResolvedOp),
-    Instance(Arc<Instance>, Arc<RoutineType>),
+    Indirect(String, Box<TypedExpression>, Arc<RoutineType>),
     Cluster {
         cluster: Arc<String>,
         name: String,
@@ -3178,7 +3213,7 @@ impl<'lib> TypeOperation<'lib> {
     fn args(&self) -> &[TypeSpec] {
         match self {
             TypeOperation::Builtin(op) => op.args(),
-            TypeOperation::Instance(_, s) => &s.args,
+            TypeOperation::Indirect(_, _, s) => &s.args,
             TypeOperation::Cluster { routine, .. } => &routine.signature.args,
         }
     }
@@ -3186,7 +3221,7 @@ impl<'lib> TypeOperation<'lib> {
     fn returns(&self) -> &[TypeSpec] {
         match self {
             TypeOperation::Builtin(op) => op.returns(),
-            TypeOperation::Instance(_, s) => &s.results,
+            TypeOperation::Indirect(_, _, s) => &s.results,
             TypeOperation::Cluster { returns, .. } => returns,
         }
     }
@@ -3196,18 +3231,15 @@ impl<'lib> TypeOperation<'lib> {
         match self {
             TypeOperation::Builtin(_) => None,
             TypeOperation::Cluster { .. } => Some(Primary::Identifier(self.to_string())),
-            TypeOperation::Instance(i, s) => Some(Primary::Indirect(Box::new(instance_target(
-                i.clone(),
-                s.clone(),
-            )))),
+            TypeOperation::Indirect(_, target, _) => Some(Primary::Indirect(target.clone())),
         }
     }
 
     fn into_call(self, args: Vec<TypedExpression>) -> Call<'lib> {
         match self {
             TypeOperation::Builtin(op) => Call::Builtin { op, args },
-            TypeOperation::Instance(i, signature) => Call::Indirect {
-                target: Box::new(instance_target(i, signature.clone())),
+            TypeOperation::Indirect(_, target, signature) => Call::Indirect {
+                target,
                 signature,
                 args,
             },
@@ -3229,7 +3261,7 @@ impl fmt::Display for TypeOperation<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TypeOperation::Builtin(op) => write!(f, "{op}"),
-            TypeOperation::Instance(i, _) => f.write_str(&i.name),
+            TypeOperation::Indirect(name, ..) => f.write_str(name),
             TypeOperation::Cluster { cluster, name, .. } => write!(f, "{cluster}${name}"),
         }
     }
@@ -3304,6 +3336,7 @@ enum RoutineOutputs<'a> {
 struct RoutineSyntax<'a> {
     name: &'a str,
     parameters: &'a [ast::Parameter],
+    restrictions: &'a [ast::Restriction],
     arg_list: &'a [ast::Decl],
     /// The returns clause of a procedure, or the yields clause of an iterator.
     outputs: &'a [ast::TypeSpec],
@@ -3317,6 +3350,7 @@ impl<'a> From<&'a ast::Procedure> for RoutineSyntax<'a> {
         RoutineSyntax {
             name: &procedure.name,
             parameters: &procedure.parameters,
+            restrictions: &procedure.restrictions,
             arg_list: &procedure.arg_list,
             outputs: &procedure.returns,
             signals: &procedure.signals,
@@ -3331,6 +3365,7 @@ impl<'a> From<&'a ast::Iter> for RoutineSyntax<'a> {
         RoutineSyntax {
             name: &iterator.name,
             parameters: &iterator.parameters,
+            restrictions: &iterator.restrictions,
             arg_list: &iterator.arg_list,
             outputs: &iterator.yields,
             signals: &iterator.signals,
@@ -3423,7 +3458,7 @@ fn resolve_builtin(
     parameters: &[ast::Spanned<ast::Constant>],
     kind: CallKind,
 ) -> Result<ResolvedOp, SemanticError> {
-    let op = lookup_builtin(owner, name, parameters)?;
+    let op = lookup_builtin(owner, name, parameters.len())?;
     match (kind, op.op().implementation) {
         (CallKind::Iterator, builtins::Implementation::Iterator(_)) => Ok(op),
         (CallKind::Iterator, _) => Err(SemanticError::NotAnIterator(op.to_string())),
@@ -3437,13 +3472,13 @@ fn resolve_builtin(
 pub(super) fn lookup_builtin(
     owner: &TypeSpec,
     name: &str,
-    parameters: &[ast::Spanned<ast::Constant>],
+    parameter_count: usize,
 ) -> Result<ResolvedOp, SemanticError> {
     let op = builtins::lookup(owner, name).ok_or_else(|| SemanticError::UnknownOperation {
         typ: owner.to_string(),
         name: name.to_owned(),
     })?;
-    if !parameters.is_empty() {
+    if parameter_count != 0 {
         return Err(SemanticError::OperationTakesNoParameters {
             typ: owner.to_string(),
             name: name.to_owned(),
@@ -3568,13 +3603,6 @@ fn compiled_constant(
             CallKind::Iterator => TypeSpec::Iterator(signature),
         },
         routine,
-    }
-}
-
-fn instance_target(instance: Arc<Instance>, signature: Arc<RoutineType>) -> TypedExpression {
-    TypedExpression {
-        typ: TypeSpec::Procedure(signature),
-        exp: Expression::Primary(Primary::Instance(instance)),
     }
 }
 

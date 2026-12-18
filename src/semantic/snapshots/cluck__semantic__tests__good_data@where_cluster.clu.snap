@@ -1,0 +1,789 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/where_cluster.clu
+---
+src: |
+  box = cluster [t: type] is smaller, same
+      where t has equal: proctype (t, t) returns (bool)
+      rep = t
+      smaller = proc (a, b: cvt) returns (bool)
+          where t has lt: proctype (t, t) returns (bool)
+          return (~t$equal(a, b) cand t$lt(a, b))
+      end smaller
+      same = proc (a, b: cvt) returns (bool)
+          return (a = b)
+      end same
+  end box
+
+  use = proc (a, b: box[bool]) returns (bool)
+      return (box[bool]$same(a, b))
+  end use
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "box",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "box$smaller",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "box",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "box",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              box(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "box",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Bool,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: BinaryExp {
+                                                      op: Cand,
+                                                      left: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      bool$not,
+                                                                      Bool,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Bool,
+                                                                          exp: Primary(
+                                                                              Invocation {
+                                                                                  target: Indirect(
+                                                                                      TypedExpression {
+                                                                                          typ: Procedure(
+                                                                                              RoutineType {
+                                                                                                  args: [
+                                                                                                      Parameter(
+                                                                                                          FormalId {
+                                                                                                              owner: "box",
+                                                                                                              name: "t",
+                                                                                                          },
+                                                                                                      ),
+                                                                                                      Parameter(
+                                                                                                          FormalId {
+                                                                                                              owner: "box",
+                                                                                                              name: "t",
+                                                                                                          },
+                                                                                                      ),
+                                                                                                  ],
+                                                                                                  results: [
+                                                                                                      Bool,
+                                                                                                  ],
+                                                                                                  signals: [],
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Required(
+                                                                                                  Requirement {
+                                                                                                      formal: FormalId {
+                                                                                                          owner: "box",
+                                                                                                          name: "t",
+                                                                                                      },
+                                                                                                      name: "equal",
+                                                                                                      actuals: [],
+                                                                                                      typ: Procedure(
+                                                                                                          RoutineType {
+                                                                                                              args: [
+                                                                                                                  Parameter(
+                                                                                                                      FormalId {
+                                                                                                                          owner: "box",
+                                                                                                                          name: "t",
+                                                                                                                      },
+                                                                                                                  ),
+                                                                                                                  Parameter(
+                                                                                                                      FormalId {
+                                                                                                                          owner: "box",
+                                                                                                                          name: "t",
+                                                                                                                      },
+                                                                                                                  ),
+                                                                                                              ],
+                                                                                                              results: [
+                                                                                                                  Bool,
+                                                                                                              ],
+                                                                                                              signals: [],
+                                                                                                          },
+                                                                                                      ),
+                                                                                                  },
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "box",
+                                                                                                  name: "t",
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "a",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                      TypedExpression {
+                                                                                          typ: Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "box",
+                                                                                                  name: "t",
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "b",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                      right: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              Invocation {
+                                                                  target: Indirect(
+                                                                      TypedExpression {
+                                                                          typ: Procedure(
+                                                                              RoutineType {
+                                                                                  args: [
+                                                                                      Parameter(
+                                                                                          FormalId {
+                                                                                              owner: "box",
+                                                                                              name: "t",
+                                                                                          },
+                                                                                      ),
+                                                                                      Parameter(
+                                                                                          FormalId {
+                                                                                              owner: "box",
+                                                                                              name: "t",
+                                                                                          },
+                                                                                      ),
+                                                                                  ],
+                                                                                  results: [
+                                                                                      Bool,
+                                                                                  ],
+                                                                                  signals: [],
+                                                                              },
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              Required(
+                                                                                  Requirement {
+                                                                                      formal: FormalId {
+                                                                                          owner: "box",
+                                                                                          name: "t",
+                                                                                      },
+                                                                                      name: "lt",
+                                                                                      actuals: [],
+                                                                                      typ: Procedure(
+                                                                                          RoutineType {
+                                                                                              args: [
+                                                                                                  Parameter(
+                                                                                                      FormalId {
+                                                                                                          owner: "box",
+                                                                                                          name: "t",
+                                                                                                      },
+                                                                                                  ),
+                                                                                                  Parameter(
+                                                                                                      FormalId {
+                                                                                                          owner: "box",
+                                                                                                          name: "t",
+                                                                                                      },
+                                                                                                  ),
+                                                                                              ],
+                                                                                              results: [
+                                                                                                  Bool,
+                                                                                              ],
+                                                                                              signals: [],
+                                                                                          },
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Parameter(
+                                                                              FormalId {
+                                                                                  owner: "box",
+                                                                                  name: "t",
+                                                                              },
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "a",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Parameter(
+                                                                              FormalId {
+                                                                                  owner: "box",
+                                                                                  name: "t",
+                                                                              },
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "b",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  },
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "box$same",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "box",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "box",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              box(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "box",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Bool,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Indirect(
+                                                              TypedExpression {
+                                                                  typ: Procedure(
+                                                                      RoutineType {
+                                                                          args: [
+                                                                              Parameter(
+                                                                                  FormalId {
+                                                                                      owner: "box",
+                                                                                      name: "t",
+                                                                                  },
+                                                                              ),
+                                                                              Parameter(
+                                                                                  FormalId {
+                                                                                      owner: "box",
+                                                                                      name: "t",
+                                                                                  },
+                                                                              ),
+                                                                          ],
+                                                                          results: [
+                                                                              Bool,
+                                                                          ],
+                                                                          signals: [],
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Required(
+                                                                          Requirement {
+                                                                              formal: FormalId {
+                                                                                  owner: "box",
+                                                                                  name: "t",
+                                                                              },
+                                                                              name: "equal",
+                                                                              actuals: [],
+                                                                              typ: Procedure(
+                                                                                  RoutineType {
+                                                                                      args: [
+                                                                                          Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "box",
+                                                                                                  name: "t",
+                                                                                              },
+                                                                                          ),
+                                                                                          Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "box",
+                                                                                                  name: "t",
+                                                                                              },
+                                                                                          ),
+                                                                                      ],
+                                                                                      results: [
+                                                                                          Bool,
+                                                                                      ],
+                                                                                      signals: [],
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Parameter(
+                                                                      FormalId {
+                                                                          owner: "box",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Parameter(
+                                                                      FormalId {
+                                                                          owner: "box",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "b",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Cluster(
+                              box(
+                                  [
+                                      Type(
+                                          Bool,
+                                      ),
+                                  ],
+                              ),
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Cluster(
+                                                                      box(
+                                                                          [
+                                                                              Type(
+                                                                                  Bool,
+                                                                              ),
+                                                                          ],
+                                                                      ),
+                                                                  ),
+                                                                  Cluster(
+                                                                      box(
+                                                                          [
+                                                                              Type(
+                                                                                  Bool,
+                                                                              ),
+                                                                          ],
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Bool,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 15323052800706193439,
+                                                                  name: "box$same",
+                                                                  enclosing: Some(
+                                                                      box(
+                                                                          [
+                                                                              Type(
+                                                                                  Bool,
+                                                                              ),
+                                                                          ],
+                                                                      ),
+                                                                  ),
+                                                                  actuals: [],
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Cluster(
+                                                          box(
+                                                              [
+                                                                  Type(
+                                                                      Bool,
+                                                                  ),
+                                                              ],
+                                                          ),
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "a",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Cluster(
+                                                          box(
+                                                              [
+                                                                  Type(
+                                                                      Bool,
+                                                                  ),
+                                                              ],
+                                                          ),
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "b",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "box",
+          Cluster {
+              name: "box",
+              routines: {
+                  "same": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  box(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "box",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                              Cluster(
+                                  box(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "box",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Bool,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "smaller": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  box(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "box",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                              Cluster(
+                                  box(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "box",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Bool,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [
+                  Cluster(
+                      box(
+                          [
+                              Type(
+                                  Bool,
+                              ),
+                          ],
+                      ),
+                  ),
+                  Cluster(
+                      box(
+                          [
+                              Type(
+                                  Bool,
+                              ),
+                          ],
+                      ),
+                  ),
+              ],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "box",
+          "test_module",
+      ),
+      (
+          "use",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "box": [
+          Type(
+              FormalId {
+                  owner: "box",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "box": [
+          Requirement {
+              formal: FormalId {
+                  owner: "box",
+                  name: "t",
+              },
+              name: "equal",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "box",
+                                  name: "t",
+                              },
+                          ),
+                          Parameter(
+                              FormalId {
+                                  owner: "box",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+      "box$smaller": [
+          Requirement {
+              formal: FormalId {
+                  owner: "box",
+                  name: "t",
+              },
+              name: "lt",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "box",
+                                  name: "t",
+                              },
+                          ),
+                          Parameter(
+                              FormalId {
+                                  owner: "box",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

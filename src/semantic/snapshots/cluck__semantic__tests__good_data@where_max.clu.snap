@@ -1,0 +1,373 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/where_max.clu
+---
+src: |
+  max = proc [t: type] (a, b: t) returns (t)
+      where t has lt: proctype (t, t) returns (bool)
+      if a < b then return (b) end
+      return (a)
+  end max
+
+  pick = proc () returns (int)
+      return (max[int](3, 5))
+  end pick
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "max",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "max",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Parameter(
+                              FormalId {
+                                  owner: "max",
+                                  name: "t",
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Parameter(
+                          FormalId {
+                              owner: "max",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Indirect(
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      RoutineType {
+                                                          args: [
+                                                              Parameter(
+                                                                  FormalId {
+                                                                      owner: "max",
+                                                                      name: "t",
+                                                                  },
+                                                              ),
+                                                              Parameter(
+                                                                  FormalId {
+                                                                      owner: "max",
+                                                                      name: "t",
+                                                                  },
+                                                              ),
+                                                          ],
+                                                          results: [
+                                                              Bool,
+                                                          ],
+                                                          signals: [],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Required(
+                                                          Requirement {
+                                                              formal: FormalId {
+                                                                  owner: "max",
+                                                                  name: "t",
+                                                              },
+                                                              name: "lt",
+                                                              actuals: [],
+                                                              typ: Procedure(
+                                                                  RoutineType {
+                                                                      args: [
+                                                                          Parameter(
+                                                                              FormalId {
+                                                                                  owner: "max",
+                                                                                  name: "t",
+                                                                              },
+                                                                          ),
+                                                                          Parameter(
+                                                                              FormalId {
+                                                                                  owner: "max",
+                                                                                  name: "t",
+                                                                              },
+                                                                          ),
+                                                                      ],
+                                                                      results: [
+                                                                          Bool,
+                                                                      ],
+                                                                      signals: [],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Parameter(
+                                                      FormalId {
+                                                          owner: "max",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "a",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Parameter(
+                                                      FormalId {
+                                                          owner: "max",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "b",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Parameter(
+                                                      FormalId {
+                                                          owner: "max",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "b",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "max",
+                                              name: "t",
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "pick",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Int,
+                                                                  Int,
+                                                              ],
+                                                              results: [
+                                                                  Int,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 13956613156366444882,
+                                                                  name: "max",
+                                                                  enclosing: None,
+                                                                  actuals: [
+                                                                      Type(
+                                                                          Int,
+                                                                      ),
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              3,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              5,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "max",
+          Proc {
+              name: "max",
+              args: [
+                  Parameter(
+                      FormalId {
+                          owner: "max",
+                          name: "t",
+                      },
+                  ),
+                  Parameter(
+                      FormalId {
+                          owner: "max",
+                          name: "t",
+                      },
+                  ),
+              ],
+              returns: [
+                  Parameter(
+                      FormalId {
+                          owner: "max",
+                          name: "t",
+                      },
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "pick",
+          Proc {
+              name: "pick",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "max",
+          "test_module",
+      ),
+      (
+          "pick",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "max": [
+          Type(
+              FormalId {
+                  owner: "max",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "max": [
+          Requirement {
+              formal: FormalId {
+                  owner: "max",
+                  name: "t",
+              },
+              name: "lt",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "max",
+                                  name: "t",
+                              },
+                          ),
+                          Parameter(
+                              FormalId {
+                                  owner: "max",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

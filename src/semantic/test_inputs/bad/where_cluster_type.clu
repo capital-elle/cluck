@@ -1,0 +1,7 @@
+box = cluster [t: type] is make where t has lt: proctype (t, t) returns (bool)
+    rep = t
+    make = proc (x: t) returns (cvt) return (x) end make
+end box
+
+bad = proc (b: box[bool])
+end bad

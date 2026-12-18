@@ -1,0 +1,19 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_parameter_kind.clu
+---
+src: |
+  item = cluster is choose
+      rep = int
+      choose = proc [n: int] () end choose
+  end item
+
+  need = proc [t: type] () where t has choose[bool]: proctype ()
+  end need
+
+  bad = proc ()
+      need[item]()
+  end bad
+err: |
+  'need' requires 'item$choose[Bool]': wrong kind of argument for parameter 'n' at line 10, columns 5-9

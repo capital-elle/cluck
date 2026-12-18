@@ -1,0 +1,4 @@
+bad = proc [t: type] (x: t) returns (t)
+    where t has lt: proctype (t, t) returns (bool)
+    return (t$copy(x))
+end bad

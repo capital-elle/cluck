@@ -1,0 +1,12 @@
+box = cluster [t: type] is compare
+    rep = t
+    compare = proc () where t has lt: proctype (t, t) returns (bool)
+    end compare
+end box
+
+need = proc [u: type] () where u has compare: proctype ()
+end need
+
+bad = proc ()
+    need[box[bool]]()
+end bad

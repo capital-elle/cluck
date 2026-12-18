@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_unlisted.clu
+---
+src: |
+  bad = proc [t: type] (x: t) returns (t)
+      where t has lt: proctype (t, t) returns (bool)
+      return (t$copy(x))
+  end bad
+err: |
+  type t has no operation 'copy' at line 3, columns 13-22

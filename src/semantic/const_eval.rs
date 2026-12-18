@@ -56,6 +56,7 @@ pub enum RoutineName {
         operation: Option<String>,
     },
     Instance(Arc<Instance>),
+    Required(Arc<super::requirements::Requirement>),
     Builtin(Arc<ResolvedOp>),
 }
 
@@ -88,6 +89,7 @@ impl ConstValue {
                     abstraction,
                     operation: Some(operation),
                 } => Primary::RoutineRef(format!("{abstraction}${operation}")),
+                RoutineName::Required(op) => Primary::Required(op.clone()),
                 RoutineName::Instance(i) => Primary::Instance(i.clone()),
                 RoutineName::Builtin(op) => Primary::BuiltinRef(op.as_ref().clone()),
             },
@@ -572,6 +574,20 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             self.analyzer.record_external(name)?;
         }
         let actuals = self.actuals(name, args)?;
+        let bindings: Vec<_> = self
+            .analyzer
+            .parameters(name)
+            .iter()
+            .zip(&actuals)
+            .collect();
+        self.analyzer
+            .check_requirements(name, &bindings)
+            .map_err(|e| {
+                e.at(args
+                    .iter()
+                    .filter_map(|arg| arg.span)
+                    .reduce(SourceSpan::cover))
+            })?;
         Ok(TypeSpec::Cluster(Arc::new(ClusterType {
             name: name.to_owned(),
             actuals,
@@ -583,16 +599,8 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         // A forward-declared cluster can appear in a signature before its formal kinds
         // are known. Analysis revisits the heading after registration.
         let forward = self.analyzer.forward_cluster(name);
-        if !forward && parameters.len() != args.len() {
-            if args.is_empty() {
-                return Err(SemanticError::MissingParameters(name.into()));
-            }
-            return Err(SemanticError::InvalidActuals(format!(
-                "'{name}' expects {} parameter{}, got {}",
-                parameters.len(),
-                if parameters.len() == 1 { "" } else { "s" },
-                args.len()
-            )));
+        if !forward {
+            super::instance::check_parameter_count(name, parameters.len(), args.len())?;
         }
         args.iter()
             .enumerate()
@@ -670,12 +678,29 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         self.analyzer.instantiate(owner, name, actuals)
     }
 
+    pub(super) fn operation_arguments(
+        &self,
+        args: &[Argument],
+    ) -> Result<Vec<Actual>, SemanticError> {
+        args.iter()
+            .map(|arg| self.actual(&arg.node, None).map_err(|e| e.at(arg.span)))
+            .collect()
+    }
+
     pub(super) fn operation(
         &self,
         owner: &TypeSpec,
         name: &str,
         params: &[Argument],
     ) -> Result<ConstValue, SemanticError> {
+        if let TypeSpec::Parameter(id) = owner {
+            let args = self.operation_arguments(params)?;
+            let op = self.analyzer.required_operation(id, name, &args)?;
+            return Ok(ConstValue::Routine {
+                typ: op.typ.clone(),
+                routine: RoutineName::Required(Arc::new(op.clone())),
+            });
+        }
         if let TypeSpec::Cluster(c) = owner {
             self.analyzer.exported_operation(&c.name, name)?;
             let qualified = format!("{}${name}", c.name);
@@ -747,12 +772,13 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         let outcome = self
             .expression_node(&exp.node, mode)
             .map_err(|error| error.at(exp.span))?;
-        if let Outcome::Value(ConstValue::Routine {
-            routine: RoutineName::Instance(i),
-            ..
-        }) = &outcome
-        {
-            if let Some(id) = i.formal() {
+        if let Outcome::Value(ConstValue::Routine { routine, .. }) = &outcome {
+            let formal = match routine {
+                RoutineName::Instance(i) => i.formal(),
+                RoutineName::Required(op) => Some(op.formal.as_ref()),
+                _ => None,
+            };
+            if let Some(id) = formal {
                 return Err(SemanticError::ParameterOperand(id.name.clone()).at(exp.span));
             }
         }
@@ -1068,6 +1094,10 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 ..
             }) => self.evaluate_builtin_call(op.as_ref().clone(), None, args, mode),
             Outcome::Value(ConstValue::Routine {
+                routine: RoutineName::Required(op),
+                ..
+            }) => Err(SemanticError::ParameterOperand(op.formal.name.clone())),
+            Outcome::Value(ConstValue::Routine {
                 routine: RoutineName::Instance(i),
                 ..
             }) => Err(SemanticError::NonConstantEquate(i.name.clone())),
@@ -1125,8 +1155,11 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         args: &[ast::SpannedExpression],
         mode: Mode,
     ) -> Result<Outcome, SemanticError> {
-        // Invoking a cluster's operation never gives a constant.
         let owner = self.typespec(typ)?;
+        if let TypeSpec::Parameter(id) = &owner {
+            self.operation(&owner, name, parameters)?;
+            return Err(SemanticError::ParameterOperand(id.name.clone()));
+        }
         if let TypeSpec::Cluster(cluster) = &owner {
             return Err(SemanticError::NonConstantEquate(format!(
                 "'{cluster}${name}'"

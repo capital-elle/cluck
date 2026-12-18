@@ -1,5 +1,6 @@
 //! Substitution at a use of a parameterized definition (§13.4).
 
+use super::error::SemanticError;
 use super::sem_tree::{ExceptionSpec, Fields, FormalId, Parameter, TypeSpec};
 use crate::lex::{CluChar, CluString};
 use std::collections::HashSet;
@@ -56,9 +57,24 @@ impl ClusterType {
         budget: &mut usize,
     ) -> fmt::Result {
         f.write_str(&self.name)?;
-        if !self.actuals.is_empty() {
+        Arguments(&self.actuals).fmt_with_budget(f, budget)
+    }
+}
+
+pub(super) struct Arguments<'a>(pub &'a [Actual]);
+
+impl fmt::Display for Arguments<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut budget = super::sem_tree::MAX_DISPLAY_NODES;
+        self.fmt_with_budget(f, &mut budget)
+    }
+}
+
+impl Arguments<'_> {
+    fn fmt_with_budget(&self, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> fmt::Result {
+        if !self.0.is_empty() {
             f.write_str("[")?;
-            for (i, actual) in self.actuals.iter().enumerate() {
+            for (i, actual) in self.0.iter().enumerate() {
                 if i > 0 {
                     f.write_str(", ")?;
                 }
@@ -89,6 +105,23 @@ pub struct Instance {
     pub name: String,
     pub enclosing: Option<Arc<ClusterType>>,
     pub actuals: Vec<Actual>,
+}
+
+pub(super) fn check_parameter_count(
+    name: &str,
+    expected: usize,
+    got: usize,
+) -> Result<(), SemanticError> {
+    if got == expected {
+        Ok(())
+    } else if got == 0 {
+        Err(SemanticError::MissingParameters(name.into()))
+    } else {
+        Err(SemanticError::InvalidActuals(format!(
+            "'{name}' expects {expected} parameter{}, got {got}",
+            if expected == 1 { "" } else { "s" }
+        )))
+    }
 }
 
 impl Parameter {
@@ -201,6 +234,13 @@ impl Instance {
 }
 
 impl Actual {
+    pub(super) fn as_type(&self) -> Option<&TypeSpec> {
+        match self {
+            Self::Type(t) => Some(t),
+            _ => None,
+        }
+    }
+
     fn find_formal(&self, seen: &mut HashSet<Node>) -> Option<&FormalId> {
         match self {
             Self::Type(t) => t.find_formal(seen),

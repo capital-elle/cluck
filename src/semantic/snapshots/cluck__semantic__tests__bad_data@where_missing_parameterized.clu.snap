@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_missing_parameterized.clu
+---
+src: |
+  need = proc [t: type] () where t has choose[1]: proctype ()
+  end need
+
+  bad = proc ()
+      need[int]()
+  end bad
+err: |
+  'need' requires 'Int$choose[1]': type Int has no operation 'choose' at line 5, columns 5-9

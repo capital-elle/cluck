@@ -1,0 +1,8 @@
+box = cluster [t: type] is compare, use
+    rep = t
+    compare = proc () where t has lt: proctype (t, t) returns (bool)
+    end compare
+    use = proc ()
+        compare()
+    end use
+end box
