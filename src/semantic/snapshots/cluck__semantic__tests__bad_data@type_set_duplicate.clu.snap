@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_duplicate.clu
+---
+src: |
+  p = proc [t: type] () where t in {s | s has f: sig
+      sig = proctype (s)
+      sig = itertype (s)}
+  end p
+err: |
+  duplicate symbol 'sig' at line 3, columns 5-23

@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_type.clu
+---
+src: |
+  ordered = {s | s has lt: proctype (s, s) returns (bool)}
+  p = proc (x: ordered) end p
+err: |
+  'ordered' is not a type at line 2, columns 1-2

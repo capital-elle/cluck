@@ -1,0 +1,5 @@
+needs = {s | s has op[a[int]]: proctype ()}
+a = cluster [t: type] is f
+    rep = int
+    f = proc () where t in needs end f
+end a

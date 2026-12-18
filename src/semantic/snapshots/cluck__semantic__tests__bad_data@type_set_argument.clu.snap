@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_argument.clu
+---
+src: |
+  bad = {s | s has f[a]: proctype (); a = array[s]}
+  p = proc () end p
+err: |
+  operation name cannot depend on type parameter 's' at line 1, columns 20-21

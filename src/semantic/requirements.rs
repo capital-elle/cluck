@@ -16,6 +16,35 @@ pub struct Requirement {
     pub typ: TypeSpec,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct TypeSet {
+    pub(super) binder: Parameter,
+    pub(super) requirements: Vec<Requirement>,
+    pub(super) clusters: Vec<ast::Spanned<TypeSpec>>,
+}
+
+fn add_requirement(
+    inherited: &[Requirement],
+    result: &mut Vec<Requirement>,
+    req: Requirement,
+) -> Result<(), SemanticError> {
+    if let Some(prev) = inherited
+        .iter()
+        .chain(result.iter())
+        .find(|r| r.formal == req.formal && r.name == req.name && r.actuals == req.actuals)
+    {
+        if prev.typ != req.typ {
+            return Err(InvalidActuals(format!(
+                "conflicting signatures for '{}${}': {} and {}",
+                req.formal.name, req.name, prev.typ, req.typ
+            )));
+        }
+    } else {
+        result.push(req);
+    }
+    Ok(())
+}
+
 type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
 
 struct Check {
@@ -56,9 +85,71 @@ impl Analyzer<'_> {
                     .at(parameter.span))
                 }
             };
-            let span = restriction.operations.first().and_then(|op| op.name.span);
-            let typ = self
-                .process_typespec(&restriction.typ)
+            let evaluator = Evaluator::new(self);
+            let (set, span) = match &restriction.kind {
+                ast::RestrictionKind::Has(decls) => {
+                    self.resolve_declarations(&evaluator, formal, decls, inherited, &mut result)?;
+                    continue;
+                }
+                ast::RestrictionKind::InLiteral(set) => (evaluator.type_set(set)?, set.binder.span),
+                ast::RestrictionKind::InNamed(name) => match self.lookup(&name.node) {
+                    Some(Binding::TypeSet(set)) => (set.clone(), name.span),
+                    Some(_) => {
+                        return Err(InvalidActuals(format!("'{}' is not a type set", name.node))
+                            .at(name.span))
+                    }
+                    None => {
+                        return Err(InvalidActuals(format!("unknown type set '{}'", name.node))
+                            .at(name.span))
+                    }
+                },
+            };
+            let actual = Actual::Type(TypeSpec::Parameter(formal.clone()));
+            let binding = [(&set.binder, &actual)];
+            for cluster in &set.clusters {
+                let TypeSpec::Cluster(c) = substitute(&cluster.node, &binding) else {
+                    return Err(SemanticError::InvalidState);
+                };
+                let use_span = match restriction.kind {
+                    ast::RestrictionKind::InNamed(_) => span,
+                    _ => cluster.span,
+                };
+                evaluator.check_cluster(&c).map_err(|e| e.at(use_span))?;
+            }
+            for req in &set.requirements {
+                // A named set may have been defined outside the cluster it now restricts.
+                if matches!(restriction.kind, ast::RestrictionKind::InNamed(_)) {
+                    for arg in &req.actuals {
+                        self.check_operation_argument(arg).map_err(|e| e.at(span))?;
+                    }
+                }
+                add_requirement(
+                    inherited,
+                    &mut result,
+                    Requirement {
+                        formal: formal.clone(),
+                        typ: substitute(&req.typ, &binding),
+                        ..req.clone()
+                    },
+                )
+                .map_err(|e| e.at(span))?;
+            }
+        }
+        Ok(result)
+    }
+
+    pub(super) fn resolve_declarations(
+        &self,
+        evaluator: &Evaluator,
+        formal: &Arc<FormalId>,
+        declarations: &[ast::OperationDecl],
+        inherited: &[Requirement],
+        result: &mut Vec<Requirement>,
+    ) -> Result<(), SemanticError> {
+        for declaration in declarations {
+            let span = declaration.operations.first().and_then(|op| op.name.span);
+            let typ = evaluator
+                .typespec(&declaration.typ)
                 .map_err(|e| e.at(span))?;
             if !matches!(typ, TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) {
                 return Err(InvalidActuals(format!(
@@ -66,36 +157,26 @@ impl Analyzer<'_> {
                 ))
                 .at(span));
             }
-            for op in &restriction.operations {
-                let actuals = Evaluator::new(self).operation_arguments(&op.arguments)?;
+            for op in &declaration.operations {
+                let actuals = evaluator.operation_arguments(&op.arguments)?;
                 for (actual, arg) in actuals.iter().zip(&op.arguments) {
                     self.check_operation_argument(actual)
                         .map_err(|e| e.at(arg.span))?;
                 }
-                let name = &op.name.node;
-                if let Some(prev) = inherited
-                    .iter()
-                    .chain(&result)
-                    .find(|r| r.formal == *formal && r.name == *name && r.actuals == actuals)
-                {
-                    if prev.typ != typ {
-                        return Err(InvalidActuals(format!(
-                            "conflicting signatures for '{}${name}': {} and {typ}",
-                            formal.name, prev.typ
-                        ))
-                        .at(op.name.span));
-                    }
-                    continue;
-                }
-                result.push(Requirement {
-                    formal: formal.clone(),
-                    name: name.clone(),
-                    actuals,
-                    typ: typ.clone(),
-                });
+                add_requirement(
+                    inherited,
+                    result,
+                    Requirement {
+                        formal: formal.clone(),
+                        name: op.name.node.clone(),
+                        actuals,
+                        typ: typ.clone(),
+                    },
+                )
+                .map_err(|e| e.at(op.name.span))?;
             }
         }
-        Ok(result)
+        Ok(())
     }
 
     // §13.4 forbids type parameters in operation names. A cluster's public

@@ -46,7 +46,7 @@
 <restriction> ::= <idn> "has" <oper-decl-list>
                 | <idn> "in" <type-set>
 
-<type-set> ::= "{" <idn> "|" <idn> "has" <oper-decl-list> ":" <equate-list> "}"
+<type-set> ::= "{" <idn> "|" <idn> "has" <oper-decl-list> <opt-semicolon> <equate-list> "}"
              | <idn>
 <oper-decl-list> ::= <oper-decl> | <oper-decl-list> "," <oper-decl>
 <oper-decl> ::= <op-name-list> ":" <type-spec>

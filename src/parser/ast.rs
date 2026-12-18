@@ -80,6 +80,25 @@ pub enum ParameterKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Restriction {
     pub parameter: Spanned<String>,
+    pub kind: RestrictionKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum RestrictionKind {
+    Has(Vec<OperationDecl>),
+    InNamed(Spanned<String>),
+    InLiteral(TypeSet),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TypeSet {
+    pub binder: Spanned<String>,
+    pub declarations: Vec<OperationDecl>,
+    pub equates: Vec<SpannedEquate>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OperationDecl {
     pub operations: Vec<OperationName>,
     pub typ: TypeSpec,
 }
@@ -452,8 +471,7 @@ impl BinaryOp {
     }
 }
 
-/// An equate binds a name to a constant: a type, such as `ai = array[int]`, or a constant
-/// expression, such as `limit = 10`.
+/// An equate binds a name to a type, a constant expression or a type set.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Equate {
     pub name: String,
@@ -546,7 +564,9 @@ pub enum Constant {
     Bracketed(SpannedExpression),
     Expression(SpannedExpression),
     Type(TypeSpec),
-    /// A lone, unparenthesized name, which may name either a type or a constant.
+    /// Only allowed on the right of an equate.
+    TypeSet(Box<TypeSet>),
+    /// A lone name can also alias a type set in an equate.
     Name(Spanned<String>),
 }
 
@@ -559,7 +579,7 @@ impl Constant {
                 id.span,
             ))),
             Self::Expression(e) | Self::Bracketed(e) => Some(Cow::Borrowed(e)),
-            Self::Type(_) => None,
+            Self::Type(_) | Self::TypeSet(_) => None,
         }
     }
 }

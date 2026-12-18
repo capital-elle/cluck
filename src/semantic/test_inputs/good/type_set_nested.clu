@@ -1,0 +1,12 @@
+packable = {s | s has pack: proctype (s) returns (bag[s]),
+                      lt: proctype (s, s) returns (bool)
+    inner = {v | v has unpack: proctype (bag[s]) returns (v)}}
+bag = cluster [t: type] is make where t has lt: proctype (t, t) returns (bool)
+    rep = t
+    make = proc (x: t) returns (cvt) return (x) end make
+end bag
+p = proc [u: type] () where u in packable end p
+q = proc [u: type] ()
+    where u in {s | s has pack: proctype (s) returns (bag[s])},
+          u has lt: proctype (u, u) returns (bool)
+end q

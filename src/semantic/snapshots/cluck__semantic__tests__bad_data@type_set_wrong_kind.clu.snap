@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_wrong_kind.clu
+---
+src: |
+  ordered = int
+  p = proc [t: type] () where t in ordered end p
+err: |
+  'ordered' is not a type set at line 2, columns 34-41

@@ -229,7 +229,7 @@ impl Instance {
         self.actuals
             .iter()
             .chain(self.enclosing.iter().flat_map(|c| &c.actuals))
-            .find_map(|a| a.find_formal(&mut seen))
+            .find_map(|a| a.find_formal(&mut seen, None))
     }
 }
 
@@ -241,37 +241,49 @@ impl Actual {
         }
     }
 
-    fn find_formal(&self, seen: &mut HashSet<Node>) -> Option<&FormalId> {
+    fn find_formal(
+        &self,
+        seen: &mut HashSet<Node>,
+        wanted: Option<&FormalId>,
+    ) -> Option<&FormalId> {
         match self {
-            Self::Type(t) => t.find_formal(seen),
-            Self::Parameter(id) => Some(id),
+            Self::Type(t) => t.find_formal(seen, wanted),
+            Self::Parameter(id) if wanted.is_none_or(|other| other == id.as_ref()) => Some(id),
             _ => None,
         }
     }
 }
 
 impl TypeSpec {
-    pub(crate) fn formal(&self) -> Option<&FormalId> {
-        self.find_formal(&mut HashSet::new())
+    pub(super) fn mentions(&self, id: &FormalId) -> bool {
+        self.find_formal(&mut HashSet::new(), Some(id)).is_some()
     }
 
-    fn find_formal(&self, seen: &mut HashSet<Node>) -> Option<&FormalId> {
+    pub(crate) fn formal(&self) -> Option<&FormalId> {
+        self.find_formal(&mut HashSet::new(), None)
+    }
+
+    fn find_formal(
+        &self,
+        seen: &mut HashSet<Node>,
+        wanted: Option<&FormalId>,
+    ) -> Option<&FormalId> {
         if self.shared_node().is_some_and(|key| !seen.insert(key)) {
             return None;
         }
         match self {
-            Self::Parameter(id) => Some(id),
-            Self::Array(t) | Self::Sequence(t) => t.find_formal(seen),
-            Self::Cluster(c) => c.actuals.iter().find_map(|a| a.find_formal(seen)),
+            Self::Parameter(id) if wanted.is_none_or(|other| other == id.as_ref()) => Some(id),
+            Self::Array(t) | Self::Sequence(t) => t.find_formal(seen, wanted),
+            Self::Cluster(c) => c.actuals.iter().find_map(|a| a.find_formal(seen, wanted)),
             Self::Record(f) | Self::Struct(f) | Self::Variant(f) | Self::Oneof(f) => {
-                f.iter().find_map(|f| f.typ.find_formal(seen))
+                f.iter().find_map(|f| f.typ.find_formal(seen, wanted))
             }
             Self::Iterator(r) | Self::Procedure(r) => r
                 .args
                 .iter()
                 .chain(&r.results)
                 .chain(r.signals.iter().flat_map(|s| &s.types))
-                .find_map(|t| t.find_formal(seen)),
+                .find_map(|t| t.find_formal(seen, wanted)),
             _ => None,
         }
     }

@@ -1,0 +1,2 @@
+bad = {s | s has f[a]: proctype (); a = array[s]}
+p = proc () end p

@@ -1,0 +1,148 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/type_set_constants.clu
+---
+src: |
+  tests = {s | s has test[n]: proctype (s)
+      n = one + 1
+      one = 1}
+  other = {s | s has f: proctype (s)
+      n = later}
+
+  p = proc [t: type] () where t in tests, t in other end p
+  later = proc () end later
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "p",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "p",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "later",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "later",
+          Proc {
+              name: "later",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "p",
+          Proc {
+              name: "p",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "later",
+          "test_module",
+      ),
+      (
+          "p",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "p": [
+          Type(
+              FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "p": [
+          Requirement {
+              formal: FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+              name: "test",
+              actuals: [
+                  Int(
+                      2,
+                  ),
+              ],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [],
+                      signals: [],
+                  },
+              ),
+          },
+          Requirement {
+              formal: FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+              name: "f",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

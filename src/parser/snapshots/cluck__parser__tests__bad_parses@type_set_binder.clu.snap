@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/type_set_binder.clu
+---
+src: |
+  p = proc [t: type] () where t in {s | u has f: proctype ()} end p
+err: |
+  mismatched name in type set: expected 's', got 'u' at line 1, columns 39-40

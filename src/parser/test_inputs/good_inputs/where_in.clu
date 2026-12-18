@@ -1,0 +1,6 @@
+ordered = {s | s has lt, gt: compare; compare = proctype (s, s) returns (bool)}
+pick = proc [t, u: type] ()
+    where t has copy: proctype (t) returns (t), t in ordered,
+          u in {v | v has f[one]: proctype (v), g: itertype () yields (v) one = 1},
+          u has done: proctype ()
+end pick

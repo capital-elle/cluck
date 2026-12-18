@@ -1,0 +1,10 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/type_set_separator.clu
+---
+src: |
+  a = {s | s has f: proctype (): n = 1}
+  p = proc () end p
+err: |
+  unexpected token :, expected } at line 1, columns 30-31

@@ -1,7 +1,7 @@
 //! Validate symbols and types while transforming parser AST modules into semantic trees.
 //! The analyzer also collects external routine prototypes and applies desugaring.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
@@ -16,7 +16,7 @@ use super::desugar;
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
 use super::library::{Abstraction, ClusterRoutine, Library};
-use super::requirements::Requirement;
+use super::requirements::{Requirement, TypeSet};
 use super::sem_tree::{
     Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, Fields, FormalId, HandlerArgs, Iter,
     IteratorTarget, Module, OthersHandler, OwnVar, Parameter, Primary, Procedure, Prototype,
@@ -30,9 +30,13 @@ pub(super) enum Binding {
     /// A formal parameter or local variable with its CLU type.
     Variable(TypeSpec),
     /// A name bound by an equate, which every use is replaced with.
-    Constant { typ: TypeSpec, value: ConstValue },
+    Constant {
+        typ: TypeSpec,
+        value: ConstValue,
+    },
     /// A name an equate binds to a type (CLU §8.3.1), usable wherever a type spec is.
     Type(TypeSpec),
+    TypeSet(Arc<TypeSet>),
     /// The current routine's own name (CLU §13), or the name of any routine of the cluster being
     /// analyzed (§13.3). Bound so nested scopes cannot redeclare it.
     Procedure,
@@ -48,6 +52,7 @@ impl From<EquateValue> for Binding {
                 value,
             },
             EquateValue::Type(typ) => Binding::Type(typ),
+            EquateValue::TypeSet(set) => Binding::TypeSet(set),
             EquateValue::Deferred(e) => Binding::Deferred(e),
         }
     }
@@ -92,6 +97,7 @@ pub struct Analyzer<'lib> {
     defer_constants: bool,
     pub(super) needed_constants: HashSet<String>,
     pub(super) signature_scope: String,
+    pub(super) next_type_set: Cell<usize>,
 }
 
 #[derive(Debug)]
@@ -167,6 +173,7 @@ impl<'lib> Analyzer<'lib> {
             defer_constants: false,
             needed_constants: HashSet::new(),
             signature_scope: String::new(),
+            next_type_set: Cell::new(0),
         }
     }
 
@@ -313,7 +320,7 @@ impl<'lib> Analyzer<'lib> {
     fn resolve_assignable_var(&self, name: &str) -> Result<TypeSpec, SemanticError> {
         match self.lookup(name) {
             Some(Binding::Variable(typ)) => Ok(typ.clone()),
-            Some(Binding::Constant { .. } | Binding::Type(_)) => {
+            Some(Binding::Constant { .. } | Binding::Type(_) | Binding::TypeSet(_)) => {
                 Err(SemanticError::AssignToConstant(name.to_owned()))
             }
             Some(Binding::Procedure) | None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
@@ -2107,6 +2114,7 @@ impl<'lib> Analyzer<'lib> {
                     Ok(expr)
                 }
                 Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.clone())),
+                Some(Binding::TypeSet(_)) => Err(SemanticError::TypeSetAsValue(name.clone())),
                 Some(Binding::Deferred(e)) => Err(SemanticError::SignatureConstant(e.clone())),
                 None if name == "stream" => Err(SemanticError::NotAValue(name.clone())),
                 Some(Binding::Procedure) => {
@@ -2202,10 +2210,6 @@ impl<'lib> Analyzer<'lib> {
             self.lookup(name),
             Some(Binding::Variable(_) | Binding::Constant { .. } | Binding::Deferred(_))
         )
-    }
-
-    pub(super) fn constant_key(&self, name: &str) -> String {
-        format!("{}.{name}", self.signature_scope)
     }
 
     pub(super) fn forward_cluster(&self, name: &str) -> bool {

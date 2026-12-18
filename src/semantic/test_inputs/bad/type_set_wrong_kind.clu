@@ -1,0 +1,2 @@
+ordered = int
+p = proc [t: type] () where t in ordered end p

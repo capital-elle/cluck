@@ -1,0 +1,2 @@
+a = {s | s has f: proctype (): n = 1}
+p = proc () end p

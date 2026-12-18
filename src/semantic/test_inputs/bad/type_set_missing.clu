@@ -1,0 +1,5 @@
+ordered = {s | s has lt: proctype (s, s) returns (bool)}
+need = proc [t: type] () where t in ordered end need
+bad = proc ()
+    need[bool]()
+end bad

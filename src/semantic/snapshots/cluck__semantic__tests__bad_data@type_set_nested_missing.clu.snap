@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_nested_missing.clu
+---
+src: |
+  packable = {s | s has pack: proctype (s)
+      inner = {v | v has unpack: proctype (bag[s]) returns (v)}}
+  bag = cluster [t: type] is make where t has lt: proctype (t, t) returns (bool)
+      rep = t
+      make = proc (x: t) returns (cvt) return (x) end make
+  end bag
+  p = proc [u: type] () where u in packable end p
+err: |
+  'bag' requires 'u$lt': type u has no operation 'lt' at line 7, columns 34-42

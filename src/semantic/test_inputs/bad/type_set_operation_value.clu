@@ -1,0 +1,3 @@
+ordered = {s | s has lt: proctype (s, s) returns (bool)
+    less = s$lt}
+p = proc [t: type] () where t in ordered end p

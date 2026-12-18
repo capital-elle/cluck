@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_cycle.clu
+---
+src: |
+  items = {s | s has f: sig; sig = other}
+  other = items
+  p = proc () end p
+err: |
+  equate 'items' depends on itself at line 2, columns 9-14

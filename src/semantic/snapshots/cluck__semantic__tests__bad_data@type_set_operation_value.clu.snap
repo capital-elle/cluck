@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_operation_value.clu
+---
+src: |
+  ordered = {s | s has lt: proctype (s, s) returns (bool)
+      less = s$lt}
+  p = proc [t: type] () where t in ordered end p
+err: |
+  unsupported: selecting 's$lt' inside its own type set at line 2, columns 12-16
