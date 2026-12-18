@@ -327,3 +327,20 @@ fn where_checks_use_the_spec_even_when_it_follows_the_caller() {
     assert!(!rejected.status.success());
     assert!(String::from_utf8_lossy(&rejected.stderr).contains("'max' requires 'Bool$lt'"));
 }
+
+#[test]
+fn required_operation_dispatch_stops_before_object_emission() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("max.clu"),
+        include_str!("../src/semantic/test_inputs/good/where_max.clu"),
+    )
+    .unwrap();
+    let result = compile(dir, true, &["max.clu"]);
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stderr).contains("calling or loading a where operation")
+    );
+    assert!(!dir.join("max.clu.o").exists());
+}

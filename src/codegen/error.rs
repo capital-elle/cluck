@@ -13,6 +13,7 @@ pub enum CodeGenError {
     BuildFailed(String),
     VerificationFailed,
     UnsupportedType,
+    RequiredOperation,
     Unimplemented,
     ParameterizedStartUp,
     /// `start_up` declares arguments, which the platform `main` shim cannot supply.
@@ -36,6 +37,7 @@ impl fmt::Display for CodeGenError {
             CodeGenError::LLVMError(msg) => write!(f, "LLVM error: {msg}"),
             CodeGenError::BuildFailed(msg) => write!(f, "build failed: {msg}"),
             CodeGenError::VerificationFailed => write!(f, "function verification failed"),
+            CodeGenError::RequiredOperation => f.write_str("calling or loading a where operation is not yet supported"),
             CodeGenError::UnsupportedType => write!(f, "unsupported type"),
             CodeGenError::Unimplemented => write!(f, "unimplemented"),
             CodeGenError::ParameterizedStartUp => f.write_str("start_up cannot be parameterized"),
