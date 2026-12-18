@@ -143,6 +143,7 @@ fn emit_procedure_entry<'ctx>(
     let routine = RoutineDef {
         name,
         word_args: true,
+        parameters: &[],
         arg_list: &arg_list,
         returns: &signature.results,
         signals: &signature.signals,

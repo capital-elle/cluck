@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_signal.clu
+---
+src: |
+  send = proc [t: type] (x: t) signals (bad(t)) signal bad(x) end send
+  run = proc ()
+      send[int](1)
+          except when bad (x: bool): end
+  end run
+err: |
+  handler for 'bad' expects (Bool) but 'bad' carries (Int) at line 4, columns 16-20

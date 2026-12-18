@@ -1,0 +1,238 @@
+//! Substitution at a use of a parameterized definition (§13.4).
+
+use super::sem_tree::{ExceptionSpec, Fields, FormalId, Parameter, TypeSpec};
+use crate::lex::{CluChar, CluString};
+use std::collections::HashSet;
+use std::fmt;
+use std::sync::Arc;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Actual {
+    Type(TypeSpec),
+    Parameter(Arc<FormalId>),
+    Int(i64),
+    Real(u64),
+    Bool(bool),
+    Char(CluChar),
+    String(CluString),
+    Null,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct ClusterType {
+    pub name: String,
+    pub actuals: Vec<Actual>,
+}
+
+impl From<String> for ClusterType {
+    fn from(name: String) -> Self {
+        Self {
+            name,
+            actuals: vec![],
+        }
+    }
+}
+
+impl fmt::Debug for ClusterType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.actuals.is_empty() {
+            return self.name.fmt(f);
+        }
+        f.debug_tuple(&self.name).field(&self.actuals).finish()
+    }
+}
+
+impl fmt::Display for ClusterType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut budget = super::sem_tree::MAX_DISPLAY_NODES;
+        self.fmt_with_budget(f, &mut budget)
+    }
+}
+
+impl ClusterType {
+    pub(super) fn fmt_with_budget(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+        budget: &mut usize,
+    ) -> fmt::Result {
+        f.write_str(&self.name)?;
+        if !self.actuals.is_empty() {
+            f.write_str("[")?;
+            for (i, actual) in self.actuals.iter().enumerate() {
+                if i > 0 {
+                    f.write_str(", ")?;
+                }
+                if *budget == 0 {
+                    f.write_str("...")?;
+                    break;
+                }
+                match actual {
+                    Actual::Type(t) => super::sem_tree::fmt_type(t, f, budget)?,
+                    Actual::Parameter(id) => f.write_str(&id.name)?,
+                    Actual::Int(n) => write!(f, "{n}")?,
+                    Actual::Real(bits) => write!(f, "{}", f64::from_bits(*bits))?,
+                    Actual::Char(c) => write!(f, "{c:?}")?,
+                    Actual::Bool(b) => write!(f, "{b}")?,
+                    Actual::String(s) => write!(f, "{s:?}")?,
+                    Actual::Null => f.write_str("nil")?,
+                }
+            }
+            f.write_str("]")?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Instance {
+    pub fingerprint: u64,
+    pub name: String,
+    pub enclosing: Option<Arc<ClusterType>>,
+    pub actuals: Vec<Actual>,
+}
+
+impl Parameter {
+    pub fn id(&self) -> &Arc<FormalId> {
+        match self {
+            Self::Type(id) | Self::Constant(id, _) => id,
+        }
+    }
+    pub fn symbolic(&self) -> Actual {
+        match self {
+            Self::Type(id) => Actual::Type(TypeSpec::Parameter(id.clone())),
+            Self::Constant(id, _) => Actual::Parameter(id.clone()),
+        }
+    }
+}
+
+impl TypeSpec {
+    // Equates and grouped fields can share a whole subtree. The address is only
+    // a lookup key during one traversal, never part of a CLU type's identity.
+    pub(crate) fn shared_node(&self) -> Option<Node> {
+        let ptr = match self {
+            Self::Array(t) | Self::Sequence(t) => Arc::as_ptr(t).cast(),
+            Self::Record(f) | Self::Struct(f) | Self::Oneof(f) | Self::Variant(f) => {
+                Arc::as_ptr(f).cast()
+            }
+            Self::Procedure(r) | Self::Iterator(r) => Arc::as_ptr(r).cast(),
+            Self::Cluster(c) => Arc::as_ptr(c).cast(),
+            _ => return None,
+        };
+        Some((std::mem::discriminant(self), ptr))
+    }
+}
+
+pub(super) fn substitute(typ: &TypeSpec, bindings: &[(&Parameter, &Actual)]) -> TypeSpec {
+    let mut seen = std::collections::HashMap::new();
+    replace(typ, bindings, &mut seen)
+}
+
+pub(crate) type Node = (std::mem::Discriminant<TypeSpec>, *const ());
+
+fn replace(
+    typ: &TypeSpec,
+    bindings: &[(&Parameter, &Actual)],
+    seen: &mut std::collections::HashMap<Node, TypeSpec>,
+) -> TypeSpec {
+    let key = typ.shared_node();
+    if let Some(cached) = key.and_then(|k| seen.get(&k)) {
+        return cached.clone();
+    }
+    let get = |id: &FormalId| {
+        bindings
+            .iter()
+            .find(|(p, _)| p.id().as_ref() == id)
+            .map(|(_, a)| *a)
+    };
+    let mut visit = |t: &mut TypeSpec| *t = replace(t, bindings, seen);
+    let mut result = typ.clone();
+    match &mut result {
+        TypeSpec::Parameter(id) => {
+            if let Some(Actual::Type(t)) = get(id) {
+                return t.clone();
+            }
+        }
+        TypeSpec::Cluster(c) => {
+            for a in &mut Arc::make_mut(c).actuals {
+                match a {
+                    Actual::Type(t) => visit(t),
+                    Actual::Parameter(id) => {
+                        if let Some(value) = get(id) {
+                            *a = value.clone()
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        TypeSpec::Array(t) | TypeSpec::Sequence(t) => *t = Arc::new(replace(t, bindings, seen)),
+        TypeSpec::Record(fields)
+        | TypeSpec::Struct(fields)
+        | TypeSpec::Variant(fields)
+        | TypeSpec::Oneof(fields) => {
+            let fields: &mut Fields = Arc::make_mut(fields);
+            for field in &mut fields.0 {
+                visit(&mut field.typ)
+            }
+        }
+        TypeSpec::Procedure(r) | TypeSpec::Iterator(r) => {
+            let r = Arc::make_mut(r);
+            r.args.iter_mut().chain(&mut r.results).for_each(&mut visit);
+            for ExceptionSpec { types, .. } in &mut r.signals {
+                types.iter_mut().for_each(&mut visit);
+            }
+        }
+        _ => {}
+    }
+    if let Some(key) = key {
+        seen.insert(key, result.clone());
+    }
+    result
+}
+
+impl Instance {
+    pub(super) fn formal(&self) -> Option<&FormalId> {
+        let mut seen = HashSet::new();
+        self.actuals
+            .iter()
+            .chain(self.enclosing.iter().flat_map(|c| &c.actuals))
+            .find_map(|a| a.find_formal(&mut seen))
+    }
+}
+
+impl Actual {
+    fn find_formal(&self, seen: &mut HashSet<Node>) -> Option<&FormalId> {
+        match self {
+            Self::Type(t) => t.find_formal(seen),
+            Self::Parameter(id) => Some(id),
+            _ => None,
+        }
+    }
+}
+
+impl TypeSpec {
+    pub(crate) fn formal(&self) -> Option<&FormalId> {
+        self.find_formal(&mut HashSet::new())
+    }
+
+    fn find_formal(&self, seen: &mut HashSet<Node>) -> Option<&FormalId> {
+        if self.shared_node().is_some_and(|key| !seen.insert(key)) {
+            return None;
+        }
+        match self {
+            Self::Parameter(id) => Some(id),
+            Self::Array(t) | Self::Sequence(t) => t.find_formal(seen),
+            Self::Cluster(c) => c.actuals.iter().find_map(|a| a.find_formal(seen)),
+            Self::Record(f) | Self::Struct(f) | Self::Variant(f) | Self::Oneof(f) => {
+                f.iter().find_map(|f| f.typ.find_formal(seen))
+            }
+            Self::Iterator(r) | Self::Procedure(r) => r
+                .args
+                .iter()
+                .chain(&r.results)
+                .chain(r.signals.iter().flat_map(|s| &s.types))
+                .find_map(|t| t.find_formal(seen)),
+            _ => None,
+        }
+    }
+}

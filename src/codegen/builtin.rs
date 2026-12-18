@@ -126,9 +126,9 @@ pub(super) fn actual_expression_type(
                         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
                 }
                 Primary::BuiltinRef(op) => return Ok(op.value_type()),
-                Primary::Parameter(_) | Primary::Indirect(_) => {
-                    return Err(CodeGenError::UnsupportedType)
-                }
+                Primary::Instance(_) => return Ok(typed.typ.clone()),
+                Primary::Parameter(id) => return context.symbol_type(&id.name),
+                Primary::Indirect(_) => return Err(CodeGenError::UnsupportedType),
                 Primary::Nil => return Ok(TypeSpec::Null),
                 Primary::BoolLiteral(_) => return Ok(TypeSpec::Bool),
                 Primary::IntLiteral(_) => return Ok(TypeSpec::Int),
@@ -274,8 +274,14 @@ fn emit_runtime_call<'ctx>(
         })
         .collect::<Result<Vec<_>, _>>()?;
     if runtime.elem_size {
-        let size = element_size(element_type(op)?);
-        call_args.push(context.context.i64_type().const_int(size, false).into());
+        let size = match element_type(op)? {
+            TypeSpec::Parameter(id) => super::instance::width(id, context)?,
+            typ => context
+                .context
+                .i64_type()
+                .const_int(element_size(typ), false),
+        };
+        call_args.push(size.into());
     }
     let mut signals: Vec<ExceptionSpec> = op
         .signals()
@@ -368,7 +374,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Stream
         | TypeSpec::Cluster(_) => 8,
         TypeSpec::Parameter(_) => {
-            unreachable!("parameterized routines are rejected before lowering")
+            unreachable!("a formal has dynamic width")
         }
     }
 }
@@ -382,14 +388,16 @@ pub(super) fn encode_word<'ctx>(
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
     let word_type = context.context.i64_type();
     let word = match typ {
-        TypeSpec::Parameter(_) => return Err(CodeGenError::UnsupportedType),
         // The zero-extension is a no-op for i64 values.
-        TypeSpec::Int | TypeSpec::Bool | TypeSpec::Null | TypeSpec::Char | TypeSpec::Cluster(_) => {
-            context
-                .builder
-                .build_int_z_extend_or_bit_cast(val.into_int_value(), word_type, "word")?
-                .as_any_value_enum()
-        }
+        TypeSpec::Parameter(_)
+        | TypeSpec::Int
+        | TypeSpec::Bool
+        | TypeSpec::Null
+        | TypeSpec::Char
+        | TypeSpec::Cluster(_) => context
+            .builder
+            .build_int_z_extend_or_bit_cast(val.into_int_value(), word_type, "word")?
+            .as_any_value_enum(),
         TypeSpec::Real => context
             .builder
             .build_bit_cast(val.into_float_value(), word_type, "word")?
@@ -419,14 +427,16 @@ pub(super) fn decode_word<'ctx>(
 ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
     let llvm_type = || typ.to_basic_type(context);
     let value = match typ {
-        TypeSpec::Parameter(_) => return Err(CodeGenError::UnsupportedType),
         // The truncation is a no-op for i64 values.
-        TypeSpec::Int | TypeSpec::Bool | TypeSpec::Null | TypeSpec::Char | TypeSpec::Cluster(_) => {
-            context
-                .builder
-                .build_int_truncate_or_bit_cast(word, llvm_type().into_int_type(), "value")?
-                .into()
-        }
+        TypeSpec::Parameter(_)
+        | TypeSpec::Int
+        | TypeSpec::Bool
+        | TypeSpec::Null
+        | TypeSpec::Char
+        | TypeSpec::Cluster(_) => context
+            .builder
+            .build_int_truncate_or_bit_cast(word, llvm_type().into_int_type(), "value")?
+            .into(),
         TypeSpec::Real => context.builder.build_bit_cast(word, llvm_type(), "value")?,
         TypeSpec::String
         | TypeSpec::Array(_)

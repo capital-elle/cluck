@@ -1,0 +1,4 @@
+stamp = proc [t: type] () end stamp
+test = proc [t: type] ()
+    same = true cor (stamp[t] = stamp[int])
+end test

@@ -1,0 +1,3 @@
+f = proc [t:type] () returns (proctype (array[t],int) returns (t) signals (bounds))
+    return (array[t]$fetch)
+end f

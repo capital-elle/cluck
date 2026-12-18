@@ -8,6 +8,7 @@ use std::sync::Arc;
 use super::analyzer::Outputs;
 use super::builtins::ResolvedOp;
 use super::error::SemanticError;
+use super::instance::{Actual, ClusterType, Instance};
 use crate::lex::{CluChar, CluString};
 use crate::parser::ast;
 
@@ -171,7 +172,7 @@ pub struct Field {
 /// The fields of a `record` or `struct` type, stored in canonical lexicographic name order with
 /// unique, non-empty field names (CLU §7.10, §7.11, Appendix II.9, II.10).
 #[derive(Clone, Eq)]
-pub struct Fields(Box<[Field]>);
+pub struct Fields(pub(super) Box<[Field]>);
 
 impl Fields {
     /// Build a canonicalized field list, rejecting empty lists and duplicate field names in source
@@ -287,7 +288,7 @@ pub enum TypeSpec {
     Stream,
     /// The type a cluster defines, named by the cluster (CLU §13.3). Every cluster type is
     /// distinct, so two cluster types are equal only when they name the same cluster.
-    Cluster(Arc<String>),
+    Cluster(Arc<ClusterType>),
 }
 
 impl PartialEq for TypeSpec {
@@ -296,7 +297,7 @@ impl PartialEq for TypeSpec {
             return true;
         }
         match self {
-            TypeSpec::Procedure(_) | TypeSpec::Iterator(_) => {
+            TypeSpec::Procedure(_) | TypeSpec::Iterator(_) | TypeSpec::Cluster(_) => {
                 types_eq_worklist(vec![(self, other)])
             }
             TypeSpec::Null => matches!(other, TypeSpec::Null),
@@ -306,7 +307,6 @@ impl PartialEq for TypeSpec {
             TypeSpec::Char => matches!(other, TypeSpec::Char),
             TypeSpec::String => matches!(other, TypeSpec::String),
             TypeSpec::Stream => matches!(other, TypeSpec::Stream),
-            TypeSpec::Cluster(a) => matches!(other, TypeSpec::Cluster(b) if a == b),
             TypeSpec::Parameter(a) => matches!(other, TypeSpec::Parameter(b) if a == b),
             TypeSpec::Array(a) => matches!(
                 other,
@@ -379,6 +379,7 @@ fn push_arc_fields<'a>(
 // Share subtrees across grouped fields and type equates via Arc, so structural equality
 // memoizes visited Arc pairs to stay linear in DAG node count rather than tree-unrolling them.
 fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> bool {
+    let mut seen_clusters = HashSet::new();
     let mut seen_procs = HashSet::new();
     let mut seen_elems = HashSet::new();
     let mut seen_fields = HashSet::new();
@@ -420,7 +421,25 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             TypeSpec::Char => matches!(rhs, TypeSpec::Char),
             TypeSpec::String => matches!(rhs, TypeSpec::String),
             TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
-            TypeSpec::Cluster(a) => matches!(rhs, TypeSpec::Cluster(b) if a == b),
+            TypeSpec::Cluster(a) => {
+                let TypeSpec::Cluster(b) = rhs else {
+                    return false;
+                };
+                if Arc::ptr_eq(a, b) || !seen_clusters.insert(unordered_addrs(a, b)) {
+                    continue;
+                }
+                if a.name != b.name || a.actuals.len() != b.actuals.len() {
+                    return false;
+                }
+                for (x, y) in a.actuals.iter().zip(&b.actuals) {
+                    match (x, y) {
+                        (Actual::Type(t), Actual::Type(u)) => worklist.push((t, u)),
+                        _ if x != y => return false,
+                        _ => {}
+                    }
+                }
+                true
+            }
             TypeSpec::Parameter(a) => matches!(rhs, TypeSpec::Parameter(b) if a == b),
             TypeSpec::Array(a) | TypeSpec::Sequence(a) => match (lhs, rhs) {
                 (TypeSpec::Array(_), TypeSpec::Array(b))
@@ -458,7 +477,7 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
 
 // Bound formatted output because shared Arc subtrees would otherwise expand
 // exponentially when formatted into semantic or codegen diagnostics.
-const MAX_DISPLAY_NODES: usize = 64;
+pub(super) const MAX_DISPLAY_NODES: usize = 64;
 
 impl fmt::Display for TypeSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -467,7 +486,11 @@ impl fmt::Display for TypeSpec {
     }
 }
 
-fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> fmt::Result {
+pub(super) fn fmt_type(
+    typ: &TypeSpec,
+    f: &mut fmt::Formatter<'_>,
+    budget: &mut usize,
+) -> fmt::Result {
     if *budget == 0 {
         return f.write_str("...");
     }
@@ -508,7 +531,7 @@ fn fmt_type(typ: &TypeSpec, f: &mut fmt::Formatter<'_>, budget: &mut usize) -> f
         TypeSpec::Char => f.write_str("Char"),
         TypeSpec::String => f.write_str("String"),
         TypeSpec::Stream => f.write_str("Stream"),
-        TypeSpec::Cluster(name) => f.write_str(name),
+        TypeSpec::Cluster(cluster) => cluster.fmt_with_budget(f, budget),
         TypeSpec::Parameter(id) => f.write_str(&id.name),
         TypeSpec::Array(inner) => {
             f.write_str("Array(")?;
@@ -591,7 +614,7 @@ impl TypeSpec {
     pub(super) fn resolve(
         typ: &ast::TypeSpec,
         rep: Option<&TypeSpec>,
-        named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
+        named: &impl Fn(&str, &[ast::Spanned<ast::Constant>]) -> Result<TypeSpec, SemanticError>,
     ) -> Result<Self, SemanticError> {
         let routine = |args: &[ast::TypeSpec],
                        results: &[ast::TypeSpec],
@@ -662,7 +685,8 @@ impl TypeSpec {
                 named,
                 SemanticError::DuplicateField,
             )?),
-            ast::TypeSpec::Named(name) => named(name)?,
+            ast::TypeSpec::Instance(name, args) => named(name, args)?,
+            ast::TypeSpec::Named(name) => named(name, &[])?,
             ast::TypeSpec::Rep => rep.cloned().ok_or(SemanticError::RepOutsideCluster)?,
             // A routine's heading handles a whole `cvt` type before resolving the others.
             ast::TypeSpec::Cvt => return Err(SemanticError::MisplacedCvt),
@@ -672,7 +696,7 @@ impl TypeSpec {
     fn resolve_fields(
         specs: &[ast::FieldSpec],
         rep: Option<&TypeSpec>,
-        named: &impl Fn(&str) -> Result<TypeSpec, SemanticError>,
+        named: &impl Fn(&str, &[ast::Spanned<ast::Constant>]) -> Result<TypeSpec, SemanticError>,
         duplicate: fn(String) -> SemanticError,
     ) -> Result<Arc<Fields>, SemanticError> {
         if specs.is_empty() {
@@ -906,6 +930,7 @@ pub enum Primary {
     /// A variable read that may raise failure("uninitialized variable") (§8.2.1).
     CheckedIdentifier(String),
     RoutineRef(String),
+    Instance(Arc<Instance>),
     /// A built-in operation used as a routine value (§10.3).
     BuiltinRef(ResolvedOp),
     /// An invocation target evaluated before the arguments (§10.4).
@@ -1176,7 +1201,7 @@ mod tests {
             typ: ast::TypeSpec::Int,
         }]);
         assert_eq!(
-            TypeSpec::resolve(&empty_spec, None, &|_| Err(SemanticError::InvalidState)),
+            TypeSpec::resolve(&empty_spec, None, &|_, _| Err(SemanticError::InvalidState)),
             Err(SemanticError::InvalidState)
         );
 
@@ -1217,7 +1242,8 @@ mod tests {
     fn field_group_shares_resolved_subtree_across_names() {
         use std::sync::Arc;
 
-        let no_names = |_: &str| Err(SemanticError::InvalidState);
+        let no_names =
+            |_: &str, _: &[ast::Spanned<ast::Constant>]| Err(SemanticError::InvalidState);
 
         let rec_ast = ast::TypeSpec::Record(vec![ast::FieldSpec {
             names: vec!["a".to_owned(), "b".to_owned()],
@@ -1316,7 +1342,8 @@ mod tests {
             typ
         }
 
-        let no_names = |_: &str| Err(SemanticError::InvalidState);
+        let no_names =
+            |_: &str, _: &[ast::Spanned<ast::Constant>]| Err(SemanticError::InvalidState);
         let t_ab = TypeSpec::resolve(
             &nested_group(32, ["a", "b"], ast::TypeSpec::Int),
             None,
@@ -1442,13 +1469,36 @@ mod tests {
     }
 
     #[test]
+    fn shared_cluster_actuals_are_visited_once_per_type() {
+        use super::{Actual, ClusterType};
+
+        let nested = |leaf| {
+            (0..32).fold(leaf, |t: TypeSpec, _| {
+                TypeSpec::Cluster(
+                    ClusterType {
+                        name: "pair".into(),
+                        actuals: vec![Actual::Type(t.clone()), Actual::Type(t)],
+                    }
+                    .into(),
+                )
+            })
+        };
+        let typ = nested(TypeSpec::Int);
+        assert!(typ == nested(TypeSpec::Int));
+        assert!(typ != nested(TypeSpec::Bool));
+        assert!(typ.formal().is_none());
+        assert!(typ.to_string().contains("..."));
+    }
+
+    #[test]
     fn diagnostic_display_stays_bounded_for_deep_shared_types() {
         use std::fmt::Write as _;
         use std::sync::Arc;
 
         use crate::testing::utils::analyze_str;
 
-        let no_names = |_: &str| Err(SemanticError::InvalidState);
+        let no_names =
+            |_: &str, _: &[ast::Spanned<ast::Constant>]| Err(SemanticError::InvalidState);
         let small_types = [
             TypeSpec::Int,
             TypeSpec::Array(Arc::new(TypeSpec::Int)),

@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_cycle.clu
+---
+src: |
+  buf = cluster [n: int] is size
+      rep = int
+      size = proc () returns (int) return (n) end size
+  end buf
+  read = proc (x: buf[limit])
+      limit = next
+      next = limit
+  end read
+err: |
+  equate 'limit' depends on itself at line 7, columns 12-17

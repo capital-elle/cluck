@@ -71,16 +71,18 @@ res: |-
                               ),
                           },
                           FieldUpdate {
-                              target: Index {
-                                  target: Identifier(
-                                      "ps",
-                                  ),
-                                  index: Primary(
-                                      IntLiteral(
-                                          1,
+                              target: Instance(
+                                  "ps",
+                                  [
+                                      Expression(
+                                          Primary(
+                                              IntLiteral(
+                                                  1,
+                                              ),
+                                          ),
                                       ),
-                                  ),
-                              },
+                                  ],
+                              ),
                               name: "x",
                               value: Primary(
                                   IntLiteral(

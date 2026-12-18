@@ -39,37 +39,41 @@ res: |-
                                   left: UnaryExp {
                                       op: Negate,
                                       exp: Primary(
-                                          Index {
-                                              target: Identifier(
-                                                  "xs",
-                                              ),
-                                              index: Primary(
-                                                  IntLiteral(
-                                                      1,
+                                          Instance(
+                                              "xs",
+                                              [
+                                                  Expression(
+                                                      Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
                                                   ),
-                                              ),
-                                          },
+                                              ],
+                                          ),
                                       ),
                                   },
                                   right: Primary(
-                                      Index {
-                                          target: Identifier(
-                                              "xs",
-                                          ),
-                                          index: BinaryExp {
-                                              op: Add,
-                                              left: Primary(
-                                                  Identifier(
-                                                      "i",
-                                                  ),
+                                      Instance(
+                                          "xs",
+                                          [
+                                              Expression(
+                                                  BinaryExp {
+                                                      op: Add,
+                                                      left: Primary(
+                                                          Identifier(
+                                                              "i",
+                                                          ),
+                                                      ),
+                                                      right: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
                                               ),
-                                              right: Primary(
-                                                  IntLiteral(
-                                                      1,
-                                                  ),
-                                              ),
-                                          },
-                                      },
+                                          ],
+                                      ),
                                   ),
                               },
                           },
@@ -78,16 +82,14 @@ res: |-
                               typ: Int,
                               exp: Primary(
                                   Index {
-                                      target: Index {
-                                          target: Identifier(
-                                              "m",
-                                          ),
-                                          index: Primary(
-                                              Identifier(
+                                      target: Instance(
+                                          "m",
+                                          [
+                                              Name(
                                                   "i",
                                               ),
-                                          ),
-                                      },
+                                          ],
+                                      ),
                                       index: Primary(
                                           Identifier(
                                               "j",
@@ -192,18 +194,20 @@ res: |-
                                                   Type(
                                                       Int,
                                                   ),
-                                                  Expression(
+                                                  Bracketed(
                                                       Primary(
-                                                          Index {
-                                                              target: Identifier(
-                                                                  "xs",
-                                                              ),
-                                                              index: Primary(
-                                                                  IntLiteral(
-                                                                      1,
+                                                          Instance(
+                                                              "xs",
+                                                              [
+                                                                  Expression(
+                                                                      Primary(
+                                                                          IntLiteral(
+                                                                              1,
+                                                                          ),
+                                                                      ),
                                                                   ),
-                                                              ),
-                                                          },
+                                                              ],
+                                                          ),
                                                       ),
                                                   ),
                                               ],
@@ -225,16 +229,14 @@ res: |-
                               ),
                           },
                           Invocation {
-                              target: Index {
-                                  target: Identifier(
-                                      "xs",
-                                  ),
-                                  index: Primary(
-                                      Identifier(
+                              target: Instance(
+                                  "xs",
+                                  [
+                                      Name(
                                           "i",
                                       ),
-                                  ),
-                              },
+                                  ],
+                              ),
                               args: [
                                   Primary(
                                       Identifier(
@@ -277,16 +279,14 @@ res: |-
                                   "x",
                                   "y",
                               ],
-                              target: Index {
-                                  target: Identifier(
-                                      "xs",
-                                  ),
-                                  index: Primary(
-                                      Identifier(
+                              target: Instance(
+                                  "xs",
+                                  [
+                                      Name(
                                           "i",
                                       ),
-                                  ),
-                              },
+                                  ],
+                              ),
                               args: [
                                   Primary(
                                       Identifier(
@@ -305,16 +305,14 @@ res: |-
                                       typ: Int,
                                   },
                               ],
-                              target: Index {
-                                  target: Identifier(
-                                      "xs",
-                                  ),
-                                  index: Primary(
-                                      Identifier(
+                              target: Instance(
+                                  "xs",
+                                  [
+                                      Name(
                                           "i",
                                       ),
-                                  ),
-                              },
+                                  ],
+                              ),
                               args: [
                                   Primary(
                                       Identifier(

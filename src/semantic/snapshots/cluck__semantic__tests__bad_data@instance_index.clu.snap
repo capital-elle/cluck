@@ -1,0 +1,9 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_index.clu
+---
+src: |
+  read = proc (xs: array[int]) returns (int) return (xs[1, 2]) end read
+err: |
+  'xs' requires a single index expression at line 1, columns 52-60

@@ -1,0 +1,17 @@
+cell = cluster [t: type, n: int] is make, get
+    rep = t
+    make = proc (x: t) returns (cvt) return (x) end make
+    get = proc (c: cvt) returns (t) signals (bad(cvt)) return (c) end get
+end cell
+
+read = proc [u: type] (c: cell[u, limit]) returns (u)
+    limit = two + 1
+    two = 2
+    return (cell[u, limit]$get(c))
+end read
+
+run = proc (xs: array[int]) returns (int)
+    box = cell[int, 3]
+    f = read[int]
+    return (f(box$make(xs[1])))
+end run

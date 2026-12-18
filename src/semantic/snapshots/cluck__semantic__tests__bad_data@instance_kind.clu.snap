@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_kind.clu
+---
+src: |
+  stamp = proc [n: int] () end stamp
+  run = proc () stamp[int]() end run
+err: |
+  parameter 'n' requires a constant of type Int, got a type at line 2, columns 21-24

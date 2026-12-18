@@ -1,0 +1,7 @@
+cell = cluster [t: type] is fail
+    rep = t
+    send = proc (x: t) signals (bad(cvt)) signal bad(x) end send
+    fail = proc (x: t) signals (bad(cvt))
+        send(x) resignal bad
+    end fail
+end cell

@@ -1,0 +1,813 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/instances.clu
+---
+src: |
+  cell = cluster [t: type, n: int] is make, get
+      rep = t
+      make = proc (x: t) returns (cvt) return (x) end make
+      get = proc (c: cvt) returns (t) signals (bad(cvt)) return (c) end get
+  end cell
+
+  read = proc [u: type] (c: cell[u, limit]) returns (u)
+      limit = two + 1
+      two = 2
+      return (cell[u, limit]$get(c))
+  end read
+
+  run = proc (xs: array[int]) returns (int)
+      box = cell[int, 3]
+      f = read[int]
+      return (f(box$make(xs[1])))
+  end run
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "cell",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "cell$make",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "t",
+                                      },
+                                  ),
+                                  Constant(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "n",
+                                      },
+                                      Int,
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "cell",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      cell(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "cell",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "cell",
+                                                      name: "n",
+                                                  },
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      cell(
+                                                          [
+                                                              Type(
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "cell",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ),
+                                                              Parameter(
+                                                                  FormalId {
+                                                                      owner: "cell",
+                                                                      name: "n",
+                                                                  },
+                                                              ),
+                                                          ],
+                                                      ),
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Parameter(
+                                                              FormalId {
+                                                                  owner: "cell",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "x",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "cell$get",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "t",
+                                      },
+                                  ),
+                                  Constant(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "n",
+                                      },
+                                      Int,
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "c",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "cell",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              cell(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "cell",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                      ),
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "cell",
+                                                              name: "n",
+                                                          },
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "bad",
+                                      types: [
+                                          Cluster(
+                                              cell(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "cell",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                      ),
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "cell",
+                                                              name: "n",
+                                                          },
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ],
+                                  },
+                              ],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Parameter(
+                                                      FormalId {
+                                                          owner: "cell",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "c",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "read",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "read",
+                              name: "u",
+                          },
+                      ),
+                  ],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "c",
+                          ],
+                          typ: Cluster(
+                              cell(
+                                  [
+                                      Type(
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "read",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ),
+                                      Int(
+                                          3,
+                                      ),
+                                  ],
+                              ),
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Parameter(
+                          FormalId {
+                              owner: "read",
+                              name: "u",
+                          },
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "read",
+                                              name: "u",
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Cluster(
+                                                                      cell(
+                                                                          [
+                                                                              Type(
+                                                                                  Parameter(
+                                                                                      FormalId {
+                                                                                          owner: "read",
+                                                                                          name: "u",
+                                                                                      },
+                                                                                  ),
+                                                                              ),
+                                                                              Int(
+                                                                                  3,
+                                                                              ),
+                                                                          ],
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "read",
+                                                                          name: "u",
+                                                                      },
+                                                                  ),
+                                                              ],
+                                                              signals: [
+                                                                  ExceptionSpec {
+                                                                      name: "bad",
+                                                                      types: [
+                                                                          Cluster(
+                                                                              cell(
+                                                                                  [
+                                                                                      Type(
+                                                                                          Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "read",
+                                                                                                  name: "u",
+                                                                                              },
+                                                                                          ),
+                                                                                      ),
+                                                                                      Int(
+                                                                                          3,
+                                                                                      ),
+                                                                                  ],
+                                                                              ),
+                                                                          ),
+                                                                      ],
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 632258364557871426,
+                                                                  name: "cell$get",
+                                                                  enclosing: Some(
+                                                                      cell(
+                                                                          [
+                                                                              Type(
+                                                                                  Parameter(
+                                                                                      FormalId {
+                                                                                          owner: "read",
+                                                                                          name: "u",
+                                                                                      },
+                                                                                  ),
+                                                                              ),
+                                                                              Int(
+                                                                                  3,
+                                                                              ),
+                                                                          ],
+                                                                      ),
+                                                                  ),
+                                                                  actuals: [],
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Cluster(
+                                                          cell(
+                                                              [
+                                                                  Type(
+                                                                      Parameter(
+                                                                          FormalId {
+                                                                              owner: "read",
+                                                                              name: "u",
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                                  Int(
+                                                                      3,
+                                                                  ),
+                                                              ],
+                                                          ),
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "c",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "run",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "xs",
+                          ],
+                          typ: Array(
+                              Int,
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Cluster(
+                                                                      cell(
+                                                                          [
+                                                                              Type(
+                                                                                  Int,
+                                                                              ),
+                                                                              Int(
+                                                                                  3,
+                                                                              ),
+                                                                          ],
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Int,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 11298244034342270837,
+                                                                  name: "read",
+                                                                  enclosing: None,
+                                                                  actuals: [
+                                                                      Type(
+                                                                          Int,
+                                                                      ),
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Cluster(
+                                                          cell(
+                                                              [
+                                                                  Type(
+                                                                      Int,
+                                                                  ),
+                                                                  Int(
+                                                                      3,
+                                                                  ),
+                                                              ],
+                                                          ),
+                                                      ),
+                                                      exp: Primary(
+                                                          Invocation {
+                                                              target: Indirect(
+                                                                  TypedExpression {
+                                                                      typ: Procedure(
+                                                                          RoutineType {
+                                                                              args: [
+                                                                                  Int,
+                                                                              ],
+                                                                              results: [
+                                                                                  Cluster(
+                                                                                      cell(
+                                                                                          [
+                                                                                              Type(
+                                                                                                  Int,
+                                                                                              ),
+                                                                                              Int(
+                                                                                                  3,
+                                                                                              ),
+                                                                                          ],
+                                                                                      ),
+                                                                                  ),
+                                                                              ],
+                                                                              signals: [],
+                                                                          },
+                                                                      ),
+                                                                      exp: Primary(
+                                                                          Instance(
+                                                                              Instance {
+                                                                                  fingerprint: 6938117727693607453,
+                                                                                  name: "cell$make",
+                                                                                  enclosing: Some(
+                                                                                      cell(
+                                                                                          [
+                                                                                              Type(
+                                                                                                  Int,
+                                                                                              ),
+                                                                                              Int(
+                                                                                                  3,
+                                                                                              ),
+                                                                                          ],
+                                                                                      ),
+                                                                                  ),
+                                                                                  actuals: [],
+                                                                              },
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Int,
+                                                                      exp: Primary(
+                                                                          BuiltinCall {
+                                                                              op: ResolvedOp(
+                                                                                  array$fetch,
+                                                                                  Array(
+                                                                                      Int,
+                                                                                  ),
+                                                                              ),
+                                                                              args: [
+                                                                                  TypedExpression {
+                                                                                      typ: Array(
+                                                                                          Int,
+                                                                                      ),
+                                                                                      exp: Primary(
+                                                                                          Identifier(
+                                                                                              "xs",
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                                  TypedExpression {
+                                                                                      typ: Int,
+                                                                                      exp: Primary(
+                                                                                          IntLiteral(
+                                                                                              1,
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ],
+                                                                          },
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "cell",
+          Cluster {
+              name: "cell",
+              routines: {
+                  "get": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  cell(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "cell",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "cell",
+                                                  name: "n",
+                                              },
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                          ),
+                          signals: [
+                              ExceptionSpec {
+                                  name: "bad",
+                                  types: [
+                                      Cluster(
+                                          cell(
+                                              [
+                                                  Type(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "cell",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ),
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "cell",
+                                                          name: "n",
+                                                      },
+                                                  ),
+                                              ],
+                                          ),
+                                      ),
+                                  ],
+                              },
+                          ],
+                      },
+                      exported: true,
+                  },
+                  "make": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "cell",
+                                      name: "t",
+                                  },
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      cell(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "cell",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "cell",
+                                                      name: "n",
+                                                  },
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "read",
+          Proc {
+              name: "read",
+              args: [
+                  Cluster(
+                      cell(
+                          [
+                              Type(
+                                  Parameter(
+                                      FormalId {
+                                          owner: "read",
+                                          name: "u",
+                                      },
+                                  ),
+                              ),
+                              Int(
+                                  3,
+                              ),
+                          ],
+                      ),
+                  ),
+              ],
+              returns: [
+                  Parameter(
+                      FormalId {
+                          owner: "read",
+                          name: "u",
+                      },
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [
+                  Array(
+                      Int,
+                  ),
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "cell",
+          "test_module",
+      ),
+      (
+          "read",
+          "test_module",
+      ),
+      (
+          "run",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "cell": [
+          Type(
+              FormalId {
+                  owner: "cell",
+                  name: "t",
+              },
+          ),
+          Constant(
+              FormalId {
+                  owner: "cell",
+                  name: "n",
+              },
+              Int,
+          ),
+      ],
+      "read": [
+          Type(
+              FormalId {
+                  owner: "read",
+                  name: "u",
+              },
+          ),
+      ],
+  }

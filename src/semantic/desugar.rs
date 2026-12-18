@@ -339,7 +339,7 @@ fn desugar_binary(
 fn desugar_primary(primary: Primary) -> Primary {
     match primary {
         Primary::Indirect(target) => Primary::Indirect(Box::new(desugar_expression(*target))),
-        Primary::RoutineRef(_) | Primary::BuiltinRef(_) => primary,
+        Primary::Instance(_) | Primary::RoutineRef(_) | Primary::BuiltinRef(_) => primary,
         Primary::Invocation { target, args } => Primary::Invocation {
             target: Box::new(desugar_primary(*target)),
             args: desugar_expressions(args),

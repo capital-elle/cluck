@@ -1,0 +1,9 @@
+next = proc [n: int] () returns (int)
+    own count: int := 0
+    count := count + 1
+    return (n * 10 + count)
+end next
+
+run = proc () returns (int)
+    return (next[1]())
+end run

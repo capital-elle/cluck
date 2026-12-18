@@ -1,0 +1,5 @@
+cell = cluster [t: type] is make
+    rep = t
+    make = proc (x: t) returns (cvt) return (x) end make
+end cell
+run = proc () x: cell[int] := cell[bool]$make(true) end run

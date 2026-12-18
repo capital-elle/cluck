@@ -1,0 +1,3 @@
+run = proc ()
+    pick[int,](1)
+end run

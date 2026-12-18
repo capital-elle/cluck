@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_builtin_value.clu
+---
+src: |
+  f = proc [t:type] () returns (proctype (array[t],int) returns (t) signals (bounds))
+      return (array[t]$fetch)
+  end f
+err: |
+  unsupported: built-in routine value depending on a parameter at line 2, columns 13-27

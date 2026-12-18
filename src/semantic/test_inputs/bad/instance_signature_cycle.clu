@@ -1,0 +1,7 @@
+flag = cluster [on: bool] is get
+    rep = bool
+    get = proc () returns (bool) return (on) end get
+end flag
+p = proc (x: flag[same])
+    same = p = p
+end p

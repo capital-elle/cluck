@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/instance_argument.clu
+---
+src: |
+  run = proc ()
+      pick[int,](1)
+  end run
+err: |
+  unexpected token ], expected constant at line 2, columns 14-15

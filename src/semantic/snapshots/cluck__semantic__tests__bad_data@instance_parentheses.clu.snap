@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_parentheses.clu
+---
+src: |
+  stamp = proc [t: type] () end stamp
+  run = proc () item = int stamp[(item)]() end run
+err: |
+  'item' is a type, not a value at line 2, columns 33-37

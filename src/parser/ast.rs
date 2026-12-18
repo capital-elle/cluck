@@ -55,6 +55,16 @@ pub enum TopLevelItem {
     Cluster(Cluster),
 }
 
+impl TopLevelItem {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Procedure(p) => &p.name,
+            Self::Iterator(i) => &i.name,
+            Self::Cluster(c) => &c.name,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Parameter {
     pub names: Vec<Spanned<String>>,
@@ -123,7 +133,7 @@ pub struct Iter {
 }
 
 /// One `name [ ( type_spec, ... ) ]` entry in a signals clause, in source order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ExceptionSpec {
     pub name: String,
     pub types: Vec<TypeSpec>,
@@ -132,7 +142,7 @@ pub struct ExceptionSpec {
 /// A Decl is variable declaration phrase.  In CLU this may include 1 or more identifiers that map
 /// to a single type.
 /// Example:  first, last: string
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Decl {
     pub names: Vec<String>,
     pub typ: TypeSpec,
@@ -157,7 +167,7 @@ pub struct RoutineBody {
 }
 
 /// One `name, ... : type_spec` entry in a `record`, `struct`, `oneof`, or `variant` type spec.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FieldSpec {
     pub names: Vec<String>,
     pub typ: TypeSpec,
@@ -165,7 +175,7 @@ pub struct FieldSpec {
 
 /// The Typespec is simply the specification of the type of a variable/argument.  It can be one of
 /// CLU's built-in types, or a user defined one (i.e. a cluster)
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TypeSpec {
     Null,
     Bool,
@@ -183,20 +193,21 @@ pub enum TypeSpec {
     Struct(Vec<FieldSpec>),
     /// A type named by an identifier rather than a reserved word, such as `stream`.
     Named(String),
+    Instance(String, Vec<Spanned<Constant>>),
     /// `rep`, a cluster's representation type.
     Rep,
     /// `cvt`: the cluster's type outside a routine and `rep` inside it.
     Cvt,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct IteratorType {
     pub args: Vec<TypeSpec>,
     pub yields: Vec<TypeSpec>,
     pub signals: Vec<ExceptionSpec>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ProcedureType {
     pub args: Vec<TypeSpec>,
     pub returns: Vec<TypeSpec>,
@@ -474,6 +485,7 @@ pub enum Primary {
     CharLiteral(CluChar),
     StringLiteral(CluString),
     Identifier(String),
+    Instance(String, Vec<Spanned<Constant>>),
     Invocation {
         target: Box<Primary>,
         args: Vec<SpannedExpression>,
@@ -502,7 +514,7 @@ pub enum Primary {
     TypeOperation {
         typ: TypeSpec,
         name: String,
-        parameters: Vec<Constant>,
+        parameters: Vec<Spanned<Constant>>,
     },
     /// `up(e)`: views a value of a cluster's rep as the cluster's type (CLU §10.10).
     Up(Box<SpannedExpression>),
@@ -514,8 +526,24 @@ pub enum Primary {
 /// parameter like `int` in `sort[int]`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constant {
+    /// An unparenthesized bracketed name may also denote a type.
+    Bracketed(SpannedExpression),
     Expression(SpannedExpression),
     Type(TypeSpec),
     /// A lone, unparenthesized name, which may name either a type or a constant.
     Name(Spanned<String>),
+}
+
+impl Constant {
+    pub fn index(&self) -> Option<std::borrow::Cow<'_, SpannedExpression>> {
+        use std::borrow::Cow;
+        match self {
+            Self::Name(id) => Some(Cow::Owned(Spanned::new(
+                Expression::Primary(Primary::Identifier(id.node.clone())),
+                id.span,
+            ))),
+            Self::Expression(e) | Self::Bracketed(e) => Some(Cow::Borrowed(e)),
+            Self::Type(_) => None,
+        }
+    }
 }

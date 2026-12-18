@@ -1,5 +1,4 @@
-% Parameterized named types, such as a cluster's foo[int], aren't supported yet.
 start_up = proc() returns (int)
-    x: foo[int]
+    x: foo[int,]
     return (0)
 end start_up

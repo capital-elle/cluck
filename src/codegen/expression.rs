@@ -93,9 +93,16 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             sem_tree::Primary::BuiltinRef(op) => Ok(builtin_record(op, context)?
                 .as_pointer_value()
                 .as_any_value_enum()),
-            sem_tree::Primary::Parameter(_) | sem_tree::Primary::Indirect(_) => {
-                Err(CodeGenError::UnsupportedType)
+            sem_tree::Primary::Instance(instance) => {
+                Ok(super::instance::record(instance, context)?.as_any_value_enum())
             }
+            sem_tree::Primary::Parameter(id) => Ok(decode_word(
+                super::instance::word(id, context)?,
+                &context.symbol_type(&id.name)?,
+                context,
+            )?
+            .as_any_value_enum()),
+            sem_tree::Primary::Indirect(_) => Err(CodeGenError::UnsupportedType),
             sem_tree::Primary::Identifier(name) => Ok(context
                 .variable(name)?
                 .load(name, context)?

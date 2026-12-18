@@ -5,7 +5,7 @@ input_file: src/parser/test_inputs/bad_inputs/index_multiple_expressions.clu
 ---
 src: |
   start_up = proc()
-    x: int := xs[1, 2]
+    x: int := xs()[1, 2]
   end start_up
 err: |
-  unexpected token ,, expected ] at line 2, columns 17-18
+  unexpected token ,, expected ] at line 2, columns 19-20

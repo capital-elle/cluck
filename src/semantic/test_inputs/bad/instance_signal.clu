@@ -1,0 +1,5 @@
+send = proc [t: type] (x: t) signals (bad(t)) signal bad(x) end send
+run = proc ()
+    send[int](1)
+        except when bad (x: bool): end
+end run

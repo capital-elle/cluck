@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/instance_count.clu
+---
+src: |
+  id = proc [t: type] (x: t) returns (t) return (x) end id
+  run = proc () x: int := id[int, bool](1) end run
+err: |
+  'id' expects 1 parameter, got 2 at line 2, columns 25-41
