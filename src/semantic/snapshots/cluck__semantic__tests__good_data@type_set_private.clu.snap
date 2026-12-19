@@ -1,0 +1,83 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/type_set_private.clu
+---
+src: |
+  a = cluster [t: type] is g
+      rep = int
+      g = proc ()
+          needs = {s | s has op[a[int]]: proctype ()}
+      end g
+  end a
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "a",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "a$g",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "a",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              arg_list: [],
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "a",
+          Cluster {
+              name: "a",
+              routines: {
+                  "g": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "a",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "a": [
+          Type(
+              FormalId {
+                  owner: "a",
+                  name: "t",
+              },
+          ),
+      ],
+  }

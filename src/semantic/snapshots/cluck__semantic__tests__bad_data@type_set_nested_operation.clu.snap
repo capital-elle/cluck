@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_nested_operation.clu
+---
+src: |
+  outer = {s | s has f: proctype (s)
+      inner = {v | v has g[s$f]: proctype (v)}}
+  p = proc () end p
+err: |
+  unsupported: selecting 's$f' inside its own type set at line 2, columns 26-29

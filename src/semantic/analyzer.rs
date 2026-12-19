@@ -2259,9 +2259,11 @@ impl<'lib> Analyzer<'lib> {
 
     pub(super) fn instantiate(
         &self,
+        evaluator: &Evaluator,
         owner: Option<Arc<ClusterType>>,
         name: &str,
         actuals: Vec<Actual>,
+        span: Option<SourceSpan>,
     ) -> Result<ConstValue, SemanticError> {
         let (qualified, typ) = if let Some(c) = &owner {
             let routine = self
@@ -2287,7 +2289,7 @@ impl<'lib> Analyzer<'lib> {
             bindings.extend(self.parameters(&c.name).iter().zip(&c.actuals));
         }
         bindings.extend(self.parameters(&qualified).iter().zip(&actuals));
-        self.check_requirements(&qualified, &bindings)?;
+        evaluator.check_requirements(&qualified, &bindings, span)?;
         let formals: Vec<_> = bindings.iter().map(|(p, _)| *p).collect();
         let fingerprint = super::fingerprint::routine(&qualified, &formals, &typ);
         let typ = super::instance::substitute(&typ, &bindings);
@@ -2372,7 +2374,7 @@ impl<'lib> Analyzer<'lib> {
             .bound_cluster(Some(cluster), name)
             .filter(|c| !c.actuals.is_empty())
         {
-            return self.instantiate(Some(c), name, vec![]);
+            return self.instantiate(&Evaluator::new(self), Some(c), name, vec![], None);
         }
         Ok(cluster_constant(cluster, name, routine))
     }

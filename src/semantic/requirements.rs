@@ -20,7 +20,7 @@ pub struct Requirement {
 pub struct TypeSet {
     pub(super) binder: Parameter,
     pub(super) requirements: Vec<Requirement>,
-    pub(super) clusters: Vec<ast::Spanned<TypeSpec>>,
+    pub(super) checks: Vec<ast::Spanned<Check>>,
 }
 
 fn add_requirement(
@@ -45,16 +45,17 @@ fn add_requirement(
     Ok(())
 }
 
-type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
+pub(super) type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
 
-struct Check {
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Check {
     name: String,
     bindings: Vec<(Parameter, Actual)>,
     path: String,
 }
 
 impl Check {
-    fn new(name: &str, bindings: Bindings<'_>, path: String) -> Self {
+    pub(super) fn new(name: &str, bindings: Bindings<'_>, path: String) -> Self {
         Self {
             name: name.into(),
             bindings: bindings
@@ -88,10 +89,20 @@ impl Analyzer<'_> {
             let evaluator = Evaluator::new(self);
             let (set, span) = match &restriction.kind {
                 ast::RestrictionKind::Has(decls) => {
-                    self.resolve_declarations(&evaluator, formal, decls, inherited, &mut result)?;
+                    self.resolve_declarations(
+                        &evaluator,
+                        self.interface_cluster(),
+                        formal,
+                        decls,
+                        inherited,
+                        &mut result,
+                    )?;
                     continue;
                 }
-                ast::RestrictionKind::InLiteral(set) => (evaluator.type_set(set)?, set.binder.span),
+                ast::RestrictionKind::InLiteral(set) => (
+                    evaluator.type_set(set, self.interface_cluster())?,
+                    set.binder.span,
+                ),
                 ast::RestrictionKind::InNamed(name) => match self.lookup(&name.node) {
                     Some(Binding::TypeSet(set)) => (set.clone(), name.span),
                     Some(_) => {
@@ -106,21 +117,27 @@ impl Analyzer<'_> {
             };
             let actual = Actual::Type(TypeSpec::Parameter(formal.clone()));
             let binding = [(&set.binder, &actual)];
-            for cluster in &set.clusters {
-                let TypeSpec::Cluster(c) = substitute(&cluster.node, &binding) else {
-                    return Err(SemanticError::InvalidState);
-                };
+            for check in &set.checks {
                 let use_span = match restriction.kind {
                     ast::RestrictionKind::InNamed(_) => span,
-                    _ => cluster.span,
+                    _ => check.span,
                 };
-                evaluator.check_cluster(&c).map_err(|e| e.at(use_span))?;
+                let mut args = check.node.bindings.clone();
+                for (_, arg) in &mut args {
+                    if let Actual::Type(t) = arg {
+                        *t = substitute(t, &binding);
+                    }
+                }
+                let bindings: Vec<_> = args.iter().map(|(p, a)| (p, a)).collect();
+                self.check_requirements(&check.node.name, &bindings)
+                    .map_err(|e| e.at(use_span))?;
             }
             for req in &set.requirements {
-                // A named set may have been defined outside the cluster it now restricts.
+                // Only using a set in an interface can make a cluster restrict itself.
                 if matches!(restriction.kind, ast::RestrictionKind::InNamed(_)) {
                     for arg in &req.actuals {
-                        self.check_operation_argument(arg).map_err(|e| e.at(span))?;
+                        self.check_operation_argument(arg, self.interface_cluster())
+                            .map_err(|e| e.at(span))?;
                     }
                 }
                 add_requirement(
@@ -141,6 +158,7 @@ impl Analyzer<'_> {
     pub(super) fn resolve_declarations(
         &self,
         evaluator: &Evaluator,
+        owner: Option<&str>,
         formal: &Arc<FormalId>,
         declarations: &[ast::OperationDecl],
         inherited: &[Requirement],
@@ -160,7 +178,7 @@ impl Analyzer<'_> {
             for op in &declaration.operations {
                 let actuals = evaluator.operation_arguments(&op.arguments)?;
                 for (actual, arg) in actuals.iter().zip(&op.arguments) {
-                    self.check_operation_argument(actual)
+                    self.check_operation_argument(actual, owner)
                         .map_err(|e| e.at(arg.span))?;
                 }
                 add_requirement(
@@ -179,19 +197,26 @@ impl Analyzer<'_> {
         Ok(())
     }
 
-    // §13.4 forbids type parameters in operation names. A cluster's public
-    // operation names also cannot depend on the cluster, even indirectly.
-    fn check_operation_argument(&self, arg: &Actual) -> Result<(), SemanticError> {
-        let Actual::Type(typ) = arg else {
-            return Ok(());
-        };
-        let owner = self.cur_cluster_name().filter(|c| {
+    fn interface_cluster(&self) -> Option<&str> {
+        self.cur_cluster_name().filter(|c| {
             self.signature_scope == *c
                 || self
                     .signature_scope
                     .split_once('$')
                     .is_some_and(|(_, op)| self.exported_operation(c, op).is_ok())
-        });
+        })
+    }
+
+    // §13.4 forbids type parameters in operation names. A cluster's public
+    // operation names also cannot depend on the cluster, even indirectly.
+    fn check_operation_argument(
+        &self,
+        arg: &Actual,
+        owner: Option<&str>,
+    ) -> Result<(), SemanticError> {
+        let Actual::Type(typ) = arg else {
+            return Ok(());
+        };
         let mut work = vec![typ];
         let mut seen = std::collections::HashSet::new();
         let mut clusters = std::collections::HashSet::new();
@@ -211,7 +236,7 @@ impl Analyzer<'_> {
                     if owner.is_none() || !clusters.insert(&c.name) {
                         continue;
                     }
-                    if owner == Some(&c.name) {
+                    if owner == Some(c.name.as_str()) {
                         return Err(InvalidActuals(format!(
                             "cluster '{}' restricts itself through an operation name",
                             c.name

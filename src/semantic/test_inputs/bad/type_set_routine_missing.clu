@@ -1,0 +1,4 @@
+need = proc [t: type] (x: t) where t has lt: proctype (t, t) returns (bool) end need
+p = proc [u: type] (x: u)
+    where u in {s | s has eq: proctype (s, s) returns (bool); f = need[s]}
+end p
