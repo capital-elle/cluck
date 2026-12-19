@@ -27,14 +27,48 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "bag$make",
-                              parameters: [
-                                  Type(
-                                      FormalId {
-                                          owner: "bag",
-                                          name: "t",
+                              parameters: Parameters {
+                                  formals: [
+                                      Type(
+                                          FormalId {
+                                              owner: "bag",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  required: [
+                                      Requirement {
+                                          formal: FormalId {
+                                              owner: "bag",
+                                              name: "t",
+                                          },
+                                          name: "lt",
+                                          actuals: [],
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "bag",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "bag",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ],
+                                                  results: [
+                                                      Bool,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
                                       },
-                                  ),
-                              ],
+                                  ],
+                              },
                               arg_list: [
                                   Decl {
                                       names: [
@@ -114,14 +148,85 @@ res: |-
           Procedure(
               Procedure {
                   name: "p",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "p",
-                              name: "u",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "p",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "u",
+                              },
+                              name: "lt",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "u",
+                                              },
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "u",
+                              },
+                              name: "pack",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Cluster(
+                                              bag(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "p",
+                                                                  name: "u",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
                   arg_list: [],
                   returns: [],
                   signals: [],
@@ -134,14 +239,85 @@ res: |-
           Procedure(
               Procedure {
                   name: "q",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "q",
-                              name: "u",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "q",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "q",
+                                  name: "u",
+                              },
+                              name: "lt",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "q",
+                                                  name: "u",
+                                              },
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "q",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "q",
+                                  name: "u",
+                              },
+                              name: "pack",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "q",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Cluster(
+                                              bag(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "q",
+                                                                  name: "u",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
                   arg_list: [],
                   returns: [],
                   signals: [],
@@ -296,6 +472,36 @@ lib: |-
                   owner: "p",
                   name: "u",
               },
+              name: "lt",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "u",
+                              },
+                          ),
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+          Requirement {
+              formal: FormalId {
+                  owner: "p",
+                  name: "u",
+              },
               name: "pack",
               actuals: [],
               typ: Procedure(
@@ -328,9 +534,11 @@ lib: |-
                   },
               ),
           },
+      ],
+      "q": [
           Requirement {
               formal: FormalId {
-                  owner: "p",
+                  owner: "q",
                   name: "u",
               },
               name: "lt",
@@ -340,13 +548,13 @@ lib: |-
                       args: [
                           Parameter(
                               FormalId {
-                                  owner: "p",
+                                  owner: "q",
                                   name: "u",
                               },
                           ),
                           Parameter(
                               FormalId {
-                                  owner: "p",
+                                  owner: "q",
                                   name: "u",
                               },
                           ),
@@ -358,8 +566,6 @@ lib: |-
                   },
               ),
           },
-      ],
-      "q": [
           Requirement {
               formal: FormalId {
                   owner: "q",
@@ -392,36 +598,6 @@ lib: |-
                                   ],
                               ),
                           ),
-                      ],
-                      signals: [],
-                  },
-              ),
-          },
-          Requirement {
-              formal: FormalId {
-                  owner: "q",
-                  name: "u",
-              },
-              name: "lt",
-              actuals: [],
-              typ: Procedure(
-                  RoutineType {
-                      args: [
-                          Parameter(
-                              FormalId {
-                                  owner: "q",
-                                  name: "u",
-                              },
-                          ),
-                          Parameter(
-                              FormalId {
-                                  owner: "q",
-                                  name: "u",
-                              },
-                          ),
-                      ],
-                      results: [
-                          Bool,
                       ],
                       signals: [],
                   },

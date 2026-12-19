@@ -32,21 +32,72 @@ res: |-
           Procedure(
               Procedure {
                   name: "check",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "check",
-                              name: "t",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "check",
+                                  name: "t",
+                              },
+                          ),
+                          Constant(
+                              FormalId {
+                                  owner: "check",
+                                  name: "n",
+                              },
+                              Int,
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "check",
+                                  name: "t",
+                              },
+                              name: "test",
+                              actuals: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "check",
+                                          name: "n",
+                                      },
+                                  ),
+                              ],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "check",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "bad",
+                                              types: [],
+                                          },
+                                          ExceptionSpec {
+                                              name: "other",
+                                              types: [
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "check",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ],
+                                          },
+                                      ],
+                                  },
+                              ),
                           },
-                      ),
-                      Constant(
-                          FormalId {
-                              owner: "check",
-                              name: "n",
-                          },
-                          Int,
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [
                       Decl {
                           names: [
@@ -110,53 +161,7 @@ res: |-
                                                       ),
                                                       exp: Primary(
                                                           Required(
-                                                              Requirement {
-                                                                  formal: FormalId {
-                                                                      owner: "check",
-                                                                      name: "t",
-                                                                  },
-                                                                  name: "test",
-                                                                  actuals: [
-                                                                      Parameter(
-                                                                          FormalId {
-                                                                              owner: "check",
-                                                                              name: "n",
-                                                                          },
-                                                                      ),
-                                                                  ],
-                                                                  typ: Procedure(
-                                                                      RoutineType {
-                                                                          args: [
-                                                                              Parameter(
-                                                                                  FormalId {
-                                                                                      owner: "check",
-                                                                                      name: "t",
-                                                                                  },
-                                                                              ),
-                                                                          ],
-                                                                          results: [
-                                                                              Bool,
-                                                                          ],
-                                                                          signals: [
-                                                                              ExceptionSpec {
-                                                                                  name: "bad",
-                                                                                  types: [],
-                                                                              },
-                                                                              ExceptionSpec {
-                                                                                  name: "other",
-                                                                                  types: [
-                                                                                      Parameter(
-                                                                                          FormalId {
-                                                                                              owner: "check",
-                                                                                              name: "t",
-                                                                                          },
-                                                                                      ),
-                                                                                  ],
-                                                                              },
-                                                                          ],
-                                                                      },
-                                                                  ),
-                                                              },
+                                                              0,
                                                           ),
                                                       ),
                                                   },
@@ -188,21 +193,72 @@ res: |-
           Procedure(
               Procedure {
                   name: "forward",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "forward",
-                              name: "u",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "forward",
+                                  name: "u",
+                              },
+                          ),
+                          Constant(
+                              FormalId {
+                                  owner: "forward",
+                                  name: "m",
+                              },
+                              Int,
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "forward",
+                                  name: "u",
+                              },
+                              name: "test",
+                              actuals: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "forward",
+                                          name: "m",
+                                      },
+                                  ),
+                              ],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "forward",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "bad",
+                                              types: [],
+                                          },
+                                          ExceptionSpec {
+                                              name: "other",
+                                              types: [
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "forward",
+                                                          name: "u",
+                                                      },
+                                                  ),
+                                              ],
+                                          },
+                                      ],
+                                  },
+                              ),
                           },
-                      ),
-                      Constant(
-                          FormalId {
-                              owner: "forward",
-                              name: "m",
-                          },
-                          Int,
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [
                       Decl {
                           names: [
@@ -251,7 +307,7 @@ res: |-
                                                       exp: Primary(
                                                           Instance(
                                                               Instance {
-                                                                  fingerprint: 1080266103511099305,
+                                                                  fingerprint: 5529947719821626691,
                                                                   name: "check",
                                                                   enclosing: None,
                                                                   actuals: [
@@ -438,7 +494,7 @@ res: |-
                                                       exp: Primary(
                                                           Instance(
                                                               Instance {
-                                                                  fingerprint: 1080266103511099305,
+                                                                  fingerprint: 5529947719821626691,
                                                                   name: "forward",
                                                                   enclosing: None,
                                                                   actuals: [

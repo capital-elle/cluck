@@ -415,7 +415,7 @@ fn emit_main_shim_errors_when_startup_function_not_in_module() {
     let llvm_ctx = Context::create();
     let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
     let proc = sem_tree::Procedure {
-        parameters: vec![],
+        parameters: Default::default(),
         name: "start_up".to_owned(),
         arg_list: vec![],
         returns: vec![TypeSpec::Int],

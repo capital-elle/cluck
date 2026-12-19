@@ -18,14 +18,42 @@ res: |-
           Iterator(
               Iter {
                   name: "each",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "each",
-                              name: "t",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "each",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "each",
+                                  name: "t",
+                              },
+                              name: "chars",
+                              actuals: [],
+                              typ: Iterator(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "each",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Char,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [
                       Decl {
                           names: [
@@ -75,30 +103,7 @@ res: |-
                                       ),
                                       exp: Primary(
                                           Required(
-                                              Requirement {
-                                                  formal: FormalId {
-                                                      owner: "each",
-                                                      name: "t",
-                                                  },
-                                                  name: "chars",
-                                                  actuals: [],
-                                                  typ: Iterator(
-                                                      RoutineType {
-                                                          args: [
-                                                              Parameter(
-                                                                  FormalId {
-                                                                      owner: "each",
-                                                                      name: "t",
-                                                                  },
-                                                              ),
-                                                          ],
-                                                          results: [
-                                                              Char,
-                                                          ],
-                                                          signals: [],
-                                                      },
-                                                  ),
-                                              },
+                                              0,
                                           ),
                                       ),
                                   },
@@ -173,7 +178,7 @@ res: |-
                                       exp: Primary(
                                           Instance(
                                               Instance {
-                                                  fingerprint: 9371614410819811976,
+                                                  fingerprint: 4945260562690989306,
                                                   name: "each",
                                                   enclosing: None,
                                                   actuals: [

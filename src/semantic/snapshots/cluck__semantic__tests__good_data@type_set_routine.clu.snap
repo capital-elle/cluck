@@ -14,14 +14,48 @@ res: |-
           Procedure(
               Procedure {
                   name: "need",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "need",
-                              name: "t",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "need",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "need",
+                                  name: "t",
+                              },
+                              name: "lt",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "need",
+                                                  name: "t",
+                                              },
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "need",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [
                       Decl {
                           names: [
@@ -47,14 +81,48 @@ res: |-
           Procedure(
               Procedure {
                   name: "p",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "p",
-                              name: "u",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "p",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "u",
+                              },
+                              name: "lt",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "u",
+                                              },
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [
                       Decl {
                           names: [

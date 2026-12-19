@@ -452,7 +452,7 @@ mod tests {
         };
         let returning = |typ: TypeSpec, primary: Primary| Module {
             components: vec![TopLevelItem::Procedure(Procedure {
-                parameters: vec![],
+                parameters: Default::default(),
                 name: "build".to_owned(),
                 arg_list: vec![],
                 returns: vec![typ.clone()],
@@ -756,7 +756,7 @@ mod tests {
         let make_module =
             |arg_list: Vec<Decl>, exp: TypedExpression, protos: Vec<Prototype>| Module {
                 components: vec![TopLevelItem::Procedure(Procedure {
-                    parameters: vec![],
+                    parameters: Default::default(),
                     name: "bad".to_owned(),
                     arg_list,
                     returns: vec![TypeSpec::Int],
@@ -949,7 +949,7 @@ mod tests {
 
         let make_module = |arg_list: Vec<Decl>, stmt: Statement| Module {
             components: vec![TopLevelItem::Procedure(Procedure {
-                parameters: vec![],
+                parameters: Default::default(),
                 name: "bad".to_owned(),
                 arg_list,
                 returns: vec![],

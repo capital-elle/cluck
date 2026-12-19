@@ -28,14 +28,48 @@ res: |-
           Procedure(
               Procedure {
                   name: "less",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "less",
-                              name: "t",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "less",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "less",
+                                  name: "t",
+                              },
+                              name: "lt",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "less",
+                                                  name: "t",
+                                              },
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "less",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [
                       Decl {
                           names: [
@@ -90,36 +124,7 @@ res: |-
                                                       ),
                                                       exp: Primary(
                                                           Required(
-                                                              Requirement {
-                                                                  formal: FormalId {
-                                                                      owner: "less",
-                                                                      name: "t",
-                                                                  },
-                                                                  name: "lt",
-                                                                  actuals: [],
-                                                                  typ: Procedure(
-                                                                      RoutineType {
-                                                                          args: [
-                                                                              Parameter(
-                                                                                  FormalId {
-                                                                                      owner: "less",
-                                                                                      name: "t",
-                                                                                  },
-                                                                              ),
-                                                                              Parameter(
-                                                                                  FormalId {
-                                                                                      owner: "less",
-                                                                                      name: "t",
-                                                                                  },
-                                                                              ),
-                                                                          ],
-                                                                          results: [
-                                                                              Bool,
-                                                                          ],
-                                                                          signals: [],
-                                                                      },
-                                                                  ),
-                                                              },
+                                                              0,
                                                           ),
                                                       ),
                                                   },
@@ -164,14 +169,48 @@ res: |-
           Procedure(
               Procedure {
                   name: "check",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "check",
-                              name: "u",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "check",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "check",
+                                  name: "u",
+                              },
+                              name: "lt",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "check",
+                                                  name: "u",
+                                              },
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "check",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [
                       Decl {
                           names: [
@@ -226,7 +265,7 @@ res: |-
                                                       exp: Primary(
                                                           Instance(
                                                               Instance {
-                                                                  fingerprint: 2004153768962810162,
+                                                                  fingerprint: 3941285586666843302,
                                                                   name: "less",
                                                                   enclosing: None,
                                                                   actuals: [
@@ -315,7 +354,7 @@ res: |-
                                                       exp: Primary(
                                                           Instance(
                                                               Instance {
-                                                                  fingerprint: 5816816991530408423,
+                                                                  fingerprint: 10141199081606183707,
                                                                   name: "check",
                                                                   enclosing: None,
                                                                   actuals: [

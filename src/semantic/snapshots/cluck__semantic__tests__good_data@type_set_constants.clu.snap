@@ -18,14 +18,66 @@ res: |-
           Procedure(
               Procedure {
                   name: "p",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "p",
-                              name: "t",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                              name: "f",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                              name: "test",
+                              actuals: [
+                                  Int(
+                                      2,
+                                  ),
+                              ],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
                   arg_list: [],
                   returns: [],
                   signals: [],
@@ -101,12 +153,8 @@ lib: |-
                   owner: "p",
                   name: "t",
               },
-              name: "test",
-              actuals: [
-                  Int(
-                      2,
-                  ),
-              ],
+              name: "f",
+              actuals: [],
               typ: Procedure(
                   RoutineType {
                       args: [
@@ -127,8 +175,12 @@ lib: |-
                   owner: "p",
                   name: "t",
               },
-              name: "f",
-              actuals: [],
+              name: "test",
+              actuals: [
+                  Int(
+                      2,
+                  ),
+              ],
               typ: Procedure(
                   RoutineType {
                       args: [

@@ -19,14 +19,48 @@ res: |-
           Procedure(
               Procedure {
                   name: "max",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "max",
-                              name: "t",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "max",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "max",
+                                  name: "t",
+                              },
+                              name: "lt",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "max",
+                                                  name: "t",
+                                              },
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "max",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [
                       Decl {
                           names: [
@@ -85,36 +119,7 @@ res: |-
                                                   ),
                                                   exp: Primary(
                                                       Required(
-                                                          Requirement {
-                                                              formal: FormalId {
-                                                                  owner: "max",
-                                                                  name: "t",
-                                                              },
-                                                              name: "lt",
-                                                              actuals: [],
-                                                              typ: Procedure(
-                                                                  RoutineType {
-                                                                      args: [
-                                                                          Parameter(
-                                                                              FormalId {
-                                                                                  owner: "max",
-                                                                                  name: "t",
-                                                                              },
-                                                                          ),
-                                                                          Parameter(
-                                                                              FormalId {
-                                                                                  owner: "max",
-                                                                                  name: "t",
-                                                                              },
-                                                                          ),
-                                                                      ],
-                                                                      results: [
-                                                                          Bool,
-                                                                      ],
-                                                                      signals: [],
-                                                                  },
-                                                              ),
-                                                          },
+                                                          0,
                                                       ),
                                                   ),
                                               },
@@ -229,7 +234,7 @@ res: |-
                                                       exp: Primary(
                                                           Instance(
                                                               Instance {
-                                                                  fingerprint: 13956613156366444882,
+                                                                  fingerprint: 7180991035780361926,
                                                                   name: "max",
                                                                   enclosing: None,
                                                                   actuals: [

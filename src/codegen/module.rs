@@ -325,7 +325,7 @@ fn declare_iterator<'ctx>(
 
 fn declare_local<'ctx>(
     name: &str,
-    parameters: &[sem_tree::Parameter],
+    parameters: &crate::semantic::requirements::Parameters,
     args: &[sem_tree::Decl],
     outputs: Outputs,
     signals: &[sem_tree::ExceptionSpec],
@@ -351,7 +351,12 @@ fn declare_local<'ctx>(
             context,
         );
         let formals: Vec<_> = parameters.iter().collect();
-        let hash = crate::semantic::fingerprint::routine(name, &formals, &signature.value_type());
+        let hash = crate::semantic::fingerprint::routine(
+            name,
+            &formals,
+            &signature.value_type(),
+            &parameters.required,
+        );
         context.runtime_function(&format!("CLU_v1_generic_{name}${hash:016x}"), ty)?
     } else {
         declare_function(name, signature, context)?
@@ -568,7 +573,7 @@ mod tests {
         let module = sem_tree::Module {
             components: vec![
                 TopLevelItem::Procedure(Procedure {
-                    parameters: vec![],
+                    parameters: Default::default(),
                     name: "bad".to_owned(),
                     arg_list: vec![],
                     returns: vec![TypeSpec::Int],
@@ -582,7 +587,7 @@ mod tests {
                     },
                 }),
                 TopLevelItem::Procedure(Procedure {
-                    parameters: vec![],
+                    parameters: Default::default(),
                     name: "good".to_owned(),
                     arg_list: vec![],
                     returns: vec![TypeSpec::Int],
