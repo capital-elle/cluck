@@ -112,35 +112,35 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_op_char_eq.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_eq.word, ptr null }
-  @CLU_v1_proc_op_char_ne.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_ne.word, ptr null }
-  @CLU_v1_proc_op_char_lt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_lt.word, ptr null }
-  @CLU_v1_proc_op_char_le.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_le.word, ptr null }
-  @CLU_v1_proc_op_char_ge.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_ge.word, ptr null }
-  @CLU_v1_proc_op_char_gt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_gt.word, ptr null }
-  @CLU_v1_proc_op_char_not_lt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_not_lt.word, ptr null }
-  @CLU_v1_proc_op_char_not_le.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_not_le.word, ptr null }
-  @CLU_v1_proc_op_char_not_ge.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_not_ge.word, ptr null }
-  @CLU_v1_proc_op_char_not_gt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_char_not_gt.word, ptr null }
-  @CLU_v1_proc_high_char_gt_a.value = constant { ptr, ptr } { ptr @CLU_v1_proc_high_char_gt_a.word, ptr null }
-  @CLU_v1_proc_op_bool_eq.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_bool_eq.word, ptr null }
-  @CLU_v1_proc_op_bool_ne.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_bool_ne.word, ptr null }
-  @CLU_v1_proc_op_bool_and.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_bool_and.word, ptr null }
-  @CLU_v1_proc_op_bool_or.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_bool_or.word, ptr null }
-  @CLU_v1_proc_op_bool_not.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_bool_not.word, ptr null }
-  @CLU_v1_proc_op_null_eq.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_null_eq.word, ptr null }
-  @CLU_v1_proc_op_null_ne.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_null_ne.word, ptr null }
+  @CLU_v2_proc_op_char_eq.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_eq.word, ptr null }
+  @CLU_v2_proc_op_char_ne.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_ne.word, ptr null }
+  @CLU_v2_proc_op_char_lt.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_lt.word, ptr null }
+  @CLU_v2_proc_op_char_le.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_le.word, ptr null }
+  @CLU_v2_proc_op_char_ge.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_ge.word, ptr null }
+  @CLU_v2_proc_op_char_gt.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_gt.word, ptr null }
+  @CLU_v2_proc_op_char_not_lt.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_not_lt.word, ptr null }
+  @CLU_v2_proc_op_char_not_le.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_not_le.word, ptr null }
+  @CLU_v2_proc_op_char_not_ge.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_not_ge.word, ptr null }
+  @CLU_v2_proc_op_char_not_gt.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_char_not_gt.word, ptr null }
+  @CLU_v2_proc_high_char_gt_a.value = constant { ptr, ptr } { ptr @CLU_v2_proc_high_char_gt_a.word, ptr null }
+  @CLU_v2_proc_op_bool_eq.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_bool_eq.word, ptr null }
+  @CLU_v2_proc_op_bool_ne.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_bool_ne.word, ptr null }
+  @CLU_v2_proc_op_bool_and.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_bool_and.word, ptr null }
+  @CLU_v2_proc_op_bool_or.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_bool_or.word, ptr null }
+  @CLU_v2_proc_op_bool_not.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_bool_not.word, ptr null }
+  @CLU_v2_proc_op_null_eq.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_null_eq.word, ptr null }
+  @CLU_v2_proc_op_null_ne.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_null_ne.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
-  @CLU_v1_proc_trap_null.value = constant { ptr, ptr } { ptr @CLU_v1_proc_trap_null.word, ptr null }
-  @CLU_v1_proc_op_null_eq_trap_lhs.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_null_eq_trap_lhs.word, ptr null }
-  @CLU_v1_proc_op_null_eq_trap_rhs.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_null_eq_trap_rhs.word, ptr null }
-  @CLU_v1_proc_op_null_ne_trap_rhs.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_null_ne_trap_rhs.word, ptr null }
+  @CLU_v2_proc_trap_null.value = constant { ptr, ptr } { ptr @CLU_v2_proc_trap_null.word, ptr null }
+  @CLU_v2_proc_op_null_eq_trap_lhs.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_null_eq_trap_lhs.word, ptr null }
+  @CLU_v2_proc_op_null_eq_trap_rhs.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_null_eq_trap_rhs.word, ptr null }
+  @CLU_v2_proc_op_null_ne_trap_rhs.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_null_ne_trap_rhs.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
-  @CLU_v1_proc_trap_bool.value = constant { ptr, ptr } { ptr @CLU_v1_proc_trap_bool.word, ptr null }
-  @CLU_v1_proc_op_bool_and_eager.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_bool_and_eager.word, ptr null }
-  @CLU_v1_proc_op_bool_or_eager.value = constant { ptr, ptr } { ptr @CLU_v1_proc_op_bool_or_eager.word, ptr null }
+  @CLU_v2_proc_trap_bool.value = constant { ptr, ptr } { ptr @CLU_v2_proc_trap_bool.word, ptr null }
+  @CLU_v2_proc_op_bool_and_eager.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_bool_and_eager.word, ptr null }
+  @CLU_v2_proc_op_bool_or_eager.value = constant { ptr, ptr } { ptr @CLU_v2_proc_op_bool_or_eager.word, ptr null }
 
-  define i32 @CLU_v1_proc_op_char_eq(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_eq(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -154,7 +154,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_ne(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_ne(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -169,7 +169,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_lt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_lt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -183,7 +183,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_le(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_le(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -197,7 +197,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_ge(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_ge(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -211,7 +211,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_gt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_gt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -225,7 +225,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_not_lt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_not_lt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -240,7 +240,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_not_le(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_not_le(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -255,7 +255,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_not_ge(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_not_ge(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -270,7 +270,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_char_not_gt(ptr %out, i8 %a, i8 %b) {
+  define i32 @CLU_v2_proc_op_char_not_gt(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -285,13 +285,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_high_char_gt_a(ptr %out) {
+  define i32 @CLU_v2_proc_high_char_gt_a(ptr %out) {
   entry:
     store i8 1, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_bool_eq(ptr %out, i1 %a, i1 %b) {
+  define i32 @CLU_v2_proc_op_bool_eq(ptr %out, i1 %a, i1 %b) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -305,7 +305,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_bool_ne(ptr %out, i1 %a, i1 %b) {
+  define i32 @CLU_v2_proc_op_bool_ne(ptr %out, i1 %a, i1 %b) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -320,7 +320,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_bool_and(ptr %out, i1 %a, i1 %b) {
+  define i32 @CLU_v2_proc_op_bool_and(ptr %out, i1 %a, i1 %b) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -334,7 +334,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_bool_or(ptr %out, i1 %a, i1 %b) {
+  define i32 @CLU_v2_proc_op_bool_or(ptr %out, i1 %a, i1 %b) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -348,7 +348,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_bool_not(ptr %out, i1 %a) {
+  define i32 @CLU_v2_proc_op_bool_not(ptr %out, i1 %a) {
   entry:
     %a1 = alloca i1, align 1
     store i1 %a, ptr %a1, align 1
@@ -359,19 +359,19 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_null_eq(ptr %out) {
+  define i32 @CLU_v2_proc_op_null_eq(ptr %out) {
   entry:
     store i8 1, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_null_ne(ptr %out) {
+  define i32 @CLU_v2_proc_op_null_ne(ptr %out) {
   entry:
     store i8 0, ptr %out, align 1
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_trap_null(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_trap_null(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -389,13 +389,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_null_eq_trap_lhs(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_op_null_eq_trap_lhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v2_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -417,13 +417,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_null_eq_trap_rhs(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_op_null_eq_trap_rhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v2_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -445,13 +445,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_null_ne_trap_rhs(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_op_null_ne_trap_rhs(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_v1_proc_trap_null(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v2_proc_trap_null(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -473,7 +473,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_trap_bool(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_trap_bool(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -491,13 +491,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_bool_and_eager(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_op_bool_and_eager(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_v1_proc_trap_bool(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v2_proc_trap_bool(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -521,13 +521,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_op_bool_or_eager(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_op_bool_or_eager(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
     %n2 = load i64, ptr %n1, align 8
-    %status = call i32 @CLU_v1_proc_trap_bool(ptr %buffer, i64 %n2)
+    %status = call i32 @CLU_v2_proc_trap_bool(ptr %buffer, i64 %n2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -551,183 +551,183 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_op_char_eq.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_eq.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_eq(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_eq(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_ne.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_ne.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_ne(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_ne(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_lt(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_lt(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_le(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_le(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_ge(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_ge(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_gt(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_gt(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_not_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_not_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_not_lt(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_not_lt(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_not_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_not_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_not_le(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_not_le(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_not_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_not_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_not_ge(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_not_ge(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_char_not_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_char_not_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_op_char_not_gt(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @CLU_v2_proc_op_char_not_gt(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_high_char_gt_a.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_high_char_gt_a.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_high_char_gt_a(ptr %out)
+    %status = call i32 @CLU_v2_proc_high_char_gt_a(ptr %out)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_bool_eq.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_bool_eq.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i1
     %value2 = trunc i64 %word1 to i1
-    %status = call i32 @CLU_v1_proc_op_bool_eq(ptr %out, i1 %value, i1 %value2)
+    %status = call i32 @CLU_v2_proc_op_bool_eq(ptr %out, i1 %value, i1 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_bool_ne.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_bool_ne.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i1
     %value2 = trunc i64 %word1 to i1
-    %status = call i32 @CLU_v1_proc_op_bool_ne(ptr %out, i1 %value, i1 %value2)
+    %status = call i32 @CLU_v2_proc_op_bool_ne(ptr %out, i1 %value, i1 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_bool_and.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_bool_and.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i1
     %value2 = trunc i64 %word1 to i1
-    %status = call i32 @CLU_v1_proc_op_bool_and(ptr %out, i1 %value, i1 %value2)
+    %status = call i32 @CLU_v2_proc_op_bool_and(ptr %out, i1 %value, i1 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_bool_or.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_op_bool_or.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i1
     %value2 = trunc i64 %word1 to i1
-    %status = call i32 @CLU_v1_proc_op_bool_or(ptr %out, i1 %value, i1 %value2)
+    %status = call i32 @CLU_v2_proc_op_bool_or(ptr %out, i1 %value, i1 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_bool_not.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_op_bool_not.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = trunc i64 %word to i1
-    %status = call i32 @CLU_v1_proc_op_bool_not(ptr %out, i1 %value)
+    %status = call i32 @CLU_v2_proc_op_bool_not(ptr %out, i1 %value)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_null_eq.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_op_null_eq.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_op_null_eq(ptr %out)
+    %status = call i32 @CLU_v2_proc_op_null_eq(ptr %out)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_null_ne.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_op_null_ne.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_op_null_ne(ptr %out)
+    %status = call i32 @CLU_v2_proc_op_null_ne(ptr %out)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_trap_null.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_trap_null.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_trap_null(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_trap_null(ptr %out, i64 %word)
     ret i32 %status
   }
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_op_null_eq_trap_lhs.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_op_null_eq_trap_lhs.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_op_null_eq_trap_lhs(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_op_null_eq_trap_lhs(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_null_eq_trap_rhs.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_op_null_eq_trap_rhs.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_op_null_eq_trap_rhs(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_op_null_eq_trap_rhs(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_null_ne_trap_rhs.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_op_null_ne_trap_rhs.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_op_null_ne_trap_rhs(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_op_null_ne_trap_rhs(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_trap_bool.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_trap_bool.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_trap_bool(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_trap_bool(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_bool_and_eager.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_op_bool_and_eager.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_op_bool_and_eager(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_op_bool_and_eager(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_op_bool_or_eager.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_op_bool_or_eager.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_op_bool_or_eager(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_op_bool_or_eager(ptr %out, i64 %word)
     ret i32 %status
   }

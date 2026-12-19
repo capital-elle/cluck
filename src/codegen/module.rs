@@ -117,6 +117,7 @@ impl sem_tree::Procedure {
             name: &self.name,
             word_args: !self.parameters.is_empty(),
             parameters: &self.parameters,
+            has_operations: !self.parameters.required.is_empty(),
             arg_list: &self.arg_list,
             returns: &self.returns,
             signals: &self.signals,
@@ -146,6 +147,7 @@ impl sem_tree::Iter {
             name: &self.name,
             word_args: !self.parameters.is_empty(),
             parameters: &self.parameters,
+            has_operations: !self.parameters.required.is_empty(),
             arg_list: &self.arg_list,
             returns: &[],
             signals: &self.signals,
@@ -181,6 +183,7 @@ pub(super) struct RoutineDef<'a> {
     /// Whether the function is the entry of a routine value, which takes its arguments as words.
     pub(super) word_args: bool,
     pub(super) parameters: &'a [sem_tree::Parameter],
+    pub(super) has_operations: bool,
     pub(super) arg_list: &'a [sem_tree::Decl],
     pub(super) returns: &'a [sem_tree::TypeSpec],
     pub(super) signals: &'a [sem_tree::ExceptionSpec],
@@ -239,6 +242,9 @@ impl RoutineDef<'_> {
                 .get_nth_param(leading as u32 - 1)
                 .unwrap()
                 .into_pointer_value();
+            if self.has_operations {
+                super::instance::bind_operations(inst, context)?;
+            }
             super::instance::bind(
                 inst,
                 self.name,
@@ -357,7 +363,7 @@ fn declare_local<'ctx>(
             &signature.value_type(),
             &parameters.required,
         );
-        context.runtime_function(&format!("CLU_v1_generic_{name}${hash:016x}"), ty)?
+        context.runtime_function(&format!("CLU_v2_generic_{name}${hash:016x}"), ty)?
     } else {
         declare_function(name, signature, context)?
     };
@@ -455,7 +461,7 @@ mod tests {
             assert!(context.module.get_functions().any(|f| f
                 .get_name()
                 .to_bytes()
-                .starts_with(format!("CLU_v1_generic_{name}$").as_bytes())));
+                .starts_with(format!("CLU_v2_generic_{name}$").as_bytes())));
         }
     }
 

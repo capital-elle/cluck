@@ -1,8 +1,8 @@
 //! Code generation for expressions: literals, variables, calls and short-circuit `cand`/`cor`.
 
 use super::builtin::{codegen_builtin_call, codegen_builtin_chain, decode_word, encode_word};
-use super::builtin_value::builtin_record;
 use super::error::CodeGenError;
+use super::instance::builtin_record;
 use super::module::routine_symbol;
 use super::record::codegen_field_constructor;
 use super::routine_value::routine_record;
@@ -90,10 +90,12 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 let record = routine_record(&routine_symbol(name, signature), context);
                 Ok(record.as_pointer_value().as_any_value_enum())
             }
-            sem_tree::Primary::BuiltinRef(op) => Ok(builtin_record(op, context)?
-                .as_pointer_value()
-                .as_any_value_enum()),
-            sem_tree::Primary::Required(_) => Err(CodeGenError::RequiredOperation),
+            sem_tree::Primary::BuiltinRef(op) => {
+                Ok(builtin_record(op, context)?.as_any_value_enum())
+            }
+            sem_tree::Primary::Required(index) => {
+                Ok(super::instance::required(*index, context)?.as_any_value_enum())
+            }
             sem_tree::Primary::Instance(instance) => {
                 Ok(super::instance::record(instance, context)?.as_any_value_enum())
             }

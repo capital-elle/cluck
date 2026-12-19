@@ -25,27 +25,32 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  $"CLU_v1_builtin_Stream$puts.value" = comdat any
+  $"CLU_v2_builtin_Stream$puts.value" = comdat any
 
-  $"CLU_v1_builtin_Record[a:Int.b:String]$get_a.value" = comdat any
-
-  $"CLU_v1_builtin_Proctype(Int)Returns(Bool)Signals(bad.not_possible(String))$equal.value" = comdat any
-
-  $"CLU_v1_builtin_Int$div.value" = comdat any
+  $"CLU_v2_builtin_Int$div.value" = comdat any
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
-  @CLU_v1_proc_apply.value = constant { ptr, ptr } { ptr @CLU_v1_proc_apply.word, ptr null }
-  @"CLU_v1_builtin_Stream$puts.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Stream$puts.word", ptr null }, comdat
+  @CLU_v2_proc_apply.value = constant { ptr, ptr } { ptr @CLU_v2_proc_apply.word, ptr null }
+  @"CLU_v2_builtin_Stream$puts.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v2_builtin_Stream$puts.word", ptr null }, comdat
   @str.2 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"x" }, align 8
   @str.3 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
-  @"CLU_v1_builtin_Record[a:Int.b:String]$get_a.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Record[a:Int.b:String]$get_a.word", ptr null }, comdat
-  @"CLU_v1_builtin_Proctype(Int)Returns(Bool)Signals(bad.not_possible(String))$equal.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Proctype(Int)Returns(Bool)Signals(bad.not_possible(String))$equal.word", ptr null }, comdat
-  @"CLU_v1_builtin_Int$div.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Int$div.word", ptr null }, comdat
-  @str.4 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
-  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
+  @str.4 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"a" }, align 8
+  @CLU_RT_type_int = external global [2 x i8]
+  @str.5 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"b" }, align 8
+  @CLU_RT_type_string = external global [2 x i8]
+  @CLU_RT_definition_record = external global { ptr, i64 }
+  @"CLU_v2_builtin_record$get_.definition" = linkonce_odr constant { ptr, i64 } { ptr @CLU_RT_fields_get, i64 0 }
+  @CLU_RT_type_bool = external global [2 x i8]
+  @str.6 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"bad" }, align 8
+  @str.7 = private unnamed_addr constant { i64, [12 x i8] } { i64 12, [12 x i8] c"not_possible" }, align 8
+  @CLU_RT_definition_proctype = external global { ptr, i64 }
+  @"CLU_v2_builtin_proctype$equal.definition" = linkonce_odr constant { ptr, i64 } { ptr @"CLU_v2_builtin_proctype$equal.definition.word", i64 0 }
+  @"CLU_v2_builtin_Int$div.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v2_builtin_Int$div.word", ptr null }, comdat
+  @str.8 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
+  @CLU_v2_proc_run.value = constant { ptr, ptr } { ptr @CLU_v2_proc_run.word, ptr null }
 
-  define i32 @CLU_v1_proc_apply(ptr %out, ptr %f, i64 %x, i64 %y) {
+  define i32 @CLU_v2_proc_apply(ptr %out, ptr %f, i64 %x, i64 %y) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %f1 = alloca ptr, align 8
@@ -91,13 +96,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_run(ptr %out, ptr %out1) {
+  define i32 @CLU_v2_proc_run(ptr %out, ptr %out1) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %out2 = alloca ptr, align 8
     store ptr %out1, ptr %out2, align 8
     %puts = alloca ptr, align 8
-    store ptr @"CLU_v1_builtin_Stream$puts.value", ptr %puts, align 8
+    store ptr @"CLU_v2_builtin_Stream$puts.value", ptr %puts, align 8
     %puts3 = load ptr, ptr %puts, align 8
     %entry4 = load ptr, ptr %puts3, align 8
     %inst.address = getelementptr inbounds nuw { ptr, ptr }, ptr %puts3, i32 0, i32 1
@@ -106,7 +111,10 @@ ir: |
     %word = ptrtoint ptr %out5 to i64
     %status = call i32 %entry4(ptr %buffer, ptr %inst, i64 %word, i64 ptrtoint (ptr @str.2 to i64))
     %get_a = alloca ptr, align 8
+    %actuals = alloca [8 x i64], align 8
+    %actuals17 = alloca [2 x i64], align 8
     %same = alloca ptr, align 8
+    %actuals25 = alloca [14 x i64], align 8
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -127,74 +135,189 @@ ir: |
     ret i32 1
 
   call.ok:                                          ; preds = %entry
-    store ptr @"CLU_v1_builtin_Record[a:Int.b:String]$get_a.value", ptr %get_a, align 8
-    store ptr @"CLU_v1_builtin_Proctype(Int)Returns(Bool)Signals(bad.not_possible(String))$equal.value", ptr %same, align 8
-    %get_a6 = load ptr, ptr %get_a, align 8
-    %entry7 = load ptr, ptr %get_a6, align 8
-    %inst.address8 = getelementptr inbounds nuw { ptr, ptr }, ptr %get_a6, i32 0, i32 1
-    %inst9 = load ptr, ptr %inst.address8, align 8
-    %status10 = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 2, i1 false)
-    switch i32 %status10, label %call.bad_status12 [
-      i32 0, label %call.ok13
-      i32 1, label %call.failure11
+    store i64 5, ptr %actuals, align 8
+    %slot = getelementptr inbounds i64, ptr %actuals, i64 1
+    store i64 ptrtoint (ptr @str.4 to i64), ptr %slot, align 8
+    %slot6 = getelementptr inbounds i64, ptr %actuals, i64 2
+    store i64 0, ptr %slot6, align 8
+    %slot7 = getelementptr inbounds i64, ptr %actuals, i64 3
+    store i64 ptrtoint (ptr @CLU_RT_type_int to i64), ptr %slot7, align 8
+    %slot8 = getelementptr inbounds i64, ptr %actuals, i64 4
+    store i64 5, ptr %slot8, align 8
+    %slot9 = getelementptr inbounds i64, ptr %actuals, i64 5
+    store i64 ptrtoint (ptr @str.5 to i64), ptr %slot9, align 8
+    %slot10 = getelementptr inbounds i64, ptr %actuals, i64 6
+    store i64 0, ptr %slot10, align 8
+    %slot11 = getelementptr inbounds i64, ptr %actuals, i64 7
+    store i64 ptrtoint (ptr @CLU_RT_type_string to i64), ptr %slot11, align 8
+    %status12 = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @CLU_RT_definition_record, ptr null, ptr %actuals, i64 4, ptr null, i64 0)
+    switch i32 %status12, label %call.bad_status14 [
+      i32 0, label %call.ok15
+      i32 1, label %call.failure13
     ]
 
-  call.failure11:                                   ; preds = %call.ok
-    %message14 = load ptr, ptr %buffer, align 8
-    store ptr %message14, ptr %out, align 8
+  call.failure13:                                   ; preds = %call.ok
+    %message16 = load ptr, ptr %buffer, align 8
+    store ptr %message16, ptr %out, align 8
     ret i32 1
 
-  call.bad_status12:                                ; preds = %call.ok
-    call void @CLU_RT_bad_status(i32 %status10)
+  call.bad_status14:                                ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status12)
     unreachable
 
-  call.ok13:                                        ; preds = %call.ok
+  call.ok15:                                        ; preds = %call.ok
+    %instance = load ptr, ptr %buffer, align 8
+    store i64 1, ptr %actuals17, align 8
+    %slot18 = getelementptr inbounds i64, ptr %actuals17, i64 1
+    store i64 0, ptr %slot18, align 8
+    %status19 = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @"CLU_v2_builtin_record$get_.definition", ptr %instance, ptr %actuals17, i64 1, ptr null, i64 0)
+    switch i32 %status19, label %call.bad_status21 [
+      i32 0, label %call.ok22
+      i32 1, label %call.failure20
+    ]
+
+  call.failure20:                                   ; preds = %call.ok15
+    %message23 = load ptr, ptr %buffer, align 8
+    store ptr %message23, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status21:                                ; preds = %call.ok15
+    call void @CLU_RT_bad_status(i32 %status19)
+    unreachable
+
+  call.ok22:                                        ; preds = %call.ok15
+    %instance24 = load ptr, ptr %buffer, align 8
+    %routine = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, i8, [2 x i8], [2 x ptr] }, ptr %instance24, i32 0, i32 7
+    store ptr %routine, ptr %get_a, align 8
+    store i64 1, ptr %actuals25, align 8
+    %slot26 = getelementptr inbounds i64, ptr %actuals25, i64 1
+    store i64 1, ptr %slot26, align 8
+    %slot27 = getelementptr inbounds i64, ptr %actuals25, i64 2
+    store i64 0, ptr %slot27, align 8
+    %slot28 = getelementptr inbounds i64, ptr %actuals25, i64 3
+    store i64 ptrtoint (ptr @CLU_RT_type_int to i64), ptr %slot28, align 8
+    %slot29 = getelementptr inbounds i64, ptr %actuals25, i64 4
+    store i64 1, ptr %slot29, align 8
+    %slot30 = getelementptr inbounds i64, ptr %actuals25, i64 5
+    store i64 1, ptr %slot30, align 8
+    %slot31 = getelementptr inbounds i64, ptr %actuals25, i64 6
+    store i64 0, ptr %slot31, align 8
+    %slot32 = getelementptr inbounds i64, ptr %actuals25, i64 7
+    store i64 ptrtoint (ptr @CLU_RT_type_bool to i64), ptr %slot32, align 8
+    %slot33 = getelementptr inbounds i64, ptr %actuals25, i64 8
+    store i64 5, ptr %slot33, align 8
+    %slot34 = getelementptr inbounds i64, ptr %actuals25, i64 9
+    store i64 ptrtoint (ptr @str.6 to i64), ptr %slot34, align 8
+    %slot35 = getelementptr inbounds i64, ptr %actuals25, i64 10
+    store i64 5, ptr %slot35, align 8
+    %slot36 = getelementptr inbounds i64, ptr %actuals25, i64 11
+    store i64 ptrtoint (ptr @str.7 to i64), ptr %slot36, align 8
+    %slot37 = getelementptr inbounds i64, ptr %actuals25, i64 12
+    store i64 0, ptr %slot37, align 8
+    %slot38 = getelementptr inbounds i64, ptr %actuals25, i64 13
+    store i64 ptrtoint (ptr @CLU_RT_type_string to i64), ptr %slot38, align 8
+    %status39 = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @CLU_RT_definition_proctype, ptr null, ptr %actuals25, i64 7, ptr null, i64 0)
+    switch i32 %status39, label %call.bad_status41 [
+      i32 0, label %call.ok42
+      i32 1, label %call.failure40
+    ]
+
+  call.failure40:                                   ; preds = %call.ok22
+    %message43 = load ptr, ptr %buffer, align 8
+    store ptr %message43, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status41:                                ; preds = %call.ok22
+    call void @CLU_RT_bad_status(i32 %status39)
+    unreachable
+
+  call.ok42:                                        ; preds = %call.ok22
+    %instance44 = load ptr, ptr %buffer, align 8
+    %status45 = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @"CLU_v2_builtin_proctype$equal.definition", ptr %instance44, ptr null, i64 0, ptr null, i64 0)
+    switch i32 %status45, label %call.bad_status47 [
+      i32 0, label %call.ok48
+      i32 1, label %call.failure46
+    ]
+
+  call.failure46:                                   ; preds = %call.ok42
+    %message49 = load ptr, ptr %buffer, align 8
+    store ptr %message49, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status47:                                ; preds = %call.ok42
+    call void @CLU_RT_bad_status(i32 %status45)
+    unreachable
+
+  call.ok48:                                        ; preds = %call.ok42
+    %instance50 = load ptr, ptr %buffer, align 8
+    %routine51 = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, i8, [2 x i8], [2 x ptr] }, ptr %instance50, i32 0, i32 7
+    store ptr %routine51, ptr %same, align 8
+    %get_a52 = load ptr, ptr %get_a, align 8
+    %entry53 = load ptr, ptr %get_a52, align 8
+    %inst.address54 = getelementptr inbounds nuw { ptr, ptr }, ptr %get_a52, i32 0, i32 1
+    %inst55 = load ptr, ptr %inst.address54, align 8
+    %status56 = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 2, i1 false)
+    switch i32 %status56, label %call.bad_status58 [
+      i32 0, label %call.ok59
+      i32 1, label %call.failure57
+    ]
+
+  call.failure57:                                   ; preds = %call.ok48
+    %message60 = load ptr, ptr %buffer, align 8
+    store ptr %message60, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status58:                                ; preds = %call.ok48
+    call void @CLU_RT_bad_status(i32 %status56)
+    unreachable
+
+  call.ok59:                                        ; preds = %call.ok48
     %result = load ptr, ptr %buffer, align 8
     store i64 2, ptr %result, align 8
-    %slot = getelementptr inbounds i64, ptr %result, i64 1
-    store ptr @str.4, ptr %slot, align 8
-    %word15 = ptrtoint ptr %result to i64
-    %status16 = call i32 %entry7(ptr %buffer, ptr %inst9, i64 %word15)
-    switch i32 %status16, label %call.bad_status18 [
-      i32 0, label %call.ok19
-      i32 1, label %call.failure17
+    %slot61 = getelementptr inbounds i64, ptr %result, i64 1
+    store ptr @str.8, ptr %slot61, align 8
+    %word62 = ptrtoint ptr %result to i64
+    %status63 = call i32 %entry53(ptr %buffer, ptr %inst55, i64 %word62)
+    switch i32 %status63, label %call.bad_status65 [
+      i32 0, label %call.ok66
+      i32 1, label %call.failure64
     ]
 
-  call.failure17:                                   ; preds = %call.ok13
-    %message20 = load ptr, ptr %buffer, align 8
-    store ptr %message20, ptr %out, align 8
+  call.failure64:                                   ; preds = %call.ok59
+    %message67 = load ptr, ptr %buffer, align 8
+    store ptr %message67, ptr %out, align 8
     ret i32 1
 
-  call.bad_status18:                                ; preds = %call.ok13
-    call void @CLU_RT_bad_status(i32 %status16)
+  call.bad_status65:                                ; preds = %call.ok59
+    call void @CLU_RT_bad_status(i32 %status63)
     unreachable
 
-  call.ok19:                                        ; preds = %call.ok13
-    %result21 = load i64, ptr %buffer, align 8
-    %status22 = call i32 @CLU_v1_proc_apply(ptr %buffer, ptr @"CLU_v1_builtin_Int$div.value", i64 %result21, i64 1)
-    switch i32 %status22, label %call.bad_status24 [
-      i32 0, label %call.ok25
-      i32 1, label %call.failure23
+  call.ok66:                                        ; preds = %call.ok59
+    %result68 = load i64, ptr %buffer, align 8
+    %status69 = call i32 @CLU_v2_proc_apply(ptr %buffer, ptr @"CLU_v2_builtin_Int$div.value", i64 %result68, i64 1)
+    switch i32 %status69, label %call.bad_status71 [
+      i32 0, label %call.ok72
+      i32 1, label %call.failure70
     ]
 
-  call.failure23:                                   ; preds = %call.ok19
-    %message26 = load ptr, ptr %buffer, align 8
-    store ptr %message26, ptr %out, align 8
+  call.failure70:                                   ; preds = %call.ok66
+    %message73 = load ptr, ptr %buffer, align 8
+    store ptr %message73, ptr %out, align 8
     ret i32 1
 
-  call.bad_status24:                                ; preds = %call.ok19
-    call void @CLU_RT_bad_status(i32 %status22)
+  call.bad_status71:                                ; preds = %call.ok66
+    call void @CLU_RT_bad_status(i32 %status69)
     unreachable
 
-  call.ok25:                                        ; preds = %call.ok19
-    %result27 = load i64, ptr %buffer, align 8
-    %equal = icmp eq i64 %result27, 2
+  call.ok72:                                        ; preds = %call.ok66
+    %result74 = load i64, ptr %buffer, align 8
+    %equal = icmp eq i64 %result74, 2
     br i1 %equal, label %true, label %false
 
-  true:                                             ; preds = %call.ok25
+  true:                                             ; preds = %call.ok72
     br label %merge
 
-  false:                                            ; preds = %call.ok25
+  false:                                            ; preds = %call.ok72
     br label %merge
 
   merge:                                            ; preds = %false, %true
@@ -206,14 +329,14 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_apply.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
+  define private i32 @CLU_v2_proc_apply.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_apply(ptr %out, ptr %value, i64 %word1, i64 %word2)
+    %status = call i32 @CLU_v2_proc_apply(ptr %out, ptr %value, i64 %word1, i64 %word2)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v1_builtin_Stream$puts.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v1_builtin_Stream$puts.value") {
+  define private i32 @"CLU_v2_builtin_Stream$puts.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v2_builtin_Stream$puts.value") {
   entry:
     %buffer = alloca [1 x i64], align 8
     %value = inttoptr i64 %arg.1 to ptr
@@ -260,18 +383,11 @@ ir: |
 
   declare i32 @CLU_RT_stream_puts(ptr, ptr, ptr)
 
-  define private i32 @"CLU_v1_builtin_Record[a:Int.b:String]$get_a.word"(ptr %out, ptr %inst, i64 %arg.1) comdat($"CLU_v1_builtin_Record[a:Int.b:String]$get_a.value") {
-  entry:
-    %value = inttoptr i64 %arg.1 to ptr
-    %arg.11 = alloca ptr, align 8
-    store ptr %value, ptr %arg.11, align 8
-    %arg.12 = load ptr, ptr %arg.11, align 8
-    %a = load i64, ptr %arg.12, align 8
-    store i64 %a, ptr %out, align 8
-    ret i32 0
-  }
+  declare i32 @CLU_RT_find_instance(ptr, ptr, ptr, ptr, i64, ptr, i64)
 
-  define private i32 @"CLU_v1_builtin_Proctype(Int)Returns(Bool)Signals(bad.not_possible(String))$equal.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v1_builtin_Proctype(Int)Returns(Bool)Signals(bad.not_possible(String))$equal.value") {
+  declare i32 @CLU_RT_fields_get(ptr, ptr, i64)
+
+  define private i32 @"CLU_v2_builtin_proctype$equal.definition.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) {
   entry:
     %value = inttoptr i64 %arg.1 to ptr
     %arg.11 = alloca ptr, align 8
@@ -287,7 +403,7 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @"CLU_v1_builtin_Int$div.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v1_builtin_Int$div.value") {
+  define private i32 @"CLU_v2_builtin_Int$div.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v2_builtin_Int$div.value") {
   entry:
     %arg.11 = alloca i64, align 8
     store i64 %arg.1, ptr %arg.11, align 8
@@ -333,9 +449,9 @@ ir: |
 
   declare i32 @CLU_RT_record_constructor_new(ptr, i64, i1 zeroext)
 
-  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_run.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_run(ptr %out, ptr %value)
+    %status = call i32 @CLU_v2_proc_run(ptr %out, ptr %value)
     ret i32 %status
   }

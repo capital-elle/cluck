@@ -17,9 +17,9 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"\C3\A9" }, align 8
-  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+  @CLU_v2_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v2_proc_start_up.word, ptr null }
 
-  define i32 @CLU_v1_proc_start_up(ptr %out) {
+  define i32 @CLU_v2_proc_start_up(ptr %out) {
   entry:
     %low = alloca i8, align 1
     store i8 -128, ptr %low, align 1
@@ -31,8 +31,8 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_start_up.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    %status = call i32 @CLU_v2_proc_start_up(ptr %out)
     ret i32 %status
   }

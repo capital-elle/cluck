@@ -4,7 +4,9 @@ use super::expression::codegen_string_literal;
 use super::outcome::{call_routine, routine_type, slot};
 use super::{Assignment, CodeGenContext, CodeGenError, Symbol};
 use crate::lex::CluString;
+use crate::semantic::builtins::ResolvedOp;
 use crate::semantic::instance::{Actual, ClusterType, Instance, Node};
+use crate::semantic::requirements::{Operations, Source};
 use crate::semantic::sem_tree::{FormalId, OwnVar, Parameter, TypeSpec};
 use inkwell::module::Linkage;
 use inkwell::types::StructType;
@@ -185,23 +187,131 @@ pub(super) fn width<'c>(id: &FormalId, c: &CodeGenContext<'c>) -> Result<IntValu
         .build_int_z_extend(width.into_int_value(), c.context.i64_type(), "size")?)
 }
 
+pub(super) fn bind_operations<'c>(inst: PointerValue<'c>, c: &CodeGenContext<'c>) -> Result<()> {
+    c.add_symbol(
+        ".operations",
+        field(inst, 3, "operations.addr", c)?,
+        &TypeSpec::Int,
+    )
+}
+
+pub(super) fn required<'c>(index: usize, c: &CodeGenContext<'c>) -> Result<PointerValue<'c>> {
+    let table = read_ptr(c.variable(".operations")?.ptr, "operations", c)?;
+    let index = u32::try_from(index).map_err(|_| CodeGenError::UnsupportedType)?;
+    read_ptr(slot(table, index, c)?, "operation", c)
+}
+
 pub(super) fn record<'c>(i: &Instance, c: &CodeGenContext<'c>) -> Result<PointerValue<'c>> {
     let mut descriptors = Descriptors::new();
+    let slots = operations(&i.operations, &mut descriptors, c)?;
+    generic(i, &slots, &mut descriptors, c)
+}
+
+pub(super) fn builtin_record<'c>(
+    op: &ResolvedOp,
+    c: &CodeGenContext<'c>,
+) -> Result<PointerValue<'c>> {
+    let mut descriptors = Descriptors::new();
+    let slots = match &op.operations {
+        Some(table) => operations(table, &mut descriptors, c)?,
+        None => vec![],
+    };
+    builtin(op, &slots, &mut descriptors, c)
+}
+
+// Emit each record once, after the records it needs. Siblings can share
+// children, so reversing the order of discovery isn't sufficient.
+fn operations<'c>(
+    table: &Operations,
+    descriptors: &mut Descriptors<'c>,
+    c: &CodeGenContext<'c>,
+) -> Result<Vec<PointerValue<'c>>> {
+    let mut values = vec![None; table.records.len()];
+    let mut pending: Vec<_> = table.slots.iter().map(|&i| (i, false)).collect();
+    while let Some((i, expanded)) = pending.pop() {
+        if values[i].is_some() {
+            continue;
+        }
+        let record = &table.records[i];
+        if !expanded && !record.slots.is_empty() {
+            pending.push((i, true));
+            pending.extend(record.slots.iter().map(|&j| (j, false)));
+            continue;
+        }
+        let slots: Vec<_> = record.slots.iter().map(|&j| values[j].unwrap()).collect();
+        values[i] = Some(match &record.source {
+            Source::Forward(slot) => required(*slot, c)?,
+            Source::Compiled { name, iterator } => {
+                let symbol = if *iterator {
+                    super::iter_symbol(name)
+                } else {
+                    super::proc_symbol(name)
+                };
+                super::routine_value::routine_record(&symbol, c).as_pointer_value()
+            }
+            Source::Generic(instance) => generic(instance, &slots, descriptors, c)?,
+            Source::Builtin(op) => builtin(op, &slots, descriptors, c)?,
+        });
+    }
+    Ok(table.slots.iter().map(|&i| values[i].unwrap()).collect())
+}
+
+fn generic<'c>(
+    i: &Instance,
+    slots: &[PointerValue<'c>],
+    descriptors: &mut Descriptors<'c>,
+    c: &CodeGenContext<'c>,
+) -> Result<PointerValue<'c>> {
     let parent = i
         .enclosing
         .as_deref()
-        .map(|cluster| cluster_instance(cluster, &mut descriptors, c))
+        .map(|cluster| cluster_instance(cluster, descriptors, c))
         .transpose()?;
-    let inst = find(
-        &format!(
-            "CLU_v1_generic_{}${:016x}.definition",
-            i.name, i.fingerprint
-        ),
-        parent,
-        &i.actuals,
-        &mut descriptors,
-        c,
-    )?;
+    let symbol = format!(
+        "CLU_v2_generic_{}${:016x}.definition",
+        i.name, i.fingerprint
+    );
+    let inst = find(&symbol, parent, &i.actuals, slots, descriptors, c)?;
+    field(inst, 7, "routine", c)
+}
+
+fn builtin<'c>(
+    op: &ResolvedOp,
+    slots: &[PointerValue<'c>],
+    descriptors: &mut Descriptors<'c>,
+    c: &CodeGenContext<'c>,
+) -> Result<PointerValue<'c>> {
+    if op.owner().shared_node().is_none() {
+        return Ok(super::builtin_value::primitive_record(op, c)?.as_pointer_value());
+    }
+    if let crate::semantic::builtins::Implementation::Helper(helper) = op.op().implementation {
+        if helper.component_op().is_some()
+            && op
+                .owner()
+                .fields()
+                .is_none_or(|f| f.as_slice().len() != slots.len())
+        {
+            return Err(CodeGenError::BuildFailed(format!(
+                "missing component operations for {op}"
+            )));
+        }
+    }
+    let owner = constructed(op.owner(), descriptors, c)?;
+    let symbol = format!("CLU_v2_builtin_{}.definition", op.op());
+    if c.module.get_global(&symbol).is_none() {
+        let entry = super::builtin_value::shared_entry(op, &format!("{}.word", symbol), c)?;
+        define(&symbol, Some(entry), &[], c);
+        definition(&symbol, c).set_linkage(Linkage::LinkOnceODR);
+    }
+    let args = match op.owner() {
+        TypeSpec::Array(t) | TypeSpec::Sequence(t) => vec![Actual::Type(t.as_ref().clone())],
+        _ => op
+            .selector()
+            .map(|i| Actual::Int(i as i64))
+            .into_iter()
+            .collect(),
+    };
+    let inst = find(&symbol, Some(owner), &args, slots, descriptors, c)?;
     field(inst, 7, "routine", c)
 }
 
@@ -210,7 +320,7 @@ type Descriptors<'c> = std::collections::HashMap<Node, PointerValue<'c>>;
 // The cluster descriptor depends only on the ordered parameter kinds. Each
 // operation's own symbol checks its public signature separately.
 fn cluster_symbol(name: &str, kinds: impl Iterator<Item = Result<u64>>) -> Result<String> {
-    let mut symbol = format!("CLU_v1_cluster_{name}");
+    let mut symbol = format!("CLU_v2_cluster_{name}");
     for kind in kinds {
         symbol.push('$');
         symbol.push_str(&kind?.to_string());
@@ -228,6 +338,7 @@ fn cluster_instance<'c>(
         &cluster_symbol(&cluster.name, kinds)?,
         None,
         &cluster.actuals,
+        &[],
         descriptors,
         c,
     )
@@ -237,6 +348,7 @@ fn find<'c>(
     symbol: &str,
     parent: Option<PointerValue<'c>>,
     args: &[Actual],
+    operations: &[PointerValue<'c>],
     descriptors: &mut Descriptors<'c>,
     c: &CodeGenContext<'c>,
 ) -> Result<PointerValue<'c>> {
@@ -255,6 +367,16 @@ fn find<'c>(
             .build_store(slot(data, 2 * i, c)?, int.const_int(kind, false))?;
         c.builder.build_store(slot(data, 2 * i + 1, c)?, value)?;
     }
+    let length = u32::try_from(operations.len()).map_err(|_| CodeGenError::UnsupportedType)?;
+    let table = if length == 0 {
+        ptr.const_null()
+    } else {
+        let table = c.build_entry_alloca(ptr.array_type(length).into(), "operations")?;
+        for (i, op) in (0u32..).zip(operations) {
+            c.builder.build_store(slot(table, i, c)?, *op)?;
+        }
+        table
+    };
     let p = ptr.into();
     let function = c.runtime_function(
         "CLU_RT_find_instance",
@@ -265,8 +387,8 @@ fn find<'c>(
         parent.unwrap_or(ptr.const_null()).into(),
         data.into(),
         int.const_int(count.into(), false).into(),
-        ptr.const_null().into(),
-        int.const_zero().into(),
+        table.into(),
+        int.const_int(length.into(), false).into(),
     ];
     let out = call_routine(function, &params, &[], c)?;
     read_ptr(out, "instance", c)
@@ -344,28 +466,41 @@ fn descriptor<'c>(
                 .add_global(byte.array_type(2), Some(AddressSpace::default()), name)
         })
     };
-    let name = |s: &str| Actual::String(CluString::from(s.as_bytes()));
-    let mut args = vec![];
-    let family = match typ {
-        TypeSpec::Parameter(id) => {
-            return Ok(c.builder.build_int_to_ptr(
-                word(id, c)?,
-                c.context.ptr_type(AddressSpace::default()),
-                "type",
-            )?)
-        }
+    match typ {
+        TypeSpec::Parameter(id) => Ok(c.builder.build_int_to_ptr(
+            word(id, c)?,
+            c.context.ptr_type(AddressSpace::default()),
+            "type",
+        )?),
         TypeSpec::Cluster(cluster) if cluster.actuals.is_empty() => {
-            let g = desc(&format!("CLU_v1_type_{}", cluster.name));
+            let g = desc(&format!("CLU_v2_type_{}", cluster.name));
             g.set_linkage(Linkage::LinkOnceODR);
             g.set_constant(true);
             g.set_initializer(
                 &byte.const_array(&[byte.const_int(8, false), byte.const_int(1, false)]),
             );
-            return Ok(g.as_pointer_value());
+            Ok(g.as_pointer_value())
         }
         TypeSpec::Cluster(cluster) => {
-            return field(cluster_instance(cluster, descriptors, c)?, 6, "type", c)
+            field(cluster_instance(cluster, descriptors, c)?, 6, "type", c)
         }
+        t if t.shared_node().is_some() => field(constructed(t, descriptors, c)?, 6, "type", c),
+        _ => Ok(desc(&format!(
+            "CLU_RT_type_{}",
+            typ.to_string().to_ascii_lowercase()
+        ))
+        .as_pointer_value()),
+    }
+}
+
+fn constructed<'c>(
+    typ: &TypeSpec,
+    descriptors: &mut Descriptors<'c>,
+    c: &CodeGenContext<'c>,
+) -> Result<PointerValue<'c>> {
+    let name = |s: &str| Actual::String(CluString::from(s.as_bytes()));
+    let mut args = vec![];
+    let family = match typ {
         TypeSpec::Array(t) | TypeSpec::Sequence(t) => {
             args.push(Actual::Type(t.as_ref().clone()));
             if matches!(typ, TypeSpec::Array(_)) {
@@ -403,22 +538,16 @@ fn descriptor<'c>(
                 "itertype"
             }
         }
-        _ => {
-            return Ok(desc(&format!(
-                "CLU_RT_type_{}",
-                typ.to_string().to_ascii_lowercase()
-            ))
-            .as_pointer_value())
-        }
+        _ => return Err(CodeGenError::UnsupportedType),
     };
-    let inst = find(
+    find(
         &format!("CLU_RT_definition_{family}"),
         None,
         &args,
+        &[],
         descriptors,
         c,
-    )?;
-    field(inst, 6, "type", c)
+    )
 }
 
 // Only the first byte of a narrow slot is defined. Reading the whole word and

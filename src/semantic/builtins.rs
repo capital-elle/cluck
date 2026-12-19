@@ -228,7 +228,7 @@
 //!
 //! CLU has no way to free an object, so every string, array, record and struct that libcluck
 //! returns comes from
-//! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init_v1(void)`
+//! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init_v2(void)`
 //! before `start_up`, so the collector is running before anything is allocated. The collector
 //! finds pointers on the stack, in registers and in global data. String literals are constants
 //! outside the collected heap, which the collector ignores. The outcome buffers that calls share
@@ -256,27 +256,13 @@
 //!
 //! ## Operations as routine values
 //!
-//! A built-in procedure or iterator used as a value (§10.3) is a pointer to a constant
-//! `{entry, inst}` record, with a null `inst`. `entry` takes `%out` (and, for an iterator, `%body`
-//! and `%env`), then `%inst`, then every argument as an `i64` word. A procedure's entry calls the
-//! operation and re-signals its exceptions. An iterator's entry calls its libcluck function.
-//!
-//! Every object file that uses an operation as a value emits its record as `linkonce_odr` and its
-//! entry as a private function. The linker keeps one record, so the operation has one identity in
-//! the program. On ELF the two share a COMDAT, so a duplicate record's entry is dropped with it.
-//! Mach-O has no COMDATs and keeps the extra entries, unused.
-//!
-//! The record's symbol is `CLU_v1_builtin_` followed by the operation spelled out in full, ending
-//! in `.value`. The entry has the same name ending in `.word`. Built-in type names are capitalized
-//! so that no cluster name can match one, and `.` separates list items because GNU `as` rejects a
-//! comma in a symbol:
-//!
-//! ```text
-//! CLU_v1_builtin_Int$minus.value
-//! CLU_v1_builtin_Array[intset]$fetch.value
-//! CLU_v1_builtin_Record[a:Int.b:String]$get_a.value
-//! CLU_v1_builtin_Proctype(Int.Int)Returns(Bool)Signals(not_possible(String).overflow)$equal.value
-//! ```
+//! Each routine value points to a canonical `{entry, inst}` record. The entry takes
+//! `out` (and for iterators, `body` and `env`), then `inst` and one word per argument.
+//! A primitive operation such as `int$lt` has a static record and a null instance.
+//! For constructed types, libcluck interns the operation with its owner instance,
+//! selector or element descriptor, and the routines for its components. A field
+//! comparison takes two words and returns a bool. A copy takes one word and returns
+//! the component type. Both need one outcome slot for the result or failure.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -1691,10 +1677,6 @@ impl PartialEq for ResolvedOp {
     }
 }
 
-/// The longest entry point symbol for an operation used as a value. Equates can share a type's
-/// subtrees, so its spelling can be exponentially longer than its source.
-const ENTRY_SYMBOL_LIMIT: usize = 4096;
-
 impl ResolvedOp {
     pub fn value_type(&self) -> TypeSpec {
         let signature = self.routine_type().into();
@@ -1720,114 +1702,6 @@ impl ResolvedOp {
             results: self.returns.clone(),
             signals,
         }
-    }
-
-    /// The symbol that the operation's record and entry as a routine value are named after, or
-    /// `None` if it would be longer than `ENTRY_SYMBOL_LIMIT`.
-    pub fn entry_symbol(&self) -> Option<String> {
-        enum Piece<'a> {
-            Text(&'a str),
-            Type(&'a TypeSpec),
-            Types(&'a [TypeSpec]),
-        }
-        let selector = self
-            .selector
-            .and_then(|index| Some(self.owner.fields()?.as_slice().get(index)?.name.as_str()));
-        let mut symbol = String::from("CLU_v1_builtin_");
-        let mut pending = vec![
-            Piece::Text(selector.unwrap_or_default()),
-            Piece::Text(self.op.name),
-            Piece::Text("$"),
-            Piece::Type(&self.owner),
-        ];
-        while let Some(piece) = pending.pop() {
-            if symbol.len() > ENTRY_SYMBOL_LIMIT {
-                return None;
-            }
-            let typ = match piece {
-                Piece::Text(text) => {
-                    symbol.push_str(text);
-                    continue;
-                }
-                Piece::Types(types) => {
-                    pending.push(Piece::Text(")"));
-                    for (i, typ) in types.iter().enumerate().rev() {
-                        pending.push(Piece::Type(typ));
-                        if i > 0 {
-                            pending.push(Piece::Text("."));
-                        }
-                    }
-                    symbol.push('(');
-                    continue;
-                }
-                Piece::Type(typ) => typ,
-            };
-            let (name, fields) = match typ {
-                TypeSpec::Null => ("Null", None),
-                TypeSpec::Bool => ("Bool", None),
-                TypeSpec::Int => ("Int", None),
-                TypeSpec::Real => ("Real", None),
-                TypeSpec::Char => ("Char", None),
-                TypeSpec::String => ("String", None),
-                TypeSpec::Stream => ("Stream", None),
-                TypeSpec::Cluster(c) if !c.actuals.is_empty() => {
-                    let key = super::fingerprint::type_key(typ, &[], &mut Default::default());
-                    symbol.push_str(&format!("{}[{key:016x}]", c.name));
-                    continue;
-                }
-                TypeSpec::Cluster(name) => (name.name.as_str(), None),
-                TypeSpec::Parameter(id) => (&*id.name, None),
-                TypeSpec::Array(elem) | TypeSpec::Sequence(elem) => {
-                    pending.extend([Piece::Text("]"), Piece::Type(elem)]);
-                    let name = if matches!(typ, TypeSpec::Array(_)) {
-                        "Array["
-                    } else {
-                        "Sequence["
-                    };
-                    (name, None)
-                }
-                TypeSpec::Record(fields) => ("Record[", Some(fields)),
-                TypeSpec::Struct(fields) => ("Struct[", Some(fields)),
-                TypeSpec::Oneof(fields) => ("Oneof[", Some(fields)),
-                TypeSpec::Variant(fields) => ("Variant[", Some(fields)),
-                TypeSpec::Procedure(proc) | TypeSpec::Iterator(proc) => {
-                    let iterator = matches!(typ, TypeSpec::Iterator(_));
-                    if !proc.signals.is_empty() {
-                        pending.push(Piece::Text(")"));
-                        for (i, signal) in proc.signals.iter().enumerate().rev() {
-                            if !signal.types.is_empty() {
-                                pending.push(Piece::Types(&signal.types));
-                            }
-                            pending.push(Piece::Text(&signal.name));
-                            if i > 0 {
-                                pending.push(Piece::Text("."));
-                            }
-                        }
-                        pending.push(Piece::Text("Signals("));
-                    }
-                    if !proc.results.is_empty() {
-                        pending.extend([
-                            Piece::Types(&proc.results),
-                            Piece::Text(if iterator { "Yields" } else { "Returns" }),
-                        ]);
-                    }
-                    pending.push(Piece::Types(&proc.args));
-                    (if iterator { "Itertype" } else { "Proctype" }, None)
-                }
-            };
-            if let Some(fields) = fields {
-                pending.push(Piece::Text("]"));
-                for (i, field) in fields.iter().enumerate().rev() {
-                    pending.extend([Piece::Type(&field.typ), Piece::Text(":")]);
-                    pending.push(Piece::Text(&field.name));
-                    if i > 0 {
-                        pending.push(Piece::Text("."));
-                    }
-                }
-            }
-            symbol.push_str(name);
-        }
-        (symbol.len() <= ENTRY_SYMBOL_LIMIT).then_some(symbol)
     }
 }
 

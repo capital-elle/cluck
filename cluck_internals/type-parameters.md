@@ -434,18 +434,17 @@ would fail the exact type check. The explicit handler binds the abstract value a
 
 ## Symbols, interning, and `own` storage
 
-Each generic symbol includes a fingerprint of its public interface. With sample hashes, those
-symbols look like `CLU_gproc_max$a1b2c3d4e5f60718` for a procedure,
-`CLU_gtype_set$9f8e7d6c5b4a3210` for a cluster instance function, and
-`CLU_giter_set$elements$0123456789abcdef` for a cluster iterator. Actual parameters stay out of
-the symbol, so `max[int]` and `max[real]` reference the same entry.
+Each generic routine symbol starts with the internal ABI version and ends with a fingerprint
+of the public interface. For example, `CLU_v2_generic_max$63a8014ceef3eec6` names the shared
+procedure for `max[int]` and `max[real]`. The caller supplies the actual parameters at run time.
 
-The fingerprint covers the internal ABI version, parameter kinds and positions, the enclosing
-cluster's parameters and restrictions, the public signature, and the ordered operation slots with
-their signatures. For native bindings it also covers the binding kind and C name. Cluck sorts
-signals by name and identifies cluster types in signatures by name and actuals.
-Instantiating a cluster references its fingerprinted symbol, so adding an unrelated
-operation to a cluster leaves the symbols of routines that only accept its values unchanged.
+The fingerprint covers parameter kinds and positions, the enclosing cluster's parameters and
+restrictions, the public signature, and the ordered operation slots with their signatures.
+Cluck sorts signals by name and identifies cluster types in signatures by name and actuals.
+For [native bindings](native-abi.md), include the binding kind, case-sensitive C name and ABI
+version in the fingerprint as well.
+A cluster descriptor uses the cluster name and parameter kinds. Adding an unrelated operation
+leaves the symbols of routines that only accept its values unchanged.
 
 Semantic analysis and libcluck use the same canonical keys. Scalar actuals carry a type tag.
 Reals compare by IEEE 754 bits after normalizing `-0.0` to `0.0` (Appendix II.4), and strings
@@ -719,11 +718,13 @@ needing third-party `.spc` wrappers. Consider `array[t]$copy`, which requires
 
 ## Compatibility
 
-The symbols of compiled routines (`CLU_v1_proc_` and `CLU_v1_iter_`), built-in operation records
-(`CLU_v1_builtin_`) and the runtime initializer `CLU_RT_init_v1` carry the ABI version. A call to a
-routine built for another version, or a program linked with another version's libcluck, fails to
-link. Change all four together when the calling convention changes, then rebuild all compiled CLU
-objects and libcluck.
+Use the same ABI version for compiled procedures, iterators, generic routines, cluster and type
+descriptors, built-in operation records (`CLU_v2_`) and the runtime initializer (`CLU_RT_init_v2`).
+Change them together when the calling convention changes, then rebuild all CLU objects and libcluck.
+
+Version 2 requires callers to supply operation tables and uses interned records for constructed
+built-ins. A version 1 caller could leave a required slot missing, or return a different record
+for the same operation. The versioned symbols make these calls fail at link time.
 
 Existing unparameterized native routines keep their typed calling convention. The
 [ABI rebuild rule](native-abi.md#scope) also covers their C implementations, even when they have no

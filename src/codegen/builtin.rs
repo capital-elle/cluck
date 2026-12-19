@@ -535,9 +535,9 @@ mod tests {
         target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
         target triple = "x86_64-unknown-linux-gnu"
 
-        @CLU_v1_proc_build.value = constant { ptr, ptr } { ptr @CLU_v1_proc_build.word, ptr null }
+        @CLU_v2_proc_build.value = constant { ptr, ptr } { ptr @CLU_v2_proc_build.word, ptr null }
 
-        define i32 @CLU_v1_proc_build(ptr %out) {
+        define i32 @CLU_v2_proc_build(ptr %out) {
         entry:
           %buffer = alloca [1 x i64], align 8
           %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 3, i64 8)
@@ -584,9 +584,9 @@ mod tests {
 
         declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 
-        define private i32 @CLU_v1_proc_build.word(ptr %out, ptr %inst) {
+        define private i32 @CLU_v2_proc_build.word(ptr %out, ptr %inst) {
         entry:
-          %status = call i32 @CLU_v1_proc_build(ptr %out)
+          %status = call i32 @CLU_v2_proc_build(ptr %out)
           ret i32 %status
         }
         "###);

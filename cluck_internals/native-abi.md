@@ -747,7 +747,7 @@ libcluck:
    `destroy` before the destroy of any foreign object the payload refers to;
 4. allocates roots with `GC_MALLOC_UNCOLLECTABLE`, so the collector scans them but never frees them,
    and frees them with `GC_FREE`;
-5. uses the out-of-memory message that `CLU_RT_init_v1` builds for `clu_fail(out, NULL)` and every
+5. uses the out-of-memory message that `CLU_RT_init_v2` builds for `clu_fail(out, NULL)` and every
    allocation failure, so failing allocates nothing;
 6. takes `clu_slot`, the status numbers, `clu_body`, `CLU_NEXT` and `CLU_STOP` from `clu/abi.h`, so
    libcluck's built-in procedures and iterators share one definition with native code.

@@ -11,8 +11,8 @@ use super::routine_value::{define_record, emit_adapter, entry_type, routine_reco
 use super::{CodeGenContext, Outputs, Signature};
 use crate::semantic::builtins::{Implementation, ResolvedOp};
 use crate::semantic::sem_tree::{
-    Body, Decl, Expression, HandlerArgs, Primary, RoutineBody, Statement, TypedExpression,
-    WhenHandler,
+    Body, Decl, Expression, FormalId, HandlerArgs, Parameter, Primary, RoutineBody, Statement,
+    TypeSpec, TypedExpression, WhenHandler,
 };
 
 pub(super) fn iterator_signature(op: &ResolvedOp) -> Result<Signature, CodeGenError> {
@@ -39,15 +39,12 @@ pub(super) fn iterator_function<'ctx>(
 
 /// The record of `op`, emitting it first if the module doesn't have it yet.
 ///
-/// Every module that uses the operation as a value emits its record as `linkonce_odr`. The linker
-/// keeps one, so the operation has one record in the program.
-pub(super) fn builtin_record<'ctx>(
+/// The linker keeps one `linkonce_odr` record per primitive operation across all modules.
+pub(super) fn primitive_record<'ctx>(
     op: &ResolvedOp,
     context: &CodeGenContext<'ctx>,
 ) -> Result<GlobalValue<'ctx>, CodeGenError> {
-    let symbol = op
-        .entry_symbol()
-        .ok_or_else(|| CodeGenError::BuildFailed(format!("{op} has too large a type")))?;
+    let symbol = format!("CLU_v2_builtin_{}${}", op.owner(), op.op().name);
     if let Some(record) = context.module.get_global(&format!("{symbol}.value")) {
         return Ok(record);
     }
@@ -57,7 +54,7 @@ pub(super) fn builtin_record<'ctx>(
             let function = iterator_function(op, context)?;
             emit_adapter(&name, function, &iterator_signature(op)?, context)?
         }
-        _ => emit_procedure_entry(op, &name, context)?,
+        _ => emit_procedure_entry(op, &name, &[], context)?,
     };
     let record = routine_record(&symbol, context);
     define_record(record, entry, context);
@@ -82,6 +79,7 @@ pub(super) fn builtin_record<'ctx>(
 fn emit_procedure_entry<'ctx>(
     op: &ResolvedOp,
     name: &str,
+    parameters: &[Parameter],
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
     let signature = op.routine_type();
@@ -143,7 +141,8 @@ fn emit_procedure_entry<'ctx>(
     let routine = RoutineDef {
         name,
         word_args: true,
-        parameters: &[],
+        parameters,
+        has_operations: false,
         arg_list: &arg_list,
         returns: &signature.results,
         signals: &signature.signals,
@@ -180,4 +179,49 @@ fn resignal(signal: &crate::semantic::sem_tree::ExceptionSpec) -> WhenHandler {
             }],
         },
     }
+}
+
+// Non-callback collection entries can use the same typed operation emitters as
+// direct calls. Bind the element descriptor as the adapter's sole parameter.
+pub(super) fn shared_entry<'c>(
+    op: &ResolvedOp,
+    name: &str,
+    c: &CodeGenContext<'c>,
+) -> Result<FunctionValue<'c>, CodeGenError> {
+    use crate::semantic::builtins::{ComponentOp, HelperOp, InlineOp, UnionOp};
+    use std::sync::Arc;
+    let tagged = matches!(op.owner(), TypeSpec::Oneof(_) | TypeSpec::Variant(_));
+    let symbol = match op.op().implementation {
+        Implementation::Helper(HelperOp::Compare(_)) if tagged => "CLU_RT_tagged_compare",
+        Implementation::Helper(HelperOp::Copy) if tagged => "CLU_RT_tagged_copy",
+        Implementation::Helper(HelperOp::Compare(_)) => "CLU_RT_fields_compare",
+        Implementation::Helper(HelperOp::Copy) => "CLU_RT_fields_copy",
+        Implementation::Helper(HelperOp::Replace) => "CLU_RT_fields_replace",
+        Implementation::Helper(HelperOp::ShallowCopy) => "CLU_RT_shallow_copy",
+        Implementation::Inline(InlineOp::Component(ComponentOp::Get)) => "CLU_RT_fields_get",
+        Implementation::Inline(InlineOp::Component(ComponentOp::Set)) => "CLU_RT_fields_set",
+        Implementation::Inline(InlineOp::Union(UnionOp::Make)) => "CLU_RT_tagged_make",
+        Implementation::Inline(InlineOp::Union(UnionOp::Change)) => "CLU_RT_tagged_change",
+        Implementation::Inline(InlineOp::Union(UnionOp::Is)) => "CLU_RT_tagged_is",
+        Implementation::Inline(InlineOp::Union(UnionOp::Value)) => "CLU_RT_tagged_value",
+        Implementation::Iterator(_) => {
+            return emit_adapter(name, iterator_function(op, c)?, &iterator_signature(op)?, c)
+        }
+        Implementation::Runtime(_) => {
+            let id = Arc::new(FormalId {
+                owner: name.into(),
+                name: "element".into(),
+            });
+            let element = Arc::new(TypeSpec::Parameter(id.clone()));
+            let owner = match op.owner() {
+                TypeSpec::Array(_) => TypeSpec::Array(element),
+                TypeSpec::Sequence(_) => TypeSpec::Sequence(element),
+                _ => return Err(CodeGenError::UnsupportedType),
+            };
+            let shared = ResolvedOp::new(op.op(), owner).ok_or(CodeGenError::UnsupportedType)?;
+            return emit_procedure_entry(&shared, name, &[Parameter::Type(id)], c);
+        }
+        Implementation::Inline(_) => return emit_procedure_entry(op, name, &[], c),
+    };
+    c.runtime_function(symbol, entry_type(false, op.args().len(), c))
 }

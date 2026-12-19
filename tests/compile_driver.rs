@@ -329,7 +329,7 @@ fn where_checks_use_the_spec_even_when_it_follows_the_caller() {
 }
 
 #[test]
-fn required_operation_dispatch_stops_before_object_emission() {
+fn required_operation_dispatch_emits_an_object() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
     fs::write(
@@ -338,9 +338,10 @@ fn required_operation_dispatch_stops_before_object_emission() {
     )
     .unwrap();
     let result = compile(dir, true, &["max.clu"]);
-    assert!(!result.status.success());
     assert!(
-        String::from_utf8_lossy(&result.stderr).contains("calling or loading a where operation")
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
     );
-    assert!(!dir.join("max.clu.o").exists());
+    assert!(dir.join("max.clu.o").exists());
 }

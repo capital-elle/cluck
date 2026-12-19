@@ -25,9 +25,9 @@ ir: |
   @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.6 = private unnamed_addr constant { i64, [31 x i8] } { i64 31, [31 x i8] c"unhandled exception: bad_format" }, align 8
   @str.7 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+  @CLU_v2_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v2_proc_start_up.word, ptr null }
 
-  define i32 @CLU_v1_proc_start_up(ptr %out) {
+  define i32 @CLU_v2_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %r = alloca double, align 8
@@ -210,8 +210,8 @@ ir: |
 
   declare i32 @CLU_RT_int_unparse(ptr, i64)
 
-  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_start_up.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    %status = call i32 @CLU_v2_proc_start_up(ptr %out)
     ret i32 %status
   }

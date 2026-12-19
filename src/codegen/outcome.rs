@@ -209,7 +209,8 @@ impl BufferSizer<'_, '_> {
     fn primary(&mut self, primary: &Primary) -> Result<(), CodeGenError> {
         match primary {
             Primary::Indirect(value) => self.expression(value),
-            Primary::Required(_) => Err(CodeGenError::RequiredOperation),
+            Primary::Required(_) => Ok(()),
+            Primary::BuiltinRef(op) if op.owner().shared_node().is_some() => self.call(1),
             Primary::Instance(_) => self.call(1),
             Primary::Parameter(_) | Primary::RoutineRef(_) | Primary::BuiltinRef(_) => Ok(()),
             Primary::Nil

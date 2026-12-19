@@ -31,7 +31,7 @@ inline uint32_t fail(clu_slot *out, RuntimeString *message)
     return CLU_RT_FAILURE;
 }
 
-// Signal failure("out of memory"). The message is built by CLU_RT_init_v1, so
+// Signal failure("out of memory"). The message is built by CLU_RT_init_v2, so
 // this allocates nothing and works even when the heap is full.
 uint32_t fail_out_of_memory(clu_slot *out);
 

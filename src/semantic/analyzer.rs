@@ -2398,7 +2398,11 @@ impl<'lib> Analyzer<'lib> {
             let routine = self.cluster_operation(&cluster.name, name, parameters)?;
             return Ok(cluster_constant(&cluster.name, name, routine));
         }
-        builtin_constant(self.builtin_value(owner, name, parameters.len())?)
+        let op = self.builtin_value(owner, name, parameters.len())?;
+        Ok(ConstValue::Routine {
+            typ: op.value_type(),
+            routine: RoutineName::Builtin(Arc::new(op)),
+        })
     }
 
     /// Record a name the current routine refers to externally, rejecting one it binds locally
@@ -3580,16 +3584,6 @@ fn requires_dispatch(owner: &TypeSpec, name: &str) -> bool {
     owner.fields().is_some()
         && builtins::lookup(owner, name).is_none()
         && builtins::signature(owner, name).is_some()
-}
-
-fn builtin_constant(op: ResolvedOp) -> Result<ConstValue, SemanticError> {
-    if op.entry_symbol().is_none() {
-        return Err(SemanticError::RoutineValueTooLarge(op.to_string()));
-    }
-    Ok(ConstValue::Routine {
-        typ: op.value_type(),
-        routine: RoutineName::Builtin(Arc::new(op)),
-    })
 }
 
 fn cluster_constant(cluster: &str, name: &str, routine: &ClusterRoutine) -> ConstValue {

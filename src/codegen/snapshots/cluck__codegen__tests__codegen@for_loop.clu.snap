@@ -28,10 +28,10 @@ ir: |
 
   @str.1 = private unnamed_addr constant { i64, [24 x i8] } { i64 24, [24 x i8] c"unhandled exception: bad" }, align 8
   @str.3 = private unnamed_addr constant { i64, [24 x i8] } { i64 24, [24 x i8] c"unhandled exception: bad" }, align 8
-  @CLU_v1_proc_last.value = constant { ptr, ptr } { ptr @CLU_v1_proc_last.word, ptr null }
-  @CLU_v1_iter_items.value = constant { ptr, ptr } { ptr @CLU_v1_iter_items.word, ptr null }
+  @CLU_v2_proc_last.value = constant { ptr, ptr } { ptr @CLU_v2_proc_last.word, ptr null }
+  @CLU_v2_iter_items.value = constant { ptr, ptr } { ptr @CLU_v2_iter_items.word, ptr null }
 
-  define i32 @CLU_v1_proc_last(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_last(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %n1 = alloca i64, align 8
@@ -56,7 +56,7 @@ ir: |
     %env.slot7 = getelementptr inbounds ptr, ptr %for.env, i64 5
     store ptr %value, ptr %env.slot7, align 8
     store i32 0, ptr %for.stop, align 4
-    %status = call i32 @CLU_v1_iter_items(ptr %buffer, ptr @CLU_v1_proc_last.for.0, ptr %for.env, i64 %n2)
+    %status = call i32 @CLU_v2_iter_items(ptr %buffer, ptr @CLU_v2_proc_last.for.0, ptr %for.env, i64 %n2)
     %for.stop10 = alloca i32, align 4
     %for.env11 = alloca [4 x ptr], align 8
     switch i32 %status, label %call.bad_status [
@@ -111,7 +111,7 @@ ir: |
     %env.slot15 = getelementptr inbounds ptr, ptr %for.env11, i64 3
     store ptr %result, ptr %env.slot15, align 8
     store i32 0, ptr %for.stop10, align 4
-    %status16 = call i32 @CLU_v1_iter_items(ptr %buffer, ptr @CLU_v1_proc_last.for.2, ptr %for.env11, i64 %result9)
+    %status16 = call i32 @CLU_v2_iter_items(ptr %buffer, ptr @CLU_v2_proc_last.for.2, ptr %for.env11, i64 %result9)
     switch i32 %status16, label %call.bad_status18 [
       i32 0, label %call.ok20
       i32 1, label %call.failure17
@@ -146,7 +146,7 @@ ir: |
     unreachable
   }
 
-  define i32 @CLU_v1_iter_items(ptr %out, ptr %body, ptr %env, i64 %n) {
+  define i32 @CLU_v2_iter_items(ptr %out, ptr %body, ptr %env, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
@@ -164,7 +164,7 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_last.for.0(ptr %env, ptr %values) {
+  define private i32 @CLU_v2_proc_last.for.0(ptr %env, ptr %values) {
   entry:
     %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
     %stop = load ptr, ptr %env.slot, align 8
@@ -241,7 +241,7 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_last.for.2(ptr %env, ptr %values) {
+  define private i32 @CLU_v2_proc_last.for.2(ptr %env, ptr %values) {
   entry:
     %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
     %stop = load ptr, ptr %env.slot, align 8
@@ -262,14 +262,14 @@ ir: |
     ret i32 1
   }
 
-  define private i32 @CLU_v1_proc_last.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_last.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_last(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_last(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_iter_items.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_iter_items.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_iter_items(ptr %out, ptr %body, ptr %env, i64 %word)
+    %status = call i32 @CLU_v2_iter_items(ptr %out, ptr %body, ptr %env, i64 %word)
     ret i32 %status
   }

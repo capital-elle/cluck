@@ -33,13 +33,13 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_triple.value = constant { ptr, ptr } { ptr @CLU_v1_proc_triple.word, ptr null }
+  @CLU_v2_proc_triple.value = constant { ptr, ptr } { ptr @CLU_v2_proc_triple.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_size.value = constant { ptr, ptr } { ptr @CLU_v1_proc_size.word, ptr null }
-  @CLU_v1_proc_pick.value = constant { ptr, ptr } { ptr @CLU_v1_proc_pick.word, ptr null }
+  @CLU_v2_proc_size.value = constant { ptr, ptr } { ptr @CLU_v2_proc_size.word, ptr null }
+  @CLU_v2_proc_pick.value = constant { ptr, ptr } { ptr @CLU_v2_proc_pick.word, ptr null }
 
-  define i32 @CLU_v1_proc_triple(ptr %out) {
+  define i32 @CLU_v2_proc_triple(ptr %out) {
   entry:
     store i64 1, ptr %out, align 8
     %slot = getelementptr inbounds i64, ptr %out, i64 1
@@ -49,7 +49,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_size(ptr %out, ptr %s) {
+  define i32 @CLU_v2_proc_size(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [3 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -81,7 +81,7 @@ ir: |
     ret i32 0
 
   others:                                           ; preds = %entry
-    %status = call i32 @CLU_v1_proc_triple(ptr %buffer)
+    %status = call i32 @CLU_v2_proc_triple(ptr %buffer)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -139,7 +139,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_pick(ptr %out, ptr %s) {
+  define i32 @CLU_v2_proc_pick(ptr %out, ptr %s) {
   entry:
     %s1 = alloca ptr, align 8
     store ptr %s, ptr %s1, align 8
@@ -166,9 +166,9 @@ ir: |
     unreachable
   }
 
-  define private i32 @CLU_v1_proc_triple.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_triple.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_triple(ptr %out)
+    %status = call i32 @CLU_v2_proc_triple(ptr %out)
     ret i32 %status
   }
 
@@ -177,17 +177,17 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_size.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_size.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_size(ptr %out, ptr %value)
+    %status = call i32 @CLU_v2_proc_size(ptr %out, ptr %value)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_pick.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_pick.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_pick(ptr %out, ptr %value)
+    %status = call i32 @CLU_v2_proc_pick(ptr %out, ptr %value)
     ret i32 %status
   }
 
