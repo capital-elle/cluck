@@ -1569,8 +1569,9 @@ fn table() -> impl Iterator<Item = &'static Operation> {
 
 /// An operation applied to a specific owner type, with that type's parameters substituted into
 /// its signature.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub struct ResolvedOp {
+    pub(crate) operations: Option<Arc<super::requirements::Operations>>,
     op: &'static Operation,
     owner: TypeSpec,
     /// Canonical field index in `owner`'s `Fields` for selector-parameterized operations such as
@@ -1584,6 +1585,10 @@ impl ResolvedOp {
     /// Apply `op` to `owner`, or return `None` if `op` doesn't belong to that type, requires a
     /// field selector, or needs an operation that one of the owner's components lacks.
     pub fn new(op: &'static Operation, owner: TypeSpec) -> Option<ResolvedOp> {
+        Self::signature(op, owner).filter(|o| satisfies_where_clause(op, &o.owner))
+    }
+
+    fn signature(op: &'static Operation, owner: TypeSpec) -> Option<Self> {
         if is_selector_op(op)
             || matches!(
                 op.implementation,
@@ -1595,7 +1600,6 @@ impl ResolvedOp {
                 ) | Implementation::Helper(HelperOp::Replace)
             )
             || BuiltinType::of(&owner) != Some(op.owner)
-            || !satisfies_where_clause(op, &owner)
         {
             return None;
         }
@@ -1606,6 +1610,7 @@ impl ResolvedOp {
                 .collect()
         };
         Some(ResolvedOp {
+            operations: None,
             op,
             args: substitute(op.args)?,
             returns: substitute(op.returns)?,
@@ -1633,6 +1638,7 @@ impl ResolvedOp {
                 .collect()
         };
         Some(ResolvedOp {
+            operations: None,
             op,
             args: substitute(op.args)?,
             returns: substitute(op.returns)?,
@@ -1675,6 +1681,13 @@ impl ResolvedOp {
             };
             (name, types)
         })
+    }
+}
+
+// A routine's identity does not depend on which subtrees its equates share.
+impl PartialEq for ResolvedOp {
+    fn eq(&self, other: &Self) -> bool {
+        self.op == other.op && self.selector == other.selector && self.owner == other.owner
     }
 }
 
@@ -1841,10 +1854,12 @@ impl fmt::Debug for ResolvedOp {
                 fmt::Display::fmt(self.0, f)
             }
         }
-        f.debug_tuple("ResolvedOp")
-            .field(&OpName(self))
-            .field(&self.owner)
-            .finish()
+        let mut d = f.debug_tuple("ResolvedOp");
+        d.field(&OpName(self)).field(&self.owner);
+        if let Some(ops) = &self.operations {
+            d.field(ops);
+        }
+        d.finish()
     }
 }
 
@@ -1882,9 +1897,14 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
 
 /// Find the operation `owner$name`.
 pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
+    let op = signature(owner, name)?;
+    satisfies_where_clause(op.op, owner).then_some(op)
+}
+
+pub(super) fn signature(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
     let owner_type = BuiltinType::of(owner)?;
     if let Some(op) = find_in_table(owner_type, name) {
-        return ResolvedOp::new(op, owner.clone());
+        return ResolvedOp::signature(op, owner.clone());
     }
     let fields = owner.fields()?;
     for &op in SELECTOR_OPS {
@@ -1940,7 +1960,7 @@ fn satisfies_where_clause(op: &Operation, owner: &TypeSpec) -> bool {
     true
 }
 
-fn required_component_op(op: &Operation) -> Option<&'static str> {
+pub(super) fn required_component_op(op: &Operation) -> Option<&'static str> {
     match op.implementation {
         Implementation::Helper(helper) => helper.component_op(),
         Implementation::Inline(_) | Implementation::Runtime(_) | Implementation::Iterator(_) => {

@@ -11,4 +11,4 @@ src: |
       return (log$copy(l))
   end start_up
 err: |
-  type Record({name: String, sink: Struct({out: Stream})}) has no operation 'copy' at line 5, columns 13-24
+  field 'sink' requires 'Struct({out: Stream})$copy': field 'out' requires 'Stream$copy': type Stream has no operation 'copy' at line 5, columns 13-24

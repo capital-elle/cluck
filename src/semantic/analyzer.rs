@@ -2190,6 +2190,10 @@ impl<'lib> Analyzer<'lib> {
                     routine: RoutineName::Instance(_),
                     ..
                 } => self.raise_failure(),
+                ConstValue::Routine {
+                    routine: RoutineName::Builtin(op),
+                    ..
+                } if op.owner().shared_node().is_some() => self.raise_failure(),
                 ConstValue::Sequence { elems, .. } => work.extend(elems.iter()),
                 ConstValue::Oneof { payload, .. } => work.push(payload),
                 _ => {}
@@ -2293,10 +2297,11 @@ impl<'lib> Analyzer<'lib> {
             bindings.extend(self.parameters(&c.name).iter().zip(&c.actuals));
         }
         bindings.extend(self.parameters(&qualified).iter().zip(&actuals));
-        evaluator.check_requirements(&qualified, &bindings, span)?;
+        let operations = evaluator.check_requirements(&qualified, &bindings, span)?;
         let fingerprint = self.fingerprint(&qualified, &bindings, &typ);
         let typ = super::instance::substitute(&typ, &bindings);
         let instance = Instance {
+            operations,
             fingerprint,
             name: qualified,
             enclosing: owner.filter(|c| !c.actuals.is_empty()),
@@ -2393,7 +2398,7 @@ impl<'lib> Analyzer<'lib> {
             let routine = self.cluster_operation(&cluster.name, name, parameters)?;
             return Ok(cluster_constant(&cluster.name, name, routine));
         }
-        builtin_constant(lookup_builtin(owner, name, parameters.len())?)
+        builtin_constant(self.builtin_value(owner, name, parameters.len())?)
     }
 
     /// Record a name the current routine refers to externally, rejecting one it binds locally
@@ -2671,7 +2676,7 @@ impl<'lib> Analyzer<'lib> {
         } = target
         {
             let owner = self.process_typespec(typ)?;
-            if let TypeSpec::Parameter(_) = owner {
+            if matches!(owner, TypeSpec::Parameter(_)) || requires_dispatch(&owner, name) {
                 let value = Evaluator::new(self).operation(&owner, name, parameters)?;
                 let target = self.routine_value(value);
                 return self.indirect_call(target, args, Some(name), kind);
@@ -2857,7 +2862,9 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<TypeOperation<'lib>, SemanticError> {
         let cluster = match &owner {
             TypeSpec::Cluster(c) if c.actuals.is_empty() => c,
-            TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => {
+            _ if matches!(owner, TypeSpec::Cluster(_) | TypeSpec::Parameter(_))
+                || requires_dispatch(&owner, name) =>
+            {
                 let value = Evaluator::new(self).operation(&owner, name, parameters)?;
                 let TypeSpec::Procedure(signature) = value.typ() else {
                     return Err(SemanticError::IteratorCall(name.into()));
@@ -3569,12 +3576,13 @@ fn unary_expression(
     }
 }
 
+fn requires_dispatch(owner: &TypeSpec, name: &str) -> bool {
+    owner.fields().is_some()
+        && builtins::lookup(owner, name).is_none()
+        && builtins::signature(owner, name).is_some()
+}
+
 fn builtin_constant(op: ResolvedOp) -> Result<ConstValue, SemanticError> {
-    if op.owner().formal().is_some() {
-        return Err(SemanticError::Unsupported(
-            "built-in routine value depending on a parameter".into(),
-        ));
-    }
     if op.entry_symbol().is_none() {
         return Err(SemanticError::RoutineValueTooLarge(op.to_string()));
     }

@@ -537,6 +537,22 @@ res: |-
                                                                       ),
                                                                   ),
                                                                   actuals: [],
+                                                                  operations: Operations {
+                                                                      slots: [
+                                                                          0,
+                                                                      ],
+                                                                      records: [
+                                                                          Record {
+                                                                              source: Builtin(
+                                                                                  ResolvedOp(
+                                                                                      bool$equal,
+                                                                                      Bool,
+                                                                                  ),
+                                                                              ),
+                                                                              slots: [],
+                                                                          },
+                                                                      ],
+                                                                  },
                                                               },
                                                           ),
                                                       ),

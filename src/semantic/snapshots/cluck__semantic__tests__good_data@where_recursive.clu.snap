@@ -247,6 +247,20 @@ res: |-
                                                                                   ),
                                                                               ),
                                                                               actuals: [],
+                                                                              operations: Operations {
+                                                                                  slots: [
+                                                                                      0,
+                                                                                  ],
+                                                                                  records: [
+                                                                                      Record {
+                                                                                          source: Compiled {
+                                                                                              name: "item$to_bag",
+                                                                                              iterator: false,
+                                                                                          },
+                                                                                          slots: [],
+                                                                                      },
+                                                                                  ],
+                                                                              },
                                                                           },
                                                                       ),
                                                                   ),

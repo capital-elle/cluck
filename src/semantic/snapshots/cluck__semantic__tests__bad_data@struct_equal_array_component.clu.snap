@@ -9,4 +9,4 @@ src: |
       return (a = b)
   end start_up
 err: |
-  type Struct({xs: Array(Int)}) has no operation 'equal' at line 3, columns 13-18
+  field 'xs' requires 'Array(Int)$equal': type Array(Int) has no operation 'equal' at line 3, columns 13-18

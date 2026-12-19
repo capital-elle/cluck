@@ -326,6 +326,19 @@ res: |-
                                                                           },
                                                                       ),
                                                                   ],
+                                                                  operations: Operations {
+                                                                      slots: [
+                                                                          0,
+                                                                      ],
+                                                                      records: [
+                                                                          Record {
+                                                                              source: Forward(
+                                                                                  0,
+                                                                              ),
+                                                                              slots: [],
+                                                                          },
+                                                                      ],
+                                                                  },
                                                               },
                                                           ),
                                                       ),
@@ -507,6 +520,28 @@ res: |-
                                                                           2,
                                                                       ),
                                                                   ],
+                                                                  operations: Operations {
+                                                                      slots: [
+                                                                          0,
+                                                                      ],
+                                                                      records: [
+                                                                          Record {
+                                                                              source: Generic(
+                                                                                  Instance {
+                                                                                      fingerprint: 5039884476379059532,
+                                                                                      name: "flag$test",
+                                                                                      enclosing: None,
+                                                                                      actuals: [
+                                                                                          Int(
+                                                                                              2,
+                                                                                          ),
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                              slots: [],
+                                                                          },
+                                                                      ],
+                                                                  },
                                                               },
                                                           ),
                                                       ),

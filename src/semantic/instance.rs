@@ -99,12 +99,36 @@ impl Arguments<'_> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct Instance {
+    pub operations: super::requirements::Operations,
     pub fingerprint: u64,
     pub name: String,
     pub enclosing: Option<Arc<ClusterType>>,
     pub actuals: Vec<Actual>,
+}
+
+impl PartialEq for Instance {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+            && self.fingerprint == other.fingerprint
+            && self.actuals == other.actuals
+            && self.enclosing == other.enclosing
+    }
+}
+
+impl fmt::Debug for Instance {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut d = f.debug_struct("Instance");
+        d.field("fingerprint", &self.fingerprint)
+            .field("name", &self.name)
+            .field("enclosing", &self.enclosing)
+            .field("actuals", &self.actuals);
+        if !self.operations.slots.is_empty() {
+            d.field("operations", &self.operations);
+        }
+        d.finish()
+    }
 }
 
 pub(super) fn check_parameter_count(

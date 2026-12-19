@@ -1,0 +1,175 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/instance_builtin_value.clu
+---
+src: |
+  f = proc [t:type] () returns (proctype (array[t],int) returns (t) signals (bounds))
+      return (array[t]$fetch)
+  end f
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "f",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "f",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  arg_list: [],
+                  returns: [
+                      Procedure(
+                          RoutineType {
+                              args: [
+                                  Array(
+                                      Parameter(
+                                          FormalId {
+                                              owner: "f",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ),
+                                  Int,
+                              ],
+                              results: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "f",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "bounds",
+                                      types: [],
+                                  },
+                              ],
+                          },
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Procedure(
+                                          RoutineType {
+                                              args: [
+                                                  Array(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "f",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ),
+                                                  Int,
+                                              ],
+                                              results: [
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "f",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ],
+                                              signals: [
+                                                  ExceptionSpec {
+                                                      name: "bounds",
+                                                      types: [],
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          BuiltinRef(
+                                              ResolvedOp(
+                                                  array$fetch,
+                                                  Array(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "f",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ),
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "f",
+          Proc {
+              name: "f",
+              args: [],
+              returns: [
+                  Procedure(
+                      RoutineType {
+                          args: [
+                              Array(
+                                  Parameter(
+                                      FormalId {
+                                          owner: "f",
+                                          name: "t",
+                                      },
+                                  ),
+                              ),
+                              Int,
+                          ],
+                          results: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "f",
+                                      name: "t",
+                                  },
+                              ),
+                          ],
+                          signals: [
+                              ExceptionSpec {
+                                  name: "bounds",
+                                  types: [],
+                              },
+                          ],
+                      },
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "f",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "f": [
+          Type(
+              FormalId {
+                  owner: "f",
+                  name: "t",
+              },
+          ),
+      ],
+  }

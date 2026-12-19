@@ -11,4 +11,4 @@ src: |
       return (cell$similar1(v, v))
   end check
 err: |
-  type Variant({n: Int, out: Stream}) has no operation 'similar1' at line 5, columns 13-32
+  field 'out' requires 'Stream$equal': type Stream has no operation 'equal' at line 5, columns 13-32

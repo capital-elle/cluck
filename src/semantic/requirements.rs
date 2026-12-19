@@ -1,10 +1,11 @@
 //! Operations promised by a type parameter's `where` clause (CLU §13.4).
 
-use super::analyzer::{lookup_builtin, Analyzer, Binding};
+use super::analyzer::{Analyzer, Binding};
+use super::builtins::{self, ResolvedOp};
 use super::const_eval::Evaluator;
 use super::error::SemanticError::{self, InvalidActuals};
-use super::instance::{substitute, Actual, Arguments};
-use super::sem_tree::{FormalId, Parameter, TypeSpec};
+use super::instance::{substitute, Actual, Arguments, Instance};
+use super::sem_tree::{FormalId, Parameter, RoutineType, TypeSpec};
 use crate::parser::ast;
 use std::sync::Arc;
 
@@ -51,18 +52,16 @@ pub(super) type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
 pub(super) struct Check {
     name: String,
     bindings: Vec<(Parameter, Actual)>,
-    path: String,
 }
 
 impl Check {
-    pub(super) fn new(name: &str, bindings: Bindings<'_>, path: String) -> Self {
+    pub(super) fn new(name: &str, bindings: Bindings<'_>) -> Self {
         Self {
             name: name.into(),
             bindings: bindings
                 .iter()
                 .map(|&(p, a)| (p.clone(), a.clone()))
                 .collect(),
-            path,
         }
     }
 }
@@ -276,6 +275,25 @@ impl Analyzer<'_> {
         Ok(())
     }
 
+    fn matches_parameter(&self, param: &Parameter, actual: &Actual) -> bool {
+        let Parameter::Constant(_, want) = param else {
+            return matches!(actual, Actual::Type(_));
+        };
+        match actual {
+            Actual::Type(_) => false,
+            Actual::Parameter(id) => self
+                .parameters(&id.owner)
+                .iter()
+                .any(|p| matches!(p, Parameter::Constant(other, t) if other == id && t == want)),
+            Actual::Int(_) => *want == TypeSpec::Int,
+            Actual::Bool(_) => *want == TypeSpec::Bool,
+            Actual::Real(_) => *want == TypeSpec::Real,
+            Actual::String(_) => *want == TypeSpec::String,
+            Actual::Char(_) => *want == TypeSpec::Char,
+            Actual::Null => *want == TypeSpec::Null,
+        }
+    }
+
     // The cluster's slots are a stable prefix, including in its own initializers.
     pub(super) fn requirements(&self, name: &str) -> impl Iterator<Item = &Requirement> {
         name.split_once('$')
@@ -304,31 +322,23 @@ impl Analyzer<'_> {
         &self,
         name: &str,
         bindings: Bindings<'_>,
-    ) -> Result<(), SemanticError> {
-        // Revisit headings after registration, when even later modules have signatures.
-        if self.defers_constants() || !self.lib.requirements.contains_key(name) {
-            return Ok(());
+    ) -> Result<Operations, SemanticError> {
+        if self.defers_constants() {
+            return Ok(Operations::default());
         }
+        self.resolve_operations(self.needs(name, bindings)?)
+    }
 
-        // Selecting a cluster operation can add more requirements. Keep these
-        // on a worklist so long chains don't grow the compiler's call stack.
-        let mut pending = vec![Check::new(name, bindings, String::new())];
-        let mut seen = vec![];
-        while let Some(check) = pending.pop() {
-            let key = (check.name, check.bindings);
-            if seen.contains(&key) {
-                continue;
-            }
-            let (name, parameters) = &key;
-            let bindings: Vec<_> = parameters.iter().map(|(p, a)| (p, a)).collect();
-            for req in &self.lib.requirements[name] {
-                let bound = |id: &FormalId| {
-                    bindings
-                        .iter()
-                        .find(|(p, _)| p.id().as_ref() == id)
-                        .map(|(_, a)| *a)
-                        .ok_or(SemanticError::InvalidState)
-                };
+    fn needs(&self, name: &str, bindings: Bindings<'_>) -> Result<Vec<Need>, SemanticError> {
+        let bound = |id: &FormalId| {
+            bindings
+                .iter()
+                .find(|(p, _)| p.id().as_ref() == id)
+                .map(|(_, a)| *a)
+                .ok_or(SemanticError::InvalidState)
+        };
+        self.requirements(name)
+            .map(|req| {
                 let Actual::Type(owner) = bound(&req.formal)? else {
                     return Err(SemanticError::InvalidState);
                 };
@@ -337,62 +347,104 @@ impl Analyzer<'_> {
                     .iter()
                     .map(|arg| match arg {
                         Actual::Parameter(id) => bound(id).cloned(),
-                        Actual::Type(t) => Ok(Actual::Type(substitute(t, &bindings))),
+                        Actual::Type(t) => Ok(Actual::Type(substitute(t, bindings))),
                         _ => Ok(arg.clone()),
                     })
                     .collect::<Result<Vec<_>, _>>()?;
-                let want = substitute(&req.typ, &bindings);
-                let label = format!(
-                    "{}'{name}' requires '{owner}${}{}'",
-                    check.path,
-                    req.name,
-                    Arguments(&actuals)
-                );
-                let got = self
-                    .operation_type(owner, &req.name, &actuals, |op, args| {
-                        pending.push(Check::new(op, args, format!("{label}: ")));
-                    })
-                    .map_err(|e| InvalidActuals(format!("{label}: {e}")))?;
-                if got != want {
-                    return Err(InvalidActuals(format!(
-                        "{label} with type {want}, got {got}"
-                    )));
-                }
-            }
-            seen.push(key);
-        }
-        Ok(())
+                Ok(Need {
+                    source: format!("'{name}'"),
+                    owner: owner.clone(),
+                    name: req.name.clone(),
+                    actuals,
+                    want: substitute(&req.typ, bindings),
+                })
+            })
+            .collect()
     }
 
-    fn matches_parameter(&self, param: &Parameter, actual: &Actual) -> bool {
-        let Parameter::Constant(_, want) = param else {
-            return matches!(actual, Actual::Type(_));
-        };
-        match actual {
-            Actual::Type(_) => false,
-            Actual::Parameter(id) => self
-                .parameters(&id.owner)
-                .iter()
-                .any(|p| matches!(p, Parameter::Constant(other, t) if other == id && t == want)),
-            Actual::Int(_) => *want == TypeSpec::Int,
-            Actual::Bool(_) => *want == TypeSpec::Bool,
-            Actual::Real(_) => *want == TypeSpec::Real,
-            Actual::String(_) => *want == TypeSpec::String,
-            Actual::Char(_) => *want == TypeSpec::Char,
-            Actual::Null => *want == TypeSpec::Null,
-        }
-    }
-
-    fn operation_type(
+    pub(super) fn builtin_value(
         &self,
         owner: &TypeSpec,
         name: &str,
-        actuals: &[Actual],
-        require: impl FnOnce(&str, Bindings<'_>),
-    ) -> Result<TypeSpec, SemanticError> {
+        count: usize,
+    ) -> Result<ResolvedOp, SemanticError> {
+        let mut op = builtin_signature(owner, name, count)?;
+        if let Some(required) = builtins::required_component_op(op.op()) {
+            op.operations = Some(Arc::new(
+                self.resolve_operations(components(owner, required))?,
+            ));
+        }
+        Ok(op)
+    }
+
+    // Keep the worklist flat. A field list can be shared by many equates,
+    // and a long chain of operation requirements must not grow the Rust stack.
+    fn resolve_operations(&self, needs: Vec<Need>) -> Result<Operations, SemanticError> {
+        let mut result = Operations::default();
+        let mut pending = vec![(None::<usize>, String::new(), needs)];
+        let mut seen = vec![];
+        while let Some((parent, path, needs)) = pending.pop() {
+            let mut slots = vec![];
+            for need in needs {
+                let label = format!(
+                    "{path}{} requires '{}${}{}'",
+                    need.source,
+                    need.owner,
+                    need.name,
+                    Arguments(&need.actuals)
+                );
+                // Substitution can allocate equal types separately. Share their records
+                // by value, including operation arguments, while keeping every slot.
+                let key = (need.name.clone(), need.owner.clone(), need.actuals.clone());
+                let index = if let Some(i) = seen.iter().position(|(k, _)| *k == key) {
+                    i
+                } else {
+                    let (source, got, children) = self
+                        .resolve_operation(&need)
+                        .map_err(|e| InvalidActuals(format!("{label}: {e}")))?;
+                    let index = result.records.len();
+                    result.records.push(Record {
+                        source,
+                        slots: vec![],
+                    });
+                    if !children.is_empty() {
+                        pending.push((Some(index), format!("{label}: "), children));
+                    }
+                    seen.push((key, got));
+                    index
+                };
+                let got = &seen[index].1;
+                if *got != need.want {
+                    return Err(InvalidActuals(format!(
+                        "{label} with type {}, got {got}",
+                        need.want
+                    )));
+                }
+                slots.push(index);
+            }
+            if let Some(index) = parent {
+                result.records[index].slots = slots;
+            } else {
+                result.slots = slots;
+            }
+        }
+        Ok(result)
+    }
+
+    fn resolve_operation(
+        &self,
+        need: &Need,
+    ) -> Result<(Source, TypeSpec, Vec<Need>), SemanticError> {
+        let Need {
+            owner,
+            name,
+            actuals,
+            ..
+        } = need;
         match owner {
             TypeSpec::Parameter(id) => {
-                Ok(self.required_operation(id, name, actuals)?.1.typ.clone())
+                let (slot, r) = self.required_operation(id, name, actuals)?;
+                Ok((Source::Forward(slot), r.typ.clone(), vec![]))
             }
             TypeSpec::Cluster(c) => {
                 let op = self.exported_operation(&c.name, name)?;
@@ -413,12 +465,41 @@ impl Analyzer<'_> {
                     .zip(&c.actuals)
                     .chain(params.iter().zip(actuals))
                     .collect();
-                if self.lib.requirements.contains_key(&qualified) {
-                    require(&qualified, &bindings);
+                let typ = op.signature.value_type();
+                if bindings.is_empty() {
+                    let iterator = matches!(typ, TypeSpec::Iterator(_));
+                    return Ok((
+                        Source::Compiled {
+                            name: qualified,
+                            iterator,
+                        },
+                        typ,
+                        vec![],
+                    ));
                 }
-                Ok(substitute(&op.signature.value_type(), &bindings))
+                let children = self.needs(&qualified, &bindings)?;
+                let fingerprint = self.fingerprint(&qualified, &bindings, &typ);
+                let instance = Instance {
+                    fingerprint,
+                    name: qualified,
+                    enclosing: (!c.actuals.is_empty()).then(|| c.clone()),
+                    actuals: actuals.clone(),
+                    operations: Operations::default(),
+                };
+                Ok((
+                    Source::Generic(instance),
+                    substitute(&typ, &bindings),
+                    children,
+                ))
             }
-            _ => Ok(lookup_builtin(owner, name, actuals.len())?.value_type()),
+            _ => {
+                let op = builtin_signature(owner, name, actuals.len())?;
+                let children = builtins::required_component_op(op.op())
+                    .map(|required| components(owner, required))
+                    .unwrap_or_default();
+                let typ = op.value_type();
+                Ok((Source::Builtin(op), typ, children))
+            }
         }
     }
 
@@ -427,6 +508,81 @@ impl Analyzer<'_> {
         let required: Vec<_> = self.requirements(name).cloned().collect();
         super::fingerprint::routine(name, &formals, typ, &required)
     }
+}
+
+fn builtin_signature(
+    owner: &TypeSpec,
+    name: &str,
+    count: usize,
+) -> Result<ResolvedOp, SemanticError> {
+    let op = builtins::signature(owner, name).ok_or_else(|| SemanticError::UnknownOperation {
+        typ: owner.to_string(),
+        name: name.into(),
+    })?;
+    if count != 0 {
+        return Err(SemanticError::OperationTakesNoParameters {
+            typ: owner.to_string(),
+            name: name.into(),
+        });
+    }
+    Ok(op)
+}
+
+fn components(owner: &TypeSpec, name: &str) -> Vec<Need> {
+    owner
+        .fields()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            let t = &f.typ;
+            let (args, results) = if name == "copy" {
+                (vec![t.clone()], vec![t.clone()])
+            } else {
+                (vec![t.clone(), t.clone()], vec![TypeSpec::Bool])
+            };
+            Need {
+                source: format!("field '{}'", f.name),
+                owner: t.clone(),
+                name: name.into(),
+                actuals: vec![],
+                want: TypeSpec::Procedure(Arc::new(RoutineType {
+                    args,
+                    results,
+                    signals: vec![],
+                })),
+            }
+        })
+        .collect()
+}
+
+struct Need {
+    source: String,
+    owner: TypeSpec,
+    name: String,
+    actuals: Vec<Actual>,
+    want: TypeSpec,
+}
+
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Operations {
+    /// Indices into records, in the order the receiving routine expects.
+    pub slots: Vec<usize>,
+    pub records: Vec<Record>,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Record {
+    /// A component can itself require other entries from the same records list.
+    pub source: Source,
+    pub slots: Vec<usize>,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum Source {
+    Forward(usize),
+    Compiled { name: String, iterator: bool },
+    Generic(Instance),
+    Builtin(ResolvedOp),
 }
 
 #[derive(Clone, PartialEq, Default)]
