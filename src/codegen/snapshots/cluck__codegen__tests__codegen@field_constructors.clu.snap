@@ -30,19 +30,19 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v2_proc_next_val.value = constant { ptr, ptr } { ptr @CLU_v2_proc_next_val.word, ptr null }
-  @CLU_v2_proc_literal_only.value = constant { ptr, ptr } { ptr @CLU_v2_proc_literal_only.word, ptr null }
-  @CLU_v2_proc_reordered_and_grouped.value = constant { ptr, ptr } { ptr @CLU_v2_proc_reordered_and_grouped.word, ptr null }
+  @CLU_v1_proc_next_val.value = constant { ptr, ptr } { ptr @CLU_v1_proc_next_val.word, ptr null }
+  @CLU_v1_proc_literal_only.value = constant { ptr, ptr } { ptr @CLU_v1_proc_literal_only.word, ptr null }
+  @CLU_v1_proc_reordered_and_grouped.value = constant { ptr, ptr } { ptr @CLU_v1_proc_reordered_and_grouped.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"ada" }, align 8
-  @CLU_v2_proc_mixed_struct.value = constant { ptr, ptr } { ptr @CLU_v2_proc_mixed_struct.word, ptr null }
+  @CLU_v1_proc_mixed_struct.value = constant { ptr, ptr } { ptr @CLU_v1_proc_mixed_struct.word, ptr null }
 
-  define i32 @CLU_v2_proc_next_val(ptr %out) {
+  define i32 @CLU_v1_proc_next_val(ptr %out) {
   entry:
     store i64 7, ptr %out, align 8
     ret i32 0
   }
 
-  define i32 @CLU_v2_proc_literal_only(ptr %out) {
+  define i32 @CLU_v1_proc_literal_only(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_record_constructor_new(ptr %buffer, i64 2, i1 true)
@@ -69,11 +69,11 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v2_proc_reordered_and_grouped(ptr %out) {
+  define i32 @CLU_v1_proc_reordered_and_grouped(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %p = alloca ptr, align 8
-    %status = call i32 @CLU_v2_proc_next_val(ptr %buffer)
+    %status = call i32 @CLU_v1_proc_next_val(ptr %buffer)
     %q = alloca ptr, align 8
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
@@ -112,7 +112,7 @@ ir: |
     store i64 %result, ptr %slot, align 8
     store i64 1, ptr %result6, align 8
     store ptr %result6, ptr %p, align 8
-    %status7 = call i32 @CLU_v2_proc_next_val(ptr %buffer)
+    %status7 = call i32 @CLU_v1_proc_next_val(ptr %buffer)
     switch i32 %status7, label %call.bad_status9 [
       i32 0, label %call.ok10
       i32 1, label %call.failure8
@@ -129,7 +129,7 @@ ir: |
 
   call.ok10:                                        ; preds = %call.ok4
     %result12 = load i64, ptr %buffer, align 8
-    %status13 = call i32 @CLU_v2_proc_next_val(ptr %buffer)
+    %status13 = call i32 @CLU_v1_proc_next_val(ptr %buffer)
     switch i32 %status13, label %call.bad_status15 [
       i32 0, label %call.ok16
       i32 1, label %call.failure14
@@ -175,7 +175,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v2_proc_mixed_struct(ptr %out, i1 %flag) {
+  define i32 @CLU_v1_proc_mixed_struct(ptr %out, i1 %flag) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %flag1 = alloca i1, align 1
@@ -218,9 +218,9 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v2_proc_next_val.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v1_proc_next_val.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v2_proc_next_val(ptr %out)
+    %status = call i32 @CLU_v1_proc_next_val(ptr %out)
     ret i32 %status
   }
 
@@ -228,23 +228,23 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v2_proc_literal_only.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v1_proc_literal_only.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v2_proc_literal_only(ptr %out)
+    %status = call i32 @CLU_v1_proc_literal_only(ptr %out)
     ret i32 %status
   }
 
-  define private i32 @CLU_v2_proc_reordered_and_grouped.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v1_proc_reordered_and_grouped.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v2_proc_reordered_and_grouped(ptr %out)
+    %status = call i32 @CLU_v1_proc_reordered_and_grouped(ptr %out)
     ret i32 %status
   }
 
   declare i32 @CLU_RT_struct_constructor_new(ptr, i64, i1 zeroext)
 
-  define private i32 @CLU_v2_proc_mixed_struct.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v1_proc_mixed_struct.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = trunc i64 %word to i1
-    %status = call i32 @CLU_v2_proc_mixed_struct(ptr %out, i1 %value)
+    %status = call i32 @CLU_v1_proc_mixed_struct(ptr %out, i1 %value)
     ret i32 %status
   }

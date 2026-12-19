@@ -228,7 +228,7 @@
 //!
 //! CLU has no way to free an object, so every string, array, record and struct that libcluck
 //! returns comes from
-//! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init_v2(void)`
+//! its garbage collector. The `main` that code generation emits calls `void CLU_RT_init_v1(void)`
 //! before `start_up`, so the collector is running before anything is allocated. The collector
 //! finds pointers on the stack, in registers and in global data. String literals are constants
 //! outside the collected heap, which the collector ignores. The outcome buffers that calls share

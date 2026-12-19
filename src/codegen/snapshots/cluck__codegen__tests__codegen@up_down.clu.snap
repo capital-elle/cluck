@@ -76,23 +76,23 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @"CLU_v2_proc_point$create.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_point$create.word", ptr null }
-  @"CLU_v2_proc_point$get_x.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_point$get_x.word", ptr null }
-  @"CLU_v2_proc_point$set_x.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_point$set_x.word", ptr null }
+  @"CLU_v1_proc_point$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_point$create.word", ptr null }
+  @"CLU_v1_proc_point$get_x.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_point$get_x.word", ptr null }
+  @"CLU_v1_proc_point$set_x.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_point$set_x.word", ptr null }
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @"CLU_v2_proc_point$x_after.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_point$x_after.word", ptr null }
-  @"CLU_v2_proc_node$create.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_node$create.word", ptr null }
-  @"CLU_v2_proc_node$relink.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_node$relink.word", ptr null }
-  @"CLU_v2_proc_meters$create.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_meters$create.word", ptr null }
-  @"CLU_v2_proc_meters$value.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_meters$value.word", ptr null }
-  @"CLU_v2_proc_flag$create.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_flag$create.word", ptr null }
-  @"CLU_v2_proc_flag$is_set.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_flag$is_set.word", ptr null }
-  @"CLU_v2_proc_distance$create.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_distance$create.word", ptr null }
-  @"CLU_v2_proc_distance$value.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_distance$value.word", ptr null }
+  @"CLU_v1_proc_point$x_after.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_point$x_after.word", ptr null }
+  @"CLU_v1_proc_node$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_node$create.word", ptr null }
+  @"CLU_v1_proc_node$relink.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_node$relink.word", ptr null }
+  @"CLU_v1_proc_meters$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_meters$create.word", ptr null }
+  @"CLU_v1_proc_meters$value.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_meters$value.word", ptr null }
+  @"CLU_v1_proc_flag$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_flag$create.word", ptr null }
+  @"CLU_v1_proc_flag$is_set.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_flag$is_set.word", ptr null }
+  @"CLU_v1_proc_distance$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_distance$create.word", ptr null }
+  @"CLU_v1_proc_distance$value.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_distance$value.word", ptr null }
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v2_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v2_proc_start_up.word, ptr null }
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
-  define i32 @"CLU_v2_proc_point$create"(ptr %out, i64 %x, i64 %y) {
+  define i32 @"CLU_v1_proc_point$create"(ptr %out, i64 %x, i64 %y) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %x1 = alloca i64, align 8
@@ -126,7 +126,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_point$get_x"(ptr %out, i64 %p) {
+  define i32 @"CLU_v1_proc_point$get_x"(ptr %out, i64 %p) {
   entry:
     %p1 = alloca i64, align 8
     store i64 %p, ptr %p1, align 8
@@ -137,7 +137,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_point$set_x"(ptr %out, i64 %p, i64 %x) {
+  define i32 @"CLU_v1_proc_point$set_x"(ptr %out, i64 %p, i64 %x) {
   entry:
     %p1 = alloca i64, align 8
     store i64 %p, ptr %p1, align 8
@@ -150,7 +150,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_point$x_after"(ptr %out, i64 %x) {
+  define i32 @"CLU_v1_proc_point$x_after"(ptr %out, i64 %x) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %x1 = alloca i64, align 8
@@ -166,7 +166,7 @@ ir: |
     ret i32 1
 
   add.overflow.ok:                                  ; preds = %entry
-    %status = call i32 @"CLU_v2_proc_point$create"(ptr %buffer, i64 %add.result, i64 0)
+    %status = call i32 @"CLU_v1_proc_point$create"(ptr %buffer, i64 %add.result, i64 0)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -189,7 +189,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_node$create"(ptr %out, i64 %value, i64 %link) {
+  define i32 @"CLU_v1_proc_node$create"(ptr %out, i64 %value, i64 %link) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %value1 = alloca i64, align 8
@@ -223,7 +223,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_node$relink"(ptr %out, i64 %n, ptr %r) {
+  define i32 @"CLU_v1_proc_node$relink"(ptr %out, i64 %n, ptr %r) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -237,7 +237,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_meters$create"(ptr %out, double %r) {
+  define i32 @"CLU_v1_proc_meters$create"(ptr %out, double %r) {
   entry:
     %r1 = alloca double, align 8
     store double %r, ptr %r1, align 8
@@ -247,7 +247,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_meters$value"(ptr %out, i64 %m) {
+  define i32 @"CLU_v1_proc_meters$value"(ptr %out, i64 %m) {
   entry:
     %m1 = alloca i64, align 8
     store i64 %m, ptr %m1, align 8
@@ -257,7 +257,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_flag$create"(ptr %out, i1 %b) {
+  define i32 @"CLU_v1_proc_flag$create"(ptr %out, i1 %b) {
   entry:
     %b1 = alloca i1, align 1
     store i1 %b, ptr %b1, align 1
@@ -267,7 +267,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_flag$is_set"(ptr %out, i64 %f) {
+  define i32 @"CLU_v1_proc_flag$is_set"(ptr %out, i64 %f) {
   entry:
     %f1 = alloca i64, align 8
     store i64 %f, ptr %f1, align 8
@@ -278,13 +278,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_distance$create"(ptr %out, double %r) {
+  define i32 @"CLU_v1_proc_distance$create"(ptr %out, double %r) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %r1 = alloca double, align 8
     store double %r, ptr %r1, align 8
     %r2 = load double, ptr %r1, align 8
-    %status = call i32 @"CLU_v2_proc_meters$create"(ptr %buffer, double %r2)
+    %status = call i32 @"CLU_v1_proc_meters$create"(ptr %buffer, double %r2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -305,13 +305,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v2_proc_distance$value"(ptr %out, i64 %d) {
+  define i32 @"CLU_v1_proc_distance$value"(ptr %out, i64 %d) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %d1 = alloca i64, align 8
     store i64 %d, ptr %d1, align 8
     %d2 = load i64, ptr %d1, align 8
-    %status = call i32 @"CLU_v2_proc_meters$value"(ptr %buffer, i64 %d2)
+    %status = call i32 @"CLU_v1_proc_meters$value"(ptr %buffer, i64 %d2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -332,11 +332,11 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v2_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %p = alloca i64, align 8
-    %status = call i32 @"CLU_v2_proc_point$create"(ptr %buffer, i64 1, i64 2)
+    %status = call i32 @"CLU_v1_proc_point$create"(ptr %buffer, i64 1, i64 2)
     %x = alloca i64, align 8
     %r = alloca double, align 8
     %b = alloca i1, align 1
@@ -359,7 +359,7 @@ ir: |
     %result = load i64, ptr %buffer, align 8
     store i64 %result, ptr %p, align 8
     %p1 = load i64, ptr %p, align 8
-    %status2 = call i32 @"CLU_v2_proc_point$set_x"(ptr %buffer, i64 %p1, i64 3)
+    %status2 = call i32 @"CLU_v1_proc_point$set_x"(ptr %buffer, i64 %p1, i64 3)
     switch i32 %status2, label %call.bad_status4 [
       i32 0, label %call.ok5
       i32 1, label %call.failure3
@@ -376,7 +376,7 @@ ir: |
 
   call.ok5:                                         ; preds = %call.ok
     %p7 = load i64, ptr %p, align 8
-    %status8 = call i32 @"CLU_v2_proc_point$get_x"(ptr %buffer, i64 %p7)
+    %status8 = call i32 @"CLU_v1_proc_point$get_x"(ptr %buffer, i64 %p7)
     switch i32 %status8, label %call.bad_status10 [
       i32 0, label %call.ok11
       i32 1, label %call.failure9
@@ -393,7 +393,7 @@ ir: |
 
   call.ok11:                                        ; preds = %call.ok5
     %result13 = load i64, ptr %buffer, align 8
-    %status14 = call i32 @"CLU_v2_proc_point$x_after"(ptr %buffer, i64 4)
+    %status14 = call i32 @"CLU_v1_proc_point$x_after"(ptr %buffer, i64 4)
     switch i32 %status14, label %call.bad_status16 [
       i32 0, label %call.ok17
       i32 1, label %call.failure15
@@ -421,7 +421,7 @@ ir: |
 
   add.overflow.ok:                                  ; preds = %call.ok17
     store i64 %add.result, ptr %x, align 8
-    %status20 = call i32 @"CLU_v2_proc_meters$create"(ptr %buffer, double 2.500000e+00)
+    %status20 = call i32 @"CLU_v1_proc_meters$create"(ptr %buffer, double 2.500000e+00)
     switch i32 %status20, label %call.bad_status22 [
       i32 0, label %call.ok23
       i32 1, label %call.failure21
@@ -438,7 +438,7 @@ ir: |
 
   call.ok23:                                        ; preds = %add.overflow.ok
     %result25 = load i64, ptr %buffer, align 8
-    %status26 = call i32 @"CLU_v2_proc_meters$value"(ptr %buffer, i64 %result25)
+    %status26 = call i32 @"CLU_v1_proc_meters$value"(ptr %buffer, i64 %result25)
     switch i32 %status26, label %call.bad_status28 [
       i32 0, label %call.ok29
       i32 1, label %call.failure27
@@ -456,7 +456,7 @@ ir: |
   call.ok29:                                        ; preds = %call.ok23
     %result31 = load double, ptr %buffer, align 8
     store double %result31, ptr %r, align 8
-    %status32 = call i32 @"CLU_v2_proc_flag$create"(ptr %buffer, i1 true)
+    %status32 = call i32 @"CLU_v1_proc_flag$create"(ptr %buffer, i1 true)
     switch i32 %status32, label %call.bad_status34 [
       i32 0, label %call.ok35
       i32 1, label %call.failure33
@@ -473,7 +473,7 @@ ir: |
 
   call.ok35:                                        ; preds = %call.ok29
     %result37 = load i64, ptr %buffer, align 8
-    %status38 = call i32 @"CLU_v2_proc_flag$is_set"(ptr %buffer, i64 %result37)
+    %status38 = call i32 @"CLU_v1_proc_flag$is_set"(ptr %buffer, i64 %result37)
     switch i32 %status38, label %call.bad_status40 [
       i32 0, label %call.ok41
       i32 1, label %call.failure39
@@ -492,7 +492,7 @@ ir: |
     %byte = load i8, ptr %buffer, align 1
     %flag = icmp ne i8 %byte, 0
     store i1 %flag, ptr %b, align 1
-    %status43 = call i32 @"CLU_v2_proc_distance$create"(ptr %buffer, double 1.500000e+00)
+    %status43 = call i32 @"CLU_v1_proc_distance$create"(ptr %buffer, double 1.500000e+00)
     switch i32 %status43, label %call.bad_status45 [
       i32 0, label %call.ok46
       i32 1, label %call.failure44
@@ -509,7 +509,7 @@ ir: |
 
   call.ok46:                                        ; preds = %call.ok41
     %result48 = load i64, ptr %buffer, align 8
-    %status49 = call i32 @"CLU_v2_proc_distance$value"(ptr %buffer, i64 %result48)
+    %status49 = call i32 @"CLU_v1_proc_distance$value"(ptr %buffer, i64 %result48)
     switch i32 %status49, label %call.bad_status51 [
       i32 0, label %call.ok52
       i32 1, label %call.failure50
@@ -534,88 +534,88 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @"CLU_v2_proc_point$create.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_point$create.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @"CLU_v2_proc_point$create"(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @"CLU_v1_proc_point$create"(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_point$get_x.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_point$get_x.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @"CLU_v2_proc_point$get_x"(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_point$get_x"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_point$set_x.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_point$set_x.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @"CLU_v2_proc_point$set_x"(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @"CLU_v1_proc_point$set_x"(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  define private i32 @"CLU_v2_proc_point$x_after.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_point$x_after.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @"CLU_v2_proc_point$x_after"(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_point$x_after"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_node$create.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_node$create.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @"CLU_v2_proc_node$create"(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @"CLU_v1_proc_node$create"(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_node$relink.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_node$relink.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = inttoptr i64 %word1 to ptr
-    %status = call i32 @"CLU_v2_proc_node$relink"(ptr %out, i64 %word, ptr %value)
+    %status = call i32 @"CLU_v1_proc_node$relink"(ptr %out, i64 %word, ptr %value)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_meters$create.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_meters$create.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = bitcast i64 %word to double
-    %status = call i32 @"CLU_v2_proc_meters$create"(ptr %out, double %value)
+    %status = call i32 @"CLU_v1_proc_meters$create"(ptr %out, double %value)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_meters$value.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_meters$value.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @"CLU_v2_proc_meters$value"(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_meters$value"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_flag$create.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_flag$create.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = trunc i64 %word to i1
-    %status = call i32 @"CLU_v2_proc_flag$create"(ptr %out, i1 %value)
+    %status = call i32 @"CLU_v1_proc_flag$create"(ptr %out, i1 %value)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_flag$is_set.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_flag$is_set.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @"CLU_v2_proc_flag$is_set"(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_flag$is_set"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_distance$create.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_distance$create.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = bitcast i64 %word to double
-    %status = call i32 @"CLU_v2_proc_distance$create"(ptr %out, double %value)
+    %status = call i32 @"CLU_v1_proc_distance$create"(ptr %out, double %value)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v2_proc_distance$value.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_distance$value.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @"CLU_v2_proc_distance$value"(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_distance$value"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v2_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v2_proc_start_up(ptr %out)
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
     ret i32 %status
   }
 

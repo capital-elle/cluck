@@ -27,12 +27,12 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"hello, " }, align 8
   @str.1 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
   @str.2 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
-  @CLU_v2_proc_greet.value = constant { ptr, ptr } { ptr @CLU_v2_proc_greet.word, ptr null }
+  @CLU_v1_proc_greet.value = constant { ptr, ptr } { ptr @CLU_v1_proc_greet.word, ptr null }
   @str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"world" }, align 8
   @str.4 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
-  @CLU_v2_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v2_proc_start_up.word, ptr null }
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
-  define i32 @CLU_v2_proc_greet(ptr %out, ptr %out1, ptr %name) {
+  define i32 @CLU_v1_proc_greet(ptr %out, ptr %out1, ptr %name) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %out2 = alloca ptr, align 8
@@ -89,7 +89,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v2_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %out1 = alloca ptr, align 8
@@ -111,7 +111,7 @@ ir: |
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
-    %status2 = call i32 @CLU_v2_proc_greet(ptr %buffer, ptr %result, ptr @str.3)
+    %status2 = call i32 @CLU_v1_proc_greet(ptr %buffer, ptr %result, ptr @str.3)
     switch i32 %status2, label %call.bad_status4 [
       i32 0, label %call.ok5
       i32 1, label %call.failure3
@@ -231,11 +231,11 @@ ir: |
 
   declare i32 @CLU_RT_stream_putl(ptr, ptr, ptr)
 
-  define private i32 @CLU_v2_proc_greet.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v1_proc_greet.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = inttoptr i64 %word to ptr
     %value2 = inttoptr i64 %word1 to ptr
-    %status = call i32 @CLU_v2_proc_greet(ptr %out, ptr %value, ptr %value2)
+    %status = call i32 @CLU_v1_proc_greet(ptr %out, ptr %value, ptr %value2)
     ret i32 %status
   }
 
@@ -247,8 +247,8 @@ ir: |
 
   declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 
-  define private i32 @CLU_v2_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v2_proc_start_up(ptr %out)
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
     ret i32 %status
   }

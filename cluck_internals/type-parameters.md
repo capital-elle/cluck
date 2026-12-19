@@ -435,7 +435,7 @@ would fail the exact type check. The explicit handler binds the abstract value a
 ## Symbols, interning, and `own` storage
 
 Each generic routine symbol starts with the internal ABI version and ends with a fingerprint
-of the public interface. For example, `CLU_v2_generic_max$63a8014ceef3eec6` names the shared
+of the public interface. For example, `CLU_v1_generic_max$63a8014ceef3eec6` names the shared
 procedure for `max[int]` and `max[real]`. The caller supplies the actual parameters at run time.
 
 The fingerprint covers parameter kinds and positions, the enclosing cluster's parameters and
@@ -719,12 +719,12 @@ needing third-party `.spc` wrappers. Consider `array[t]$copy`, which requires
 ## Compatibility
 
 Use the same ABI version for compiled procedures, iterators, generic routines, cluster and type
-descriptors, built-in operation records (`CLU_v2_`) and the runtime initializer (`CLU_RT_init_v2`).
+descriptors, built-in operation records (`CLU_v1_`) and the runtime initializer (`CLU_RT_init_v1`).
 Change them together when the calling convention changes, then rebuild all CLU objects and libcluck.
 
-Version 2 requires callers to supply operation tables and uses interned records for constructed
-built-ins. A version 1 caller could leave a required slot missing, or return a different record
-for the same operation. The versioned symbols make these calls fail at link time.
+During development, rebuild all CLU objects and libcluck together after ABI changes. Older
+v1 objects may omit required operation tables or use static records for constructed built-ins.
+The linker cannot distinguish these objects from current v1 objects.
 
 Existing unparameterized native routines keep their typed calling convention. The
 [ABI rebuild rule](native-abi.md#scope) also covers their C implementations, even when they have no
