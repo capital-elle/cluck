@@ -144,17 +144,17 @@ fn indirect_target<'ctx>(
 /// The symbol of a CLU procedure. The lexer lowercases every identifier, so the uppercase prefix
 /// keeps a proc such as `pow` from replacing the C library function of that name.
 ///
-/// The symbols of compiled routines, built-in operation values and libcluck's `CLU_RT_init_v1`
+/// The symbols of compiled routines, built-in operation values and libcluck's `CLU_RT_init_v2`
 /// all name the ABI version, so objects built for different versions fail to link. Change them
 /// together (see "Compatibility" in `cluck_internals/type-parameters.md`).
 pub(crate) fn proc_symbol(name: &str) -> String {
-    format!("CLU_v1_proc_{name}")
+    format!("CLU_v2_proc_{name}")
 }
 
 /// The symbol of a compiled CLU iterator. Its prefix differs from a procedure's, so a caller that
 /// mistakes one for the other fails to link instead of calling a function of the wrong type.
 pub(crate) fn iter_symbol(name: &str) -> String {
-    format!("CLU_v1_iter_{name}")
+    format!("CLU_v2_iter_{name}")
 }
 
 /// Find a CLU procedure that has been declared in the module.

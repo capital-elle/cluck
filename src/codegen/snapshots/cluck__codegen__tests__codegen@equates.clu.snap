@@ -64,18 +64,18 @@ ir: |
   @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.6 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.7 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
-  @CLU_v1_proc_area.value = constant { ptr, ptr } { ptr @CLU_v1_proc_area.word, ptr null }
-  @CLU_v1_proc_flags.value = constant { ptr, ptr } { ptr @CLU_v1_proc_flags.word, ptr null }
-  @CLU_v1_proc_empty.value = constant { ptr, ptr } { ptr @CLU_v1_proc_empty.word, ptr null }
+  @CLU_v2_proc_area.value = constant { ptr, ptr } { ptr @CLU_v2_proc_area.word, ptr null }
+  @CLU_v2_proc_flags.value = constant { ptr, ptr } { ptr @CLU_v2_proc_flags.word, ptr null }
+  @CLU_v2_proc_empty.value = constant { ptr, ptr } { ptr @CLU_v2_proc_empty.word, ptr null }
   @str.8 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.9 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.10 = private unnamed_addr constant { i64, [30 x i8] } { i64 30, [30 x i8] c"unhandled exception: underflow" }, align 8
   @str.11 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"hi\00\FF" }, align 8
   @str.12 = private unnamed_addr constant { i64, [20 x i8] } { i64 20, [20 x i8] c"-9223372036854775808" }, align 8
   @str.13 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+  @CLU_v2_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v2_proc_start_up.word, ptr null }
 
-  define i32 @CLU_v1_proc_area(ptr %out, double %r) {
+  define i32 @CLU_v2_proc_area(ptr %out, double %r) {
   entry:
     %r1 = alloca double, align 8
     store double %r, ptr %r1, align 8
@@ -206,7 +206,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_flags(ptr %out) {
+  define i32 @CLU_v2_proc_flags(ptr %out) {
   entry:
     store i8 0, ptr %out, align 1
     %slot = getelementptr inbounds i64, ptr %out, i64 1
@@ -216,12 +216,12 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_empty(ptr %out) {
+  define i32 @CLU_v2_proc_empty(ptr %out) {
   entry:
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_start_up(ptr %out) {
+  define i32 @CLU_v2_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [3 x i64], align 8
     %n = alloca i1, align 1
@@ -229,7 +229,7 @@ ir: |
     %b = alloca i1, align 1
     store i1 true, ptr %b, align 1
     %r = alloca double, align 8
-    %status = call i32 @CLU_v1_proc_area(ptr %buffer, double 5.000000e-01)
+    %status = call i32 @CLU_v2_proc_area(ptr %buffer, double 5.000000e-01)
     %c = alloca i8, align 1
     %h = alloca i8, align 1
     %s = alloca ptr, align 8
@@ -306,7 +306,7 @@ ir: |
     store ptr @str.11, ptr %s, align 8
     store ptr @str.12, ptr %u, align 8
     store i64 -9223372036854775808, ptr %i, align 8
-    %status1 = call i32 @CLU_v1_proc_flags(ptr %buffer)
+    %status1 = call i32 @CLU_v2_proc_flags(ptr %buffer)
     switch i32 %status1, label %call.bad_status3 [
       i32 0, label %call.ok4
       i32 1, label %call.failure2
@@ -337,7 +337,7 @@ ir: |
     store i64 -42, ptr %y, align 8
     store i64 512, ptr %x, align 8
     store i64 10, ptr %y, align 8
-    %status11 = call i32 @CLU_v1_proc_empty(ptr %buffer)
+    %status11 = call i32 @CLU_v2_proc_empty(ptr %buffer)
     switch i32 %status11, label %call.bad_status13 [
       i32 0, label %call.ok14
       i32 1, label %call.failure12
@@ -373,22 +373,22 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare double @llvm.fma.f64(double, double, double) #0
 
-  define private i32 @CLU_v1_proc_area.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_area.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = bitcast i64 %word to double
-    %status = call i32 @CLU_v1_proc_area(ptr %out, double %value)
+    %status = call i32 @CLU_v2_proc_area(ptr %out, double %value)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_flags.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_flags.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_flags(ptr %out)
+    %status = call i32 @CLU_v2_proc_flags(ptr %out)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_empty.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_empty.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_empty(ptr %out)
+    %status = call i32 @CLU_v2_proc_empty(ptr %out)
     ret i32 %status
   }
 
@@ -403,9 +403,9 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_start_up.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    %status = call i32 @CLU_v2_proc_start_up(ptr %out)
     ret i32 %status
   }
 

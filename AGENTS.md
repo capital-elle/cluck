@@ -74,7 +74,7 @@ bdwgc garbage collector. Any other allocation leaks for the life of the program.
   `malloc`'d storage or a pointer-free GC object. The collector would free it while it is still in
   use.
 - Generated code must not allocate CLU objects itself. It calls libcluck.
-- `CLU_RT_init_v1` starts the collector. The generated `main` calls it before `start_up`, and each
+- `CLU_RT_init_v2` starts the collector. The generated `main` calls it before `start_up`, and each
   runtime test binary calls it through `runtime/src/test_runtime.cpp`.
 - Runtime tests check allocation kinds with `cluck::test::gc_kind` from `runtime/src/test_gc.h`.
 - If existing code allocates outside the GC, report it as a defect. Don't copy the pattern.

@@ -18,10 +18,10 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"hi" }, align 8
-  @CLU_v1_proc_callee.value = constant { ptr, ptr } { ptr @CLU_v1_proc_callee.word, ptr null }
-  @CLU_v1_proc_caller.value = constant { ptr, ptr } { ptr @CLU_v1_proc_caller.word, ptr null }
+  @CLU_v2_proc_callee.value = constant { ptr, ptr } { ptr @CLU_v2_proc_callee.word, ptr null }
+  @CLU_v2_proc_caller.value = constant { ptr, ptr } { ptr @CLU_v2_proc_caller.word, ptr null }
 
-  define i32 @CLU_v1_proc_callee(ptr %out) {
+  define i32 @CLU_v2_proc_callee(ptr %out) {
   entry:
     store i64 42, ptr %out, align 8
     %slot = getelementptr inbounds i64, ptr %out, i64 1
@@ -29,12 +29,12 @@ ir: |
     ret i32 2
   }
 
-  define i32 @CLU_v1_proc_caller(ptr %out) {
+  define i32 @CLU_v2_proc_caller(ptr %out) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %resignal.0 = alloca i64, align 8
     %resignal.1 = alloca ptr, align 8
-    %status = call i32 @CLU_v1_proc_callee(ptr %buffer)
+    %status = call i32 @CLU_v2_proc_callee(ptr %buffer)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -73,16 +73,16 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_callee.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_callee.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_callee(ptr %out)
+    %status = call i32 @CLU_v2_proc_callee(ptr %out)
     ret i32 %status
   }
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_caller.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_caller.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_caller(ptr %out)
+    %status = call i32 @CLU_v2_proc_caller(ptr %out)
     ret i32 %status
   }

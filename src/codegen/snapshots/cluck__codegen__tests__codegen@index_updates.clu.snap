@@ -19,16 +19,16 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_identity.value = constant { ptr, ptr } { ptr @CLU_v1_proc_identity.word, ptr null }
+  @CLU_v2_proc_identity.value = constant { ptr, ptr } { ptr @CLU_v2_proc_identity.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
   @str.1 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
   @str.2 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
   @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.5 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
-  @CLU_v1_proc_update.value = constant { ptr, ptr } { ptr @CLU_v1_proc_update.word, ptr null }
+  @CLU_v2_proc_update.value = constant { ptr, ptr } { ptr @CLU_v2_proc_update.word, ptr null }
 
-  define i32 @CLU_v1_proc_identity(ptr %out, ptr %xs) {
+  define i32 @CLU_v2_proc_identity(ptr %out, ptr %xs) {
   entry:
     %xs1 = alloca ptr, align 8
     store ptr %xs, ptr %xs1, align 8
@@ -37,7 +37,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_update(ptr %out, ptr %xs, ptr %m, i64 %i, i64 %j, i64 %value) {
+  define i32 @CLU_v2_proc_update(ptr %out, ptr %xs, ptr %m, i64 %i, i64 %j, i64 %value) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %xs1 = alloca ptr, align 8
@@ -122,7 +122,7 @@ ir: |
 
   call.ok23:                                        ; preds = %call.ok15
     %xs25 = load ptr, ptr %xs1, align 8
-    %status26 = call i32 @CLU_v1_proc_identity(ptr %buffer, ptr %xs25)
+    %status26 = call i32 @CLU_v2_proc_identity(ptr %buffer, ptr %xs25)
     switch i32 %status26, label %call.bad_status28 [
       i32 0, label %call.ok29
       i32 1, label %call.failure27
@@ -185,10 +185,10 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_identity.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_identity.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_identity(ptr %out, ptr %value)
+    %status = call i32 @CLU_v2_proc_identity(ptr %out, ptr %value)
     ret i32 %status
   }
 
@@ -204,11 +204,11 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_update.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word3, i64 %word4, i64 %word5) {
+  define private i32 @CLU_v2_proc_update.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word3, i64 %word4, i64 %word5) {
   entry:
     %value = inttoptr i64 %word to ptr
     %value2 = inttoptr i64 %word1 to ptr
-    %status = call i32 @CLU_v1_proc_update(ptr %out, ptr %value, ptr %value2, i64 %word3, i64 %word4, i64 %word5)
+    %status = call i32 @CLU_v2_proc_update(ptr %out, ptr %value, ptr %value2, i64 %word3, i64 %word4, i64 %word5)
     ret i32 %status
   }
 

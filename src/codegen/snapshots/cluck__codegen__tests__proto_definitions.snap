@@ -13,15 +13,15 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+  @CLU_v2_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v2_proc_start_up.word, ptr null }
 
-  declare i32 @CLU_v1_proc_my_fun(ptr)
+  declare i32 @CLU_v2_proc_my_fun(ptr)
 
-  define i32 @CLU_v1_proc_start_up(ptr %out) {
+  define i32 @CLU_v2_proc_start_up(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %bar = alloca i64, align 8
-    %status = call i32 @CLU_v1_proc_my_fun(ptr %buffer)
+    %status = call i32 @CLU_v2_proc_my_fun(ptr %buffer)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -45,8 +45,8 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_start_up.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    %status = call i32 @CLU_v2_proc_start_up(ptr %out)
     ret i32 %status
   }

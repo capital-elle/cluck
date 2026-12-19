@@ -35,14 +35,14 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @"CLU_v1_proc_meters$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_meters$create.word", ptr null }
+  @"CLU_v2_proc_meters$create.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_meters$create.word", ptr null }
   @str.0 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"s" }, align 8
-  @CLU_v1_proc_apply.value = constant { ptr, ptr } { ptr @CLU_v1_proc_apply.word, ptr null }
-  @CLU_v1_proc_scale.value = constant { ptr, ptr } { ptr @CLU_v1_proc_scale.word, ptr null }
-  @CLU_v1_iter_each.value = constant { ptr, ptr } { ptr @CLU_v1_iter_each.word, ptr null }
-  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
+  @CLU_v2_proc_apply.value = constant { ptr, ptr } { ptr @CLU_v2_proc_apply.word, ptr null }
+  @CLU_v2_proc_scale.value = constant { ptr, ptr } { ptr @CLU_v2_proc_scale.word, ptr null }
+  @CLU_v2_iter_each.value = constant { ptr, ptr } { ptr @CLU_v2_iter_each.word, ptr null }
+  @CLU_v2_proc_run.value = constant { ptr, ptr } { ptr @CLU_v2_proc_run.word, ptr null }
 
-  define i32 @"CLU_v1_proc_meters$create"(ptr %out, double %r) {
+  define i32 @"CLU_v2_proc_meters$create"(ptr %out, double %r) {
   entry:
     %r1 = alloca double, align 8
     store double %r, ptr %r1, align 8
@@ -52,7 +52,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_apply(ptr %out, ptr %f, i64 %m) {
+  define i32 @CLU_v2_proc_apply(ptr %out, ptr %f, i64 %m) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %f1 = alloca ptr, align 8
@@ -85,7 +85,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_scale(ptr %out, double %r, i8 %c, i1 %b, i1 %n, ptr %s, i64 %m) {
+  define i32 @CLU_v2_proc_scale(ptr %out, double %r, i8 %c, i1 %b, i1 %n, ptr %s, i64 %m) {
   entry:
     %r1 = alloca double, align 8
     store double %r, ptr %r1, align 8
@@ -104,7 +104,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_iter_each(ptr %out, ptr %body, ptr %env, double %r, i8 %c) {
+  define i32 @CLU_v2_iter_each(ptr %out, ptr %body, ptr %env, double %r, i8 %c) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %r1 = alloca double, align 8
@@ -124,7 +124,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_run(ptr %out, ptr %it) {
+  define i32 @CLU_v2_proc_run(ptr %out, ptr %it) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %it1 = alloca ptr, align 8
@@ -145,7 +145,7 @@ ir: |
     %env.slot6 = getelementptr inbounds ptr, ptr %for.env, i64 3
     store ptr %c, ptr %env.slot6, align 8
     store i32 0, ptr %for.stop, align 4
-    %status = call i32 %entry3(ptr %buffer, ptr @CLU_v1_proc_run.for.1, ptr %for.env, ptr %inst, i64 4612811918334230528, i64 120)
+    %status = call i32 %entry3(ptr %buffer, ptr @CLU_v2_proc_run.for.1, ptr %for.env, ptr %inst, i64 4612811918334230528, i64 120)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -167,7 +167,7 @@ ir: |
     ]
 
   for.after:                                        ; preds = %call.ok
-    %status7 = call i32 @"CLU_v1_proc_meters$create"(ptr %buffer, double 1.000000e+00)
+    %status7 = call i32 @"CLU_v2_proc_meters$create"(ptr %buffer, double 1.000000e+00)
     switch i32 %status7, label %call.bad_status9 [
       i32 0, label %call.ok10
       i32 1, label %call.failure8
@@ -187,7 +187,7 @@ ir: |
 
   call.ok10:                                        ; preds = %for.after
     %result = load i64, ptr %buffer, align 8
-    %status12 = call i32 @CLU_v1_proc_apply(ptr %buffer, ptr @CLU_v1_proc_scale.value, i64 %result)
+    %status12 = call i32 @CLU_v2_proc_apply(ptr %buffer, ptr @CLU_v2_proc_scale.value, i64 %result)
     switch i32 %status12, label %call.bad_status14 [
       i32 0, label %call.ok15
       i32 1, label %call.failure13
@@ -208,42 +208,42 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @"CLU_v1_proc_meters$create.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v2_proc_meters$create.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = bitcast i64 %word to double
-    %status = call i32 @"CLU_v1_proc_meters$create"(ptr %out, double %value)
+    %status = call i32 @"CLU_v2_proc_meters$create"(ptr %out, double %value)
     ret i32 %status
   }
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_apply.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_apply.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_apply(ptr %out, ptr %value, i64 %word1)
+    %status = call i32 @CLU_v2_proc_apply(ptr %out, ptr %value, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_scale.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word3, i64 %word5, i64 %word7, i64 %word9) {
+  define private i32 @CLU_v2_proc_scale.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word3, i64 %word5, i64 %word7, i64 %word9) {
   entry:
     %value = bitcast i64 %word to double
     %value2 = trunc i64 %word1 to i8
     %value4 = trunc i64 %word3 to i1
     %value6 = trunc i64 %word5 to i1
     %value8 = inttoptr i64 %word7 to ptr
-    %status = call i32 @CLU_v1_proc_scale(ptr %out, double %value, i8 %value2, i1 %value4, i1 %value6, ptr %value8, i64 %word9)
+    %status = call i32 @CLU_v2_proc_scale(ptr %out, double %value, i8 %value2, i1 %value4, i1 %value6, ptr %value8, i64 %word9)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_iter_each.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_iter_each.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = bitcast i64 %word to double
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_iter_each(ptr %out, ptr %body, ptr %env, double %value, i8 %value2)
+    %status = call i32 @CLU_v2_iter_each(ptr %out, ptr %body, ptr %env, double %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_run.for.1(ptr %env, ptr %values) {
+  define private i32 @CLU_v2_proc_run.for.1(ptr %env, ptr %values) {
   entry:
     %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
     %stop = load ptr, ptr %env.slot, align 8
@@ -264,9 +264,9 @@ ir: |
     ret i32 1
   }
 
-  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_run.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_run(ptr %out, ptr %value)
+    %status = call i32 @CLU_v2_proc_run(ptr %out, ptr %value)
     ret i32 %status
   }

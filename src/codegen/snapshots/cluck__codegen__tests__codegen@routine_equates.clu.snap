@@ -20,15 +20,15 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  $"CLU_v1_builtin_Int$add.value" = comdat any
+  $"CLU_v2_builtin_Int$add.value" = comdat any
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_double.value = constant { ptr, ptr } { ptr @CLU_v1_proc_double.word, ptr null }
-  @"CLU_v1_builtin_Int$add.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Int$add.word", ptr null }, comdat
+  @CLU_v2_proc_double.value = constant { ptr, ptr } { ptr @CLU_v2_proc_double.word, ptr null }
+  @"CLU_v2_builtin_Int$add.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v2_builtin_Int$add.word", ptr null }, comdat
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
+  @CLU_v2_proc_run.value = constant { ptr, ptr } { ptr @CLU_v2_proc_run.word, ptr null }
 
-  define i32 @CLU_v1_proc_double(ptr %out, i64 %n) {
+  define i32 @CLU_v2_proc_double(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -47,13 +47,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_run(ptr %out) {
+  define i32 @CLU_v2_proc_run(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
-    %entry1 = load ptr, ptr @"CLU_v1_builtin_Int$add.value", align 8
-    %inst = load ptr, ptr getelementptr inbounds nuw ({ ptr, ptr }, ptr @"CLU_v1_builtin_Int$add.value", i32 0, i32 1), align 8
-    %entry2 = load ptr, ptr @CLU_v1_proc_double.value, align 8
-    %inst3 = load ptr, ptr getelementptr inbounds nuw ({ ptr, ptr }, ptr @CLU_v1_proc_double.value, i32 0, i32 1), align 8
+    %entry1 = load ptr, ptr @"CLU_v2_builtin_Int$add.value", align 8
+    %inst = load ptr, ptr getelementptr inbounds nuw ({ ptr, ptr }, ptr @"CLU_v2_builtin_Int$add.value", i32 0, i32 1), align 8
+    %entry2 = load ptr, ptr @CLU_v2_proc_double.value, align 8
+    %inst3 = load ptr, ptr getelementptr inbounds nuw ({ ptr, ptr }, ptr @CLU_v2_proc_double.value, i32 0, i32 1), align 8
     %status = call i32 %entry2(ptr %buffer, ptr %inst3, i64 20)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
@@ -100,13 +100,13 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_double.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_double.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_double(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_double(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v1_builtin_Int$add.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v1_builtin_Int$add.value") {
+  define private i32 @"CLU_v2_builtin_Int$add.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v2_builtin_Int$add.value") {
   entry:
     %arg.11 = alloca i64, align 8
     store i64 %arg.1, ptr %arg.11, align 8
@@ -138,9 +138,9 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v2_proc_run.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_run(ptr %out)
+    %status = call i32 @CLU_v2_proc_run(ptr %out)
     ret i32 %status
   }
 

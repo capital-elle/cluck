@@ -113,49 +113,49 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_int_add.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_add.word, ptr null }
+  @CLU_v2_proc_int_add.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_add.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_int_sub.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_sub.word, ptr null }
+  @CLU_v2_proc_int_sub.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_sub.word, ptr null }
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_int_mul.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_mul.word, ptr null }
+  @CLU_v2_proc_int_mul.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_mul.word, ptr null }
   @str.3 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.4 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_int_div.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_div.word, ptr null }
+  @CLU_v2_proc_int_div.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_div.word, ptr null }
   @str.5 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
-  @CLU_v1_proc_int_mod.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_mod.word, ptr null }
+  @CLU_v2_proc_int_mod.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_mod.word, ptr null }
   @str.6 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.7 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_int_power.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_power.word, ptr null }
+  @CLU_v2_proc_int_power.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_power.word, ptr null }
   @str.8 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.9 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_power_operator.value = constant { ptr, ptr } { ptr @CLU_v1_proc_power_operator.word, ptr null }
+  @CLU_v2_proc_power_operator.value = constant { ptr, ptr } { ptr @CLU_v2_proc_power_operator.word, ptr null }
   @str.10 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_int_minus.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_minus.word, ptr null }
-  @CLU_v1_proc_int_copy.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_copy.word, ptr null }
-  @CLU_v1_proc_int_lt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_lt.word, ptr null }
-  @CLU_v1_proc_int_le.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_le.word, ptr null }
-  @CLU_v1_proc_int_ge.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_ge.word, ptr null }
-  @CLU_v1_proc_int_gt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_gt.word, ptr null }
-  @CLU_v1_proc_int_equal.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_equal.word, ptr null }
-  @CLU_v1_proc_int_similar.value = constant { ptr, ptr } { ptr @CLU_v1_proc_int_similar.word, ptr null }
+  @CLU_v2_proc_int_minus.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_minus.word, ptr null }
+  @CLU_v2_proc_int_copy.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_copy.word, ptr null }
+  @CLU_v2_proc_int_lt.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_lt.word, ptr null }
+  @CLU_v2_proc_int_le.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_le.word, ptr null }
+  @CLU_v2_proc_int_ge.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_ge.word, ptr null }
+  @CLU_v2_proc_int_gt.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_gt.word, ptr null }
+  @CLU_v2_proc_int_equal.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_equal.word, ptr null }
+  @CLU_v2_proc_int_similar.value = constant { ptr, ptr } { ptr @CLU_v2_proc_int_similar.word, ptr null }
   @str.11 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_add_discarded.value = constant { ptr, ptr } { ptr @CLU_v1_proc_add_discarded.word, ptr null }
+  @CLU_v2_proc_add_discarded.value = constant { ptr, ptr } { ptr @CLU_v2_proc_add_discarded.word, ptr null }
   @str.12 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.13 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.14 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.15 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.16 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.17 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_sum_of_abs_below.value = constant { ptr, ptr } { ptr @CLU_v1_proc_sum_of_abs_below.word, ptr null }
+  @CLU_v2_proc_sum_of_abs_below.value = constant { ptr, ptr } { ptr @CLU_v2_proc_sum_of_abs_below.word, ptr null }
   @str.18 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
-  @CLU_v1_proc_divides.value = constant { ptr, ptr } { ptr @CLU_v1_proc_divides.word, ptr null }
+  @CLU_v2_proc_divides.value = constant { ptr, ptr } { ptr @CLU_v2_proc_divides.word, ptr null }
   @str.19 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.20 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.21 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
   @str.22 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_quotient_or_zero.value = constant { ptr, ptr } { ptr @CLU_v1_proc_quotient_or_zero.word, ptr null }
+  @CLU_v2_proc_quotient_or_zero.value = constant { ptr, ptr } { ptr @CLU_v2_proc_quotient_or_zero.word, ptr null }
 
-  define i32 @CLU_v1_proc_int_add(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_add(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -177,7 +177,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_sub(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_sub(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -199,7 +199,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_mul(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_mul(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -221,7 +221,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_div(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_div(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -258,7 +258,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_mod(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_mod(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -287,7 +287,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_power(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_power(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -341,7 +341,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i32 @CLU_v1_proc_power_operator(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_power_operator(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -395,7 +395,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i32 @CLU_v1_proc_int_minus(ptr %out, i64 %a) {
+  define i32 @CLU_v2_proc_int_minus(ptr %out, i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -414,7 +414,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_copy(ptr %out, i64 %a) {
+  define i32 @CLU_v2_proc_int_copy(ptr %out, i64 %a) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -423,7 +423,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_lt(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_lt(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -447,7 +447,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_le(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_le(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -471,7 +471,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_ge(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_ge(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -495,7 +495,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_gt(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_gt(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -519,7 +519,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_equal(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_equal(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -543,7 +543,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_int_similar(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_int_similar(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -567,7 +567,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_add_discarded(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_add_discarded(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -589,7 +589,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_sum_of_abs_below(ptr %out, i64 %n, i64 %limit) {
+  define i32 @CLU_v2_proc_sum_of_abs_below(ptr %out, i64 %n, i64 %limit) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -724,7 +724,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_divides(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_divides(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -778,7 +778,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_quotient_or_zero(ptr %out, i64 %a, i64 %b) {
+  define i32 @CLU_v2_proc_quotient_or_zero(ptr %out, i64 %a, i64 %b) {
   entry:
     %a1 = alloca i64, align 8
     store i64 %a, ptr %a1, align 8
@@ -869,123 +869,123 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_int_add.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_add.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_add(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_add(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_int_sub.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_sub.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_sub(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_sub(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_int_mul.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_mul.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_mul(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_mul(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_div.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_div.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_div(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_div(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_mod.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_mod.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_mod(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_mod(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_power.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_power.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_power(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_power(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_power_operator.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_power_operator.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_power_operator(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_power_operator(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_minus.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_int_minus.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_minus(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_int_minus(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_copy.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_int_copy.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_copy(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_int_copy(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_lt(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_lt(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_le(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_le(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_ge(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_ge(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_gt(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_gt(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_equal.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_equal.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_equal(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_equal(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_int_similar.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_int_similar.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_int_similar(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_int_similar(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_add_discarded.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_add_discarded.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_add_discarded(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_add_discarded(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_sum_of_abs_below.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_sum_of_abs_below.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_sum_of_abs_below(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_sum_of_abs_below(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_divides.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_divides.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_divides(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_divides(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_quotient_or_zero.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_quotient_or_zero.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_quotient_or_zero(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_proc_quotient_or_zero(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 

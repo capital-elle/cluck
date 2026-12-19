@@ -44,7 +44,7 @@ pub(super) fn primitive_record<'ctx>(
     op: &ResolvedOp,
     context: &CodeGenContext<'ctx>,
 ) -> Result<GlobalValue<'ctx>, CodeGenError> {
-    let symbol = format!("CLU_v1_builtin_{}${}", op.owner(), op.op().name);
+    let symbol = format!("CLU_v2_builtin_{}${}", op.owner(), op.op().name);
     if let Some(record) = context.module.get_global(&format!("{symbol}.value")) {
         return Ok(record);
     }

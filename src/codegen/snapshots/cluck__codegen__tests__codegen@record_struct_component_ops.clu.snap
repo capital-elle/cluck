@@ -30,12 +30,12 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_cmp_box.value = constant { ptr, ptr } { ptr @CLU_v1_proc_cmp_box.word, ptr null }
-  @CLU_v1_proc_copy_box.value = constant { ptr, ptr } { ptr @CLU_v1_proc_copy_box.word, ptr null }
-  @CLU_v1_proc_cmp_bag.value = constant { ptr, ptr } { ptr @CLU_v1_proc_cmp_bag.word, ptr null }
-  @CLU_v1_proc_copy_bag.value = constant { ptr, ptr } { ptr @CLU_v1_proc_copy_bag.word, ptr null }
+  @CLU_v2_proc_cmp_box.value = constant { ptr, ptr } { ptr @CLU_v2_proc_cmp_box.word, ptr null }
+  @CLU_v2_proc_copy_box.value = constant { ptr, ptr } { ptr @CLU_v2_proc_copy_box.word, ptr null }
+  @CLU_v2_proc_cmp_bag.value = constant { ptr, ptr } { ptr @CLU_v2_proc_cmp_bag.word, ptr null }
+  @CLU_v2_proc_copy_bag.value = constant { ptr, ptr } { ptr @CLU_v2_proc_copy_bag.word, ptr null }
 
-  define i32 @CLU_v1_proc_cmp_box(ptr %out, ptr %a, ptr %b) {
+  define i32 @CLU_v2_proc_cmp_box(ptr %out, ptr %a, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -127,7 +127,7 @@ ir: |
     br label %merge16
   }
 
-  define i32 @CLU_v1_proc_copy_box(ptr %out, ptr %b) {
+  define i32 @CLU_v2_proc_copy_box(ptr %out, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %b1 = alloca ptr, align 8
@@ -154,7 +154,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_cmp_bag(ptr %out, ptr %a, ptr %b) {
+  define i32 @CLU_v2_proc_cmp_bag(ptr %out, ptr %a, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -246,7 +246,7 @@ ir: |
     br label %merge16
   }
 
-  define i32 @CLU_v1_proc_copy_bag(ptr %out, ptr %b) {
+  define i32 @CLU_v2_proc_copy_bag(ptr %out, ptr %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %b1 = alloca ptr, align 8
@@ -503,11 +503,11 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_cmp_box.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_cmp_box.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = inttoptr i64 %word to ptr
     %value2 = inttoptr i64 %word1 to ptr
-    %status = call i32 @CLU_v1_proc_cmp_box(ptr %out, ptr %value, ptr %value2)
+    %status = call i32 @CLU_v2_proc_cmp_box(ptr %out, ptr %value, ptr %value2)
     ret i32 %status
   }
 
@@ -662,10 +662,10 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_copy_box.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_copy_box.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_copy_box(ptr %out, ptr %value)
+    %status = call i32 @CLU_v2_proc_copy_box(ptr %out, ptr %value)
     ret i32 %status
   }
 
@@ -790,11 +790,11 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_cmp_bag.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_proc_cmp_bag.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = inttoptr i64 %word to ptr
     %value2 = inttoptr i64 %word1 to ptr
-    %status = call i32 @CLU_v1_proc_cmp_bag(ptr %out, ptr %value, ptr %value2)
+    %status = call i32 @CLU_v2_proc_cmp_bag(ptr %out, ptr %value, ptr %value2)
     ret i32 %status
   }
 
@@ -868,9 +868,9 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_copy_bag.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_copy_bag.word(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_copy_bag(ptr %out, ptr %value)
+    %status = call i32 @CLU_v2_proc_copy_bag(ptr %out, ptr %value)
     ret i32 %status
   }

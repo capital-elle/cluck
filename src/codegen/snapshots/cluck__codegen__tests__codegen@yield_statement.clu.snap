@@ -48,17 +48,17 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_helper.value = constant { ptr, ptr } { ptr @CLU_v1_proc_helper.word, ptr null }
+  @CLU_v2_proc_helper.value = constant { ptr, ptr } { ptr @CLU_v2_proc_helper.word, ptr null }
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_iter_count.value = constant { ptr, ptr } { ptr @CLU_v1_iter_count.word, ptr null }
-  @CLU_v1_iter_twice.value = constant { ptr, ptr } { ptr @CLU_v1_iter_twice.word, ptr null }
-  @CLU_v1_iter_pairs.value = constant { ptr, ptr } { ptr @CLU_v1_iter_pairs.word, ptr null }
+  @CLU_v2_iter_count.value = constant { ptr, ptr } { ptr @CLU_v2_iter_count.word, ptr null }
+  @CLU_v2_iter_twice.value = constant { ptr, ptr } { ptr @CLU_v2_iter_twice.word, ptr null }
+  @CLU_v2_iter_pairs.value = constant { ptr, ptr } { ptr @CLU_v2_iter_pairs.word, ptr null }
   @str.2 = private unnamed_addr constant { i64, [24 x i8] } { i64 24, [24 x i8] c"unhandled exception: bad" }, align 8
-  @CLU_v1_iter_with_call.value = constant { ptr, ptr } { ptr @CLU_v1_iter_with_call.word, ptr null }
-  @"CLU_v1_proc_bag$create.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_bag$create.word", ptr null }
-  @"CLU_v1_iter_bag$items.value" = constant { ptr, ptr } { ptr @"CLU_v1_iter_bag$items.word", ptr null }
+  @CLU_v2_iter_with_call.value = constant { ptr, ptr } { ptr @CLU_v2_iter_with_call.word, ptr null }
+  @"CLU_v2_proc_bag$create.value" = constant { ptr, ptr } { ptr @"CLU_v2_proc_bag$create.word", ptr null }
+  @"CLU_v2_iter_bag$items.value" = constant { ptr, ptr } { ptr @"CLU_v2_iter_bag$items.word", ptr null }
 
-  define i32 @CLU_v1_proc_helper(ptr %out, i64 %x) {
+  define i32 @CLU_v2_proc_helper(ptr %out, i64 %x) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -97,7 +97,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
+  define i32 @CLU_v2_iter_count(ptr %out, ptr %body, ptr %env, i64 %from, i64 %to) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %from1 = alloca i64, align 8
@@ -145,7 +145,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_iter_twice(ptr %out, ptr %body, ptr %env) {
+  define i32 @CLU_v2_iter_twice(ptr %out, ptr %body, ptr %env) {
   entry:
     %next = call i32 %body(ptr %env, ptr null)
     %stop = icmp ne i32 %next, 0
@@ -166,7 +166,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_iter_pairs(ptr %out, ptr %body, ptr %env, i64 %n, i1 %flag) {
+  define i32 @CLU_v2_iter_pairs(ptr %out, ptr %body, ptr %env, i64 %n, i1 %flag) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %n1 = alloca i64, align 8
@@ -190,13 +190,13 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_iter_with_call(ptr %out, ptr %body, ptr %env, i64 %x) {
+  define i32 @CLU_v2_iter_with_call(ptr %out, ptr %body, ptr %env, i64 %x) {
   entry:
     %buffer = alloca [3 x i64], align 8
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
     %x2 = load i64, ptr %x1, align 8
-    %status = call i32 @CLU_v1_proc_helper(ptr %buffer, i64 %x2)
+    %status = call i32 @CLU_v2_proc_helper(ptr %buffer, i64 %x2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -230,7 +230,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v1_proc_bag$create"(ptr %out, i64 %x) {
+  define i32 @"CLU_v2_proc_bag$create"(ptr %out, i64 %x) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -239,7 +239,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @"CLU_v1_iter_bag$items"(ptr %out, ptr %body, ptr %env, i64 %b) {
+  define i32 @"CLU_v2_iter_bag$items"(ptr %out, ptr %body, ptr %env, i64 %b) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %b1 = alloca i64, align 8
@@ -260,48 +260,48 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_helper.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_proc_helper.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_helper(ptr %out, i64 %word)
+    %status = call i32 @CLU_v2_proc_helper(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_iter_count.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_iter_count.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_iter_count(ptr %out, ptr %body, ptr %env, i64 %word, i64 %word1)
+    %status = call i32 @CLU_v2_iter_count(ptr %out, ptr %body, ptr %env, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_iter_twice.word(ptr %out, ptr %body, ptr %env, ptr %inst) {
+  define private i32 @CLU_v2_iter_twice.word(ptr %out, ptr %body, ptr %env, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_iter_twice(ptr %out, ptr %body, ptr %env)
+    %status = call i32 @CLU_v2_iter_twice(ptr %out, ptr %body, ptr %env)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_iter_pairs.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v2_iter_pairs.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word1 to i1
-    %status = call i32 @CLU_v1_iter_pairs(ptr %out, ptr %body, ptr %env, i64 %word, i1 %value)
+    %status = call i32 @CLU_v2_iter_pairs(ptr %out, ptr %body, ptr %env, i64 %word, i1 %value)
     ret i32 %status
   }
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_iter_with_call.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word) {
+  define private i32 @CLU_v2_iter_with_call.word(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_iter_with_call(ptr %out, ptr %body, ptr %env, i64 %word)
+    %status = call i32 @CLU_v2_iter_with_call(ptr %out, ptr %body, ptr %env, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v1_proc_bag$create.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v2_proc_bag$create.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @"CLU_v1_proc_bag$create"(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v2_proc_bag$create"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @"CLU_v1_iter_bag$items.word"(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v2_iter_bag$items.word"(ptr %out, ptr %body, ptr %env, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @"CLU_v1_iter_bag$items"(ptr %out, ptr %body, ptr %env, i64 %word)
+    %status = call i32 @"CLU_v2_iter_bag$items"(ptr %out, ptr %body, ptr %env, i64 %word)
     ret i32 %status
   }
 

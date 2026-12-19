@@ -62,7 +62,7 @@ The `i32` result is the status. `%out` points to the outcome buffer, which the c
 
 Iterators use the same status and `%out` convention with two extra arguments, a body function and
 its environment, before the CLU arguments. Compiled procedures and iterators use the prefixes
-`CLU_v1_proc_` and `CLU_v1_iter_` respectively, where `v1` is the
+`CLU_v2_proc_` and `CLU_v2_iter_` respectively, where `v2` is the
 [ABI version](type-parameters.md#compatibility). The examples here omit those prefixes for
 readability.
 
@@ -417,7 +417,7 @@ unchanged, and any other unhandled name becomes `failure("unhandled exception: <
 define i32 @main() {
 entry:
   %out = alloca [1 x i64], align 8
-  call void @CLU_RT_init_v1()
+  call void @CLU_RT_init_v2()
   %st = call i32 @start_up(ptr %out)
   switch i32 %st, label %bad_status [
     i32 0, label %normal
@@ -512,13 +512,13 @@ Every libcluck function behind a CLU operation uses this convention, even one th
 
 ### Failure messages
 
-`failure`'s message is a CLU string. `CLU_RT_init_v1` builds the out-of-memory message once, before
+`failure`'s message is a CLU string. `CLU_RT_init_v2` builds the out-of-memory message once, before
 any CLU code runs, and keeps it in a global:
 
 ```cpp
 static cluck::RuntimeString *out_of_memory;
 
-/* In CLU_RT_init_v1: */
+/* In CLU_RT_init_v2: */
 out_of_memory = cluck::new_string(reinterpret_cast<const uint8_t *>("out of memory"), 13);
 
 /* Wherever an allocation fails: */
@@ -526,7 +526,7 @@ return cluck::fail(out, out_of_memory);
 ```
 
 The collector scans static storage, so the global keeps the string alive. `primary_output` in
-`stream.cpp` stays alive the same way. If this first allocation fails, `CLU_RT_init_v1` aborts,
+`stream.cpp` stays alive the same way. If this first allocation fails, `CLU_RT_init_v2` aborts,
 because no CLU code is running yet that could handle it.
 
 `cluck::fail` stores the message in slot 0 and returns `CLU_RT_FAILURE`. A message with runtime
