@@ -1,0 +1,9 @@
+max = proc [t: type] (a, b: t) returns (t)
+    where t has lt: proctype (t, t) returns (bool)
+    if a < b then return (b) end
+    return (a)
+end max
+
+pick = proc () returns (int)
+    return (max[int](3, 5))
+end pick

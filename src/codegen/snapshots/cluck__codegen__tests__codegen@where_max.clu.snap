@@ -1,0 +1,187 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/where_max.clu
+---
+src: |
+  max = proc [t: type] (a, b: t) returns (t)
+      where t has lt: proctype (t, t) returns (bool)
+      if a < b then return (b) end
+      return (a)
+  end max
+
+  pick = proc () returns (int)
+      return (max[int](3, 5))
+  end pick
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  $"CLU_v1_builtin_Int$lt.value" = comdat any
+
+  @"CLU_v1_generic_max$63a8014ceef3eec6.definition" = constant { ptr, i64 } { ptr @"CLU_v1_generic_max$63a8014ceef3eec6", i64 0 }
+  @"CLU_v1_builtin_Int$lt.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Int$lt.word", ptr null }, comdat
+  @CLU_RT_type_int = external global [2 x i8]
+  @CLU_v1_proc_pick.value = constant { ptr, ptr } { ptr @CLU_v1_proc_pick.word, ptr null }
+
+  define i32 @"CLU_v1_generic_max$63a8014ceef3eec6"(ptr %out, ptr %inst, i64 %a, i64 %b) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %operations.addr = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, i8, [2 x i8], [2 x ptr] }, ptr %inst, i32 0, i32 3
+    %actuals.addr = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, i8, [2 x i8], [2 x ptr] }, ptr %inst, i32 0, i32 2
+    %actuals = load ptr, ptr %actuals.addr, align 8
+    %slot = getelementptr inbounds i64, ptr %actuals, i64 1
+    %a1 = alloca i64, align 8
+    store i64 %a, ptr %a1, align 8
+    %b2 = alloca i64, align 8
+    store i64 %b, ptr %b2, align 8
+    %operations = load ptr, ptr %operations.addr, align 8
+    %operation = load ptr, ptr %operations, align 8
+    %entry3 = load ptr, ptr %operation, align 8
+    %inst.address = getelementptr inbounds nuw { ptr, ptr }, ptr %operation, i32 0, i32 1
+    %inst4 = load ptr, ptr %inst.address, align 8
+    %a5 = load i64, ptr %a1, align 8
+    %b6 = load i64, ptr %b2, align 8
+    %status = call i32 %entry3(ptr %buffer, ptr %inst4, i64 %a5, i64 %b6)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %byte = load i8, ptr %buffer, align 1
+    %flag = icmp ne i8 %byte, 0
+    %ifcond = icmp ne i1 %flag, false
+    br i1 %ifcond, label %then, label %else
+
+  then:                                             ; preds = %call.ok
+    %b7 = load i64, ptr %b2, align 8
+    %actual = load i64, ptr %slot, align 8
+    %descriptor = inttoptr i64 %actual to ptr
+    %width = load i8, ptr %descriptor, align 1
+    %size = zext i8 %width to i64
+    %narrow = icmp eq i64 %size, 1
+    br i1 %narrow, label %slot.byte, label %slot.word
+
+  else:                                             ; preds = %call.ok
+    br label %ifcont
+
+  ifcont:                                           ; preds = %else
+    %a9 = load i64, ptr %a1, align 8
+    %actual13 = load i64, ptr %slot, align 8
+    %descriptor14 = inttoptr i64 %actual13 to ptr
+    %width15 = load i8, ptr %descriptor14, align 1
+    %size16 = zext i8 %width15 to i64
+    %narrow17 = icmp eq i64 %size16, 1
+    br i1 %narrow17, label %slot.byte10, label %slot.word11
+
+  slot.byte:                                        ; preds = %then
+    %byte8 = trunc i64 %b7 to i8
+    store i8 %byte8, ptr %out, align 1
+    br label %slot.done
+
+  slot.word:                                        ; preds = %then
+    store i64 %b7, ptr %out, align 8
+    br label %slot.done
+
+  slot.done:                                        ; preds = %slot.word, %slot.byte
+    ret i32 0
+
+  slot.byte10:                                      ; preds = %ifcont
+    %byte18 = trunc i64 %a9 to i8
+    store i8 %byte18, ptr %out, align 1
+    br label %slot.done12
+
+  slot.word11:                                      ; preds = %ifcont
+    store i64 %a9, ptr %out, align 8
+    br label %slot.done12
+
+  slot.done12:                                      ; preds = %slot.word11, %slot.byte10
+    ret i32 0
+  }
+
+  define i32 @CLU_v1_proc_pick(ptr %out) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %actuals = alloca [2 x i64], align 8
+    store i64 0, ptr %actuals, align 8
+    %slot = getelementptr inbounds i64, ptr %actuals, i64 1
+    store i64 ptrtoint (ptr @CLU_RT_type_int to i64), ptr %slot, align 8
+    %operations = alloca [1 x ptr], align 8
+    store ptr @"CLU_v1_builtin_Int$lt.value", ptr %operations, align 8
+    %status = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @"CLU_v1_generic_max$63a8014ceef3eec6.definition", ptr null, ptr %actuals, i64 1, ptr %operations, i64 1)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %instance = load ptr, ptr %buffer, align 8
+    %routine = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, i8, [2 x i8], [2 x ptr] }, ptr %instance, i32 0, i32 7
+    %entry1 = load ptr, ptr %routine, align 8
+    %inst.address = getelementptr inbounds nuw { ptr, ptr }, ptr %routine, i32 0, i32 1
+    %inst = load ptr, ptr %inst.address, align 8
+    %status2 = call i32 %entry1(ptr %buffer, ptr %inst, i64 3, i64 5)
+    switch i32 %status2, label %call.bad_status4 [
+      i32 0, label %call.ok5
+      i32 1, label %call.failure3
+    ]
+
+  call.failure3:                                    ; preds = %call.ok
+    %message6 = load ptr, ptr %buffer, align 8
+    store ptr %message6, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status4:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status2)
+    unreachable
+
+  call.ok5:                                         ; preds = %call.ok
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @"CLU_v1_builtin_Int$lt.word"(ptr %out, ptr %inst, i64 %arg.1, i64 %arg.2) comdat($"CLU_v1_builtin_Int$lt.value") {
+  entry:
+    %arg.11 = alloca i64, align 8
+    store i64 %arg.1, ptr %arg.11, align 8
+    %arg.22 = alloca i64, align 8
+    store i64 %arg.2, ptr %arg.22, align 8
+    %arg.13 = load i64, ptr %arg.11, align 8
+    %arg.24 = load i64, ptr %arg.22, align 8
+    %lt = icmp slt i64 %arg.13, %arg.24
+    %byte = zext i1 %lt to i8
+    store i8 %byte, ptr %out, align 1
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_find_instance(ptr, ptr, ptr, ptr, i64, ptr, i64)
+
+  define private i32 @CLU_v1_proc_pick.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_pick(ptr %out)
+    ret i32 %status
+  }

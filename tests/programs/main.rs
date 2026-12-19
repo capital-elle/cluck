@@ -10,6 +10,7 @@ mod evaluation;
 mod exceptions;
 mod failures;
 mod iterators;
+mod operations;
 mod output;
 mod own_variables;
 mod procedures;
