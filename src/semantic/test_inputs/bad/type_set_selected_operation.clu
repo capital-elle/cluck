@@ -1,0 +1,9 @@
+bag = cluster [t: type] is srt
+    rep = int
+    srt = proc () where t has lt: proctype (t, t) returns (bool) end srt
+end bag
+
+p = proc [u: type] ()
+    where u in {s | s has eq: proctype (s, s) returns (bool)
+        f = bag[s]$srt}
+end p

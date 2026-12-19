@@ -19,7 +19,7 @@ use super::builtins::{
 };
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
-use super::requirements::TypeSet;
+use super::requirements::{Bindings, Check, TypeSet};
 use super::sem_tree::{Expression, FormalId, Primary, RoutineType, TypeSpec, TypedExpression};
 
 /// The value of a constant expression.
@@ -486,13 +486,19 @@ pub(super) struct Evaluator<'a, 'lib> {
     parent: Option<&'a Evaluator<'a, 'lib>>,
     binder: Option<&'a Arc<FormalId>>,
     // A use of the set may supply more requirements for the binder in bag[s].
-    pending_clusters: RefCell<Vec<ast::Spanned<TypeSpec>>>,
+    pending_checks: RefCell<Vec<ast::Spanned<Check>>>,
     index: HashMap<&'a str, usize>,
     /// The values of the group's equates evaluated so far.
     values: Vec<Option<EquateValue>>,
 }
 
 type Argument = ast::Spanned<ast::Constant>;
+
+fn argument_span(args: &[Argument]) -> Option<SourceSpan> {
+    args.iter()
+        .filter_map(|arg| arg.span)
+        .reduce(SourceSpan::cover)
+}
 
 pub(super) fn index_expression<'a>(
     name: &str,
@@ -515,7 +521,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             cluster: analyzer.cur_cluster_name(),
             parent: None,
             binder: None,
-            pending_clusters: RefCell::default(),
+            pending_checks: RefCell::default(),
             index: HashMap::new(),
             values: vec![],
         }
@@ -565,12 +571,16 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                             if self.local(name).is_none() && analyzer.is_cluster(name)),
                     ast::Constant::Expression(_) => true,
                 };
+            let first_check = self.pending_checks.get_mut().len();
             let value = if defer {
                 EquateValue::Deferred(key(&equate.node.name))
             } else {
                 self.equate(&equate.node.value)
                     .map_err(|e| e.at(equate.span))?
             };
+            for check in &mut self.pending_checks.get_mut()[first_check..] {
+                check.span = check.span.or(equate.span);
+            }
             self.values[i] = Some(value);
         }
         Ok(())
@@ -622,7 +632,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         Ok(Arc::new(TypeSet {
             binder: super::sem_tree::Parameter::Type(id.clone()),
             requirements: result,
-            clusters: local.pending_clusters.into_inner(),
+            checks: local.pending_checks.into_inner(),
         }))
     }
 
@@ -676,31 +686,39 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             name: name.to_owned(),
             actuals: self.actuals(name, args)?,
         });
-        let span = args
-            .iter()
-            .filter_map(|arg| arg.span)
-            .reduce(SourceSpan::cover);
-        let typ = TypeSpec::Cluster(cluster.clone());
-        let mut scopes = std::iter::successors(Some(self), |scope| scope.parent);
-        if let Some(scope) = scopes.find(|scope| scope.binder.is_some_and(|id| typ.mentions(id))) {
-            scope
-                .pending_clusters
-                .borrow_mut()
-                .push(ast::Spanned::new(typ.clone(), span));
-        } else {
-            self.check_cluster(&cluster).map_err(|e| e.at(span))?;
-        }
-        Ok(typ)
-    }
-
-    pub(super) fn check_cluster(&self, cluster: &ClusterType) -> Result<(), SemanticError> {
+        let span = argument_span(args);
         let bindings: Vec<_> = self
             .analyzer
-            .parameters(&cluster.name)
+            .parameters(name)
             .iter()
             .zip(&cluster.actuals)
             .collect();
-        self.analyzer.check_requirements(&cluster.name, &bindings)
+        self.check_requirements(name, &bindings, span)
+            .map_err(|e| e.at(span))?;
+        Ok(TypeSpec::Cluster(cluster))
+    }
+
+    pub(super) fn check_requirements(
+        &self,
+        name: &str,
+        bindings: Bindings<'_>,
+        span: Option<SourceSpan>,
+    ) -> Result<(), SemanticError> {
+        for scope in std::iter::successors(Some(self), |scope| scope.parent) {
+            if let Some(id) = scope.binder {
+                if bindings
+                    .iter()
+                    .any(|(_, a)| a.as_type().is_some_and(|t| t.mentions(id)))
+                {
+                    scope.pending_checks.borrow_mut().push(ast::Spanned::new(
+                        Check::new(name, bindings, String::new()),
+                        span,
+                    ));
+                    return Ok(());
+                }
+            }
+        }
+        self.analyzer.check_requirements(name, bindings)
     }
 
     fn actuals(&self, name: &str, args: &[Argument]) -> Result<Vec<Actual>, SemanticError> {
@@ -798,7 +816,8 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             self.analyzer.routine_constant(name)?;
         }
         let actuals = self.actuals(&qualified, args)?;
-        self.analyzer.instantiate(owner, name, actuals)
+        self.analyzer
+            .instantiate(self, owner, name, actuals, argument_span(args))
     }
 
     pub(super) fn operation_arguments(
@@ -837,9 +856,11 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             let qualified = format!("{}${name}", c.name);
             if !self.analyzer.parameters(&qualified).is_empty() || !c.actuals.is_empty() {
                 return self.analyzer.instantiate(
+                    self,
                     Some(c.clone()),
                     name,
                     self.actuals(&qualified, params)?,
+                    argument_span(params),
                 );
             }
         }

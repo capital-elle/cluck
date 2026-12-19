@@ -20,7 +20,7 @@ pub struct Requirement {
 pub struct TypeSet {
     pub(super) binder: Parameter,
     pub(super) requirements: Vec<Requirement>,
-    pub(super) clusters: Vec<ast::Spanned<TypeSpec>>,
+    pub(super) checks: Vec<ast::Spanned<Check>>,
 }
 
 fn add_requirement(
@@ -45,16 +45,17 @@ fn add_requirement(
     Ok(())
 }
 
-type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
+pub(super) type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
 
-struct Check {
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Check {
     name: String,
     bindings: Vec<(Parameter, Actual)>,
     path: String,
 }
 
 impl Check {
-    fn new(name: &str, bindings: Bindings<'_>, path: String) -> Self {
+    pub(super) fn new(name: &str, bindings: Bindings<'_>, path: String) -> Self {
         Self {
             name: name.into(),
             bindings: bindings
@@ -116,15 +117,20 @@ impl Analyzer<'_> {
             };
             let actual = Actual::Type(TypeSpec::Parameter(formal.clone()));
             let binding = [(&set.binder, &actual)];
-            for cluster in &set.clusters {
-                let TypeSpec::Cluster(c) = substitute(&cluster.node, &binding) else {
-                    return Err(SemanticError::InvalidState);
-                };
+            for check in &set.checks {
                 let use_span = match restriction.kind {
                     ast::RestrictionKind::InNamed(_) => span,
-                    _ => cluster.span,
+                    _ => check.span,
                 };
-                evaluator.check_cluster(&c).map_err(|e| e.at(use_span))?;
+                let mut args = check.node.bindings.clone();
+                for (_, arg) in &mut args {
+                    if let Actual::Type(t) = arg {
+                        *t = substitute(t, &binding);
+                    }
+                }
+                let bindings: Vec<_> = args.iter().map(|(p, a)| (p, a)).collect();
+                self.check_requirements(&check.node.name, &bindings)
+                    .map_err(|e| e.at(use_span))?;
             }
             for req in &set.requirements {
                 // Only using a set in an interface can make a cluster restrict itself.
