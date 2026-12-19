@@ -99,7 +99,7 @@ pub enum Routine {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Procedure {
     pub name: String,
-    pub parameters: Vec<Parameter>,
+    pub parameters: super::requirements::Parameters,
     pub arg_list: Vec<Decl>,
     pub returns: Vec<TypeSpec>,
     /// Sorted by name.
@@ -112,7 +112,7 @@ pub struct Procedure {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Iter {
     pub name: String,
-    pub parameters: Vec<Parameter>,
+    pub parameters: super::requirements::Parameters,
     pub arg_list: Vec<Decl>,
     pub yields: Vec<TypeSpec>,
     /// Sorted by name.
@@ -919,7 +919,7 @@ pub struct FieldInit {
 /// syntheses of multiple expressions,
 #[derive(Debug, Clone, PartialEq)]
 pub enum Primary {
-    Required(Arc<super::requirements::Requirement>),
+    Required(usize),
     Parameter(Arc<FormalId>),
     Nil,
     BoolLiteral(bool),

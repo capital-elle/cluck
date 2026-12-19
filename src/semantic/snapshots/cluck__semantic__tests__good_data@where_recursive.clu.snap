@@ -27,14 +27,55 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "bag$make",
-                              parameters: [
-                                  Type(
-                                      FormalId {
-                                          owner: "bag",
-                                          name: "t",
+                              parameters: Parameters {
+                                  formals: [
+                                      Type(
+                                          FormalId {
+                                              owner: "bag",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  required: [
+                                      Requirement {
+                                          formal: FormalId {
+                                              owner: "bag",
+                                              name: "t",
+                                          },
+                                          name: "to_bag",
+                                          actuals: [],
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "bag",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ],
+                                                  results: [
+                                                      Cluster(
+                                                          bag(
+                                                              [
+                                                                  Type(
+                                                                      Parameter(
+                                                                          FormalId {
+                                                                              owner: "bag",
+                                                                              name: "t",
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                          ),
+                                                      ),
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
                                       },
-                                  ),
-                              ],
+                                  ],
+                              },
                               arg_list: [
                                   Decl {
                                       names: [
@@ -192,7 +233,7 @@ res: |-
                                                                   exp: Primary(
                                                                       Instance(
                                                                           Instance {
-                                                                              fingerprint: 9674506374612605292,
+                                                                              fingerprint: 15902369086786322531,
                                                                               name: "bag$make",
                                                                               enclosing: Some(
                                                                                   bag(

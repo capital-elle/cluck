@@ -15,14 +15,46 @@ res: |-
           Procedure(
               Procedure {
                   name: "p",
-                  parameters: [
-                      Type(
-                          FormalId {
-                              owner: "p",
-                              name: "t",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                              name: "test",
+                              actuals: [
+                                  Int(
+                                      1,
+                                  ),
+                              ],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
                           },
-                      ),
-                  ],
+                      ],
+                  },
                   arg_list: [],
                   returns: [],
                   signals: [],

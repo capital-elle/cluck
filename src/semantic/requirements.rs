@@ -276,17 +276,24 @@ impl Analyzer<'_> {
         Ok(())
     }
 
+    // The cluster's slots are a stable prefix, including in its own initializers.
+    pub(super) fn requirements(&self, name: &str) -> impl Iterator<Item = &Requirement> {
+        name.split_once('$')
+            .and_then(|(c, _)| self.lib.requirements.get(c))
+            .into_iter()
+            .chain(self.lib.requirements.get(name))
+            .flatten()
+    }
+
     pub(super) fn required_operation(
         &self,
         id: &FormalId,
         name: &str,
         actuals: &[Actual],
-    ) -> Result<&Requirement, SemanticError> {
-        [&id.owner, &self.signature_scope]
-            .into_iter()
-            .filter_map(|scope| self.lib.requirements.get(scope))
-            .flatten()
-            .find(|r| *r.formal == *id && r.name == name && r.actuals == actuals)
+    ) -> Result<(usize, &Requirement), SemanticError> {
+        self.requirements(&self.signature_scope)
+            .enumerate()
+            .find(|(_, r)| *r.formal == *id && r.name == name && r.actuals == actuals)
             .ok_or_else(|| SemanticError::UnknownOperation {
                 typ: id.name.clone(),
                 name: format!("{name}{}", Arguments(actuals)),
@@ -384,7 +391,9 @@ impl Analyzer<'_> {
         require: impl FnOnce(&str, Bindings<'_>),
     ) -> Result<TypeSpec, SemanticError> {
         match owner {
-            TypeSpec::Parameter(id) => Ok(self.required_operation(id, name, actuals)?.typ.clone()),
+            TypeSpec::Parameter(id) => {
+                Ok(self.required_operation(id, name, actuals)?.1.typ.clone())
+            }
             TypeSpec::Cluster(c) => {
                 let op = self.exported_operation(&c.name, name)?;
                 let qualified = format!("{}${name}", c.name);
@@ -411,5 +420,36 @@ impl Analyzer<'_> {
             }
             _ => Ok(lookup_builtin(owner, name, actuals.len())?.value_type()),
         }
+    }
+
+    pub(super) fn fingerprint(&self, name: &str, bindings: Bindings<'_>, typ: &TypeSpec) -> u64 {
+        let formals: Vec<_> = bindings.iter().map(|(p, _)| *p).collect();
+        let required: Vec<_> = self.requirements(name).cloned().collect();
+        super::fingerprint::routine(name, &formals, typ, &required)
+    }
+}
+
+#[derive(Clone, PartialEq, Default)]
+pub struct Parameters {
+    pub formals: Vec<Parameter>,
+    pub required: Vec<Requirement>,
+}
+
+impl std::ops::Deref for Parameters {
+    type Target = [Parameter];
+    fn deref(&self) -> &Self::Target {
+        &self.formals
+    }
+}
+
+impl std::fmt::Debug for Parameters {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.required.is_empty() {
+            return self.formals.fmt(f);
+        }
+        f.debug_struct("Parameters")
+            .field("formals", &self.formals)
+            .field("required", &self.required)
+            .finish()
     }
 }

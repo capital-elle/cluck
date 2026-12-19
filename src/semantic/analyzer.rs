@@ -798,6 +798,10 @@ impl<'lib> Analyzer<'lib> {
                 .cloned()
                 .chain(routine_parameters)
                 .collect();
+            let parameters = super::requirements::Parameters {
+                formals: parameters,
+                required: analyzer.requirements(&name).cloned().collect(),
+            };
             Ok(match heading.outputs {
                 Outputs::Returns(returns) => Routine::Procedure(Procedure {
                     name,
@@ -2290,8 +2294,7 @@ impl<'lib> Analyzer<'lib> {
         }
         bindings.extend(self.parameters(&qualified).iter().zip(&actuals));
         evaluator.check_requirements(&qualified, &bindings, span)?;
-        let formals: Vec<_> = bindings.iter().map(|(p, _)| *p).collect();
-        let fingerprint = super::fingerprint::routine(&qualified, &formals, &typ);
+        let fingerprint = self.fingerprint(&qualified, &bindings, &typ);
         let typ = super::instance::substitute(&typ, &bindings);
         let instance = Instance {
             fingerprint,

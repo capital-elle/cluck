@@ -375,7 +375,7 @@ impl Library {
         &mut self,
         mod_name: &str,
         module: &ast::Module,
-        resolved: Signatures,
+        mut resolved: Signatures,
     ) -> Result<(), LibraryError> {
         // Validate every name before mutating `self`, preserving the all-or-nothing guarantee
         // without cloning the library.
@@ -394,6 +394,39 @@ impl Library {
             {
                 return Err(LibraryError::DuplicateName(name.clone()));
             }
+        }
+
+        // A specification can rename parameters and list restrictions in any order.
+        // Assign slots before substitution, when op[n] and op[1] are still distinct.
+        for (name, requirements) in &mut resolved.requirements {
+            let parent = name
+                .split_once('$')
+                .and_then(|(c, _)| resolved.generators.get(c));
+            let params: Vec<_> = parent
+                .into_iter()
+                .chain(resolved.generators.get(name))
+                .flatten()
+                .collect();
+            let mut ordered = BTreeMap::new();
+            for r in requirements.drain(..) {
+                let position = params.iter().position(|p| p.id() == &r.formal);
+                let actuals: Vec<_> = r
+                    .actuals
+                    .iter()
+                    .map(|a| super::fingerprint::actual_key(a, &params))
+                    .collect();
+                // Identical declarations were merged by add_requirement. Never let
+                // a fingerprint collision make the source order decide the layout.
+                if ordered
+                    .insert((position, r.name.clone(), actuals), r)
+                    .is_some()
+                {
+                    return Err(LibraryError::Semantic(SemanticError::InvalidActuals(
+                        format!("ambiguous operation fingerprints in '{name}'"),
+                    )));
+                }
+            }
+            requirements.extend(ordered.into_values());
         }
 
         let mut signatures = resolved.routines.into_iter();

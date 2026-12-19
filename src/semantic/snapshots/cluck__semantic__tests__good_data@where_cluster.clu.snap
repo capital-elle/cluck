@@ -30,14 +30,78 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "box$smaller",
-                              parameters: [
-                                  Type(
-                                      FormalId {
-                                          owner: "box",
-                                          name: "t",
+                              parameters: Parameters {
+                                  formals: [
+                                      Type(
+                                          FormalId {
+                                              owner: "box",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  required: [
+                                      Requirement {
+                                          formal: FormalId {
+                                              owner: "box",
+                                              name: "t",
+                                          },
+                                          name: "equal",
+                                          actuals: [],
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "box",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "box",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ],
+                                                  results: [
+                                                      Bool,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
                                       },
-                                  ),
-                              ],
+                                      Requirement {
+                                          formal: FormalId {
+                                              owner: "box",
+                                              name: "t",
+                                          },
+                                          name: "lt",
+                                          actuals: [],
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "box",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "box",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ],
+                                                  results: [
+                                                      Bool,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              },
                               arg_list: [
                                   Decl {
                                       names: [
@@ -120,36 +184,7 @@ res: |-
                                                                                           ),
                                                                                           exp: Primary(
                                                                                               Required(
-                                                                                                  Requirement {
-                                                                                                      formal: FormalId {
-                                                                                                          owner: "box",
-                                                                                                          name: "t",
-                                                                                                      },
-                                                                                                      name: "equal",
-                                                                                                      actuals: [],
-                                                                                                      typ: Procedure(
-                                                                                                          RoutineType {
-                                                                                                              args: [
-                                                                                                                  Parameter(
-                                                                                                                      FormalId {
-                                                                                                                          owner: "box",
-                                                                                                                          name: "t",
-                                                                                                                      },
-                                                                                                                  ),
-                                                                                                                  Parameter(
-                                                                                                                      FormalId {
-                                                                                                                          owner: "box",
-                                                                                                                          name: "t",
-                                                                                                                      },
-                                                                                                                  ),
-                                                                                                              ],
-                                                                                                              results: [
-                                                                                                                  Bool,
-                                                                                                              ],
-                                                                                                              signals: [],
-                                                                                                          },
-                                                                                                      ),
-                                                                                                  },
+                                                                                                  0,
                                                                                               ),
                                                                                           ),
                                                                                       },
@@ -219,36 +254,7 @@ res: |-
                                                                           ),
                                                                           exp: Primary(
                                                                               Required(
-                                                                                  Requirement {
-                                                                                      formal: FormalId {
-                                                                                          owner: "box",
-                                                                                          name: "t",
-                                                                                      },
-                                                                                      name: "lt",
-                                                                                      actuals: [],
-                                                                                      typ: Procedure(
-                                                                                          RoutineType {
-                                                                                              args: [
-                                                                                                  Parameter(
-                                                                                                      FormalId {
-                                                                                                          owner: "box",
-                                                                                                          name: "t",
-                                                                                                      },
-                                                                                                  ),
-                                                                                                  Parameter(
-                                                                                                      FormalId {
-                                                                                                          owner: "box",
-                                                                                                          name: "t",
-                                                                                                      },
-                                                                                                  ),
-                                                                                              ],
-                                                                                              results: [
-                                                                                                  Bool,
-                                                                                              ],
-                                                                                              signals: [],
-                                                                                          },
-                                                                                      ),
-                                                                                  },
+                                                                                  1,
                                                                               ),
                                                                           ),
                                                                       },
@@ -295,14 +301,48 @@ res: |-
                       Procedure(
                           Procedure {
                               name: "box$same",
-                              parameters: [
-                                  Type(
-                                      FormalId {
-                                          owner: "box",
-                                          name: "t",
+                              parameters: Parameters {
+                                  formals: [
+                                      Type(
+                                          FormalId {
+                                              owner: "box",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  required: [
+                                      Requirement {
+                                          formal: FormalId {
+                                              owner: "box",
+                                              name: "t",
+                                          },
+                                          name: "equal",
+                                          actuals: [],
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "box",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "box",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ],
+                                                  results: [
+                                                      Bool,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
                                       },
-                                  ),
-                              ],
+                                  ],
+                              },
                               arg_list: [
                                   Decl {
                                       names: [
@@ -372,36 +412,7 @@ res: |-
                                                                   ),
                                                                   exp: Primary(
                                                                       Required(
-                                                                          Requirement {
-                                                                              formal: FormalId {
-                                                                                  owner: "box",
-                                                                                  name: "t",
-                                                                              },
-                                                                              name: "equal",
-                                                                              actuals: [],
-                                                                              typ: Procedure(
-                                                                                  RoutineType {
-                                                                                      args: [
-                                                                                          Parameter(
-                                                                                              FormalId {
-                                                                                                  owner: "box",
-                                                                                                  name: "t",
-                                                                                              },
-                                                                                          ),
-                                                                                          Parameter(
-                                                                                              FormalId {
-                                                                                                  owner: "box",
-                                                                                                  name: "t",
-                                                                                              },
-                                                                                          ),
-                                                                                      ],
-                                                                                      results: [
-                                                                                          Bool,
-                                                                                      ],
-                                                                                      signals: [],
-                                                                                  },
-                                                                              ),
-                                                                          },
+                                                                          0,
                                                                       ),
                                                                   ),
                                                               },
@@ -514,7 +525,7 @@ res: |-
                                                       exp: Primary(
                                                           Instance(
                                                               Instance {
-                                                                  fingerprint: 15323052800706193439,
+                                                                  fingerprint: 15773985550239898548,
                                                                   name: "box$same",
                                                                   enclosing: Some(
                                                                       box(

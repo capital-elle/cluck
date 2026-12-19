@@ -8,7 +8,7 @@ pub mod error;
 pub(crate) mod fingerprint;
 pub mod instance;
 pub mod library;
-mod requirements;
+pub(crate) mod requirements;
 pub mod sem_tree;
 
 #[cfg(test)]

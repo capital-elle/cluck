@@ -58,7 +58,7 @@ pub enum RoutineName {
         operation: Option<String>,
     },
     Instance(Arc<Instance>),
-    Required(Arc<super::requirements::Requirement>),
+    Required(Arc<FormalId>, usize),
     Builtin(Arc<ResolvedOp>),
 }
 
@@ -91,7 +91,7 @@ impl ConstValue {
                     abstraction,
                     operation: Some(operation),
                 } => Primary::RoutineRef(format!("{abstraction}${operation}")),
-                RoutineName::Required(op) => Primary::Required(op.clone()),
+                RoutineName::Required(_, slot) => Primary::Required(*slot),
                 RoutineName::Instance(i) => Primary::Instance(i.clone()),
                 RoutineName::Builtin(op) => Primary::BuiltinRef(op.as_ref().clone()),
             },
@@ -845,10 +845,10 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 )));
             }
             let args = self.operation_arguments(params)?;
-            let op = self.analyzer.required_operation(id, name, &args)?;
+            let (slot, op) = self.analyzer.required_operation(id, name, &args)?;
             return Ok(ConstValue::Routine {
                 typ: op.typ.clone(),
-                routine: RoutineName::Required(Arc::new(op.clone())),
+                routine: RoutineName::Required(id.clone(), slot),
             });
         }
         if let TypeSpec::Cluster(c) = owner {
@@ -927,7 +927,8 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         if let Outcome::Value(ConstValue::Routine { routine, .. }) = &outcome {
             let formal = match routine {
                 RoutineName::Instance(i) => i.formal(),
-                RoutineName::Required(op) => Some(op.formal.as_ref()),
+                RoutineName::Required(id, _) => Some(id.as_ref()),
+                RoutineName::Builtin(op) => op.owner().formal(),
                 _ => None,
             };
             if let Some(id) = formal {
@@ -1250,9 +1251,9 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 ..
             }) => self.evaluate_builtin_call(op.as_ref().clone(), None, args, mode),
             Outcome::Value(ConstValue::Routine {
-                routine: RoutineName::Required(op),
+                routine: RoutineName::Required(id, _),
                 ..
-            }) => Err(SemanticError::ParameterOperand(op.formal.name.clone())),
+            }) => Err(SemanticError::ParameterOperand(id.name.clone())),
             Outcome::Value(ConstValue::Routine {
                 routine: RoutineName::Instance(i),
                 ..
