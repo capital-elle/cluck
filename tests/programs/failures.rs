@@ -187,7 +187,7 @@ fn a_status_the_callee_cannot_return_aborts() {
     fs::write(
         dir.join("liar.c"),
         "#include <stdint.h>\n\
-         uint32_t CLU_v2_proc_liar(uint64_t *out) { out[0] = 5; return 7; }\n",
+         uint32_t CLU_v1_proc_liar(uint64_t *out) { out[0] = 5; return 7; }\n",
     )
     .unwrap();
     let compiled = Command::new("cc")
@@ -214,19 +214,20 @@ fn a_status_the_callee_cannot_return_aborts() {
     assert_eq!(output.status.signal(), Some(6));
 }
 
+// Objects from before routine values became records use symbols without an ABI version.
 #[cfg(unix)]
 #[test]
 fn objects_built_for_another_abi_version_fail_to_link() {
     for (stale, main, undefined) in [
         (
-            "unsigned CLU_v1_proc_helper(void *out) { return 0; }",
+            "unsigned CLU_proc_helper(void *out) { return 0; }",
             "start_up = proc () helper() end start_up",
-            "CLU_v2_proc_helper",
+            "CLU_v1_proc_helper",
         ),
         (
-            "void CLU_RT_init_v1(void); int main(void) { CLU_RT_init_v1(); return 0; }",
+            "void CLU_RT_init(void); int main(void) { CLU_RT_init(); return 0; }",
             "other = proc () end other",
-            "CLU_RT_init_v1",
+            "CLU_RT_init",
         ),
     ] {
         let directory = tempfile::tempdir().unwrap();
@@ -253,7 +254,7 @@ fn objects_built_for_another_abi_version_fail_to_link() {
 
 #[cfg(unix)]
 #[test]
-fn a_v1_generic_reference_fails_to_link_against_a_v2_definition() {
+fn an_unversioned_generic_reference_fails_to_link_against_a_v1_definition() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
     fs::write(
@@ -276,10 +277,10 @@ fn a_v1_generic_reference_fails_to_link_against_a_v2_definition() {
         &["--emit-assembly".as_ref()],
     );
 
-    // Simulate the old caller's reference while keeping the generated signature fingerprint.
+    // Simulate an unversioned caller's reference while keeping the generated signature fingerprint.
     let assembly = fs::read_to_string(dir.join("main.clu.s")).unwrap();
-    let current = "CLU_v2_generic_choose$";
-    let stale = "CLU_v1_generic_choose$";
+    let current = "CLU_v1_generic_choose$";
+    let stale = "CLU_generic_choose$";
     assert!(assembly.contains(current), "{assembly}");
     fs::write(dir.join("stale.s"), assembly.replace(current, stale)).unwrap();
     let compiled = Command::new("cc")
@@ -421,5 +422,5 @@ fn a_stale_cluster_parameter_kind_fails_to_link_even_without_an_operation_call()
     let built = build(&cluster.replace("n: int", "u: type"), "int");
     assert!(!built.status.success());
     let stderr = String::from_utf8_lossy(&built.stderr);
-    assert!(stderr.contains("CLU_v2_cluster_marker"), "{stderr}");
+    assert!(stderr.contains("CLU_v1_cluster_marker"), "{stderr}");
 }

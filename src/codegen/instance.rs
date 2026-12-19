@@ -268,7 +268,7 @@ fn generic<'c>(
         .map(|cluster| cluster_instance(cluster, descriptors, c))
         .transpose()?;
     let symbol = format!(
-        "CLU_v2_generic_{}${:016x}.definition",
+        "CLU_v1_generic_{}${:016x}.definition",
         i.name, i.fingerprint
     );
     let inst = find(&symbol, parent, &i.actuals, slots, descriptors, c)?;
@@ -297,7 +297,7 @@ fn builtin<'c>(
         }
     }
     let owner = constructed(op.owner(), descriptors, c)?;
-    let symbol = format!("CLU_v2_builtin_{}.definition", op.op());
+    let symbol = format!("CLU_v1_builtin_{}.definition", op.op());
     if c.module.get_global(&symbol).is_none() {
         let entry = super::builtin_value::shared_entry(op, &format!("{}.word", symbol), c)?;
         define(&symbol, Some(entry), &[], c);
@@ -320,7 +320,7 @@ type Descriptors<'c> = std::collections::HashMap<Node, PointerValue<'c>>;
 // The cluster descriptor depends only on the ordered parameter kinds. Each
 // operation's own symbol checks its public signature separately.
 fn cluster_symbol(name: &str, kinds: impl Iterator<Item = Result<u64>>) -> Result<String> {
-    let mut symbol = format!("CLU_v2_cluster_{name}");
+    let mut symbol = format!("CLU_v1_cluster_{name}");
     for kind in kinds {
         symbol.push('$');
         symbol.push_str(&kind?.to_string());
@@ -473,7 +473,7 @@ fn descriptor<'c>(
             "type",
         )?),
         TypeSpec::Cluster(cluster) if cluster.actuals.is_empty() => {
-            let g = desc(&format!("CLU_v2_type_{}", cluster.name));
+            let g = desc(&format!("CLU_v1_type_{}", cluster.name));
             g.set_linkage(Linkage::LinkOnceODR);
             g.set_constant(true);
             g.set_initializer(

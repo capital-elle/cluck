@@ -8,7 +8,7 @@ impl CodeGenContext<'_> {
     /// Emit a platform `main` function that calls the CLU `start_up` procedure.
     ///
     /// `start_up` must take no parameters and return either nothing or a single `int`. `main`
-    /// calls libcluck's `CLU_RT_init_v2` first, so that the collector is running before anything is
+    /// calls libcluck's `CLU_RT_init_v1` first, so that the collector is running before anything is
     /// allocated. Then it acts as `start_up`'s caller:
     ///
     /// - A normal return passes the exit status to `CLU_RT_finish`, which reports output lost on a
@@ -50,7 +50,7 @@ impl CodeGenContext<'_> {
         let i32_type = self.context.i32_type();
         let ptr_type = self.context.ptr_type(inkwell::AddressSpace::default());
         let runtime_init = self.runtime_function(
-            "CLU_RT_init_v2",
+            "CLU_RT_init_v1",
             self.context.void_type().fn_type(&[], false),
         )?;
         let finish =

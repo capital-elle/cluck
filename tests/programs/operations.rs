@@ -200,7 +200,7 @@ fn separate_compilation_agrees_on_slots_and_rejects_a_changed_signal_payload() {
     let (failed, _) = build("bad(char)");
     assert!(!failed.status.success());
     let error = String::from_utf8_lossy(&failed.stderr);
-    assert!(error.contains("CLU_v2_generic_choose"), "{error}");
+    assert!(error.contains("CLU_v1_generic_choose"), "{error}");
 }
 
 #[test]

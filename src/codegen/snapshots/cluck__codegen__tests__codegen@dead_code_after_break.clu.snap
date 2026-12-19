@@ -18,9 +18,9 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v2_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v2_proc_start_up.word, ptr null }
+  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
-  define i32 @CLU_v2_proc_start_up(ptr %out) {
+  define i32 @CLU_v1_proc_start_up(ptr %out) {
   entry:
     %i = alloca i64, align 8
     store i64 0, ptr %i, align 8
@@ -38,8 +38,8 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v2_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v2_proc_start_up(ptr %out)
+    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
     ret i32 %status
   }
