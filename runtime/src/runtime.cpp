@@ -82,7 +82,7 @@ uint32_t cluck::fail_size_overflow(clu_slot *out)
 
 // Some platforms, macOS among them, need the collector initialized from the
 // main program before anything is allocated.
-extern "C" void CLU_RT_init_v2(void)
+extern "C" void CLU_RT_init_v1(void)
 {
     GC_INIT();
     out_of_memory = start_up_message("out of memory");

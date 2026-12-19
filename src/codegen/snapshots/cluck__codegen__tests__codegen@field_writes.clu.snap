@@ -30,12 +30,12 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v2_proc_set_point.value = constant { ptr, ptr } { ptr @CLU_v2_proc_set_point.word, ptr null }
-  @CLU_v2_proc_write_bag.value = constant { ptr, ptr } { ptr @CLU_v2_proc_write_bag.word, ptr null }
+  @CLU_v1_proc_set_point.value = constant { ptr, ptr } { ptr @CLU_v1_proc_set_point.word, ptr null }
+  @CLU_v1_proc_write_bag.value = constant { ptr, ptr } { ptr @CLU_v1_proc_write_bag.word, ptr null }
   @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
-  @CLU_v2_proc_indexed_write.value = constant { ptr, ptr } { ptr @CLU_v2_proc_indexed_write.word, ptr null }
+  @CLU_v1_proc_indexed_write.value = constant { ptr, ptr } { ptr @CLU_v1_proc_indexed_write.word, ptr null }
 
-  define i32 @CLU_v2_proc_set_point(ptr %out, ptr %p, i64 %x, i64 %y) {
+  define i32 @CLU_v1_proc_set_point(ptr %out, ptr %p, i64 %x, i64 %y) {
   entry:
     %p1 = alloca ptr, align 8
     store ptr %p, ptr %p1, align 8
@@ -53,7 +53,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v2_proc_write_bag(ptr %out, ptr %b, i1 %active, i8 %grade, i64 %count, i1 %empty, double %score, ptr %name) {
+  define i32 @CLU_v1_proc_write_bag(ptr %out, ptr %b, i1 %active, i8 %grade, i64 %count, i1 %empty, double %score, ptr %name) {
   entry:
     %b1 = alloca ptr, align 8
     store ptr %b, ptr %b1, align 8
@@ -97,7 +97,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v2_proc_indexed_write(ptr %out, ptr %ps, i64 %v) {
+  define i32 @CLU_v1_proc_indexed_write(ptr %out, ptr %ps, i64 %v) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %ps1 = alloca ptr, align 8
@@ -132,14 +132,14 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v2_proc_set_point.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
+  define private i32 @CLU_v1_proc_set_point.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v2_proc_set_point(ptr %out, ptr %value, i64 %word1, i64 %word2)
+    %status = call i32 @CLU_v1_proc_set_point(ptr %out, ptr %value, i64 %word1, i64 %word2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v2_proc_write_bag.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word3, i64 %word5, i64 %word6, i64 %word8, i64 %word10) {
+  define private i32 @CLU_v1_proc_write_bag.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word3, i64 %word5, i64 %word6, i64 %word8, i64 %word10) {
   entry:
     %value = inttoptr i64 %word to ptr
     %value2 = trunc i64 %word1 to i1
@@ -147,7 +147,7 @@ ir: |
     %value7 = trunc i64 %word6 to i1
     %value9 = bitcast i64 %word8 to double
     %value11 = inttoptr i64 %word10 to ptr
-    %status = call i32 @CLU_v2_proc_write_bag(ptr %out, ptr %value, i1 %value2, i8 %value4, i64 %word5, i1 %value7, double %value9, ptr %value11)
+    %status = call i32 @CLU_v1_proc_write_bag(ptr %out, ptr %value, i1 %value2, i8 %value4, i64 %word5, i1 %value7, double %value9, ptr %value11)
     ret i32 %status
   }
 
@@ -155,9 +155,9 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v2_proc_indexed_write.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @CLU_v1_proc_indexed_write.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v2_proc_indexed_write(ptr %out, ptr %value, i64 %word1)
+    %status = call i32 @CLU_v1_proc_indexed_write(ptr %out, ptr %value, i64 %word1)
     ret i32 %status
   }

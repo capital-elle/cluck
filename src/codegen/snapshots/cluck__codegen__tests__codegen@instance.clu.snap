@@ -23,10 +23,10 @@ ir: |
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @"CLU_v2_generic_next$374d2d3278655ffe.definition" = constant { ptr, i64 } { ptr @"CLU_v2_generic_next$374d2d3278655ffe", i64 16 }
-  @CLU_v2_proc_run.value = constant { ptr, ptr } { ptr @CLU_v2_proc_run.word, ptr null }
+  @"CLU_v1_generic_next$374d2d3278655ffe.definition" = constant { ptr, i64 } { ptr @"CLU_v1_generic_next$374d2d3278655ffe", i64 16 }
+  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
 
-  define i32 @"CLU_v2_generic_next$374d2d3278655ffe"(ptr %out, ptr %inst) {
+  define i32 @"CLU_v1_generic_next$374d2d3278655ffe"(ptr %out, ptr %inst) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %actuals.addr = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, i8, [2 x i8], [2 x ptr] }, ptr %inst, i32 0, i32 2
@@ -108,14 +108,14 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v2_proc_run(ptr %out) {
+  define i32 @CLU_v1_proc_run(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %actuals = alloca [2 x i64], align 8
     store i64 1, ptr %actuals, align 8
     %slot = getelementptr inbounds i64, ptr %actuals, i64 1
     store i64 1, ptr %slot, align 8
-    %status = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @"CLU_v2_generic_next$374d2d3278655ffe.definition", ptr null, ptr %actuals, i64 1, ptr null, i64 0)
+    %status = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @"CLU_v1_generic_next$374d2d3278655ffe.definition", ptr null, ptr %actuals, i64 1, ptr null, i64 0)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -169,9 +169,9 @@ ir: |
 
   declare i32 @CLU_RT_find_instance(ptr, ptr, ptr, ptr, i64, ptr, i64)
 
-  define private i32 @CLU_v2_proc_run.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v2_proc_run(ptr %out)
+    %status = call i32 @CLU_v1_proc_run(ptr %out)
     ret i32 %status
   }
 

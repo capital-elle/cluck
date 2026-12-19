@@ -23,10 +23,10 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [16 x i8] } { i64 16, [16 x i8] c"no return values" }, align 8
-  @CLU_v2_proc_sign_and_size.value = constant { ptr, ptr } { ptr @CLU_v2_proc_sign_and_size.word, ptr null }
-  @CLU_v2_proc_stop.value = constant { ptr, ptr } { ptr @CLU_v2_proc_stop.word, ptr null }
+  @CLU_v1_proc_sign_and_size.value = constant { ptr, ptr } { ptr @CLU_v1_proc_sign_and_size.word, ptr null }
+  @CLU_v1_proc_stop.value = constant { ptr, ptr } { ptr @CLU_v1_proc_stop.word, ptr null }
 
-  define i32 @CLU_v2_proc_sign_and_size(ptr %out, i64 %n) {
+  define i32 @CLU_v1_proc_sign_and_size(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -76,7 +76,7 @@ ir: |
     br label %ifcont
   }
 
-  define i32 @CLU_v2_proc_stop(ptr %out) {
+  define i32 @CLU_v1_proc_stop(ptr %out) {
   entry:
     ret i32 0
   }
@@ -84,15 +84,15 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v2_proc_sign_and_size.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @CLU_v1_proc_sign_and_size.word(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v2_proc_sign_and_size(ptr %out, i64 %word)
+    %status = call i32 @CLU_v1_proc_sign_and_size(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v2_proc_stop.word(ptr %out, ptr %inst) {
+  define private i32 @CLU_v1_proc_stop.word(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v2_proc_stop(ptr %out)
+    %status = call i32 @CLU_v1_proc_stop(ptr %out)
     ret i32 %status
   }
 

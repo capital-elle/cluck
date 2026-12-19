@@ -363,7 +363,7 @@ fn declare_local<'ctx>(
             &signature.value_type(),
             &parameters.required,
         );
-        context.runtime_function(&format!("CLU_v2_generic_{name}${hash:016x}"), ty)?
+        context.runtime_function(&format!("CLU_v1_generic_{name}${hash:016x}"), ty)?
     } else {
         declare_function(name, signature, context)?
     };
@@ -461,7 +461,7 @@ mod tests {
             assert!(context.module.get_functions().any(|f| f
                 .get_name()
                 .to_bytes()
-                .starts_with(format!("CLU_v2_generic_{name}$").as_bytes())));
+                .starts_with(format!("CLU_v1_generic_{name}$").as_bytes())));
         }
     }
 

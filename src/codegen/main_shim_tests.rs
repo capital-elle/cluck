@@ -68,7 +68,7 @@ extern "C" fn mock_uncaught_failure(message: *const std::ffi::c_void) -> i32 {
 fn run_main_with_calls(codegen_ctx: &CodeGenContext) -> (i32, RuntimeCalls) {
     let engine = jit_engine(&codegen_ctx.module);
     let mocks = [
-        ("CLU_RT_init_v2", mock_runtime_init as *const () as usize),
+        ("CLU_RT_init_v1", mock_runtime_init as *const () as usize),
         ("CLU_RT_finish", mock_finish as *const () as usize),
         (
             "CLU_RT_uncaught_failure",
@@ -92,7 +92,7 @@ fn run_main_with_calls(codegen_ctx: &CodeGenContext) -> (i32, RuntimeCalls) {
             .call()
     };
     let calls = CALLS.with_borrow(RuntimeCalls::clone);
-    assert_eq!(calls.init, 1, "main should call CLU_RT_init_v2 once");
+    assert_eq!(calls.init, 1, "main should call CLU_RT_init_v1 once");
     (exit_code, calls)
 }
 
@@ -125,21 +125,21 @@ fn start_up_returning_int_emits_verified_i32_main() {
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    @CLU_v2_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v2_proc_start_up.word, ptr null }
+    @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
 
-    define i32 @CLU_v2_proc_start_up(ptr %out) {
+    define i32 @CLU_v1_proc_start_up(ptr %out) {
     entry:
       store i64 42, ptr %out, align 8
       ret i32 0
     }
 
-    define private i32 @CLU_v2_proc_start_up.word(ptr %out, ptr %inst) {
+    define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
     entry:
-      %status = call i32 @CLU_v2_proc_start_up(ptr %out)
+      %status = call i32 @CLU_v1_proc_start_up(ptr %out)
       ret i32 %status
     }
 
-    declare void @CLU_RT_init_v2()
+    declare void @CLU_RT_init_v1()
 
     declare i32 @CLU_RT_finish(i32)
 
@@ -150,8 +150,8 @@ fn start_up_returning_int_emits_verified_i32_main() {
     define i32 @main() {
     entry:
       %out = alloca [1 x i64], align 8
-      call void @CLU_RT_init_v2()
-      %status = call i32 @CLU_v2_proc_start_up(ptr %out)
+      call void @CLU_RT_init_v1()
+      %status = call i32 @CLU_v1_proc_start_up(ptr %out)
       switch i32 %status, label %bad_status [
         i32 0, label %normal
         i32 1, label %failure
