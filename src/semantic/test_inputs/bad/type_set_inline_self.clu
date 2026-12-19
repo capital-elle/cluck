@@ -1,0 +1,4 @@
+a = cluster [t: type] is g
+    rep = int
+    g = proc () where t in {s | s has op[a[int]]: proctype ()} end g
+end a

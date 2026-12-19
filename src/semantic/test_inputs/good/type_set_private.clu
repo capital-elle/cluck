@@ -1,0 +1,6 @@
+a = cluster [t: type] is g
+    rep = int
+    g = proc ()
+        needs = {s | s has op[a[int]]: proctype ()}
+    end g
+end a

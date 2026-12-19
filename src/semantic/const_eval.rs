@@ -594,7 +594,11 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         }
     }
 
-    pub(super) fn type_set(&self, set: &ast::TypeSet) -> Result<Arc<TypeSet>, SemanticError> {
+    pub(super) fn type_set(
+        &self,
+        set: &ast::TypeSet,
+        interface: Option<&str>,
+    ) -> Result<Arc<TypeSet>, SemanticError> {
         let serial = self.analyzer.next_type_set.get();
         self.analyzer.next_type_set.set(serial + 1);
         let id = Arc::new(FormalId {
@@ -607,8 +611,14 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         local.binder = Some(&id);
         local.evaluate_group(&set.equates)?;
         let mut result = vec![];
-        self.analyzer
-            .resolve_declarations(&local, &id, &set.declarations, &[], &mut result)?;
+        self.analyzer.resolve_declarations(
+            &local,
+            interface,
+            &id,
+            &set.declarations,
+            &[],
+            &mut result,
+        )?;
         Ok(Arc::new(TypeSet {
             binder: super::sem_tree::Parameter::Type(id.clone()),
             requirements: result,
@@ -618,7 +628,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
 
     fn equate(&self, value: &ast::Constant) -> Result<EquateValue, SemanticError> {
         match value {
-            ast::Constant::TypeSet(set) => self.type_set(set).map(EquateValue::TypeSet),
+            ast::Constant::TypeSet(set) => self.type_set(set, None).map(EquateValue::TypeSet),
             ast::Constant::Type(typ) => self.typespec(typ).map(EquateValue::Type),
             ast::Constant::Bracketed(exp) => {
                 if let ast::Expression::Primary(ast::Primary::Instance(name, args)) = &exp.node {

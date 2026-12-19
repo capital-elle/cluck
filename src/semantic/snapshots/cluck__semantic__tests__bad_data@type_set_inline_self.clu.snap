@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_inline_self.clu
+---
+src: |
+  a = cluster [t: type] is g
+      rep = int
+      g = proc () where t in {s | s has op[a[int]]: proctype ()} end g
+  end a
+err: |
+  cluster 'a' restricts itself through an operation name at line 3, columns 42-48
