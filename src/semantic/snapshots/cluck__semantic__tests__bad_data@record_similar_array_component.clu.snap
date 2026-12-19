@@ -9,4 +9,4 @@ src: |
       return (record[n: int, xs: array[int]]$similar(a, b))
   end start_up
 err: |
-  type Record({n: Int, xs: Array(Int)}) has no operation 'similar' at line 3, columns 13-57
+  field 'xs' requires 'Array(Int)$similar': type Array(Int) has no operation 'similar' at line 3, columns 13-57

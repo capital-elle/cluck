@@ -1,0 +1,18 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/where_constant_callback.clu
+---
+src: |
+  choice = oneof[empty: null, item: value]
+  value = cluster is equal
+      rep = int
+      equal = proc (x, y: cvt) returns (bool) return (x = y) end equal
+  end value
+  bad = proc ()
+      cmp = choice$equal
+      empty = choice$make_empty(nil)
+      same = cmp(empty, empty)
+  end bad
+err: |
+  'oneof$equal' cannot be used in a constant expression at line 9, columns 12-29

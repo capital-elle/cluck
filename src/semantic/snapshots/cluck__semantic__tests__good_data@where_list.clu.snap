@@ -1,0 +1,987 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/where_list.clu
+---
+src: |
+  list = cluster [t: type] is empty, cons, similar
+      rep = oneof[pair: pair, empty: null]
+      pair = struct[car: t, cdr: list[t]]
+
+      empty = proc () returns (cvt)
+          return (rep$make_empty(nil))
+      end empty
+      cons = proc (x: t, rest: list[t]) returns (cvt)
+          return (rep$make_pair(pair${car: x, cdr: rest}))
+      end cons
+      similar = proc (a, b: cvt) returns (bool)
+          where t has similar: proctype (t, t) returns (bool)
+          return (rep$similar(a, b))
+      end similar
+  end list
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "list",
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "list$empty",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "list",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              arg_list: [],
+                              returns: [
+                                  Cluster(
+                                      list(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "list",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      list(
+                                                          [
+                                                              Type(
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "list",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ),
+                                                          ],
+                                                      ),
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Oneof(
+                                                              {
+                                                                  empty: Null,
+                                                                  pair: Struct(
+                                                                      {
+                                                                          car: Parameter(
+                                                                              FormalId {
+                                                                                  owner: "list",
+                                                                                  name: "t",
+                                                                              },
+                                                                          ),
+                                                                          cdr: Cluster(
+                                                                              list(
+                                                                                  [
+                                                                                      Type(
+                                                                                          Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "list",
+                                                                                                  name: "t",
+                                                                                              },
+                                                                                          ),
+                                                                                      ),
+                                                                                  ],
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      oneof$make_empty,
+                                                                      Oneof(
+                                                                          {
+                                                                              empty: Null,
+                                                                              pair: Struct(
+                                                                                  {
+                                                                                      car: Parameter(
+                                                                                          FormalId {
+                                                                                              owner: "list",
+                                                                                              name: "t",
+                                                                                          },
+                                                                                      ),
+                                                                                      cdr: Cluster(
+                                                                                          list(
+                                                                                              [
+                                                                                                  Type(
+                                                                                                      Parameter(
+                                                                                                          FormalId {
+                                                                                                              owner: "list",
+                                                                                                              name: "t",
+                                                                                                          },
+                                                                                                      ),
+                                                                                                  ),
+                                                                                              ],
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Null,
+                                                                          exp: Primary(
+                                                                              Nil,
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "list$cons",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "list",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "list",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                                  Decl {
+                                      names: [
+                                          "rest",
+                                      ],
+                                      typ: Cluster(
+                                          list(
+                                              [
+                                                  Type(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "list",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ),
+                                              ],
+                                          ),
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      list(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "list",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      list(
+                                                          [
+                                                              Type(
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "list",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ),
+                                                          ],
+                                                      ),
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Oneof(
+                                                              {
+                                                                  empty: Null,
+                                                                  pair: Struct(
+                                                                      {
+                                                                          car: Parameter(
+                                                                              FormalId {
+                                                                                  owner: "list",
+                                                                                  name: "t",
+                                                                              },
+                                                                          ),
+                                                                          cdr: Cluster(
+                                                                              list(
+                                                                                  [
+                                                                                      Type(
+                                                                                          Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "list",
+                                                                                                  name: "t",
+                                                                                              },
+                                                                                          ),
+                                                                                      ),
+                                                                                  ],
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      oneof$make_pair,
+                                                                      Oneof(
+                                                                          {
+                                                                              empty: Null,
+                                                                              pair: Struct(
+                                                                                  {
+                                                                                      car: Parameter(
+                                                                                          FormalId {
+                                                                                              owner: "list",
+                                                                                              name: "t",
+                                                                                          },
+                                                                                      ),
+                                                                                      cdr: Cluster(
+                                                                                          list(
+                                                                                              [
+                                                                                                  Type(
+                                                                                                      Parameter(
+                                                                                                          FormalId {
+                                                                                                              owner: "list",
+                                                                                                              name: "t",
+                                                                                                          },
+                                                                                                      ),
+                                                                                                  ),
+                                                                                              ],
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Struct(
+                                                                              {
+                                                                                  car: Parameter(
+                                                                                      FormalId {
+                                                                                          owner: "list",
+                                                                                          name: "t",
+                                                                                      },
+                                                                                  ),
+                                                                                  cdr: Cluster(
+                                                                                      list(
+                                                                                          [
+                                                                                              Type(
+                                                                                                  Parameter(
+                                                                                                      FormalId {
+                                                                                                          owner: "list",
+                                                                                                          name: "t",
+                                                                                                      },
+                                                                                                  ),
+                                                                                              ),
+                                                                                          ],
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              FieldConstructor {
+                                                                                  typ: Struct(
+                                                                                      {
+                                                                                          car: Parameter(
+                                                                                              FormalId {
+                                                                                                  owner: "list",
+                                                                                                  name: "t",
+                                                                                              },
+                                                                                          ),
+                                                                                          cdr: Cluster(
+                                                                                              list(
+                                                                                                  [
+                                                                                                      Type(
+                                                                                                          Parameter(
+                                                                                                              FormalId {
+                                                                                                                  owner: "list",
+                                                                                                                  name: "t",
+                                                                                                              },
+                                                                                                          ),
+                                                                                                      ),
+                                                                                                  ],
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ),
+                                                                                  fields: [
+                                                                                      FieldInit {
+                                                                                          indices: [
+                                                                                              0,
+                                                                                          ],
+                                                                                          value: TypedExpression {
+                                                                                              typ: Parameter(
+                                                                                                  FormalId {
+                                                                                                      owner: "list",
+                                                                                                      name: "t",
+                                                                                                  },
+                                                                                              ),
+                                                                                              exp: Primary(
+                                                                                                  Identifier(
+                                                                                                      "x",
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      },
+                                                                                      FieldInit {
+                                                                                          indices: [
+                                                                                              1,
+                                                                                          ],
+                                                                                          value: TypedExpression {
+                                                                                              typ: Cluster(
+                                                                                                  list(
+                                                                                                      [
+                                                                                                          Type(
+                                                                                                              Parameter(
+                                                                                                                  FormalId {
+                                                                                                                      owner: "list",
+                                                                                                                      name: "t",
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                          ),
+                                                                                                      ],
+                                                                                                  ),
+                                                                                              ),
+                                                                                              exp: Primary(
+                                                                                                  Identifier(
+                                                                                                      "rest",
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "list$similar",
+                              parameters: Parameters {
+                                  formals: [
+                                      Type(
+                                          FormalId {
+                                              owner: "list",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  required: [
+                                      Requirement {
+                                          formal: FormalId {
+                                              owner: "list",
+                                              name: "t",
+                                          },
+                                          name: "similar",
+                                          actuals: [],
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "list",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "list",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ],
+                                                  results: [
+                                                      Bool,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              },
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "a",
+                                          "b",
+                                      ],
+                                      typ: Oneof(
+                                          {
+                                              empty: Null,
+                                              pair: Struct(
+                                                  {
+                                                      car: Parameter(
+                                                          FormalId {
+                                                              owner: "list",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                      cdr: Cluster(
+                                                          list(
+                                                              [
+                                                                  Type(
+                                                                      Parameter(
+                                                                          FormalId {
+                                                                              owner: "list",
+                                                                              name: "t",
+                                                                          },
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              list(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "list",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Bool,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Indirect(
+                                                              TypedExpression {
+                                                                  typ: Procedure(
+                                                                      RoutineType {
+                                                                          args: [
+                                                                              Oneof(
+                                                                                  {
+                                                                                      empty: Null,
+                                                                                      pair: Struct(
+                                                                                          {
+                                                                                              car: Parameter(
+                                                                                                  FormalId {
+                                                                                                      owner: "list",
+                                                                                                      name: "t",
+                                                                                                  },
+                                                                                              ),
+                                                                                              cdr: Cluster(
+                                                                                                  list(
+                                                                                                      [
+                                                                                                          Type(
+                                                                                                              Parameter(
+                                                                                                                  FormalId {
+                                                                                                                      owner: "list",
+                                                                                                                      name: "t",
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                          ),
+                                                                                                      ],
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                              Oneof(
+                                                                                  {
+                                                                                      empty: Null,
+                                                                                      pair: Struct(
+                                                                                          {
+                                                                                              car: Parameter(
+                                                                                                  FormalId {
+                                                                                                      owner: "list",
+                                                                                                      name: "t",
+                                                                                                  },
+                                                                                              ),
+                                                                                              cdr: Cluster(
+                                                                                                  list(
+                                                                                                      [
+                                                                                                          Type(
+                                                                                                              Parameter(
+                                                                                                                  FormalId {
+                                                                                                                      owner: "list",
+                                                                                                                      name: "t",
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                          ),
+                                                                                                      ],
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                          ],
+                                                                          results: [
+                                                                              Bool,
+                                                                          ],
+                                                                          signals: [],
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      BuiltinRef(
+                                                                          ResolvedOp(
+                                                                              oneof$similar,
+                                                                              Oneof(
+                                                                                  {
+                                                                                      empty: Null,
+                                                                                      pair: Struct(
+                                                                                          {
+                                                                                              car: Parameter(
+                                                                                                  FormalId {
+                                                                                                      owner: "list",
+                                                                                                      name: "t",
+                                                                                                  },
+                                                                                              ),
+                                                                                              cdr: Cluster(
+                                                                                                  list(
+                                                                                                      [
+                                                                                                          Type(
+                                                                                                              Parameter(
+                                                                                                                  FormalId {
+                                                                                                                      owner: "list",
+                                                                                                                      name: "t",
+                                                                                                                  },
+                                                                                                              ),
+                                                                                                          ),
+                                                                                                      ],
+                                                                                                  ),
+                                                                                              ),
+                                                                                          },
+                                                                                      ),
+                                                                                  },
+                                                                              ),
+                                                                              Operations {
+                                                                                  slots: [
+                                                                                      0,
+                                                                                      1,
+                                                                                  ],
+                                                                                  records: [
+                                                                                      Record {
+                                                                                          source: Builtin(
+                                                                                              ResolvedOp(
+                                                                                                  null$similar,
+                                                                                                  Null,
+                                                                                              ),
+                                                                                          ),
+                                                                                          slots: [],
+                                                                                      },
+                                                                                      Record {
+                                                                                          source: Builtin(
+                                                                                              ResolvedOp(
+                                                                                                  struct$similar,
+                                                                                                  Struct(
+                                                                                                      {
+                                                                                                          car: Parameter(
+                                                                                                              FormalId {
+                                                                                                                  owner: "list",
+                                                                                                                  name: "t",
+                                                                                                              },
+                                                                                                          ),
+                                                                                                          cdr: Cluster(
+                                                                                                              list(
+                                                                                                                  [
+                                                                                                                      Type(
+                                                                                                                          Parameter(
+                                                                                                                              FormalId {
+                                                                                                                                  owner: "list",
+                                                                                                                                  name: "t",
+                                                                                                                              },
+                                                                                                                          ),
+                                                                                                                      ),
+                                                                                                                  ],
+                                                                                                              ),
+                                                                                                          ),
+                                                                                                      },
+                                                                                                  ),
+                                                                                              ),
+                                                                                          ),
+                                                                                          slots: [
+                                                                                              2,
+                                                                                              3,
+                                                                                          ],
+                                                                                      },
+                                                                                      Record {
+                                                                                          source: Forward(
+                                                                                              0,
+                                                                                          ),
+                                                                                          slots: [],
+                                                                                      },
+                                                                                      Record {
+                                                                                          source: Generic(
+                                                                                              Instance {
+                                                                                                  fingerprint: 1390627937558059348,
+                                                                                                  name: "list$similar",
+                                                                                                  enclosing: Some(
+                                                                                                      list(
+                                                                                                          [
+                                                                                                              Type(
+                                                                                                                  Parameter(
+                                                                                                                      FormalId {
+                                                                                                                          owner: "list",
+                                                                                                                          name: "t",
+                                                                                                                      },
+                                                                                                                  ),
+                                                                                                              ),
+                                                                                                          ],
+                                                                                                      ),
+                                                                                                  ),
+                                                                                                  actuals: [],
+                                                                                              },
+                                                                                          ),
+                                                                                          slots: [
+                                                                                              2,
+                                                                                          ],
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Oneof(
+                                                                      {
+                                                                          empty: Null,
+                                                                          pair: Struct(
+                                                                              {
+                                                                                  car: Parameter(
+                                                                                      FormalId {
+                                                                                          owner: "list",
+                                                                                          name: "t",
+                                                                                      },
+                                                                                  ),
+                                                                                  cdr: Cluster(
+                                                                                      list(
+                                                                                          [
+                                                                                              Type(
+                                                                                                  Parameter(
+                                                                                                      FormalId {
+                                                                                                          owner: "list",
+                                                                                                          name: "t",
+                                                                                                      },
+                                                                                                  ),
+                                                                                              ),
+                                                                                          ],
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "a",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Oneof(
+                                                                      {
+                                                                          empty: Null,
+                                                                          pair: Struct(
+                                                                              {
+                                                                                  car: Parameter(
+                                                                                      FormalId {
+                                                                                          owner: "list",
+                                                                                          name: "t",
+                                                                                      },
+                                                                                  ),
+                                                                                  cdr: Cluster(
+                                                                                      list(
+                                                                                          [
+                                                                                              Type(
+                                                                                                  Parameter(
+                                                                                                      FormalId {
+                                                                                                          owner: "list",
+                                                                                                          name: "t",
+                                                                                                      },
+                                                                                                  ),
+                                                                                              ),
+                                                                                          ],
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "b",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "list",
+          Cluster {
+              name: "list",
+              routines: {
+                  "cons": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "list",
+                                      name: "t",
+                                  },
+                              ),
+                              Cluster(
+                                  list(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "list",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      list(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "list",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "empty": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      list(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "list",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "similar": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  list(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "list",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                              Cluster(
+                                  list(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "list",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Bool,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "list",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "list": [
+          Type(
+              FormalId {
+                  owner: "list",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "list$similar": [
+          Requirement {
+              formal: FormalId {
+                  owner: "list",
+                  name: "t",
+              },
+              name: "similar",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "list",
+                                  name: "t",
+                              },
+                          ),
+                          Parameter(
+                              FormalId {
+                                  owner: "list",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

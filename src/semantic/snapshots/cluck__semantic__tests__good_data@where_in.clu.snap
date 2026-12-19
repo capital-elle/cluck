@@ -278,6 +278,19 @@ res: |-
                                                                           ),
                                                                       ),
                                                                   ],
+                                                                  operations: Operations {
+                                                                      slots: [
+                                                                          0,
+                                                                      ],
+                                                                      records: [
+                                                                          Record {
+                                                                              source: Forward(
+                                                                                  0,
+                                                                              ),
+                                                                              slots: [],
+                                                                          },
+                                                                      ],
+                                                                  },
                                                               },
                                                           ),
                                                       ),
@@ -362,6 +375,22 @@ res: |-
                                                                           Int,
                                                                       ),
                                                                   ],
+                                                                  operations: Operations {
+                                                                      slots: [
+                                                                          0,
+                                                                      ],
+                                                                      records: [
+                                                                          Record {
+                                                                              source: Builtin(
+                                                                                  ResolvedOp(
+                                                                                      int$lt,
+                                                                                      Int,
+                                                                                  ),
+                                                                              ),
+                                                                              slots: [],
+                                                                          },
+                                                                      ],
+                                                                  },
                                                               },
                                                           ),
                                                       ),

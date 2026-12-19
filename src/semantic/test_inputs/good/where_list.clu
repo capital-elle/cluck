@@ -1,0 +1,15 @@
+list = cluster [t: type] is empty, cons, similar
+    rep = oneof[pair: pair, empty: null]
+    pair = struct[car: t, cdr: list[t]]
+
+    empty = proc () returns (cvt)
+        return (rep$make_empty(nil))
+    end empty
+    cons = proc (x: t, rest: list[t]) returns (cvt)
+        return (rep$make_pair(pair${car: x, cdr: rest}))
+    end cons
+    similar = proc (a, b: cvt) returns (bool)
+        where t has similar: proctype (t, t) returns (bool)
+        return (rep$similar(a, b))
+    end similar
+end list

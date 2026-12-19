@@ -1,0 +1,6 @@
+bad = proc [t: type] (x: t) returns (bool)
+    where t has similar: proctype (t, t) returns (bool) signals (oops)
+    choice = oneof[empty: null, full: struct[item: t]]
+    a: choice := choice$make_empty(nil)
+    return (choice$similar(a, a))
+end bad

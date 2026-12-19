@@ -703,18 +703,18 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         name: &str,
         bindings: Bindings<'_>,
         span: Option<SourceSpan>,
-    ) -> Result<(), SemanticError> {
+    ) -> Result<super::requirements::Operations, SemanticError> {
         for scope in std::iter::successors(Some(self), |scope| scope.parent) {
             if let Some(id) = scope.binder {
                 if bindings
                     .iter()
                     .any(|(_, a)| a.as_type().is_some_and(|t| t.mentions(id)))
                 {
-                    scope.pending_checks.borrow_mut().push(ast::Spanned::new(
-                        Check::new(name, bindings, String::new()),
-                        span,
-                    ));
-                    return Ok(());
+                    scope
+                        .pending_checks
+                        .borrow_mut()
+                        .push(ast::Spanned::new(Check::new(name, bindings), span));
+                    return Ok(Default::default());
                 }
             }
         }
@@ -1362,7 +1362,11 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
 }
 
 fn check_constant_signature(op: &ResolvedOp) -> Result<(), SemanticError> {
-    let constant = is_constant_type(op.owner())
+    let constant = op.operations.as_ref().is_none_or(|ops| {
+        ops.records
+            .iter()
+            .all(|r| matches!(r.source, super::requirements::Source::Builtin(_)))
+    }) && is_constant_type(op.owner())
         && op.args().iter().all(is_constant_type)
         && op.returns().iter().all(is_constant_type);
     if !constant {

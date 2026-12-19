@@ -186,6 +186,22 @@ res: |-
                                                           String,
                                                       ),
                                                   ],
+                                                  operations: Operations {
+                                                      slots: [
+                                                          0,
+                                                      ],
+                                                      records: [
+                                                          Record {
+                                                              source: Builtin(
+                                                                  ResolvedOp(
+                                                                      string$chars,
+                                                                      String,
+                                                                  ),
+                                                              ),
+                                                              slots: [],
+                                                          },
+                                                      ],
+                                                  },
                                               },
                                           ),
                                       ),
