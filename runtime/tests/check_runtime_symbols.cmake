@@ -14,6 +14,10 @@ foreach(symbol
     CLU_RT_int_from_to CLU_RT_int_from_to_by CLU_RT_string_chars
     CLU_RT_array_elements CLU_RT_array_indexes CLU_RT_sequence_elements CLU_RT_sequence_indexes
     CLU_RT_real_parse CLU_RT_real_unparse CLU_RT_real_exponent CLU_RT_real_mantissa
+    CLU_RT_fields_compare CLU_RT_fields_copy CLU_RT_tagged_compare
+    CLU_RT_tagged_copy CLU_RT_fields_get CLU_RT_fields_set
+    CLU_RT_shallow_copy CLU_RT_fields_replace CLU_RT_tagged_change
+    CLU_RT_tagged_make CLU_RT_tagged_is CLU_RT_tagged_value
     CLU_RT_record_constructor_new CLU_RT_struct_constructor_new
     CLU_RT_find_instance CLU_RT_instance_block
     CLU_RT_sequence_new CLU_RT_sequence_constructor_addh CLU_RT_sequence_fill CLU_RT_sequence_e2s

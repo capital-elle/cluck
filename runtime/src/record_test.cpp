@@ -1,4 +1,5 @@
 #include "record.h"
+#include "instance.h"
 #include "test_gc.h"
 #include "test_ops.h"
 #include "test_strings.h"
@@ -105,4 +106,93 @@ TEST(RecordRuntimeDeathTest, InvalidPointerFreeFlagAborts)
         clu_slot out[1] = {};
         EXPECT_DEATH(alloc(out, 1, 2), "invalid pointer_free flag");
     }
+}
+
+namespace
+{
+uint32_t copy_byte(clu_slot *out, cluck::Instance *inst, uint64_t arg)
+{
+    EXPECT_EQ(arg, 255u);
+    out->i = -1;
+    out->b = inst->started;
+    return CLU_NORMAL;
+}
+
+uint32_t unexpected_signal(clu_slot *, cluck::Instance *, uint64_t, uint64_t)
+{
+    return CLU_FIRST_SIGNAL;
+}
+
+struct SingleField
+{
+    cluck::Actual fields[2] = {{}, {cluck::ActualKind::Type,
+                                    reinterpret_cast<uintptr_t>(&CLU_RT_type_char)}};
+    cluck::Instance owner{};
+    cluck::Instance callback{};
+    cluck::RoutineRecord record{};
+    const cluck::RoutineRecord *ops[1] = {&record};
+    cluck::Instance operation{};
+
+    explicit SingleField(const void *entry)
+    {
+        owner.actuals = fields;
+        owner.actual_count = 2;
+        callback.started = 42;
+        record = {entry, &callback};
+        operation.enclosing = &owner;
+        operation.operations = ops;
+    }
+};
+} // namespace
+
+TEST(RecordRuntimeTest, CopyUsesTheCallbackInstanceAndOnlyDefinedBytes)
+{
+    SingleField field(reinterpret_cast<const void *>(copy_byte));
+    clu_slot source = {.i = -1};
+    clu_slot out;
+    ASSERT_EQ(CLU_RT_fields_copy(&out, &field.operation, reinterpret_cast<uintptr_t>(&source)),
+              CLU_NORMAL);
+    EXPECT_EQ(static_cast<clu_slot *>(out.p)->b, 42);
+    EXPECT_EQ(cluck::test::gc_kind(out.p), cluck::test::GcKind::PointerFree);
+
+    clu_slot tagged[2] = {{.i = 0}, {.i = 255}};
+    ASSERT_EQ(CLU_RT_tagged_copy(&out, &field.operation, reinterpret_cast<uintptr_t>(tagged)),
+              CLU_NORMAL);
+    EXPECT_EQ(static_cast<clu_slot *>(out.p)[1].i, 42);
+}
+
+TEST(RecordRuntimeDeathTest, ComponentComparisonCannotSignal)
+{
+    SingleField field(reinterpret_cast<const void *>(unexpected_signal));
+    clu_slot source = {.b = 1};
+    uintptr_t word = reinterpret_cast<uintptr_t>(&source);
+    clu_slot out;
+    EXPECT_DEATH(CLU_RT_fields_compare(&out, &field.operation, word, word), "invalid status 2");
+}
+
+TEST(RecordRuntimeTest, ChangingToAByteTagClearsThePreviousWord)
+{
+    SingleField field(nullptr);
+    cluck::Actual selector{};
+    field.operation.actuals = &selector;
+    field.operation.actual_count = 1;
+    clu_slot pair[2] = {{.i = 1}, {.i = -1}};
+    ASSERT_EQ(CLU_RT_tagged_change(nullptr, &field.operation, reinterpret_cast<uintptr_t>(pair),
+                                   UINT64_MAX),
+              CLU_NORMAL);
+    EXPECT_EQ(pair[0].i, 0);
+    EXPECT_EQ(pair[1].i, 255);
+}
+
+TEST(RecordRuntimeDeathTest, InvalidTagSelectorAborts)
+{
+    SingleField field(nullptr);
+    cluck::Actual selector{};
+    selector.word = 1;
+    field.operation.actuals = &selector;
+    field.operation.actual_count = 1;
+    clu_slot pair[2] = {};
+    clu_slot out;
+    EXPECT_DEATH(CLU_RT_tagged_is(&out, &field.operation, reinterpret_cast<uintptr_t>(pair)),
+                 "invalid component index");
 }

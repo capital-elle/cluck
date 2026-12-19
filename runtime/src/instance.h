@@ -79,12 +79,13 @@ static_assert(sizeof(Actual) == 16);
 struct Instance
 {
     const Definition *definition;
-    // The cluster's instance for one of its operations, else null.
+    // The owner instance for a cluster or built-in operation, else null.
     Instance *enclosing;
     // A copy of the actuals in order, with a real's -0.0 stored as 0.0.
     const Actual *actuals;
-    // The routines for the definition's where clauses, in the compiler's slot
-    // order. The first lookup supplies them, and later lookups ignore theirs.
+    // Cluster routines start with inherited requirements, then their own.
+    // Constructed operations have one entry per component when needed.
+    // The first lookup supplies the table and later lookups ignore theirs.
     const RoutineRecord *const *operations;
     // The private block, null until CLU_RT_instance_block allocates it.
     void *block;
