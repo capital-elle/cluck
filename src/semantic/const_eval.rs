@@ -807,7 +807,9 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         params: &[Argument],
     ) -> Result<ConstValue, SemanticError> {
         if let TypeSpec::Parameter(id) = owner {
-            if self.binder == Some(id) {
+            if std::iter::successors(Some(self), |scope| scope.parent)
+                .any(|scope| scope.binder == Some(id))
+            {
                 return Err(SemanticError::Unsupported(format!(
                     "selecting '{}${name}' inside its own type set",
                     id.name
