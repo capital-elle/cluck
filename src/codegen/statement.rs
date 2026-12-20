@@ -1,5 +1,6 @@
 //! Code generation for statements, conditional bodies, and shared statement lists.
 
+use super::any::{convert_all, evaluate_all};
 use super::builtin::codegen_builtin_call;
 use super::error::CodeGenError;
 use super::for_loop::Destination;
@@ -79,12 +80,10 @@ impl Statement {
                 args,
             } => {
                 let vars = lookup_vars(names, context)?;
-                let results = context.proc_signature(target)?.results;
-                if vars.iter().zip(&results).any(|(var, typ)| var.typ != *typ) {
-                    // A result assigned to any needs a conversion.
-                    return Err(CodeGenError::Unimplemented);
-                }
                 let values = codegen_call(target, args, Some(vars.len()), context)?;
+                let results = context.proc_signature(target)?.results;
+                let types = vars.iter().map(|var| &var.typ);
+                let values = convert_all(values, &results, types, context)?;
                 store_vars(&vars, values, context)
             }
             Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
@@ -634,18 +633,11 @@ pub(super) fn declare<'ctx>(
     Ok(symbol)
 }
 
-fn evaluate<'ctx>(
+pub(super) fn evaluate<'ctx>(
     exp: &TypedExpression,
     context: &CodeGenContext<'ctx>,
 ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
     BasicValueEnum::try_from(exp.codegen(context)?).map_err(|()| CodeGenError::UnsupportedType)
-}
-
-fn evaluate_all<'ctx>(
-    exps: &[TypedExpression],
-    context: &CodeGenContext<'ctx>,
-) -> Result<Vec<BasicValueEnum<'ctx>>, CodeGenError> {
-    exps.iter().map(|exp| evaluate(exp, context)).collect()
 }
 
 fn lookup_vars<'ctx>(

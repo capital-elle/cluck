@@ -4,6 +4,7 @@ use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::types::BasicTypeEnum;
 use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, FunctionValue, IntValue};
 
+use super::any::evaluate_all;
 use super::bool_ops::emit_bool_op;
 use super::char_ops::emit_char_op;
 use super::error::CodeGenError;
@@ -50,18 +51,15 @@ pub fn codegen_builtin_call<'ctx>(
     if let [first, rest @ ..] = cur_args {
         check_component_args(cur_op, first, rest, context)?;
     }
-    let vals = cur_args
-        .iter()
-        .map(|arg| arg.codegen(context))
-        .collect::<Result<Vec<_>, _>>()?;
-    let mut result = emit_builtin(cur_op, &vals, context)?;
+    let evaluate = |args| -> Result<Vec<_>, CodeGenError> {
+        let values = evaluate_all(args, context)?.into_iter();
+        Ok(values.map(|value| value.as_any_value_enum()).collect())
+    };
+    let mut result = emit_builtin(cur_op, &evaluate(cur_args)?, context)?;
     while let Some((outer_op, first, rest)) = chain.pop() {
         check_component_args(outer_op, first, rest, context)?;
-        let mut outer_vals = Vec::with_capacity(1 + rest.len());
-        outer_vals.push(result);
-        for arg in rest {
-            outer_vals.push(arg.codegen(context)?);
-        }
+        let mut outer_vals = vec![result];
+        outer_vals.extend(evaluate(rest)?);
         result = emit_builtin(outer_op, &outer_vals, context)?;
     }
     Ok(result)

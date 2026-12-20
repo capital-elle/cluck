@@ -1,0 +1,22 @@
+holder = cluster is make
+    rep = any
+    make = proc (n: int) returns (cvt, int)
+        return (n, n + 1)
+    end make
+end holder
+
+box_it = proc [t: type] (v: t) returns (any)
+    return (v)
+end box_it
+
+get = proc (x: any) returns (char)
+    return (force[char](x)) except when wrong_type: end
+    f: proctype (any) returns (char) signals (wrong_type) := force[char]
+    return (f('c'))
+end get
+
+last = proc () returns (any)
+    x: any := nil
+    for x in string$chars("ab") do end
+    return (x)
+end last

@@ -342,6 +342,8 @@ returns `CLU_FAILURE`. Dispatch it to the handler for the conversion site.
 - For assignments, calls, `return`, `signal` and `yield`, evaluate the expressions left to
   right, then convert left to right. Only then store the targets, enter the callee or publish
   the slots. A later argument that signals takes precedence over boxing an earlier one.
+  `up` only changes a value's type, so a conversion under it waits too. With `rep = any`, that
+  covers a `cvt` result as well as a written `up(3)`, including one that then becomes an `any`.
   For multiple results, load all live slots before a boxing call reuses the scratch buffer.
 - Array and sequence constructors follow the `create` or `new` and append calls in
   `src/semantic/desugar.rs`. Evaluate and convert one element at a time. A failed append

@@ -200,7 +200,10 @@ impl BufferSizer<'_, '_> {
                 self.expression(right)
             }
             Expression::Up(value) | Expression::Down(value) => self.expression(value),
-            Expression::ToAny(_) => Err(CodeGenError::Unimplemented),
+            Expression::ToAny(value) => {
+                self.call(1)?;
+                self.expression(value)
+            }
             Expression::UnaryExp { .. } | Expression::BinaryExp { .. } => Err(
                 CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
             ),
@@ -211,9 +214,8 @@ impl BufferSizer<'_, '_> {
         match primary {
             Primary::Indirect(value) => self.expression(value),
             Primary::Required(_) => Ok(()),
-            Primary::Force(_) => Err(CodeGenError::Unimplemented),
             Primary::BuiltinRef(op) if op.owner().shared_node().is_some() => self.call(1),
-            Primary::Instance(_) => self.call(1),
+            Primary::Instance(_) | Primary::Force(_) => self.call(1),
             Primary::Parameter(_) | Primary::RoutineRef(_) | Primary::BuiltinRef(_) => Ok(()),
             Primary::Nil
             | Primary::BoolLiteral(_)

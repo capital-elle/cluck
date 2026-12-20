@@ -1,11 +1,13 @@
 //! Code generation for expressions: literals, variables, calls and short-circuit `cand`/`cor`.
 
-use super::builtin::{codegen_builtin_call, codegen_builtin_chain, decode_word, encode_word};
+use super::any::{finish_conversion, unconverted};
+use super::builtin::{codegen_builtin_call, codegen_builtin_chain, decode_word};
 use super::error::CodeGenError;
 use super::instance::builtin_record;
 use super::module::routine_symbol;
 use super::record::codegen_field_constructor;
 use super::routine_value::routine_record;
+use super::statement::evaluate;
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
 use crate::semantic::sem_tree;
@@ -27,15 +29,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 left,
                 right,
             } => codegen_short_circuit(context, left, right, op),
-            sem_tree::Expression::Up(value) => {
-                if !matches!(self.typ, sem_tree::TypeSpec::Cluster(_)) {
-                    return Err(CodeGenError::BuildFailed(format!(
-                        "up to {}, which is not a cluster type",
-                        self.typ
-                    )));
-                }
-                let rep_value = value.codegen(context)?;
-                encode_word(rep_value, &value.typ, context)
+            sem_tree::Expression::Up(_) | sem_tree::Expression::ToAny(_) => {
+                let value = evaluate(unconverted(self), context)?;
+                Ok(finish_conversion(self, value, context)?.as_any_value_enum())
             }
             sem_tree::Expression::Down(value) => {
                 if !matches!(value.typ, sem_tree::TypeSpec::Cluster(_)) {
@@ -48,7 +44,6 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 let value = decode_word(word, &self.typ, context)?;
                 Ok(value.as_any_value_enum())
             }
-            sem_tree::Expression::ToAny(_) => Err(CodeGenError::Unimplemented),
             sem_tree::Expression::UnaryExp { .. } | sem_tree::Expression::BinaryExp { .. } => Err(
                 CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
             ),
@@ -94,7 +89,9 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             sem_tree::Primary::BuiltinRef(op) => {
                 Ok(builtin_record(op, context)?.as_any_value_enum())
             }
-            sem_tree::Primary::Force(_) => Err(CodeGenError::Unimplemented),
+            sem_tree::Primary::Force(target) => {
+                Ok(super::instance::force_record(target, context)?.as_any_value_enum())
+            }
             sem_tree::Primary::Required(index) => {
                 Ok(super::instance::required(*index, context)?.as_any_value_enum())
             }

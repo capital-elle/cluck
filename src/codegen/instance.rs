@@ -315,6 +315,30 @@ fn builtin<'c>(
     field(inst, 7, "routine", c)
 }
 
+/// The descriptor of `typ`, whose address identifies the type at run time.
+pub(super) fn type_descriptor<'c>(
+    typ: &TypeSpec,
+    c: &CodeGenContext<'c>,
+) -> Result<PointerValue<'c>> {
+    descriptor(typ, &mut Descriptors::new(), c)
+}
+
+/// The record of `force[target]`.
+pub(super) fn force_record<'c>(
+    target: &TypeSpec,
+    c: &CodeGenContext<'c>,
+) -> Result<PointerValue<'c>> {
+    let inst = find(
+        "CLU_RT_definition_force",
+        None,
+        &[Actual::Type(target.clone())],
+        &[],
+        &mut Descriptors::new(),
+        c,
+    )?;
+    field(inst, 7, "routine", c)
+}
+
 type Descriptors<'c> = std::collections::HashMap<Node, PointerValue<'c>>;
 
 // The cluster descriptor depends only on the ordered parameter kinds. Each
