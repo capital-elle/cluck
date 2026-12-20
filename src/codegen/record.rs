@@ -612,7 +612,8 @@ mod tests {
         let (module, _) = analyze_str(src);
         let module = module.expect("source should analyze");
         let llvm = Context::create();
-        let ctx = snapshot_codegen_context(&llvm, "clu_module");
+        // This module is executed, so use the host target rather than the fixed snapshot target.
+        let ctx = CodeGenContext::new(&llvm, "clu_module", &crate::back_end::setup_target());
         module.codegen(&ctx).expect("source should compile");
         ctx.module.verify().expect("module should verify");
 
