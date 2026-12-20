@@ -218,6 +218,7 @@ pub enum TypeSpec {
     Real,
     Char,
     String,
+    Any,
     Procedure(Box<ProcedureType>),
     Iterator(Box<IteratorType>),
     Array(Box<TypeSpec>),
@@ -554,6 +555,8 @@ pub enum Primary {
     Up(Box<SpannedExpression>),
     /// `down(e)`: views a value of a cluster's type as its rep (CLU §10.10).
     Down(Box<SpannedExpression>),
+    /// `force[type_spec]`: the procedure that gets a value of that type out of an `any` (CLU §10.11).
+    Force(Box<TypeSpec>),
 }
 
 /// A type spec or a constant expression (CLU §8.3), such as an equate's value or an actual

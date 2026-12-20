@@ -1,0 +1,163 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/any.clu
+---
+src: |
+  get_count = force[int]
+  bag = array[any]
+  lookup = proc (key: string, fallback: any) returns (any)
+      x: any := 3
+      force[int](x)
+      f: proctype (any) returns (bag) signals (wrong_type) := force[array[any]]
+      return (force[array[int]](fallback)[1] + force[int](x))
+  end lookup
+res: |-
+  Module {
+      equates: [
+          Equate {
+              name: "get_count",
+              value: Expression(
+                  Primary(
+                      Force(
+                          Int,
+                      ),
+                  ),
+              ),
+          },
+          Equate {
+              name: "bag",
+              value: Type(
+                  Array(
+                      Any,
+                  ),
+              ),
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "lookup",
+                  parameters: [],
+                  restrictions: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "key",
+                          ],
+                          typ: String,
+                      },
+                      Decl {
+                          names: [
+                              "fallback",
+                          ],
+                          typ: Any,
+                      },
+                  ],
+                  returns: [
+                      Any,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "x",
+                              typ: Any,
+                              exp: Primary(
+                                  IntLiteral(
+                                      3,
+                                  ),
+                              ),
+                          },
+                          Invocation {
+                              target: Force(
+                                  Int,
+                              ),
+                              args: [
+                                  Primary(
+                                      Identifier(
+                                          "x",
+                                      ),
+                                  ),
+                              ],
+                          },
+                          InitializeVariable {
+                              name: "f",
+                              typ: Procedure(
+                                  ProcedureType {
+                                      args: [
+                                          Any,
+                                      ],
+                                      returns: [
+                                          Named(
+                                              "bag",
+                                          ),
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "wrong_type",
+                                              types: [],
+                                          },
+                                      ],
+                                  },
+                              ),
+                              exp: Primary(
+                                  Force(
+                                      Array(
+                                          Any,
+                                      ),
+                                  ),
+                              ),
+                          },
+                          Return(
+                              [
+                                  BinaryExp {
+                                      op: Add,
+                                      left: Primary(
+                                          Index {
+                                              target: Invocation {
+                                                  target: Force(
+                                                      Array(
+                                                          Int,
+                                                      ),
+                                                  ),
+                                                  args: [
+                                                      Primary(
+                                                          Identifier(
+                                                              "fallback",
+                                                          ),
+                                                      ),
+                                                  ],
+                                              },
+                                              index: Primary(
+                                                  IntLiteral(
+                                                      1,
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                      right: Primary(
+                                          Invocation {
+                                              target: Force(
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  Primary(
+                                                      Identifier(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+  }

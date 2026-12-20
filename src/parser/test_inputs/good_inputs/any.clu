@@ -1,0 +1,8 @@
+get_count = force[int]
+bag = array[any]
+lookup = proc (key: string, fallback: any) returns (any)
+    x: any := 3
+    force[int](x)
+    f: proctype (any) returns (bag) signals (wrong_type) := force[array[any]]
+    return (force[array[int]](fallback)[1] + force[int](x))
+end lookup

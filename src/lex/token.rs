@@ -20,6 +20,7 @@ pub enum TokenKind {
     Null,
     Char,
     String,
+    Any,
     Array,
     Sequence,
     Record,
@@ -51,6 +52,7 @@ pub enum TokenKind {
     Cvt,
     Up,
     Down,
+    Force,
     LParen,
     RParen,
     LBracket,
@@ -122,6 +124,7 @@ impl TokenKind {
             TokenKind::Null => "null",
             TokenKind::Char => "char",
             TokenKind::String => "string",
+            TokenKind::Any => "any",
             TokenKind::Array => "array",
             TokenKind::Sequence => "sequence",
             TokenKind::Record => "record",
@@ -153,6 +156,7 @@ impl TokenKind {
             TokenKind::Cvt => "cvt",
             TokenKind::Up => "up",
             TokenKind::Down => "down",
+            TokenKind::Force => "force",
             TokenKind::LParen => "(",
             TokenKind::RParen => ")",
             TokenKind::LBracket => "[",
@@ -277,6 +281,8 @@ pub enum Token {
     Char,
     #[regex("(?i)string")]
     String,
+    #[regex("(?i)any")]
+    Any,
     #[regex("(?i)array")]
     Array,
     #[regex("(?i)sequence")]
@@ -340,6 +346,8 @@ pub enum Token {
     Up,
     #[regex("(?i)down")]
     Down,
+    #[regex("(?i)force")]
+    Force,
 
     // Symbols
     #[token("(")]
@@ -537,6 +545,7 @@ impl Token {
             Token::Null => TokenKind::Null,
             Token::Char => TokenKind::Char,
             Token::String => TokenKind::String,
+            Token::Any => TokenKind::Any,
             Token::Array => TokenKind::Array,
             Token::Sequence => TokenKind::Sequence,
             Token::Record => TokenKind::Record,
@@ -568,6 +577,7 @@ impl Token {
             Token::Cvt => TokenKind::Cvt,
             Token::Up => TokenKind::Up,
             Token::Down => TokenKind::Down,
+            Token::Force => TokenKind::Force,
             Token::LParen => TokenKind::LParen,
             Token::RParen => TokenKind::RParen,
             Token::LBracket => TokenKind::LBracket,

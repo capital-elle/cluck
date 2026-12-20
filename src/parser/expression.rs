@@ -3,7 +3,9 @@
 use super::{
     ast::{self, BinaryOp},
     cover, finish_comma_list, parse_comma_list, parse_optional_comma_list,
-    typespec::{is_type_keyword, parse_field_names, parse_identifier, parse_typespec},
+    typespec::{
+        is_type_keyword, parse_element_type, parse_field_names, parse_identifier, parse_typespec,
+    },
     unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
 use crate::lex::{token::Precedence, Token, TokenStream};
@@ -105,6 +107,8 @@ pub(super) fn try_parse_primary(
         ast::Primary::Up(parse_conversion_operand(ts)?)
     } else if ts.eat_if(&Token::Down) {
         ast::Primary::Down(parse_conversion_operand(ts)?)
+    } else if ts.eat_if(&Token::Force) {
+        ast::Primary::Force(parse_element_type(ts)?)
     } else {
         let primary = match ts.peek() {
             Some(Token::IntegerLiteral(i)) => ast::Primary::IntLiteral(*i),

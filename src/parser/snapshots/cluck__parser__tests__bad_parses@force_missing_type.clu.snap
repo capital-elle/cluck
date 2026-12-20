@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/force_missing_type.clu
+---
+src: |
+  get = proc (x: any) returns (int)
+      return (force(x))
+  end get
+err: |
+  unexpected token (, expected [ at line 2, columns 18-19

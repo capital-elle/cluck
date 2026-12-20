@@ -1,0 +1,21 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/any.clu
+---
+src: |
+  any AnY anything
+  force FORCE forced
+tokens: |-
+  [
+      Any,
+      Any,
+      Identifier(
+          "anything",
+      ),
+      Force,
+      Force,
+      Identifier(
+          "forced",
+      ),
+  ]

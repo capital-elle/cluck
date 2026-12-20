@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/force_as_statement.clu
+---
+src: |
+  get = proc (x: any)
+      force[int]
+  end get
+err: |
+  parse failed: expected an invocation, element update, or field update at line 2, columns 5-10
