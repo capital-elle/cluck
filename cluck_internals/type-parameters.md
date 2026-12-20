@@ -358,13 +358,14 @@ returns `CLU_FAILURE`. Dispatch it to the handler for the conversion site.
 
 `force[t]` has type `proctype (any) returns (t) signals (wrong_type)` for every `t` (§10.11).
 A direct call obtains the target descriptor while evaluating the primary, evaluates the
-argument, converts it to `any` if needed and calls `CLU_RT_force(out, target, x)`. Descriptor
-lookup and argument conversion can fail. The type test itself never allocates.
+argument, converts it to `any` if needed and calls `CLU_RT_force(out, target, word)`. The word is
+the box pointer, as in a call through a routine value, so both calls have the same LLVM type.
+Descriptor lookup and argument conversion can fail. The type test itself never allocates.
 
 1. For `force[any]`, return the original box in `out[0].p` with status 0. Thus
    `force[int](force[any](b))` returns 7 in the opening example.
-2. Otherwise compare `x->type` with `target` by pointer equality. On a match, write
-   `x->value` at the target's slot width and return 0. A `char` uses one byte. A cluster
+2. Otherwise compare `box->type` with `target` by pointer equality. On a match, write
+   `box->value` at the target's slot width and return 0. A `char` uses one byte. A cluster
    represented by `char` uses eight.
 3. On a mismatch return status 2 for `wrong_type` without writing a payload. For instance,
    `force[array[any]]` fails on a boxed `array[int]`.

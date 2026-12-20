@@ -4,6 +4,7 @@
 #include "outcome.h"
 
 #include <cstdint>
+#include <cstring>
 
 // Type descriptors and instances, which shared generic code reads for one
 // choice of type and constant parameters. cluck_internals/type-parameters.md
@@ -23,6 +24,27 @@ struct TypeDescriptor
 };
 static_assert(sizeof(TypeDescriptor) == 2);
 
+// The word for a value of type `type` at the start of `slot`. A one-byte value
+// defines only the slot's first byte.
+inline uint64_t load_word(const clu_slot &slot, const TypeDescriptor &type)
+{
+    if (type.width == 1) {
+        return slot.b;
+    }
+    uint64_t word;
+    std::memcpy(&word, &slot, sizeof(word));
+    return word;
+}
+
+inline void store_word(clu_slot &slot, const TypeDescriptor &type, uint64_t word)
+{
+    if (type.width == 1) {
+        slot.b = static_cast<uint8_t>(word);
+    } else {
+        std::memcpy(&slot, &word, sizeof(word));
+    }
+}
+
 struct Instance;
 
 // A procedure or iterator value points to its routine's one record, so
@@ -38,7 +60,7 @@ static_assert(sizeof(RoutineRecord) == 16);
 // A parameterized procedure, iterator or cluster, or a type generator such as
 // array. Its address identifies it, so each has exactly one. The module that
 // defines a CLU routine or cluster emits its definition, and libcluck supplies
-// the type generators below.
+// the type generators and force below.
 struct Definition
 {
     // The shared entry of a procedure or iterator. Null for a cluster or type
@@ -116,6 +138,7 @@ extern "C"
     extern const cluck::TypeDescriptor CLU_RT_type_char;
     extern const cluck::TypeDescriptor CLU_RT_type_string;
     extern const cluck::TypeDescriptor CLU_RT_type_stream;
+    extern const cluck::TypeDescriptor CLU_RT_type_any;
 
     extern const cluck::Definition CLU_RT_definition_array;
     extern const cluck::Definition CLU_RT_definition_sequence;
@@ -125,6 +148,7 @@ extern "C"
     extern const cluck::Definition CLU_RT_definition_variant;
     extern const cluck::Definition CLU_RT_definition_proctype;
     extern const cluck::Definition CLU_RT_definition_itertype;
+    extern const cluck::Definition CLU_RT_definition_force;
 
     // Puts in out[0].p the instance of `definition` for `enclosing` and the
     // `actual_count` actuals, creating it on the first lookup with the
