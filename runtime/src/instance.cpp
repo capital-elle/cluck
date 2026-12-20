@@ -17,6 +17,7 @@ extern "C"
     const cluck::TypeDescriptor CLU_RT_type_char = {.width = 1, .possible_pointer = 0};
     const cluck::TypeDescriptor CLU_RT_type_string = {.width = 8, .possible_pointer = 1};
     const cluck::TypeDescriptor CLU_RT_type_stream = {.width = 8, .possible_pointer = 1};
+    const cluck::TypeDescriptor CLU_RT_type_any = {.width = 8, .possible_pointer = 1};
 
     const cluck::Definition CLU_RT_definition_array = {.entry = nullptr, .private_size = 0};
     const cluck::Definition CLU_RT_definition_sequence = {.entry = nullptr, .private_size = 0};

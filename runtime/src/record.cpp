@@ -63,7 +63,9 @@ extern "C" uint32_t CLU_RT_struct_constructor_new(clu_slot *out, int64_t field_c
 namespace
 {
 using cluck::Instance;
+using cluck::load_word;
 using cluck::RoutineRecord;
+using cluck::store_word;
 using cluck::TypeDescriptor;
 
 uint64_t selector(const Instance &inst)
@@ -82,25 +84,6 @@ const TypeDescriptor &component(const Instance &owner, uint64_t index)
         record_failure("invalid component index");
     }
     return *reinterpret_cast<const TypeDescriptor *>(owner.actuals[2 * index + 1].word);
-}
-
-uint64_t load(const clu_slot &slot, const TypeDescriptor &type)
-{
-    if (type.width == 1) {
-        return slot.b;
-    }
-    uint64_t word;
-    std::memcpy(&word, &slot, sizeof(word));
-    return word;
-}
-
-void store(clu_slot &slot, const TypeDescriptor &type, uint64_t word)
-{
-    if (type.width == 1) {
-        slot.b = static_cast<uint8_t>(word);
-    } else {
-        std::memcpy(&slot, &word, sizeof(word));
-    }
 }
 
 uint32_t check_status(uint32_t status, clu_slot *out, const clu_slot &result)
@@ -134,7 +117,7 @@ uint32_t copy(clu_slot *out, const RoutineRecord &op, const TypeDescriptor &type
     clu_slot result;
     uint32_t status = entry(&result, op.instance, arg);
     if (check_status(status, out, result) == CLU_NORMAL) {
-        word = load(result, type);
+        word = load_word(result, type);
     }
     return status;
 }
@@ -160,7 +143,7 @@ extern "C" uint32_t CLU_RT_fields_compare(clu_slot *out, Instance *inst, uint64_
     const Instance &owner = *inst->enclosing;
     for (uint64_t i = 0; i < owner.actual_count / 2; ++i) {
         const auto &type = component(owner, i);
-        uint32_t status = compare(out, *inst->operations[i], load(a[i], type), load(b[i], type));
+        uint32_t status = compare(out, *inst->operations[i], load_word(a[i], type), load_word(b[i], type));
         if (status != CLU_NORMAL || !out->b) {
             return status;
         }
@@ -183,10 +166,10 @@ extern "C" uint32_t CLU_RT_fields_copy(clu_slot *out, Instance *inst, uint64_t s
     for (uint64_t i = 0; i < count; ++i) {
         const auto &type = component(owner, i);
         uint64_t word;
-        if (copy(out, *inst->operations[i], type, load(fields[i], type), word) != CLU_NORMAL) {
+        if (copy(out, *inst->operations[i], type, load_word(fields[i], type), word) != CLU_NORMAL) {
             return CLU_FAILURE;
         }
-        store(fields[i], type, word);
+        store_word(fields[i], type, word);
     }
     *out = object;
     return CLU_NORMAL;
@@ -203,7 +186,7 @@ extern "C" uint32_t CLU_RT_tagged_compare(clu_slot *out, Instance *inst, uint64_
     }
     uint64_t tag = static_cast<uint64_t>(a[0].i);
     const auto &type = component(*inst->enclosing, tag);
-    return compare(out, *inst->operations[tag], load(a[1], type), load(b[1], type));
+    return compare(out, *inst->operations[tag], load_word(a[1], type), load_word(b[1], type));
 }
 
 extern "C" uint32_t CLU_RT_tagged_copy(clu_slot *out, Instance *inst, uint64_t source)
@@ -213,7 +196,7 @@ extern "C" uint32_t CLU_RT_tagged_copy(clu_slot *out, Instance *inst, uint64_t s
     uint64_t tag = static_cast<uint64_t>(saved);
     const auto &type = component(*inst->enclosing, tag);
     uint64_t word;
-    if (copy(out, *inst->operations[tag], type, load(a[1], type), word) != CLU_NORMAL) {
+    if (copy(out, *inst->operations[tag], type, load_word(a[1], type), word) != CLU_NORMAL) {
         return CLU_FAILURE;
     }
     if (allocate_object(out, *inst->enclosing, 2) != CLU_NORMAL) {
@@ -229,7 +212,7 @@ extern "C" uint32_t CLU_RT_fields_get(clu_slot *out, Instance *inst, uint64_t so
 {
     uint64_t index = selector(*inst);
     const auto &type = component(*inst->enclosing, index);
-    store(*out, type, load(reinterpret_cast<const clu_slot *>(source)[index], type));
+    store_word(*out, type, load_word(reinterpret_cast<const clu_slot *>(source)[index], type));
     return CLU_NORMAL;
 }
 
@@ -237,7 +220,7 @@ extern "C" uint32_t CLU_RT_fields_set(clu_slot *, Instance *inst, uint64_t dest,
 {
     uint64_t index = selector(*inst);
     const auto &type = component(*inst->enclosing, index);
-    store(reinterpret_cast<clu_slot *>(dest)[index], type, value);
+    store_word(reinterpret_cast<clu_slot *>(dest)[index], type, value);
     return CLU_NORMAL;
 }
 
@@ -297,6 +280,6 @@ extern "C" uint32_t CLU_RT_tagged_value(clu_slot *out, Instance *inst, uint64_t 
         return CLU_FIRST_SIGNAL; // wrong_tag
     }
     const auto &type = component(*inst->enclosing, selector(*inst));
-    store(*out, type, load(pair[1], type));
+    store_word(*out, type, load_word(pair[1], type));
     return CLU_NORMAL;
 }
