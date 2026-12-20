@@ -42,6 +42,9 @@ pub enum ConstValue {
         constructor: Arc<ResolvedOp>,
         payload: Arc<ConstValue>,
     },
+    /// A value of another type assigned to an `any` (§9.1), such as an element of
+    /// `sequence[any]$[3]`.
+    Any(Arc<ConstValue>),
     /// A routine named as a value (§8.3.2, §10.3).
     Routine {
         typ: TypeSpec,
@@ -60,13 +63,23 @@ pub enum RoutineName {
     Instance(Arc<Instance>),
     Required(Arc<FormalId>, usize),
     Builtin(Arc<ResolvedOp>),
+    /// `force[type_spec]` (§10.11).
+    Force(TypeSpec),
 }
 
 impl ConstValue {
+    pub(super) fn force(target: TypeSpec) -> Self {
+        ConstValue::Routine {
+            typ: TypeSpec::force(target.clone()),
+            routine: RoutineName::Force(target),
+        }
+    }
+
     pub fn typ(&self) -> TypeSpec {
         match self {
             ConstValue::Parameter(_, typ) | ConstValue::Routine { typ, .. } => typ.clone(),
             ConstValue::Oneof { constructor, .. } => constructor.owner().clone(),
+            ConstValue::Any(_) => TypeSpec::Any,
             ConstValue::Null => TypeSpec::Null,
             ConstValue::Bool(_) => TypeSpec::Bool,
             ConstValue::Int(_) => TypeSpec::Int,
@@ -79,8 +92,9 @@ impl ConstValue {
         }
     }
 
-    pub fn to_primary(&self) -> Primary {
-        match self {
+    pub fn to_expression(&self) -> TypedExpression {
+        let primary = match self {
+            ConstValue::Any(value) => return value.to_expression().into_any(),
             ConstValue::Parameter(id, _) => Primary::Parameter(id.clone()),
             ConstValue::Routine { routine, .. } => match routine {
                 RoutineName::Compiled {
@@ -94,16 +108,14 @@ impl ConstValue {
                 RoutineName::Required(_, slot) => Primary::Required(*slot),
                 RoutineName::Instance(i) => Primary::Instance(i.clone()),
                 RoutineName::Builtin(op) => Primary::BuiltinRef(op.as_ref().clone()),
+                RoutineName::Force(target) => Primary::Force(target.clone()),
             },
             ConstValue::Oneof {
                 constructor,
                 payload,
             } => Primary::BuiltinCall {
                 op: constructor.as_ref().clone(),
-                args: vec![TypedExpression {
-                    typ: payload.typ(),
-                    exp: Expression::Primary(payload.to_primary()),
-                }],
+                args: vec![payload.to_expression()],
             },
             ConstValue::Null => Primary::Nil,
             ConstValue::Bool(b) => Primary::BoolLiteral(*b),
@@ -113,14 +125,12 @@ impl ConstValue {
             ConstValue::String(s) => Primary::StringLiteral(s.clone()),
             ConstValue::Sequence { elem_type, elems } => Primary::SequenceConstructor {
                 elem_type: elem_type.clone(),
-                vals: elems
-                    .iter()
-                    .map(|elem| TypedExpression {
-                        typ: elem_type.clone(),
-                        exp: Expression::Primary(elem.to_primary()),
-                    })
-                    .collect(),
+                vals: elems.iter().map(ConstValue::to_expression).collect(),
             },
+        };
+        TypedExpression {
+            typ: self.typ(),
+            exp: Expression::Primary(primary),
         }
     }
 }
@@ -145,6 +155,7 @@ pub fn is_constant_type(typ: &TypeSpec) -> bool {
             | TypeSpec::Real
             | TypeSpec::Char
             | TypeSpec::String
+            | TypeSpec::Any
             | TypeSpec::Sequence(_)
             | TypeSpec::Oneof(_)
             | TypeSpec::Procedure(_)
@@ -379,6 +390,9 @@ fn collect_references(
                         work.extend(vals.iter().rev());
                         work.extend(low_bound.as_deref());
                     }
+                    ast::Primary::Force(typ) => {
+                        collect_type_references(typ, exp.span, index, found)
+                    }
                     _ => {}
                 }
             }
@@ -477,6 +491,19 @@ impl Outcome {
             Outcome::Value(value) => value.typ(),
             Outcome::Checked(typ) => typ.clone(),
         }
+    }
+
+    /// This outcome assigned to type `want` (CLU §9.1).
+    fn include(self, want: &TypeSpec) -> Result<Self, SemanticError> {
+        let typ = self.typ();
+        if typ == *want || *want != TypeSpec::Any {
+            analyzer::check_expression_type(&typ, want)?;
+            return Ok(self);
+        }
+        Ok(match self {
+            Outcome::Value(value) => Outcome::Value(ConstValue::Any(Arc::new(value))),
+            Outcome::Checked(_) => Outcome::Checked(TypeSpec::Any),
+        })
     }
 }
 
@@ -901,7 +928,9 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             return self.identifier(name).map_err(|e| e.at(exp.span));
         }
         if let ast::Expression::Primary(
-            primary @ (ast::Primary::Instance(..) | ast::Primary::TypeOperation { .. }),
+            primary @ (ast::Primary::Instance(..)
+            | ast::Primary::TypeOperation { .. }
+            | ast::Primary::Force(_)),
         ) = &exp.node
         {
             if let Outcome::Value(v) = self
@@ -930,6 +959,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 RoutineName::Instance(i) => i.formal(),
                 RoutineName::Required(id, _) => Some(id.as_ref()),
                 RoutineName::Builtin(op) => op.owner().formal(),
+                RoutineName::Force(target) => target.formal(),
                 _ => None,
             };
             if let Some(id) = formal {
@@ -1114,7 +1144,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             ast::Primary::Down(_) => {
                 return Err(SemanticError::NonConstantEquate("'down'".to_owned()))
             }
-            ast::Primary::Force(_) => return Err(SemanticError::Unsupported("force".to_owned())),
+            ast::Primary::Force(typ) => ConstValue::force(self.typespec(typ)?),
         };
         Ok(Outcome::Value(value))
     }
@@ -1148,8 +1178,9 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         let mut elems = Vec::with_capacity(vals.len());
         let mut total = 0;
         for val in vals {
-            let outcome = self.expression(val, mode)?;
-            analyzer::check_expression_type(&outcome.typ(), &elem_type)
+            let outcome = self
+                .expression(val, mode)?
+                .include(&elem_type)
                 .map_err(|error| error.at(val.span))?;
             if let Outcome::Value(value) = outcome {
                 // Checked per element, so repeating a large equate can't pile up copies first.
@@ -1261,6 +1292,12 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 ..
             }) => Err(SemanticError::NonConstantEquate(i.name.clone())),
             Outcome::Value(ConstValue::Routine {
+                routine: RoutineName::Force(target),
+                ..
+            }) => Err(SemanticError::NonConstantEquate(format!(
+                "'force[{target}]'"
+            ))),
+            Outcome::Value(ConstValue::Routine {
                 routine:
                     RoutineName::Compiled {
                         abstraction,
@@ -1299,8 +1336,8 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         }
         let result = analyzer::single_result("expression", &signature.results)?.clone();
         for (arg, want) in args.iter().zip(&signature.args) {
-            let outcome = self.expression(arg, Mode::Check)?;
-            analyzer::check_expression_type(&outcome.typ(), want)
+            self.expression(arg, Mode::Check)?
+                .include(want)
                 .map_err(|error| error.at(arg.span))?;
         }
         Ok(Outcome::Checked(result))
@@ -1349,9 +1386,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             );
         let mut values = Vec::with_capacity(arg_count);
         for ((outcome, span), want) in outcomes.zip(op.args()) {
-            let outcome = outcome?;
-            analyzer::check_expression_type(&outcome.typ(), want)
-                .map_err(|error| error.at(span))?;
+            let outcome = outcome?.include(want).map_err(|error| error.at(span))?;
             if let Outcome::Value(value) = outcome {
                 values.push(value);
             }
@@ -1712,6 +1747,7 @@ fn expansion_size(value: &ConstValue, depth: usize) -> Result<usize, SemanticErr
     let children = match value {
         ConstValue::Oneof { payload, .. } => std::slice::from_ref(payload.as_ref()),
         ConstValue::Sequence { elems, .. } => elems.as_ref(),
+        ConstValue::Any(value) => return expansion_size(value, depth),
         _ => return Ok(0),
     };
     if depth == MAX_CONSTANT_NESTING {
@@ -2639,7 +2675,8 @@ mod tests {
         assert_eq!(a, &CluString::from(&b"hi\x00\xff"[..]));
         assert!(Arc::ptr_eq(&a.0, &b.0));
         assert!(Arc::ptr_eq(&a.0, &c.0));
-        let sem_tree::Primary::StringLiteral(literal) = ConstValue::String(c.clone()).to_primary()
+        let sem_tree::Expression::Primary(sem_tree::Primary::StringLiteral(literal)) =
+            ConstValue::String(c.clone()).to_expression().exp
         else {
             panic!("expected string literal primary");
         };

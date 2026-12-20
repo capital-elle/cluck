@@ -1,0 +1,4 @@
+use = proc [t: type] () returns (bool)
+    same = true cor force[t] = force[int]
+    return (same)
+end use

@@ -1,0 +1,6 @@
+c = cluster is get
+    rep = int
+    get = proc (x: any) returns (cvt)
+        return (force[cvt](x))
+    end get
+end c

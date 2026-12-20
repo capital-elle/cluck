@@ -1,0 +1,12 @@
+% Sequence and oneof types are constant types, whatever their components (CLU §8.3.2).
+mixed = sequence[any]$[1, "two", force[int]]
+first = mixed[1]
+longer = sequence[any]$addh(mixed, first)
+tagged = oneof[a: any, b: int]$make_a('c')
+count = sequence[any]$size(longer)
+
+use = proc () returns (any, any, int)
+    s: sequence[any] := mixed
+    o: oneof[a: any, b: int] := tagged
+    return (first, longer[4], count)
+end use

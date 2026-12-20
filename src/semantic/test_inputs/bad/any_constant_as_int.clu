@@ -1,0 +1,5 @@
+use = proc () returns (int)
+    s = sequence[any]$[3]
+    n = s[1] + 1
+    return (n)
+end use

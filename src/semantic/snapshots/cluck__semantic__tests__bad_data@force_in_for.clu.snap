@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/force_in_for.clu
+---
+src: |
+  use = proc (x: any)
+      for n: int in force[int](x) do end
+  end use
+err: |
+  'force' is not an iterator at line 2, columns 19-32

@@ -2026,7 +2026,9 @@ impl<'lib> Analyzer<'lib> {
                 ast::Primary::Invocation { target, args }
                     if !matches!(
                         target.as_ref(),
-                        ast::Primary::Identifier(_) | ast::Primary::TypeOperation { .. }
+                        ast::Primary::Identifier(_)
+                            | ast::Primary::TypeOperation { .. }
+                            | ast::Primary::Force(_)
                     ) =>
                 {
                     suffixes.push(PrimarySuffix::Call(args));
@@ -2097,13 +2099,13 @@ impl<'lib> Analyzer<'lib> {
                     };
                     Ok(typed(typ, read))
                 }
-                Some(Binding::Constant { typ, value }) => {
+                Some(Binding::Constant { value, .. }) => {
                     let allocates = matches!(
                         value,
-                        ConstValue::Sequence { .. } | ConstValue::Oneof { .. }
+                        ConstValue::Sequence { .. } | ConstValue::Oneof { .. } | ConstValue::Any(_)
                     );
                     let value = value.clone();
-                    let expr = typed(typ.clone(), value.to_primary());
+                    let expr = value.to_expression();
                     self.record_routines(&value);
                     if allocates {
                         self.raise_failure();
@@ -2149,17 +2151,17 @@ impl<'lib> Analyzer<'lib> {
             }
             ast::Primary::Up(operand) => self.process_conversion(operand, Conversion::Up),
             ast::Primary::Down(operand) => self.process_conversion(operand, Conversion::Down),
-            ast::Primary::Force(_) => Err(SemanticError::Unsupported("force".to_owned())),
+            ast::Primary::Force(typ) => {
+                let value = ConstValue::force(self.process_typespec(typ)?);
+                Ok(self.routine_value(value))
+            }
         }
     }
 
     /// A routine named as a value, recording the routines it names.
     fn routine_value(&mut self, value: ConstValue) -> TypedExpression {
         self.record_routines(&value);
-        TypedExpression {
-            typ: value.typ(),
-            exp: Expression::Primary(value.to_primary()),
-        }
+        value.to_expression()
     }
 
     /// Record the compiled routines a constant names, so that the module declares them.
@@ -2181,7 +2183,7 @@ impl<'lib> Analyzer<'lib> {
                     });
                 }
                 ConstValue::Routine {
-                    routine: RoutineName::Instance(_),
+                    routine: RoutineName::Instance(_) | RoutineName::Force(_),
                     ..
                 } => self.raise_failure(),
                 ConstValue::Routine {
@@ -2190,6 +2192,7 @@ impl<'lib> Analyzer<'lib> {
                 } if op.owner().shared_node().is_some() => self.raise_failure(),
                 ConstValue::Sequence { elems, .. } => work.extend(elems.iter()),
                 ConstValue::Oneof { payload, .. } => work.push(payload),
+                ConstValue::Any(value) => work.push(value),
                 _ => {}
             }
         }
@@ -2622,6 +2625,7 @@ impl<'lib> Analyzer<'lib> {
                 }
                 Some(name.as_str())
             }
+            ast::Primary::Force(_) => Some("force"),
             _ => None,
         };
         let target = self.process_primary(target)?;
@@ -2867,13 +2871,9 @@ impl<'lib> Analyzer<'lib> {
                 let TypeSpec::Procedure(signature) = value.typ() else {
                     return Err(SemanticError::IteratorCall(name.into()));
                 };
-                let target = TypedExpression {
-                    typ: value.typ(),
-                    exp: Expression::Primary(value.to_primary()),
-                };
                 return Ok(TypeOperation::Indirect(
                     format!("{owner}${name}"),
-                    Box::new(target),
+                    Box::new(value.to_expression()),
                     signature,
                 ));
             }

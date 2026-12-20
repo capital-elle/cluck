@@ -1,0 +1,5 @@
+% The result would differ between instances, so t can't be an operand's parameter (CLU §8.3.2).
+use = proc [t: type] () returns (bool)
+    same = force[t] = force[int]
+    return (same)
+end use

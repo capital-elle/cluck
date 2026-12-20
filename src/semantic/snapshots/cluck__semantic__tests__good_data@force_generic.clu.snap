@@ -1,0 +1,313 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/force_generic.clu
+---
+src: |
+  % An equate can name force[t], even though the procedure differs between instances.
+  get_force = proc [t: type] () returns (proctype (any) returns (t) signals (wrong_type))
+      check = force[t]
+      return (check)
+  end get_force
+
+  use = proc (x: any) returns (int) signals (wrong_type)
+      return (get_force[int]()(x)) resignal wrong_type
+  end use
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "get_force",
+                  parameters: [
+                      Type(
+                          FormalId {
+                              owner: "get_force",
+                              name: "t",
+                          },
+                      ),
+                  ],
+                  arg_list: [],
+                  returns: [
+                      Procedure(
+                          RoutineType {
+                              args: [
+                                  Any,
+                              ],
+                              results: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "get_force",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              signals: [
+                                  ExceptionSpec {
+                                      name: "wrong_type",
+                                      types: [],
+                                  },
+                              ],
+                          },
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Procedure(
+                                          RoutineType {
+                                              args: [
+                                                  Any,
+                                              ],
+                                              results: [
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "get_force",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ],
+                                              signals: [
+                                                  ExceptionSpec {
+                                                      name: "wrong_type",
+                                                      types: [],
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Force(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "get_force",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Any,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "wrong_type",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Except {
+                              statement: Return(
+                                  [
+                                      TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              Invocation {
+                                                  target: Indirect(
+                                                      TypedExpression {
+                                                          typ: Procedure(
+                                                              RoutineType {
+                                                                  args: [
+                                                                      Any,
+                                                                  ],
+                                                                  results: [
+                                                                      Int,
+                                                                  ],
+                                                                  signals: [
+                                                                      ExceptionSpec {
+                                                                          name: "wrong_type",
+                                                                          types: [],
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              Invocation {
+                                                                  target: Indirect(
+                                                                      TypedExpression {
+                                                                          typ: Procedure(
+                                                                              RoutineType {
+                                                                                  args: [],
+                                                                                  results: [
+                                                                                      Procedure(
+                                                                                          RoutineType {
+                                                                                              args: [
+                                                                                                  Any,
+                                                                                              ],
+                                                                                              results: [
+                                                                                                  Int,
+                                                                                              ],
+                                                                                              signals: [
+                                                                                                  ExceptionSpec {
+                                                                                                      name: "wrong_type",
+                                                                                                      types: [],
+                                                                                                  },
+                                                                                              ],
+                                                                                          },
+                                                                                      ),
+                                                                                  ],
+                                                                                  signals: [],
+                                                                              },
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              Instance(
+                                                                                  Instance {
+                                                                                      fingerprint: 16637378405450698959,
+                                                                                      name: "get_force",
+                                                                                      enclosing: None,
+                                                                                      actuals: [
+                                                                                          Type(
+                                                                                              Int,
+                                                                                          ),
+                                                                                      ],
+                                                                                  },
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  args: [],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ),
+                                                  args: [
+                                                      TypedExpression {
+                                                          typ: Any,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "x",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              ),
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "wrong_type",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "wrong_type",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "get_force",
+          Proc {
+              name: "get_force",
+              args: [],
+              returns: [
+                  Procedure(
+                      RoutineType {
+                          args: [
+                              Any,
+                          ],
+                          results: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "get_force",
+                                      name: "t",
+                                  },
+                              ),
+                          ],
+                          signals: [
+                              ExceptionSpec {
+                                  name: "wrong_type",
+                                  types: [],
+                              },
+                          ],
+                      },
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [
+                  Any,
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "wrong_type",
+                      types: [],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "get_force",
+          "test_module",
+      ),
+      (
+          "use",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "get_force": [
+          Type(
+              FormalId {
+                  owner: "get_force",
+                  name: "t",
+              },
+          ),
+      ],
+  }
