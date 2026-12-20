@@ -1,0 +1,3 @@
+get = proc (x: any) returns (int)
+    return (force(x))
+end get

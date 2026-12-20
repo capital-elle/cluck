@@ -1,0 +1,11 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/force_two_types.clu
+---
+src: |
+  get = proc (x: any) returns (int)
+      return (force[int, char](x))
+  end get
+err: |
+  unexpected token ,, expected ] at line 2, columns 22-23

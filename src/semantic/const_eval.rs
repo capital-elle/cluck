@@ -452,6 +452,7 @@ fn collect_type_references(
         | ast::TypeSpec::Real
         | ast::TypeSpec::Char
         | ast::TypeSpec::String
+        | ast::TypeSpec::Any
         | ast::TypeSpec::Cvt => {}
     }
 }
@@ -1113,6 +1114,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             ast::Primary::Down(_) => {
                 return Err(SemanticError::NonConstantEquate("'down'".to_owned()))
             }
+            ast::Primary::Force(_) => return Err(SemanticError::Unsupported("force".to_owned())),
         };
         Ok(Outcome::Value(value))
     }

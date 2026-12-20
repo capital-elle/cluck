@@ -655,6 +655,9 @@ impl TypeSpec {
             ast::TypeSpec::Real => TypeSpec::Real,
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
+            ast::TypeSpec::Any => {
+                return Err(SemanticError::Unsupported("the any type".to_owned()))
+            }
             ast::TypeSpec::Array(inner) => {
                 TypeSpec::Array(Arc::new(Self::resolve(inner, rep, named)?))
             }

@@ -2156,6 +2156,7 @@ impl<'lib> Analyzer<'lib> {
             }
             ast::Primary::Up(operand) => self.process_conversion(operand, Conversion::Up),
             ast::Primary::Down(operand) => self.process_conversion(operand, Conversion::Down),
+            ast::Primary::Force(_) => Err(SemanticError::Unsupported("force".to_owned())),
         }
     }
 

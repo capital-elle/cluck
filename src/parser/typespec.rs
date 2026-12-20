@@ -16,6 +16,7 @@ pub(super) fn is_type_keyword(token: &Token) -> bool {
             | Token::Real
             | Token::Char
             | Token::String
+            | Token::Any
             | Token::Array
             | Token::Sequence
             | Token::Record
@@ -43,6 +44,7 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
         Token::Null => Ok(TypeSpec::Null),
         Token::Char => Ok(TypeSpec::Char),
         Token::String => Ok(TypeSpec::String),
+        Token::Any => Ok(TypeSpec::Any),
         Token::Proctype => {
             ts.expect_next(&Token::LParen)?;
             let args = super::parse_optional_comma_list(ts, ListDelimiter::Paren, parse_typespec)?;
@@ -85,8 +87,8 @@ pub fn parse_typespec(ts: &mut TokenStream) -> Result<TypeSpec, ParseError> {
     result.map_err(|error| error.at(span))
 }
 
-/// Parse `[ type_spec ]`, shared by `array` and `sequence` type specs.
-fn parse_element_type(ts: &mut TokenStream) -> Result<Box<TypeSpec>, ParseError> {
+/// Parse `[ type_spec ]`, shared by `array` and `sequence` type specs and `force`.
+pub(super) fn parse_element_type(ts: &mut TokenStream) -> Result<Box<TypeSpec>, ParseError> {
     ts.expect_next(&Token::LBracket)?;
     let typ = parse_typespec(ts)?;
     ts.expect_next(&Token::RBracket)?;
