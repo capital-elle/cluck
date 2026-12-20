@@ -1,0 +1,2 @@
+p = proc [x: any] ()
+end p

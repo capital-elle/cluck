@@ -1554,7 +1554,7 @@ impl<'lib> Analyzer<'lib> {
         let typ = self.process_typespec(typ)?;
         self.bind_variable(name, typ.clone())?;
         let initializer = self.process_expression(exp)?;
-        check_expression_type(&initializer.typ, &typ)?;
+        let initializer = self.include(initializer, &typ)?;
         Ok(Statement::InitializeVariable {
             name: name.to_owned(),
             typ,
@@ -1584,7 +1584,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<Statement, SemanticError> {
         let typ = self.resolve_assignable_var(name)?;
         let initializer = self.process_expression(exp)?;
-        check_expression_type(&initializer.typ, &typ)?;
+        let initializer = self.include(initializer, &typ)?;
         Ok(Statement::Assign {
             name: name.to_owned(),
             exp: initializer,
@@ -1600,7 +1600,7 @@ impl<'lib> Analyzer<'lib> {
         let target = self.process_primary(target)?;
         let op = self.resolve_type_operation(target.typ.clone(), "store", &[])?;
         check_argument_count(&op, 3, op.args().len())?;
-        check_expression_type(&target.typ, &op.args()[0])?;
+        let target = self.include(target, &op.args()[0])?;
         let index = self.process_expression_of_type(index, &op.args()[1])?;
         let value = self.process_expression_of_type(value, &op.args()[2])?;
         self.record_operation_call(&op);
@@ -1621,7 +1621,7 @@ impl<'lib> Analyzer<'lib> {
             typ => TypeOperation::Builtin(resolve_component_set(typ, name)?),
         };
         check_argument_count(&op, 2, op.args().len())?;
-        check_expression_type(&target.typ, &op.args()[0])?;
+        let target = self.include(target, &op.args()[0])?;
         let value = self.process_expression_of_type(value, &op.args()[1])?;
         self.record_operation_call(&op);
         Ok(op.into_call(vec![target, value]).into_statement())
@@ -1670,7 +1670,7 @@ impl<'lib> Analyzer<'lib> {
         let call = self.process_call(target, args, CallKind::Procedure)?;
         check_assignment_count(names.len(), call.returns().len())?;
         let target_types = self.resolve_assignment_targets(names)?;
-        check_result_types(call.returns(), &target_types)?;
+        self.check_result_types(call.returns(), &target_types)?;
         Ok(call.into_multi_assign(names.to_vec()))
     }
 
@@ -1698,7 +1698,7 @@ impl<'lib> Analyzer<'lib> {
         let call = self.process_call(target, args, CallKind::Procedure)?;
         check_assignment_count(vars.len(), call.returns().len())?;
         let var_types: Vec<TypeSpec> = vars.iter().map(|(_, typ)| typ.clone()).collect();
-        check_result_types(call.returns(), &var_types)?;
+        self.check_result_types(call.returns(), &var_types)?;
         let names = vars.iter().map(|(name, _)| name.clone()).collect();
         Ok(Statement::DeclInit {
             vars,
@@ -1879,7 +1879,7 @@ impl<'lib> Analyzer<'lib> {
                 });
             }
             for ((_, typ), yielded) in vars.iter().zip(results) {
-                check_expression_type(yielded, typ)?;
+                analyzer.check_inclusion(yielded, typ)?;
             }
             let (iterator, args) = match call {
                 Call::Indirect { target, args, .. } => (IteratorTarget::Indirect(target), args),
@@ -1973,8 +1973,7 @@ impl<'lib> Analyzer<'lib> {
         match ast {
             ast::Expression::UnaryExp { op, exp } => {
                 let operand = self.process_expression(exp)?;
-                let (typ, callee) = self.check_unary_operator(*op, &operand.typ, exp.span)?;
-                Ok(unary_expression(*op, operand, typ, callee))
+                self.apply_unary_operator(*op, operand, exp.span)
             }
             ast::Expression::BinaryExp { op, left, right } => {
                 let Some(target) = builtins::binary_operation(*op) else {
@@ -1990,25 +1989,19 @@ impl<'lib> Analyzer<'lib> {
                     });
                 };
                 let left_exp = self.process_expression(left)?;
-                let (right_want, op_result, callee) =
-                    self.check_binary_left(target, &left_exp.typ, left.span)?;
+                let (left_exp, right_want, typ, callee) =
+                    self.check_binary_left(target, left_exp, left.span)?;
                 let right_exp = self.process_expression_of_type(right, &right_want)?;
                 if let Some(callee) = callee {
                     // `a ~= b` is `~(a = b)` (CLU §10.7), so `~` applies to what the call returns.
-                    let call = invocation(callee, vec![left_exp, right_exp], op_result);
-                    if !target.negated {
-                        return Ok(call);
-                    }
-                    let (typ, not_callee) =
-                        self.check_unary_operator(ast::UnaryOp::Not, &call.typ, None)?;
-                    return Ok(unary_expression(ast::UnaryOp::Not, call, typ, not_callee));
+                    let call = invocation(callee, vec![left_exp, right_exp], typ);
+                    return if target.negated {
+                        self.apply_unary_operator(ast::UnaryOp::Not, call, None)
+                    } else {
+                        Ok(call)
+                    };
                 }
-                let typ = if target.negated {
-                    self.check_unary_operator(ast::UnaryOp::Not, &op_result, None)?
-                        .0
-                } else {
-                    op_result
-                };
+                // A built-in comparison returns a bool, and so does `~` of one.
                 Ok(TypedExpression {
                     typ,
                     exp: Expression::BinaryExp {
@@ -2456,7 +2449,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<TypedExpression, SemanticError> {
         let op = self.resolve_type_operation(target.typ.clone(), "fetch", &[])?;
         check_argument_count(&op, 2, op.args().len())?;
-        check_expression_type(&target.typ, &op.args()[0])?;
+        let target = self.include(target, &op.args()[0])?;
         let index = self.process_expression_of_type(index, &op.args()[1])?;
         self.record_operation_call(&op);
         op.into_call(vec![target, index]).into_expression()
@@ -2579,7 +2572,7 @@ impl<'lib> Analyzer<'lib> {
         for (group, indices) in fields.iter().zip(group_indices) {
             let value = self.process_expression(&group.value)?;
             for &index in &indices {
-                check_expression_type(&value.typ, &spec_fields.as_slice()[index].typ)
+                self.check_inclusion(&value.typ, &spec_fields.as_slice()[index].typ)
                     .map_err(|error| error.at(group.value.span))?;
             }
             resolved_fields.push(FieldInit { indices, value });
@@ -2954,15 +2947,54 @@ impl<'lib> Analyzer<'lib> {
         }
     }
 
-    /// Process an expression that must have the given type.
+    /// Check that a value of type `got` can be assigned to a variable of type `want`, which must
+    /// have the same type or be an `any` (CLU §9.1). Converting to `any` can run out of memory.
+    ///
+    /// Use this, or `include` for an expression, where the manual says one type is included in
+    /// the other. Where it says they're equal, use `check_expression_type`.
+    fn check_inclusion(&mut self, got: &TypeSpec, want: &TypeSpec) -> Result<(), SemanticError> {
+        if *want != TypeSpec::Any {
+            return check_expression_type(got, want);
+        }
+        if *got != TypeSpec::Any {
+            self.raise_failure();
+        }
+        Ok(())
+    }
+
+    /// Convert `value` to the type `want` of the variable it's assigned to.
+    fn include(
+        &mut self,
+        value: TypedExpression,
+        want: &TypeSpec,
+    ) -> Result<TypedExpression, SemanticError> {
+        self.check_inclusion(&value.typ, want)?;
+        Ok(if *want == TypeSpec::Any {
+            value.into_any()
+        } else {
+            value
+        })
+    }
+
+    /// Check each invocation result type against the type of the variable that receives it.
+    fn check_result_types(
+        &mut self,
+        got: &[TypeSpec],
+        want: &[TypeSpec],
+    ) -> Result<(), SemanticError> {
+        got.iter()
+            .zip(want)
+            .try_for_each(|(got, want)| self.check_inclusion(got, want))
+    }
+
+    /// Process an expression whose value is assigned to type `want`.
     fn process_expression_of_type(
         &mut self,
         ast: &ast::SpannedExpression,
         want: &TypeSpec,
     ) -> Result<TypedExpression, SemanticError> {
         let exp = self.process_expression(ast)?;
-        check_expression_type(&exp.typ, want).map_err(|error| error.at(ast.span))?;
-        Ok(exp)
+        self.include(exp, want).map_err(|error| error.at(ast.span))
     }
 
     fn process_declaration(&self, ast: &ast::Decl) -> Result<Decl, SemanticError> {
@@ -2984,45 +3016,50 @@ impl<'lib> Analyzer<'lib> {
             typ => TypeOperation::Builtin(resolve_component_get(typ, name)?),
         };
         check_argument_count(&op, 1, op.args().len())?;
-        check_expression_type(&target.typ, &op.args()[0])?;
+        let target = self.include(target, &op.args()[0])?;
         self.record_operation_call(&op);
         op.into_call(vec![target]).into_expression()
     }
 
     // Kept out of `process_expression_node` so `ResolvedOp` doesn't bloat its recursive stack frame.
-    /// Resolve a prefix operator from its operand's type, returning `(op_result, callee)`, where
-    /// `callee` is the procedure that a cluster operation's call invokes.
+    /// Apply a prefix operator, which its operand's type resolves.
     #[inline(never)]
-    fn check_unary_operator(
+    fn apply_unary_operator(
         &mut self,
         op: ast::UnaryOp,
-        operand_typ: &TypeSpec,
+        operand: TypedExpression,
         span: Option<SourceSpan>,
-    ) -> Result<(TypeSpec, Option<Primary>), SemanticError> {
+    ) -> Result<TypedExpression, SemanticError> {
         let resolved =
-            self.resolve_type_operation(operand_typ.clone(), builtins::unary_operation(op), &[])?;
+            self.resolve_type_operation(operand.typ.clone(), builtins::unary_operation(op), &[])?;
         check_argument_count(&resolved, 1, resolved.args().len())?;
-        check_expression_type(operand_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
-        let result_typ = single_result(&resolved, resolved.returns())?.clone();
+        let operand = self
+            .include(operand, &resolved.args()[0])
+            .map_err(|error| error.at(span))?;
+        let typ = single_result(&resolved, resolved.returns())?.clone();
         self.record_operation_call(&resolved);
-        Ok((result_typ, resolved.callee()))
+        Ok(unary_expression(op, operand, typ, resolved.callee()))
     }
 
-    /// Resolve an infix operator from its left operand's type, returning `(right_want, op_result,
-    /// callee)`, where `callee` is the procedure that a cluster operation's call invokes.
+    /// Resolve an infix operator from its left operand's type, returning `(left, right_want,
+    /// op_result, callee)`, where `left` is converted to the operation's first argument type and
+    /// `callee` is the procedure that a cluster operation's call invokes.
     #[inline(never)]
     fn check_binary_left(
         &mut self,
         target: builtins::BinaryOpTarget,
-        left_typ: &TypeSpec,
+        left: TypedExpression,
         span: Option<SourceSpan>,
-    ) -> Result<(TypeSpec, TypeSpec, Option<Primary>), SemanticError> {
-        let resolved = self.resolve_type_operation(left_typ.clone(), target.name, &[])?;
+    ) -> Result<(TypedExpression, TypeSpec, TypeSpec, Option<Primary>), SemanticError> {
+        let resolved = self.resolve_type_operation(left.typ.clone(), target.name, &[])?;
         check_argument_count(&resolved, 2, resolved.args().len())?;
-        check_expression_type(left_typ, &resolved.args()[0]).map_err(|error| error.at(span))?;
+        let left = self
+            .include(left, &resolved.args()[0])
+            .map_err(|error| error.at(span))?;
         let result_typ = single_result(&resolved, resolved.returns())?.clone();
         self.record_operation_call(&resolved);
-        Ok((resolved.args()[1].clone(), result_typ, resolved.callee()))
+        let right_want = resolved.args()[1].clone();
+        Ok((left, right_want, result_typ, resolved.callee()))
     }
 }
 
@@ -3689,14 +3726,6 @@ fn check_assignment_count(targets: usize, values: usize) -> Result<(), SemanticE
             expected: targets,
             got: values,
         });
-    }
-    Ok(())
-}
-
-/// Check each invocation result type against the type of the variable that receives it.
-fn check_result_types(got: &[TypeSpec], want: &[TypeSpec]) -> Result<(), SemanticError> {
-    for (got, want) in got.iter().zip(want) {
-        check_expression_type(got, want)?;
     }
     Ok(())
 }

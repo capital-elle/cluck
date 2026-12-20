@@ -1,0 +1,3 @@
+use = proc ()
+    exit found(1) except when found (x: any): end
+end use

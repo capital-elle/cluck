@@ -1,0 +1,3 @@
+use = proc (r: record[a: any]) returns (record[a: any])
+    return (record[a: any]$copy(r))
+end use

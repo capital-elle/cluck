@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_equal.clu
+---
+src: |
+  use = proc (x, y: any) returns (bool)
+      return (x = y)
+  end use
+err: |
+  type Any has no operation 'equal' at line 2, columns 13-18

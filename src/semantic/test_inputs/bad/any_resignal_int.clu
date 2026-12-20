@@ -1,0 +1,6 @@
+fail = proc () signals (bad(int))
+    signal bad(1)
+end fail
+use = proc () signals (bad(any))
+    fail() resignal bad
+end use

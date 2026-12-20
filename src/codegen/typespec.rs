@@ -20,7 +20,9 @@ impl LLVMTypes for sem_tree::TypeSpec {
             TypeSpec::Null => context.context.bool_type().into(),
             TypeSpec::Real => context.context.f64_type().into(),
             TypeSpec::Char => context.context.i8_type().into(),
-            TypeSpec::String => context.context.ptr_type(AddressSpace::default()).into(),
+            TypeSpec::String | TypeSpec::Any => {
+                context.context.ptr_type(AddressSpace::default()).into()
+            }
             TypeSpec::Array(..)
             | TypeSpec::Sequence(..)
             | TypeSpec::Record(..)

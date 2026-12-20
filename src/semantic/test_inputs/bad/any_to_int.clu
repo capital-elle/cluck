@@ -1,0 +1,4 @@
+use = proc (x: any) returns (int)
+    y: int := x
+    return (y)
+end use

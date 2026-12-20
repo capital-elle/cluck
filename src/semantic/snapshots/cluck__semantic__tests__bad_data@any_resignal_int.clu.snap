@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_resignal_int.clu
+---
+src: |
+  fail = proc () signals (bad(int))
+      signal bad(1)
+  end fail
+  use = proc () signals (bad(any))
+      fail() resignal bad
+  end use
+err: |
+  handler for 'bad' expects (Any) but 'bad' carries (Int) at line 5, columns 12-20

@@ -1,0 +1,845 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/any_conversions.clu
+---
+src: |
+  % Every position whose type must include a value's type converts the value to any (CLU §9.1).
+  r = record[a, b: any, n: int]
+
+  take = proc (x: any, n: int) returns (any) signals (bad(any))
+      if n = 0 then signal bad(n) end
+      return ("taken")
+  end take
+
+  pair = proc () returns (int, any)
+      return (1, 'c')
+  end pair
+
+  items = iter () yields (any, int)
+      yield (true, 2)
+  end items
+
+  use = proc (already: any)
+      own kept: any := 1.5
+      x: any := 3
+      x := nil
+      x := already
+      x := take(4, 5)
+      y, z: any := pair()
+      y, z := "s", 6
+      a: array[any] := array[any]$[7, already]
+      a[1] := 8
+      array[any]$addh(a, 'd')
+      s: sequence[any] := sequence[any]$[9]
+      v: r := r${a, b, n: 10}
+      v.a := 11
+      for c: any in string$chars("ab") do x := c end
+      for y, z in items() do end
+  end use
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "take",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Any,
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "n",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Any,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad",
+                          types: [
+                              Any,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          If {
+                              condition: TypedExpression {
+                                  typ: Bool,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$equal,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "n",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          0,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                              then: Body {
+                                  statements: [
+                                      Signal {
+                                          name: "bad",
+                                          values: [
+                                              TypedExpression {
+                                                  typ: Any,
+                                                  exp: ToAny(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "n",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ],
+                              },
+                              else_: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: String,
+                                              exp: Primary(
+                                                  StringLiteral(
+                                                      "taken",
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "pair",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                      Any,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: Char,
+                                              exp: Primary(
+                                                  CharLiteral(
+                                                      'c',
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Iterator(
+              Iter {
+                  name: "items",
+                  parameters: [],
+                  arg_list: [],
+                  yields: [
+                      Any,
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Yield(
+                              [
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              2,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "already",
+                          ],
+                          typ: Any,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [
+                          OwnVar {
+                              vars: [
+                                  (
+                                      "kept",
+                                      Any,
+                                  ),
+                              ],
+                              init: Some(
+                                  Assign {
+                                      name: "kept",
+                                      exp: TypedExpression {
+                                          typ: Any,
+                                          exp: ToAny(
+                                              TypedExpression {
+                                                  typ: Real,
+                                                  exp: Primary(
+                                                      RealLiteral(
+                                                          1.5,
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                      },
+                                  },
+                              ),
+                          },
+                      ],
+                      statements: [
+                          InitializeVariable {
+                              name: "x",
+                              typ: Any,
+                              exp: TypedExpression {
+                                  typ: Any,
+                                  exp: ToAny(
+                                      TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              IntLiteral(
+                                                  3,
+                                              ),
+                                          ),
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "x",
+                              exp: TypedExpression {
+                                  typ: Any,
+                                  exp: ToAny(
+                                      TypedExpression {
+                                          typ: Null,
+                                          exp: Primary(
+                                              Nil,
+                                          ),
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "x",
+                              exp: TypedExpression {
+                                  typ: Any,
+                                  exp: Primary(
+                                      Identifier(
+                                          "already",
+                                      ),
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "x",
+                              exp: TypedExpression {
+                                  typ: Any,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "take",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Any,
+                                                  exp: ToAny(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  4,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          5,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          DeclInit {
+                              vars: [
+                                  (
+                                      "y",
+                                      Any,
+                                  ),
+                                  (
+                                      "z",
+                                      Any,
+                                  ),
+                              ],
+                              assign: MultiAssignInvocation {
+                                  names: [
+                                      "y",
+                                      "z",
+                                  ],
+                                  target: Identifier(
+                                      "pair",
+                                  ),
+                                  args: [],
+                              },
+                          },
+                          MultiAssign {
+                              names: [
+                                  "y",
+                                  "z",
+                              ],
+                              exps: [
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: String,
+                                              exp: Primary(
+                                                  StringLiteral(
+                                                      "s",
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      6,
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                              ],
+                          },
+                          InitializeVariable {
+                              name: "a",
+                              typ: Array(
+                                  Any,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Array(
+                                      Any,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              array$constructor_addh,
+                                              Array(
+                                                  Any,
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Array(
+                                                  Any,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          array$create,
+                                                          Array(
+                                                              Any,
+                                                          ),
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      1,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Any,
+                                                  exp: ToAny(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  7,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Any,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "already",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  array$store,
+                                  Array(
+                                      Any,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Any,
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      8,
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  array$addh,
+                                  Array(
+                                      Any,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Any,
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "a",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: Char,
+                                              exp: Primary(
+                                                  CharLiteral(
+                                                      'd',
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                              ],
+                          },
+                          InitializeVariable {
+                              name: "s",
+                              typ: Sequence(
+                                  Any,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Any,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              sequence$constructor_addh,
+                                              Sequence(
+                                                  Any,
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Sequence(
+                                                  Any,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          sequence$new,
+                                                          Sequence(
+                                                              Any,
+                                                          ),
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Any,
+                                                  exp: ToAny(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  9,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "v",
+                              typ: Record(
+                                  {
+                                      a: Any,
+                                      b: Any,
+                                      n: Int,
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Record(
+                                      {
+                                          a: Any,
+                                          b: Any,
+                                          n: Int,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      FieldConstructor {
+                                          typ: Record(
+                                              {
+                                                  a: Any,
+                                                  b: Any,
+                                                  n: Int,
+                                              },
+                                          ),
+                                          fields: [
+                                              FieldInit {
+                                                  indices: [
+                                                      0,
+                                                      1,
+                                                      2,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              10,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  record$set_a,
+                                  Record(
+                                      {
+                                          a: Any,
+                                          b: Any,
+                                          n: Int,
+                                      },
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Record(
+                                          {
+                                              a: Any,
+                                              b: Any,
+                                              n: Int,
+                                          },
+                                      ),
+                                      exp: Primary(
+                                          Identifier(
+                                              "v",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      11,
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                              ],
+                          },
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "c",
+                                      Any,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      string$chars,
+                                      String,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          StringLiteral(
+                                              "ab",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [
+                                      Assign {
+                                          name: "x",
+                                          exp: TypedExpression {
+                                              typ: Any,
+                                              exp: Primary(
+                                                  Identifier(
+                                                      "c",
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  ],
+                              },
+                          },
+                          For {
+                              declares: false,
+                              vars: [
+                                  (
+                                      "y",
+                                      Any,
+                                  ),
+                                  (
+                                      "z",
+                                      Any,
+                                  ),
+                              ],
+                              iterator: Routine(
+                                  "items",
+                              ),
+                              args: [],
+                              body: Body {
+                                  statements: [],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "items",
+          Iter {
+              name: "items",
+              args: [],
+              yields: [
+                  Any,
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "pair",
+          Proc {
+              name: "pair",
+              args: [],
+              returns: [
+                  Int,
+                  Any,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "take",
+          Proc {
+              name: "take",
+              args: [
+                  Any,
+                  Int,
+              ],
+              returns: [
+                  Any,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "bad",
+                      types: [
+                          Any,
+                      ],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [
+                  Any,
+              ],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "items",
+          "test_module",
+      ),
+      (
+          "pair",
+          "test_module",
+      ),
+      (
+          "take",
+          "test_module",
+      ),
+      (
+          "use",
+          "test_module",
+      ),
+  ]
