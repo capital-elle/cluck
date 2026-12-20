@@ -200,6 +200,7 @@ impl BufferSizer<'_, '_> {
                 self.expression(right)
             }
             Expression::Up(value) | Expression::Down(value) => self.expression(value),
+            Expression::ToAny(_) => Err(CodeGenError::Unimplemented),
             Expression::UnaryExp { .. } | Expression::BinaryExp { .. } => Err(
                 CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
             ),

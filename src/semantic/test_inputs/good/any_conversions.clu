@@ -1,0 +1,33 @@
+% Every position whose type must include a value's type converts the value to any (CLU §9.1).
+r = record[a, b: any, n: int]
+
+take = proc (x: any, n: int) returns (any) signals (bad(any))
+    if n = 0 then signal bad(n) end
+    return ("taken")
+end take
+
+pair = proc () returns (int, any)
+    return (1, 'c')
+end pair
+
+items = iter () yields (any, int)
+    yield (true, 2)
+end items
+
+use = proc (already: any)
+    own kept: any := 1.5
+    x: any := 3
+    x := nil
+    x := already
+    x := take(4, 5)
+    y, z: any := pair()
+    y, z := "s", 6
+    a: array[any] := array[any]$[7, already]
+    a[1] := 8
+    array[any]$addh(a, 'd')
+    s: sequence[any] := sequence[any]$[9]
+    v: r := r${a, b, n: 10}
+    v.a := 11
+    for c: any in string$chars("ab") do x := c end
+    for y, z in items() do end
+end use

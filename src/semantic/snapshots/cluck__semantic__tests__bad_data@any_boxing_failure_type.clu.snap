@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_boxing_failure_type.clu
+---
+src: |
+  % Converting to any can signal failure, which carries a string.
+  use = proc ()
+      x: any := 3 except when failure (n: int): end
+  end use
+err: |
+  handler for 'failure' expects (Int) but 'failure' carries (String) at line 3, columns 24-28

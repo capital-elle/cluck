@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_routine_argument.clu
+---
+src: |
+  take = proc (x: any)
+  end take
+  use = proc ()
+      f: proctype (int) := take
+  end use
+err: |
+  type mismatch: expected proctype(Int), got proctype(Any) at line 4, columns 5-6

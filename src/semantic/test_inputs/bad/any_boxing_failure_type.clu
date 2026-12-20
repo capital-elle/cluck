@@ -1,0 +1,4 @@
+% Converting to any can signal failure, which carries a string.
+use = proc ()
+    x: any := 3 except when failure (n: int): end
+end use

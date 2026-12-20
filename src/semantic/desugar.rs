@@ -225,6 +225,7 @@ fn desugar_expression(expr: TypedExpression) -> TypedExpression {
         Expression::BinaryExp { op, left, right } => desugar_binary(op, *left, *right, &typ),
         Expression::Up(exp) => Expression::Up(Box::new(desugar_expression(*exp))),
         Expression::Down(exp) => Expression::Down(Box::new(desugar_expression(*exp))),
+        Expression::ToAny(exp) => Expression::ToAny(Box::new(desugar_expression(*exp))),
     };
     TypedExpression { typ, exp }
 }

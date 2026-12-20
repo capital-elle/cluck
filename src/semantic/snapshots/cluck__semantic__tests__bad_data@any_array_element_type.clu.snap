@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_array_element_type.clu
+---
+src: |
+  use = proc (a: array[int])
+      b: array[any] := a
+  end use
+err: |
+  type mismatch: expected Array(Any), got Array(Int) at line 2, columns 5-6

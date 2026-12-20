@@ -1,0 +1,23 @@
+% For a formal t, only the run-time type says whether the value is already an any.
+box_it = proc [t: type] (v: t) returns (any)
+    return (v)
+end box_it
+
+holder = cluster is make, add, get
+    rep = any
+    make = proc (n: int) returns (cvt)
+        return (n)
+    end make
+    % The first argument is the whole holder, boxed again with holder as its type.
+    add = proc (h: any, n: int) returns (holder)
+        return (up(n))
+    end add
+    get = proc (h: cvt) returns (any)
+        return (h)
+    end get
+end holder
+
+use = proc () returns (any)
+    h: holder := holder$make(1) + 2
+    return (box_it[any](box_it[holder](h)))
+end use

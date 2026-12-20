@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_record_copy.clu
+---
+src: |
+  use = proc (r: record[a: any]) returns (record[a: any])
+      return (record[a: any]$copy(r))
+  end use
+err: |
+  field 'a' requires 'Any$copy': type Any has no operation 'copy' at line 2, columns 13-35

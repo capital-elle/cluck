@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_constant_parameter.clu
+---
+src: |
+  p = proc [x: any] ()
+  end p
+err: |
+  invalid parameter type Any, expected type, int, real, bool, char, string or null at line 1, columns 11-12

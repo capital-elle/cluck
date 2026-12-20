@@ -276,6 +276,8 @@ pub enum TypeSpec {
     Real,
     Char,
     String,
+    /// The union of all types (CLU §7.7). Its values are boxes that record the object's own type.
+    Any,
     Procedure(Arc<RoutineType>),
     Iterator(Arc<RoutineType>),
     Array(Arc<TypeSpec>),
@@ -306,6 +308,7 @@ impl PartialEq for TypeSpec {
             TypeSpec::Real => matches!(other, TypeSpec::Real),
             TypeSpec::Char => matches!(other, TypeSpec::Char),
             TypeSpec::String => matches!(other, TypeSpec::String),
+            TypeSpec::Any => matches!(other, TypeSpec::Any),
             TypeSpec::Stream => matches!(other, TypeSpec::Stream),
             TypeSpec::Parameter(a) => matches!(other, TypeSpec::Parameter(b) if a == b),
             TypeSpec::Array(a) => matches!(
@@ -420,6 +423,7 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             TypeSpec::Real => matches!(rhs, TypeSpec::Real),
             TypeSpec::Char => matches!(rhs, TypeSpec::Char),
             TypeSpec::String => matches!(rhs, TypeSpec::String),
+            TypeSpec::Any => matches!(rhs, TypeSpec::Any),
             TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
             TypeSpec::Cluster(a) => {
                 let TypeSpec::Cluster(b) = rhs else {
@@ -530,6 +534,7 @@ pub(super) fn fmt_type(
         TypeSpec::Real => f.write_str("Real"),
         TypeSpec::Char => f.write_str("Char"),
         TypeSpec::String => f.write_str("String"),
+        TypeSpec::Any => f.write_str("Any"),
         TypeSpec::Stream => f.write_str("Stream"),
         TypeSpec::Cluster(cluster) => cluster.fmt_with_budget(f, budget),
         TypeSpec::Parameter(id) => f.write_str(&id.name),
@@ -655,9 +660,7 @@ impl TypeSpec {
             ast::TypeSpec::Real => TypeSpec::Real,
             ast::TypeSpec::Char => TypeSpec::Char,
             ast::TypeSpec::String => TypeSpec::String,
-            ast::TypeSpec::Any => {
-                return Err(SemanticError::Unsupported("the any type".to_owned()))
-            }
+            ast::TypeSpec::Any => TypeSpec::Any,
             ast::TypeSpec::Array(inner) => {
                 TypeSpec::Array(Arc::new(Self::resolve(inner, rep, named)?))
             }
@@ -884,6 +887,19 @@ pub struct TypedExpression {
     pub exp: Expression,
 }
 
+impl TypedExpression {
+    /// This value as an `any`.
+    pub(super) fn into_any(self) -> Self {
+        if self.typ == TypeSpec::Any {
+            return self;
+        }
+        Self {
+            typ: TypeSpec::Any,
+            exp: Expression::ToAny(Box::new(self)),
+        }
+    }
+}
+
 /// Expressions are items that give a value at the end.  These are operations, or stand-alone
 /// primaries.
 #[derive(Debug, Clone, PartialEq)]
@@ -907,10 +923,14 @@ pub enum Expression {
     Up(Box<TypedExpression>),
     /// A value of a cluster's type viewed as its rep: `down(e)` (CLU §10.10).
     Down(Box<TypedExpression>),
+    /// A value of another type assigned to an `any` (CLU §9.1). When that type is a type
+    /// parameter, the value may turn out to be an `any` already.
+    ToAny(Box<TypedExpression>),
 }
 
 /// One `name, ... : value` group in a record or struct constructor, with its target fields
-/// mapped to their canonical indices in the type's `Fields`.
+/// mapped to their canonical indices in the type's `Fields`. A field of type `any` can take a
+/// value of another type. Code generation converts it, since the group's fields can differ in type.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldInit {
     pub indices: Vec<usize>,

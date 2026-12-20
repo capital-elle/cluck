@@ -79,6 +79,11 @@ impl Statement {
                 args,
             } => {
                 let vars = lookup_vars(names, context)?;
+                let results = context.proc_signature(target)?.results;
+                if vars.iter().zip(&results).any(|(var, typ)| var.typ != *typ) {
+                    // A result assigned to any needs a conversion.
+                    return Err(CodeGenError::Unimplemented);
+                }
                 let values = codegen_call(target, args, Some(vars.len()), context)?;
                 store_vars(&vars, values, context)
             }

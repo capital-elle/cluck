@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_where_operation.clu
+---
+src: |
+  max = proc [t: type] (a, b: t) returns (t)
+      where t has lt: proctype (t, t) returns (bool)
+      if a < b then return (b) else return (a) end
+  end max
+  use = proc (x: any) returns (any)
+      return (max[any](x, x))
+  end use
+err: |
+  'max' requires 'Any$lt': type Any has no operation 'lt' at line 6, columns 13-27
