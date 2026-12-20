@@ -1,0 +1,3 @@
+use = proc (x, y: any) returns (bool)
+    return (x = y)
+end use

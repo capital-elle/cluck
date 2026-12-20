@@ -294,7 +294,7 @@ pub enum BuiltinType {
 
 impl BuiltinType {
     /// The built-in type whose operations `typ` has, or `None` for a cluster's type, whose
-    /// operations are its own routines.
+    /// operations are its own routines, and for `any`, which has none (Appendix II.14).
     pub fn of(typ: &TypeSpec) -> Option<BuiltinType> {
         Some(match typ {
             TypeSpec::Null => BuiltinType::Null,
@@ -312,7 +312,7 @@ impl BuiltinType {
             TypeSpec::Procedure(_) => BuiltinType::Procedure,
             TypeSpec::Iterator(_) => BuiltinType::Iterator,
             TypeSpec::Stream => BuiltinType::Stream,
-            TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => return None,
+            TypeSpec::Any | TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => return None,
         })
     }
 

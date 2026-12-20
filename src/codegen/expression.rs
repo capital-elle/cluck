@@ -48,6 +48,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::TypedExpression {
                 let value = decode_word(word, &self.typ, context)?;
                 Ok(value.as_any_value_enum())
             }
+            sem_tree::Expression::ToAny(_) => Err(CodeGenError::Unimplemented),
             sem_tree::Expression::UnaryExp { .. } | sem_tree::Expression::BinaryExp { .. } => Err(
                 CodeGenError::BuildFailed(UNDESUGARED_OPERATOR_ERROR.to_owned()),
             ),

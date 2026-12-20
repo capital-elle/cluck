@@ -179,6 +179,7 @@ pub(super) fn actual_expression_type(
             // A conversion produces its annotated type: `Up` checks that it is a cluster, and
             // `Down` decodes the word as that type.
             Expression::Up(_) | Expression::Down(_) => return Ok(typed.typ.clone()),
+            Expression::ToAny(_) => return Ok(TypeSpec::Any),
         }
     }
 }
@@ -363,6 +364,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         TypeSpec::Int
         | TypeSpec::Real
         | TypeSpec::String
+        | TypeSpec::Any
         | TypeSpec::Array(_)
         | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
@@ -403,6 +405,7 @@ pub(super) fn encode_word<'ctx>(
             .build_bit_cast(val.into_float_value(), word_type, "word")?
             .as_any_value_enum(),
         TypeSpec::String
+        | TypeSpec::Any
         | TypeSpec::Array(_)
         | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)
@@ -439,6 +442,7 @@ pub(super) fn decode_word<'ctx>(
             .into(),
         TypeSpec::Real => context.builder.build_bit_cast(word, llvm_type(), "value")?,
         TypeSpec::String
+        | TypeSpec::Any
         | TypeSpec::Array(_)
         | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)

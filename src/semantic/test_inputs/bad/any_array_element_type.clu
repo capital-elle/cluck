@@ -1,0 +1,3 @@
+use = proc (a: array[int])
+    b: array[any] := a
+end use

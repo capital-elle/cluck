@@ -1,0 +1,6 @@
+% Converting to any can raise failure, so the target may still be unset after a handler.
+use = proc () returns (any)
+    x: any := 3
+        except when failure (*): end
+    return (x)
+end use

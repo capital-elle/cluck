@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_exit_int.clu
+---
+src: |
+  use = proc ()
+      exit found(1) except when found (x: any): end
+  end use
+err: |
+  handler for 'found' expects (Any) but 'found' carries (Int) at line 2, columns 26-30

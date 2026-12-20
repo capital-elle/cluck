@@ -1,0 +1,5 @@
+take = proc (x: any)
+end take
+use = proc ()
+    f: proctype (int) := take
+end use

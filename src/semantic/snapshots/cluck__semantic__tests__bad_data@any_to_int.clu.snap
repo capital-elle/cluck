@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_to_int.clu
+---
+src: |
+  use = proc (x: any) returns (int)
+      y: int := x
+      return (y)
+  end use
+err: |
+  type mismatch: expected Int, got Any at line 2, columns 5-6

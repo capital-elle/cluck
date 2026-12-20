@@ -1,0 +1,98 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/any_unset_after_failure.clu
+---
+src: |
+  % Converting to any can raise failure, so the target may still be unset after a handler.
+  use = proc () returns (any)
+      x: any := 3
+          except when failure (*): end
+      return (x)
+  end use
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Any,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Except {
+                              statement: InitializeVariable {
+                                  name: "x",
+                                  typ: Any,
+                                  exp: TypedExpression {
+                                      typ: Any,
+                                      exp: ToAny(
+                                          TypedExpression {
+                                              typ: Int,
+                                              exp: Primary(
+                                                  IntLiteral(
+                                                      3,
+                                                  ),
+                                              ),
+                                          },
+                                      ),
+                                  },
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "failure",
+                                      ],
+                                      args: Ignored,
+                                      body: Body {
+                                          statements: [],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Any,
+                                      exp: Primary(
+                                          CheckedIdentifier(
+                                              "x",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [],
+              returns: [
+                  Any,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "use",
+          "test_module",
+      ),
+  ]

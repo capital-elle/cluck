@@ -20,6 +20,7 @@ pub(super) fn is_pointer_free(fields: &Fields) -> bool {
     fields.iter().all(|field| match field.typ {
         TypeSpec::Null | TypeSpec::Bool | TypeSpec::Int | TypeSpec::Real | TypeSpec::Char => true,
         TypeSpec::String
+        | TypeSpec::Any
         | TypeSpec::Array(_)
         | TypeSpec::Sequence(_)
         | TypeSpec::Record(_)

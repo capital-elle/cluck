@@ -1,0 +1,5 @@
+use = proc (o: oneof[a: int])
+    tagcase o
+        tag a (x: any):
+    end
+end use

@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_when_int.clu
+---
+src: |
+  % A handler's types must equal the exception's (CLU §12.2), so any doesn't accept an int.
+  fail = proc () signals (bad(int))
+      signal bad(1)
+  end fail
+  use = proc ()
+      fail() except when bad (x: any): end
+  end use
+err: |
+  handler for 'bad' expects (Any) but 'bad' carries (Int) at line 6, columns 19-23

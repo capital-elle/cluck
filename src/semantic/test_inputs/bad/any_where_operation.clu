@@ -1,0 +1,7 @@
+max = proc [t: type] (a, b: t) returns (t)
+    where t has lt: proctype (t, t) returns (bool)
+    if a < b then return (b) else return (a) end
+end max
+use = proc (x: any) returns (any)
+    return (max[any](x, x))
+end use
