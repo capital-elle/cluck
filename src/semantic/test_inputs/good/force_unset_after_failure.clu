@@ -1,0 +1,9 @@
+% Naming force[int] can raise failure, so n may still be unset after the handler.
+use = proc () returns (int)
+    n: int
+    begin
+        f: proctype (any) returns (int) signals (wrong_type) := force[int]
+        n := 1
+    end except when failure (why: string): end
+    return (n)
+end use

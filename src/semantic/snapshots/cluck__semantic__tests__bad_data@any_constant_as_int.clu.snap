@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/any_constant_as_int.clu
+---
+src: |
+  use = proc () returns (int)
+      s = sequence[any]$[3]
+      n = s[1] + 1
+      return (n)
+  end use
+err: |
+  type Any has no operation 'add' at line 3, columns 9-17

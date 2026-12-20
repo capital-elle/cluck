@@ -94,6 +94,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
             sem_tree::Primary::BuiltinRef(op) => {
                 Ok(builtin_record(op, context)?.as_any_value_enum())
             }
+            sem_tree::Primary::Force(_) => Err(CodeGenError::Unimplemented),
             sem_tree::Primary::Required(index) => {
                 Ok(super::instance::required(*index, context)?.as_any_value_enum())
             }

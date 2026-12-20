@@ -343,7 +343,8 @@ fn desugar_primary(primary: Primary) -> Primary {
         Primary::Required(_)
         | Primary::Instance(_)
         | Primary::RoutineRef(_)
-        | Primary::BuiltinRef(_) => primary,
+        | Primary::BuiltinRef(_)
+        | Primary::Force(_) => primary,
         Primary::Invocation { target, args } => Primary::Invocation {
             target: Box::new(desugar_primary(*target)),
             args: desugar_expressions(args),

@@ -1,0 +1,3 @@
+use = proc ()
+    n = force[int](3)
+end use

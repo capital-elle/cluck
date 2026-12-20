@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/force_argument_count.clu
+---
+src: |
+  use = proc (x: any) returns (int)
+      return (force[int](x, x))
+  end use
+err: |
+  'force' takes 1 arguments, but was given 2 at line 2, columns 13-29

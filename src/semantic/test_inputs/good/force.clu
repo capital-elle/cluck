@@ -1,0 +1,13 @@
+later = force[kind]
+kind = array[int]
+same = force[int] = force[int]
+
+use = proc (x: any) returns (int) signals (wrong_type)
+    get = force[int]
+    f: proctype (any) returns (int) signals (wrong_type) := get
+    force[char](x)
+        except when wrong_type: return (0) end
+    y: any := force[any](x)
+    a: kind := later(y) resignal wrong_type
+    return (get(x) + f(3) + force[kind](x)[1]) resignal wrong_type
+end use

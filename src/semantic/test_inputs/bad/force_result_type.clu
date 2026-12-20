@@ -1,0 +1,3 @@
+use = proc (x: any) returns (int)
+    return (force[char](x))
+end use

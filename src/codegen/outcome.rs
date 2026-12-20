@@ -211,6 +211,7 @@ impl BufferSizer<'_, '_> {
         match primary {
             Primary::Indirect(value) => self.expression(value),
             Primary::Required(_) => Ok(()),
+            Primary::Force(_) => Err(CodeGenError::Unimplemented),
             Primary::BuiltinRef(op) if op.owner().shared_node().is_some() => self.call(1),
             Primary::Instance(_) => self.call(1),
             Primary::Parameter(_) | Primary::RoutineRef(_) | Primary::BuiltinRef(_) => Ok(()),

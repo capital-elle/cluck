@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/force_result_type.clu
+---
+src: |
+  use = proc (x: any) returns (int)
+      return (force[char](x))
+  end use
+err: |
+  type mismatch: expected Int, got Char at line 2, columns 13-27

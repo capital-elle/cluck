@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/force_call_in_equate.clu
+---
+src: |
+  use = proc ()
+      n = force[int](3)
+  end use
+err: |
+  'force[Int]' cannot be used in a constant expression at line 2, columns 9-22
