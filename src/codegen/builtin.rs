@@ -126,6 +126,7 @@ pub(super) fn actual_expression_type(
                         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
                 }
                 Primary::BuiltinRef(op) => return Ok(op.value_type()),
+                Primary::Force(target) => return Ok(TypeSpec::force(target.clone())),
                 Primary::Required(_) | Primary::Instance(_) => return Ok(typed.typ.clone()),
                 Primary::Parameter(id) => return context.symbol_type(&id.name),
                 Primary::Indirect(_) => return Err(CodeGenError::UnsupportedType),

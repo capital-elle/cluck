@@ -613,6 +613,18 @@ impl TypeSpec {
         }
     }
 
+    /// The type of `force[target]` (CLU §10.11).
+    pub(crate) fn force(target: TypeSpec) -> Self {
+        Self::Procedure(Arc::new(RoutineType {
+            args: vec![Self::Any],
+            results: vec![target],
+            signals: vec![ExceptionSpec {
+                name: "wrong_type".to_owned(),
+                types: vec![],
+            }],
+        }))
+    }
+
     /// Convert a parser type, which may name types, into the semantic tree's own copy.
     /// `named` resolves each name in the scope the type spec appears in, and `rep` is the rep of
     /// the enclosing cluster, if any.
@@ -957,6 +969,8 @@ pub enum Primary {
     Instance(Arc<Instance>),
     /// A built-in operation used as a routine value (§10.3).
     BuiltinRef(ResolvedOp),
+    /// `force[type_spec]` (§10.11).
+    Force(TypeSpec),
     /// An invocation target evaluated before the arguments (§10.4).
     Indirect(Box<TypedExpression>),
     Invocation {

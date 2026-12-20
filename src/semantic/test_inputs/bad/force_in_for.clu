@@ -1,0 +1,3 @@
+use = proc (x: any)
+    for n: int in force[int](x) do end
+end use

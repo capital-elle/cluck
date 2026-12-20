@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/force_formal_operand.clu
+---
+src: |
+  % The result would differ between instances, so t can't be an operand's parameter (CLU §8.3.2).
+  use = proc [t: type] () returns (bool)
+      same = force[t] = force[int]
+      return (same)
+  end use
+err: |
+  parameter 't' cannot be an operand in a constant expression at line 3, columns 12-20

@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/force_of_cvt.clu
+---
+src: |
+  c = cluster is get
+      rep = int
+      get = proc (x: any) returns (cvt)
+          return (force[cvt](x))
+      end get
+  end c
+err: |
+  'cvt' is only valid as a whole argument, result or signal type of a cluster's routine at line 4, columns 17-30

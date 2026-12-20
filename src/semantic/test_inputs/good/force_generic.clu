@@ -1,0 +1,9 @@
+% An equate can name force[t], even though the procedure differs between instances.
+get_force = proc [t: type] () returns (proctype (any) returns (t) signals (wrong_type))
+    check = force[t]
+    return (check)
+end get_force
+
+use = proc (x: any) returns (int) signals (wrong_type)
+    return (get_force[int]()(x)) resignal wrong_type
+end use

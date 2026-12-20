@@ -328,6 +328,11 @@ a box.
 `array[any]$copy`, `sequence[any]$equal` and `max[any]`. A type equate can name `any`, but
 a constant parameter cannot have type `any` (§13.4).
 
+Sequence and oneof types are constant types whatever their components (§8.3.2), so
+`s = sequence[any]$[3]` is a legal equate, and so is `x = s[1]`. The evaluator keeps the 3 as an
+`int` inside an `any` constant, and each use makes the box at run time. A call of `force[int]`
+isn't an operation of a constant type, so it can't appear in a constant expression.
+
 ### Allocation failure and evaluation order
 
 Each conversion that can allocate is a raise site for `failure(string)`. Reserve one scratch

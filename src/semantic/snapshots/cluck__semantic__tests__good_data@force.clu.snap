@@ -1,0 +1,522 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/force.clu
+---
+src: |
+  later = force[kind]
+  kind = array[int]
+  same = force[int] = force[int]
+
+  use = proc (x: any) returns (int) signals (wrong_type)
+      get = force[int]
+      f: proctype (any) returns (int) signals (wrong_type) := get
+      force[char](x)
+          except when wrong_type: return (0) end
+      y: any := force[any](x)
+      a: kind := later(y) resignal wrong_type
+      return (get(x) + f(3) + force[kind](x)[1]) resignal wrong_type
+  end use
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Any,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "wrong_type",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "f",
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Any,
+                                      ],
+                                      results: [
+                                          Int,
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "wrong_type",
+                                              types: [],
+                                          },
+                                      ],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      RoutineType {
+                                          args: [
+                                              Any,
+                                          ],
+                                          results: [
+                                              Int,
+                                          ],
+                                          signals: [
+                                              ExceptionSpec {
+                                                  name: "wrong_type",
+                                                  types: [],
+                                              },
+                                          ],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Force(
+                                          Int,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Except {
+                              statement: Invocation {
+                                  target: Indirect(
+                                      TypedExpression {
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Any,
+                                                  ],
+                                                  results: [
+                                                      Char,
+                                                  ],
+                                                  signals: [
+                                                      ExceptionSpec {
+                                                          name: "wrong_type",
+                                                          types: [],
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                          exp: Primary(
+                                              Force(
+                                                  Char,
+                                              ),
+                                          ),
+                                      },
+                                  ),
+                                  args: [
+                                      TypedExpression {
+                                          typ: Any,
+                                          exp: Primary(
+                                              Identifier(
+                                                  "x",
+                                              ),
+                                          ),
+                                      },
+                                  ],
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "wrong_type",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Return(
+                                                  [
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  0,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              ),
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          InitializeVariable {
+                              name: "y",
+                              typ: Any,
+                              exp: TypedExpression {
+                                  typ: Any,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Indirect(
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      RoutineType {
+                                                          args: [
+                                                              Any,
+                                                          ],
+                                                          results: [
+                                                              Any,
+                                                          ],
+                                                          signals: [
+                                                              ExceptionSpec {
+                                                                  name: "wrong_type",
+                                                                  types: [],
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Force(
+                                                          Any,
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Any,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Except {
+                              statement: InitializeVariable {
+                                  name: "a",
+                                  typ: Array(
+                                      Int,
+                                  ),
+                                  exp: TypedExpression {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Any,
+                                                              ],
+                                                              results: [
+                                                                  Array(
+                                                                      Int,
+                                                                  ),
+                                                              ],
+                                                              signals: [
+                                                                  ExceptionSpec {
+                                                                      name: "wrong_type",
+                                                                      types: [],
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Force(
+                                                              Array(
+                                                                  Int,
+                                                              ),
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Any,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "y",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "wrong_type",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "wrong_type",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          Except {
+                              statement: Return(
+                                  [
+                                      TypedExpression {
+                                          typ: Int,
+                                          exp: Primary(
+                                              BuiltinCall {
+                                                  op: ResolvedOp(
+                                                      int$add,
+                                                      Int,
+                                                  ),
+                                                  args: [
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      int$add,
+                                                                      Int,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Invocation {
+                                                                                  target: Indirect(
+                                                                                      TypedExpression {
+                                                                                          typ: Procedure(
+                                                                                              RoutineType {
+                                                                                                  args: [
+                                                                                                      Any,
+                                                                                                  ],
+                                                                                                  results: [
+                                                                                                      Int,
+                                                                                                  ],
+                                                                                                  signals: [
+                                                                                                      ExceptionSpec {
+                                                                                                          name: "wrong_type",
+                                                                                                          types: [],
+                                                                                                      },
+                                                                                                  ],
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Force(
+                                                                                                  Int,
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Any,
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "x",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              Invocation {
+                                                                                  target: Indirect(
+                                                                                      TypedExpression {
+                                                                                          typ: Procedure(
+                                                                                              RoutineType {
+                                                                                                  args: [
+                                                                                                      Any,
+                                                                                                  ],
+                                                                                                  results: [
+                                                                                                      Int,
+                                                                                                  ],
+                                                                                                  signals: [
+                                                                                                      ExceptionSpec {
+                                                                                                          name: "wrong_type",
+                                                                                                          types: [],
+                                                                                                      },
+                                                                                                  ],
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "f",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Any,
+                                                                                          exp: ToAny(
+                                                                                              TypedExpression {
+                                                                                                  typ: Int,
+                                                                                                  exp: Primary(
+                                                                                                      IntLiteral(
+                                                                                                          3,
+                                                                                                      ),
+                                                                                                  ),
+                                                                                              },
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      array$fetch,
+                                                                      Array(
+                                                                          Int,
+                                                                      ),
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Array(
+                                                                              Int,
+                                                                          ),
+                                                                          exp: Primary(
+                                                                              Invocation {
+                                                                                  target: Indirect(
+                                                                                      TypedExpression {
+                                                                                          typ: Procedure(
+                                                                                              RoutineType {
+                                                                                                  args: [
+                                                                                                      Any,
+                                                                                                  ],
+                                                                                                  results: [
+                                                                                                      Array(
+                                                                                                          Int,
+                                                                                                      ),
+                                                                                                  ],
+                                                                                                  signals: [
+                                                                                                      ExceptionSpec {
+                                                                                                          name: "wrong_type",
+                                                                                                          types: [],
+                                                                                                      },
+                                                                                                  ],
+                                                                                              },
+                                                                                          ),
+                                                                                          exp: Primary(
+                                                                                              Force(
+                                                                                                  Array(
+                                                                                                      Int,
+                                                                                                  ),
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ),
+                                                                                  args: [
+                                                                                      TypedExpression {
+                                                                                          typ: Any,
+                                                                                          exp: Primary(
+                                                                                              Identifier(
+                                                                                                  "x",
+                                                                                              ),
+                                                                                          ),
+                                                                                      },
+                                                                                  ],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              IntLiteral(
+                                                                                  1,
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              ),
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "wrong_type",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "wrong_type",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [
+                  Any,
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "wrong_type",
+                      types: [],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "use",
+          "test_module",
+      ),
+  ]

@@ -1,0 +1,156 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/force_unset_after_failure.clu
+---
+src: |
+  % Naming force[int] can raise failure, so n may still be unset after the handler.
+  use = proc () returns (int)
+      n: int
+      begin
+          f: proctype (any) returns (int) signals (wrong_type) := force[int]
+          n := 1
+      end except when failure (why: string): end
+      return (n)
+  end use
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Decl {
+                              vars: [
+                                  "n",
+                              ],
+                              typ: Int,
+                          },
+                          Except {
+                              statement: Block(
+                                  Body {
+                                      statements: [
+                                          InitializeVariable {
+                                              name: "f",
+                                              typ: Procedure(
+                                                  RoutineType {
+                                                      args: [
+                                                          Any,
+                                                      ],
+                                                      results: [
+                                                          Int,
+                                                      ],
+                                                      signals: [
+                                                          ExceptionSpec {
+                                                              name: "wrong_type",
+                                                              types: [],
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                              exp: TypedExpression {
+                                                  typ: Procedure(
+                                                      RoutineType {
+                                                          args: [
+                                                              Any,
+                                                          ],
+                                                          results: [
+                                                              Int,
+                                                          ],
+                                                          signals: [
+                                                              ExceptionSpec {
+                                                                  name: "wrong_type",
+                                                                  types: [],
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Force(
+                                                          Int,
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                          Assign {
+                                              name: "n",
+                                              exp: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          },
+                                      ],
+                                  },
+                              ),
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "failure",
+                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "why",
+                                                  String,
+                                              ),
+                                          ],
+                                      ),
+                                      body: Body {
+                                          statements: [],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          CheckedIdentifier(
+                                              "n",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "use",
+          "test_module",
+      ),
+  ]
