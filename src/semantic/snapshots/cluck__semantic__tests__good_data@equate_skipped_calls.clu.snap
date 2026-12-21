@@ -1,0 +1,157 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equate_skipped_calls.clu
+---
+src: |
+  s = sequence[any]
+  append = proctype (s, any) returns (s)
+  safe = true cor s$empty(sequence[append]$[s$addh][1](s$new(), 1))
+  same = false cand (run = run)
+  predicate = proctype (bool) returns (bool)
+  ops = sequence[predicate]$[bool$not, custom]
+  mixed = true cor ops[2 - 1](false)
+
+  run = proc () returns (bool)
+      return (safe cand ~same)
+  end run
+
+  custom = proc (b: bool) returns (bool)
+      return (b)
+  end custom
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "run",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: BinaryExp {
+                                          op: Cand,
+                                          left: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                          },
+                                          right: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          bool$not,
+                                                          Bool,
+                                                      ),
+                                                      args: [
+                                                          TypedExpression {
+                                                              typ: Bool,
+                                                              exp: Primary(
+                                                                  BoolLiteral(
+                                                                      false,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "custom",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "b",
+                          ],
+                          typ: Bool,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Identifier(
+                                              "b",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "custom",
+          Proc {
+              name: "custom",
+              args: [
+                  Bool,
+              ],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "custom",
+          "test_module",
+      ),
+      (
+          "run",
+          "test_module",
+      ),
+  ]

@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_skipped_user_call.clu
+---
+src: |
+  p = proctype (int) returns (bool)
+  x = true cor sequence[p]$[is_big][1](1)
+
+  is_big = proc (n: int) returns (bool)
+      return (n > 10)
+  end is_big
+err: |
+  'is_big' cannot be used in a constant expression at line 2, columns 14-40

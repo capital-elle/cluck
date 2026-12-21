@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_skipped_mixed_call.clu
+---
+src: |
+  predicate = proctype (bool) returns (bool)
+  ops = sequence[predicate]$[bool$not, custom]
+  bad = true cor ops[1 + 1](false)
+
+  custom = proc (b: bool) returns (bool)
+      return (b)
+  end custom
+err: |
+  'custom' cannot be used in a constant expression at line 3, columns 16-33

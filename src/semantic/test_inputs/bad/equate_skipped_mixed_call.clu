@@ -1,0 +1,7 @@
+predicate = proctype (bool) returns (bool)
+ops = sequence[predicate]$[bool$not, custom]
+bad = true cor ops[1 + 1](false)
+
+custom = proc (b: bool) returns (bool)
+    return (b)
+end custom

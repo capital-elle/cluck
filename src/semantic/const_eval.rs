@@ -474,6 +474,8 @@ fn collect_type_references(
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Evaluate,
+    /// Recover the value of an already checked indirect call target.
+    ResolveTarget,
     /// Check the expression's type and constness without performing its operations, for the
     /// right operand of a `cand` or `cor` that short-circuits.
     Check,
@@ -969,7 +971,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         // Even a literal only gives its type in check mode, so no operation above it runs.
         Ok(match (mode, outcome) {
             (Mode::Check, outcome) => Outcome::Checked(outcome.typ()),
-            (Mode::Evaluate, outcome) => outcome,
+            (Mode::Evaluate | Mode::ResolveTarget, outcome) => outcome,
         })
     }
 
@@ -1016,14 +1018,18 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             Outcome::Value(ConstValue::Bool(b)) => *b == (op == ast::BinaryOp::Cor),
             _ => false,
         };
+        // The first pass already checked the skipped branch, including any calls in it.
+        if decided && mode == Mode::ResolveTarget {
+            return Ok(left_outcome);
+        }
         let right_mode = if decided { Mode::Check } else { mode };
         let right_outcome = self.expression(right, right_mode)?;
         analyzer::check_expression_type(&right_outcome.typ(), &TypeSpec::Bool)
             .map_err(|error| error.at(right.span))?;
         match (mode, decided) {
             (Mode::Check, _) => Ok(Outcome::Checked(TypeSpec::Bool)),
-            (Mode::Evaluate, true) => Ok(left_outcome),
-            (Mode::Evaluate, false) => Ok(right_outcome),
+            (Mode::Evaluate | Mode::ResolveTarget, true) => Ok(left_outcome),
+            (Mode::Evaluate | Mode::ResolveTarget, false) => Ok(right_outcome),
         }
     }
 
@@ -1031,7 +1037,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         enum Suffix<'a> {
             Index(&'a ast::SpannedExpression),
             Field(&'a str),
-            Call(&'a [ast::SpannedExpression]),
+            Call(&'a ast::Primary, &'a [ast::SpannedExpression]),
         }
 
         let mut root = primary;
@@ -1053,7 +1059,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                         ast::Primary::Identifier(_) | ast::Primary::TypeOperation { .. }
                     ) =>
                 {
-                    suffixes.push(Suffix::Call(args));
+                    suffixes.push(Suffix::Call(target, args));
                     root = target;
                 }
                 _ => break,
@@ -1075,10 +1081,31 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                     let op = analyzer::resolve_component_get(&current.typ(), name)?;
                     self.evaluate_builtin_call(op, Some((current, None)), &[], mode)?
                 }
-                Suffix::Call(args) => self.value_call(current, args, mode)?,
+                Suffix::Call(target, args) => {
+                    let target = self.resolve_call_target(target, current)?;
+                    self.value_call(target, args, mode)?
+                }
             };
         }
         Ok(current)
+    }
+
+    fn resolve_call_target(
+        &self,
+        target: &ast::Primary,
+        outcome: Outcome,
+    ) -> Result<Outcome, SemanticError> {
+        if !matches!(outcome, Outcome::Checked(TypeSpec::Procedure(_))) {
+            return Ok(outcome);
+        }
+        // Only the selected routine matters, even if its sequence also holds other routines.
+        // If the lookup would signal (e.g. bounds), check the skipped call by signature.
+        match self.primary(target, Mode::ResolveTarget) {
+            Err(error) if matches!(error.cause(), SemanticError::ConstantEvaluation(_)) => {
+                Ok(outcome)
+            }
+            result => result,
+        }
     }
 
     fn primary_root(&self, primary: &ast::Primary, mode: Mode) -> Result<Outcome, SemanticError> {
@@ -1193,7 +1220,9 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         }
         match mode {
             Mode::Check => Ok(Outcome::Checked(TypeSpec::Sequence(elem_type))),
-            Mode::Evaluate => new_sequence(&elem_type, elems).map(Outcome::Value),
+            Mode::Evaluate | Mode::ResolveTarget => {
+                new_sequence(&elem_type, elems).map(Outcome::Value)
+            }
         }
     }
 
@@ -1315,8 +1344,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         }
     }
 
-    /// Check a call in a skipped operand, where the target wasn't evaluated, so only its type is
-    /// known. The call is accepted when that type could be a built-in operation's.
+    /// Check a skipped call whose target could not be computed.
     fn check_value_call(
         &self,
         signature: &RoutineType,
@@ -1426,7 +1454,7 @@ fn eval_unary_operator(
     analyzer::check_expression_type(&operand.typ(), &resolved.args()[0])
         .map_err(|error| error.at(span))?;
     match (mode, operand) {
-        (Mode::Evaluate, Outcome::Value(value)) => {
+        (Mode::Evaluate | Mode::ResolveTarget, Outcome::Value(value)) => {
             Ok(Outcome::Value(apply_builtin(&resolved, &[value])?))
         }
         _ => Ok(Outcome::Checked(result_type.clone())),
@@ -1460,7 +1488,7 @@ fn eval_binary_operator(
     let resolved = analyzer::resolve_operation(&left.typ(), target.name, &[])?;
     let result_type = analyzer::single_result(&resolved, resolved.returns())?;
     let result = match (mode, left, right) {
-        (Mode::Evaluate, Outcome::Value(a), Outcome::Value(b)) => {
+        (Mode::Evaluate | Mode::ResolveTarget, Outcome::Value(a), Outcome::Value(b)) => {
             Outcome::Value(apply_builtin(&resolved, &[a, b])?)
         }
         _ => Outcome::Checked(result_type.clone()),
@@ -1754,7 +1782,7 @@ fn expansion_size(value: &ConstValue, depth: usize) -> Result<usize, SemanticErr
         _ => return Ok(0),
     };
     if depth == MAX_CONSTANT_NESTING {
-        return Err(SemanticError::ConstantEvaluation(format!(
+        return Err(SemanticError::ConstantLimit(format!(
             "constant nesting exceeds {MAX_CONSTANT_NESTING} levels of sequence and oneof values"
         )));
     }
@@ -1769,7 +1797,7 @@ fn expansion_size(value: &ConstValue, depth: usize) -> Result<usize, SemanticErr
 }
 
 fn expansion_too_large() -> SemanticError {
-    SemanticError::ConstantEvaluation(format!(
+    SemanticError::ConstantLimit(format!(
         "expansion exceeds {MAX_CONSTANT_EXPANSION_SIZE} sequence elements and oneof constructors combined"
     ))
 }
@@ -2453,6 +2481,7 @@ mod tests {
         ];
         let too_large = [
             "sequence[int]$fill(65537, 0)",
+            "true cor sequence[proctype (bool) returns (bool)]$fill(65537, bool$not)[1](true)",
             "oneof[s: sequence[int]]$make_s(sequence[int]$fill(65536, 0))",
             "sequence[oneof[n: int]]$fill(32769, oneof[n: int]$make_n(0))",
             "sequence[oneof[v: oneof[n: int]]]$fill(32768, \

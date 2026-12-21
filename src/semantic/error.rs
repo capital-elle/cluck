@@ -127,6 +127,8 @@ pub enum SemanticError {
     CyclicEquate(String),
     /// Evaluating an equate's value would signal, or gives a value that isn't representable.
     ConstantEvaluation(String),
+    /// A constant exceeds the compiler's expansion or nesting limit.
+    ConstantLimit(String),
     /// A real literal exceeds `Real_Max`.
     RealLiteralOverflow,
     /// A nonzero real literal is smaller in magnitude than `Real_Min`.
@@ -280,7 +282,7 @@ impl fmt::Display for SemanticError {
                 write!(f, "{what} cannot be used in a constant expression")
             }
             SemanticError::CyclicEquate(name) => write!(f, "equate '{name}' depends on itself"),
-            SemanticError::ConstantEvaluation(what) => {
+            SemanticError::ConstantEvaluation(what) | SemanticError::ConstantLimit(what) => {
                 write!(f, "constant evaluation failed: {what}")
             }
             SemanticError::RealLiteralOverflow => write!(f, "real literal overflows"),
