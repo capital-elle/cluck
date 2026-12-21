@@ -1,0 +1,15 @@
+s = sequence[any]
+append = proctype (s, any) returns (s)
+safe = true cor s$empty(sequence[append]$[s$addh][1](s$new(), 1))
+same = false cand (run = run)
+predicate = proctype (bool) returns (bool)
+ops = sequence[predicate]$[bool$not, custom]
+mixed = true cor ops[2 - 1](false)
+
+run = proc () returns (bool)
+    return (safe cand ~same)
+end run
+
+custom = proc (b: bool) returns (bool)
+    return (b)
+end custom

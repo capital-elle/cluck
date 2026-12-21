@@ -1,0 +1,6 @@
+p = proctype (int) returns (bool)
+x = true cor sequence[p]$[is_big][1](1)
+
+is_big = proc (n: int) returns (bool)
+    return (n > 10)
+end is_big

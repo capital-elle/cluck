@@ -1,0 +1,4 @@
+p = proctype (any) returns (bool) signals (wrong_type)
+x = false cand sequence[p]$[force[bool]][1](1)
+
+run = proc () end run

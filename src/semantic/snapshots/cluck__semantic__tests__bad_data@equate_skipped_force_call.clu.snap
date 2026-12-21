@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_skipped_force_call.clu
+---
+src: |
+  p = proctype (any) returns (bool) signals (wrong_type)
+  x = false cand sequence[p]$[force[bool]][1](1)
+
+  run = proc () end run
+err: |
+  'force[Bool]' cannot be used in a constant expression at line 2, columns 16-47
