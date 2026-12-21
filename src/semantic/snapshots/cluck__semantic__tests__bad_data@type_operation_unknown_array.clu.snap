@@ -6,8 +6,8 @@ input_file: src/semantic/test_inputs/bad/type_operation_unknown_array.clu
 src: |
   start_up = proc() returns (int)
       a: array[int] := array[int]$create(1)
-      s: int := array[int]$size(a)
+      s: int := array[int]$length(a)
       return (0)
   end start_up
 err: |
-  type Array(Int) has no operation 'size' at line 3, columns 15-33
+  type Array(Int) has no operation 'length' at line 3, columns 15-35

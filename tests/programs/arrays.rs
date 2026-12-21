@@ -3,6 +3,26 @@
 use super::build_and_run;
 
 #[test]
+fn array_queries_follow_changes_to_the_bounds() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             a: array[char] := array[char]$create(-3)
+             if ~array[char]$empty(a) then return (1) end
+             if array[char]$high(a) ~= -4 then return (2) end
+             array[char]$addl(a, 'x')
+             array[char]$addh(a, 'y')
+             if array[char]$empty(a) then return (3) end
+             if array[char]$low(a) ~= -4 then return (4) end
+             if array[char]$high(a) ~= -3 then return (5) end
+             if array[char]$size(a) ~= 2 then return (6) end
+             return (0)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
 fn created_arrays_hold_their_filled_elements() {
     let (stdout, code) = build_and_run(
         "show = proc (out: stream, a: array[char])

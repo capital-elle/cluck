@@ -1,0 +1,9 @@
+start_up = proc() returns (int)
+    a: array[char] := array[char]$create(-3)
+    if array[char]$empty(a) then
+        array[char]$addh(a, 'x')
+    end
+    lo: int := array[char]$low(a)
+    hi: int := array[char]$high(a)
+    return (array[char]$size(a))
+end start_up
