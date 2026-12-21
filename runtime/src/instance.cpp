@@ -1,8 +1,10 @@
 #include "instance.h"
+#include "runtime.h"
 #include "string_internal.h"
 
 #include <gc.h>
 
+#include <bit>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -265,3 +267,42 @@ extern "C" uint32_t CLU_RT_instance_block(clu_slot *out, Instance *instance)
     out[0].p = instance->block;
     return CLU_RT_NORMAL;
 }
+
+namespace cluck
+{
+static uint32_t check_status(uint32_t status, clu_slot *out, const clu_slot &result)
+{
+    if (status == CLU_FAILURE) {
+        out->p = result.p;
+    } else if (status != CLU_NORMAL) {
+        CLU_RT_bad_status(status);
+    }
+    return status;
+}
+
+// Neither signature declares signals, so one slot holds the result or failure.
+uint32_t compare(clu_slot *out, const RoutineRecord &op, uint64_t left, uint64_t right)
+{
+    using Entry = uint32_t (*)(clu_slot *, Instance *, uint64_t, uint64_t);
+    auto entry = std::bit_cast<Entry>(op.entry);
+    clu_slot result;
+    uint32_t status = entry(&result, op.instance, left, right);
+    if (check_status(status, out, result) == CLU_NORMAL) {
+        out->b = result.b != 0;
+    }
+    return status;
+}
+
+uint32_t copy(clu_slot *out, const RoutineRecord &op, const TypeDescriptor &type, uint64_t arg,
+              uint64_t &word)
+{
+    using Entry = uint32_t (*)(clu_slot *, Instance *, uint64_t);
+    auto entry = std::bit_cast<Entry>(op.entry);
+    clu_slot result;
+    uint32_t status = entry(&result, op.instance, arg);
+    if (check_status(status, out, result) == CLU_NORMAL) {
+        word = load_word(result, type);
+    }
+    return status;
+}
+} // namespace cluck

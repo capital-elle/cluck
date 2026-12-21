@@ -55,10 +55,11 @@ size_t size_of(const RuntimeArray *sequence)
     return static_cast<size_t>(sequence->size);
 }
 
-// A sequence of `source`'s elements from `position`, with `count` of them.
-uint32_t copy_of(clu_slot *out, const RuntimeArray *source, size_t position, size_t count)
+// Copy a range, rebasing to 1 for sequence operations.
+uint32_t copy_of(clu_slot *out, const RuntimeArray *source, size_t position, size_t count,
+                 int64_t low = 1)
 {
-    const uint32_t created = new_sequence(out, count, source->elem_size);
+    const uint32_t created = cluck::new_array(out, low, count, source->elem_size);
     if (created == CLU_RT_NORMAL) {
         copy_elements(result_of(out), 0, source, position, count);
     }
@@ -250,4 +251,88 @@ extern "C" uint32_t CLU_RT_sequence_a2s(clu_slot *out, const void *array)
 extern "C" uint32_t CLU_RT_sequence_s2a(clu_slot *out, const void *sequence)
 {
     return copy_of(out, as_sequence(sequence), 0, size_of(as_sequence(sequence)));
+}
+
+extern "C" uint32_t CLU_RT_array_copy1(clu_slot *out, const void *handle)
+{
+    const auto *source = as_sequence(handle);
+    return copy_of(out, source, 0, size_of(source), source->low);
+}
+
+namespace
+{
+const cluck::TypeDescriptor &element_type(const cluck::Instance *inst)
+{
+    return *reinterpret_cast<const cluck::TypeDescriptor *>(inst->actuals[0].word);
+}
+} // namespace
+
+extern "C" uint32_t CLU_RT_collection_copy(clu_slot *out, cluck::Instance *inst, uint64_t source)
+{
+    // A callback can change the original through an alias. Walk the private copy.
+    const auto status = CLU_RT_array_copy1(out, reinterpret_cast<void *>(source));
+    if (status != CLU_NORMAL) {
+        return status;
+    }
+    auto *array = result_of(out);
+    const auto &type = element_type(inst);
+    for (size_t i = 0; i < size_of(array); ++i) {
+        clu_slot item;
+        cluck::read_element(&item, array, i);
+        uint64_t word;
+        if (cluck::copy(out, *inst->operations[0], type, cluck::load_word(item, type), word)
+            != CLU_NORMAL) {
+            return CLU_FAILURE;
+        }
+        cluck::write_element(array, i, word);
+    }
+    return CLU_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_sequence_fill_copy(clu_slot *out, cluck::Instance *inst, uint64_t size,
+                                              uint64_t element)
+{
+    if (static_cast<int64_t>(size) < 0) {
+        return fill_negative_size;
+    }
+    const auto &type = element_type(inst);
+    auto status = CLU_RT_sequence_new(out, type.width);
+    // Appendix II.8 calls copy before each append, even when the full size won't fit.
+    for (uint64_t i = 0; status == CLU_NORMAL && i < size; ++i) {
+        uint64_t word;
+        if (cluck::copy(out, *inst->operations[0], type, element, word) != CLU_NORMAL) {
+            return CLU_FAILURE;
+        }
+        status = CLU_RT_sequence_constructor_addh(out, out->p, word);
+    }
+    return status;
+}
+
+extern "C" uint32_t CLU_RT_collection_compare(clu_slot *out, cluck::Instance *inst, uint64_t left,
+                                              uint64_t right)
+{
+    auto *a = reinterpret_cast<RuntimeArray *>(left);
+    auto *b = reinterpret_cast<RuntimeArray *>(right);
+    const int64_t low = a->low;
+    const int64_t size = a->size;
+    if (low != b->low || size != b->size) {
+        out->b = false;
+        return CLU_NORMAL;
+    }
+    const auto &type = element_type(inst);
+    for (int64_t i = 0; i < size; ++i) {
+        // Like array$indexes, fix the range at entry but fetch after each callback.
+        clu_slot x, y;
+        if (CLU_RT_array_fetch(&x, a, low + i) != CLU_NORMAL ||
+            CLU_RT_array_fetch(&y, b, low + i) != CLU_NORMAL) {
+            return cluck::fail_unhandled_bounds(out);
+        }
+        const auto status = cluck::compare(out, *inst->operations[0], cluck::load_word(x, type),
+                                           cluck::load_word(y, type));
+        if (status != CLU_NORMAL || !out->b) {
+            return status;
+        }
+    }
+    out->b = true;
+    return CLU_NORMAL;
 }
