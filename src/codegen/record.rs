@@ -5,6 +5,7 @@
 
 use inkwell::values::{AnyValue, AnyValueEnum, BasicValueEnum, PointerValue};
 
+use super::any::{convert, finish_conversion, includes, unconverted};
 use super::builtin::emit_builtin;
 use super::error::CodeGenError;
 use super::outcome::{self, load_slot, store_slot};
@@ -161,8 +162,8 @@ pub(super) fn emit_component_op<'ctx>(
 
 /// Generate code for `typ${ field, ... }` (CLU §§10.6.3–10.6.4).
 ///
-/// Field initializers are evaluated left-to-right (once per field name even when grouped), then
-/// the object is allocated via libcluck, and finally each value is stored into its canonical slot.
+/// Field initializers are evaluated left-to-right (once per field name even when grouped) and
+/// converted to their fields' types, then the object is allocated via libcluck, and finally each value is stored into its canonical slot.
 pub(super) fn codegen_field_constructor<'ctx>(
     typ: &TypeSpec,
     fields: &[FieldInit],
@@ -181,13 +182,14 @@ pub(super) fn codegen_field_constructor<'ctx>(
     let mut evaluated = Vec::with_capacity(field_slice.len());
     for group in fields {
         for &index in &group.indices {
-            let value = group.value.codegen(context)?;
+            let operand = unconverted(&group.value);
+            let value = operand.codegen(context)?;
             let basic = BasicValueEnum::try_from(value).map_err(|_| {
                 CodeGenError::BuildFailed(
                     "field initializer did not produce a basic LLVM value".to_owned(),
                 )
             })?;
-            let expected_ty = field_slice[index].typ.to_basic_type(context);
+            let expected_ty = operand.typ.to_basic_type(context);
             if basic.get_type() != expected_ty {
                 return Err(CodeGenError::BuildFailed(format!(
                     "field '{}' initializer produced LLVM type {:?}, expected {:?}",
@@ -196,18 +198,26 @@ pub(super) fn codegen_field_constructor<'ctx>(
                     expected_ty
                 )));
             }
-            evaluated.push((index as u32, basic));
+            evaluated.push((index, &group.value, basic));
         }
     }
+    let converted = evaluated
+        .into_iter()
+        .map(|(index, exp, value)| {
+            let value = finish_conversion(exp, value, context)?;
+            let value = convert(value, &exp.typ, &field_slice[index].typ, context)?;
+            Ok((index, value))
+        })
+        .collect::<Result<Vec<_>, CodeGenError>>()?;
 
     let object = allocate(typ, context)?;
 
-    for (index, value) in evaluated {
+    for (index, value) in converted {
         store_field(
             object,
-            index,
+            index as u32,
             value,
-            &field_slice[index as usize].typ,
+            &field_slice[index].typ,
             context,
         )?;
     }
@@ -280,7 +290,7 @@ fn validate_field_coverage(
                     "duplicate field index {index} in constructor"
                 )));
             }
-            if group.value.typ != field_slice[index].typ {
+            if !includes(&field_slice[index].typ, &group.value.typ) {
                 return Err(CodeGenError::BuildFailed(format!(
                     "field '{}' initializer has type {}, expected {}",
                     field_slice[index].name, group.value.typ, field_slice[index].typ

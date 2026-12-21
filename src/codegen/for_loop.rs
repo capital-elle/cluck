@@ -4,6 +4,7 @@ use inkwell::basic_block::BasicBlock;
 use inkwell::values::{BasicMetadataValueEnum, FunctionValue, PointerValue};
 use inkwell::AddressSpace;
 
+use super::any::{convert_all, includes};
 use super::builtin_value::iterator_function;
 use super::{
     codegen_args, iter_symbol, outcome, statement::declare, Assignment, CodeGenContext,
@@ -37,7 +38,8 @@ pub(super) fn codegen_for<'ctx>(
     let Outputs::Yields(yields) = &signature.outputs else {
         return Err(CodeGenError::UnsupportedType);
     };
-    if !vars.iter().map(|(_, typ)| typ).eq(yields) {
+    let types = || vars.iter().map(|(_, typ)| typ);
+    if types().len() != yields.len() || !types().zip(yields).all(|(to, from)| includes(to, from)) {
         return Err(CodeGenError::BuildFailed(
             "loop variables don't match iterator yields".to_owned(),
         ));
@@ -65,7 +67,7 @@ pub(super) fn codegen_for<'ctx>(
     let int = context.context.i32_type();
     let stop = context.build_entry_alloca(int.into(), "for.stop")?;
     let mut destinations = vec![];
-    let (callback, env) = emit_body(vars, body, stop, &mut destinations, context)?;
+    let (callback, env) = emit_body(vars, yields, body, stop, &mut destinations, context)?;
     let mut call_args: Vec<BasicMetadataValueEnum> = vec![
         callback.as_global_value().as_pointer_value().into(),
         env.into(),
@@ -79,6 +81,7 @@ pub(super) fn codegen_for<'ctx>(
 
 fn emit_body<'ctx>(
     vars: &[(String, TypeSpec)],
+    yields: &[TypeSpec],
     body: &Body,
     stop: PointerValue<'ctx>,
     destinations: &mut Vec<Destination<'ctx>>,
@@ -102,7 +105,11 @@ fn emit_body<'ctx>(
     drop(state);
 
     let mut captures = vec![];
-    let (slots, checked) = outcome::body_storage(body, context)?;
+    let (mut slots, checked) = outcome::body_storage(body, context)?;
+    if !vars.iter().map(|(_, typ)| typ).eq(yields) {
+        // Converting an item to any calls libcluck before the body runs.
+        slots = slots.max(1);
+    }
     let callback = context.emit_nested_function(
         &name,
         int.fn_type(&[ptr.into(), ptr.into()], false),
@@ -169,7 +176,7 @@ fn emit_body<'ctx>(
                     stops: vec![],
                 });
             }
-            emit_item(callback, values, vars, body, context)?;
+            emit_item(callback, values, vars, yields, body, context)?;
             let body = context.function.borrow_mut().for_body.take().unwrap();
             destinations.extend(body.stops.into_iter().map(|(target, _)| target));
             Ok(())
@@ -190,11 +197,16 @@ fn emit_item<'ctx>(
     callback: FunctionValue<'ctx>,
     values: PointerValue<'ctx>,
     vars: &[(String, TypeSpec)],
+    yields: &[TypeSpec],
     body: &Body,
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
-    for (index, (name, typ)) in (0u32..).zip(vars) {
-        let value = outcome::load_slot(values, index, typ, "item", context)?;
+    let item = (0u32..)
+        .zip(yields)
+        .map(|(index, typ)| outcome::load_slot(values, index, typ, "item", context))
+        .collect::<Result<Vec<_>, _>>()?;
+    let item = convert_all(item, yields, vars.iter().map(|(_, typ)| typ), context)?;
+    for ((name, _), value) in vars.iter().zip(item) {
         context.variable(name)?.store(value, context)?;
     }
     let targets = LoopTargets {

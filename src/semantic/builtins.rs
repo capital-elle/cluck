@@ -66,6 +66,7 @@
 //! | `record[...]`   | 8           | the pointer, as an integer          |
 //! | `struct[...]`   | 8           | the pointer, as an integer          |
 //! | `stream`        | 8           | the pointer, as an integer          |
+//! | `any`           | 8           | the box pointer, as an integer      |
 //!
 //! A result of type `t` is written at the start of its slot as `t` itself, like any other result,
 //! not as a word: a one-byte element is a `uint8_t`, and an eight-byte element is all eight bytes.
@@ -212,6 +213,12 @@
 //!    allocated scanned when `pointer_free` is 0 and pointer-free when `pointer_free` is 1. */
 //! uint32_t CLU_RT_record_constructor_new(clu_slot *out, int64_t field_count, uint8_t pointer_free);
 //! uint32_t CLU_RT_struct_constructor_new(clu_slot *out, int64_t field_count, uint8_t pointer_free);
+//!
+//! /* box_any gives an any for a word whose type has the given descriptor, or the word itself when
+//!    that type is any. force gives the value in an any, at the width of the target type, or
+//!    signals wrong_type if it has another type. runtime/src/any.h declares both. */
+//! uint32_t CLU_RT_box_any(clu_slot *out, const TypeDescriptor *type, uint64_t word);
+//! uint32_t CLU_RT_force(clu_slot *out, const TypeDescriptor *target, uint64_t any);
 //!
 //! /* stream$primary_output gives the same stream every time. stream$puts writes the string's
 //!    bytes, and stream$putl writes them followed by a newline. */

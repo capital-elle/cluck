@@ -11,7 +11,8 @@ use inkwell::module::{Linkage, Module};
 use inkwell::targets::{TargetMachine, TargetTriple};
 use inkwell::types::{BasicTypeEnum, FunctionType};
 use inkwell::values::{
-    AnyValueEnum, BasicMetadataValueEnum, BasicValue, BasicValueEnum, FunctionValue, PointerValue,
+    AnyValue, AnyValueEnum, BasicMetadataValueEnum, BasicValue, BasicValueEnum, FunctionValue,
+    PointerValue,
 };
 
 use crate::semantic::analyzer::{Outputs, Signature};
@@ -20,6 +21,7 @@ use crate::semantic::sem_tree;
 
 use self::typespec::LLVMTypes;
 
+mod any;
 mod bool_ops;
 mod builtin;
 mod builtin_value;
@@ -97,8 +99,8 @@ fn codegen_args<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<Vec<BasicMetadataValueEnum<'ctx>>, CodeGenError> {
     let mut values: Vec<_> = inst.into_iter().map(Into::into).collect();
-    for arg in args {
-        let mut value = arg.codegen(context)?;
+    for (arg, value) in args.iter().zip(any::evaluate_all(args, context)?) {
+        let mut value = value.as_any_value_enum();
         if inst.is_some() {
             value = builtin::encode_word(value, &arg.typ, context)?;
         }
@@ -134,6 +136,15 @@ fn indirect_target<'ctx>(
                 "indirect call argument does not match {expected}"
             )));
         }
+    }
+    // A direct call passes the target's descriptor to libcluck, where a call through a value
+    // would pass the instance that holds it.
+    if let sem_tree::Expression::Primary(sem_tree::Primary::Force(target)) = &value.exp {
+        let force = context.runtime_function(
+            "CLU_RT_force",
+            routine_value::entry_type(false, args.len(), context),
+        )?;
+        return Ok((force.into(), instance::type_descriptor(target, context)?));
     }
     let AnyValueEnum::PointerValue(pointer) = value.codegen(context)? else {
         return Err(CodeGenError::UnsupportedType);
@@ -740,6 +751,9 @@ impl<'ctx> CodeGenContext<'ctx> {
 pub trait CodeGen<'ctx> {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError>;
 }
+
+#[cfg(test)]
+mod any_tests;
 
 #[cfg(test)]
 mod array_constructor_tests;
