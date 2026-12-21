@@ -263,90 +263,90 @@ pub enum Token {
     Comment,
 
     // Keywords
-    #[regex("(?i)end")]
+    #[regex("(?i-u)end")]
     End,
 
     // Types
-    #[regex("(?i)type")]
+    #[regex("(?i-u)type")]
     Type,
-    #[regex("(?i)int")]
+    #[regex("(?i-u)int")]
     Int,
-    #[regex("(?i)real")]
+    #[regex("(?i-u)real")]
     Real,
-    #[regex("(?i)bool")]
+    #[regex("(?i-u)bool")]
     Bool,
-    #[regex("(?i)null")]
+    #[regex("(?i-u)null")]
     Null,
-    #[regex("(?i)char")]
+    #[regex("(?i-u)char")]
     Char,
-    #[regex("(?i)string")]
+    #[regex("(?i-u)string")]
     String,
-    #[regex("(?i)any")]
+    #[regex("(?i-u)any")]
     Any,
-    #[regex("(?i)array")]
+    #[regex("(?i-u)array")]
     Array,
-    #[regex("(?i)sequence")]
+    #[regex("(?i-u)sequence")]
     Sequence,
-    #[regex("(?i)record")]
+    #[regex("(?i-u)record")]
     Record,
-    #[regex("(?i)oneof")]
+    #[regex("(?i-u)oneof")]
     Oneof,
-    #[regex("(?i)variant")]
+    #[regex("(?i-u)variant")]
     Variant,
-    #[regex("(?i)struct")]
+    #[regex("(?i-u)struct")]
     Struct,
 
-    #[regex("(?i)proc")]
+    #[regex("(?i-u)proc")]
     Proc,
-    #[regex("(?i)proctype")]
+    #[regex("(?i-u)proctype")]
     Proctype,
-    #[regex("(?i)itertype")]
+    #[regex("(?i-u)itertype")]
     Itertype,
-    #[regex("(?i)iter")]
+    #[regex("(?i-u)iter")]
     Iter,
-    #[regex("(?i)return")]
+    #[regex("(?i-u)return")]
     Return,
-    #[regex("(?i)returns")]
+    #[regex("(?i-u)returns")]
     Returns,
-    #[regex("(?i)yield")]
+    #[regex("(?i-u)yield")]
     Yield,
-    #[regex("(?i)yields")]
+    #[regex("(?i-u)yields")]
     Yields,
-    #[regex("(?i)signal")]
+    #[regex("(?i-u)signal")]
     Signal,
-    #[regex("(?i)signals")]
+    #[regex("(?i-u)signals")]
     Signals,
-    #[regex("(?i)except")]
+    #[regex("(?i-u)except")]
     Except,
-    #[regex("(?i)when")]
+    #[regex("(?i-u)when")]
     When,
-    #[regex("(?i)where")]
+    #[regex("(?i-u)where")]
     Where,
-    #[regex("(?i)has")]
+    #[regex("(?i-u)has")]
     Has,
-    #[regex("(?i)others")]
+    #[regex("(?i-u)others")]
     Others,
-    #[regex("(?i)resignal")]
+    #[regex("(?i-u)resignal")]
     Resignal,
-    #[regex("(?i)exit")]
+    #[regex("(?i-u)exit")]
     Exit,
-    #[regex("(?i)own")]
+    #[regex("(?i-u)own")]
     Own,
 
     // Clusters
-    #[regex("(?i)cluster")]
+    #[regex("(?i-u)cluster")]
     Cluster,
-    #[regex("(?i)is")]
+    #[regex("(?i-u)is")]
     Is,
-    #[regex("(?i)rep")]
+    #[regex("(?i-u)rep")]
     Rep,
-    #[regex("(?i)cvt")]
+    #[regex("(?i-u)cvt")]
     Cvt,
-    #[regex("(?i)up")]
+    #[regex("(?i-u)up")]
     Up,
-    #[regex("(?i)down")]
+    #[regex("(?i-u)down")]
     Down,
-    #[regex("(?i)force")]
+    #[regex("(?i-u)force")]
     Force,
 
     // Symbols
@@ -364,35 +364,35 @@ pub enum Token {
     RBrace,
 
     // Conditionals
-    #[regex("(?i)if")]
+    #[regex("(?i-u)if")]
     If,
-    #[regex("(?i)then")]
+    #[regex("(?i-u)then")]
     Then,
-    #[regex("(?i)else")]
+    #[regex("(?i-u)else")]
     Else,
-    #[regex("(?i)elseif")]
+    #[regex("(?i-u)elseif")]
     ElseIf,
-    #[regex("(?i)tagcase")]
+    #[regex("(?i-u)tagcase")]
     Tagcase,
-    #[regex("(?i)tag")]
+    #[regex("(?i-u)tag")]
     Tag,
 
     // Loops
-    #[regex("(?i)while")]
+    #[regex("(?i-u)while")]
     While,
-    #[regex("(?i)for")]
+    #[regex("(?i-u)for")]
     For,
-    #[regex("(?i)in")]
+    #[regex("(?i-u)in")]
     In,
-    #[regex("(?i)do")]
+    #[regex("(?i-u)do")]
     Do,
-    #[regex("(?i)break")]
+    #[regex("(?i-u)break")]
     Break,
-    #[regex("(?i)continue")]
+    #[regex("(?i-u)continue")]
     Continue,
 
     // Blocks
-    #[regex("(?i)begin")]
+    #[regex("(?i-u)begin")]
     Begin,
 
     #[token(",")]
@@ -452,13 +452,13 @@ pub enum Token {
 
     #[token("&")]
     And,
-    #[regex("(?i)cand")]
+    #[regex("(?i-u)cand")]
     Cand,
     #[token("|")]
     Or,
     #[token("||")]
     Concat,
-    #[regex("(?i)cor")]
+    #[regex("(?i-u)cor")]
     Cor,
 
     // Identifiers
@@ -483,9 +483,9 @@ pub enum Token {
     RealLiteral(CluReal),
 
     // Boolean literals
-    #[regex("(?i)true")]
+    #[regex("(?i-u)true")]
     True,
-    #[regex("(?i)false")]
+    #[regex("(?i-u)false")]
     False,
 
     // Character and String literals
@@ -509,7 +509,7 @@ pub enum Token {
     #[regex(r#""([ !#-\[\]-~]|\\['"\\nNtTpPbBrRvV]|\\[0-7]{3})*""#, extract_string)]
     StringLiteral(CluString),
 
-    #[regex("(?i)nil")]
+    #[regex("(?i-u)nil")]
     Nil,
 
     // This represents and EOF in contexts that don't use Lexical Errors.
