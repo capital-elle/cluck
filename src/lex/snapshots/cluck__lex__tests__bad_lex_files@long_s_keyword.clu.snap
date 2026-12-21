@@ -1,0 +1,9 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/long_s_keyword.clu
+---
+src: |
+  p = proc() ſignals (e)
+  end p
+err: InvalidToken
