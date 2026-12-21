@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/array_fill_copy_missing_operation.clu
+---
+src: |
+  empty = proc (x: any) returns (array[any])
+      return (array[any]$fill_copy(1, 0, x))
+  end empty
+err: |
+  element requires 'Any$copy': type Any has no operation 'copy' at line 2, columns 13-42

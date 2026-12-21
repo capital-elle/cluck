@@ -1,0 +1,186 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/array_fill_copy.clu
+---
+src: |
+  rows = proc (row: array[char]) returns (array[array[char]])
+      return (array[array[char]]$fill_copy(0, 2, row))
+  end rows
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "rows",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "row",
+                          ],
+                          typ: Array(
+                              Char,
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Array(
+                          Array(
+                              Char,
+                          ),
+                      ),
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Array(
+                                          Array(
+                                              Char,
+                                          ),
+                                      ),
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Int,
+                                                                  Int,
+                                                                  Array(
+                                                                      Char,
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Array(
+                                                                      Array(
+                                                                          Char,
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                              signals: [
+                                                                  ExceptionSpec {
+                                                                      name: "negative_size",
+                                                                      types: [],
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          BuiltinRef(
+                                                              ResolvedOp(
+                                                                  array$fill_copy,
+                                                                  Array(
+                                                                      Array(
+                                                                          Char,
+                                                                      ),
+                                                                  ),
+                                                                  Operations {
+                                                                      slots: [
+                                                                          0,
+                                                                      ],
+                                                                      records: [
+                                                                          Record {
+                                                                              source: Builtin(
+                                                                                  ResolvedOp(
+                                                                                      array$copy,
+                                                                                      Array(
+                                                                                          Char,
+                                                                                      ),
+                                                                                  ),
+                                                                              ),
+                                                                              slots: [
+                                                                                  1,
+                                                                              ],
+                                                                          },
+                                                                          Record {
+                                                                              source: Builtin(
+                                                                                  ResolvedOp(
+                                                                                      char$copy,
+                                                                                      Char,
+                                                                                  ),
+                                                                              ),
+                                                                              slots: [],
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              0,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              2,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Array(
+                                                          Char,
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "row",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "rows",
+          Proc {
+              name: "rows",
+              args: [
+                  Array(
+                      Char,
+                  ),
+              ],
+              returns: [
+                  Array(
+                      Array(
+                          Char,
+                      ),
+                  ),
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "rows",
+          "test_module",
+      ),
+  ]

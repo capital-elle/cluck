@@ -342,7 +342,7 @@ fn comparison_refetches_after_an_element_changes_the_array() {
 }
 
 #[test]
-fn fill_copy_calls_copy_before_growing_the_sequence() {
+fn fill_copy_checks_size_before_copy_and_defers_overflow() {
     let program = r#"
         item = cluster is make, copy
             rep = int
@@ -352,7 +352,19 @@ fn fill_copy_calls_copy_before_growing_the_sequence() {
             end copy
         end item
         start_up = proc () returns (int)
-            sequence[item]$fill_copy(9223372036854775807, item$make())
+            x: item := item$make()
+            begin
+                array[item]$fill_copy(1, -1, x)
+                return (2)
+            end except when negative_size: end
+            array[item]$fill_copy(1, 0, x)
+            begin
+                array[item]$fill_copy(9223372036854775807, 2, x)
+                return (3)
+            end except when failure (msg: string):
+                if msg ~= "copy failed" then return (4) end
+            end
+            sequence[item]$fill_copy(9223372036854775807, x)
                 except when failure (msg: string):
                     if msg = "copy failed" then return (42) end
                 end
@@ -360,4 +372,22 @@ fn fill_copy_calls_copy_before_growing_the_sequence() {
         end start_up
     "#;
     assert_eq!(build_and_run(program).1, Some(42));
+}
+
+#[test]
+fn array_fill_copy_preserves_low_and_copies_each_row_independently() {
+    let program = r#"
+        start_up = proc () returns (int)
+            row = array[char]
+            rows = array[row]
+            x: row := row$['a']
+            a: rows := rows$fill_copy(-2, 2, x)
+            a[-2][1] := 'z'
+            if x[1] ~= 'a' cor a[-1][1] ~= 'a' cor a[-1] = x then return (1) end
+            empty: rows := rows$fill_copy(-3, 0, x)
+            if ~rows$empty(empty) cor rows$low(empty) ~= -3 then return (2) end
+            return (0)
+        end start_up
+    "#;
+    assert_eq!(build_and_run(program).1, Some(0));
 }

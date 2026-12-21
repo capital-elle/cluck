@@ -292,3 +292,36 @@ TEST(SequenceRuntimeTest, CollectionCopyReadsFromAPrivateSnapshot)
     EXPECT_EQ(static_cast<uint8_t *>(copy->elements)[1], 8);
     EXPECT_EQ(static_cast<uint8_t *>(source->elements)[1], 99);
 }
+
+namespace
+{
+uint32_t counted_copy(clu_slot *out, cluck::Instance *inst, uint64_t value)
+{
+    auto &calls = *static_cast<unsigned *>(inst->block);
+    out->b = static_cast<uint8_t>(value + ++calls);
+    return CLU_NORMAL;
+}
+} // namespace
+
+TEST(SequenceRuntimeTest, ArrayFillCopyPassesTheOriginalToEachCall)
+{
+    unsigned calls = 0;
+    cluck::Instance callback{};
+    callback.block = &calls;
+    cluck::RoutineRecord record{reinterpret_cast<const void *>(counted_copy), &callback};
+    const cluck::RoutineRecord *ops[] = {&record};
+    cluck::Actual type{cluck::ActualKind::Type, reinterpret_cast<uintptr_t>(&CLU_RT_type_char)};
+    cluck::Instance inst{};
+    inst.actuals = &type;
+    inst.operations = ops;
+    clu_slot out;
+    ASSERT_EQ(CLU_RT_array_fill_copy(&out, &inst, 1, 3, 'a'), CLU_NORMAL);
+    EXPECT_EQ(calls, 3u);
+    EXPECT_EQ(bytes_of(result(out)), (Bytes{'b', 'c', 'd'}));
+    EXPECT_EQ(cluck::test::gc_kind(result(out)->elements), cluck::test::GcKind::PointerFree);
+
+    calls = 0;
+    const auto low = std::numeric_limits<int64_t>::max();
+    EXPECT_EQ(CLU_RT_array_fill_copy(&out, &inst, low, 3, 'a'), CLU_FAILURE);
+    EXPECT_EQ(calls, 2u);
+}

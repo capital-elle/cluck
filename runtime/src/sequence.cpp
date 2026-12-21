@@ -289,23 +289,46 @@ extern "C" uint32_t CLU_RT_collection_copy(clu_slot *out, cluck::Instance *inst,
     return CLU_NORMAL;
 }
 
+namespace
+{
+uint32_t append_copies(clu_slot *out, cluck::Instance *inst, uint64_t size, uint64_t element)
+{
+    const auto &type = element_type(inst);
+    // Appendix II.7 and II.8 call copy before each append, even if the append will fail.
+    for (uint64_t i = 0; i < size; ++i) {
+        uint64_t word;
+        if (cluck::copy(out, *inst->operations[0], type, element, word) != CLU_NORMAL) {
+            return CLU_FAILURE;
+        }
+        const auto status = CLU_RT_array_constructor_addh(out, out->p, word);
+        if (status != CLU_NORMAL) {
+            return status;
+        }
+    }
+    return CLU_NORMAL;
+}
+} // namespace
+
+extern "C" uint32_t CLU_RT_array_fill_copy(clu_slot *out, cluck::Instance *inst, uint64_t low,
+                                           uint64_t size, uint64_t element)
+{
+    const auto count = static_cast<int64_t>(size);
+    if (count < 0) {
+        return fill_negative_size;
+    }
+    const auto status =
+        CLU_RT_array_predict(out, static_cast<int64_t>(low), count, element_type(inst).width);
+    return status == CLU_NORMAL ? append_copies(out, inst, size, element) : status;
+}
+
 extern "C" uint32_t CLU_RT_sequence_fill_copy(clu_slot *out, cluck::Instance *inst, uint64_t size,
                                               uint64_t element)
 {
     if (static_cast<int64_t>(size) < 0) {
         return fill_negative_size;
     }
-    const auto &type = element_type(inst);
-    auto status = CLU_RT_sequence_new(out, type.width);
-    // Appendix II.8 calls copy before each append, even when the full size won't fit.
-    for (uint64_t i = 0; status == CLU_NORMAL && i < size; ++i) {
-        uint64_t word;
-        if (cluck::copy(out, *inst->operations[0], type, element, word) != CLU_NORMAL) {
-            return CLU_FAILURE;
-        }
-        status = CLU_RT_sequence_constructor_addh(out, out->p, word);
-    }
-    return status;
+    const auto status = CLU_RT_sequence_new(out, element_type(inst).width);
+    return status == CLU_NORMAL ? append_copies(out, inst, size, element) : status;
 }
 
 extern "C" uint32_t CLU_RT_collection_compare(clu_slot *out, cluck::Instance *inst, uint64_t left,
