@@ -276,3 +276,88 @@ fn sequence_operations_make_new_sequences_and_leave_the_original_unchanged() {
     assert_eq!(stdout, "bc\nbcd\nabc!\nbbd\nc\ncd\n3\nxy\nempty\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn collection_copies_and_comparisons_use_the_element_operation() {
+    let (stdout, code) = build_and_run(
+        "duplicate = proc [t: type] (a: array[t]) returns (array[t])
+             where t has copy: proctype (t) returns (t)
+             return (array[t]$copy(a))
+         end duplicate
+
+         start_up = proc () returns (int)
+             inner = array[char]
+             outer = array[inner]
+             seq = sequence[inner]
+             x: inner := inner$fill(1, 1, 'a')
+             a: outer := outer$fill(-2, 2, x)
+             b: outer := outer$copy1(a)
+             c: outer := duplicate[inner](a)
+             if a = b cor a ~= a cor ~outer$similar1(a, b) then return (1) end
+             if ~outer$similar(a, c) cor outer$similar1(a, c) then return (2) end
+             c[-2][1] := 'z'
+             if x[1] ~= 'a' cor c[-1][1] ~= 'a' cor outer$similar(a, c) then return (3) end
+             outer$set_low(b, 1)
+             if outer$similar(a, b) cor outer$low(a) ~= -2 then return (4) end
+             s: seq := seq$fill_copy(2, x)
+             t: seq := seq$copy(s)
+             if s = t cor ~seq$similar(s, t) cor s[1] = s[2] then return (5) end
+             s[1][1] := 'b'
+             if t[1][1] ~= 'a' cor x[1] ~= 'a' then return (6) end
+             s := seq$fill_copy(-1, x)
+                 except when negative_size: return (0) end
+             return (7)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
+fn comparison_refetches_after_an_element_changes_the_array() {
+    let program = r#"
+        items = array[item]
+        item = cluster is make, similar
+            rep = int
+            make = proc (x: int) returns (cvt) return (x) end make
+            similar = proc (x, y: cvt) returns (bool)
+                items$trim(current(), 1, 1)
+                return (x = y)
+            end similar
+        end item
+        current = proc () returns (items)
+            own a: items := items$fill(1, 2, item$make(1))
+            return (a)
+        end current
+        start_up = proc () returns (int)
+            a: items := current()
+            items$similar(a, a)
+                except when failure (msg: string):
+                    if msg = "unhandled exception: bounds" then return (42) end
+                end
+            return (1)
+        end start_up
+    "#;
+    assert_eq!(build_and_run(program).1, Some(42));
+}
+
+#[test]
+fn fill_copy_calls_copy_before_growing_the_sequence() {
+    let program = r#"
+        item = cluster is make, copy
+            rep = int
+            make = proc () returns (cvt) return (0) end make
+            copy = proc (x: cvt) returns (cvt)
+                signal failure("copy failed")
+            end copy
+        end item
+        start_up = proc () returns (int)
+            sequence[item]$fill_copy(9223372036854775807, item$make())
+                except when failure (msg: string):
+                    if msg = "copy failed" then return (42) end
+                end
+            return (1)
+        end start_up
+    "#;
+    assert_eq!(build_and_run(program).1, Some(42));
+}
