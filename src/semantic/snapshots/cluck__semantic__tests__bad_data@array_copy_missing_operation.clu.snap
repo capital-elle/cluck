@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/array_copy_missing_operation.clu
+---
+src: |
+  duplicate = proc (a: array[any]) returns (array[any])
+      return (array[any]$copy(a))
+  end duplicate
+err: |
+  element requires 'Any$copy': type Any has no operation 'copy' at line 2, columns 13-31

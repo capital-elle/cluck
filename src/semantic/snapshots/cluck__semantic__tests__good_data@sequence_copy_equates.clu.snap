@@ -1,0 +1,102 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/sequence_copy_equates.clu
+---
+src: |
+  check = proc () returns (bool)
+      s = sequence[int]
+      a = s$fill_copy(2, 7)
+      same = s$copy(a) = s$[7, 7]
+      different = s$similar(a, s$[7, 8])
+      return (same & ~different)
+  end check
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "check",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  bool$and,
+                                                  Bool,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Bool,
+                                                      exp: Primary(
+                                                          BoolLiteral(
+                                                              true,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Bool,
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  bool$not,
+                                                                  Bool,
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Bool,
+                                                                      exp: Primary(
+                                                                          BoolLiteral(
+                                                                              false,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "check",
+          Proc {
+              name: "check",
+              args: [],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "check",
+          "test_module",
+      ),
+  ]

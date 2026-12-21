@@ -1,0 +1,203 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/record_similar_array_component.clu
+---
+src: |
+  start_up = proc(a, b: record[n: int, xs: array[int]]) returns (bool)
+      return (record[n: int, xs: array[int]]$similar(a, b))
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Record(
+                              {
+                                  n: Int,
+                                  xs: Array(
+                                      Int,
+                                  ),
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Record(
+                                                                      {
+                                                                          n: Int,
+                                                                          xs: Array(
+                                                                              Int,
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  Record(
+                                                                      {
+                                                                          n: Int,
+                                                                          xs: Array(
+                                                                              Int,
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Bool,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          BuiltinRef(
+                                                              ResolvedOp(
+                                                                  record$similar,
+                                                                  Record(
+                                                                      {
+                                                                          n: Int,
+                                                                          xs: Array(
+                                                                              Int,
+                                                                          ),
+                                                                      },
+                                                                  ),
+                                                                  Operations {
+                                                                      slots: [
+                                                                          0,
+                                                                          1,
+                                                                      ],
+                                                                      records: [
+                                                                          Record {
+                                                                              source: Builtin(
+                                                                                  ResolvedOp(
+                                                                                      int$similar,
+                                                                                      Int,
+                                                                                  ),
+                                                                              ),
+                                                                              slots: [],
+                                                                          },
+                                                                          Record {
+                                                                              source: Builtin(
+                                                                                  ResolvedOp(
+                                                                                      array$similar,
+                                                                                      Array(
+                                                                                          Int,
+                                                                                      ),
+                                                                                  ),
+                                                                              ),
+                                                                              slots: [
+                                                                                  0,
+                                                                              ],
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Record(
+                                                          {
+                                                              n: Int,
+                                                              xs: Array(
+                                                                  Int,
+                                                              ),
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "a",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Record(
+                                                          {
+                                                              n: Int,
+                                                              xs: Array(
+                                                                  Int,
+                                                              ),
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "b",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [
+                  Record(
+                      {
+                          n: Int,
+                          xs: Array(
+                              Int,
+                          ),
+                      },
+                  ),
+                  Record(
+                      {
+                          n: Int,
+                          xs: Array(
+                              Int,
+                          ),
+                      },
+                  ),
+              ],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

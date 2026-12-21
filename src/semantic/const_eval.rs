@@ -1511,6 +1511,7 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         )
         | Implementation::Iterator(_)
         | Implementation::Helper(_) => Err(SemanticError::InvalidState),
+        Implementation::Collection { .. } => apply_sequence(op, values),
         Implementation::Runtime(_) => apply_runtime(op, values),
     }
 }
@@ -1655,9 +1656,11 @@ fn apply_sequence(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, 
     let make = |elems: Vec<ConstValue>| new_sequence(elem_type, elems);
     match (op.op().name, values) {
         ("new", []) => make(vec![]),
-        ("fill", [Int(size), elem]) => {
+        ("equal" | "similar", [a, b]) => Ok(Bool(a == b)),
+        ("copy", [value]) => Ok(value.clone()),
+        ("fill" | "fill_copy", [Int(size), elem]) => {
             if *size < 0 {
-                return Err(signal("sequence$fill", "negative_size"));
+                return Err(signal(&op.to_string(), "negative_size"));
             }
             if *size == 0 {
                 return make(vec![]);

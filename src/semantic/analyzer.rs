@@ -2678,7 +2678,8 @@ impl<'lib> Analyzer<'lib> {
         } = target
         {
             let owner = self.process_typespec(typ)?;
-            if matches!(owner, TypeSpec::Parameter(_)) || requires_dispatch(&owner, name) {
+            if matches!(owner, TypeSpec::Parameter(_)) || builtins::requires_dispatch(&owner, name)
+            {
                 let value = Evaluator::new(self).operation(&owner, name, parameters)?;
                 let target = self.routine_value(value);
                 return self.indirect_call(target, args, Some(name), kind);
@@ -2865,7 +2866,7 @@ impl<'lib> Analyzer<'lib> {
         let cluster = match &owner {
             TypeSpec::Cluster(c) if c.actuals.is_empty() => c,
             _ if matches!(owner, TypeSpec::Cluster(_) | TypeSpec::Parameter(_))
-                || requires_dispatch(&owner, name) =>
+                || builtins::requires_dispatch(&owner, name) =>
             {
                 let value = Evaluator::new(self).operation(&owner, name, parameters)?;
                 let TypeSpec::Procedure(signature) = value.typ() else {
@@ -3616,12 +3617,6 @@ fn unary_expression(
             },
         },
     }
-}
-
-fn requires_dispatch(owner: &TypeSpec, name: &str) -> bool {
-    owner.fields().is_some()
-        && builtins::lookup(owner, name).is_none()
-        && builtins::signature(owner, name).is_some()
 }
 
 fn cluster_constant(cluster: &str, name: &str, routine: &ClusterRoutine) -> ConstValue {
