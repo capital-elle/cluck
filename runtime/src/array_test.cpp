@@ -67,7 +67,15 @@ TEST(ArrayRuntimeTest, EmptyArraysRetainExplicitLowBounds)
             EXPECT_EQ(array->capacity, 0u);
             EXPECT_EQ(array->elem_size, width);
             EXPECT_EQ(array->elements, nullptr);
-            EXPECT_EQ(array->low + array->size - 1, low - 1);
+            clu_slot out[1] = {};
+            ASSERT_EQ(CLU_RT_array_low(out, array), CLU_RT_NORMAL);
+            EXPECT_EQ(out[0].i, low);
+            ASSERT_EQ(CLU_RT_array_high(out, array), CLU_RT_NORMAL);
+            EXPECT_EQ(out[0].i, low - 1);
+            ASSERT_EQ(CLU_RT_array_size(out, array), CLU_RT_NORMAL);
+            EXPECT_EQ(out[0].i, 0);
+            ASSERT_EQ(CLU_RT_array_empty(out, array), CLU_RT_NORMAL);
+            EXPECT_EQ(out[0].b, 1);
         }
     }
 }
@@ -188,6 +196,9 @@ TEST(ArrayRuntimeTest, LargestHighBoundIsAllowed)
     auto *array = create(std::numeric_limits<int64_t>::max(), 8);
     EXPECT_EQ(cluck::test::array_constructor_addh(array, 42), array);
     EXPECT_EQ(array->size, 1);
+    clu_slot out[1] = {};
+    ASSERT_EQ(CLU_RT_array_high(out, array), CLU_RT_NORMAL);
+    EXPECT_EQ(out[0].i, std::numeric_limits<int64_t>::max());
     EXPECT_EQ(word_at(array, 0), 42u);
 }
 
