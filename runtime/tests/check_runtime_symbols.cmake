@@ -10,6 +10,7 @@ foreach(symbol
     CLU_RT_array_constructor_addh CLU_RT_array_fetch CLU_RT_array_store CLU_RT_array_bottom
     CLU_RT_array_top CLU_RT_array_addh CLU_RT_array_addl CLU_RT_array_remh CLU_RT_array_reml
     CLU_RT_array_set_low CLU_RT_array_trim
+    CLU_RT_array_low CLU_RT_array_high CLU_RT_array_size CLU_RT_array_empty
     CLU_RT_int_parse CLU_RT_int_unparse
     CLU_RT_int_from_to CLU_RT_int_from_to_by CLU_RT_string_chars
     CLU_RT_array_elements CLU_RT_array_indexes CLU_RT_sequence_elements CLU_RT_sequence_indexes

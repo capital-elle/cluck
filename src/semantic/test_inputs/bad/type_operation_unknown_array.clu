@@ -1,5 +1,5 @@
 start_up = proc() returns (int)
     a: array[int] := array[int]$create(1)
-    s: int := array[int]$size(a)
+    s: int := array[int]$length(a)
     return (0)
 end start_up

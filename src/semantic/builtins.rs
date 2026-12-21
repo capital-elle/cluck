@@ -116,6 +116,12 @@
 //!    gives back array. */
 //! uint32_t CLU_RT_array_constructor_addh(clu_slot *out, void *array, uint64_t element);
 //!
+//! /* High is low + size - 1, including when the array is empty. */
+//! uint32_t CLU_RT_array_low(clu_slot *out, const void *array);
+//! uint32_t CLU_RT_array_high(clu_slot *out, const void *array);
+//! uint32_t CLU_RT_array_size(clu_slot *out, const void *array);
+//! uint32_t CLU_RT_array_empty(clu_slot *out, const void *array);
+//!
 //! /* array$fetch gives the element at index, and array$store replaces it with element.
 //!    array$bottom and array$top give the elements at the low and high bounds. */
 //! uint32_t CLU_RT_array_fetch(clu_slot *out, void *array, int64_t index);
@@ -566,6 +572,38 @@ static ARRAY_CREATION_OPS: &[Operation] = &[
 ];
 
 static ARRAY_ACCESS_OPS: &[Operation] = &[
+    runtime_op(
+        BuiltinType::Array,
+        "low",
+        OWNER,
+        INT,
+        &[],
+        "CLU_RT_array_low",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "high",
+        OWNER,
+        INT,
+        &[],
+        "CLU_RT_array_high",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "size",
+        OWNER,
+        INT,
+        &[],
+        "CLU_RT_array_size",
+    ),
+    runtime_op(
+        BuiltinType::Array,
+        "empty",
+        OWNER,
+        BOOL,
+        &[],
+        "CLU_RT_array_empty",
+    ),
     runtime_op(
         BuiltinType::Array,
         "fetch",

@@ -385,6 +385,34 @@ extern "C" uint32_t CLU_RT_array_trim(clu_slot *out, void *handle, int64_t low, 
     return CLU_RT_NORMAL;
 }
 
+extern "C" uint32_t CLU_RT_array_low(clu_slot *out, const void *handle)
+{
+    const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
+    out[0].i = array->low;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_array_high(clu_slot *out, const void *handle)
+{
+    const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
+    out[0].i = array->low + (array->size - 1);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_array_size(clu_slot *out, const void *handle)
+{
+    const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
+    out[0].i = array->size;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_array_empty(clu_slot *out, const void *handle)
+{
+    const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
+    out[0].b = array->size == 0 ? 1 : 0;
+    return CLU_RT_NORMAL;
+}
+
 extern "C" uint32_t CLU_RT_array_fetch(clu_slot *out, void *handle, int64_t index)
 {
     const auto *array = static_cast<const cluck::RuntimeArray *>(handle);
