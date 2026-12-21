@@ -1,0 +1,3 @@
+empty = proc (x: any) returns (array[any])
+    return (array[any]$fill_copy(1, 0, x))
+end empty

@@ -268,9 +268,9 @@
 //! status other than normal return or `failure`.
 //!
 //! `CLU_RT_array_copy1(clu_slot *out, const void *array)` returns a shallow copy.
-//! The word entries `CLU_RT_collection_compare`, `CLU_RT_collection_copy` and
-//! `CLU_RT_sequence_fill_copy` take the element descriptor in actual 0 and
-//! its comparison or copy routine in operation slot 0.
+//! The word entries `CLU_RT_collection_compare`, `CLU_RT_collection_copy`,
+//! `CLU_RT_array_fill_copy` and `CLU_RT_sequence_fill_copy` take the element descriptor
+//! in actual 0 and its comparison or copy routine in operation slot 0.
 //!
 //! ## Operations as routine values
 //!
@@ -579,6 +579,17 @@ static ARRAY_CREATION_OPS: &[Operation] = &[
         &["negative_size"],
         "CLU_RT_array_fill",
     ),
+    Operation {
+        owner: BuiltinType::Array,
+        name: "fill_copy",
+        args: &[OpType::Int, OpType::Int, OpType::Elem],
+        returns: OWNER,
+        signals: &["negative_size"],
+        implementation: Implementation::Collection {
+            symbol: "CLU_RT_array_fill_copy",
+            required: "copy",
+        },
+    },
 ];
 
 const fn collection_compare(

@@ -22,7 +22,8 @@ foreach(symbol
     CLU_RT_record_constructor_new CLU_RT_struct_constructor_new
     CLU_RT_find_instance CLU_RT_instance_block
     CLU_RT_box_any CLU_RT_force CLU_RT_force_entry
-    CLU_RT_array_copy1 CLU_RT_collection_compare CLU_RT_collection_copy CLU_RT_sequence_fill_copy
+    CLU_RT_array_copy1 CLU_RT_collection_compare CLU_RT_collection_copy
+    CLU_RT_array_fill_copy CLU_RT_sequence_fill_copy
     CLU_RT_sequence_new CLU_RT_sequence_constructor_addh CLU_RT_sequence_fill CLU_RT_sequence_e2s
     CLU_RT_sequence_size CLU_RT_sequence_empty CLU_RT_sequence_fetch CLU_RT_sequence_bottom
     CLU_RT_sequence_top CLU_RT_sequence_replace
