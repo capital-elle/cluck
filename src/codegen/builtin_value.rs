@@ -192,6 +192,7 @@ pub(super) fn shared_entry<'c>(
     use std::sync::Arc;
     let tagged = matches!(op.owner(), TypeSpec::Oneof(_) | TypeSpec::Variant(_));
     let symbol = match op.op().implementation {
+        Implementation::Collection { symbol, .. } => symbol,
         Implementation::Helper(HelperOp::Compare(_)) if tagged => "CLU_RT_tagged_compare",
         Implementation::Helper(HelperOp::Copy) if tagged => "CLU_RT_tagged_copy",
         Implementation::Helper(HelperOp::Compare(_)) => "CLU_RT_fields_compare",

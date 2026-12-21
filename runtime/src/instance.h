@@ -57,6 +57,10 @@ struct RoutineRecord
 };
 static_assert(sizeof(RoutineRecord) == 16);
 
+uint32_t compare(clu_slot *out, const RoutineRecord &op, uint64_t left, uint64_t right);
+uint32_t copy(clu_slot *out, const RoutineRecord &op, const TypeDescriptor &type, uint64_t arg,
+              uint64_t &word);
+
 // A parameterized procedure, iterator or cluster, or a type generator such as
 // array. Its address identifies it, so each has exactly one. The module that
 // defines a CLU routine or cluster emits its definition, and libcluck supplies

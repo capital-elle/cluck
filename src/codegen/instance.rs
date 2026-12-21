@@ -284,17 +284,19 @@ fn builtin<'c>(
     if op.owner().shared_node().is_none() {
         return Ok(super::builtin_value::primitive_record(op, c)?.as_pointer_value());
     }
-    if let crate::semantic::builtins::Implementation::Helper(helper) = op.op().implementation {
-        if helper.component_op().is_some()
-            && op
-                .owner()
-                .fields()
-                .is_none_or(|f| f.as_slice().len() != slots.len())
-        {
-            return Err(CodeGenError::BuildFailed(format!(
-                "missing component operations for {op}"
-            )));
-        }
+    use crate::semantic::builtins::Implementation;
+    let missing = match op.op().implementation {
+        Implementation::Collection { .. } => slots.len() != 1,
+        Implementation::Helper(helper) if helper.component_op().is_some() => op
+            .owner()
+            .fields()
+            .is_none_or(|f| f.as_slice().len() != slots.len()),
+        _ => false,
+    };
+    if missing {
+        return Err(CodeGenError::BuildFailed(format!(
+            "missing component operations for {op}"
+        )));
     }
     let owner = constructed(op.owner(), descriptors, c)?;
     let symbol = format!("CLU_v1_builtin_{}.definition", op.op());

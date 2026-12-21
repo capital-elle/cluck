@@ -21,6 +21,7 @@ extern "C"
     uint32_t CLU_RT_array_reml(clu_slot *out, void *array);
     uint32_t CLU_RT_array_set_low(clu_slot *out, void *array, int64_t low);
     uint32_t CLU_RT_array_trim(clu_slot *out, void *array, int64_t low, int64_t size);
+    uint32_t CLU_RT_array_copy1(clu_slot *out, const void *array);
     uint32_t CLU_RT_array_low(clu_slot *out, const void *array);
     uint32_t CLU_RT_array_high(clu_slot *out, const void *array);
     uint32_t CLU_RT_array_size(clu_slot *out, const void *array);

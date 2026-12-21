@@ -1,0 +1,7 @@
+check = proc () returns (bool)
+    s = sequence[int]
+    a = s$fill_copy(2, 7)
+    same = s$copy(a) = s$[7, 7]
+    different = s$similar(a, s$[7, 8])
+    return (same & ~different)
+end check

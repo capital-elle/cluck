@@ -1,0 +1,3 @@
+duplicate = proc (a: array[any]) returns (array[any])
+    return (array[any]$copy(a))
+end duplicate

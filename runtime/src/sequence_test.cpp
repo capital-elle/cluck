@@ -260,3 +260,35 @@ TEST(SequenceRuntimeTest, InvalidArgsSignalDeclaredExceptions)
     EXPECT_EQ(words_of(sequence), (Words{1, 2}));
     EXPECT_EQ(words_of(empty), Words{});
 }
+
+namespace
+{
+uint32_t copy_and_mutate(clu_slot *out, cluck::Instance *inst, uint64_t value)
+{
+    auto *source = static_cast<cluck::RuntimeArray *>(inst->block);
+    cluck::write_element(source, 1, 99);
+    out->b = static_cast<uint8_t>(value + 1);
+    return CLU_NORMAL;
+}
+} // namespace
+
+TEST(SequenceRuntimeTest, CollectionCopyReadsFromAPrivateSnapshot)
+{
+    auto *source = sequence_new(1);
+    constructor_addh(source, 3);
+    constructor_addh(source, 7);
+    cluck::Instance callback{};
+    callback.block = source;
+    cluck::RoutineRecord record{reinterpret_cast<const void *>(copy_and_mutate), &callback};
+    const cluck::RoutineRecord *ops[] = {&record};
+    cluck::Actual type{cluck::ActualKind::Type, reinterpret_cast<uintptr_t>(&CLU_RT_type_char)};
+    cluck::Instance inst{};
+    inst.actuals = &type;
+    inst.operations = ops;
+    clu_slot out;
+    ASSERT_EQ(CLU_RT_collection_copy(&out, &inst, reinterpret_cast<uintptr_t>(source)), CLU_NORMAL);
+    auto *copy = result(out);
+    EXPECT_EQ(cluck::test::gc_kind(copy->elements), cluck::test::GcKind::PointerFree);
+    EXPECT_EQ(static_cast<uint8_t *>(copy->elements)[1], 8);
+    EXPECT_EQ(static_cast<uint8_t *>(source->elements)[1], 99);
+}

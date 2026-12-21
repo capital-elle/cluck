@@ -529,30 +529,33 @@ fn builtin_signature(
 }
 
 fn components(owner: &TypeSpec, name: &str) -> Vec<Need> {
-    owner
-        .fields()
-        .unwrap()
-        .iter()
-        .map(|f| {
-            let t = &f.typ;
-            let (args, results) = if name == "copy" {
-                (vec![t.clone()], vec![t.clone()])
-            } else {
-                (vec![t.clone(), t.clone()], vec![TypeSpec::Bool])
-            };
-            Need {
-                source: format!("field '{}'", f.name),
-                owner: t.clone(),
-                name: name.into(),
-                actuals: vec![],
-                want: TypeSpec::Procedure(Arc::new(RoutineType {
-                    args,
-                    results,
-                    signals: vec![],
-                })),
-            }
-        })
-        .collect()
+    let need = |t: &TypeSpec, source| {
+        let (args, results) = if name == "copy" {
+            (vec![t.clone()], vec![t.clone()])
+        } else {
+            (vec![t.clone(), t.clone()], vec![TypeSpec::Bool])
+        };
+        Need {
+            source,
+            owner: t.clone(),
+            name: name.into(),
+            actuals: vec![],
+            want: TypeSpec::Procedure(Arc::new(RoutineType {
+                args,
+                results,
+                signals: vec![],
+            })),
+        }
+    };
+    match owner {
+        TypeSpec::Array(t) | TypeSpec::Sequence(t) => vec![need(t, "element".into())],
+        _ => owner
+            .fields()
+            .unwrap()
+            .iter()
+            .map(|f| need(&f.typ, format!("field '{}'", f.name)))
+            .collect(),
+    }
 }
 
 struct Need {

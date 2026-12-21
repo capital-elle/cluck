@@ -267,6 +267,11 @@
 //! Every call to a compiled CLU routine or a runtime function calls `CLU_RT_bad_status` for a
 //! status other than normal return or `failure`.
 //!
+//! `CLU_RT_array_copy1(clu_slot *out, const void *array)` returns a shallow copy.
+//! The word entries `CLU_RT_collection_compare`, `CLU_RT_collection_copy` and
+//! `CLU_RT_sequence_fill_copy` take the element descriptor in actual 0 and
+//! its comparison or copy routine in operation slot 0.
+//!
 //! ## Operations as routine values
 //!
 //! Each routine value points to a canonical `{entry, inst}` record. The entry takes
@@ -407,6 +412,11 @@ pub enum Implementation {
     Inline(InlineOp),
     /// Code generation calls a function in libcluck.
     Runtime(RuntimeFn),
+    /// A shared libcluck entry that calls the element type's required operation.
+    Collection {
+        symbol: &'static str,
+        required: &'static str,
+    },
     /// The runtime calls the loop body with the types in `returns` on each yield.
     Iterator(&'static str),
     /// Code generation emits a private function specialized to the owner's fields or tags.
@@ -571,7 +581,58 @@ static ARRAY_CREATION_OPS: &[Operation] = &[
     ),
 ];
 
+const fn collection_compare(
+    owner: BuiltinType,
+    name: &'static str,
+    required: &'static str,
+) -> Operation {
+    Operation {
+        owner,
+        name,
+        args: OWNERS,
+        returns: BOOL,
+        signals: &[],
+        implementation: Implementation::Collection {
+            symbol: "CLU_RT_collection_compare",
+            required,
+        },
+    }
+}
+
+const fn collection_copy(owner: BuiltinType) -> Operation {
+    Operation {
+        owner,
+        name: "copy",
+        args: OWNER,
+        returns: OWNER,
+        signals: &[],
+        implementation: Implementation::Collection {
+            symbol: "CLU_RT_collection_copy",
+            required: "copy",
+        },
+    }
+}
+
 static ARRAY_ACCESS_OPS: &[Operation] = &[
+    Operation {
+        owner: BuiltinType::Array,
+        name: "equal",
+        args: OWNERS,
+        returns: BOOL,
+        signals: &[],
+        implementation: Implementation::Inline(InlineOp::Identity),
+    },
+    collection_compare(BuiltinType::Array, "similar", "similar"),
+    collection_compare(BuiltinType::Array, "similar1", "equal"),
+    collection_copy(BuiltinType::Array),
+    runtime_op(
+        BuiltinType::Array,
+        "copy1",
+        OWNER,
+        OWNER,
+        &[],
+        "CLU_RT_array_copy1",
+    ),
     runtime_op(
         BuiltinType::Array,
         "low",
@@ -741,9 +802,21 @@ const fn sized_sequence_op(
 const OWNER: &[OpType] = &[OpType::Owner];
 const OWNERS: &[OpType] = &[OpType::Owner, OpType::Owner];
 
-// equal, similar, copy and fill_copy must call t's operations, so they wait for type parameters,
-// as array's do.
 static SEQUENCE_OPS: &[Operation] = &[
+    collection_compare(BuiltinType::Sequence, "equal", "equal"),
+    collection_compare(BuiltinType::Sequence, "similar", "similar"),
+    collection_copy(BuiltinType::Sequence),
+    Operation {
+        owner: BuiltinType::Sequence,
+        name: "fill_copy",
+        args: &[OpType::Int, OpType::Elem],
+        returns: OWNER,
+        signals: &["negative_size"],
+        implementation: Implementation::Collection {
+            symbol: "CLU_RT_sequence_fill_copy",
+            required: "copy",
+        },
+    },
     sized_sequence_op(
         "fill",
         &[OpType::Int, OpType::Elem],
@@ -1616,7 +1689,7 @@ impl ResolvedOp {
     /// Apply `op` to `owner`, or return `None` if `op` doesn't belong to that type, requires a
     /// field selector, or needs an operation that one of the owner's components lacks.
     pub fn new(op: &'static Operation, owner: TypeSpec) -> Option<ResolvedOp> {
-        Self::signature(op, owner).filter(|o| satisfies_where_clause(op, &o.owner))
+        Self::signature(op, owner).filter(|o| satisfies_where_clause(op, &o.owner, false))
     }
 
     fn signature(op: &'static Operation, owner: TypeSpec) -> Option<Self> {
@@ -1817,7 +1890,7 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
 /// Find the operation `owner$name`.
 pub fn lookup(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
     let op = signature(owner, name)?;
-    satisfies_where_clause(op.op, owner).then_some(op)
+    satisfies_where_clause(op.op, owner, false).then_some(op)
 }
 
 pub(super) fn signature(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
@@ -1841,37 +1914,42 @@ pub(super) fn signature(owner: &TypeSpec, name: &str) -> Option<ResolvedOp> {
     None
 }
 
-/// Whether every component of `owner` has the operation that `op`'s `where` clause requires. A
-/// record or struct component has it only when all of its own components have what that
-/// operation requires in turn.
-///
-/// Equates can share one field list between many fields, so a type's tree can be exponentially
-/// bigger than its source. This visits each field list once for each required operation.
-fn satisfies_where_clause(op: &Operation, owner: &TypeSpec) -> bool {
+/// Collections with callbacks and the enclosing operations that need them use
+/// the same instance and operation table as a first-class routine value.
+pub(super) fn requires_dispatch(owner: &TypeSpec, name: &str) -> bool {
+    BuiltinType::of(owner)
+        .and_then(|typ| find_in_table(typ, name))
+        .is_some_and(|op| !satisfies_where_clause(op, owner, true))
+}
+
+// Equates can share a field list exponentially often. Visit each node once per requirement.
+fn satisfies_where_clause(op: &Operation, owner: &TypeSpec, direct: bool) -> bool {
     let mut visited = HashSet::new();
     let mut worklist = vec![(op, owner)];
     while let Some((op, owner)) = worklist.pop() {
         let Some(required) = required_component_op(op) else {
             continue;
         };
-        let Some(fields) = owner.fields() else {
-            return false;
-        };
-        if !visited.insert((op.owner, Arc::as_ptr(fields), required)) {
+        if !visited.insert((owner.shared_node(), required)) {
             continue;
         }
-        for field in fields.iter() {
-            match &field.typ {
-                typ if typ.fields().is_some() => {
-                    match BuiltinType::of(&field.typ).and_then(|typ| find_in_table(typ, required)) {
-                        Some(component_op) => worklist.push((component_op, &field.typ)),
-                        None => return false,
-                    }
+        let mut enqueue = |typ| {
+            let op = BuiltinType::of(typ).and_then(|t| find_in_table(t, required))?;
+            worklist.push((op, typ));
+            Some(())
+        };
+        match owner {
+            TypeSpec::Array(t) | TypeSpec::Sequence(t) => {
+                if direct || enqueue(t.as_ref()).is_none() {
+                    return false;
                 }
-                typ => {
-                    if lookup(typ, required).is_none() {
-                        return false;
-                    }
+            }
+            _ => {
+                let Some(fields) = owner.fields() else {
+                    return false;
+                };
+                if fields.iter().any(|f| enqueue(&f.typ).is_none()) {
+                    return false;
                 }
             }
         }
@@ -1882,6 +1960,7 @@ fn satisfies_where_clause(op: &Operation, owner: &TypeSpec) -> bool {
 pub(super) fn required_component_op(op: &Operation) -> Option<&'static str> {
     match op.implementation {
         Implementation::Helper(helper) => helper.component_op(),
+        Implementation::Collection { required, .. } => Some(required),
         Implementation::Inline(_) | Implementation::Runtime(_) | Implementation::Iterator(_) => {
             None
         }

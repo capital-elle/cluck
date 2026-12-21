@@ -1,13 +1,16 @@
 #ifndef CLUCK_SEQUENCE_H
 #define CLUCK_SEQUENCE_H
 
-#include "outcome.h"
+#include "instance.h"
 
 #include <cstdint>
 
 extern "C"
 {
     // Private compiler/runtime entry points, not for native code.
+    uint32_t CLU_RT_collection_compare(clu_slot *, cluck::Instance *, uint64_t, uint64_t);
+    uint32_t CLU_RT_collection_copy(clu_slot *, cluck::Instance *, uint64_t);
+    uint32_t CLU_RT_sequence_fill_copy(clu_slot *, cluck::Instance *, uint64_t, uint64_t);
     uint32_t CLU_RT_sequence_new(clu_slot *out, int64_t elem_size);
     uint32_t CLU_RT_sequence_constructor_addh(clu_slot *out, void *sequence, uint64_t element);
     uint32_t CLU_RT_sequence_fill(clu_slot *out, int64_t size, uint64_t element,
