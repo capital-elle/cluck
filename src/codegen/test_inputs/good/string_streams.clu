@@ -1,0 +1,8 @@
+copy_text = proc (text: string) returns (string) signals (not_possible(string))
+    input: stream := stream$create_input(text)
+    output: stream := stream$create_output()
+    stream$puts(output, stream$gets(input, ""))
+        except when end_of_file: end
+        resignal not_possible
+    return (stream$get_contents(output)) resignal not_possible
+end copy_text
