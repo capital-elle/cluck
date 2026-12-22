@@ -82,10 +82,8 @@ pub struct Analyzer<'lib> {
     /// Enclosing `except` statements whose attached statements are currently being analyzed,
     /// innermost last.
     handler_frames: Vec<HandlerFrame>,
-    /// Names the current routine refers to in the library: the procedures it calls and the
-    /// file equates it uses. CLU §8.1 forbids a routine from also using any of them as a local
-    /// name. Lookups record file equates, and they only borrow the analyzer, so this is a
-    /// `RefCell`.
+    /// Library names the routine uses. CLU §8.1 forbids binding them locally, even in a
+    /// disjoint scope. Lookups record references through a shared borrow of the analyzer.
     proc_external_refs: RefCell<HashSet<String>>,
     /// Names the current routine binds locally, in any of its scopes.
     proc_local_names: HashSet<String>,
@@ -300,9 +298,9 @@ impl<'lib> Analyzer<'lib> {
         Ok(())
     }
 
-    /// Find the binding for a name, closest scope first, then among the file equates.
+    /// Find the binding for a name, closest scope first, then in the library.
     ///
-    /// A file-equate hit records `name` in `proc_external_refs` so CLU §8.1 can reject any local
+    /// A library binding records `name` in `proc_external_refs` so CLU §8.1 can reject any local
     /// binding of the same name elsewhere in the routine.
     pub(super) fn lookup(&self, name: &str) -> Option<&Binding> {
         self.scope_list
@@ -635,6 +633,12 @@ impl<'lib> Analyzer<'lib> {
                 ast::TopLevelItem::Procedure(_) | ast::TopLevelItem::Iterator(_) => None,
             })
             .collect();
+        for equate in &ast.equates {
+            let name = &equate.node.name;
+            if Library::builtin_type(name).is_some() {
+                return Err(SemanticError::DuplicateSymbol(name.clone()).at(equate.span));
+            }
+        }
         // Module equates live outside any routine, so they don't populate `proc_local_names`.
         for (name, value) in const_eval::evaluate_equates(self, &ast.equates)? {
             self.bind_equate(name, value);
@@ -2115,7 +2119,6 @@ impl<'lib> Analyzer<'lib> {
                 Some(Binding::Type(_)) => Err(SemanticError::NotAValue(name.clone())),
                 Some(Binding::TypeSet(_)) => Err(SemanticError::TypeSetAsValue(name.clone())),
                 Some(Binding::Deferred(e)) => Err(SemanticError::SignatureConstant(e.clone())),
-                None if name == "stream" => Err(SemanticError::NotAValue(name.clone())),
                 Some(Binding::Procedure) => {
                     let value = self.bound_routine_constant(self.cur_cluster_name(), name)?;
                     Ok(self.routine_value(value))
@@ -2927,8 +2930,7 @@ impl<'lib> Analyzer<'lib> {
         self.cur_cluster.as_ref().map(|cluster| &cluster.rep)
     }
 
-    /// Resolve a name used as a type spec. A cluster in another module names that cluster's
-    /// type, and `stream` is the library's stream type unless something else has that name.
+    /// Resolve a name used as a type spec, including clusters in other modules.
     pub(super) fn named_type(&self, name: &str) -> Result<TypeSpec, SemanticError> {
         match self.lookup(name) {
             Some(Binding::Type(typ)) => {
@@ -2943,7 +2945,6 @@ impl<'lib> Analyzer<'lib> {
                 self.proc_external_refs.borrow_mut().insert(name.to_owned());
                 Ok(TypeSpec::Cluster(Arc::new(name.to_owned().into())))
             }
-            None if name == "stream" => Ok(TypeSpec::Stream),
             None => Err(SemanticError::UndefinedSymbol(name.to_owned())),
         }
     }

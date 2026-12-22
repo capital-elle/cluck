@@ -1247,7 +1247,6 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             }
             Some(Binding::Procedure) => self.analyzer.bound_routine_constant(self.cluster, name),
             Some(Binding::Deferred(e)) => Err(SemanticError::SignatureConstant(e.clone())),
-            None if name == "stream" => Err(SemanticError::NotAValue(name.to_owned())),
             None => {
                 let value = self.analyzer.routine_constant(name)?;
                 self.analyzer.record_external(name)?;
