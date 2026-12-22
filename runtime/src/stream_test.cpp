@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <fcntl.h>
+#include <sys/ioctl.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -74,6 +75,23 @@ std::string gets(void *stream, const std::string &terminators)
     return text_of(normal([&](clu_slot *out) {
                        return CLU_RT_stream_gets(out, stream, make(terminators));
                    }).p);
+}
+
+int64_t line_number(void *stream)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_stream_get_lineno(out, stream); }).i;
+}
+
+using PutField = uint32_t (*)(clu_slot *, void *, const void *, int64_t);
+
+// Call `check` with each field operation, on an empty string.
+template <typename Check> void each_field_operation(void *stream, int64_t width, Check check)
+{
+    for (PutField put :
+         {CLU_RT_stream_putzero, CLU_RT_stream_putleft, CLU_RT_stream_putright}) {
+        check([=](clu_slot *out) { return put(out, stream, make(""), width); });
+    }
+    check([=](clu_slot *out) { return CLU_RT_stream_putspace(out, stream, width); });
 }
 
 // Call `check` with each operation that signals end_of_file.
@@ -145,6 +163,14 @@ class TempStream
     std::FILE *file_;
     cluck::RuntimeStream *stream_;
 };
+
+// What `put` writes for `text` in a field of `width`.
+std::string field(PutField put, const std::string &text, int64_t width)
+{
+    TempStream file;
+    normal([&](clu_slot *out) { return put(out, file.stream(), make(text), width); });
+    return file.contents();
+}
 } // namespace
 
 TEST(StreamRuntimeTest, PutsWritesEveryByteWithNoNewline)
@@ -297,6 +323,11 @@ TEST(StreamRuntimeTest, InputErrorsAreNotTheEndOfTheFile)
     each_input_operation(output.stream(), [](auto call) {
         EXPECT_EQ(signalled(3, call), "stream is not open for reading");
     });
+    EXPECT_EQ(signalled(3,
+                        [&](clu_slot *out) {
+                            return CLU_RT_stream_get_lineno(out, output.stream());
+                        }),
+              "stream is not open for reading");
 }
 
 TEST(StreamRuntimeTest, PutcWritesAnyByte)
@@ -306,6 +337,62 @@ TEST(StreamRuntimeTest, PutcWritesAnyByte)
     putc(out.stream(), '\xff');
     putc(out.stream(), '\n');
     EXPECT_EQ(out.contents(), std::string("\0\xff\n", 3));
+}
+
+TEST(StreamRuntimeTest, FieldsArePaddedToTheirWidth)
+{
+    EXPECT_EQ(field(CLU_RT_stream_putleft, "duck", 6), "duck  ");
+    EXPECT_EQ(field(CLU_RT_stream_putright, "duck", 6), "  duck");
+    // Zeros go before the first digit or '.', or at the end if there is neither.
+    EXPECT_EQ(field(CLU_RT_stream_putzero, "-5", 4), "-005");
+    EXPECT_EQ(field(CLU_RT_stream_putzero, "$.59", 6), "$00.59");
+    EXPECT_EQ(field(CLU_RT_stream_putzero, "duck", 6), "duck00");
+    for (PutField put :
+         {CLU_RT_stream_putzero, CLU_RT_stream_putleft, CLU_RT_stream_putright}) {
+        EXPECT_EQ(field(put, "-55", 2), "-55");
+    }
+    TempStream file;
+    normal([&](clu_slot *out) { return CLU_RT_stream_putspace(out, file.stream(), 3); });
+    EXPECT_EQ(file.contents(), "   ");
+}
+
+TEST(StreamRuntimeTest, FieldOperationsSignalInNameOrder)
+{
+    TempStream file;
+    each_field_operation(file.stream(), -1, [](auto call) {
+        clu_slot out[1] = {};
+        EXPECT_EQ(call(out), 2u);
+    });
+    EXPECT_EQ(file.contents(), "");
+
+    // The stream claims to be writable, so writing the padding fails.
+    void *broken = cluck::new_stream(std::fopen("/dev/null", "r"), false, true);
+    each_field_operation(broken, 1,
+                         [](auto call) { EXPECT_NE(signalled(3, call), ""); });
+    run(CLU_RT_stream_close, broken);
+}
+
+TEST(StreamRuntimeTest, LineNumbersCountTheNewlinesRead)
+{
+    void *in = input_of("one\n\nthree\nfour\nfive");
+    EXPECT_EQ(line_number(in), 1);
+    EXPECT_EQ(gets(in, "\n"), "one");
+    EXPECT_EQ(peekc(in), '\n');
+    EXPECT_FALSE(empty(in));
+    EXPECT_EQ(line_number(in), 1);
+    EXPECT_EQ(getc(in), '\n');
+    EXPECT_EQ(line_number(in), 2);
+    EXPECT_EQ(getl(in), "");
+    EXPECT_EQ(line_number(in), 3);
+    EXPECT_EQ(gets(in, "v"), "three\nfour\nfi");
+    EXPECT_EQ(line_number(in), 5);
+    normal([&](clu_slot *out) { return CLU_RT_stream_set_lineno(out, in, 40); });
+    // No newline ends the last line, so there is no line after it.
+    EXPECT_EQ(getl(in), "ve");
+    EXPECT_EQ(line_number(in), 5);
+    run(CLU_RT_stream_reset, in);
+    EXPECT_EQ(line_number(in), 1);
+    run(CLU_RT_stream_close, in);
 }
 
 TEST(StreamRuntimeTest, FlushMakesOutputVisible)
@@ -356,11 +443,21 @@ TEST(StreamRuntimeTest, ClosedStreamsRefuseEverythingThatCanSignal)
     refused([&](clu_slot *out) { return CLU_RT_stream_reset(out, stream); });
     refused([&](clu_slot *out) { return CLU_RT_stream_get_name(out, stream); });
     refused([&](clu_slot *out) { return CLU_RT_stream_empty(out, stream); });
-    each_input_operation(
-        stream, [](auto call) { EXPECT_EQ(signalled(3, call), "stream is closed"); });
+    refused([&](clu_slot *out) { return CLU_RT_stream_set_lineno(out, stream, 1); });
+    const auto refused_third = [](auto call) {
+        EXPECT_EQ(signalled(3, call), "stream is closed");
+    };
+    each_input_operation(stream, refused_third);
+    each_field_operation(stream, 0, refused_third);
+    // The width is checked before the stream.
+    each_field_operation(stream, -1, [](auto call) {
+        clu_slot out[1] = {};
+        EXPECT_EQ(call(out), 2u);
+    });
+    refused_third([&](clu_slot *out) { return CLU_RT_stream_get_lineno(out, stream); });
 }
 
-TEST(StreamRuntimeTest, OnlyATerminalIsATerminal)
+TEST(StreamRuntimeTest, OnlyATerminalIsATerminalAndHasLimits)
 {
     const int master = posix_openpt(O_RDWR | O_NOCTTY);
     ASSERT_NE(master, -1);
@@ -368,10 +465,29 @@ TEST(StreamRuntimeTest, OnlyATerminalIsATerminal)
     ASSERT_EQ(unlockpt(master), 0);
     void *terminal = cluck::new_stream(std::fopen(ptsname(master), "r"), true, false);
     EXPECT_TRUE(ask(CLU_RT_stream_is_terminal, terminal));
+    const auto expect_no_limits = [](void *stream) {
+        for (Query limit : {CLU_RT_stream_get_line_length, CLU_RT_stream_get_page_length}) {
+            clu_slot out[1] = {};
+            EXPECT_EQ(limit(out, stream), 2u);
+        }
+    };
+    winsize size{};
+    ASSERT_EQ(ioctl(master, TIOCSWINSZ, &size), 0);
+    expect_no_limits(terminal);
+    size.ws_row = 24;
+    size.ws_col = 80;
+    ASSERT_EQ(ioctl(master, TIOCSWINSZ, &size), 0);
+    const auto limit_of = [&](Query limit) {
+        return normal([&](clu_slot *out) { return limit(out, terminal); }).i;
+    };
+    EXPECT_EQ(limit_of(CLU_RT_stream_get_line_length), 80);
+    EXPECT_EQ(limit_of(CLU_RT_stream_get_page_length), 24);
     run(CLU_RT_stream_close, terminal);
+    expect_no_limits(terminal);
     close(master);
     TempStream file;
     EXPECT_FALSE(ask(CLU_RT_stream_is_terminal, file.stream()));
+    expect_no_limits(file.stream());
 }
 
 TEST(StreamRuntimeTest, CloseReportsAnErrorTheProgramWasNotToldAbout)

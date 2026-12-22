@@ -5,6 +5,7 @@
 
 #include <fcntl.h>
 #include <gc.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -23,6 +24,10 @@ constexpr uint32_t not_possible = CLU_RT_FIRST_SIGNAL;
 // The input operations signal end_of_file too, which comes first in name order.
 constexpr uint32_t end_of_file = CLU_RT_FIRST_SIGNAL;
 constexpr uint32_t input_not_possible = CLU_RT_FIRST_SIGNAL + 1;
+// The field operations signal negative_field_width too, which also comes first.
+constexpr uint32_t negative_field_width = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t field_not_possible = CLU_RT_FIRST_SIGNAL + 1;
+constexpr uint32_t no_limit = CLU_RT_FIRST_SIGNAL;
 
 // Signal the exception with `status`, which carries only `message`.
 uint32_t signal_message(clu_slot *out, uint32_t status, const char *message)
@@ -77,9 +82,24 @@ uint32_t signal_no_input(clu_slot *out, std::FILE *file, int error)
     return end_of_file;
 }
 
+// Read a character without counting the line it may end, so peekc can put it back.
+uint32_t read_character(clu_slot *out, const RuntimeStream *stream)
+{
+    if (const char *refusal = read_refusal(stream)) {
+        return signal_message(out, input_not_possible, refusal);
+    }
+    errno = 0;
+    const int c = std::fgetc(stream->file);
+    if (c == EOF) {
+        return signal_no_input(out, stream->file, errno);
+    }
+    out[0].b = static_cast<uint8_t>(c);
+    return CLU_RT_NORMAL;
+}
+
 // Read up to the first of `terminators`, or the end of the file. The terminator isn't part of the
 // result, and `take_terminator` says whether it is also removed from the stream.
-uint32_t read_text(clu_slot *out, const RuntimeStream *stream, std::string_view terminators,
+uint32_t read_text(clu_slot *out, RuntimeStream *stream, std::string_view terminators,
                    bool take_terminator)
 {
     if (const char *refusal = read_refusal(stream)) {
@@ -100,10 +120,15 @@ uint32_t read_text(clu_slot *out, const RuntimeStream *stream, std::string_view 
             }
             break;
         }
-        if (terminators.find(static_cast<char>(c)) != std::string_view::npos) {
-            if (!take_terminator) {
-                std::ungetc(c, stream->file);
-            }
+        const bool terminates = terminators.find(static_cast<char>(c)) != std::string_view::npos;
+        if (terminates && !take_terminator) {
+            std::ungetc(c, stream->file);
+            break;
+        }
+        if (c == '\n') {
+            ++stream->line;
+        }
+        if (terminates) {
             break;
         }
         if (size == capacity) {
@@ -118,6 +143,44 @@ uint32_t read_text(clu_slot *out, const RuntimeStream *stream, std::string_view 
     }
     text->size = static_cast<int64_t>(size);
     out[0].p = text;
+    return CLU_RT_NORMAL;
+}
+
+// Signal no_limit for a `size` that isn't a terminal's, or that the terminal doesn't know.
+uint32_t terminal_limit(clu_slot *out, const void *handle, unsigned short winsize::*size)
+{
+    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    winsize terminal{};
+    if (stream->file == nullptr || ioctl(fileno(stream->file), TIOCGWINSZ, &terminal) != 0 ||
+        terminal.*size == 0) {
+        return no_limit;
+    }
+    out[0].i = terminal.*size;
+    return CLU_RT_NORMAL;
+}
+
+// Write `text`, with enough copies of `pad` after its first `split` characters to fill `width`.
+uint32_t put_field(clu_slot *out, void *handle, std::string_view text, int64_t width, char pad,
+                   size_t split)
+{
+    if (width < 0) {
+        return negative_field_width;
+    }
+    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    if (const char *refusal = write_refusal(stream)) {
+        return signal_message(out, field_not_possible, refusal);
+    }
+    const auto write = [stream](const char *bytes, size_t size) {
+        return std::fwrite(bytes, 1, size, stream->file) == size;
+    };
+    errno = 0;
+    bool written = write(text.data(), split);
+    for (int64_t n = width - static_cast<int64_t>(text.size()); written && n > 0; --n) {
+        written = std::fputc(pad, stream->file) != EOF;
+    }
+    if (!written || !write(text.data() + split, text.size() - split)) {
+        return signal_io_error(out, field_not_possible, stream->file, errno);
+    }
     return CLU_RT_NORMAL;
 }
 
@@ -175,6 +238,7 @@ RuntimeStream *cluck::new_stream(std::FILE *file, bool readable, bool writable)
                .path = nullptr,
                .readable = readable,
                .writable = writable,
+               .line = 1,
                .flush_error = 0};
     return stream;
 }
@@ -307,23 +371,19 @@ extern "C" uint32_t CLU_RT_stream_is_terminal(clu_slot *out, const void *handle)
 extern "C" uint32_t CLU_RT_stream_getc(clu_slot *out, void *handle)
 {
     auto *stream = static_cast<RuntimeStream *>(handle);
-    if (const char *refusal = read_refusal(stream)) {
-        return signal_message(out, input_not_possible, refusal);
+    const uint32_t status = read_character(out, stream);
+    if (status == CLU_RT_NORMAL && out[0].b == '\n') {
+        ++stream->line;
     }
-    errno = 0;
-    const int c = std::fgetc(stream->file);
-    if (c == EOF) {
-        return signal_no_input(out, stream->file, errno);
-    }
-    out[0].b = static_cast<uint8_t>(c);
-    return CLU_RT_NORMAL;
+    return status;
 }
 
 extern "C" uint32_t CLU_RT_stream_peekc(clu_slot *out, void *handle)
 {
-    const uint32_t status = CLU_RT_stream_getc(out, handle);
+    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    const uint32_t status = read_character(out, stream);
     if (status == CLU_RT_NORMAL) {
-        std::ungetc(out[0].b, static_cast<RuntimeStream *>(handle)->file);
+        std::ungetc(out[0].b, stream->file);
     }
     return status;
 }
@@ -382,6 +442,64 @@ extern "C" uint32_t CLU_RT_stream_putl(clu_slot *out, void *handle, const void *
     return status == CLU_RT_NORMAL ? CLU_RT_stream_putc(out, handle, '\n') : status;
 }
 
+extern "C" uint32_t CLU_RT_stream_putzero(clu_slot *out, void *handle, const void *string,
+                                          int64_t width)
+{
+    const auto text = view(string);
+    const size_t first = text.find_first_of("0123456789.");
+    return put_field(out, handle, text, width, '0',
+                     first == std::string_view::npos ? text.size() : first);
+}
+
+extern "C" uint32_t CLU_RT_stream_putleft(clu_slot *out, void *handle, const void *string,
+                                          int64_t width)
+{
+    const auto text = view(string);
+    return put_field(out, handle, text, width, ' ', text.size());
+}
+
+extern "C" uint32_t CLU_RT_stream_putright(clu_slot *out, void *handle, const void *string,
+                                           int64_t width)
+{
+    return put_field(out, handle, view(string), width, ' ', 0);
+}
+
+extern "C" uint32_t CLU_RT_stream_putspace(clu_slot *out, void *handle, int64_t width)
+{
+    return put_field(out, handle, "", width, ' ', 0);
+}
+
+// The manual lets get_lineno signal end_of_file but doesn't say when. It gives the line number at
+// the end of the file too, as PCLU does, because looking for the end could wait for a terminal.
+extern "C" uint32_t CLU_RT_stream_get_lineno(clu_slot *out, const void *handle)
+{
+    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    if (const char *refusal = read_refusal(stream)) {
+        return signal_message(out, input_not_possible, refusal);
+    }
+    out[0].i = stream->line;
+    return CLU_RT_NORMAL;
+}
+
+// The manual ignores this where files don't store line numbers.
+extern "C" uint32_t CLU_RT_stream_set_lineno(clu_slot *out, const void *handle, int64_t)
+{
+    if (static_cast<const RuntimeStream *>(handle)->file == nullptr) {
+        return signal_message(out, not_possible, "stream is closed");
+    }
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_get_line_length(clu_slot *out, const void *handle)
+{
+    return terminal_limit(out, handle, &winsize::ws_col);
+}
+
+extern "C" uint32_t CLU_RT_stream_get_page_length(clu_slot *out, const void *handle)
+{
+    return terminal_limit(out, handle, &winsize::ws_row);
+}
+
 extern "C" uint32_t CLU_RT_stream_reset(clu_slot *out, void *handle)
 {
     auto *stream = static_cast<RuntimeStream *>(handle);
@@ -400,6 +518,7 @@ extern "C" uint32_t CLU_RT_stream_reset(clu_slot *out, void *handle)
     if (fseeko(stream->file, 0, SEEK_SET) != 0) {
         return signal_io_error(out, not_possible, stream->file, errno);
     }
+    stream->line = 1;
     return CLU_RT_NORMAL;
 }
 

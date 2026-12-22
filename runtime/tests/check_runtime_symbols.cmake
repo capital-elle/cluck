@@ -38,6 +38,9 @@ foreach(symbol
     CLU_RT_stream_can_read CLU_RT_stream_can_write CLU_RT_stream_is_closed
     CLU_RT_stream_getc CLU_RT_stream_peekc CLU_RT_stream_empty CLU_RT_stream_getl
     CLU_RT_stream_gets CLU_RT_stream_is_terminal CLU_RT_stream_putc CLU_RT_stream_puts CLU_RT_stream_putl
+    CLU_RT_stream_putzero CLU_RT_stream_putleft CLU_RT_stream_putright CLU_RT_stream_putspace
+    CLU_RT_stream_get_lineno CLU_RT_stream_set_lineno
+    CLU_RT_stream_get_line_length CLU_RT_stream_get_page_length
     CLU_RT_stream_reset CLU_RT_stream_flush CLU_RT_stream_close
     CLU_RT_string_size CLU_RT_string_empty CLU_RT_string_fetch
     CLU_RT_string_indexc CLU_RT_string_indexs
