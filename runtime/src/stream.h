@@ -25,6 +25,15 @@ extern "C"
     uint32_t CLU_RT_stream_putc(clu_slot *out, void *stream, uint8_t c);
     uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
     uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
+    uint32_t CLU_RT_stream_putzero(clu_slot *out, void *stream, const void *string, int64_t width);
+    uint32_t CLU_RT_stream_putleft(clu_slot *out, void *stream, const void *string, int64_t width);
+    uint32_t CLU_RT_stream_putright(clu_slot *out, void *stream, const void *string,
+                                    int64_t width);
+    uint32_t CLU_RT_stream_putspace(clu_slot *out, void *stream, int64_t width);
+    uint32_t CLU_RT_stream_get_lineno(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_set_lineno(clu_slot *out, const void *stream, int64_t line);
+    uint32_t CLU_RT_stream_get_line_length(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_get_page_length(clu_slot *out, const void *stream);
     uint32_t CLU_RT_stream_reset(clu_slot *out, void *stream);
     uint32_t CLU_RT_stream_flush(clu_slot *out, void *stream);
     uint32_t CLU_RT_stream_close(clu_slot *out, void *stream);

@@ -1,6 +1,7 @@
 #ifndef CLUCK_STREAM_INTERNAL_H
 #define CLUCK_STREAM_INTERNAL_H
 
+#include <cstdint>
 #include <cstdio>
 
 namespace cluck
@@ -15,6 +16,8 @@ struct RuntimeStream
     RuntimeString *path;
     bool readable;
     bool writable;
+    // The number of the line that the next character read is on, counting from 1.
+    int64_t line;
     // The errno of a failed flush that the program hasn't been told about, or 0.
     int flush_error;
 };

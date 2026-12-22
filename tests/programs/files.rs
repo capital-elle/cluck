@@ -123,3 +123,38 @@ fn a_temporary_file_can_be_read_back_by_name() {
     assert_eq!(text(&output.stderr), "");
     assert_eq!(output.status.code(), Some(0));
 }
+
+#[test]
+fn prints_a_table_with_line_numbers() {
+    let program = r#"
+        start_up = proc () returns (int)
+            input: stream := stream$primary_input()
+            out: stream := stream$primary_output()
+            while true do
+                line: int := stream$get_lineno(input)
+                name: string := stream$gets(input, " ")
+                stream$getc(input)
+                price: string := stream$getl(input)
+                stream$putright(out, int$unparse(line), 3)
+                stream$putspace(out, 1)
+                stream$putleft(out, name, 6)
+                stream$putzero(out, price, 6)
+                stream$putl(out, "")
+            end except when end_of_file: end
+            stream$putleft(out, "duck", -1)
+                except when negative_field_width: stream$putl(out, "negative")
+                       when not_possible (why: string): stream$putl(out, why)
+                end
+            stream$putright(input, "duck", 6)
+                except when not_possible (why: string): stream$putl(out, why) end
+            return (stream$get_line_length(out))
+                except when no_limit: return (stream$get_lineno(input)) end
+        end start_up
+    "#;
+    let (_dir, output) = run_with(program, &[], "duck $1.5\ngosling -20\n");
+    assert_eq!(
+        text(&output.stdout),
+        "  1 duck  $001.5\n  2 gosling-00020\nnegative\nstream is not open for writing\n"
+    );
+    assert_eq!(output.status.code(), Some(3));
+}

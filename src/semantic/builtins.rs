@@ -250,6 +250,12 @@
 //!    structure. getl removes the newline that ends the line, and gets leaves the terminator.
 //!    empty is true when no characters remain.
 //!
+//!    putzero, putleft, putright and putspace signal negative_field_width before looking at the
+//!    stream. get_lineno counts the newlines read since the stream was opened or reset, and
+//!    set_lineno is ignored on every open stream, because POSIX files don't store line numbers.
+//!    get_line_length and get_page_length give a terminal's width and height, and signal no_limit
+//!    for other streams.
+//!
 //!    flush never signals. close signals failure if output was lost, including in an earlier
 //!    flush, and CLU_RT_finish reports lost output in the streams that are still open. */
 //! uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const void *mode);
@@ -269,6 +275,15 @@
 //! uint32_t CLU_RT_stream_putc(clu_slot *out, void *stream, uint8_t c);
 //! uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
 //! uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
+//! uint32_t CLU_RT_stream_putzero(clu_slot *out, void *stream, const void *string, int64_t width);
+//! uint32_t CLU_RT_stream_putleft(clu_slot *out, void *stream, const void *string, int64_t width);
+//! uint32_t CLU_RT_stream_putright(clu_slot *out, void *stream, const void *string,
+//!                                 int64_t width);
+//! uint32_t CLU_RT_stream_putspace(clu_slot *out, void *stream, int64_t width);
+//! uint32_t CLU_RT_stream_get_lineno(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_set_lineno(clu_slot *out, const void *stream, int64_t line);
+//! uint32_t CLU_RT_stream_get_line_length(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_get_page_length(clu_slot *out, const void *stream);
 //! uint32_t CLU_RT_stream_reset(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_flush(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_close(clu_slot *out, void *stream);
@@ -1506,8 +1521,11 @@ static FILE_NAME_OPS: &[Operation] = &[
 
 const NOT_POSSIBLE: &[&str] = &["not_possible"];
 const INPUT_SIGNALS: &[&str] = &["end_of_file", "not_possible"];
+const FIELD_SIGNALS: &[&str] = &["negative_field_width", "not_possible"];
 const STREAM_AND_CHAR: &[OpType] = &[OpType::Owner, OpType::Char];
 const STREAM_AND_STRING: &[OpType] = &[OpType::Owner, OpType::String];
+const STREAM_AND_INT: &[OpType] = &[OpType::Owner, OpType::Int];
+const STREAM_STRING_AND_INT: &[OpType] = &[OpType::Owner, OpType::String, OpType::Int];
 
 const fn stream_op(
     name: &'static str,
@@ -1604,6 +1622,62 @@ static STREAM_OPS: &[Operation] = &[
         &[],
         NOT_POSSIBLE,
         "CLU_RT_stream_putl",
+    ),
+    stream_op(
+        "putzero",
+        STREAM_STRING_AND_INT,
+        &[],
+        FIELD_SIGNALS,
+        "CLU_RT_stream_putzero",
+    ),
+    stream_op(
+        "putleft",
+        STREAM_STRING_AND_INT,
+        &[],
+        FIELD_SIGNALS,
+        "CLU_RT_stream_putleft",
+    ),
+    stream_op(
+        "putright",
+        STREAM_STRING_AND_INT,
+        &[],
+        FIELD_SIGNALS,
+        "CLU_RT_stream_putright",
+    ),
+    stream_op(
+        "putspace",
+        STREAM_AND_INT,
+        &[],
+        FIELD_SIGNALS,
+        "CLU_RT_stream_putspace",
+    ),
+    stream_op(
+        "get_lineno",
+        OWNER,
+        INT,
+        INPUT_SIGNALS,
+        "CLU_RT_stream_get_lineno",
+    ),
+    stream_op(
+        "set_lineno",
+        STREAM_AND_INT,
+        &[],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_set_lineno",
+    ),
+    stream_op(
+        "get_line_length",
+        OWNER,
+        INT,
+        &["no_limit"],
+        "CLU_RT_stream_get_line_length",
+    ),
+    stream_op(
+        "get_page_length",
+        OWNER,
+        INT,
+        &["no_limit"],
+        "CLU_RT_stream_get_page_length",
     ),
     stream_op("reset", OWNER, &[], NOT_POSSIBLE, "CLU_RT_stream_reset"),
     stream_op("flush", OWNER, &[], &[], "CLU_RT_stream_flush"),

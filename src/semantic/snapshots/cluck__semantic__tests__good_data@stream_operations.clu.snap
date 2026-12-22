@@ -5,7 +5,8 @@ input_file: src/semantic/test_inputs/good/stream_operations.clu
 ---
 src: |
   % Every stream operation in Appendix III.4 that this compiler has, with its signals.
-  use = proc (name: file_name) signals (end_of_file, not_possible(string))
+  use = proc (name: file_name) signals (end_of_file, negative_field_width, no_limit,
+                                        not_possible(string))
       begin
           s: stream := stream$open(name, "read")
           b: bool := stream$can_read(s) cor stream$can_write(s) cor stream$is_closed(s)
@@ -24,8 +25,15 @@ src: |
           stream$putc_image(out, c)
           stream$puts(out, line)
           stream$putl(out, line)
+          stream$putzero(out, line, 5)
+          stream$putleft(out, line, 5)
+          stream$putright(out, line, 5)
+          stream$putspace(out, 5)
+          n: int := stream$get_lineno(s)
+          stream$set_lineno(out, n)
+          n := stream$get_line_length(out) + stream$get_page_length(out)
           stream$flush(out)
-      end resignal end_of_file, not_possible
+      end resignal end_of_file, negative_field_width, no_limit, not_possible
   end use
 res: |-
   Module {
@@ -47,6 +55,14 @@ res: |-
                   signals: [
                       ExceptionSpec {
                           name: "end_of_file",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "negative_field_width",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "no_limit",
                           types: [],
                       },
                       ExceptionSpec {
@@ -610,6 +626,233 @@ res: |-
                                           },
                                           BuiltinCall {
                                               op: ResolvedOp(
+                                                  stream$putzero,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "line",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              5,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$putleft,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "line",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              5,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$putright,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "line",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              5,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$putspace,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              5,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          InitializeVariable {
+                                              name: "n",
+                                              typ: Int,
+                                              exp: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$get_lineno,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Stream,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$set_lineno,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "n",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          Assign {
+                                              name: "n",
+                                              exp: TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$add,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              stream$get_line_length,
+                                                                              Stream,
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Stream,
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "out",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              stream$get_page_length,
+                                                                              Stream,
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Stream,
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "out",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
                                                   stream$flush,
                                                   Stream,
                                               ),
@@ -639,6 +882,38 @@ res: |-
                                           statements: [
                                               Signal {
                                                   name: "end_of_file",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                                  WhenHandler {
+                                      names: [
+                                          "negative_field_width",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "negative_field_width",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                                  WhenHandler {
+                                      names: [
+                                          "no_limit",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "no_limit",
                                                   values: [],
                                               },
                                           ],
@@ -697,6 +972,14 @@ lib: |-
               signals: [
                   ExceptionSpec {
                       name: "end_of_file",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "negative_field_width",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "no_limit",
                       types: [],
                   },
                   ExceptionSpec {
