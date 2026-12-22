@@ -30,6 +30,7 @@ pub(super) fn is_pointer_free(fields: &Fields) -> bool {
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
         | TypeSpec::Iterator(_)
+        | TypeSpec::FileName
         | TypeSpec::Stream => false,
         // A cluster value's word can hold a pointer to its rep object.
         TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => false,
@@ -443,6 +444,7 @@ mod tests {
             TypeSpec::Array(Arc::new(TypeSpec::Int)),
             inner_scalar_record,
             inner_scalar_struct,
+            TypeSpec::FileName,
             TypeSpec::Stream,
         ] {
             let mixed = fields(&[("n", TypeSpec::Int), ("p", pointer_type.clone())]);

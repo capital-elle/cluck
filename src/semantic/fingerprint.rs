@@ -78,6 +78,7 @@ pub(crate) fn type_key(typ: &TypeSpec, params: &[&Parameter], nodes: &mut Nodes)
         TypeSpec::Null => h.byte(6),
         TypeSpec::Stream => h.byte(7),
         TypeSpec::Any => h.byte(17),
+        TypeSpec::FileName => h.byte(18),
         TypeSpec::Array(t) | TypeSpec::Sequence(t) => {
             h.byte(if matches!(typ, TypeSpec::Array(_)) {
                 8

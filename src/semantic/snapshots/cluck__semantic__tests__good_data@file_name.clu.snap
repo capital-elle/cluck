@@ -1,0 +1,152 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/file_name.clu
+---
+src: |
+  object_path = proc (input: File_Name) returns (string) signals (bad_format)
+      output: file_name := file_name$make_output(input, "o") resignal bad_format
+      return (file_name$unparse(output))
+  end object_path
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "object_path",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "input",
+                          ],
+                          typ: FileName,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      String,
+                  ],
+                  signals: [
+                      ExceptionSpec {
+                          name: "bad_format",
+                          types: [],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Except {
+                              statement: InitializeVariable {
+                                  name: "output",
+                                  typ: FileName,
+                                  exp: TypedExpression {
+                                      typ: FileName,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  file_name$make_output,
+                                                  FileName,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: FileName,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "input",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          StringLiteral(
+                                                              "o",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              },
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "bad_format",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "bad_format",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  file_name$unparse,
+                                                  FileName,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: FileName,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "output",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "object_path",
+          Proc {
+              name: "object_path",
+              args: [
+                  FileName,
+              ],
+              returns: [
+                  String,
+              ],
+              signals: [
+                  ExceptionSpec {
+                      name: "bad_format",
+                      types: [],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "object_path",
+          "test_module",
+      ),
+  ]

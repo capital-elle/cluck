@@ -29,6 +29,10 @@ foreach(symbol
     CLU_RT_sequence_top CLU_RT_sequence_replace
     CLU_RT_sequence_addh CLU_RT_sequence_addl CLU_RT_sequence_remh CLU_RT_sequence_reml
     CLU_RT_sequence_concat CLU_RT_sequence_subseq CLU_RT_sequence_a2s CLU_RT_sequence_s2a
+    CLU_RT_file_name_create CLU_RT_file_name_parse CLU_RT_file_name_unparse
+    CLU_RT_file_name_get_dir CLU_RT_file_name_get_name CLU_RT_file_name_get_suffix
+    CLU_RT_file_name_get_other CLU_RT_file_name_make_output CLU_RT_file_name_make_temp
+    CLU_RT_file_name_equal CLU_RT_file_name_copy
     CLU_RT_stream_primary_output CLU_RT_stream_puts CLU_RT_stream_putl
     CLU_RT_string_size CLU_RT_string_empty CLU_RT_string_fetch
     CLU_RT_string_indexc CLU_RT_string_indexs
@@ -49,7 +53,7 @@ endforeach()
 # holds an address, as the definition of force does.
 foreach(symbol
     CLU_RT_type_null CLU_RT_type_bool CLU_RT_type_int CLU_RT_type_real CLU_RT_type_char
-    CLU_RT_type_string CLU_RT_type_stream CLU_RT_type_any
+    CLU_RT_type_string CLU_RT_type_file_name CLU_RT_type_stream CLU_RT_type_any
     CLU_RT_definition_array CLU_RT_definition_sequence CLU_RT_definition_record
     CLU_RT_definition_struct CLU_RT_definition_oneof CLU_RT_definition_variant
     CLU_RT_definition_proctype CLU_RT_definition_itertype CLU_RT_definition_force)

@@ -141,6 +141,7 @@ extern "C"
     extern const cluck::TypeDescriptor CLU_RT_type_real;
     extern const cluck::TypeDescriptor CLU_RT_type_char;
     extern const cluck::TypeDescriptor CLU_RT_type_string;
+    extern const cluck::TypeDescriptor CLU_RT_type_file_name;
     extern const cluck::TypeDescriptor CLU_RT_type_stream;
     extern const cluck::TypeDescriptor CLU_RT_type_any;
 

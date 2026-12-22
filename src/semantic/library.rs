@@ -210,6 +210,7 @@ impl Library {
     /// purely local definitions, including module equates that hide file equates.
     pub(super) fn builtin_type(name: &str) -> Option<&'static Binding> {
         match name {
+            "file_name" => Some(&Binding::Type(TypeSpec::FileName)),
             "stream" => Some(&Binding::Type(TypeSpec::Stream)),
             _ => None,
         }

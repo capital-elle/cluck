@@ -31,6 +31,7 @@ impl LLVMTypes for sem_tree::TypeSpec {
             | TypeSpec::Struct(..)
             | TypeSpec::Procedure(_)
             | TypeSpec::Iterator(_)
+            | TypeSpec::FileName
             | TypeSpec::Stream => context.context.ptr_type(AddressSpace::default()).into(),
             // Every cluster value is one word, whatever its rep, so code outside a cluster never
             // depends on how the cluster represents its objects. The word is an integer rather
