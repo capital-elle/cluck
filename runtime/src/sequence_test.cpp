@@ -66,9 +66,6 @@ template <typename Call> const void *failure_of(Call call)
     EXPECT_EQ(call(out), CLU_RT_FAILURE);
     return out[0].p;
 }
-
-using Words = std::vector<uint64_t>;
-using Bytes = std::vector<uint8_t>;
 } // namespace
 
 TEST(SequenceRuntimeTest, NewIsEmptyWithLowBoundOne)
@@ -109,11 +106,11 @@ TEST(SequenceRuntimeTest, FillAndE2sMakeSequencesWithLowBoundOne)
     using cluck::test::normal;
     auto *filled =
         result(normal([](clu_slot *out) { return CLU_RT_sequence_fill(out, 3, 0x1FF, 1); }));
-    EXPECT_EQ(bytes_of(filled), (Bytes{0xFF, 0xFF, 0xFF}));
+    EXPECT_EQ(bytes_of(filled), (std::vector<uint8_t>{0xFF, 0xFF, 0xFF}));
     EXPECT_EQ(cluck::test::gc_kind(filled->elements), cluck::test::GcKind::PointerFree);
 
     auto *single = result(normal([](clu_slot *out) { return CLU_RT_sequence_e2s(out, 42, 8); }));
-    EXPECT_EQ(words_of(single), (Words{42}));
+    EXPECT_EQ(words_of(single), (std::vector<uint64_t>{42}));
     EXPECT_EQ(cluck::test::gc_kind(single->elements), cluck::test::GcKind::Scanned);
 }
 
@@ -151,24 +148,24 @@ TEST(SequenceRuntimeTest, DerivedSequencesAreNewAndLeaveTheOriginalUnchanged)
     const auto derive = [&](auto call) {
         cluck::RuntimeArray *derived = result(normal(call));
         EXPECT_NE(derived, original);
-        EXPECT_EQ(words_of(original), (Words{1, 2, 3}));
+        EXPECT_EQ(words_of(original), (std::vector<uint64_t>{1, 2, 3}));
         return words_of(derived);
     };
     EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_replace(out, original, 2, 9); }),
-              (Words{1, 9, 3}));
+              (std::vector<uint64_t>{1, 9, 3}));
     EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_addh(out, original, 4); }),
-              (Words{1, 2, 3, 4}));
+              (std::vector<uint64_t>{1, 2, 3, 4}));
     EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_addl(out, original, 0); }),
-              (Words{0, 1, 2, 3}));
+              (std::vector<uint64_t>{0, 1, 2, 3}));
     EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_remh(out, original); }),
-              (Words{1, 2}));
+              (std::vector<uint64_t>{1, 2}));
     EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_reml(out, original); }),
-              (Words{2, 3}));
+              (std::vector<uint64_t>{2, 3}));
     EXPECT_EQ(derive([&](clu_slot *out) { return CLU_RT_sequence_subseq(out, original, 2, 1); }),
-              (Words{2}));
+              (std::vector<uint64_t>{2}));
     EXPECT_EQ(
         derive([&](clu_slot *out) { return CLU_RT_sequence_concat(out, original, original); }),
-        (Words{1, 2, 3, 1, 2, 3}));
+        (std::vector<uint64_t>{1, 2, 3, 1, 2, 3}));
 }
 
 TEST(SequenceRuntimeTest, OneByteElementsStayOneByte)
@@ -182,7 +179,7 @@ TEST(SequenceRuntimeTest, OneByteElementsStayOneByte)
         result(normal([&](clu_slot *out) { return CLU_RT_sequence_concat(out, added, letters); }));
     auto *replaced =
         result(normal([&](clu_slot *out) { return CLU_RT_sequence_replace(out, joined, 3, 'c'); }));
-    EXPECT_EQ(bytes_of(replaced), (Bytes{'a', 'b', 'c'}));
+    EXPECT_EQ(bytes_of(replaced), (std::vector<uint8_t>{'a', 'b', 'c'}));
     EXPECT_EQ(cluck::test::gc_kind(replaced->elements), cluck::test::GcKind::PointerFree);
 }
 
@@ -194,9 +191,9 @@ TEST(SequenceRuntimeTest, SubseqTakesAtMostWhatIsThere)
         return words_of(result(normal(
             [&](clu_slot *out) { return CLU_RT_sequence_subseq(out, sequence, index, count); })));
     };
-    EXPECT_EQ(subseq(2, 10), (Words{2, 3}));
-    EXPECT_EQ(subseq(1, 0), Words{});
-    EXPECT_EQ(subseq(4, 1), Words{});
+    EXPECT_EQ(subseq(2, 10), (std::vector<uint64_t>{2, 3}));
+    EXPECT_EQ(subseq(1, 0), std::vector<uint64_t>{});
+    EXPECT_EQ(subseq(4, 1), std::vector<uint64_t>{});
 }
 
 TEST(SequenceRuntimeTest, ArrayConversionsCopyWithLowBoundOne)
@@ -208,13 +205,13 @@ TEST(SequenceRuntimeTest, ArrayConversionsCopyWithLowBoundOne)
 
     auto *sequence = result(normal([&](clu_slot *out) { return CLU_RT_sequence_a2s(out, array); }));
     cluck::test::array_store(array, -5, 0);
-    EXPECT_EQ(words_of(sequence), (Words{7, 8}));
+    EXPECT_EQ(words_of(sequence), (std::vector<uint64_t>{7, 8}));
 
     auto *back = result(normal([&](clu_slot *out) { return CLU_RT_sequence_s2a(out, sequence); }));
     EXPECT_NE(back, sequence);
     cluck::test::array_addh(back, 9);
-    EXPECT_EQ(words_of(back), (Words{7, 8, 9}));
-    EXPECT_EQ(words_of(sequence), (Words{7, 8}));
+    EXPECT_EQ(words_of(back), (std::vector<uint64_t>{7, 8, 9}));
+    EXPECT_EQ(words_of(sequence), (std::vector<uint64_t>{7, 8}));
 }
 
 // Synthetic private headers exercise otherwise unreachable sizes.
@@ -257,8 +254,8 @@ TEST(SequenceRuntimeTest, InvalidArgsSignalDeclaredExceptions)
     EXPECT_EQ(CLU_RT_sequence_top(out, empty), 2u);
     EXPECT_EQ(CLU_RT_sequence_remh(out, empty), 2u);
     EXPECT_EQ(CLU_RT_sequence_reml(out, empty), 2u);
-    EXPECT_EQ(words_of(sequence), (Words{1, 2}));
-    EXPECT_EQ(words_of(empty), Words{});
+    EXPECT_EQ(words_of(sequence), (std::vector<uint64_t>{1, 2}));
+    EXPECT_EQ(words_of(empty), std::vector<uint64_t>{});
 }
 
 namespace
@@ -317,7 +314,7 @@ TEST(SequenceRuntimeTest, ArrayFillCopyPassesTheOriginalToEachCall)
     clu_slot out;
     ASSERT_EQ(CLU_RT_array_fill_copy(&out, &inst, 1, 3, 'a'), CLU_NORMAL);
     EXPECT_EQ(calls, 3u);
-    EXPECT_EQ(bytes_of(result(out)), (Bytes{'b', 'c', 'd'}));
+    EXPECT_EQ(bytes_of(result(out)), (std::vector<uint8_t>{'b', 'c', 'd'}));
     EXPECT_EQ(cluck::test::gc_kind(result(out)->elements), cluck::test::GcKind::PointerFree);
 
     calls = 0;
