@@ -139,7 +139,7 @@ impl Library {
         outputs: Outputs,
         mut signals: Vec<ExceptionSpec>,
     ) -> Result<(), LibraryError> {
-        if self.lib.contains_key(name) || self.equates.contains_key(name) {
+        if self.lib.contains_key(name) || self.equate(name).is_some() {
             return Err(LibraryError::DuplicateName(name.to_owned()));
         }
         // Declared signals get status numbers in name order (cluck_internals/exceptions.md), so
@@ -206,9 +206,18 @@ impl Library {
         self.definitions.get(abs_name).map(String::as_str)
     }
 
-    /// Look up a constant or type bound by an equate file.
+    /// Cluck reserves built-in library types at module scope. CLU §13 otherwise permits
+    /// purely local definitions, including module equates that hide file equates.
+    pub(super) fn builtin_type(name: &str) -> Option<&'static Binding> {
+        match name {
+            "stream" => Some(&Binding::Type(TypeSpec::Stream)),
+            _ => None,
+        }
+    }
+
+    /// Look up a built-in type or a constant or type bound by an equate file.
     pub(super) fn equate(&self, name: &str) -> Option<&Binding> {
-        self.equates.get(name)
+        self.equates.get(name).or_else(|| Self::builtin_type(name))
     }
 
     /// Add the equates of an equate file. They may refer to each other and to the equates of
@@ -223,7 +232,7 @@ impl Library {
         }
         for equate in equates {
             let name = &equate.node.name;
-            if self.equates.contains_key(name) {
+            if self.equate(name).is_some() {
                 return Err(LibraryError::Semantic(
                     SemanticError::DuplicateSymbol(name.clone()).at(equate.span),
                 ));
@@ -255,8 +264,7 @@ impl Library {
         let mut names = HashSet::new();
         for cluster in &clusters {
             let name = cluster.name.as_str();
-            if self.lib.contains_key(name) || self.equates.contains_key(name) || !names.insert(name)
-            {
+            if self.lib.contains_key(name) || self.equate(name).is_some() || !names.insert(name) {
                 return Err(LibraryError::DuplicateName(name.to_owned()));
             }
         }
@@ -389,7 +397,7 @@ impl Library {
                 }
             };
             if (self.lib.contains_key(name) && !declared_here)
-                || self.equates.contains_key(name)
+                || self.equate(name).is_some()
                 || !names.insert(name.as_str())
             {
                 return Err(LibraryError::DuplicateName(name.clone()));
@@ -719,6 +727,22 @@ mod tests {
             };
             assert_eq!(error.to_string(), expected);
             assert_eq!(library, before, "{src:?}");
+        }
+    }
+
+    #[test]
+    fn stream_is_already_defined_in_the_library() {
+        use crate::testing::utils::parse_str;
+        for src in [
+            "stream = proc () end stream",
+            "stream = cluster is create rep = int create = proc () end create end stream",
+        ] {
+            let mut library = Library::default();
+            let module = parse_str(src);
+            assert_eq!(
+                library.process_module("test", &module),
+                Err(LibraryError::DuplicateName("stream".to_owned()))
+            );
         }
     }
 

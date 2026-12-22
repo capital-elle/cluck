@@ -422,13 +422,13 @@ fn builtin_procedure_values_keep_identity_across_files_and_distinguish_operation
 }
 
 #[test]
-fn user_cluster_named_stream_and_equated_library_stream_procedure_values_coexist() {
+fn user_cluster_and_equated_library_stream_procedure_values_coexist() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
     fs::write(dir.join("sys.equ"), "sys_stream = stream\n").unwrap();
     fs::write(
-        dir.join("stream.clu"),
-        r#"stream = cluster is create, puts, read
+        dir.join("buffer.clu"),
+        r#"buffer = cluster is create, puts, read
             rep = array[string]
             create = proc () returns (cvt)
                 return (rep$new())
@@ -439,7 +439,7 @@ fn user_cluster_named_stream_and_equated_library_stream_procedure_values_coexist
             read = proc (s: cvt) returns (string)
                 return (rep$reml(s))
             end read
-        end stream"#,
+        end buffer"#,
     )
     .unwrap();
     fs::write(
@@ -447,11 +447,11 @@ fn user_cluster_named_stream_and_equated_library_stream_procedure_values_coexist
         r#"start_up = proc () returns (int)
             lib_puts: proctype (sys_stream, string) signals (not_possible(string)) :=
                 sys_stream$puts
-            user_puts: proctype (stream, string) := stream$puts
+            user_puts: proctype (buffer, string) := buffer$puts
             out: sys_stream := sys_stream$primary_output()
-            buf: stream := stream$create()
+            buf: buffer := buffer$create()
             user_puts(buf, "cluster:")
-            lib_puts(out, stream$read(buf))
+            lib_puts(out, buffer$read(buf))
             lib_puts(out, "library")
             return (0)
         end start_up"#,
@@ -459,7 +459,7 @@ fn user_cluster_named_stream_and_equated_library_stream_procedure_values_coexist
     .unwrap();
     let output = Command::new(common::build_in(
         dir,
-        &["sys.equ", "stream.clu", "main.clu"],
+        &["sys.equ", "buffer.clu", "main.clu"],
         &[],
     ))
     .output()

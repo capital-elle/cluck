@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/stream_external.clu
+---
+src: |
+  start_up = proc ()
+      stream$puts(stream$primary_output(), "hi")
+      begin
+          stream: int := 1
+      end
+  end start_up
+err: |
+  duplicate symbol 'stream' at line 4, columns 9-15

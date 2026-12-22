@@ -1,0 +1,6 @@
+start_up = proc ()
+    stream$puts(stream$primary_output(), "hi")
+    begin
+        stream: int := 1
+    end
+end start_up
