@@ -10,6 +10,7 @@ mod equates;
 mod evaluation;
 mod exceptions;
 mod failures;
+mod file_names;
 mod iterators;
 mod operations;
 mod output;

@@ -1,0 +1,121 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/file_name.clu
+---
+src: |
+  object_path = proc (path: string) returns (string) signals (bad_format)
+      input: file_name := file_name$parse(path) resignal bad_format
+      output: file_name := file_name$make_output(input, "o") resignal bad_format
+      return (file_name$unparse(output))
+  end object_path
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"o" }, align 8
+  @CLU_v1_proc_object_path.value = constant { ptr, ptr } { ptr @CLU_v1_proc_object_path.word, ptr null }
+
+  define i32 @CLU_v1_proc_object_path(ptr %out, ptr %path) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %path1 = alloca ptr, align 8
+    store ptr %path, ptr %path1, align 8
+    %input = alloca ptr, align 8
+    %path2 = load ptr, ptr %path1, align 8
+    %status = call i32 @CLU_RT_file_name_parse(ptr %buffer, ptr %path2)
+    %output = alloca ptr, align 8
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.bad_format
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.bad_format:                                  ; preds = %entry
+    br label %when.bad_format
+
+  call.ok:                                          ; preds = %entry
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %input, align 8
+    br label %after_except
+
+  when.bad_format:                                  ; preds = %call.bad_format
+    ret i32 2
+
+  after_except:                                     ; preds = %call.ok
+    %input5 = load ptr, ptr %input, align 8
+    %status6 = call i32 @CLU_RT_file_name_make_output(ptr %buffer, ptr %input5, ptr @str.0)
+    switch i32 %status6, label %call.bad_status8 [
+      i32 0, label %call.ok10
+      i32 1, label %call.failure7
+      i32 2, label %call.bad_format9
+    ]
+
+  call.failure7:                                    ; preds = %after_except
+    %message11 = load ptr, ptr %buffer, align 8
+    store ptr %message11, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status8:                                 ; preds = %after_except
+    call void @CLU_RT_bad_status(i32 %status6)
+    unreachable
+
+  call.bad_format9:                                 ; preds = %after_except
+    br label %when.bad_format3
+
+  call.ok10:                                        ; preds = %after_except
+    %result12 = load ptr, ptr %buffer, align 8
+    store ptr %result12, ptr %output, align 8
+    br label %after_except4
+
+  when.bad_format3:                                 ; preds = %call.bad_format9
+    ret i32 2
+
+  after_except4:                                    ; preds = %call.ok10
+    %output13 = load ptr, ptr %output, align 8
+    %status14 = call i32 @CLU_RT_file_name_unparse(ptr %buffer, ptr %output13)
+    switch i32 %status14, label %call.bad_status16 [
+      i32 0, label %call.ok17
+      i32 1, label %call.failure15
+    ]
+
+  call.failure15:                                   ; preds = %after_except4
+    %message18 = load ptr, ptr %buffer, align 8
+    store ptr %message18, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status16:                                ; preds = %after_except4
+    call void @CLU_RT_bad_status(i32 %status14)
+    unreachable
+
+  call.ok17:                                        ; preds = %after_except4
+    %result19 = load ptr, ptr %buffer, align 8
+    store ptr %result19, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare i32 @CLU_RT_file_name_parse(ptr, ptr)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  declare i32 @CLU_RT_file_name_make_output(ptr, ptr, ptr)
+
+  declare i32 @CLU_RT_file_name_unparse(ptr, ptr)
+
+  define private i32 @CLU_v1_proc_object_path.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_object_path(ptr %out, ptr %value)
+    ret i32 %status
+  }
