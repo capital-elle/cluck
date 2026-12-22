@@ -1,0 +1,125 @@
+//! Reading and writing files, and the standard streams.
+
+use std::fs;
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
+
+use super::common;
+
+/// Build `src` and run it in a directory holding `files`, with `input` on standard input.
+fn run_with(src: &str, files: &[(&str, &str)], input: &str) -> (tempfile::TempDir, Output) {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("main.clu"), src).unwrap();
+    let program = common::build_in(dir, &["main.clu"], &[]);
+    for (name, contents) in files {
+        fs::write(dir.join(name), contents).unwrap();
+    }
+    let mut child = Command::new(program)
+        .current_dir(dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    (directory, output)
+}
+
+fn text(bytes: &[u8]) -> &str {
+    std::str::from_utf8(bytes).unwrap()
+}
+
+#[test]
+fn copies_a_file_line_by_line_to_standard_output() {
+    let copy_lines = include_str!("../../src/codegen/test_inputs/good/stream_files.clu");
+    let program = r#"
+        start_up = proc () returns (int)
+            input: stream := stream$open(file_name$parse("pond.txt"), "read")
+            n: int := copy_lines(input, stream$primary_output())
+            stream$close(input)
+            return (n)
+        end start_up
+    "#;
+    let (_dir, output) = run_with(
+        &[copy_lines, program].concat(),
+        &[("pond.txt", "duck\n\ngoose")],
+        "",
+    );
+    assert_eq!(text(&output.stdout), "duck\n\ngoose\n");
+    assert_eq!(output.status.code(), Some(3));
+}
+
+#[test]
+fn a_missing_file_can_be_handled() {
+    let program = r#"
+        start_up = proc () returns (int)
+            s: stream := stream$open(file_name$parse("missing.txt"), "read")
+                except when not_possible (why: string):
+                    stream$putl(stream$error_output(), why)
+                    return (4)
+                end
+            return (0)
+        end start_up
+    "#;
+    let (_dir, output) = run_with(program, &[], "");
+    assert_eq!(text(&output.stderr), "No such file or directory\n");
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(output.status.code(), Some(4));
+}
+
+#[test]
+fn splits_standard_input_into_fields_and_appends_them_to_a_file() {
+    let program = r#"
+        start_up = proc () returns (int)
+            input: stream := stream$primary_input()
+            out: stream := stream$open(file_name$parse("log.txt"), "append")
+            while ~stream$empty(input) do
+                field: string := stream$gets(input, ",\n")
+                if stream$peekc(input) = ',' then stream$putl(out, field)
+                    else stream$puts(out, field || "!") end
+                    except when end_of_file: stream$puts(out, field || "?") end
+                stream$getc(input)
+                    except when end_of_file: end
+            end
+            stream$close(out)
+            stream$putl(out, "too late")
+                except when not_possible (why: string):
+                    stream$putl(stream$primary_output(), why)
+                end
+            return (0)
+        end start_up
+    "#;
+    let (dir, output) = run_with(program, &[("log.txt", "old\n")], "a,,b\nc");
+    assert_eq!(text(&output.stdout), "stream is closed\n");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        fs::read_to_string(dir.path().join("log.txt")).unwrap(),
+        "old\na\n\nb!c?"
+    );
+}
+
+#[test]
+fn a_temporary_file_can_be_read_back_by_name() {
+    let program = r#"
+        start_up = proc () returns (int)
+            temp: file_name := file_name$make_temp("", "duck", "nest")
+            out: stream := stream$open(temp, "write")
+            if out.name ~= temp then return (1) end
+            stream$puts(out, "quack")
+            stream$close(out)
+            input: stream := stream$open(temp, "read")
+            if stream$getl(input) ~= "quack" then return (2) end
+            return (0)
+        end start_up
+    "#;
+    let (_dir, output) = run_with(program, &[], "");
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}
