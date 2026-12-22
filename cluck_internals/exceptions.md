@@ -459,8 +459,14 @@ would kill. Returning from `main` exits the process the same way.
   from exiting with success. `stream$flush` and `stream$close` have no signals in the manual.
   `stream$close` signals `failure` when output was lost, and `stream$flush` leaves its error for
   `stream$close` or `CLU_RT_finish`.
-- `CLU_RT_init_v1()` ignores `SIGPIPE`, so writing to a pipe nobody reads makes the operation signal
-  `not_possible("Broken pipe")` instead of killing the program.
+- `CLU_RT_init_v1()` ignores `SIGPIPE`, so writing to a pipe nobody reads becomes an error instead
+  of killing the program. If the write itself hits the pipe because the stream is unbuffered or its
+  buffer fills, the operation signals `not_possible("Broken pipe")`. A short write to a buffered
+  stream can return normally. The error then appears when the output is flushed, and
+  `stream$flush`, `stream$close`, and `CLU_RT_finish` handle it as described above.
+- `CLU_RT_init_v1()` also fills any missing descriptor 0, 1, or 2 with `/dev/null`, and closing a
+  standard stream does the same for its descriptor, so a file opened later can't become a standard
+  stream. The runtime aborts if `/dev/null` can't be opened.
 - `CLU_RT_uncaught_failure(message)` flushes stdout, prints `failure: <message>` and a newline on
   stderr, and returns 1. It writes exactly as many bytes as the message's stored size. Because a CLU
   string has no terminator and can contain a NUL byte, it can't go through `%s`.
