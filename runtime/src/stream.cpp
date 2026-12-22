@@ -1,24 +1,32 @@
 #include "stream.h"
+#include "file_name.h"
 #include "stream_internal.h"
 #include "string_internal.h"
 
+#include <fcntl.h>
 #include <gc.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <string_view>
 
 namespace
 {
-constexpr uint32_t puts_not_possible = CLU_RT_FIRST_SIGNAL;
-constexpr uint32_t putl_not_possible = CLU_RT_FIRST_SIGNAL;
+using cluck::RuntimeStream;
 
-// The program is told about the failed write, so the stream's error flag is
-// cleared: otherwise CLU_RT_finish would report it again after a handler ran.
-uint32_t signal_not_possible(clu_slot *out, std::FILE *file, uint32_t status, int error)
+// The status of not_possible in the operations that signal nothing else.
+constexpr uint32_t not_possible = CLU_RT_FIRST_SIGNAL;
+// The input operations signal end_of_file too, which comes first in name order.
+constexpr uint32_t end_of_file = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t input_not_possible = CLU_RT_FIRST_SIGNAL + 1;
+
+// Signal the exception with `status`, which carries only `message`.
+uint32_t signal_message(clu_slot *out, uint32_t status, const char *message)
 {
-    std::clearerr(file);
-    const char *message = error != 0 ? std::strerror(error) : "write failed";
     auto *string =
         cluck::new_string(reinterpret_cast<const uint8_t *>(message), std::strlen(message));
     if (string == nullptr) {
@@ -28,63 +36,416 @@ uint32_t signal_not_possible(clu_slot *out, std::FILE *file, uint32_t status, in
     return status;
 }
 
-bool write_string(cluck::RuntimeStream *stream, const void *handle)
+// The program is told about the error, so the stream's error flag is cleared: otherwise
+// CLU_RT_finish would report it again after a handler ran.
+uint32_t signal_io_error(clu_slot *out, uint32_t status, std::FILE *file, int error)
+{
+    std::clearerr(file);
+    return signal_message(out, status, error != 0 ? std::strerror(error) : "I/O error");
+}
+
+std::string_view view(const void *handle)
 {
     const auto *string = static_cast<const cluck::RuntimeString *>(handle);
-    const auto size = static_cast<size_t>(string->size);
-    errno = 0;
-    return std::fwrite(cluck::string_bytes(string), 1, size, stream->file) == size;
+    return {reinterpret_cast<const char *>(cluck::string_bytes(string)),
+            static_cast<size_t>(string->size)};
 }
-} // namespace
 
-// The FILE belongs to the C library, not the collector, so a stream holds no pointers it follows.
-cluck::RuntimeStream *cluck::new_stream(std::FILE *file)
+// Why the program can't write to `stream`, or nullptr if it can.
+const char *write_refusal(const RuntimeStream *stream)
 {
-    auto *stream = static_cast<RuntimeStream *>(GC_MALLOC_ATOMIC(sizeof(RuntimeStream)));
-    if (stream == nullptr) {
-        return nullptr;
+    if (stream->file == nullptr) {
+        return "stream is closed";
     }
-    stream->file = file;
-    return stream;
+    return stream->writable ? nullptr : "stream is not open for writing";
 }
 
-// The collector scans static storage, so this pointer keeps the stream alive. CLU programs are
-// single threaded, so it needs no thread-safe initialization, which would bring in C++ unwinding.
-namespace
+const char *read_refusal(const RuntimeStream *stream)
 {
-cluck::RuntimeStream *primary_output = nullptr;
-} // namespace
+    if (stream->file == nullptr) {
+        return "stream is closed";
+    }
+    return stream->readable ? nullptr : "stream is not open for reading";
+}
 
-extern "C" uint32_t CLU_RT_stream_primary_output(clu_slot *out)
+// Report why reading a character gave EOF. `error` is errno after the read.
+uint32_t signal_no_input(clu_slot *out, std::FILE *file, int error)
 {
-    if (primary_output == nullptr) {
-        primary_output = cluck::new_stream(stdout);
-        if (primary_output == nullptr) {
+    if (std::ferror(file)) {
+        return signal_io_error(out, input_not_possible, file, error);
+    }
+    return end_of_file;
+}
+
+// Read up to the first of `terminators`, or the end of the file. The terminator isn't part of the
+// result, and `take_terminator` says whether it is also removed from the stream.
+uint32_t read_text(clu_slot *out, const RuntimeStream *stream, std::string_view terminators,
+                   bool take_terminator)
+{
+    if (const char *refusal = read_refusal(stream)) {
+        return signal_message(out, input_not_possible, refusal);
+    }
+    size_t capacity = 56;
+    size_t size = 0;
+    auto *text = cluck::alloc_string(capacity);
+    if (text == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    while (true) {
+        errno = 0;
+        const int c = std::fgetc(stream->file);
+        if (c == EOF) {
+            if (size == 0 || std::ferror(stream->file)) {
+                return signal_no_input(out, stream->file, errno);
+            }
+            break;
+        }
+        if (terminators.find(static_cast<char>(c)) != std::string_view::npos) {
+            if (!take_terminator) {
+                std::ungetc(c, stream->file);
+            }
+            break;
+        }
+        if (size == capacity) {
+            capacity *= 2;
+            text = static_cast<cluck::RuntimeString *>(
+                GC_REALLOC(text, sizeof(cluck::RuntimeString) + capacity));
+            if (text == nullptr) {
+                return cluck::fail_out_of_memory(out);
+            }
+        }
+        cluck::string_bytes(text)[size++] = static_cast<uint8_t>(c);
+    }
+    text->size = static_cast<int64_t>(size);
+    out[0].p = text;
+    return CLU_RT_NORMAL;
+}
+
+// The collector scans static storage, so these pointers keep the streams alive. CLU programs are
+// single threaded, so they need no thread-safe initialization, which would bring in C++ unwinding.
+RuntimeStream *primary_input = nullptr;
+RuntimeStream *primary_output = nullptr;
+RuntimeStream *error_output = nullptr;
+
+uint32_t standard_stream(clu_slot *out, RuntimeStream *&stream, std::FILE *file)
+{
+    if (stream == nullptr) {
+        stream = cluck::new_stream(file, file == stdin, file != stdin);
+        if (stream == nullptr) {
             return cluck::fail_out_of_memory(out);
         }
     }
-    out[0].p = primary_output;
+    out[0].p = stream;
+    return CLU_RT_NORMAL;
+}
+
+// End I/O on a standard stream but keep its FILE and descriptor usable, because the runtime
+// flushes stdout and reports errors on stderr when the program ends. A pipe's reader sees the end
+// of the output. CLU_RT_init_v1 makes sure the lower descriptors are in use, so open gives back
+// the one just closed, even at the limit on open files.
+int detach_standard_file(std::FILE *file)
+{
+    const int descriptor = fileno(file);
+    int result = file == stdin ? 0 : std::fflush(file);
+    int error = errno;
+    // Network file systems can report lost output only here.
+    if (close(descriptor) != 0 && result == 0) {
+        result = EOF;
+        error = errno;
+    }
+    // Without /dev/null, the next file opened would take this number.
+    if (open("/dev/null", O_RDWR) != descriptor) {
+        std::abort();
+    }
+    std::clearerr(file);
+    errno = error;
+    return result;
+}
+} // namespace
+
+int cluck::unreported_flush_errors = 0;
+
+RuntimeStream *cluck::new_stream(std::FILE *file, bool readable, bool writable)
+{
+    auto *stream = static_cast<RuntimeStream *>(GC_MALLOC(sizeof(RuntimeStream)));
+    if (stream == nullptr) {
+        return nullptr;
+    }
+    *stream = {.file = file,
+               .path = nullptr,
+               .readable = readable,
+               .writable = writable,
+               .flush_error = 0};
+    return stream;
+}
+
+extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const void *mode)
+{
+    const auto access = view(mode);
+    const bool reading = access == "read";
+    const bool appending = access == "append";
+    const bool writing = access == "write";
+    if (!reading && !appending && !writing) {
+        return signal_message(out, not_possible, "bad access mode");
+    }
+
+    CLU_RT_file_name_unparse(out, name);
+    const auto requested = view(out[0].p);
+    // Allocate the GC objects before opening the file, and wait to truncate until fdopen succeeds,
+    // so running out of memory leaves an existing file intact. A file name has no NUL bytes, so
+    // with a terminator past its end the string is also a C path.
+    auto *stream = cluck::new_stream(nullptr, reading, !reading);
+    auto *path_string = cluck::alloc_string(requested.size() + 1);
+    if (stream == nullptr || path_string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    auto *path = reinterpret_cast<char *>(cluck::string_bytes(path_string));
+    path[requested.copy(path, requested.size())] = '\0';
+    path_string->size = static_cast<int64_t>(requested.size());
+
+    int descriptor;
+    if (reading) {
+        descriptor = open(path, O_RDONLY | O_CLOEXEC);
+    } else if (appending) {
+        descriptor = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0666);
+    } else {
+        descriptor = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0666);
+    }
+    if (descriptor == -1) {
+        if (errno == ENOMEM) {
+            return cluck::fail_out_of_memory(out);
+        }
+        // The manual gives this message for a file that isn't a text file.
+        const char *reason = errno == EISDIR ? "wrong file type" : std::strerror(errno);
+        return signal_message(out, not_possible, reason);
+    }
+    struct stat status;
+    if (fstat(descriptor, &status) != 0) {
+        const int error = errno;
+        close(descriptor);
+        return signal_message(out, not_possible, std::strerror(error));
+    }
+    if (S_ISDIR(status.st_mode)) {
+        close(descriptor);
+        return signal_message(out, not_possible, "wrong file type");
+    }
+    const bool regular = S_ISREG(status.st_mode);
+    std::FILE *file = fdopen(descriptor, reading ? "r" : appending ? "a" : "w");
+    if (file == nullptr) {
+        const int error = errno;
+        close(descriptor);
+        if (error == ENOMEM) {
+            return cluck::fail_out_of_memory(out);
+        }
+        return signal_message(out, not_possible, std::strerror(error));
+    }
+    if (writing && regular && ftruncate(descriptor, 0) != 0) {
+        const int error = errno;
+        std::fclose(file);
+        return signal_message(out, not_possible, std::strerror(error));
+    }
+
+    stream->path = path_string;
+    stream->file = file;
+    out[0].p = stream;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_get_name(clu_slot *out, const void *handle)
+{
+    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    if (stream->file == nullptr) {
+        return signal_message(out, not_possible, "stream is closed");
+    }
+    if (stream->path == nullptr) {
+        return signal_message(out, not_possible, "stream has no file name");
+    }
+    return CLU_RT_file_name_parse(out, stream->path);
+}
+
+extern "C" uint32_t CLU_RT_stream_primary_input(clu_slot *out)
+{
+    return standard_stream(out, primary_input, stdin);
+}
+
+extern "C" uint32_t CLU_RT_stream_primary_output(clu_slot *out)
+{
+    return standard_stream(out, primary_output, stdout);
+}
+
+extern "C" uint32_t CLU_RT_stream_error_output(clu_slot *out)
+{
+    return standard_stream(out, error_output, stderr);
+}
+
+extern "C" uint32_t CLU_RT_stream_can_read(clu_slot *out, const void *handle)
+{
+    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    out[0].b = read_refusal(stream) == nullptr;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_can_write(clu_slot *out, const void *handle)
+{
+    out[0].b = write_refusal(static_cast<const RuntimeStream *>(handle)) == nullptr;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_is_closed(clu_slot *out, const void *handle)
+{
+    out[0].b = static_cast<const RuntimeStream *>(handle)->file == nullptr;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_is_terminal(clu_slot *out, const void *handle)
+{
+    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    out[0].b = stream->file != nullptr && isatty(fileno(stream->file)) != 0;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_getc(clu_slot *out, void *handle)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    if (const char *refusal = read_refusal(stream)) {
+        return signal_message(out, input_not_possible, refusal);
+    }
+    errno = 0;
+    const int c = std::fgetc(stream->file);
+    if (c == EOF) {
+        return signal_no_input(out, stream->file, errno);
+    }
+    out[0].b = static_cast<uint8_t>(c);
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_peekc(clu_slot *out, void *handle)
+{
+    const uint32_t status = CLU_RT_stream_getc(out, handle);
+    if (status == CLU_RT_NORMAL) {
+        std::ungetc(out[0].b, static_cast<RuntimeStream *>(handle)->file);
+    }
+    return status;
+}
+
+// peekc's outcomes, with end_of_file as a result and not_possible renumbered to match.
+extern "C" uint32_t CLU_RT_stream_empty(clu_slot *out, void *handle)
+{
+    const uint32_t status = CLU_RT_stream_peekc(out, handle);
+    if (status == CLU_RT_NORMAL || status == end_of_file) {
+        out[0].b = status == end_of_file;
+        return CLU_RT_NORMAL;
+    }
+    return status == input_not_possible ? not_possible : status;
+}
+
+extern "C" uint32_t CLU_RT_stream_getl(clu_slot *out, void *handle)
+{
+    return read_text(out, static_cast<RuntimeStream *>(handle), "\n", true);
+}
+
+extern "C" uint32_t CLU_RT_stream_gets(clu_slot *out, void *handle, const void *terminators)
+{
+    return read_text(out, static_cast<RuntimeStream *>(handle), view(terminators), false);
+}
+
+extern "C" uint32_t CLU_RT_stream_putc(clu_slot *out, void *handle, uint8_t c)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    if (const char *refusal = write_refusal(stream)) {
+        return signal_message(out, not_possible, refusal);
+    }
+    errno = 0;
+    if (std::fputc(c, stream->file) == EOF) {
+        return signal_io_error(out, not_possible, stream->file, errno);
+    }
     return CLU_RT_NORMAL;
 }
 
 extern "C" uint32_t CLU_RT_stream_puts(clu_slot *out, void *handle, const void *string)
 {
-    auto *stream = static_cast<cluck::RuntimeStream *>(handle);
-    if (!write_string(stream, string)) {
-        return signal_not_possible(out, stream->file, puts_not_possible, errno);
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    if (const char *refusal = write_refusal(stream)) {
+        return signal_message(out, not_possible, refusal);
+    }
+    errno = 0;
+    const auto text = view(string);
+    if (std::fwrite(text.data(), 1, text.size(), stream->file) != text.size()) {
+        return signal_io_error(out, not_possible, stream->file, errno);
     }
     return CLU_RT_NORMAL;
 }
 
 extern "C" uint32_t CLU_RT_stream_putl(clu_slot *out, void *handle, const void *string)
 {
-    auto *stream = static_cast<cluck::RuntimeStream *>(handle);
-    if (!write_string(stream, string)) {
-        return signal_not_possible(out, stream->file, putl_not_possible, errno);
+    const uint32_t status = CLU_RT_stream_puts(out, handle, string);
+    return status == CLU_RT_NORMAL ? CLU_RT_stream_putc(out, handle, '\n') : status;
+}
+
+extern "C" uint32_t CLU_RT_stream_reset(clu_slot *out, void *handle)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    if (stream->file == nullptr) {
+        return signal_message(out, not_possible, "stream is closed");
+    }
+    // The system moves every write on such a file to its end, so no write can reach the first
+    // character. The shell's >> opens standard output this way too.
+    if (stream->writable) {
+        const int flags = fcntl(fileno(stream->file), F_GETFL);
+        if (flags != -1 && (flags & O_APPEND) != 0) {
+            return signal_message(out, not_possible, "stream only writes at the end");
+        }
     }
     errno = 0;
-    if (std::fputc('\n', stream->file) == EOF) {
-        return signal_not_possible(out, stream->file, putl_not_possible, errno);
+    if (fseeko(stream->file, 0, SEEK_SET) != 0) {
+        return signal_io_error(out, not_possible, stream->file, errno);
     }
     return CLU_RT_NORMAL;
+}
+
+// flush has no signals, so a failure is left for close or CLU_RT_finish to report. The C library
+// may drop the output, so neither of them can count on finding the error again.
+extern "C" uint32_t CLU_RT_stream_flush(clu_slot *, void *handle)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    errno = 0;
+    if (write_refusal(stream) != nullptr || std::fflush(stream->file) == 0) {
+        return CLU_RT_NORMAL;
+    }
+    if (stream->flush_error == 0) {
+        stream->flush_error = errno != 0 ? errno : EIO;
+        ++cluck::unreported_flush_errors;
+    }
+    std::clearerr(stream->file);
+    return CLU_RT_NORMAL;
+}
+
+// close has no signals either, but dropping output silently would be worse than the failure that
+// any routine may signal.
+extern "C" uint32_t CLU_RT_stream_close(clu_slot *out, void *handle)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    std::FILE *file = stream->file;
+    if (file == nullptr) {
+        return CLU_RT_NORMAL;
+    }
+    stream->file = nullptr;
+    const bool standard = file == stdin || file == stdout || file == stderr;
+    // The C library can also flush by itself, and then only the error flag shows that it failed.
+    int error = std::ferror(file) ? EIO : 0;
+    errno = 0;
+    if ((standard ? detach_standard_file(file) : std::fclose(file)) != 0) {
+        error = errno != 0 ? errno : EIO;
+    }
+    if (stream->flush_error != 0) {
+        error = stream->flush_error;
+        --cluck::unreported_flush_errors;
+    }
+    if (error == 0 || !stream->writable) {
+        return CLU_RT_NORMAL;
+    }
+    char message[256];
+    std::snprintf(message, sizeof(message), "output lost closing a stream: %s",
+                  std::strerror(error));
+    return signal_message(out, CLU_RT_FAILURE, message);
 }

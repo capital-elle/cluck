@@ -2,11 +2,14 @@
 #include "file_name.h"
 #include "outcome.h"
 #include "runtime.h"
+#include "stream_internal.h"
 #include "test_gc.h"
 #include "test_ops.h"
 #include "test_strings.h"
 
+#include <fcntl.h>
 #include <gtest/gtest.h>
+#include <unistd.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -44,6 +47,22 @@ TEST(RuntimeTest, UncaughtFailureWritesTheWholeMessageAndReturnsOne)
 }
 
 #if GTEST_HAS_DEATH_TEST
+// A file opened by the program must not become its standard output.
+TEST(RuntimeDeathTest, AMissingStandardOutputStaysUnusable)
+{
+    EXPECT_EXIT(
+        {
+            close(STDOUT_FILENO);
+            CLU_RT_init_v1();
+            if (open("/dev/null", O_WRONLY) <= STDERR_FILENO) {
+                std::exit(99);
+            }
+            std::fputs("lost", stdout);
+            std::exit(CLU_RT_finish(0));
+        },
+        testing::ExitedWithCode(1), "cluck: error writing to standard output");
+}
+
 #if defined(__linux__)
 // Writes to /dev/full always fail with ENOSPC, so the program's buffered
 // output is lost when it is flushed.
@@ -58,6 +77,24 @@ TEST(RuntimeDeathTest, FinishReportsOutputLostOnAFailedFlush)
             std::exit(CLU_RT_finish(0));
         },
         testing::ExitedWithCode(1), "cluck: error writing to standard output");
+}
+
+TEST(RuntimeDeathTest, FinishReportsOutputLostInAStreamLeftOpen)
+{
+    for (bool flush : {false, true}) {
+        SCOPED_TRACE(flush);
+        EXPECT_EXIT(
+            {
+                auto *stream = cluck::new_stream(std::fopen("/dev/full", "w"), false, true);
+                cluck::test::stream_puts(stream, make("lost"));
+                clu_slot out{};
+                if (flush) {
+                    CLU_RT_stream_flush(&out, stream);
+                }
+                std::exit(CLU_RT_finish(0));
+            },
+            testing::ExitedWithCode(1), "cluck: error writing to a stream");
+    }
 }
 #endif
 
@@ -110,6 +147,8 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     expect_out_of_memory([=](clu_slot *out) {
         return CLU_RT_file_name_make_temp(out, text, text, text);
     });
+    const auto *read = make("read");
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_open(out, file.p, read); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_string_c2s(out, 'a'); });
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_concat(out, text, text); });
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_append(out, text, 'd'); });
@@ -119,6 +158,9 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     void *chars = cluck::test::string_s2ac(text);
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_ac2s(out, chars); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_stream_primary_output(out); });
+    auto *stream = cluck::new_stream(stdin, true, false);
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_putc(out, stream, 'x'); });
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_getl(out, stream); });
     const auto *native = reinterpret_cast<const clu_string *>(text);
     expect_out_of_memory([=](clu_slot *out) {
         const char *cstr = nullptr;

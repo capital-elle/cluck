@@ -229,7 +229,7 @@ pub fn emit_builtin<'ctx>(
         Implementation::Inline(InlineOp::Union(kind)) => {
             super::tagged_union::emit(op, kind, args, context)
         }
-        Implementation::Inline(InlineOp::RoutineCopy) => Ok(args[0]),
+        Implementation::Inline(InlineOp::ReturnArgument) => Ok(args[0]),
         Implementation::Inline(InlineOp::Identity) => emit_identity(op, args, context),
         Implementation::Helper(_) => emit_helper_call(op, args, context),
         Implementation::Iterator(_) | Implementation::Collection { .. } => {
@@ -267,6 +267,7 @@ fn emit_runtime_call<'ctx>(
             | OpType::Real
             | OpType::Char
             | OpType::String
+            | OpType::FileName
             | OpType::CharArray
             | OpType::ElemArray
             | OpType::Owner
@@ -323,6 +324,7 @@ fn runtime_function<'ctx>(
                 | OpType::Real
                 | OpType::Char
                 | OpType::String
+                | OpType::FileName
                 | OpType::CharArray
                 | OpType::ElemArray
                 | OpType::Owner

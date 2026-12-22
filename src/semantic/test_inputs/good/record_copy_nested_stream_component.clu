@@ -1,4 +1,3 @@
-% Valid CLU once stream$copy exists (Appendix III.4); until then the where clause fails.
 log = record[name: string, sink: struct[out: stream]]
 
 start_up = proc(l: log) returns (log)

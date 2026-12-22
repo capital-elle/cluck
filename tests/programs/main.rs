@@ -11,6 +11,7 @@ mod evaluation;
 mod exceptions;
 mod failures;
 mod file_names;
+mod files;
 mod iterators;
 mod operations;
 mod output;

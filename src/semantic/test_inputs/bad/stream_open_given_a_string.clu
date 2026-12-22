@@ -1,0 +1,4 @@
+% The name must be a file_name, although both are pointers in generated code.
+start_up = proc () signals (not_possible(string))
+    s: stream := stream$open("pond.txt", "read") resignal not_possible
+end start_up

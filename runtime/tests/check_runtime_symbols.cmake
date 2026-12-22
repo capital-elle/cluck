@@ -33,7 +33,12 @@ foreach(symbol
     CLU_RT_file_name_get_dir CLU_RT_file_name_get_name CLU_RT_file_name_get_suffix
     CLU_RT_file_name_get_other CLU_RT_file_name_make_output CLU_RT_file_name_make_temp
     CLU_RT_file_name_equal CLU_RT_file_name_copy
-    CLU_RT_stream_primary_output CLU_RT_stream_puts CLU_RT_stream_putl
+    CLU_RT_stream_open CLU_RT_stream_get_name
+    CLU_RT_stream_primary_input CLU_RT_stream_primary_output CLU_RT_stream_error_output
+    CLU_RT_stream_can_read CLU_RT_stream_can_write CLU_RT_stream_is_closed
+    CLU_RT_stream_getc CLU_RT_stream_peekc CLU_RT_stream_empty CLU_RT_stream_getl
+    CLU_RT_stream_gets CLU_RT_stream_is_terminal CLU_RT_stream_putc CLU_RT_stream_puts CLU_RT_stream_putl
+    CLU_RT_stream_reset CLU_RT_stream_flush CLU_RT_stream_close
     CLU_RT_string_size CLU_RT_string_empty CLU_RT_string_fetch
     CLU_RT_string_indexc CLU_RT_string_indexs
     CLU_RT_string_lt CLU_RT_string_le CLU_RT_string_ge CLU_RT_string_gt

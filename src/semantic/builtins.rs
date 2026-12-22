@@ -241,11 +241,37 @@
 //! uint32_t CLU_RT_file_name_equal(clu_slot *out, const void *a, const void *b);
 //! uint32_t CLU_RT_file_name_copy(clu_slot *out, const void *file);
 //!
-//! /* stream$primary_output gives the same stream every time. stream$puts writes the string's
-//!    bytes, and stream$putl writes them followed by a newline. */
+//! /* Streams wrap C stdio files. primary_input, primary_output and error_output each give the
+//!    same stream every time. An operation that signals not_possible does so on a closed stream,
+//!    or one opened for the other direction, and reset also does on a stream that only appends.
+//!    can_read, can_write and is_terminal give false on a closed stream.
+//!
+//!    getc_image and putc_image use getc and putc, because POSIX text files have no record
+//!    structure. getl removes the newline that ends the line, and gets leaves the terminator.
+//!    empty is true when no characters remain.
+//!
+//!    flush never signals. close signals failure if output was lost, including in an earlier
+//!    flush, and CLU_RT_finish reports lost output in the streams that are still open. */
+//! uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const void *mode);
+//! uint32_t CLU_RT_stream_get_name(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_primary_input(clu_slot *out);
 //! uint32_t CLU_RT_stream_primary_output(clu_slot *out);
+//! uint32_t CLU_RT_stream_error_output(clu_slot *out);
+//! uint32_t CLU_RT_stream_can_read(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_can_write(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_is_closed(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_is_terminal(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_getc(clu_slot *out, void *stream);
+//! uint32_t CLU_RT_stream_peekc(clu_slot *out, void *stream);
+//! uint32_t CLU_RT_stream_empty(clu_slot *out, void *stream);
+//! uint32_t CLU_RT_stream_getl(clu_slot *out, void *stream);
+//! uint32_t CLU_RT_stream_gets(clu_slot *out, void *stream, const void *terminators);
+//! uint32_t CLU_RT_stream_putc(clu_slot *out, void *stream, uint8_t c);
 //! uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
 //! uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
+//! uint32_t CLU_RT_stream_reset(clu_slot *out, void *stream);
+//! uint32_t CLU_RT_stream_flush(clu_slot *out, void *stream);
+//! uint32_t CLU_RT_stream_close(clu_slot *out, void *stream);
 //! ```
 //!
 //! `CLU_RT_array_constructor_addh` must give back the same pointer it was given. Arrays are
@@ -382,6 +408,7 @@ pub enum OpType {
     Real,
     Char,
     String,
+    FileName,
     /// `array[char]`, whatever type the operation belongs to.
     CharArray,
     /// `array[t]`, for the element type `t` of a `sequence[t]` operation.
@@ -451,7 +478,7 @@ pub enum InlineOp {
     Char(CharOp),
     Component(ComponentOp),
     Union(UnionOp),
-    RoutineCopy,
+    ReturnArgument,
     /// Compare the addresses of two objects.
     Identity,
 }
@@ -1382,10 +1409,12 @@ static STRING_OPS: &[Operation] = &[
     ),
 ];
 
-static PROCEDURE_OPS: &[Operation] = &routine_ops(BuiltinType::Procedure);
-static ITERATOR_TYPE_OPS: &[Operation] = &routine_ops(BuiltinType::Iterator);
+static PROCEDURE_OPS: &[Operation] = &identity_ops(BuiltinType::Procedure);
+static ITERATOR_TYPE_OPS: &[Operation] = &identity_ops(BuiltinType::Iterator);
+static STREAM_IDENTITY_OPS: &[Operation] = &identity_ops(BuiltinType::Stream);
 
-const fn routine_ops(owner: BuiltinType) -> [Operation; 3] {
+/// equal and similar compare identity, and copy gives back its argument.
+const fn identity_ops(owner: BuiltinType) -> [Operation; 3] {
     [
         Operation {
             owner,
@@ -1409,7 +1438,7 @@ const fn routine_ops(owner: BuiltinType) -> [Operation; 3] {
             args: OWNER,
             returns: OWNER,
             signals: &[],
-            implementation: Implementation::Inline(InlineOp::RoutineCopy),
+            implementation: Implementation::Inline(InlineOp::ReturnArgument),
         },
     ]
 }
@@ -1475,31 +1504,110 @@ static FILE_NAME_OPS: &[Operation] = &[
     file_name_op("copy", OWNER, OWNER, &[], "CLU_RT_file_name_copy"),
 ];
 
+const NOT_POSSIBLE: &[&str] = &["not_possible"];
+const INPUT_SIGNALS: &[&str] = &["end_of_file", "not_possible"];
+const STREAM_AND_CHAR: &[OpType] = &[OpType::Owner, OpType::Char];
+const STREAM_AND_STRING: &[OpType] = &[OpType::Owner, OpType::String];
+
+const fn stream_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    runtime_op(BuiltinType::Stream, name, args, returns, signals, symbol)
+}
+
 static STREAM_OPS: &[Operation] = &[
-    runtime_op(
-        BuiltinType::Stream,
+    stream_op(
+        "open",
+        &[OpType::FileName, OpType::String],
+        OWNER,
+        NOT_POSSIBLE,
+        "CLU_RT_stream_open",
+    ),
+    stream_op(
+        "get_name",
+        OWNER,
+        &[OpType::FileName],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_get_name",
+    ),
+    stream_op(
+        "primary_input",
+        &[],
+        OWNER,
+        &[],
+        "CLU_RT_stream_primary_input",
+    ),
+    stream_op(
         "primary_output",
         &[],
-        &[OpType::Owner],
+        OWNER,
         &[],
         "CLU_RT_stream_primary_output",
     ),
-    runtime_op(
-        BuiltinType::Stream,
-        "puts",
-        &[OpType::Owner, OpType::String],
+    stream_op(
+        "error_output",
         &[],
-        &["not_possible"],
+        OWNER,
+        &[],
+        "CLU_RT_stream_error_output",
+    ),
+    stream_op("can_read", OWNER, BOOL, &[], "CLU_RT_stream_can_read"),
+    stream_op("can_write", OWNER, BOOL, &[], "CLU_RT_stream_can_write"),
+    stream_op("is_closed", OWNER, BOOL, &[], "CLU_RT_stream_is_closed"),
+    stream_op("is_terminal", OWNER, BOOL, &[], "CLU_RT_stream_is_terminal"),
+    stream_op("getc", OWNER, CHAR, INPUT_SIGNALS, "CLU_RT_stream_getc"),
+    stream_op(
+        "getc_image",
+        OWNER,
+        CHAR,
+        INPUT_SIGNALS,
+        "CLU_RT_stream_getc",
+    ),
+    stream_op("peekc", OWNER, CHAR, INPUT_SIGNALS, "CLU_RT_stream_peekc"),
+    stream_op("empty", OWNER, BOOL, NOT_POSSIBLE, "CLU_RT_stream_empty"),
+    stream_op("getl", OWNER, STRING, INPUT_SIGNALS, "CLU_RT_stream_getl"),
+    stream_op(
+        "gets",
+        STREAM_AND_STRING,
+        STRING,
+        INPUT_SIGNALS,
+        "CLU_RT_stream_gets",
+    ),
+    stream_op(
+        "putc",
+        STREAM_AND_CHAR,
+        &[],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_putc",
+    ),
+    stream_op(
+        "putc_image",
+        STREAM_AND_CHAR,
+        &[],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_putc",
+    ),
+    stream_op(
+        "puts",
+        STREAM_AND_STRING,
+        &[],
+        NOT_POSSIBLE,
         "CLU_RT_stream_puts",
     ),
-    runtime_op(
-        BuiltinType::Stream,
+    stream_op(
         "putl",
-        &[OpType::Owner, OpType::String],
+        STREAM_AND_STRING,
         &[],
-        &["not_possible"],
+        NOT_POSSIBLE,
         "CLU_RT_stream_putl",
     ),
+    stream_op("reset", OWNER, &[], NOT_POSSIBLE, "CLU_RT_stream_reset"),
+    stream_op("flush", OWNER, &[], &[], "CLU_RT_stream_flush"),
+    stream_op("close", OWNER, &[], &[], "CLU_RT_stream_close"),
 ];
 
 static INT_OPS: &[Operation] = &[
@@ -1754,6 +1862,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(PROCEDURE_OPS)
         .chain(ITERATOR_TYPE_OPS)
         .chain(FILE_NAME_OPS)
+        .chain(STREAM_IDENTITY_OPS)
         .chain(STREAM_OPS)
         .chain(std::iter::once(&SEQUENCE_NEW))
         .chain(SEQUENCE_OPS)
@@ -1954,6 +2063,7 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
         (OpType::Real, _) => Some(TypeSpec::Real),
         (OpType::Char, _) => Some(TypeSpec::Char),
         (OpType::String, _) => Some(TypeSpec::String),
+        (OpType::FileName, _) => Some(TypeSpec::FileName),
         (OpType::CharArray, _) => Some(TypeSpec::Array(Arc::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),
         (OpType::Elem, TypeSpec::Array(elem) | TypeSpec::Sequence(elem)) => {

@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/stream_open_given_a_string.clu
+---
+src: |
+  % The name must be a file_name, although both are pointers in generated code.
+  start_up = proc () signals (not_possible(string))
+      s: stream := stream$open("pond.txt", "read") resignal not_possible
+  end start_up
+err: |
+  type mismatch: expected File_name, got String at line 3, columns 30-40
