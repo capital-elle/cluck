@@ -1529,7 +1529,7 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
                 _ => Err(SemanticError::InvalidState),
             }
         }
-        Implementation::Inline(InlineOp::RoutineCopy) => match values {
+        Implementation::Inline(InlineOp::ReturnArgument) => match values {
             [value] => Ok(value.clone()),
             _ => Err(SemanticError::InvalidState),
         },

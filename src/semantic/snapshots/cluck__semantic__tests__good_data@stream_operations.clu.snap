@@ -1,0 +1,718 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/stream_operations.clu
+---
+src: |
+  % Every stream operation in Appendix III.4 that this compiler has, with its signals.
+  use = proc (name: file_name) signals (end_of_file, not_possible(string))
+      begin
+          s: stream := stream$open(name, "read")
+          b: bool := stream$can_read(s) cor stream$can_write(s) cor stream$is_closed(s)
+          b := stream$is_terminal(s) cor stream$empty(s)
+          c: char := stream$getc(s)
+          c := stream$peekc(s)
+          c := stream$getc_image(s)
+          line: string := stream$getl(s)
+          line := stream$gets(s, ",;")
+          stream$reset(s)
+          stream$close(s)
+          name := stream$get_name(s)
+          out: stream := stream$copy(stream$error_output())
+          b := out = s cor stream$similar(out, stream$primary_input())
+          stream$putc(out, c)
+          stream$putc_image(out, c)
+          stream$puts(out, line)
+          stream$putl(out, line)
+          stream$flush(out)
+      end resignal end_of_file, not_possible
+  end use
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "name",
+                          ],
+                          typ: FileName,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [
+                      ExceptionSpec {
+                          name: "end_of_file",
+                          types: [],
+                      },
+                      ExceptionSpec {
+                          name: "not_possible",
+                          types: [
+                              String,
+                          ],
+                      },
+                  ],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Except {
+                              statement: Block(
+                                  Body {
+                                      statements: [
+                                          InitializeVariable {
+                                              name: "s",
+                                              typ: Stream,
+                                              exp: TypedExpression {
+                                                  typ: Stream,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$open,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: FileName,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "name",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: String,
+                                                                  exp: Primary(
+                                                                      StringLiteral(
+                                                                          "read",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          InitializeVariable {
+                                              name: "b",
+                                              typ: Bool,
+                                              exp: TypedExpression {
+                                                  typ: Bool,
+                                                  exp: BinaryExp {
+                                                      op: Cor,
+                                                      left: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: BinaryExp {
+                                                              op: Cor,
+                                                              left: TypedExpression {
+                                                                  typ: Bool,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              stream$can_read,
+                                                                              Stream,
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Stream,
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "s",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                              right: TypedExpression {
+                                                                  typ: Bool,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              stream$can_write,
+                                                                              Stream,
+                                                                          ),
+                                                                          args: [
+                                                                              TypedExpression {
+                                                                                  typ: Stream,
+                                                                                  exp: Primary(
+                                                                                      Identifier(
+                                                                                          "s",
+                                                                                      ),
+                                                                                  ),
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          },
+                                                      },
+                                                      right: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      stream$is_closed,
+                                                                      Stream,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Stream,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "s",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  },
+                                              },
+                                          },
+                                          Assign {
+                                              name: "b",
+                                              exp: TypedExpression {
+                                                  typ: Bool,
+                                                  exp: BinaryExp {
+                                                      op: Cor,
+                                                      left: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      stream$is_terminal,
+                                                                      Stream,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Stream,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "s",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                      right: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      stream$empty,
+                                                                      Stream,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Stream,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "s",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  },
+                                              },
+                                          },
+                                          InitializeVariable {
+                                              name: "c",
+                                              typ: Char,
+                                              exp: TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$getc,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Stream,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          Assign {
+                                              name: "c",
+                                              exp: TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$peekc,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Stream,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          Assign {
+                                              name: "c",
+                                              exp: TypedExpression {
+                                                  typ: Char,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$getc_image,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Stream,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          InitializeVariable {
+                                              name: "line",
+                                              typ: String,
+                                              exp: TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$getl,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Stream,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          Assign {
+                                              name: "line",
+                                              exp: TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$gets,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Stream,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: String,
+                                                                  exp: Primary(
+                                                                      StringLiteral(
+                                                                          ",;",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$reset,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "s",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$close,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "s",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          Assign {
+                                              name: "name",
+                                              exp: TypedExpression {
+                                                  typ: FileName,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$get_name,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Stream,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "s",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          InitializeVariable {
+                                              name: "out",
+                                              typ: Stream,
+                                              exp: TypedExpression {
+                                                  typ: Stream,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              stream$copy,
+                                                              Stream,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Stream,
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              stream$error_output,
+                                                                              Stream,
+                                                                          ),
+                                                                          args: [],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          },
+                                          Assign {
+                                              name: "b",
+                                              exp: TypedExpression {
+                                                  typ: Bool,
+                                                  exp: BinaryExp {
+                                                      op: Cor,
+                                                      left: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      stream$equal,
+                                                                      Stream,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Stream,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "out",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Stream,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "s",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                      right: TypedExpression {
+                                                          typ: Bool,
+                                                          exp: Primary(
+                                                              BuiltinCall {
+                                                                  op: ResolvedOp(
+                                                                      stream$similar,
+                                                                      Stream,
+                                                                  ),
+                                                                  args: [
+                                                                      TypedExpression {
+                                                                          typ: Stream,
+                                                                          exp: Primary(
+                                                                              Identifier(
+                                                                                  "out",
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                      TypedExpression {
+                                                                          typ: Stream,
+                                                                          exp: Primary(
+                                                                              BuiltinCall {
+                                                                                  op: ResolvedOp(
+                                                                                      stream$primary_input,
+                                                                                      Stream,
+                                                                                  ),
+                                                                                  args: [],
+                                                                              },
+                                                                          ),
+                                                                      },
+                                                                  ],
+                                                              },
+                                                          ),
+                                                      },
+                                                  },
+                                              },
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$putc,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Char,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "c",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$putc_image,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Char,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "c",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$puts,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "line",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$putl,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "line",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  stream$flush,
+                                                  Stream,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Stream,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "out",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ],
+                                  },
+                              ),
+                              handlers: [
+                                  WhenHandler {
+                                      names: [
+                                          "end_of_file",
+                                      ],
+                                      args: Vars(
+                                          [],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "end_of_file",
+                                                  values: [],
+                                              },
+                                          ],
+                                      },
+                                  },
+                                  WhenHandler {
+                                      names: [
+                                          "not_possible",
+                                      ],
+                                      args: Vars(
+                                          [
+                                              (
+                                                  "resignal.0",
+                                                  String,
+                                              ),
+                                          ],
+                                      ),
+                                      body: Body {
+                                          statements: [
+                                              Signal {
+                                                  name: "not_possible",
+                                                  values: [
+                                                      TypedExpression {
+                                                          typ: String,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "resignal.0",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ],
+                                      },
+                                  },
+                              ],
+                              others: None,
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [
+                  FileName,
+              ],
+              returns: [],
+              signals: [
+                  ExceptionSpec {
+                      name: "end_of_file",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "not_possible",
+                      types: [
+                          String,
+                      ],
+                  },
+              ],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "use",
+          "test_module",
+      ),
+  ]

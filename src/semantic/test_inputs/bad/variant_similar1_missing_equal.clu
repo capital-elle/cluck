@@ -1,5 +1,5 @@
-% Valid CLU once stream$equal (Appendix III.4) is implemented.
-cell = variant[n: int, out: stream]
+% any has no equal operation, so the variant has no similar1.
+cell = variant[n: int, out: any]
 check = proc() returns (bool)
     v: cell := cell$make_n(1)
     return (cell$similar1(v, v))

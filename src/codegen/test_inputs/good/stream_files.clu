@@ -1,0 +1,17 @@
+% getl signals end_of_file with status 2 and not_possible with status 3, in name order. putc's
+% only signal, not_possible, has status 2.
+copy_lines = proc (from, to: stream) returns (int) signals (not_possible(string))
+    n: int := 0
+    while true do
+        line: string := stream$getl(from)
+        stream$puts(to, line)
+        stream$putc(to, '\n')
+        n := n + 1
+    end except when end_of_file: end
+        resignal not_possible
+    return (n)
+end copy_lines
+
+open_same = proc (name: file_name, s: stream) returns (bool) signals (not_possible(string))
+    return (stream$open(name, "read") = s) resignal not_possible
+end open_same

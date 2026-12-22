@@ -1,0 +1,23 @@
+% Every stream operation in Appendix III.4 that this compiler has, with its signals.
+use = proc (name: file_name) signals (end_of_file, not_possible(string))
+    begin
+        s: stream := stream$open(name, "read")
+        b: bool := stream$can_read(s) cor stream$can_write(s) cor stream$is_closed(s)
+        b := stream$is_terminal(s) cor stream$empty(s)
+        c: char := stream$getc(s)
+        c := stream$peekc(s)
+        c := stream$getc_image(s)
+        line: string := stream$getl(s)
+        line := stream$gets(s, ",;")
+        stream$reset(s)
+        stream$close(s)
+        name := stream$get_name(s)
+        out: stream := stream$copy(stream$error_output())
+        b := out = s cor stream$similar(out, stream$primary_input())
+        stream$putc(out, c)
+        stream$putc_image(out, c)
+        stream$puts(out, line)
+        stream$putl(out, line)
+        stream$flush(out)
+    end resignal end_of_file, not_possible
+end use
