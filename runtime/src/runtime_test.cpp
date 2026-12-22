@@ -1,4 +1,5 @@
 #include "array_internal.h"
+#include "file_name.h"
 #include "outcome.h"
 #include "runtime.h"
 #include "test_gc.h"
@@ -96,6 +97,19 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     const void *literal = make("2.5");
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_real_parse(out, literal); });
     const void *text = make("abc");
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_file_name_parse(out, text); });
+    expect_out_of_memory([=](clu_slot *out) {
+        return CLU_RT_file_name_create(out, text, text, text, text);
+    });
+    const auto file = cluck::test::normal([=](clu_slot *out) {
+        return CLU_RT_file_name_parse(out, text);
+    });
+    expect_out_of_memory([=](clu_slot *out) {
+        return CLU_RT_file_name_make_output(out, file.p, text);
+    });
+    expect_out_of_memory([=](clu_slot *out) {
+        return CLU_RT_file_name_make_temp(out, text, text, text);
+    });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_string_c2s(out, 'a'); });
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_concat(out, text, text); });
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_append(out, text, 'd'); });
