@@ -147,6 +147,8 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     expect_out_of_memory([=](clu_slot *out) {
         return CLU_RT_file_name_make_temp(out, text, text, text);
     });
+    const auto *read = make("read");
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_open(out, file.p, read); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_string_c2s(out, 'a'); });
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_concat(out, text, text); });
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_append(out, text, 'd'); });

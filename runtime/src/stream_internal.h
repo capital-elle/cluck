@@ -5,10 +5,14 @@
 
 namespace cluck
 {
+struct RuntimeString;
+
 struct RuntimeStream
 {
     // Null once the stream is closed. It belongs to the C library, not the collector.
     std::FILE *file;
+    // The path that was opened, or null if the program didn't open the stream by name.
+    RuntimeString *path;
     bool readable;
     bool writable;
     // The errno of a failed flush that the program hasn't been told about, or 0.

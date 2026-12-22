@@ -1,3 +1,4 @@
+#include "file_name.h"
 #include "runtime.h"
 #include "stream.h"
 #include "stream_internal.h"
@@ -13,6 +14,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 using cluck::test::make;
@@ -180,10 +184,9 @@ TEST(StreamRuntimeTest, PrimaryOutputWritesToStandardOutput)
 TEST(StreamRuntimeTest, StreamsComeFromTheCollector)
 {
     using cluck::test::gc_kind;
+    // A stream holds its path.
     using cluck::test::GcKind;
-    EXPECT_EQ(gc_kind(cluck::test::stream_primary_output()), GcKind::PointerFree);
-    TempStream out;
-    EXPECT_EQ(gc_kind(out.stream()), GcKind::PointerFree);
+    EXPECT_EQ(gc_kind(cluck::test::stream_primary_output()), GcKind::Scanned);
 }
 
 TEST(StreamRuntimeTest, WritingToAStreamThatCannotBeWrittenSignalsNotPossible)
@@ -350,6 +353,7 @@ TEST(StreamRuntimeTest, ClosedStreamsRefuseEverythingThatCanSignal)
     refused([&](clu_slot *out) { return CLU_RT_stream_puts(out, stream, make("")); });
     refused([&](clu_slot *out) { return CLU_RT_stream_putl(out, stream, make("")); });
     refused([&](clu_slot *out) { return CLU_RT_stream_reset(out, stream); });
+    refused([&](clu_slot *out) { return CLU_RT_stream_get_name(out, stream); });
     refused([&](clu_slot *out) { return CLU_RT_stream_empty(out, stream); });
     each_input_operation(
         stream, [](auto call) { EXPECT_EQ(signalled(3, call), "stream is closed"); });
@@ -390,6 +394,120 @@ TEST(StreamRuntimeTest, WritingToAPipeNobodyReadsSignalsNotPossible)
     EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_putc(out, stream, 'x'); }),
               "Broken pipe");
     run(CLU_RT_stream_close, stream);
+}
+
+namespace
+{
+namespace fs = std::filesystem;
+
+void *parse(const std::string &path)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_file_name_parse(out, make(path)); }).p;
+}
+
+uint32_t open_stream(clu_slot *out, const std::string &path, const char *mode)
+{
+    return CLU_RT_stream_open(out, parse(path), make(mode));
+}
+
+void *opened(const std::string &path, const char *mode)
+{
+    return normal([&](clu_slot *out) { return open_stream(out, path, mode); }).p;
+}
+
+std::string refused_open(const std::string &path, const char *mode)
+{
+    return signalled(2, [&](clu_slot *out) { return open_stream(out, path, mode); });
+}
+
+std::string name_of(void *stream)
+{
+    void *name = normal([&](clu_slot *out) { return CLU_RT_stream_get_name(out, stream); }).p;
+    return text_of(
+        normal([&](clu_slot *out) { return CLU_RT_file_name_unparse(out, name); }).p);
+}
+
+// Each test gets an empty directory.
+class StreamFileTest : public testing::Test
+{
+  protected:
+    StreamFileTest()
+    {
+        std::string path = fs::canonical(fs::temp_directory_path()) / "cluck_stream-XXXXXX";
+        directory_ = mkdtemp(path.data());
+    }
+    ~StreamFileTest() override
+    {
+        fs::remove_all(directory_);
+    }
+
+    std::string at(const std::string &name) const
+    {
+        return directory_ / name;
+    }
+
+    void write(const std::string &name, const std::string &text) const
+    {
+        std::ofstream(at(name)) << text;
+    }
+
+    std::string contents(const std::string &path) const
+    {
+        std::ifstream file(path);
+        return {std::istreambuf_iterator<char>(file), {}};
+    }
+
+    fs::path directory_;
+};
+} // namespace
+
+TEST_F(StreamFileTest, EachModeOpensTheFileItsOwnWay)
+{
+    for (const char *mode : {"write", "append"}) {
+        SCOPED_TRACE(mode);
+        // The first pass creates the file.
+        void *out = opened(at(mode), mode);
+        EXPECT_FALSE(ask(CLU_RT_stream_can_read, out));
+        EXPECT_TRUE(ask(CLU_RT_stream_can_write, out));
+        cluck::test::stream_putl(out, make("a long first line"));
+        run(CLU_RT_stream_close, out);
+        out = opened(at(mode), mode);
+        cluck::test::stream_puts(out, make("second"));
+        run(CLU_RT_stream_close, out);
+    }
+    EXPECT_EQ(contents(at("write")), "second");
+    EXPECT_EQ(contents(at("append")), "a long first line\nsecond");
+
+    void *in = opened(at("append"), "read");
+    EXPECT_TRUE(ask(CLU_RT_stream_can_read, in));
+    EXPECT_FALSE(ask(CLU_RT_stream_can_write, in));
+    EXPECT_EQ(getl(in), "a long first line");
+    EXPECT_EQ(getl(in), "second");
+    expect_end_of_file(in);
+    run(CLU_RT_stream_close, in);
+}
+
+TEST_F(StreamFileTest, OpenSaysWhyItIsNotPossible)
+{
+    for (const char *mode : {"", "Read", "r", "writes"}) {
+        EXPECT_EQ(refused_open(at("new"), mode), "bad access mode");
+    }
+    EXPECT_FALSE(fs::exists(at("new")));
+    EXPECT_EQ(refused_open(at("new"), "read"), "No such file or directory");
+    for (const char *mode : {"read", "write", "append"}) {
+        EXPECT_EQ(refused_open(directory_, mode), "wrong file type");
+    }
+}
+
+TEST_F(StreamFileTest, OnlyStreamsOpenedByNameHaveOne)
+{
+    write("file", "x");
+    void *in = opened(at("file"), "read");
+    EXPECT_EQ(name_of(in), at("file"));
+    run(CLU_RT_stream_close, in);
+    void *primary = cluck::test::stream_primary_output();
+    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_get_name(out, primary); }),
+              "stream has no file name");
 }
 
 #if GTEST_HAS_DEATH_TEST
