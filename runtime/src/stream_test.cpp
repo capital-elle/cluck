@@ -10,6 +10,7 @@
 
 #include <fcntl.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cstdio>
@@ -509,6 +510,82 @@ TEST_F(StreamFileTest, OnlyStreamsOpenedByNameHaveOne)
     EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_get_name(out, primary); }),
               "stream has no file name");
 }
+
+TEST_F(StreamFileTest, WriteModeOpensDeviceAndFifo)
+{
+    void *null_stream = opened("/dev/null", "write");
+    cluck::test::stream_puts(null_stream, make("discarded"));
+    run(CLU_RT_stream_close, null_stream);
+
+    const std::string fifo_path = at("fifo");
+    ASSERT_EQ(mkfifo(fifo_path.c_str(), 0600), 0);
+    const int reader = open(fifo_path.c_str(), O_RDONLY | O_NONBLOCK);
+    ASSERT_NE(reader, -1);
+    void *fifo_stream = opened(fifo_path, "write");
+    cluck::test::stream_puts(fifo_stream, make("quack"));
+    run(CLU_RT_stream_close, fifo_stream);
+    char bytes[8];
+    EXPECT_EQ(read(reader, bytes, sizeof(bytes)), 5);
+    EXPECT_EQ(std::string(bytes, 5), "quack");
+    EXPECT_EQ(read(reader, bytes, sizeof(bytes)), 0);
+    close(reader);
+}
+
+#if GTEST_HAS_DEATH_TEST && defined(__linux__)
+using StreamFileDeathTest = StreamFileTest;
+
+TEST_F(StreamFileDeathTest, FailedFdopenLeavesTheFileUnchanged)
+{
+    write("file", "keep me");
+    const std::string path = at("file");
+    EXPECT_EXIT(
+        {
+            void *name = parse(path);
+            void *mode = make("write");
+            // Keep the collector's free lists stocked for the stream and path so only fdopen's
+            // malloc fails under the address-space limit.
+            GC_FREE(cluck::new_stream(nullptr, false, true));
+            GC_FREE(make(path + " "));
+
+            // Touch stack pages now so stack growth does not fault after lowering RLIMIT_AS.
+            volatile char stack_pad[32768];
+            stack_pad[0] = 0;
+            stack_pad[sizeof(stack_pad) - 1] = 0;
+            (void)stack_pad;
+
+            rlimit saved{};
+            if (getrlimit(RLIMIT_AS, &saved) != 0) {
+                std::exit(99);
+            }
+            rlimit limited = saved;
+            limited.rlim_cur = 1;
+            if (setrlimit(RLIMIT_AS, &limited) != 0) {
+                std::exit(98);
+            }
+
+            void *volatile sink = nullptr;
+            for (size_t size = size_t{1} << 20; size > 0; size /= 2) {
+                while (void *block = std::malloc(size)) {
+                    sink = block;
+                }
+            }
+            for (size_t size = 4096; size > 0; size -= 8) {
+                while (void *block = std::malloc(size)) {
+                    sink = block;
+                }
+            }
+            (void)sink;
+
+            clu_slot out[1] = {};
+            const uint32_t status = CLU_RT_stream_open(out, name, mode);
+            setrlimit(RLIMIT_AS, &saved);
+            const bool failed = status == CLU_RT_FAILURE && text_of(out[0].p) == "out of memory";
+            std::exit(failed ? 0 : 1);
+        },
+        testing::ExitedWithCode(0), "");
+    EXPECT_EQ(contents(path), "keep me");
+}
+#endif
 
 #if GTEST_HAS_DEATH_TEST
 // Runs in a child process, because it closes standard output.

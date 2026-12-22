@@ -10,6 +10,7 @@
 
 #include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string_view>
 
@@ -48,12 +49,6 @@ std::string_view view(const void *handle)
     const auto *string = static_cast<const cluck::RuntimeString *>(handle);
     return {reinterpret_cast<const char *>(cluck::string_bytes(string)),
             static_cast<size_t>(string->size)};
-}
-
-bool is_directory(int descriptor)
-{
-    struct stat status;
-    return fstat(descriptor, &status) == 0 && S_ISDIR(status.st_mode);
 }
 
 // Why the program can't write to `stream`, or nullptr if it can.
@@ -150,14 +145,18 @@ uint32_t standard_stream(clu_slot *out, RuntimeStream *&stream, std::FILE *file)
 // the one just closed, even at the limit on open files.
 int detach_standard_file(std::FILE *file)
 {
+    const int descriptor = fileno(file);
     int result = file == stdin ? 0 : std::fflush(file);
     int error = errno;
     // Network file systems can report lost output only here.
-    if (close(fileno(file)) != 0 && result == 0) {
+    if (close(descriptor) != 0 && result == 0) {
         result = EOF;
         error = errno;
     }
-    open("/dev/null", O_RDWR);
+    // Without /dev/null, the next file opened would take this number.
+    if (open("/dev/null", O_RDWR) != descriptor) {
+        std::abort();
+    }
     std::clearerr(file);
     errno = error;
     return result;
@@ -185,14 +184,16 @@ extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const vo
     const auto access = view(mode);
     const bool reading = access == "read";
     const bool appending = access == "append";
-    if (!reading && !appending && access != "write") {
+    const bool writing = access == "write";
+    if (!reading && !appending && !writing) {
         return signal_message(out, not_possible, "bad access mode");
     }
 
     CLU_RT_file_name_unparse(out, name);
     const auto requested = view(out[0].p);
-    // Allocate everything before touching the file, so running out of memory can't truncate it. A
-    // file name has no NUL bytes, so with a terminator past its end the string is also a C path.
+    // Allocate the GC objects before opening the file, and wait to truncate until fdopen succeeds,
+    // so running out of memory leaves an existing file intact. A file name has no NUL bytes, so
+    // with a terminator past its end the string is also a C path.
     auto *stream = cluck::new_stream(nullptr, reading, !reading);
     auto *path_string = cluck::alloc_string(requested.size() + 1);
     if (stream == nullptr || path_string == nullptr) {
@@ -208,21 +209,39 @@ extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const vo
     } else if (appending) {
         descriptor = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0666);
     } else {
-        descriptor = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+        descriptor = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0666);
     }
     if (descriptor == -1) {
+        if (errno == ENOMEM) {
+            return cluck::fail_out_of_memory(out);
+        }
         // The manual gives this message for a file that isn't a text file.
         const char *reason = errno == EISDIR ? "wrong file type" : std::strerror(errno);
         return signal_message(out, not_possible, reason);
     }
-    if (is_directory(descriptor)) {
+    struct stat status;
+    if (fstat(descriptor, &status) != 0) {
+        const int error = errno;
+        close(descriptor);
+        return signal_message(out, not_possible, std::strerror(error));
+    }
+    if (S_ISDIR(status.st_mode)) {
         close(descriptor);
         return signal_message(out, not_possible, "wrong file type");
     }
+    const bool regular = S_ISREG(status.st_mode);
     std::FILE *file = fdopen(descriptor, reading ? "r" : appending ? "a" : "w");
     if (file == nullptr) {
         const int error = errno;
         close(descriptor);
+        if (error == ENOMEM) {
+            return cluck::fail_out_of_memory(out);
+        }
+        return signal_message(out, not_possible, std::strerror(error));
+    }
+    if (writing && regular && ftruncate(descriptor, 0) != 0) {
+        const int error = errno;
+        std::fclose(file);
         return signal_message(out, not_possible, std::strerror(error));
     }
 

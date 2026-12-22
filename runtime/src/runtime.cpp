@@ -61,7 +61,11 @@ void reserve_standard_descriptors()
 {
     for (int descriptor : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO}) {
         if (fcntl(descriptor, F_GETFD) == -1) {
-            open("/dev/null", descriptor == STDIN_FILENO ? O_WRONLY : O_RDONLY);
+            // Without /dev/null, the next file opened would take this number.
+            if (open("/dev/null", descriptor == STDIN_FILENO ? O_WRONLY : O_RDONLY) !=
+                descriptor) {
+                std::abort();
+            }
         }
     }
 }
@@ -109,7 +113,8 @@ extern "C" void CLU_RT_init_v1(void)
     size_overflow = start_up_message("size overflow");
     unhandled_bounds = start_up_message("unhandled exception: bounds");
     create_finalizer_table();
-    // Writing to a pipe nobody reads then fails, and the program gets not_possible.
+    // Writing to a pipe nobody reads then fails instead of killing the process; a buffered write
+    // can still succeed, and the error appears only when the output is flushed.
     std::signal(SIGPIPE, SIG_IGN);
 }
 
