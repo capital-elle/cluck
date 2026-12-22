@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/file_name_is_not_a_string.clu
+---
+src: |
+  print_path = proc (out: stream, path: file_name)
+      stream$putl(out, path)
+  end print_path
+err: |
+  type mismatch: expected String, got File_name at line 2, columns 22-26

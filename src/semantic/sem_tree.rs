@@ -286,6 +286,7 @@ pub enum TypeSpec {
     Oneof(Arc<Fields>),
     Variant(Arc<Fields>),
     Struct(Arc<Fields>),
+    FileName,
     /// The library's text stream type (Appendix III).
     Stream,
     /// The type a cluster defines, named by the cluster (CLU §13.3). Every cluster type is
@@ -309,6 +310,7 @@ impl PartialEq for TypeSpec {
             TypeSpec::Char => matches!(other, TypeSpec::Char),
             TypeSpec::String => matches!(other, TypeSpec::String),
             TypeSpec::Any => matches!(other, TypeSpec::Any),
+            TypeSpec::FileName => matches!(other, TypeSpec::FileName),
             TypeSpec::Stream => matches!(other, TypeSpec::Stream),
             TypeSpec::Parameter(a) => matches!(other, TypeSpec::Parameter(b) if a == b),
             TypeSpec::Array(a) => matches!(
@@ -424,6 +426,7 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             TypeSpec::Char => matches!(rhs, TypeSpec::Char),
             TypeSpec::String => matches!(rhs, TypeSpec::String),
             TypeSpec::Any => matches!(rhs, TypeSpec::Any),
+            TypeSpec::FileName => matches!(rhs, TypeSpec::FileName),
             TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
             TypeSpec::Cluster(a) => {
                 let TypeSpec::Cluster(b) = rhs else {
@@ -535,6 +538,7 @@ pub(super) fn fmt_type(
         TypeSpec::Char => f.write_str("Char"),
         TypeSpec::String => f.write_str("String"),
         TypeSpec::Any => f.write_str("Any"),
+        TypeSpec::FileName => f.write_str("File_name"),
         TypeSpec::Stream => f.write_str("Stream"),
         TypeSpec::Cluster(cluster) => cluster.fmt_with_budget(f, budget),
         TypeSpec::Parameter(id) => f.write_str(&id.name),

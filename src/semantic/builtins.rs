@@ -37,8 +37,8 @@
 //!
 //! A result or signal value is written at the start of its slot: `int` as an `int64_t`, `real`
 //! a `double`, `bool`, `null` and `char` a `uint8_t`, and `string`, `array[t]`, `sequence[t]`,
-//! `record[...]`, `struct[...]` and `stream` a pointer. A runtime function returns its declared
-//! signals as statuses starting at 2 in sorted-by-name order of the operation's `signals` list,
+//! `record[...]`, `struct[...]`, `file_name` and `stream` a pointer. A runtime function returns its
+//! declared signals as statuses starting at 2 in alphabetical order by signal name,
 //! matching compiled CLU. An allocation failure signals `failure("out of memory")`, and an array or
 //! sequence operation that would make `Low`, `High` or `Size` an illegal int signals
 //! `failure("low bound overflow")`, `failure("high bound overflow")` or `failure("size overflow")`,
@@ -48,8 +48,8 @@
 //!
 //! An argument is passed as the LLVM type of its CLU type: `int` is an `int64_t`, `real` a
 //! `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string`, `array[t]`,
-//! `sequence[t]` and `stream` a pointer. One runtime function serves every instance of a
-//! parameterised type, so an argument of the parameter type `t` is a 64-bit word instead.
+//! `sequence[t]`, `file_name` and `stream` a pointer. One runtime function serves every instance
+//! of a parameterised type, so an argument of the parameter type `t` is a 64-bit word instead.
 //! Operations that need to know how big `t` is take `elem_size` after their own arguments.
 //! `elem_size` is the number of low-order bytes of the word that hold the value:
 //!
@@ -65,6 +65,7 @@
 //! | `sequence[T]`   | 8           | the pointer, as an integer          |
 //! | `record[...]`   | 8           | the pointer, as an integer          |
 //! | `struct[...]`   | 8           | the pointer, as an integer          |
+//! | `file_name`     | 8           | the pointer, as an integer          |
 //! | `stream`        | 8           | the pointer, as an integer          |
 //! | `any`           | 8           | the box pointer, as an integer      |
 //!
@@ -226,6 +227,20 @@
 //! uint32_t CLU_RT_box_any(clu_slot *out, const TypeDescriptor *type, uint64_t word);
 //! uint32_t CLU_RT_force(clu_slot *out, const TypeDescriptor *target, uint64_t any);
 //!
+//! uint32_t CLU_RT_file_name_create(clu_slot *out, const void *dir, const void *name,
+//!                                  const void *suffix, const void *other);
+//! uint32_t CLU_RT_file_name_parse(clu_slot *out, const void *path);
+//! uint32_t CLU_RT_file_name_unparse(clu_slot *out, const void *file);
+//! uint32_t CLU_RT_file_name_get_dir(clu_slot *out, const void *file);
+//! uint32_t CLU_RT_file_name_get_name(clu_slot *out, const void *file);
+//! uint32_t CLU_RT_file_name_get_suffix(clu_slot *out, const void *file);
+//! uint32_t CLU_RT_file_name_get_other(clu_slot *out, const void *file);
+//! uint32_t CLU_RT_file_name_make_output(clu_slot *out, const void *file, const void *suffix);
+//! uint32_t CLU_RT_file_name_make_temp(clu_slot *out, const void *dir, const void *program,
+//!                                     const void *id);
+//! uint32_t CLU_RT_file_name_equal(clu_slot *out, const void *a, const void *b);
+//! uint32_t CLU_RT_file_name_copy(clu_slot *out, const void *file);
+//!
 //! /* stream$primary_output gives the same stream every time. stream$puts writes the string's
 //!    bytes, and stream$putl writes them followed by a newline. */
 //! uint32_t CLU_RT_stream_primary_output(clu_slot *out);
@@ -307,6 +322,7 @@ pub enum BuiltinType {
     Struct,
     Procedure,
     Iterator,
+    FileName,
     Stream,
 }
 
@@ -329,6 +345,7 @@ impl BuiltinType {
             TypeSpec::Struct(_) => BuiltinType::Struct,
             TypeSpec::Procedure(_) => BuiltinType::Procedure,
             TypeSpec::Iterator(_) => BuiltinType::Iterator,
+            TypeSpec::FileName => BuiltinType::FileName,
             TypeSpec::Stream => BuiltinType::Stream,
             TypeSpec::Any | TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => return None,
         })
@@ -350,6 +367,7 @@ impl BuiltinType {
             BuiltinType::Struct => "struct",
             BuiltinType::Procedure => "proctype",
             BuiltinType::Iterator => "itertype",
+            BuiltinType::FileName => "file_name",
             BuiltinType::Stream => "stream",
         }
     }
@@ -1396,6 +1414,67 @@ const fn routine_ops(owner: BuiltinType) -> [Operation; 3] {
     ]
 }
 
+const fn file_name_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    runtime_op(BuiltinType::FileName, name, args, returns, signals, symbol)
+}
+
+static FILE_NAME_OPS: &[Operation] = &[
+    file_name_op(
+        "create",
+        &[OpType::String; 4],
+        OWNER,
+        &["bad_format"],
+        "CLU_RT_file_name_create",
+    ),
+    file_name_op(
+        "parse",
+        STRING,
+        OWNER,
+        &["bad_format"],
+        "CLU_RT_file_name_parse",
+    ),
+    file_name_op("unparse", OWNER, STRING, &[], "CLU_RT_file_name_unparse"),
+    file_name_op("get_dir", OWNER, STRING, &[], "CLU_RT_file_name_get_dir"),
+    file_name_op("get_name", OWNER, STRING, &[], "CLU_RT_file_name_get_name"),
+    file_name_op(
+        "get_suffix",
+        OWNER,
+        STRING,
+        &[],
+        "CLU_RT_file_name_get_suffix",
+    ),
+    file_name_op(
+        "get_other",
+        OWNER,
+        STRING,
+        &[],
+        "CLU_RT_file_name_get_other",
+    ),
+    file_name_op(
+        "make_output",
+        &[OpType::Owner, OpType::String],
+        OWNER,
+        &["bad_format"],
+        "CLU_RT_file_name_make_output",
+    ),
+    file_name_op(
+        "make_temp",
+        &[OpType::String; 3],
+        OWNER,
+        &["bad_format"],
+        "CLU_RT_file_name_make_temp",
+    ),
+    file_name_op("equal", OWNERS, BOOL, &[], "CLU_RT_file_name_equal"),
+    file_name_op("similar", OWNERS, BOOL, &[], "CLU_RT_file_name_equal"),
+    file_name_op("copy", OWNER, OWNER, &[], "CLU_RT_file_name_copy"),
+];
+
 static STREAM_OPS: &[Operation] = &[
     runtime_op(
         BuiltinType::Stream,
@@ -1674,6 +1753,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(STRING_OPS)
         .chain(PROCEDURE_OPS)
         .chain(ITERATOR_TYPE_OPS)
+        .chain(FILE_NAME_OPS)
         .chain(STREAM_OPS)
         .chain(std::iter::once(&SEQUENCE_NEW))
         .chain(SEQUENCE_OPS)

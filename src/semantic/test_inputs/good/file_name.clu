@@ -1,0 +1,4 @@
+object_path = proc (input: File_Name) returns (string) signals (bad_format)
+    output: file_name := file_name$make_output(input, "o") resignal bad_format
+    return (file_name$unparse(output))
+end object_path

@@ -1,0 +1,3 @@
+print_path = proc (out: stream, path: file_name)
+    stream$putl(out, path)
+end print_path
