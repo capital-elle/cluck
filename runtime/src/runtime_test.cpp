@@ -158,6 +158,7 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_stream_primary_output(out); });
     auto *stream = cluck::new_stream(stdin, true, false);
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_putc(out, stream, 'x'); });
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_getl(out, stream); });
     const auto *native = reinterpret_cast<const clu_string *>(text);
     expect_out_of_memory([=](clu_slot *out) {
         const char *cstr = nullptr;

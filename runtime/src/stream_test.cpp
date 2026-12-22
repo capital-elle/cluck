@@ -42,6 +42,62 @@ void putc(void *stream, char c)
     });
 }
 
+char getc(void *stream)
+{
+    return static_cast<char>(
+        normal([&](clu_slot *out) { return CLU_RT_stream_getc(out, stream); }).b);
+}
+
+char peekc(void *stream)
+{
+    return static_cast<char>(
+        normal([&](clu_slot *out) { return CLU_RT_stream_peekc(out, stream); }).b);
+}
+
+bool empty(void *stream)
+{
+    return normal_bool([&](clu_slot *out) { return CLU_RT_stream_empty(out, stream); });
+}
+
+std::string getl(void *stream)
+{
+    return text_of(normal([&](clu_slot *out) { return CLU_RT_stream_getl(out, stream); }).p);
+}
+
+std::string gets(void *stream, const std::string &terminators)
+{
+    return text_of(normal([&](clu_slot *out) {
+                       return CLU_RT_stream_gets(out, stream, make(terminators));
+                   }).p);
+}
+
+// Call `check` with each operation that signals end_of_file.
+template <typename Check> void each_input_operation(void *stream, Check check)
+{
+    check([=](clu_slot *out) { return CLU_RT_stream_getc(out, stream); });
+    check([=](clu_slot *out) { return CLU_RT_stream_peekc(out, stream); });
+    check([=](clu_slot *out) { return CLU_RT_stream_getl(out, stream); });
+    check([=](clu_slot *out) { return CLU_RT_stream_gets(out, stream, make("x")); });
+}
+
+void expect_end_of_file(void *stream)
+{
+    EXPECT_TRUE(empty(stream));
+    each_input_operation(stream, [](auto call) {
+        clu_slot out[1] = {};
+        EXPECT_EQ(call(out), 2u);
+    });
+}
+
+// A stream that reads `text`.
+void *input_of(const std::string &text)
+{
+    std::FILE *file = std::tmpfile();
+    std::fwrite(text.data(), 1, text.size(), file);
+    std::rewind(file);
+    return cluck::new_stream(file, true, false);
+}
+
 // The message of the signal that `call` must raise with `status`.
 template <typename Call> std::string signalled(uint32_t status, Call call)
 {
@@ -177,6 +233,68 @@ TEST(StreamRuntimeTest, StandardStreamsHaveTheirOwnDirections)
               "stream is not open for writing");
 }
 
+TEST(StreamRuntimeTest, PeekcAndEmptyLeaveTheCharacterForGetc)
+{
+    void *in = input_of("a\xff");
+    EXPECT_FALSE(empty(in));
+    EXPECT_EQ(peekc(in), 'a');
+    EXPECT_EQ(peekc(in), 'a');
+    EXPECT_EQ(getc(in), 'a');
+    // As a signed char, 0xff is EOF.
+    EXPECT_FALSE(empty(in));
+    EXPECT_EQ(peekc(in), '\xff');
+    EXPECT_EQ(getc(in), '\xff');
+    expect_end_of_file(in);
+    run(CLU_RT_stream_reset, in);
+    EXPECT_EQ(getc(in), 'a');
+    run(CLU_RT_stream_close, in);
+}
+
+TEST(StreamRuntimeTest, GetlReadsEachLineWithOrWithoutAFinalNewline)
+{
+    const std::string line(200, 'q');
+    for (const char *end : {"", "\n"}) {
+        SCOPED_TRACE(end);
+        void *in = input_of(std::string("a\0b\n\n", 5) + line + "\nlast" + end);
+        EXPECT_EQ(getl(in), std::string("a\0b", 3));
+        EXPECT_EQ(getl(in), "");
+        EXPECT_EQ(getl(in), line);
+        EXPECT_EQ(getc(in), 'l');
+        EXPECT_EQ(getl(in), "ast");
+        expect_end_of_file(in);
+        run(CLU_RT_stream_close, in);
+    }
+}
+
+TEST(StreamRuntimeTest, GetsLeavesTheTerminatorInTheStream)
+{
+    void *in = input_of("one,two\nthree;rest");
+    EXPECT_EQ(gets(in, ";,"), "one");
+    EXPECT_EQ(gets(in, ";,"), "");
+    EXPECT_EQ(getc(in), ',');
+    EXPECT_EQ(gets(in, ";,"), "two\nthree");
+    EXPECT_EQ(gets(in, ""), ";rest");
+    expect_end_of_file(in);
+    run(CLU_RT_stream_close, in);
+}
+
+TEST(StreamRuntimeTest, InputErrorsAreNotTheEndOfTheFile)
+{
+    // Reading a directory fails.
+    void *directory = cluck::new_stream(std::fopen("/", "r"), true, false);
+    each_input_operation(directory, [](auto call) {
+        EXPECT_EQ(signalled(3, call), "Is a directory");
+    });
+    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_empty(out, directory); }),
+              "Is a directory");
+    run(CLU_RT_stream_close, directory);
+
+    TempStream output;
+    each_input_operation(output.stream(), [](auto call) {
+        EXPECT_EQ(signalled(3, call), "stream is not open for reading");
+    });
+}
+
 TEST(StreamRuntimeTest, PutcWritesAnyByte)
 {
     TempStream out;
@@ -232,6 +350,9 @@ TEST(StreamRuntimeTest, ClosedStreamsRefuseEverythingThatCanSignal)
     refused([&](clu_slot *out) { return CLU_RT_stream_puts(out, stream, make("")); });
     refused([&](clu_slot *out) { return CLU_RT_stream_putl(out, stream, make("")); });
     refused([&](clu_slot *out) { return CLU_RT_stream_reset(out, stream); });
+    refused([&](clu_slot *out) { return CLU_RT_stream_empty(out, stream); });
+    each_input_operation(
+        stream, [](auto call) { EXPECT_EQ(signalled(3, call), "stream is closed"); });
 }
 
 TEST(StreamRuntimeTest, OnlyATerminalIsATerminal)
