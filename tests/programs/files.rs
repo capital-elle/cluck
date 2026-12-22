@@ -1,4 +1,4 @@
-//! Reading and writing files, and the standard streams.
+//! Reading and writing files, standard streams and string streams.
 
 use std::fs;
 use std::io::Write;
@@ -54,6 +54,35 @@ fn copies_a_file_line_by_line_to_standard_output() {
     );
     assert_eq!(text(&output.stdout), "duck\n\ngoose\n");
     assert_eq!(output.status.code(), Some(3));
+}
+
+#[test]
+fn string_streams_work_with_the_same_copy_procedure_as_files() {
+    let copy_lines = include_str!("../../src/codegen/test_inputs/good/stream_files.clu");
+    let copy_text = include_str!("../../src/codegen/test_inputs/good/string_streams.clu");
+    let program = r#"
+        start_up = proc () returns (int)
+            input: stream := stream$create_input("duck\ngoose")
+            output: stream := stream$create_output()
+            n: int := copy_lines(input, output)
+            text: string := stream$get_contents(output)
+            stream$reset(output)
+            stream$puts(output, "pond")
+            stdout: stream := stream$primary_output()
+            stream$puts(stdout, text)
+            stream$puts(stdout, copy_text(stream$get_contents(output)))
+            stream$puts(stdout, copy_text(""))
+            stream$get_contents(input)
+                except when not_possible (why: string):
+                    stream$putl(stdout, why)
+                    return (n)
+                end
+            return (0)
+        end start_up
+    "#;
+    let (stdout, code) = super::build_and_run(&[copy_lines, copy_text, program].concat());
+    assert_eq!(stdout, "duck\ngoose\npond\nnot a string output stream\n");
+    assert_eq!(code, Some(2));
 }
 
 #[test]

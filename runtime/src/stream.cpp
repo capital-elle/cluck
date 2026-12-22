@@ -9,10 +9,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string_view>
 
 namespace
@@ -59,7 +61,7 @@ std::string_view view(const void *handle)
 // Why the program can't write to `stream`, or nullptr if it can.
 const char *write_refusal(const RuntimeStream *stream)
 {
-    if (stream->file == nullptr) {
+    if (stream->closed()) {
         return "stream is closed";
     }
     return stream->writable ? nullptr : "stream is not open for writing";
@@ -67,29 +69,55 @@ const char *write_refusal(const RuntimeStream *stream)
 
 const char *read_refusal(const RuntimeStream *stream)
 {
-    if (stream->file == nullptr) {
+    if (stream->closed()) {
         return "stream is closed";
     }
     return stream->readable ? nullptr : "stream is not open for reading";
 }
 
+int read_byte(RuntimeStream *stream)
+{
+    if (stream->file != nullptr) {
+        errno = 0;
+        return std::fgetc(stream->file);
+    }
+    const auto *bytes = cluck::string_bytes(stream->input);
+    const auto size = static_cast<size_t>(stream->input->size);
+    if (stream->position < size) {
+        return bytes[stream->position++];
+    }
+    if (stream->position == size && size != 0 && bytes[size - 1] != '\n') {
+        ++stream->position;
+        return '\n';
+    }
+    return EOF;
+}
+
+void unread_byte(RuntimeStream *stream, int c)
+{
+    if (stream->file != nullptr) {
+        std::ungetc(c, stream->file);
+    } else {
+        --stream->position;
+    }
+}
+
 // Report why reading a character gave EOF. `error` is errno after the read.
 uint32_t signal_no_input(clu_slot *out, std::FILE *file, int error)
 {
-    if (std::ferror(file)) {
+    if (file != nullptr && std::ferror(file)) {
         return signal_io_error(out, input_not_possible, file, error);
     }
     return end_of_file;
 }
 
 // Read a character without counting the line it may end, so peekc can put it back.
-uint32_t read_character(clu_slot *out, const RuntimeStream *stream)
+uint32_t read_character(clu_slot *out, RuntimeStream *stream)
 {
     if (const char *refusal = read_refusal(stream)) {
         return signal_message(out, input_not_possible, refusal);
     }
-    errno = 0;
-    const int c = std::fgetc(stream->file);
+    const int c = read_byte(stream);
     if (c == EOF) {
         return signal_no_input(out, stream->file, errno);
     }
@@ -112,17 +140,16 @@ uint32_t read_text(clu_slot *out, RuntimeStream *stream, std::string_view termin
         return cluck::fail_out_of_memory(out);
     }
     while (true) {
-        errno = 0;
-        const int c = std::fgetc(stream->file);
+        const int c = read_byte(stream);
         if (c == EOF) {
-            if (size == 0 || std::ferror(stream->file)) {
+            if (size == 0 || (stream->file != nullptr && std::ferror(stream->file))) {
                 return signal_no_input(out, stream->file, errno);
             }
             break;
         }
         const bool terminates = terminators.find(static_cast<char>(c)) != std::string_view::npos;
         if (terminates && !take_terminator) {
-            std::ungetc(c, stream->file);
+            unread_byte(stream, c);
             break;
         }
         if (c == '\n') {
@@ -159,6 +186,31 @@ uint32_t terminal_limit(clu_slot *out, const void *handle, unsigned short winsiz
     return CLU_RT_NORMAL;
 }
 
+// Reserve the next bytes of string output. Both the allocation and a future CLU string
+// must be able to hold the result.
+uint8_t *extend_output(RuntimeStream *stream, uint64_t count)
+{
+    constexpr uint64_t limit = std::min<uint64_t>(std::numeric_limits<int64_t>::max(),
+                                                  SIZE_MAX - sizeof(cluck::RuntimeString));
+    if (count > limit - stream->position) {
+        return nullptr;
+    }
+    const size_t end = stream->position + static_cast<size_t>(count);
+    if (end > stream->capacity) {
+        const uint64_t doubled = 2ULL * stream->capacity;
+        const auto capacity = std::max(end, static_cast<size_t>(std::min(limit, doubled)));
+        auto *bytes = static_cast<uint8_t *>(GC_REALLOC(stream->output, capacity));
+        if (bytes == nullptr) {
+            return nullptr;
+        }
+        stream->output = bytes;
+        stream->capacity = capacity;
+    }
+    auto *start = stream->output + stream->position;
+    stream->position = end;
+    return start;
+}
+
 // Write `text`, with enough copies of `pad` after its first `split` characters to fill `width`.
 uint32_t put_field(clu_slot *out, void *handle, std::string_view text, int64_t width, char pad,
                    size_t split)
@@ -166,9 +218,21 @@ uint32_t put_field(clu_slot *out, void *handle, std::string_view text, int64_t w
     if (width < 0) {
         return negative_field_width;
     }
-    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    auto *stream = static_cast<RuntimeStream *>(handle);
     if (const char *refusal = write_refusal(stream)) {
         return signal_message(out, field_not_possible, refusal);
+    }
+    if (stream->output != nullptr) {
+        const auto size = std::max<uint64_t>(text.size(), width);
+        auto *dest = extend_output(stream, size);
+        if (dest == nullptr) {
+            return cluck::fail_out_of_memory(out);
+        }
+        const size_t padding = size - text.size();
+        std::memcpy(dest, text.data(), split);
+        std::memset(dest + split, pad, padding);
+        std::memcpy(dest + split + padding, text.data() + split, text.size() - split);
+        return CLU_RT_NORMAL;
     }
     const auto write = [stream](const char *bytes, size_t size) {
         return std::fwrite(bytes, 1, size, stream->file) == size;
@@ -235,6 +299,10 @@ RuntimeStream *cluck::new_stream(std::FILE *file, bool readable, bool writable)
         return nullptr;
     }
     *stream = {.file = file,
+               .input = nullptr,
+               .output = nullptr,
+               .position = 0,
+               .capacity = 0,
                .path = nullptr,
                .readable = readable,
                .writable = writable,
@@ -318,13 +386,54 @@ extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const vo
 extern "C" uint32_t CLU_RT_stream_get_name(clu_slot *out, const void *handle)
 {
     const auto *stream = static_cast<const RuntimeStream *>(handle);
-    if (stream->file == nullptr) {
+    if (stream->closed()) {
         return signal_message(out, not_possible, "stream is closed");
     }
     if (stream->path == nullptr) {
         return signal_message(out, not_possible, "stream has no file name");
     }
     return CLU_RT_file_name_parse(out, stream->path);
+}
+
+extern "C" uint32_t CLU_RT_stream_create_input(clu_slot *out, const void *string)
+{
+    auto *stream = cluck::new_stream(nullptr, true, false);
+    if (stream == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    stream->input = static_cast<const cluck::RuntimeString *>(string);
+    out[0].p = stream;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_create_output(clu_slot *out)
+{
+    auto *stream = cluck::new_stream(nullptr, false, true);
+    if (stream == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    stream->capacity = 64;
+    stream->output = static_cast<uint8_t *>(GC_MALLOC_ATOMIC(stream->capacity));
+    if (stream->output == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    out[0].p = stream;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_stream_get_contents(clu_slot *out, const void *handle)
+{
+    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    if (stream->output == nullptr) {
+        const char *reason = stream->closed() ? "stream is closed" : "not a string output stream";
+        return signal_message(out, not_possible, reason);
+    }
+    auto *copy = cluck::new_string(stream->output, stream->position);
+    if (copy == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    out[0].p = copy;
+    return CLU_RT_NORMAL;
 }
 
 extern "C" uint32_t CLU_RT_stream_primary_input(clu_slot *out)
@@ -357,7 +466,7 @@ extern "C" uint32_t CLU_RT_stream_can_write(clu_slot *out, const void *handle)
 
 extern "C" uint32_t CLU_RT_stream_is_closed(clu_slot *out, const void *handle)
 {
-    out[0].b = static_cast<const RuntimeStream *>(handle)->file == nullptr;
+    out[0].b = static_cast<const RuntimeStream *>(handle)->closed();
     return CLU_RT_NORMAL;
 }
 
@@ -380,10 +489,10 @@ extern "C" uint32_t CLU_RT_stream_getc(clu_slot *out, void *handle)
 
 extern "C" uint32_t CLU_RT_stream_peekc(clu_slot *out, void *handle)
 {
-    const auto *stream = static_cast<const RuntimeStream *>(handle);
+    auto *stream = static_cast<RuntimeStream *>(handle);
     const uint32_t status = read_character(out, stream);
     if (status == CLU_RT_NORMAL) {
-        std::ungetc(out[0].b, stream->file);
+        unread_byte(stream, out[0].b);
     }
     return status;
 }
@@ -415,6 +524,14 @@ extern "C" uint32_t CLU_RT_stream_putc(clu_slot *out, void *handle, uint8_t c)
     if (const char *refusal = write_refusal(stream)) {
         return signal_message(out, not_possible, refusal);
     }
+    if (stream->output != nullptr) {
+        auto *dest = extend_output(stream, 1);
+        if (dest == nullptr) {
+            return cluck::fail_out_of_memory(out);
+        }
+        *dest = c;
+        return CLU_RT_NORMAL;
+    }
     errno = 0;
     if (std::fputc(c, stream->file) == EOF) {
         return signal_io_error(out, not_possible, stream->file, errno);
@@ -428,8 +545,16 @@ extern "C" uint32_t CLU_RT_stream_puts(clu_slot *out, void *handle, const void *
     if (const char *refusal = write_refusal(stream)) {
         return signal_message(out, not_possible, refusal);
     }
-    errno = 0;
     const auto text = view(string);
+    if (stream->output != nullptr) {
+        auto *dest = extend_output(stream, text.size());
+        if (dest == nullptr) {
+            return cluck::fail_out_of_memory(out);
+        }
+        std::memcpy(dest, text.data(), text.size());
+        return CLU_RT_NORMAL;
+    }
+    errno = 0;
     if (std::fwrite(text.data(), 1, text.size(), stream->file) != text.size()) {
         return signal_io_error(out, not_possible, stream->file, errno);
     }
@@ -484,7 +609,7 @@ extern "C" uint32_t CLU_RT_stream_get_lineno(clu_slot *out, const void *handle)
 // The manual ignores this where files don't store line numbers.
 extern "C" uint32_t CLU_RT_stream_set_lineno(clu_slot *out, const void *handle, int64_t)
 {
-    if (static_cast<const RuntimeStream *>(handle)->file == nullptr) {
+    if (static_cast<const RuntimeStream *>(handle)->closed()) {
         return signal_message(out, not_possible, "stream is closed");
     }
     return CLU_RT_NORMAL;
@@ -503,8 +628,14 @@ extern "C" uint32_t CLU_RT_stream_get_page_length(clu_slot *out, const void *han
 extern "C" uint32_t CLU_RT_stream_reset(clu_slot *out, void *handle)
 {
     auto *stream = static_cast<RuntimeStream *>(handle);
-    if (stream->file == nullptr) {
+    if (stream->closed()) {
         return signal_message(out, not_possible, "stream is closed");
+    }
+    if (stream->file == nullptr) {
+        // As in PCLU, reset rewinds string input and empties string output.
+        stream->position = 0;
+        stream->line = 1;
+        return CLU_RT_NORMAL;
     }
     // The system moves every write on such a file to its end, so no write can reach the first
     // character. The shell's >> opens standard output this way too.
@@ -528,7 +659,7 @@ extern "C" uint32_t CLU_RT_stream_flush(clu_slot *, void *handle)
 {
     auto *stream = static_cast<RuntimeStream *>(handle);
     errno = 0;
-    if (write_refusal(stream) != nullptr || std::fflush(stream->file) == 0) {
+    if (stream->file == nullptr || !stream->writable || std::fflush(stream->file) == 0) {
         return CLU_RT_NORMAL;
     }
     if (stream->flush_error == 0) {
@@ -546,6 +677,8 @@ extern "C" uint32_t CLU_RT_stream_close(clu_slot *out, void *handle)
     auto *stream = static_cast<RuntimeStream *>(handle);
     std::FILE *file = stream->file;
     if (file == nullptr) {
+        stream->input = nullptr;
+        stream->output = nullptr;
         return CLU_RT_NORMAL;
     }
     stream->file = nullptr;

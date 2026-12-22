@@ -112,6 +112,16 @@ void expect_end_of_file(void *stream)
     });
 }
 
+void *string_input(const std::string &text)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_stream_create_input(out, make(text)); }).p;
+}
+
+void *contents(void *stream)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_stream_get_contents(out, stream); }).p;
+}
+
 // A stream that reads `text`.
 void *input_of(const std::string &text)
 {
@@ -172,6 +182,102 @@ std::string field(PutField put, const std::string &text, int64_t width)
     return file.contents();
 }
 } // namespace
+
+TEST(StreamRuntimeTest, StringInputSuppliesOnlyAMissingFinalNewline)
+{
+    expect_end_of_file(string_input(""));
+    void *in = string_input("duck\n");
+    EXPECT_EQ(getl(in), "duck");
+    expect_end_of_file(in);
+
+    in = string_input("duck");
+    EXPECT_EQ(getc(in), 'd');
+    run(CLU_RT_stream_reset, in);
+    EXPECT_EQ(getl(in), "duck");
+    EXPECT_EQ(line_number(in), 2);
+    expect_end_of_file(in);
+
+    in = string_input(std::string("a\0\xff", 3));
+    EXPECT_TRUE(ask(CLU_RT_stream_can_read, in));
+    EXPECT_FALSE(ask(CLU_RT_stream_can_write, in));
+    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_putc(out, in, 'x'); }),
+              "stream is not open for writing");
+    EXPECT_EQ(gets(in, std::string(1, '\0')), "a");
+    EXPECT_EQ(getc(in), '\0');
+    EXPECT_EQ(getc(in), '\xff');
+    EXPECT_EQ(gets(in, "\n"), "");
+    EXPECT_FALSE(empty(in));
+    EXPECT_EQ(peekc(in), '\n');
+    normal([&](clu_slot *out) { return CLU_RT_stream_set_lineno(out, in, 99); });
+    EXPECT_EQ(line_number(in), 1);
+    EXPECT_EQ(getc(in), '\n');
+    EXPECT_EQ(line_number(in), 2);
+    expect_end_of_file(in);
+    run(CLU_RT_stream_reset, in);
+    EXPECT_EQ(line_number(in), 1);
+    EXPECT_EQ(gets(in, ""), std::string("a\0\xff\n", 4));
+    expect_end_of_file(in);
+}
+
+TEST(StreamRuntimeTest, StringOutputKeepsEarlierResultsIntactAcrossGrowthAndReset)
+{
+    using cluck::test::gc_kind;
+    using cluck::test::GcKind;
+    auto *s = static_cast<cluck::RuntimeStream *>(normal(CLU_RT_stream_create_output).p);
+    EXPECT_EQ(gc_kind(s), GcKind::Scanned);
+    EXPECT_EQ(gc_kind(s->output), GcKind::PointerFree);
+    EXPECT_TRUE(ask(CLU_RT_stream_can_write, s));
+    EXPECT_FALSE(ask(CLU_RT_stream_can_read, s));
+    EXPECT_EQ(signalled(3, [&](clu_slot *out) { return CLU_RT_stream_getc(out, s); }),
+              "stream is not open for reading");
+    EXPECT_EQ(text_of(contents(s)), "");
+    cluck::test::stream_puts(s, make(std::string("a\0b", 3)));
+    void *first = contents(s);
+    EXPECT_EQ(gc_kind(first), GcKind::PointerFree);
+    putc(s, '!');
+    normal([&](clu_slot *out) { return CLU_RT_stream_putzero(out, s, make("-5"), 4); });
+    normal([&](clu_slot *out) { return CLU_RT_stream_putspace(out, s, 200); });
+    cluck::test::stream_putl(s, make("end"));
+    run(CLU_RT_stream_flush, s);
+    EXPECT_EQ(gc_kind(s->output), GcKind::PointerFree);
+    EXPECT_EQ(text_of(contents(s)), std::string("a\0b!-005", 8) + std::string(200, ' ') + "end\n");
+    run(CLU_RT_stream_reset, s);
+    EXPECT_EQ(text_of(contents(s)), "");
+    putc(s, 'x');
+    EXPECT_EQ(signalled(1, [&](clu_slot *out) {
+                  return CLU_RT_stream_putspace(out, s, INT64_MAX);
+              }),
+              "out of memory");
+    EXPECT_EQ(text_of(contents(s)), "x");
+    EXPECT_EQ(text_of(first), std::string("a\0b", 3));
+}
+
+TEST(StreamRuntimeTest, OnlyOpenStringOutputHasContents)
+{
+    TempStream file;
+    void *input = string_input("duck");
+    void *output = normal(CLU_RT_stream_create_output).p;
+    for (void *s : {file.stream(), input}) {
+        EXPECT_NE(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_get_contents(out, s); }),
+                  "");
+    }
+    for (void *s : {input, output}) {
+        EXPECT_FALSE(ask(CLU_RT_stream_is_closed, s));
+        EXPECT_FALSE(ask(CLU_RT_stream_is_terminal, s));
+        EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_get_name(out, s); }),
+                  "stream has no file name");
+        for (Query limit : {CLU_RT_stream_get_line_length, CLU_RT_stream_get_page_length}) {
+            clu_slot out[1] = {};
+            EXPECT_EQ(limit(out, s), 2u);
+        }
+        run(CLU_RT_stream_close, s);
+        EXPECT_TRUE(ask(CLU_RT_stream_is_closed, s));
+        EXPECT_FALSE(ask(CLU_RT_stream_can_read, s));
+        EXPECT_FALSE(ask(CLU_RT_stream_can_write, s));
+        EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_get_contents(out, s); }),
+                  "stream is closed");
+    }
+}
 
 TEST(StreamRuntimeTest, PutsWritesEveryByteWithNoNewline)
 {

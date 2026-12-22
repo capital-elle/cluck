@@ -1,0 +1,165 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/string_streams.clu
+---
+src: |
+  use = proc ()
+      input: proctype (string) returns (stream) := stream$create_input
+      output: proctype () returns (stream) := stream$create_output
+      contents: proctype (stream) returns (string) signals (not_possible(string)) := stream$get_contents
+  end use
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "input",
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          String,
+                                      ],
+                                      results: [
+                                          Stream,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      RoutineType {
+                                          args: [
+                                              String,
+                                          ],
+                                          results: [
+                                              Stream,
+                                          ],
+                                          signals: [],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              stream$create_input,
+                                              Stream,
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "output",
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [],
+                                      results: [
+                                          Stream,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      RoutineType {
+                                          args: [],
+                                          results: [
+                                              Stream,
+                                          ],
+                                          signals: [],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              stream$create_output,
+                                              Stream,
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "contents",
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Stream,
+                                      ],
+                                      results: [
+                                          String,
+                                      ],
+                                      signals: [
+                                          ExceptionSpec {
+                                              name: "not_possible",
+                                              types: [
+                                                  String,
+                                              ],
+                                          },
+                                      ],
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Procedure(
+                                      RoutineType {
+                                          args: [
+                                              Stream,
+                                          ],
+                                          results: [
+                                              String,
+                                          ],
+                                          signals: [
+                                              ExceptionSpec {
+                                                  name: "not_possible",
+                                                  types: [
+                                                      String,
+                                                  ],
+                                              },
+                                          ],
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      BuiltinRef(
+                                          ResolvedOp(
+                                              stream$get_contents,
+                                              Stream,
+                                          ),
+                                      ),
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "use",
+          "test_module",
+      ),
+  ]

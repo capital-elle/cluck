@@ -158,6 +158,11 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     void *chars = cluck::test::string_s2ac(text);
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_ac2s(out, chars); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_stream_primary_output(out); });
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_create_input(out, text); });
+    expect_out_of_memory(CLU_RT_stream_create_output);
+    void *output = cluck::test::normal(CLU_RT_stream_create_output).p;
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_get_contents(out, output); });
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_putspace(out, output, 8192); });
     auto *stream = cluck::new_stream(stdin, true, false);
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_putc(out, stream, 'x'); });
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_getl(out, stream); });
