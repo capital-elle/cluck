@@ -1,12 +1,17 @@
 #include "runtime.h"
 #include "outcome.h"
+#include "stream_internal.h"
 #include "string_internal.h"
 
+#include <fcntl.h>
 #include <gc.h>
+#include <unistd.h>
 
 #include <cinttypes>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 
 namespace
 {
@@ -49,6 +54,18 @@ void create_finalizer_table()
     GC_register_finalizer(probe, nullptr, nullptr, nullptr, nullptr);
 }
 
+// If the program starts without one of descriptors 0 to 2, the first file it opens would get that
+// number, and using the standard stream would touch the file. Fill the gap with one that can't be
+// used in the stream's direction, so using the stream still fails.
+void reserve_standard_descriptors()
+{
+    for (int descriptor : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO}) {
+        if (fcntl(descriptor, F_GETFD) == -1) {
+            open("/dev/null", descriptor == STDIN_FILENO ? O_WRONLY : O_RDONLY);
+        }
+    }
+}
+
 bool write_bytes(const void *bytes, size_t size, std::FILE *file)
 {
     return std::fwrite(bytes, 1, size, file) == size;
@@ -84,6 +101,7 @@ uint32_t cluck::fail_size_overflow(clu_slot *out)
 // main program before anything is allocated.
 extern "C" void CLU_RT_init_v1(void)
 {
+    reserve_standard_descriptors();
     GC_INIT();
     out_of_memory = start_up_message("out of memory");
     low_bound_overflow = start_up_message("low bound overflow");
@@ -91,6 +109,8 @@ extern "C" void CLU_RT_init_v1(void)
     size_overflow = start_up_message("size overflow");
     unhandled_bounds = start_up_message("unhandled exception: bounds");
     create_finalizer_table();
+    // Writing to a pipe nobody reads then fails, and the program gets not_possible.
+    std::signal(SIGPIPE, SIG_IGN);
 }
 
 // Output still buffered when the program ends is lost if the flush fails, so
@@ -99,6 +119,11 @@ extern "C" int32_t CLU_RT_finish(int32_t status)
 {
     if (std::fflush(stdout) != 0 || std::ferror(stdout)) {
         std::fputs("cluck: error writing to standard output\n", stderr);
+        return 1;
+    }
+    // The program may have left other streams open.
+    if (std::fflush(nullptr) != 0 || cluck::unreported_flush_errors != 0) {
+        std::fputs("cluck: error writing to a stream\n", stderr);
         return 1;
     }
     return status;

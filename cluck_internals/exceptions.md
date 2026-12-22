@@ -452,9 +452,15 @@ that passes the constant `"unhandled exception: <name>"` to `CLU_RT_uncaught_fai
 `src/codegen/main_shim_tests.rs` run `main` in a JIT inside the test process, which a real `exit()`
 would kill. Returning from `main` exits the process the same way.
 
-- `CLU_RT_finish(status)` flushes stdout. If the flush fails, it prints a message on stderr and
-  returns 1. Otherwise it returns `status`. This prevents a program that loses output on a failed
-  stdout from exiting with success.
+- `CLU_RT_finish(status)` flushes stdout. If that fails, it prints a message on stderr and returns 1.
+  It then flushes every other stream the program left open. If one fails, or if an earlier
+  `stream$flush` failed and `stream$close` never reported it, `CLU_RT_finish` also prints a message
+  on stderr and returns 1. Otherwise it returns `status`. This prevents a program that loses output
+  from exiting with success. `stream$flush` and `stream$close` have no signals in the manual.
+  `stream$close` signals `failure` when output was lost, and `stream$flush` leaves its error for
+  `stream$close` or `CLU_RT_finish`.
+- `CLU_RT_init_v1()` ignores `SIGPIPE`, so writing to a pipe nobody reads makes the operation signal
+  `not_possible("Broken pipe")` instead of killing the program.
 - `CLU_RT_uncaught_failure(message)` flushes stdout, prints `failure: <message>` and a newline on
   stderr, and returns 1. It writes exactly as many bytes as the message's stored size. Because a CLU
   string has no terminator and can contain a NUL byte, it can't go through `%s`.

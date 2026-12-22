@@ -8,8 +8,18 @@
 extern "C"
 {
     // Private compiler/runtime entry points, not for native code.
+    uint32_t CLU_RT_stream_primary_input(clu_slot *out);
     uint32_t CLU_RT_stream_primary_output(clu_slot *out);
+    uint32_t CLU_RT_stream_error_output(clu_slot *out);
+    uint32_t CLU_RT_stream_can_read(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_can_write(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_is_closed(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_is_terminal(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_putc(clu_slot *out, void *stream, uint8_t c);
     uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
     uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
+    uint32_t CLU_RT_stream_reset(clu_slot *out, void *stream);
+    uint32_t CLU_RT_stream_flush(clu_slot *out, void *stream);
+    uint32_t CLU_RT_stream_close(clu_slot *out, void *stream);
 }
 #endif

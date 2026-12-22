@@ -1,3 +1,4 @@
+#include "runtime.h"
 #include "stream.h"
 #include "stream_internal.h"
 #include "test_gc.h"
@@ -6,18 +7,54 @@
 
 #include <gtest/gtest.h>
 
+#include <fcntl.h>
+#include <sys/resource.h>
+#include <unistd.h>
+
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 using cluck::test::make;
+using cluck::test::normal;
+using cluck::test::normal_bool;
+using cluck::test::text_of;
 
 namespace
 {
+using Query = uint32_t (*)(clu_slot *, const void *);
+using Command = uint32_t (*)(clu_slot *, void *);
+
+bool ask(Query query, const void *stream)
+{
+    return normal_bool([&](clu_slot *out) { return query(out, stream); });
+}
+
+void run(Command command, void *stream)
+{
+    normal([&](clu_slot *out) { return command(out, stream); });
+}
+
+void putc(void *stream, char c)
+{
+    normal([&](clu_slot *out) {
+        return CLU_RT_stream_putc(out, stream, static_cast<uint8_t>(c));
+    });
+}
+
+// The message of the signal that `call` must raise with `status`.
+template <typename Call> std::string signalled(uint32_t status, Call call)
+{
+    clu_slot out[1] = {};
+    EXPECT_EQ(call(out), status);
+    return out[0].p == nullptr ? "" : text_of(out[0].p);
+}
+
 // A stream to a temporary file, so a test can read back what was written.
 class TempStream
 {
   public:
-    TempStream() : file_(std::tmpfile()), stream_(cluck::new_stream(file_))
+    TempStream() : file_(std::tmpfile()), stream_(cluck::new_stream(file_, false, true))
     {
     }
     ~TempStream()
@@ -97,10 +134,10 @@ TEST(StreamRuntimeTest, WritingToAStreamThatCannotBeWrittenSignalsNotPossible)
 {
     using cluck::test::gc_kind;
     using cluck::test::GcKind;
-    using cluck::test::text_of;
+    // The stream claims to be writable, so the write itself fails.
     std::FILE *input = std::fopen("/dev/null", "r");
     ASSERT_NE(input, nullptr);
-    void *stream = cluck::new_stream(input);
+    void *stream = cluck::new_stream(input, false, true);
 
     clu_slot out[1] = {};
     EXPECT_EQ(CLU_RT_stream_puts(out, stream, make("x")), 2u);
@@ -125,3 +162,159 @@ TEST(StreamRuntimeTest, WritingToAStreamThatCannotBeWrittenSignalsNotPossible)
 
     std::fclose(input);
 }
+
+TEST(StreamRuntimeTest, StandardStreamsHaveTheirOwnDirections)
+{
+    void *input = normal([](clu_slot *out) { return CLU_RT_stream_primary_input(out); }).p;
+    void *error = normal([](clu_slot *out) { return CLU_RT_stream_error_output(out); }).p;
+    EXPECT_EQ(static_cast<cluck::RuntimeStream *>(input)->file, stdin);
+    EXPECT_EQ(static_cast<cluck::RuntimeStream *>(error)->file, stderr);
+    EXPECT_TRUE(ask(CLU_RT_stream_can_read, input));
+    EXPECT_FALSE(ask(CLU_RT_stream_can_write, input));
+    EXPECT_FALSE(ask(CLU_RT_stream_can_read, error));
+    EXPECT_TRUE(ask(CLU_RT_stream_can_write, error));
+    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_putc(out, input, 'x'); }),
+              "stream is not open for writing");
+}
+
+TEST(StreamRuntimeTest, PutcWritesAnyByte)
+{
+    TempStream out;
+    putc(out.stream(), '\0');
+    putc(out.stream(), '\xff');
+    putc(out.stream(), '\n');
+    EXPECT_EQ(out.contents(), std::string("\0\xff\n", 3));
+}
+
+TEST(StreamRuntimeTest, FlushMakesOutputVisible)
+{
+    int ends[2];
+    ASSERT_EQ(pipe(ends), 0);
+    void *stream = cluck::new_stream(fdopen(ends[1], "w"), false, true);
+    cluck::test::stream_puts(stream, make("quack"));
+    run(CLU_RT_stream_flush, stream);
+    char bytes[8];
+    EXPECT_EQ(read(ends[0], bytes, sizeof(bytes)), 5);
+    // A pipe has no first character to go back to.
+    EXPECT_NE(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_reset(out, stream); }), "");
+    run(CLU_RT_stream_close, stream);
+    EXPECT_EQ(read(ends[0], bytes, sizeof(bytes)), 0);
+    close(ends[0]);
+}
+
+TEST(StreamRuntimeTest, ResetWritesFromTheFirstCharacterUnlessTheFileOnlyAppends)
+{
+    TempStream out;
+    cluck::test::stream_puts(out.stream(), make("duck"));
+    run(CLU_RT_stream_reset, out.stream());
+    cluck::test::stream_puts(out.stream(), make("l"));
+    EXPECT_EQ(out.contents(), "luck");
+
+    void *append = cluck::new_stream(std::fopen("/dev/null", "a"), false, true);
+    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_reset(out, append); }),
+              "stream only writes at the end");
+    run(CLU_RT_stream_close, append);
+}
+
+TEST(StreamRuntimeTest, ClosedStreamsRefuseEverythingThatCanSignal)
+{
+    void *stream = cluck::new_stream(std::tmpfile(), true, true);
+    EXPECT_FALSE(ask(CLU_RT_stream_is_closed, stream));
+    run(CLU_RT_stream_close, stream);
+    EXPECT_TRUE(ask(CLU_RT_stream_is_closed, stream));
+    EXPECT_FALSE(ask(CLU_RT_stream_can_read, stream));
+    EXPECT_FALSE(ask(CLU_RT_stream_can_write, stream));
+    EXPECT_FALSE(ask(CLU_RT_stream_is_terminal, stream));
+    run(CLU_RT_stream_flush, stream);
+    run(CLU_RT_stream_close, stream);
+    const auto refused = [&](auto call) { EXPECT_EQ(signalled(2, call), "stream is closed"); };
+    refused([&](clu_slot *out) { return CLU_RT_stream_putc(out, stream, 'x'); });
+    refused([&](clu_slot *out) { return CLU_RT_stream_puts(out, stream, make("")); });
+    refused([&](clu_slot *out) { return CLU_RT_stream_putl(out, stream, make("")); });
+    refused([&](clu_slot *out) { return CLU_RT_stream_reset(out, stream); });
+}
+
+TEST(StreamRuntimeTest, OnlyATerminalIsATerminal)
+{
+    const int master = posix_openpt(O_RDWR | O_NOCTTY);
+    ASSERT_NE(master, -1);
+    ASSERT_EQ(grantpt(master), 0);
+    ASSERT_EQ(unlockpt(master), 0);
+    void *terminal = cluck::new_stream(std::fopen(ptsname(master), "r"), true, false);
+    EXPECT_TRUE(ask(CLU_RT_stream_is_terminal, terminal));
+    run(CLU_RT_stream_close, terminal);
+    close(master);
+    TempStream file;
+    EXPECT_FALSE(ask(CLU_RT_stream_is_terminal, file.stream()));
+}
+
+TEST(StreamRuntimeTest, CloseReportsAnErrorTheProgramWasNotToldAbout)
+{
+    std::FILE *file = std::fopen("/dev/null", "r");
+    // This sets the error flag, as a failed automatic flush does.
+    std::fputc('x', file);
+    void *stream = cluck::new_stream(file, false, true);
+    EXPECT_EQ(signalled(1, [&](clu_slot *out) { return CLU_RT_stream_close(out, stream); }),
+              "output lost closing a stream: Input/output error");
+}
+
+TEST(StreamRuntimeTest, WritingToAPipeNobodyReadsSignalsNotPossible)
+{
+    int ends[2];
+    ASSERT_EQ(pipe(ends), 0);
+    close(ends[0]);
+    std::FILE *file = fdopen(ends[1], "w");
+    std::setvbuf(file, nullptr, _IONBF, 0);
+    void *stream = cluck::new_stream(file, false, true);
+    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_putc(out, stream, 'x'); }),
+              "Broken pipe");
+    run(CLU_RT_stream_close, stream);
+}
+
+#if GTEST_HAS_DEATH_TEST
+// Runs in a child process, because it closes standard output.
+TEST(StreamRuntimeDeathTest, ClosingStandardOutputEndsItForAReader)
+{
+    EXPECT_EXIT(
+        {
+            int ends[2];
+            char bytes[8];
+            if (pipe(ends) != 0 || dup2(ends[1], STDOUT_FILENO) == -1) {
+                std::exit(99);
+            }
+            close(ends[1]);
+            void *primary = cluck::test::stream_primary_output();
+            cluck::test::stream_puts(primary, make("bye"));
+            // No descriptor is free, so close can only reuse its own.
+            rlimit none;
+            none.rlim_cur = none.rlim_max = 3;
+            setrlimit(RLIMIT_NOFILE, &none);
+            run(CLU_RT_stream_close, primary);
+            const bool ended = read(ends[0], bytes, sizeof(bytes)) == 3 &&
+                               read(ends[0], bytes, sizeof(bytes)) == 0;
+            const bool closed = cluck::test::stream_primary_output() == primary &&
+                                ask(CLU_RT_stream_is_closed, primary);
+            const bool reserved = fcntl(STDOUT_FILENO, F_GETFD) != -1;
+            std::exit(ended && closed && reserved ? CLU_RT_finish(0) : 98);
+        },
+        testing::ExitedWithCode(0), "");
+}
+#endif
+
+#if defined(__linux__)
+TEST(StreamRuntimeTest, CloseFailsWhenBufferedOutputIsLost)
+{
+    for (bool flush : {false, true}) {
+        SCOPED_TRACE(flush);
+        void *stream = cluck::new_stream(std::fopen("/dev/full", "w"), false, true);
+        cluck::test::stream_puts(stream, make("lost"));
+        if (flush) {
+            run(CLU_RT_stream_flush, stream);
+        }
+        EXPECT_EQ(signalled(1, [&](clu_slot *out) { return CLU_RT_stream_close(out, stream); }),
+                  "output lost closing a stream: No space left on device");
+        EXPECT_EQ(cluck::unreported_flush_errors, 0);
+        EXPECT_TRUE(ask(CLU_RT_stream_is_closed, stream));
+    }
+}
+#endif
