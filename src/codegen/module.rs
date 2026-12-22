@@ -430,10 +430,7 @@ fn declare_function<'ctx>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::semantic::sem_tree::{
-        Expression, Primary, Procedure, RoutineBody, Statement, TopLevelItem, TypeSpec,
-        TypedExpression,
-    };
+    use crate::semantic::sem_tree::{Expression, Primary, Statement, TopLevelItem, TypeSpec};
     use crate::testing::utils::{analyze_str, snapshot_codegen_context};
     use std::sync::Arc;
 
@@ -575,45 +572,48 @@ mod tests {
     }
 
     #[test]
-    fn earlier_procedure_error_is_reported() {
-        let module = sem_tree::Module {
-            components: vec![
-                TopLevelItem::Procedure(Procedure {
-                    parameters: Default::default(),
-                    name: "bad".to_owned(),
-                    arg_list: vec![],
-                    returns: vec![TypeSpec::Int],
-                    signals: vec![],
-                    body: RoutineBody {
-                        own_vars: vec![],
-                        statements: vec![Statement::Return(vec![TypedExpression {
-                            typ: TypeSpec::Int,
-                            exp: Expression::Primary(Primary::Identifier("missing".to_owned())),
-                        }])],
-                    },
-                }),
-                TopLevelItem::Procedure(Procedure {
-                    parameters: Default::default(),
-                    name: "good".to_owned(),
-                    arg_list: vec![],
-                    returns: vec![TypeSpec::Int],
-                    signals: vec![],
-                    body: RoutineBody {
-                        own_vars: vec![],
-                        statements: vec![Statement::Return(vec![TypedExpression {
-                            typ: TypeSpec::Int,
-                            exp: Expression::Primary(Primary::IntLiteral(0)),
-                        }])],
-                    },
-                }),
-            ],
-            external_prototypes: vec![],
+    fn failed_procedure_restores_scopes_for_the_next_procedure() {
+        let mut module = analyze_str(
+            "bad = proc (arg: int) returns (int)
+                 leaked: int := arg
+                 return (leaked)
+             end bad
+             good = proc () returns (int) return (0) end good",
+        )
+        .0
+        .unwrap();
+        // Introduce the missing name after analysis so the failure happens in codegen.
+        let TopLevelItem::Procedure(bad) = &mut module.components[0] else {
+            unreachable!()
         };
-        let llvm_ctx = inkwell::context::Context::create();
-        let codegen_ctx = snapshot_codegen_context(&llvm_ctx, "clu_module");
+        let Statement::Return(values) = bad.body.statements.last_mut().unwrap() else {
+            unreachable!()
+        };
+        values[0].exp = Expression::Primary(Primary::Identifier("missing".into()));
+
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "test");
+        let existing = context
+            .module
+            .add_global(llvm.i64_type(), None, "existing")
+            .as_pointer_value();
+        context
+            .add_symbol("existing", existing, &TypeSpec::Int)
+            .unwrap();
         assert_eq!(
-            module.codegen(&codegen_ctx).unwrap_err(),
-            CodeGenError::SymbolNotFoundInScope("missing".to_owned())
+            module.codegen(&context).unwrap_err(),
+            CodeGenError::SymbolNotFoundInScope("missing".into())
         );
+        assert_eq!(context.function.borrow().scopes.len(), 1);
+        assert!(context.get_symbol("arg").is_none());
+        assert!(context.get_symbol("leaked").is_none());
+        assert_eq!(context.get_symbol("existing"), Some(existing));
+
+        let good = module.components[1].procedures().next().unwrap();
+        good.codegen(&context).unwrap();
+        let function = context.module.get_function(&proc_symbol("good")).unwrap();
+        assert!(function.count_basic_blocks() > 0);
+        assert!(function.verify(true));
+        assert_eq!(context.get_symbol("existing"), Some(existing));
     }
 }
