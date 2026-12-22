@@ -1,5 +1,6 @@
 % Every stream operation in Appendix III.4 that this compiler has, with its signals.
-use = proc (name: file_name) signals (end_of_file, not_possible(string))
+use = proc (name: file_name) signals (end_of_file, negative_field_width, no_limit,
+                                      not_possible(string))
     begin
         s: stream := stream$open(name, "read")
         b: bool := stream$can_read(s) cor stream$can_write(s) cor stream$is_closed(s)
@@ -18,6 +19,13 @@ use = proc (name: file_name) signals (end_of_file, not_possible(string))
         stream$putc_image(out, c)
         stream$puts(out, line)
         stream$putl(out, line)
+        stream$putzero(out, line, 5)
+        stream$putleft(out, line, 5)
+        stream$putright(out, line, 5)
+        stream$putspace(out, 5)
+        n: int := stream$get_lineno(s)
+        stream$set_lineno(out, n)
+        n := stream$get_line_length(out) + stream$get_page_length(out)
         stream$flush(out)
-    end resignal end_of_file, not_possible
+    end resignal end_of_file, negative_field_width, no_limit, not_possible
 end use
