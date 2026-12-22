@@ -241,10 +241,14 @@
 //! uint32_t CLU_RT_file_name_equal(clu_slot *out, const void *a, const void *b);
 //! uint32_t CLU_RT_file_name_copy(clu_slot *out, const void *file);
 //!
-//! /* Streams wrap C stdio files. primary_input, primary_output and error_output each give the
-//!    same stream every time. An operation that signals not_possible does so on a closed stream,
-//!    or one opened for the other direction, and reset also does on a stream that only appends.
+//! /* Streams wrap C stdio files or strings. primary_input, primary_output and error_output each
+//!    give the same stream every time. Operations that signal not_possible do so on a closed
+//!    stream or one opened for the other direction. reset also does on an append-only stream.
 //!    can_read, can_write and is_terminal give false on a closed stream.
+//!
+//!    create_input supplies a final newline when a nonempty string lacks one. create_output
+//!    collects bytes in a private buffer. get_contents returns a copy of those bytes and signals
+//!    not_possible for any other stream. reset rewinds string input and clears string output.
 //!
 //!    getc_image and putc_image use getc and putc, because POSIX text files have no record
 //!    structure. getl removes the newline that ends the line, and gets leaves the terminator.
@@ -252,7 +256,7 @@
 //!
 //!    putzero, putleft, putright and putspace signal negative_field_width before looking at the
 //!    stream. get_lineno counts the newlines read since the stream was opened or reset, and
-//!    set_lineno is ignored on every open stream, because POSIX files don't store line numbers.
+//!    set_lineno is ignored because neither POSIX files nor strings store line numbers.
 //!    get_line_length and get_page_length give a terminal's width and height, and signal no_limit
 //!    for other streams.
 //!
@@ -260,6 +264,9 @@
 //!    flush, and CLU_RT_finish reports lost output in the streams that are still open. */
 //! uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const void *mode);
 //! uint32_t CLU_RT_stream_get_name(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_create_input(clu_slot *out, const void *string);
+//! uint32_t CLU_RT_stream_create_output(clu_slot *out);
+//! uint32_t CLU_RT_stream_get_contents(clu_slot *out, const void *stream);
 //! uint32_t CLU_RT_stream_primary_input(clu_slot *out);
 //! uint32_t CLU_RT_stream_primary_output(clu_slot *out);
 //! uint32_t CLU_RT_stream_error_output(clu_slot *out);
@@ -1551,6 +1558,27 @@ static STREAM_OPS: &[Operation] = &[
         &[OpType::FileName],
         NOT_POSSIBLE,
         "CLU_RT_stream_get_name",
+    ),
+    stream_op(
+        "create_input",
+        STRING,
+        OWNER,
+        &[],
+        "CLU_RT_stream_create_input",
+    ),
+    stream_op(
+        "create_output",
+        &[],
+        OWNER,
+        &[],
+        "CLU_RT_stream_create_output",
+    ),
+    stream_op(
+        "get_contents",
+        OWNER,
+        STRING,
+        NOT_POSSIBLE,
+        "CLU_RT_stream_get_contents",
     ),
     stream_op(
         "primary_input",

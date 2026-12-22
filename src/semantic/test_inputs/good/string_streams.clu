@@ -1,0 +1,5 @@
+use = proc ()
+    input: proctype (string) returns (stream) := stream$create_input
+    output: proctype () returns (stream) := stream$create_output
+    contents: proctype (stream) returns (string) signals (not_possible(string)) := stream$get_contents
+end use
