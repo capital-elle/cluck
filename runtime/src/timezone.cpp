@@ -1,0 +1,351 @@
+#include "date.h"
+#include "date_internal.h"
+#include "string_internal.h"
+
+#include <cctz/time_zone.h>
+#include <gc.h>
+#include <sys/stat.h>
+
+#include <cerrno>
+#include <climits>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <new>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace
+{
+// bad_format on creation, overflow on conversion. Both come before unknown_tz.
+constexpr uint32_t invalid_date = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t unknown_tz = CLU_RT_FIRST_SIGNAL + 1;
+
+// Gregorian dates and the recurring rules at the end of a zone file repeat every
+// 400 years. Keep cctz lookups in range even when a CLU year won't fit in time_t.
+constexpr int64_t cycle_start = 2400;
+constexpr int64_t cycle_epoch = 13569465600; // 1 January 2400 UTC
+constexpr __int128 cycle_seconds = 146097LL * 86400;
+
+uint32_t date_failure(clu_slot *out, std::string_view message)
+{
+    auto *s = cluck::new_string(reinterpret_cast<const uint8_t *>(message.data()), message.size());
+    return s ? cluck::fail(out, s) : cluck::fail_out_of_memory(out);
+}
+
+// cctz reports lookup failures explicitly, but allocation inside the library can throw.
+template <typename Fn> uint32_t guarded(clu_slot *out, Fn fn) noexcept
+{
+    try {
+        return fn();
+    } catch (const std::bad_alloc &) {
+        return cluck::fail_out_of_memory(out);
+    } catch (...) {
+        return date_failure(out, "cannot resolve time zone");
+    }
+}
+
+struct Zone
+{
+    cctz::time_zone rules;
+    std::string name;
+    bool posix = false;
+};
+
+std::string_view text(const void *handle)
+{
+    auto *s = static_cast<const cluck::RuntimeString *>(handle);
+    return {reinterpret_cast<const char *>(cluck::string_bytes(s)), static_cast<size_t>(s->size)};
+}
+
+bool fixed_zone(std::string_view name, Zone &zone)
+{
+    if (name == "UTC" || name == "Z") {
+        zone = {cctz::utc_time_zone(), "UTC"};
+        return true;
+    }
+    if ((name.size() != 6 && name.size() != 9) || (name[0] != '+' && name[0] != '-') ||
+        name[3] != ':' || (name.size() == 9 && name[6] != ':')) {
+        return false;
+    }
+    int seconds = 0;
+    for (size_t i = 1; i < name.size(); i += 3) {
+        if (name[i] < '0' || name[i] > '9' || name[i + 1] < '0' || name[i + 1] > '9') {
+            return false;
+        }
+        const int n = (name[i] - '0') * 10 + name[i + 1] - '0';
+        if (n >= (i == 1 ? 24 : 60)) {
+            return false;
+        }
+        seconds = seconds * 60 + n;
+    }
+    if (name.size() == 6) {
+        seconds *= 60;
+    }
+    zone.rules = cctz::fixed_time_zone(cctz::seconds(name[0] == '-' ? -seconds : seconds));
+    zone.name = seconds == 0 ? "UTC" : name.substr(0, seconds % 60 ? 9 : 6);
+    return true;
+}
+
+bool named_zone(std::string_view name, Zone &zone, bool allow_alias = false)
+{
+    // cctz also accepts file paths and caches failed lookups indefinitely.
+    if (name.empty() || name.size() > 255 || name.front() == '/' || name.back() == '/' ||
+        (!allow_alias && name.find('/') == name.npos) || name.find("//") != name.npos ||
+        name.starts_with("right/") || name.starts_with("posix/") ||
+        name.find_first_not_of(
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_+-/") != name.npos) {
+        return false;
+    }
+    const auto *dir = std::getenv("TZDIR");
+    std::string path = dir && *dir ? dir : "/usr/share/zoneinfo";
+    path += '/';
+    path += name;
+    struct stat info;
+    if (stat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode)) {
+        return false;
+    }
+    if (!cctz::load_time_zone(std::string(name), &zone.rules)) {
+        return false;
+    }
+    if (name.find('/') != name.npos) {
+        zone.name = name;
+    }
+    return true;
+}
+
+bool resolve(std::string_view name, Zone &zone)
+{
+    return fixed_zone(name, zone) || named_zone(name, zone);
+}
+
+bool local_zone(Zone &zone)
+{
+    const char *env = std::getenv("TZ");
+    std::string_view name = env ? env : "/etc/localtime";
+    if (name.starts_with(':')) {
+        name.remove_prefix(1);
+    }
+    if (name.empty() || name == "UTC0" || name == "GMT" || name == "GMT0") {
+        return fixed_zone("UTC", zone);
+    }
+    if (!name.starts_with('/')) {
+        if (fixed_zone(name, zone) || named_zone(name, zone, true)) {
+            return true;
+        }
+        // POSIX rules start with an abbreviation and a required UTC offset.
+        // Reject unknown names before libc can silently interpret them as UTC.
+        const auto end =
+            name.starts_with('<')
+                ? name.find('>') + 1
+                : name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
+        if (end < 3 || end >= name.size()) {
+            return false;
+        }
+        auto offset = name.substr(end);
+        if (offset.starts_with('+') || offset.starts_with('-')) {
+            offset.remove_prefix(1);
+        }
+        if (offset.empty() || offset.front() < '0' || offset.front() > '9') {
+            return false;
+        }
+        tzset();
+        zone.posix = true;
+        return true;
+    }
+    char path[PATH_MAX];
+    if (realpath(name.data(), path)) {
+        std::string_view absolute(path);
+        for (std::string_view prefix : {"/zoneinfo/", "/zoneinfo.default/"}) {
+            auto pos = absolute.find(prefix);
+            if (pos != absolute.npos && named_zone(absolute.substr(pos + prefix.size()), zone)) {
+                return true;
+            }
+        }
+    } else if (!env && errno == ENOENT) {
+        return fixed_zone("UTC", zone);
+    }
+    // /etc/localtime may be a copy rather than a symlink. Capture its offset
+    // for this instant instead of exposing a path as a zone identifier.
+    return cctz::load_time_zone(std::string(name), &zone.rules);
+}
+
+// Only POSIX TZ rules need libc. Check both DST settings because mktime may
+// normalize a gap to a different hour or pick either side of a repeated hour.
+std::optional<std::time_t> posix_instant(cctz::civil_second cs)
+{
+    std::optional<std::time_t> result;
+    for (int dst : {0, 1}) {
+        std::tm t{};
+        t.tm_year = static_cast<int>(cs.year()) - 1900;
+        t.tm_mon = cs.month() - 1;
+        t.tm_mday = cs.day();
+        t.tm_hour = cs.hour();
+        t.tm_min = cs.minute();
+        t.tm_sec = cs.second();
+        t.tm_isdst = dst;
+        const auto candidate = std::mktime(&t);
+        if (localtime_r(&candidate, &t) &&
+            cctz::civil_second(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min,
+                               t.tm_sec) == cs &&
+            (!result || candidate < *result)) {
+            result = candidate;
+        }
+    }
+    return result;
+}
+
+uint32_t project(clu_slot *out, __int128 instant, const Zone &zone)
+{
+    // No zone can bring an earlier timestamp into year 1. In particular, don't
+    // feed a saturated negative time_t from the filesystem into calendar math.
+    constexpr int64_t first_day_utc = -62135596800LL;
+    if (instant < first_day_utc - 86400) {
+        return invalid_date;
+    }
+    const auto cycles = instant >= cycle_epoch ? (instant - cycle_epoch) / cycle_seconds : 0;
+    auto seconds = static_cast<int64_t>(instant - cycles * cycle_seconds);
+    auto rules = zone.rules;
+    if (zone.posix) {
+        const std::time_t time = seconds;
+        std::tm local{};
+        if (!localtime_r(&time, &local)) {
+            return invalid_date;
+        }
+        rules = cctz::fixed_time_zone(cctz::seconds(local.tm_gmtoff));
+    }
+    auto lookup = rules.lookup(cctz::time_point<cctz::seconds>(cctz::seconds(seconds)));
+    const auto &cs = lookup.cs;
+    const auto year = cs.year() + cycles * 400;
+    if (year < 1 || year > std::numeric_limits<int64_t>::max()) {
+        return invalid_date;
+    }
+    std::string_view label = zone.name;
+    char offset[16];
+    if (label.empty()) {
+        const int n = std::abs(lookup.offset);
+        std::snprintf(offset, sizeof(offset), "%c%02d:%02d:%02d", lookup.offset < 0 ? '-' : '+',
+                      n / 3600, n / 60 % 60, n % 60);
+        label = std::string_view(offset, n % 60 ? 9 : 6);
+        if (n == 0) {
+            label = "UTC";
+        }
+    }
+    auto *s = cluck::new_string(reinterpret_cast<const uint8_t *>(label.data()), label.size());
+    auto *d = static_cast<cluck::RuntimeDate *>(GC_MALLOC(sizeof(cluck::RuntimeDate)));
+    if (!s || !d) {
+        return cluck::fail_out_of_memory(out);
+    }
+    *d = {instant,
+          static_cast<int64_t>(year),
+          cs.month(),
+          cs.day(),
+          cs.hour(),
+          cs.minute(),
+          cs.second(),
+          lookup.offset,
+          s};
+    out[0].p = d;
+    return CLU_RT_NORMAL;
+}
+
+uint32_t create(clu_slot *out, int64_t day, int64_t month, int64_t year, int64_t hour,
+                int64_t minute, int64_t second, const void *tz)
+{
+    if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 ||
+        minute < 0 || minute > 59 || second < 0 || second > 59) {
+        return invalid_date;
+    }
+    return guarded(out, [&] {
+        const auto cycles = year >= cycle_start ? (year - cycle_start) / 400 : 0;
+        const cctz::civil_second cs(year - cycles * 400, month, day, hour, minute, second);
+        if (cs.day() != day) {
+            return invalid_date;
+        }
+        Zone zone;
+        if (tz ? !resolve(text(tz), zone) : !local_zone(zone)) {
+            return tz ? unknown_tz : date_failure(out, "cannot resolve time zone");
+        }
+        if (zone.posix) {
+            auto instant = posix_instant(cs);
+            return instant ? project(out, *instant + cycles * cycle_seconds, zone) : invalid_date;
+        }
+        const auto lookup = zone.rules.lookup(cs);
+        if (lookup.kind == cctz::time_zone::civil_lookup::SKIPPED ||
+            zone.rules.lookup(lookup.pre).cs != cs) {
+            return invalid_date;
+        }
+        // pre selects the first occurrence when the clocks go back.
+        return project(out, lookup.pre.time_since_epoch().count() + cycles * cycle_seconds, zone);
+    });
+}
+
+uint32_t convert(clu_slot *out, const void *date, std::string_view name)
+{
+    return guarded(out, [&] {
+        Zone zone;
+        if (!resolve(name, zone)) {
+            return unknown_tz;
+        }
+        return project(out, static_cast<const cluck::RuntimeDate *>(date)->instant, zone);
+    });
+}
+
+uint32_t clock_date(clu_slot *out, bool utc)
+{
+    return guarded(out, [&] {
+        Zone zone;
+        if (utc ? !fixed_zone("UTC", zone) : !local_zone(zone)) {
+            return date_failure(out, "cannot resolve time zone");
+        }
+        timespec now;
+        if (clock_gettime(CLOCK_REALTIME, &now) != 0) {
+            return date_failure(out, "cannot read system clock");
+        }
+        auto status = project(out, now.tv_sec, zone);
+        return status == invalid_date ? date_failure(out, "cannot represent system time") : status;
+    });
+}
+} // namespace
+
+uint32_t cluck::local_date(clu_slot *out, std::time_t seconds)
+{
+    return guarded(out, [&] {
+        Zone zone;
+        return local_zone(zone) ? project(out, seconds, zone) : invalid_date;
+    });
+}
+
+extern "C" uint32_t CLU_RT_now(clu_slot *out)
+{
+    return clock_date(out, false);
+}
+
+extern "C" uint32_t CLU_RT_now_utc(clu_slot *out)
+{
+    return clock_date(out, true);
+}
+
+extern "C" uint32_t CLU_RT_date_create(clu_slot *out, int64_t day, int64_t month, int64_t year,
+                                       int64_t hour, int64_t minute, int64_t second)
+{
+    return create(out, day, month, year, hour, minute, second, nullptr);
+}
+
+extern "C" uint32_t CLU_RT_date_create_with_tz(clu_slot *out, int64_t day, int64_t month,
+                                               int64_t year, int64_t hour, int64_t minute,
+                                               int64_t second, const void *tz)
+{
+    return create(out, day, month, year, hour, minute, second, tz);
+}
+
+extern "C" uint32_t CLU_RT_date_convert_to_tz(clu_slot *out, const void *date, const void *tz)
+{
+    return convert(out, date, text(tz));
+}
+
+extern "C" uint32_t CLU_RT_date_to_utc(clu_slot *out, const void *date)
+{
+    return convert(out, date, "UTC");
+}

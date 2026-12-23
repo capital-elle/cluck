@@ -1,0 +1,20 @@
+#ifndef CLUCK_DATE_INTERNAL_H
+#define CLUCK_DATE_INTERNAL_H
+
+#include "outcome.h"
+#include <ctime>
+
+namespace cluck
+{
+struct RuntimeDate
+{
+    __int128 instant;
+    int64_t year;
+    int month, day, hour, minute, second, offset;
+    RuntimeString *zone;
+};
+
+uint32_t local_date(clu_slot *out, std::time_t seconds);
+bool file_time(const void *date, std::time_t &seconds);
+} // namespace cluck
+#endif

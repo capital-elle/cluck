@@ -18,6 +18,7 @@ extern "C"
     const cluck::TypeDescriptor CLU_RT_type_real = {.width = 8, .possible_pointer = 0};
     const cluck::TypeDescriptor CLU_RT_type_char = {.width = 1, .possible_pointer = 0};
     const cluck::TypeDescriptor CLU_RT_type_string = {.width = 8, .possible_pointer = 1};
+    const cluck::TypeDescriptor CLU_RT_type_date = {.width = 8, .possible_pointer = 1};
     const cluck::TypeDescriptor CLU_RT_type_file_name = {.width = 8, .possible_pointer = 1};
     const cluck::TypeDescriptor CLU_RT_type_stream = {.width = 8, .possible_pointer = 1};
     const cluck::TypeDescriptor CLU_RT_type_any = {.width = 8, .possible_pointer = 1};
