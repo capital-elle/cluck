@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signature_nested_type_equate.clu
+---
+src: |
+  element = intr
+  p = proc () returns (items)
+      items = array[item]
+      item = element
+  end p
+err: |
+  undefined symbol 'intr' at line 1, columns 11-15

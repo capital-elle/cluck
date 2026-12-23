@@ -223,6 +223,8 @@ static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(
     procs
 });
 
+pub(super) type Sources<'a> = &'a [(Cow<'a, str>, &'a ast::Module)];
+
 fn dependency(e: &SemanticError) -> Option<&str> {
     match e.cause() {
         SemanticError::UndefinedSymbol(name) => Some(name),
@@ -455,9 +457,9 @@ impl Library {
         &mut self,
         mod_name: &str,
         module: &ast::Module,
-        sources: &[(Cow<'_, str>, &ast::Module)],
+        sources: Sources<'_>,
     ) -> Result<(), LibraryError> {
-        let resolved = match Analyzer::resolve_signatures(module, self, true) {
+        let resolved = match Analyzer::resolve_signatures(module, self, Some(sources)) {
             Err(e) if dependency(&e).is_some() => self.resolve_dependencies(module, sources, e)?,
             result => result.map_err(LibraryError::Semantic)?,
         };
@@ -469,7 +471,7 @@ impl Library {
     fn resolve_dependencies(
         &self,
         module: &ast::Module,
-        sources: &[(Cow<'_, str>, &ast::Module)],
+        sources: Sources<'_>,
         mut error: SemanticError,
     ) -> Result<Signatures, LibraryError> {
         let mut scratch = self.clone();
@@ -521,7 +523,7 @@ impl Library {
             ));
             loop {
                 let ast = stack.last().map_or(module, |(_, _, ast)| ast);
-                match Analyzer::resolve_signatures(ast, &scratch, true) {
+                match Analyzer::resolve_signatures(ast, &scratch, Some(sources)) {
                     Err(e) => {
                         error = e;
                         break;
@@ -656,7 +658,7 @@ impl Library {
     /// Evaluate the constant equates of a module that `process_module` registered, which it
     /// defers. A spec file is never analyzed, so this is the only check of its constants.
     pub fn check_constant_equates(&self, module: &ast::Module) -> Result<(), LibraryError> {
-        Analyzer::resolve_signatures(module, self, false)
+        Analyzer::resolve_signatures(module, self, None)
             .map(|_| ())
             .map_err(LibraryError::Semantic)
     }

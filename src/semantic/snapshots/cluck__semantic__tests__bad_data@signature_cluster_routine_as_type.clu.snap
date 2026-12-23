@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signature_cluster_routine_as_type.clu
+---
+src: |
+  widget = cluster is make
+      rep = int
+      factory = make
+      make = proc (x: factory) end make
+  end widget
+err: |
+  'factory' is not a type at line 4, columns 5-9

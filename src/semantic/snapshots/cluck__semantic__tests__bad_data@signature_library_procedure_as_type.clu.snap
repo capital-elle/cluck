@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signature_library_procedure_as_type.clu
+---
+src: |
+  item = working_dir
+  p = proc (x: item) end p
+err: |
+  'item' is not a type at line 2, columns 1-2

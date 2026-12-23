@@ -15,7 +15,7 @@ use super::const_eval::{self, Callee, ConstValue, EquateValue, RoutineName};
 use super::desugar;
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
-use super::library::{Abstraction, ClusterRoutine, Library};
+use super::library::{Abstraction, ClusterRoutine, Library, Sources};
 use super::requirements::{Requirement, TypeSet};
 use super::sem_tree::{
     Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, Fields, FormalId, HandlerArgs, Iter,
@@ -40,7 +40,7 @@ pub(super) enum Binding {
     /// The current routine's own name (CLU §13), or the name of any routine of the cluster being
     /// analyzed (§13.3). Bound so nested scopes cannot redeclare it.
     Procedure,
-    /// A constant equate that resolving signatures leaves for analysis to evaluate.
+    /// An equate left unevaluated during registration, possibly an unresolved name.
     Deferred(String),
 }
 
@@ -90,9 +90,10 @@ pub struct Analyzer<'lib> {
     /// The clusters the module being analyzed defines. The module's other routines refer to them
     /// externally, as they do to clusters in the library.
     module_clusters: HashMap<String, bool>,
-    /// Whether constant equates are left unevaluated, because only signatures are being
-    /// resolved.
-    defer_constants: bool,
+    /// During registration, even routines in later files are known by name.
+    signature_sources: Option<Sources<'lib>>,
+    /// The last unbound name in each deferred alias chain, by scoped equate key.
+    pub(super) deferred_names: RefCell<HashMap<String, Arc<ast::Spanned<String>>>>,
     pub(super) needed_constants: HashSet<String>,
     pub(super) signature_scope: String,
     pub(super) next_type_set: Cell<usize>,
@@ -168,7 +169,8 @@ impl<'lib> Analyzer<'lib> {
             proc_external_refs: RefCell::new(HashSet::new()),
             proc_local_names: HashSet::new(),
             module_clusters: HashMap::new(),
-            defer_constants: false,
+            signature_sources: None,
+            deferred_names: RefCell::default(),
             needed_constants: HashSet::new(),
             signature_scope: String::new(),
             next_type_set: Cell::new(0),
@@ -418,12 +420,12 @@ impl<'lib> Analyzer<'lib> {
     pub(super) fn resolve_signatures(
         ast: &ast::Module,
         lib: &Library,
-        defer_constants: bool,
+        sources: Option<Sources<'lib>>,
     ) -> Result<Signatures, SemanticError> {
         let mut needed = HashSet::new();
         loop {
             let mut analyzer = Analyzer::new("", lib);
-            analyzer.defer_constants = defer_constants;
+            analyzer.signature_sources = sources;
             analyzer.needed_constants = needed;
             let result = analyzer.signatures(ast);
             needed = analyzer.needed_constants;
@@ -534,13 +536,13 @@ impl<'lib> Analyzer<'lib> {
                     .and_then(|()| self.declare_local(&name.node))
                     .map_err(|e| e.at(name.span))?;
                 let binding = match (&group.kind, registered.next()) {
-                    (ast::ParameterKind::Type, None) if self.defer_constants => {
+                    (ast::ParameterKind::Type, None) if self.defers_constants() => {
                         Binding::Type(TypeSpec::Parameter(Arc::new(FormalId {
                             owner: owner.to_owned(),
                             name: name.node.clone(),
                         })))
                     }
-                    (ast::ParameterKind::Constant(_), None) if self.defer_constants => {
+                    (ast::ParameterKind::Constant(_), None) if self.defers_constants() => {
                         let id = Arc::new(FormalId {
                             owner: owner.into(),
                             name: name.node.clone(),
@@ -2216,7 +2218,7 @@ impl<'lib> Analyzer<'lib> {
     }
 
     pub(super) fn forward_cluster(&self, name: &str) -> bool {
-        self.defer_constants
+        self.defers_constants()
             && self.parameters(name).is_empty()
             && (self.lib.parameters(name).is_some()
                 || self.module_clusters.get(name) == Some(&true))
@@ -2916,7 +2918,27 @@ impl<'lib> Analyzer<'lib> {
     }
 
     pub(super) fn defers_constants(&self) -> bool {
-        self.defer_constants
+        self.signature_sources.is_some()
+    }
+
+    pub(super) fn deferred_type_error(&self, name: &str, key: &str) -> SemanticError {
+        let names = self.deferred_names.borrow();
+        let Some(target) = names.get(key) else {
+            return SemanticError::NotAType(name.to_owned());
+        };
+        // A routine cannot be a type. Trying to resolve its signature here can create
+        // a false dependency cycle when the routine belongs to the same module.
+        if self.lib.resolve(&target.node).is_some()
+            || self.signature_sources.is_some_and(|sources| {
+                sources
+                    .iter()
+                    .flat_map(|(_, m)| &m.components)
+                    .any(|item| item.node.name() == target.node)
+            })
+        {
+            return SemanticError::NotAType(name.to_owned());
+        }
+        SemanticError::UndefinedSymbol(target.node.clone()).at(target.span)
     }
 
     /// The rep of the cluster being analyzed, if any.
@@ -2933,6 +2955,7 @@ impl<'lib> Analyzer<'lib> {
                 }
                 Ok(typ.clone())
             }
+            Some(Binding::Deferred(key)) => Err(self.deferred_type_error(name, key)),
             Some(_) => Err(SemanticError::NotAType(name.to_owned())),
             None if self.module_clusters.contains_key(name) || self.lib.cluster(name).is_some() => {
                 self.require_instance(name)?;
