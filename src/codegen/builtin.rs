@@ -77,13 +77,7 @@ fn check_component_args(
     if !is_compound_op(op) {
         return Ok(());
     }
-    if 1 + rest.len() != op.args().len() {
-        return Err(CodeGenError::BuildFailed(format!(
-            "{op} takes {} arguments, but was given {}",
-            op.args().len(),
-            1 + rest.len()
-        )));
-    }
+    check_arg_count(op, 1 + rest.len())?;
     for (arg, expected) in std::iter::once(receiver).chain(rest).zip(op.args()) {
         if &arg.typ != expected {
             return Err(CodeGenError::BuildFailed(format!(
@@ -204,19 +198,23 @@ pub fn codegen_builtin_chain<'ctx>(
     Ok(result)
 }
 
+fn check_arg_count(op: &ResolvedOp, count: usize) -> Result<(), CodeGenError> {
+    if count != op.args().len() {
+        return Err(CodeGenError::BuildFailed(format!(
+            "{op} takes {} arguments, but was given {count}",
+            op.args().len()
+        )));
+    }
+    Ok(())
+}
+
 /// Apply a built-in operation to arguments that are already evaluated.
 pub fn emit_builtin<'ctx>(
     op: &ResolvedOp,
     args: &[AnyValueEnum<'ctx>],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    if args.len() != op.args().len() {
-        return Err(CodeGenError::BuildFailed(format!(
-            "{op} takes {} arguments, but was given {}",
-            op.args().len(),
-            args.len()
-        )));
-    }
+    check_arg_count(op, args.len())?;
     match op.op().implementation {
         Implementation::Inline(InlineOp::Null(null_op)) => emit_null_op(null_op, args, context),
         Implementation::Inline(InlineOp::Bool(bool_op)) => emit_bool_op(bool_op, args, context),
@@ -245,13 +243,43 @@ fn emit_runtime_call<'ctx>(
     args: &[AnyValueEnum<'ctx>],
     context: &CodeGenContext<'ctx>,
 ) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
-    let function = runtime_function(op, runtime, context)?;
     // Look up the result type before emitting the call, so a failure leaves the block as it was.
     let result = match op.returns() {
         [] => None,
         [result] => Some(result),
         _ => return Err(CodeGenError::Unimplemented),
     };
+    let buffer = call_runtime(op, runtime, args, context)?;
+    Ok(match result {
+        Some(result) => load_slot(buffer, 0, result, "result", context)?.as_any_value_enum(),
+        // An operation without results is only ever a statement, which ignores this.
+        None => context.context.i32_type().const_zero().as_any_value_enum(),
+    })
+}
+
+pub(super) fn multi_result_call<'ctx>(
+    op: &ResolvedOp,
+    args: &[TypedExpression],
+    context: &CodeGenContext<'ctx>,
+) -> Result<inkwell::values::PointerValue<'ctx>, CodeGenError> {
+    let Implementation::Runtime(runtime) = op.op().implementation else {
+        return Err(CodeGenError::UnsupportedType);
+    };
+    check_arg_count(op, args.len())?;
+    let values = evaluate_all(args, context)?
+        .into_iter()
+        .map(|v| v.as_any_value_enum())
+        .collect::<Vec<_>>();
+    call_runtime(op, runtime, &values, context)
+}
+
+fn call_runtime<'ctx>(
+    op: &ResolvedOp,
+    runtime: RuntimeFn,
+    args: &[AnyValueEnum<'ctx>],
+    context: &CodeGenContext<'ctx>,
+) -> Result<inkwell::values::PointerValue<'ctx>, CodeGenError> {
+    let function = runtime_function(op, runtime, context)?;
     let mut call_args = op
         .op()
         .args
@@ -267,6 +295,7 @@ fn emit_runtime_call<'ctx>(
             | OpType::Real
             | OpType::Char
             | OpType::String
+            | OpType::Date
             | OpType::FileName
             | OpType::CharArray
             | OpType::ElemArray
@@ -294,16 +323,11 @@ fn emit_runtime_call<'ctx>(
         })
         .collect();
     signals.sort_by(|a, b| a.name.cmp(&b.name));
-    let buffer = call_routine(function, &call_args, &signals, context)?;
-    Ok(match result {
-        Some(result) => load_slot(buffer, 0, result, "result", context)?.as_any_value_enum(),
-        // An operation without results is only ever a statement, which ignores this.
-        None => context.context.i32_type().const_zero().as_any_value_enum(),
-    })
+    call_routine(function, &call_args, &signals, context)
 }
 
 /// Find the runtime function's declaration in the module, declaring it on first use.
-fn runtime_function<'ctx>(
+pub(super) fn runtime_function<'ctx>(
     op: &ResolvedOp,
     runtime: RuntimeFn,
     context: &CodeGenContext<'ctx>,
@@ -324,6 +348,7 @@ fn runtime_function<'ctx>(
                 | OpType::Real
                 | OpType::Char
                 | OpType::String
+                | OpType::Date
                 | OpType::FileName
                 | OpType::CharArray
                 | OpType::ElemArray
@@ -376,6 +401,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
         | TypeSpec::Iterator(_)
+        | TypeSpec::Date
         | TypeSpec::FileName
         | TypeSpec::Stream
         | TypeSpec::Cluster(_) => 8,
@@ -418,6 +444,7 @@ pub(super) fn encode_word<'ctx>(
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
         | TypeSpec::Iterator(_)
+        | TypeSpec::Date
         | TypeSpec::FileName
         | TypeSpec::Stream => context
             .builder
@@ -456,6 +483,7 @@ pub(super) fn decode_word<'ctx>(
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
         | TypeSpec::Iterator(_)
+        | TypeSpec::Date
         | TypeSpec::FileName
         | TypeSpec::Stream => context
             .builder
@@ -715,6 +743,7 @@ mod tests {
             (TypeSpec::Int, 8),
             (TypeSpec::Real, 8),
             (TypeSpec::String, 8),
+            (TypeSpec::Date, 8),
             (TypeSpec::FileName, 8),
             (array(TypeSpec::Int), 8),
             (TypeSpec::Record(fields()), 8),

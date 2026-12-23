@@ -9,6 +9,8 @@ extern "C"
 {
     // Private compiler/runtime entry points, not for native code.
     uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const void *mode);
+    uint32_t CLU_RT_stream_get_date(clu_slot *out, void *stream);
+    uint32_t CLU_RT_stream_set_date(clu_slot *out, void *stream, const void *date);
     uint32_t CLU_RT_stream_get_name(clu_slot *out, const void *stream);
     uint32_t CLU_RT_stream_create_input(clu_slot *out, const void *string);
     uint32_t CLU_RT_stream_create_output(clu_slot *out);

@@ -1,7 +1,7 @@
 //! CLU library support for abstractions and their calling conventions.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 
 use crate::parser::ast;
@@ -98,6 +98,7 @@ pub struct Library {
     generators: BTreeMap<String, Vec<Parameter>>,
     pub(super) requirements: BTreeMap<String, Vec<super::requirements::Requirement>>,
     equates: HashMap<String, Binding>,
+    shadowed_clocks: BTreeSet<&'static str>,
 }
 
 fn dependency(e: &SemanticError) -> Option<&str> {
@@ -167,6 +168,31 @@ impl Library {
         Ok(())
     }
 
+    /// An equate or a signature can name a procedure before its module is
+    /// registered. Hide clocks up front so normal dependency resolution wins.
+    pub fn for_modules<'a>(modules: impl IntoIterator<Item = &'a ast::Module>) -> Self {
+        let mut lib = Self::new();
+        for module in modules {
+            lib.hide_clocks(module);
+        }
+        lib
+    }
+
+    fn hide_clocks(&mut self, module: &ast::Module) {
+        for item in &module.components {
+            if let Some(clock) = super::builtins::clock(item.node.name()) {
+                self.shadowed_clocks.insert(clock.op().name);
+            }
+        }
+    }
+
+    pub(super) fn clock(&self, name: &str) -> Option<super::builtins::ResolvedOp> {
+        if self.shadowed_clocks.contains(name) || self.lib.contains_key(name) {
+            return None;
+        }
+        super::builtins::clock(name)
+    }
+
     /// Look up a proc by name.
     pub fn get_proc(&self, name: &str) -> Result<&Abstraction, LibraryError> {
         match self.lib.get(name) {
@@ -210,6 +236,7 @@ impl Library {
     /// purely local definitions, including module equates that hide file equates.
     pub(super) fn builtin_type(name: &str) -> Option<&'static Binding> {
         match name {
+            "date" => Some(&Binding::Type(TypeSpec::Date)),
             "file_name" => Some(&Binding::Type(TypeSpec::FileName)),
             "stream" => Some(&Binding::Type(TypeSpec::Stream)),
             _ => None,
@@ -293,7 +320,11 @@ impl Library {
         mod_name: &str,
         module: &ast::Module,
     ) -> Result<(), LibraryError> {
-        self.register(mod_name, module, &[(Cow::Borrowed(mod_name), module)])
+        let previous = self.shadowed_clocks.clone();
+        self.hide_clocks(module);
+        let result = self.register(mod_name, module, &[(Cow::Borrowed(mod_name), module)]);
+        self.shadowed_clocks = previous;
+        result
     }
 
     pub(crate) fn register(

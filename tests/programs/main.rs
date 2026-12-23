@@ -6,6 +6,7 @@ mod common;
 mod any;
 mod arrays;
 mod clusters;
+mod dates;
 mod equates;
 mod evaluation;
 mod exceptions;

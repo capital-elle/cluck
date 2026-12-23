@@ -103,6 +103,7 @@ TEST(TypeDescriptorTest, BuiltInTypesHaveTheirSlotWidthAndScanning)
     const Expected expected[] = {
         {&CLU_RT_type_null, 1, 0},   {&CLU_RT_type_bool, 1, 0},   {&CLU_RT_type_char, 1, 0},
         {&CLU_RT_type_int, 8, 0},    {&CLU_RT_type_real, 8, 0},   {&CLU_RT_type_string, 8, 1},
+        {&CLU_RT_type_date, 8, 1},
         {&CLU_RT_type_file_name, 8, 1},
         {&CLU_RT_type_stream, 8, 1},
         {&CLU_RT_type_any, 8, 1},

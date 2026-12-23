@@ -192,6 +192,8 @@ fn runtime_bundles_collector_even_when_separate_archives_exist() {
         object.as_os_str().to_owned(),
         runtime.join("libcluck.a").into_os_string(),
     ];
+    #[cfg(target_os = "macos")]
+    expected.extend(["-framework".into(), "CoreFoundation".into()]);
     #[cfg(target_os = "linux")]
     expected.push("-ldl".into());
     #[cfg(all(unix, not(any(target_os = "macos", target_os = "haiku"))))]

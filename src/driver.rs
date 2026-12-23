@@ -98,7 +98,7 @@ pub fn compile(cli: &Cli) -> Result<Vec<back_end::EmittedFiles>, CompilationFail
     if equate_file_failed {
         return Err(CompilationFailed);
     }
-    let mut lib = semantic::library::Library::new();
+    let mut lib = semantic::library::Library::for_modules(modules.iter().map(|m| &m.ast));
     for file in &equate_files {
         if let Err(e) = lib.process_equate_file(&file.equates) {
             eprintln!(

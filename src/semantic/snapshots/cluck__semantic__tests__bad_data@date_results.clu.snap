@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/date_results.clu
+---
+src: |
+  start_up = proc ()
+      d, m, y, h, mi, s: int := date$get_all_with_tz(now())
+  end start_up
+err: |
+  wrong number of values in assignment: expected 6, got 7 at line 2, columns 5-6

@@ -1,0 +1,4 @@
+zone = proc () returns (string)
+    d, m, y, h, mi, s: int, tz: string := date$get_all_with_tz(now_utc())
+    return (tz)
+end zone

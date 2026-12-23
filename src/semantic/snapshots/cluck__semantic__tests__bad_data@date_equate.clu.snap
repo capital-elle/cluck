@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/date_equate.clu
+---
+src: |
+  start_up = proc ()
+      d = date$create(5, 1, 1978, 1, 2, 3)
+  end start_up
+err: |
+  'date$create' cannot be used in a constant expression at line 2, columns 9-41

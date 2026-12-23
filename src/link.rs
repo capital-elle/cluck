@@ -56,6 +56,8 @@ impl LinkOptions {
         } else {
             command.arg("-lcluck");
         }
+        #[cfg(target_os = "macos")]
+        command.args(["-framework", "CoreFoundation"]);
         #[cfg(target_os = "linux")]
         command.arg("-ldl");
         // Real `**` and `//` can lower to `pow` and `fmod`, which C drivers don't link implicitly.

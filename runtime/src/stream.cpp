@@ -1,4 +1,5 @@
 #include "stream.h"
+#include "date_internal.h"
 #include "file_name.h"
 #include "stream_internal.h"
 #include "string_internal.h"
@@ -377,9 +378,91 @@ extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const vo
         return signal_message(out, not_possible, std::strerror(error));
     }
 
+    // Appendix III.4 dates a storage file on append even if there is no subsequent write.
+    if (appending && regular) {
+        const timespec times[2] = {{0, UTIME_OMIT}, {0, UTIME_NOW}};
+        // A writer who doesn't own the file may only set both timestamps to now.
+        if (futimens(descriptor, times) != 0 &&
+            !(errno == EPERM && futimens(descriptor, nullptr) == 0)) {
+            const int error = errno;
+            std::fclose(file);
+            return signal_message(out, not_possible, std::strerror(error));
+        }
+    }
     stream->path = path_string;
     stream->file = file;
     out[0].p = stream;
+    return CLU_RT_NORMAL;
+}
+
+namespace
+{
+uint32_t dated_file(clu_slot *out, RuntimeStream *stream, struct stat &info)
+{
+    if (stream->closed()) {
+        return signal_message(out, not_possible, "stream is closed");
+    }
+    auto *file = stream->file;
+    if (file == nullptr) {
+        return signal_message(out, not_possible, "string streams have no date");
+    }
+    if (fstat(fileno(file), &info) != 0) {
+        return signal_message(out, not_possible, std::strerror(errno));
+    }
+    if (!S_ISREG(info.st_mode)) {
+        return signal_message(out, not_possible, "stream is not a storage file");
+    }
+    return CLU_RT_NORMAL;
+}
+} // namespace
+
+extern "C" uint32_t CLU_RT_stream_get_date(clu_slot *out, void *handle)
+{
+    struct stat info;
+    auto status = dated_file(out, static_cast<RuntimeStream *>(handle), info);
+    if (status != CLU_RT_NORMAL) {
+        return status;
+    }
+    status = cluck::local_date(out, info.st_mtime);
+    return status == CLU_RT_FIRST_SIGNAL
+               ? signal_message(out, not_possible, "cannot represent file date")
+               : status;
+}
+
+extern "C" uint32_t CLU_RT_stream_set_date(clu_slot *out, void *handle, const void *date)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    struct stat info;
+    auto status = dated_file(out, stream, info);
+    if (status != CLU_RT_NORMAL) {
+        return status;
+    }
+    timespec times[2] = {{0, UTIME_OMIT}, {0, 0}};
+    if (!cluck::file_time(date, times[1].tv_sec)) {
+        return signal_message(out, not_possible, "date out of range");
+    }
+    // Buffered output flushed by close would overwrite the requested time.
+    errno = 0;
+    if (stream->writable && std::fflush(stream->file) != 0) {
+        return signal_io_error(out, not_possible, stream->file, errno);
+    }
+    const int descriptor = fileno(stream->file);
+    struct stat stored;
+    if (futimens(descriptor, times) != 0 || fstat(descriptor, &stored) != 0) {
+        return signal_message(out, not_possible, std::strerror(errno));
+    }
+    // Some filesystems silently clamp a timestamp even when it fits in time_t.
+    if (stored.st_mtime != times[1].tv_sec) {
+#ifdef __APPLE__
+        times[1] = info.st_mtimespec;
+#else
+        times[1] = info.st_mtim;
+#endif
+        if (futimens(descriptor, times) != 0) {
+            return signal_message(out, not_possible, "cannot restore original file date");
+        }
+        return signal_message(out, not_possible, "file date was not stored exactly");
+    }
     return CLU_RT_NORMAL;
 }
 

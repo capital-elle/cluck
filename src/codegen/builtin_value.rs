@@ -9,7 +9,7 @@ use super::error::CodeGenError;
 use super::module::{signature_type, RoutineDef};
 use super::routine_value::{define_record, emit_adapter, entry_type, routine_record};
 use super::{CodeGenContext, Outputs, Signature};
-use crate::semantic::builtins::{Implementation, ResolvedOp};
+use crate::semantic::builtins::{Implementation, OpType, ResolvedOp};
 use crate::semantic::sem_tree::{
     Body, Decl, Expression, FormalId, HandlerArgs, Parameter, Primary, RoutineBody, Statement,
     TypeSpec, TypedExpression, WhenHandler,
@@ -83,9 +83,22 @@ fn emit_procedure_entry<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
     let signature = op.routine_type();
-    // No built-in operation returns more than one result.
     if signature.results.len() > 1 {
-        return Err(CodeGenError::Unimplemented);
+        // Both callers use the same result slots. Adapt the word arguments and
+        // let the runtime write directly into the caller's buffer.
+        let Implementation::Runtime(runtime) = op.op().implementation else {
+            return Err(CodeGenError::UnsupportedType);
+        };
+        if runtime.elem_size || op.op().args.contains(&OpType::Elem) {
+            return Err(CodeGenError::Unimplemented);
+        }
+        let function = super::builtin::runtime_function(op, runtime, context)?;
+        let signature = Signature {
+            args: signature.args,
+            outputs: Outputs::Returns(signature.results),
+            signals: signature.signals,
+        };
+        return emit_adapter(name, function, &signature, context);
     }
     let arg_list: Vec<Decl> = (1..)
         .zip(&signature.args)

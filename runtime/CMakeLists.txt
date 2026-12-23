@@ -67,6 +67,22 @@ function(add_bdwgc)
 endfunction()
 add_bdwgc()
 
+FetchContent_Declare(
+  cctz
+  URL https://codeload.github.com/google/cctz/tar.gz/refs/tags/v2.5
+  URL_HASH SHA256=47d2d68e7cb5af3296dc7e69b0f4a765589f1b2f4af4b9c42e772414c428b421
+)
+function(add_cctz)
+  set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+  set(BUILD_TESTING OFF)
+  set(BUILD_TOOLS OFF)
+  set(BUILD_EXAMPLES OFF)
+  set(BUILD_SHARED_LIBS OFF)
+  FetchContent_MakeAvailable(cctz)
+  set_target_properties(cctz PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endfunction()
+add_cctz()
+
 # clu/abi.h, the compiler <-> native module contract, lives in the compiler's
 # include directory, one level up in the same repository.
 add_library(clu_abi_headers INTERFACE)
@@ -78,6 +94,7 @@ add_library(cluck
     src/any.cpp
     src/array.cpp
     src/clu_string.cpp
+    src/date.cpp
     src/file_name.cpp
     src/instance.cpp
     src/int.cpp
@@ -88,20 +105,23 @@ add_library(cluck
     src/runtime.cpp
     src/sequence.cpp
     src/stream.cpp
+    src/timezone.cpp
     $<TARGET_OBJECTS:gc>
+    $<TARGET_OBJECTS:cctz>
 )
-# Static-library dependencies are normally separate archives. Include GC's
-# objects directly so callers linking libcluck.a do not also need libgc.a.
-# Retain GC's headers and platform link requirements without linking gc again.
+# Embed both dependencies in libcluck.a so standalone consumers only have to
+# link platform libraries.
 target_include_directories(cluck PRIVATE $<TARGET_PROPERTY:gc,INTERFACE_INCLUDE_DIRECTORIES>)
+target_include_directories(cluck SYSTEM PRIVATE $<TARGET_PROPERTY:cctz,INTERFACE_INCLUDE_DIRECTORIES>)
 target_link_libraries(cluck PUBLIC clu::abi
-    PRIVATE $<TARGET_GENEX_EVAL:gc,$<TARGET_PROPERTY:gc,INTERFACE_LINK_LIBRARIES>>)
+    PRIVATE $<TARGET_GENEX_EVAL:gc,$<TARGET_PROPERTY:gc,INTERFACE_LINK_LIBRARIES>>
+    $<TARGET_PROPERTY:cctz,INTERFACE_LINK_LIBRARIES>)
 # Also support a shared cluck build with the same embedded collector.
 set_target_properties(gc PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 enable_testing()
 include(GoogleTest)
-set(cluck_test_suites any array file_name instance int iterator native_abi real record runtime sequence stream string)
+set(cluck_test_suites any array date file_name instance int iterator native_abi real record runtime sequence stream string)
 foreach(suite IN LISTS cluck_test_suites)
   add_executable(${suite}_tests src/${suite}_test.cpp src/test_runtime.cpp)
   target_include_directories(${suite}_tests PRIVATE $<TARGET_PROPERTY:gc,INTERFACE_INCLUDE_DIRECTORIES>)
@@ -121,7 +141,8 @@ if(cluck_type STREQUAL "STATIC_LIBRARY")
   add_executable(standalone_link_test tests/standalone_link.cpp)
   target_include_directories(standalone_link_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(standalone_link_test PRIVATE clu::abi "$<TARGET_FILE:cluck>"
-      $<TARGET_GENEX_EVAL:gc,$<TARGET_PROPERTY:gc,INTERFACE_LINK_LIBRARIES>>)
+      $<TARGET_GENEX_EVAL:gc,$<TARGET_PROPERTY:gc,INTERFACE_LINK_LIBRARIES>>
+      $<TARGET_PROPERTY:cctz,INTERFACE_LINK_LIBRARIES>)
   add_dependencies(standalone_link_test cluck)
   add_test(NAME standalone_link COMMAND standalone_link_test)
 endif()

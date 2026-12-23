@@ -2327,6 +2327,12 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn unbound_routine(&self, name: &str) -> Result<ConstValue, SemanticError> {
+        if let Some(op) = self.lib.clock(name) {
+            return Ok(ConstValue::Routine {
+                typ: op.value_type(),
+                routine: RoutineName::Builtin(Arc::new(op)),
+            });
+        }
         let (args, results, signals, convention, kind) =
             match self.lib.get_proc(name).or_else(|_| self.lib.get_iter(name)) {
                 Ok(Abstraction::Proc {
@@ -2730,6 +2736,15 @@ impl<'lib> Analyzer<'lib> {
             }
         }
         self.require_instance(name)?;
+        if is_external {
+            if let Some(op) = self.lib.clock(name) {
+                if kind == CallKind::Iterator {
+                    return Err(SemanticError::NotAnIterator(name.clone()));
+                }
+                self.record_external(name)?;
+                return self.process_builtin_call(op, args);
+            }
+        }
         let (formals, results, signals) =
             match self.lib.get_proc(name).or_else(|_| self.lib.get_iter(name)) {
                 Ok(Abstraction::Proc {
