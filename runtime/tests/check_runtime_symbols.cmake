@@ -44,6 +44,7 @@ foreach(symbol
     CLU_RT_file_name_get_dir CLU_RT_file_name_get_name CLU_RT_file_name_get_suffix
     CLU_RT_file_name_get_other CLU_RT_file_name_make_output CLU_RT_file_name_make_temp
     CLU_RT_file_name_equal CLU_RT_file_name_copy
+    CLU_RT_working_dir CLU_RT_set_working_dir CLU_RT_delete_file CLU_RT_rename_file CLU_RT_user_name
     CLU_RT_stream_open CLU_RT_stream_get_name
     CLU_RT_stream_get_date CLU_RT_stream_set_date
     CLU_RT_stream_primary_input CLU_RT_stream_primary_output CLU_RT_stream_error_output
