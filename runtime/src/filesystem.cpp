@@ -14,8 +14,8 @@
 
 namespace
 {
-constexpr uint32_t not_possible = CLU_RT_FIRST_SIGNAL;
-constexpr uint32_t bad_format = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t file_not_possible = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t set_dir_bad_format = CLU_RT_FIRST_SIGNAL;
 constexpr uint32_t set_dir_not_possible = CLU_RT_FIRST_SIGNAL + 1;
 
 uint32_t system_error(clu_slot *out, uint32_t status, int error)
@@ -65,7 +65,7 @@ extern "C" uint32_t CLU_RT_set_working_dir(clu_slot *out, const void *directory)
         return CLU_RT_NORMAL;
     }
     if (std::memchr(clu_string_bytes(dir), 0, size)) {
-        return bad_format;
+        return set_dir_bad_format;
     }
     const char *path;
     if (auto status = clu_string_cstr(out, dir, &path); status != CLU_RT_NORMAL) {
@@ -84,7 +84,7 @@ extern "C" uint32_t CLU_RT_delete_file(clu_slot *out, const void *file)
         return CLU_RT_NORMAL;
     }
     if (errno != ENOENT || !*path) {
-        return system_error(out, not_possible, errno);
+        return system_error(out, file_not_possible, errno);
     }
 
     // ENOENT can also mean a missing parent. Only a missing leaf is harmless (§III.8).
@@ -99,9 +99,9 @@ extern "C" uint32_t CLU_RT_delete_file(clu_slot *out, const void *file)
     }
     struct stat info;
     if (stat(parent, &info) != 0) {
-        return system_error(out, not_possible, errno);
+        return system_error(out, file_not_possible, errno);
     }
-    return S_ISDIR(info.st_mode) ? CLU_RT_NORMAL : system_error(out, not_possible, ENOTDIR);
+    return S_ISDIR(info.st_mode) ? CLU_RT_NORMAL : system_error(out, file_not_possible, ENOTDIR);
 }
 
 extern "C" uint32_t CLU_RT_rename_file(clu_slot *out, const void *from, const void *to)
@@ -114,7 +114,7 @@ extern "C" uint32_t CLU_RT_rename_file(clu_slot *out, const void *from, const vo
         return status;
     }
     return std::rename(source, destination) == 0 ? CLU_RT_NORMAL
-                                                 : system_error(out, not_possible, errno);
+                                                 : system_error(out, file_not_possible, errno);
 }
 
 extern "C" uint32_t CLU_RT_user_name(clu_slot *out)

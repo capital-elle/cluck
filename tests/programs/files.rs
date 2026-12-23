@@ -189,7 +189,7 @@ fn prints_a_table_with_line_numbers() {
 }
 
 #[test]
-fn library_procedures_change_directories_move_files_and_handle_errors() {
+fn runtime_procedures_change_directories_move_files_and_handle_errors() {
     let change = include_str!("../../src/codegen/test_inputs/good/change_directory.clu");
     let program = r#"
         start_up = proc () returns (int)
@@ -207,9 +207,9 @@ fn library_procedures_change_directories_move_files_and_handle_errors() {
             missing_source: bool := false
             move(src, dest)
                 except when not_possible (why: string): missing_source := why ~= "" end
-            if ~missing_source then return (8) end
+            if ~missing_source then return (5) end
             moved: stream := stream$open(dest, "read")
-            if stream$getl(moved) ~= "contents" then return (5) end
+            if stream$getl(moved) ~= "contents" then return (6) end
             stream$close(moved)
             remove: proctype (file_name) signals (not_possible(string)) := delete_file
             remove(src)
@@ -217,13 +217,13 @@ fn library_procedures_change_directories_move_files_and_handle_errors() {
             missing_parent: bool := false
             remove(file_name$parse("missing/file"))
                 except when not_possible (why: string): missing_parent := why ~= "" end
-            if ~missing_parent then return (6) end
+            if ~missing_parent then return (7) end
             cd: proctype (string) signals (not_possible(string), bad_format) := set_working_dir
+            missing_dir: bool := false
             cd("missing")
-                except when not_possible (why: string):
-                    if why = reason then return (0) end
-                end
-            return (7)
+                except when not_possible (why: string): missing_dir := why = reason end
+            if ~missing_dir then return (8) end
+            return (0)
         end start_up
     "#;
     let (dir, output) = run_with(&[change, program].concat(), &[("old", "contents")], "");
