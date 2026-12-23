@@ -5,6 +5,7 @@
 #include "test_strings.h"
 
 #include <gtest/gtest.h>
+#include <time.h>
 
 #include <array>
 #include <cstdio>
@@ -175,15 +176,16 @@ TEST(DateTest, OffsetsAndZoneNames)
 
 TEST(DateTest, ClocksReportInstantsInTheCurrentRange)
 {
-    auto before = std::time(nullptr);
+    timespec before{}, after{};
+    ASSERT_EQ(clock_gettime(CLOCK_REALTIME, &before), 0);
     auto *local = normal(CLU_RT_now).p;
     auto *utc = normal(CLU_RT_now_utc).p;
-    auto after = std::time(nullptr);
+    ASSERT_EQ(clock_gettime(CLOCK_REALTIME, &after), 0);
     for (auto *d : {local, utc}) {
         std::time_t seconds;
         ASSERT_TRUE(cluck::file_time(d, seconds));
-        EXPECT_GE(seconds, before);
-        EXPECT_LE(seconds, after);
+        EXPECT_GE(seconds, before.tv_sec);
+        EXPECT_LE(seconds, after.tv_sec);
     }
     EXPECT_EQ(text_of(normal([&](auto *out) { return CLU_RT_date_get_tz(out, utc); }).p), "UTC");
 }
