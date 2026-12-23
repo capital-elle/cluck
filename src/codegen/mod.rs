@@ -83,6 +83,14 @@ fn codegen_call<'ctx>(
     if expected_results.is_none() {
         return Ok(Vec::new());
     }
+    load_results(buffer, &results, context)
+}
+
+fn load_results<'ctx>(
+    buffer: PointerValue<'ctx>,
+    results: &[sem_tree::TypeSpec],
+    context: &CodeGenContext<'ctx>,
+) -> Result<Vec<BasicValueEnum<'ctx>>, CodeGenError> {
     // The routine's buffer was sized from these results, so every slot index fits a u32.
     results
         .iter()

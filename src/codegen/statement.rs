@@ -1,7 +1,7 @@
 //! Code generation for statements, conditional bodies, and shared statement lists.
 
 use super::any::{convert_all, evaluate_all};
-use super::builtin::codegen_builtin_call;
+use super::builtin::{codegen_builtin_call, multi_result_call};
 use super::error::CodeGenError;
 use super::for_loop::Destination;
 use super::outcome::{
@@ -86,7 +86,21 @@ impl Statement {
                 let values = convert_all(values, &results, types, context)?;
                 store_vars(&vars, values, context)
             }
-            Statement::MultiAssignBuiltinCall { .. } => Err(CodeGenError::Unimplemented),
+            Statement::MultiAssignBuiltinCall { names, op, args } => {
+                if names.len() != op.returns().len() {
+                    return Err(CodeGenError::BuildFailed(format!(
+                        "{op} returns {} results, expected {}",
+                        op.returns().len(),
+                        names.len()
+                    )));
+                }
+                let vars = lookup_vars(names, context)?;
+                let buffer = multi_result_call(op, args, context)?;
+                let values = super::load_results(buffer, op.returns(), context)?;
+                let types = vars.iter().map(|var| &var.typ);
+                let values = convert_all(values, op.returns(), types, context)?;
+                store_vars(&vars, values, context)
+            }
             Statement::For {
                 declares,
                 vars,
@@ -119,7 +133,11 @@ impl Statement {
                 Ok(())
             }
             Statement::BuiltinCall { op, args } => {
-                codegen_builtin_call(op, args, context)?;
+                if op.returns().len() > 1 {
+                    multi_result_call(op, args, context)?;
+                } else {
+                    codegen_builtin_call(op, args, context)?;
+                }
                 Ok(())
             }
         }
