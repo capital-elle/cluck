@@ -71,8 +71,8 @@ support files owned by another user.
 
 ## Compiler Wiring
 
-`src/semantic/library.rs` registers `now` and `now_utc` as native procedures. A program can
-define its own procedure with either name. The compiler checks all modules for these definitions
+`src/semantic/library.rs` registers `now` and `now_utc` as runtime procedures. A top-level
+definition or an equate file can shadow either name. `Library::for_modules` scans all modules
 before resolving equates and signatures, so source file order does not affect the choice.
 
 `src/semantic/builtins.rs` registers the operations of `date`, `stream$get_date` and

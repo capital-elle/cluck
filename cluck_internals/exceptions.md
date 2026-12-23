@@ -509,7 +509,7 @@ A header in libcluck defines constants for the status numbers. `CLU_RT_NORMAL` i
 `CLU_RT_FAILURE` is 1, and each operation defines constants for its own signals, such as
 `CLU_RT_INT_PARSE_BAD_FORMAT` (2) and `CLU_RT_INT_PARSE_OVERFLOW` (3). The compiler derives the same
 numbers by sorting signals by name. Type operations declare their signals in
-`src/semantic/builtins.rs` and top-level procedures in `src/semantic/library.rs`. For example,
+`src/semantic/builtins.rs` and runtime procedures in `src/semantic/library.rs`. For example,
 `set_working_dir` returns 2 for `bad_format` and 3 for `not_possible(string)`. In the latter case,
 the caller reads the message from slot 0.
 

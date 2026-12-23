@@ -732,7 +732,7 @@ Change them together when the calling convention changes, then rebuild all CLU o
 
 During development, rebuild all CLU objects and libcluck together after ABI changes. Older
 v1 objects may omit required operation tables or use static records for constructed built-ins.
-Older objects may also use type-qualified records for top-level procedures such as `now`.
+Older objects may also use type-qualified records for runtime procedures such as `now`.
 Mixing the two names gives the same procedure two addresses, so equality across modules fails.
 The linker cannot distinguish these objects from current v1 objects.
 
