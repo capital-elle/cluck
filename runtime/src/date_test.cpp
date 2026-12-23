@@ -164,6 +164,7 @@ TEST(DateTest, OffsetsAndZoneNames)
     EXPECT_EQ(formatted(convert(d, "Z")), "31 December 2025 18:45:00");
     EXPECT_EQ(formatted(convert(d, "Australia/Sydney")), "1 January 2026 05:45:00");
     for (const char *zone : {"", "/etc/localtime", "../UTC", "Europe//London", "Mars/Olympus",
+                             "europe/London", "Europe/london", "America/argentina/Buenos_Aires",
                              "BST", "+24:00", "-01:60", "right/UTC", "libc:localtime"}) {
         SCOPED_TRACE(zone);
         clu_slot out[1]{};

@@ -3,6 +3,7 @@
 #include "string_internal.h"
 
 #include <cctz/time_zone.h>
+#include <dirent.h>
 #include <gc.h>
 #include <sys/stat.h>
 
@@ -61,29 +62,43 @@ std::string_view text(const void *handle)
     return {reinterpret_cast<const char *>(cluck::string_bytes(s)), static_cast<size_t>(s->size)};
 }
 
-cluck::RuntimeString *intern_zone_name(std::string_view label)
+struct ZoneEntry
 {
-    struct Entry
-    {
-        cluck::RuntimeString *name;
-        Entry *next;
-    };
+    cluck::RuntimeString *name;
+    ZoneEntry *next;
+};
+
+ZoneEntry *&zone_bucket(std::string_view label)
+{
     // The collector scans the static buckets and follows the chains to the strings.
-    static std::array<Entry *, 256> buckets{};
-    auto &head = buckets[std::hash<std::string_view>{}(label) % buckets.size()];
-    for (auto *entry = head; entry; entry = entry->next) {
+    static std::array<ZoneEntry *, 256> buckets{};
+    return buckets[std::hash<std::string_view>{}(label) % buckets.size()];
+}
+
+cluck::RuntimeString *find_zone_name(std::string_view label)
+{
+    for (auto *entry = zone_bucket(label); entry; entry = entry->next) {
         if (text(entry->name) == label) {
             return entry->name;
         }
+    }
+    return nullptr;
+}
+
+cluck::RuntimeString *intern_zone_name(std::string_view label)
+{
+    if (auto *existing = find_zone_name(label)) {
+        return existing;
     }
     auto *name = cluck::new_string(reinterpret_cast<const uint8_t *>(label.data()), label.size());
     if (!name) {
         return nullptr;
     }
-    auto *entry = static_cast<Entry *>(GC_MALLOC(sizeof(Entry)));
+    auto *entry = static_cast<ZoneEntry *>(GC_MALLOC(sizeof(ZoneEntry)));
     if (!entry) {
         return nullptr;
     }
+    auto &head = zone_bucket(label);
     *entry = {name, head};
     head = entry;
     return name;
@@ -118,6 +133,34 @@ std::optional<Zone> fixed_zone(std::string_view name)
     return zone;
 }
 
+// stat can accept the wrong case. Check directory entries so aliases keep their own spelling.
+bool exact_zone_name(const char *root, std::string_view name)
+{
+    std::string directory(root);
+    for (;;) {
+        const auto slash = name.find('/');
+        const auto component = name.substr(0, slash);
+        auto *dir = opendir(directory.c_str());
+        if (!dir) {
+            return false;
+        }
+        bool found = false;
+        while (auto *entry = readdir(dir)) {
+            if (component == entry->d_name) {
+                found = true;
+                break;
+            }
+        }
+        closedir(dir);
+        if (!found || slash == name.npos) {
+            return found;
+        }
+        directory += '/';
+        directory += component;
+        name.remove_prefix(slash + 1);
+    }
+}
+
 std::optional<Zone> named_zone(std::string_view name, bool allow_alias = false)
 {
     // cctz also accepts file paths and caches failed lookups indefinitely.
@@ -129,11 +172,15 @@ std::optional<Zone> named_zone(std::string_view name, bool allow_alias = false)
         return std::nullopt;
     }
     const auto *dir = std::getenv("TZDIR");
-    std::string path = dir && *dir ? dir : "/usr/share/zoneinfo";
+    const char *root = dir && *dir ? dir : "/usr/share/zoneinfo";
+    std::string path = root;
     path += '/';
     path += name;
     struct stat info;
     if (stat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode)) {
+        return std::nullopt;
+    }
+    if (!find_zone_name(name) && !exact_zone_name(root, name)) {
         return std::nullopt;
     }
     Zone zone;
