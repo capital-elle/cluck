@@ -1,0 +1,10 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/signature_misspelled_type_equate.clu
+---
+src: |
+  my_int = intr
+  p = proc (x: my_int) end p
+err: |
+  undefined symbol 'intr' at line 1, columns 10-14

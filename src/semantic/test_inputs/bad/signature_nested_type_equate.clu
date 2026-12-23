@@ -1,0 +1,5 @@
+element = intr
+p = proc () returns (items)
+    items = array[item]
+    item = element
+end p

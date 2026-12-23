@@ -1,0 +1,2 @@
+my_int = intr
+p = proc (x: my_int) end p

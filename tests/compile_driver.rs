@@ -274,6 +274,30 @@ fn an_equate_file_that_fails_to_parse_stops_before_its_uses_are_checked() {
 }
 
 #[test]
+fn a_routine_used_as_a_type_does_not_import_errors_from_its_signature() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("caller.clu"),
+        "item = later\np = proc (x: item) end p\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("other.clu"),
+        "later = proc (y: missing) end later\n",
+    )
+    .unwrap();
+
+    let result = compile(dir, true, &["--no-write", "caller.clu", "other.clu"]);
+    assert!(!result.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&result.stderr),
+        "Error building library entry for caller.clu: 'item' is not a type at line 2, columns 1-2\n\
+         Error building library entry for other.clu: undefined symbol 'missing' at line 1, columns 1-6\n"
+    );
+}
+
+#[test]
 fn a_signature_constant_can_name_an_operation_from_a_later_file() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
