@@ -1,3 +1,4 @@
+#include "date.h"
 #include "file_name.h"
 #include "runtime.h"
 #include "stream.h"
@@ -683,6 +684,70 @@ class StreamFileTest : public testing::Test
     fs::path directory_;
 };
 } // namespace
+
+TEST_F(StreamFileTest, SettingTheDateFlushesOutputAndPreservesAccessTime)
+{
+    auto *s = opened(at("stamp"), "write");
+    auto *stamp = normal([](auto *out) {
+                      return CLU_RT_date_create_with_tz(out, 1, 1, 1970, 1, 0, 0, make("+01:00"));
+                  }).p;
+    putc(s, 'x');
+    const timespec times[2] = {{123456789, 0}, {0, UTIME_OMIT}};
+    ASSERT_EQ(utimensat(AT_FDCWD, at("stamp").c_str(), times, 0), 0);
+    struct stat before, after;
+    ASSERT_EQ(stat(at("stamp").c_str(), &before), 0);
+    normal([&](auto *out) { return CLU_RT_stream_set_date(out, s, stamp); });
+    run(CLU_RT_stream_close, s);
+    ASSERT_EQ(stat(at("stamp").c_str(), &after), 0);
+    EXPECT_EQ(after.st_atime, before.st_atime);
+    EXPECT_EQ(after.st_mtime, 0);
+    auto *input = opened(at("stamp"), "read");
+    auto *read = normal([&](auto *out) { return CLU_RT_stream_get_date(out, input); }).p;
+    EXPECT_TRUE(normal_bool([&](auto *out) { return CLU_RT_date_same_instant(out, stamp, read); }));
+    run(CLU_RT_stream_close, input);
+    auto *append = opened(at("stamp"), "append");
+    ASSERT_EQ(stat(at("stamp").c_str(), &after), 0);
+    EXPECT_GT(after.st_mtime, 0);
+    run(CLU_RT_stream_close, append);
+}
+
+TEST_F(StreamFileTest, AnOutOfRangeDateCannotSilentlyChangeTheTimestamp)
+{
+    auto *s = opened(at("stamp"), "write");
+    struct stat before, after;
+    ASSERT_EQ(stat(at("stamp").c_str(), &before), 0);
+    for (int64_t year : {1000000000000LL, 3000LL}) {
+        auto *stamp = normal([&](auto *out) {
+                          return CLU_RT_date_create_with_tz(out, 1, 1, year, 0, 0, 0, make("UTC"));
+                      }).p;
+        clu_slot out[1]{};
+        auto status = CLU_RT_stream_set_date(out, s, stamp);
+        ASSERT_EQ(stat(at("stamp").c_str(), &after), 0);
+        if (status == CLU_RT_NORMAL) {
+            EXPECT_EQ(year, 3000);
+            EXPECT_EQ(after.st_mtime, 32503680000LL);
+        } else {
+            EXPECT_EQ(status, CLU_RT_FIRST_SIGNAL);
+            EXPECT_EQ(after.st_mtime, before.st_mtime);
+        }
+    }
+    run(CLU_RT_stream_close, s);
+}
+
+TEST(StreamTest, OnlyOpenStorageFilesHaveDates)
+{
+    void *closed = cluck::new_stream(std::tmpfile(), true, false);
+    run(CLU_RT_stream_close, closed);
+    void *device = cluck::new_stream(std::fopen("/dev/null", "r"), true, false);
+    auto *now = normal(CLU_RT_now).p;
+    for (void *s : {closed, device, string_input("")}) {
+        EXPECT_FALSE(
+            signalled(2, [&](auto *out) { return CLU_RT_stream_get_date(out, s); }).empty());
+        EXPECT_FALSE(
+            signalled(2, [&](auto *out) { return CLU_RT_stream_set_date(out, s, now); }).empty());
+    }
+    run(CLU_RT_stream_close, device);
+}
 
 TEST_F(StreamFileTest, EachModeOpensTheFileItsOwnWay)
 {

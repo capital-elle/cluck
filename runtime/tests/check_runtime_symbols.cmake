@@ -43,6 +43,7 @@ foreach(symbol
     CLU_RT_file_name_get_other CLU_RT_file_name_make_output CLU_RT_file_name_make_temp
     CLU_RT_file_name_equal CLU_RT_file_name_copy
     CLU_RT_stream_open CLU_RT_stream_get_name
+    CLU_RT_stream_get_date CLU_RT_stream_set_date
     CLU_RT_stream_primary_input CLU_RT_stream_primary_output CLU_RT_stream_error_output
     CLU_RT_stream_can_read CLU_RT_stream_can_write CLU_RT_stream_is_closed
     CLU_RT_stream_getc CLU_RT_stream_peekc CLU_RT_stream_empty CLU_RT_stream_getl
