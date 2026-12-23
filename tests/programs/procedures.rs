@@ -665,3 +665,35 @@ fn recursion_can_change_the_type_and_forward_constant_parameters() {
     );
     assert_eq!(result, (String::new(), Some(42)));
 }
+
+#[test]
+fn free_library_procedures_keep_their_identity_across_modules() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("other.clu"),
+        r#"who = proc () returns (proctype () returns (string))
+            return (user_name)
+        end who
+        clock = proc () returns (proctype () returns (date))
+            return (now_utc)
+        end clock"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("main.clu"),
+        r#"start_up = proc () returns (int)
+            identify = user_name
+            if who() ~= identify cor who() = working_dir then return (1) end
+            if clock() ~= now_utc cor clock() = now then return (2) end
+            if who()() ~= user_name() then return (3) end
+            if clock()().tz ~= "UTC" then return (4) end
+            return (0)
+        end start_up"#,
+    )
+    .unwrap();
+    let output = Command::new(common::build_in(dir, &["main.clu", "other.clu"], &[]))
+        .output()
+        .unwrap();
+    assert_eq!(stdout_and_exit_code(output), (String::new(), Some(0)));
+}

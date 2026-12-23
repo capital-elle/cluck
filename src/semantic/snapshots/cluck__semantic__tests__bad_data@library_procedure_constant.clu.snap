@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/library_procedure_constant.clu
+---
+src: |
+  current = proc () returns (string)
+      wd = working_dir
+      here = wd()
+      return (here)
+  end current
+err: |
+  'wd' cannot be used in a constant expression at line 3, columns 12-16

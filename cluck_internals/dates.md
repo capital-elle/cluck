@@ -71,8 +71,12 @@ support files owned by another user.
 
 ## Compiler Wiring
 
-`date` operations, `stream$get_date`, `stream$set_date`, and the free clock procedures `now` and
-`now_utc` are registered in `src/semantic/builtins.rs` against the C-linkage runtime entry points
-declared in `runtime/src/date.h` and `runtime/src/stream.h`. Component-selection shorthand such as
+`src/semantic/library.rs` registers `now` and `now_utc` as native procedures. A program can
+define its own procedure with either name. The compiler checks all modules for these definitions
+before resolving equates and signatures, so source file order does not affect the choice.
+
+`src/semantic/builtins.rs` registers the operations of `date`, `stream$get_date` and
+`stream$set_date`. The C-linkage entry points are declared in `runtime/src/date.h` and
+`runtime/src/stream.h`. Component-selection shorthand such as
 `d.day`, `d.tz`, `d.utc_offset`, `d.fold`, and `f.date` resolves automatically through `get_<name>`
 and `set_<name>` in `src/semantic/analyzer.rs`.

@@ -508,9 +508,10 @@ caller loads them.
 A header in libcluck defines constants for the status numbers. `CLU_RT_NORMAL` is 0,
 `CLU_RT_FAILURE` is 1, and each operation defines constants for its own signals, such as
 `CLU_RT_INT_PARSE_BAD_FORMAT` (2) and `CLU_RT_INT_PARSE_OVERFLOW` (3). The compiler derives the same
-numbers by sorting the `signals` list in `src/semantic/builtins.rs`. A test in `builtins.rs` pins
-the status number of every signal for every runtime operation, so a mismatch fails the test suite.
-That gives the same check that function signatures have today.
+numbers by sorting signals by name. Type operations declare their signals in
+`src/semantic/builtins.rs` and top-level procedures in `src/semantic/library.rs`. For example,
+`set_working_dir` returns 2 for `bad_format` and 3 for `not_possible(string)`. In the latter case,
+the caller reads the message from slot 0.
 
 The `signals` list in `builtins.rs` follows the manual's order, which isn't always alphabetical:
 `int$div` lists `zero_divide` before `overflow`. Appendix II says the order in which an operation

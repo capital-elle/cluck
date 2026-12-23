@@ -1,0 +1,40 @@
+---
+source: src/codegen/mod.rs
+assertion_line: 898
+expression: s
+input_file: src/codegen/test_inputs/good/runtime_procedure_value.clu
+---
+src: |
+  clock = proc () returns (proctype () returns (date))
+      return (now_utc)
+  end clock
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  $CLU_v1_runtime.CLU_RT_now_utc.value = comdat any
+
+  @CLU_v1_runtime.CLU_RT_now_utc.value = linkonce_odr constant { ptr, ptr } { ptr @CLU_v1_runtime.CLU_RT_now_utc.word, ptr null }, comdat
+  @CLU_v1_proc_clock.value = constant { ptr, ptr } { ptr @CLU_v1_proc_clock.word, ptr null }
+
+  declare i32 @CLU_RT_now_utc(ptr)
+
+  define i32 @CLU_v1_proc_clock(ptr %out) {
+  entry:
+    store ptr @CLU_v1_runtime.CLU_RT_now_utc.value, ptr %out, align 8
+    ret i32 0
+  }
+
+  define private i32 @CLU_v1_runtime.CLU_RT_now_utc.word(ptr %out, ptr %inst) comdat($CLU_v1_runtime.CLU_RT_now_utc.value) {
+  entry:
+    %status = call i32 @CLU_RT_now_utc(ptr %out)
+    ret i32 %status
+  }
+
+  define private i32 @CLU_v1_proc_clock.word(ptr %out, ptr %inst) {
+  entry:
+    %status = call i32 @CLU_v1_proc_clock(ptr %out)
+    ret i32 %status
+  }

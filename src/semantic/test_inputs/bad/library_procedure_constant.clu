@@ -1,0 +1,5 @@
+current = proc () returns (string)
+    wd = working_dir
+    here = wd()
+    return (here)
+end current

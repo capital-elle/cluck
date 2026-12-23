@@ -203,6 +203,11 @@ fn library_procedures_change_directories_move_files_and_handle_errors() {
             dest: file_name := file_name$parse("new")
             set_working_dir(file_name$get_dir(src))
             rename_file(src, dest)
+            move: proctype (file_name, file_name) signals (not_possible(string)) := rename_file
+            missing_source: bool := false
+            move(src, dest)
+                except when not_possible (why: string): missing_source := why ~= "" end
+            if ~missing_source then return (8) end
             moved: stream := stream$open(dest, "read")
             if stream$getl(moved) ~= "contents" then return (5) end
             stream$close(moved)

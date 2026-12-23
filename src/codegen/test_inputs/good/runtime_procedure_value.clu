@@ -1,0 +1,3 @@
+clock = proc () returns (proctype () returns (date))
+    return (now_utc)
+end clock

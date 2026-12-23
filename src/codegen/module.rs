@@ -504,6 +504,28 @@ mod tests {
     }
 
     #[test]
+    fn a_captured_clock_and_a_later_local_definition_have_separate_targets() {
+        use crate::semantic::library::Library;
+        use crate::testing::utils::{analyze_with_library, register_equate_file_str};
+
+        let mut library = Library::new();
+        register_equate_file_str(&mut library, "saved = now").unwrap();
+        let module = analyze_with_library(
+            "now = proc () returns (int) return (42) end now
+             both = proc () returns (date, int) return (saved(), now()) end both",
+            "local",
+            &mut library,
+        )
+        .unwrap();
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "local");
+        module.codegen(&context).unwrap();
+        context.module.verify().unwrap();
+        assert!(context.module.get_function("CLU_RT_now").is_some());
+        assert!(context.module.get_function(&proc_symbol("now")).is_some());
+    }
+
+    #[test]
     fn local_iterators_are_declared_before_the_first_body() {
         let (module, _) = analyze_str(
             "first = proc () end first
