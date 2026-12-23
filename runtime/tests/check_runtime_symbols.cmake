@@ -15,6 +15,7 @@ foreach(symbol
     CLU_RT_int_from_to CLU_RT_int_from_to_by CLU_RT_string_chars
     CLU_RT_array_elements CLU_RT_array_indexes CLU_RT_sequence_elements CLU_RT_sequence_indexes
     CLU_RT_real_parse CLU_RT_real_unparse CLU_RT_real_exponent CLU_RT_real_mantissa
+    CLU_RT_e_form CLU_RT_f_form CLU_RT_g_form
     CLU_RT_fields_compare CLU_RT_fields_copy CLU_RT_tagged_compare
     CLU_RT_tagged_copy CLU_RT_fields_get CLU_RT_fields_set
     CLU_RT_shallow_copy CLU_RT_fields_replace CLU_RT_tagged_change
