@@ -8,8 +8,8 @@ src: |
       clock = now_utc
       t: date := clock()
       stream$set_date(f, t)
-      d, m, y, h, mi, s: int, tz: string := date$get_all_with_tz(f.date)
-      return (date$create_with_tz(d, m, y, h, mi, s, tz))
+      d, m, y, h, mi, s: int, tz: string, fold: int := date$get_all_with_fold(f.date)
+      return (date$create_with_fold(d, m, y, h, mi, s, tz, fold))
   end stamp
 res: |-
   Module {
@@ -121,6 +121,10 @@ res: |-
                                       "tz",
                                       String,
                                   ),
+                                  (
+                                      "fold",
+                                      Int,
+                                  ),
                               ],
                               assign: MultiAssignBuiltinCall {
                                   names: [
@@ -131,9 +135,10 @@ res: |-
                                       "mi",
                                       "s",
                                       "tz",
+                                      "fold",
                                   ],
                                   op: ResolvedOp(
-                                      date$get_all_with_tz,
+                                      date$get_all_with_fold,
                                       Date,
                                   ),
                                   args: [
@@ -168,7 +173,7 @@ res: |-
                                       exp: Primary(
                                           BuiltinCall {
                                               op: ResolvedOp(
-                                                  date$create_with_tz,
+                                                  date$create_with_fold,
                                                   Date,
                                               ),
                                               args: [
@@ -225,6 +230,14 @@ res: |-
                                                       exp: Primary(
                                                           Identifier(
                                                               "tz",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "fold",
                                                           ),
                                                       ),
                                                   },

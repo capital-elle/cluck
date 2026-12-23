@@ -243,8 +243,9 @@
 //! uint32_t CLU_RT_file_name_copy(clu_slot *out, const void *file);
 //!
 //! /* Dates are immutable pointers. get_all writes six int slots in day, month, year,
-//!    hour, minute, second order. get_all_with_tz adds a seventh string slot. The
-//!    standalone procedures now and now_utc use the same ABI as date operations.
+//!    hour, minute, second order. get_all_with_tz adds a seventh string slot.
+//!    get_all_with_fold also writes an eighth int slot for the occurrence.
+//!    The standalone procedures now and now_utc use the same ABI as date operations.
 //!    See runtime/src/date.h for their signatures. */
 //! uint32_t CLU_RT_stream_get_date(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_set_date(clu_slot *out, void *stream, const void *date);
@@ -1501,6 +1502,17 @@ const DATE_FIELDS_WITH_TZ: &[OpType] = &[
     OpType::String,
 ];
 
+const DATE_FIELDS_WITH_FOLD: &[OpType] = &[
+    OpType::Int,
+    OpType::Int,
+    OpType::Int,
+    OpType::Int,
+    OpType::Int,
+    OpType::Int,
+    OpType::String,
+    OpType::Int,
+];
+
 static DATE_OPS: &[Operation] = &[
     date_op(
         "create",
@@ -1515,6 +1527,13 @@ static DATE_OPS: &[Operation] = &[
         OWNER,
         &["bad_format", "unknown_tz"],
         "CLU_RT_date_create_with_tz",
+    ),
+    date_op(
+        "create_with_fold",
+        DATE_FIELDS_WITH_FOLD,
+        OWNER,
+        &["bad_format", "unknown_tz"],
+        "CLU_RT_date_create_with_fold",
     ),
     date_op(
         "convert_to_tz",
@@ -1532,6 +1551,17 @@ static DATE_OPS: &[Operation] = &[
         &[],
         "CLU_RT_date_get_all_with_tz",
     ),
+    date_op(
+        "get_all_with_fold",
+        OWNER,
+        DATE_FIELDS_WITH_FOLD,
+        &[],
+        "CLU_RT_date_get_all_with_fold",
+    ),
+    date_op("get_fold", OWNER, INT, &[], "CLU_RT_date_get_fold"),
+    date_op("is_ambiguous", OWNER, BOOL, &[], "CLU_RT_date_is_ambiguous"),
+    date_op("earlier", OWNER, OWNER, &[], "CLU_RT_date_earlier"),
+    date_op("later", OWNER, OWNER, &[], "CLU_RT_date_later"),
     date_op("get_day", OWNER, INT, &[], "CLU_RT_date_get_day"),
     date_op("get_month", OWNER, INT, &[], "CLU_RT_date_get_month"),
     date_op("get_year", OWNER, INT, &[], "CLU_RT_date_get_year"),

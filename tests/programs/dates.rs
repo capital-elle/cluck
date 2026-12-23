@@ -59,6 +59,11 @@ fn local_clocks_and_file_dates_keep_the_second_repeated_hour() {
             if local.tz ~= first.tz cor local.hour ~= first.hour then return (2) end
             if local <= first cor local.utc_offset ~= 0 then return (3) end
             if date$to_utc(local) ~= second then return (4) end
+            if ~date$is_ambiguous(local) cor first.fold ~= 0 cor local.fold ~= 1 then return (6) end
+            if date$later(first) ~= local cor date$earlier(local) ~= first then return (7) end
+            d, m, y, h, mi, s: int, tz: string, fold: int := date$get_all_with_fold(local)
+            if date$create_with_fold(d, m, y, h, mi, s, tz, fold) ~= local then return (8) end
+            if date$create_with_tz(d, m, y, h, mi, s, tz) ~= first then return (9) end
             stream$close(f)
             stream$get_date(f) except when not_possible (why: string): return (0) end
             return (5)
@@ -73,6 +78,29 @@ fn local_clocks_and_file_dates_keep_the_second_repeated_hour() {
         .output()
         .unwrap();
     assert_eq!(stdout_and_exit_code(out).1, Some(0));
+}
+
+#[test]
+fn explicit_fold_round_trips_through_a_procedure_value() {
+    let program = r#"
+        start_up = proc () returns (int)
+            london = "Europe/London"
+            split: proctype (date) returns (int,int,int,int,int,int,string,int) :=
+                date$get_all_with_fold
+            second: date := date$create_with_fold(25, 10, 2026, 1, 30, 0, london, 1)
+            d, m, y, h, mi, s: int, tz: string, fold: int := split(second)
+            if fold ~= 1 cor tz ~= london cor second.utc_offset ~= 0 then return (1) end
+            if date$create_with_fold(d, m, y, h, mi, s, tz, fold) ~= second then return (2) end
+            first: date := date$create_with_fold(d, m, y, h, mi, s, tz, 0)
+            if first.utc_offset ~= 3600 cor first >= second then return (3) end
+            if date$later(second) ~= second cor date$earlier(first) ~= first then return (4) end
+            utc: date := date$to_utc(second)
+            if utc.fold ~= 0 cor date$is_ambiguous(utc) then return (5) end
+            if date$convert_to_tz(utc, london).fold ~= 1 then return (6) end
+            return (0)
+        end start_up
+    "#;
+    assert_eq!(build_and_run(program).1, Some(0));
 }
 
 #[test]
@@ -92,10 +120,18 @@ fn date_errors_reach_the_right_handlers() {
             convert(early, "../UTC") except when unknown_tz: count := count + 1 end
             convert(early, "UTC") except when overflow: count := count + 1 end
             date$to_utc(early) except when overflow: count := count + 1 end
+            date$create_with_fold(25, 10, 2026, 1, 30, 0, "Europe/London", -1)
+                except when bad_format: count := count + 1 end
+            date$create_with_fold(25, 10, 2026, 1, 30, 0, "Europe/London", 2)
+                except when bad_format: count := count + 1 end
+            date$create_with_fold(29, 3, 2026, 1, 30, 0, "Europe/London", 1)
+                except when bad_format: count := count + 1 end
+            date$create_with_fold(25, 10, 2026, 1, 30, 0, "Nowhere/Here", 0)
+                except when unknown_tz: count := count + 1 end
             return (count)
         end start_up
     "#;
-    assert_eq!(build_and_run(program).1, Some(6));
+    assert_eq!(build_and_run(program).1, Some(10));
 }
 
 #[test]
@@ -199,6 +235,10 @@ fn posix_rules_also_reject_skipped_times_and_choose_the_first_repeated_hour() {
         start_up = proc () returns (int)
             early: date := date$create(1, 11, 2026, 1, 30, 0)
             if date$to_utc(early).hour ~= 5 then return (1) end
+            if early.tz ~= "-04:00" cor date$is_ambiguous(early) then return (3) end
+            d, m, y, h, mi, s: int, tz: string, fold: int := date$get_all_with_fold(early)
+            if fold ~= 0 cor date$create_with_fold(d, m, y, h, mi, s, tz, fold) ~= early
+                then return (4) end
             date$create(8, 3, 2026, 2, 30, 0)
                 except when bad_format: return (0) end
             return (2)

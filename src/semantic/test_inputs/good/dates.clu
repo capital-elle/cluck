@@ -2,6 +2,6 @@ stamp = proc (f: stream) returns (date)
     clock = now_utc
     t: date := clock()
     stream$set_date(f, t)
-    d, m, y, h, mi, s: int, tz: string := date$get_all_with_tz(f.date)
-    return (date$create_with_tz(d, m, y, h, mi, s, tz))
+    d, m, y, h, mi, s: int, tz: string, fold: int := date$get_all_with_fold(f.date)
+    return (date$create_with_fold(d, m, y, h, mi, s, tz, fold))
 end stamp
