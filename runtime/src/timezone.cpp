@@ -89,36 +89,36 @@ cluck::RuntimeString *intern_zone_name(std::string_view label)
     return name;
 }
 
-bool fixed_zone(std::string_view name, Zone &zone)
+std::optional<Zone> fixed_zone(std::string_view name)
 {
     if (name == "UTC" || name == "Z") {
-        zone = {cctz::utc_time_zone(), "UTC"};
-        return true;
+        return Zone{cctz::utc_time_zone(), "UTC"};
     }
     if ((name.size() != 6 && name.size() != 9) || (name[0] != '+' && name[0] != '-') ||
         name[3] != ':' || (name.size() == 9 && name[6] != ':')) {
-        return false;
+        return std::nullopt;
     }
     int seconds = 0;
     for (size_t i = 1; i < name.size(); i += 3) {
         if (name[i] < '0' || name[i] > '9' || name[i + 1] < '0' || name[i + 1] > '9') {
-            return false;
+            return std::nullopt;
         }
         const int n = (name[i] - '0') * 10 + name[i + 1] - '0';
         if (n >= (i == 1 ? 24 : 60)) {
-            return false;
+            return std::nullopt;
         }
         seconds = seconds * 60 + n;
     }
     if (name.size() == 6) {
         seconds *= 60;
     }
+    Zone zone;
     zone.rules = cctz::fixed_time_zone(cctz::seconds(name[0] == '-' ? -seconds : seconds));
     zone.name = seconds == 0 ? "UTC" : name.substr(0, seconds % 60 ? 9 : 6);
-    return true;
+    return zone;
 }
 
-bool named_zone(std::string_view name, Zone &zone, bool allow_alias = false)
+std::optional<Zone> named_zone(std::string_view name, bool allow_alias = false)
 {
     // cctz also accepts file paths and caches failed lookups indefinitely.
     if (name.empty() || name.size() > 255 || name.front() == '/' || name.back() == '/' ||
@@ -126,7 +126,7 @@ bool named_zone(std::string_view name, Zone &zone, bool allow_alias = false)
         name.starts_with("right/") || name.starts_with("posix/") ||
         name.find_first_not_of(
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_+-/") != name.npos) {
-        return false;
+        return std::nullopt;
     }
     const auto *dir = std::getenv("TZDIR");
     std::string path = dir && *dir ? dir : "/usr/share/zoneinfo";
@@ -134,23 +134,27 @@ bool named_zone(std::string_view name, Zone &zone, bool allow_alias = false)
     path += name;
     struct stat info;
     if (stat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode)) {
-        return false;
+        return std::nullopt;
     }
+    Zone zone;
     if (!cctz::load_time_zone(std::string(name), &zone.rules)) {
-        return false;
+        return std::nullopt;
     }
     if (name.find('/') != name.npos) {
         zone.name = name;
     }
-    return true;
+    return zone;
 }
 
-bool resolve(std::string_view name, Zone &zone)
+std::optional<Zone> resolve(std::string_view name, bool allow_alias = false)
 {
-    return fixed_zone(name, zone) || named_zone(name, zone);
+    if (auto zone = fixed_zone(name)) {
+        return zone;
+    }
+    return named_zone(name, allow_alias);
 }
 
-bool local_zone(Zone &zone)
+std::optional<Zone> local_zone()
 {
     const char *env = std::getenv("TZ");
     std::string_view name = env ? env : "/etc/localtime";
@@ -158,11 +162,11 @@ bool local_zone(Zone &zone)
         name.remove_prefix(1);
     }
     if (name.empty() || name == "UTC0" || name == "GMT" || name == "GMT0") {
-        return fixed_zone("UTC", zone);
+        return fixed_zone("UTC");
     }
     if (!name.starts_with('/')) {
-        if (fixed_zone(name, zone) || named_zone(name, zone, true)) {
-            return true;
+        if (auto zone = resolve(name, true)) {
+            return zone;
         }
         // POSIX rules start with an abbreviation and a required UTC offset.
         // Reject unknown names before libc can silently interpret them as UTC.
@@ -171,34 +175,42 @@ bool local_zone(Zone &zone)
                 ? name.find('>') + 1
                 : name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
         if (end < 3 || end >= name.size()) {
-            return false;
+            return std::nullopt;
         }
         auto offset = name.substr(end);
         if (offset.starts_with('+') || offset.starts_with('-')) {
             offset.remove_prefix(1);
         }
         if (offset.empty() || offset.front() < '0' || offset.front() > '9') {
-            return false;
+            return std::nullopt;
         }
         tzset();
+        Zone zone;
         zone.posix = true;
-        return true;
+        return zone;
     }
     char path[PATH_MAX];
     if (realpath(name.data(), path)) {
         std::string_view absolute(path);
         for (std::string_view prefix : {"/zoneinfo/", "/zoneinfo.default/"}) {
             auto pos = absolute.find(prefix);
-            if (pos != absolute.npos && named_zone(absolute.substr(pos + prefix.size()), zone)) {
-                return true;
+            if (pos == absolute.npos) {
+                continue;
+            }
+            if (auto zone = named_zone(absolute.substr(pos + prefix.size()))) {
+                return zone;
             }
         }
     } else if (!env && errno == ENOENT) {
-        return fixed_zone("UTC", zone);
+        return fixed_zone("UTC");
     }
     // /etc/localtime may be a copy rather than a symlink. Capture its offset
     // for this instant instead of exposing a path as a zone identifier.
-    return cctz::load_time_zone(std::string(name), &zone.rules);
+    Zone zone;
+    if (!cctz::load_time_zone(std::string(name), &zone.rules)) {
+        return std::nullopt;
+    }
+    return zone;
 }
 
 // Only POSIX TZ rules need libc. Check both DST settings because mktime may
@@ -302,50 +314,50 @@ uint32_t create(clu_slot *out, int64_t day, int64_t month, int64_t year, int64_t
         if (cs.day() != day) {
             return invalid_date;
         }
-        Zone zone;
-        if (tz ? !resolve(text(tz), zone) : !local_zone(zone)) {
+        const auto zone = tz ? resolve(text(tz)) : local_zone();
+        if (!zone) {
             return tz ? unknown_tz : date_failure(out, "cannot resolve time zone");
         }
-        if (zone.posix) {
+        if (zone->posix) {
             auto instant = posix_instant(cs);
-            return instant ? project(out, *instant + cycles * cycle_seconds, zone) : invalid_date;
+            return instant ? project(out, *instant + cycles * cycle_seconds, *zone) : invalid_date;
         }
-        const auto lookup = zone.rules.lookup(cs);
+        const auto lookup = zone->rules.lookup(cs);
         if (lookup.kind == cctz::time_zone::civil_lookup::SKIPPED ||
             (fold == 1 && lookup.kind != cctz::time_zone::civil_lookup::REPEATED)) {
             return invalid_date;
         }
         const auto point = fold == 0 ? lookup.pre : lookup.post;
-        if (zone.rules.lookup(point).cs != cs) {
+        if (zone->rules.lookup(point).cs != cs) {
             return invalid_date;
         }
-        return project(out, point.time_since_epoch().count() + cycles * cycle_seconds, zone);
+        return project(out, point.time_since_epoch().count() + cycles * cycle_seconds, *zone);
     });
 }
 
 uint32_t convert(clu_slot *out, const void *date, std::string_view name)
 {
     return guarded(out, [&] {
-        Zone zone;
-        if (!resolve(name, zone)) {
+        const auto zone = resolve(name);
+        if (!zone) {
             return unknown_tz;
         }
-        return project(out, static_cast<const cluck::RuntimeDate *>(date)->instant, zone);
+        return project(out, static_cast<const cluck::RuntimeDate *>(date)->instant, *zone);
     });
 }
 
 uint32_t clock_date(clu_slot *out, bool utc)
 {
     return guarded(out, [&] {
-        Zone zone;
-        if (utc ? !fixed_zone("UTC", zone) : !local_zone(zone)) {
+        const auto zone = utc ? fixed_zone("UTC") : local_zone();
+        if (!zone) {
             return date_failure(out, "cannot resolve time zone");
         }
         timespec now;
         if (clock_gettime(CLOCK_REALTIME, &now) != 0) {
             return date_failure(out, "cannot read system clock");
         }
-        auto status = project(out, now.tv_sec, zone);
+        auto status = project(out, now.tv_sec, *zone);
         return status == invalid_date ? date_failure(out, "cannot represent system time") : status;
     });
 }
@@ -354,8 +366,8 @@ uint32_t clock_date(clu_slot *out, bool utc)
 uint32_t cluck::local_date(clu_slot *out, std::time_t seconds)
 {
     return guarded(out, [&] {
-        Zone zone;
-        return local_zone(zone) ? project(out, seconds, zone) : invalid_date;
+        const auto zone = local_zone();
+        return zone ? project(out, seconds, *zone) : invalid_date;
     });
 }
 
