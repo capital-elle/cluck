@@ -35,3 +35,26 @@ fn negative_zero_is_written_as_zero() {
     assert_eq!(stdout, "0.\n0.\n0.\n0.\n");
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn real_forms_return_strings_and_signal_width_errors() {
+    let (stdout, code) = build_and_run(
+        r#"start_up = proc () returns (int)
+            fixed = f_form
+            out: stream := stream$primary_output()
+            stream$putl(out, e_form(9.96, 1, 1))
+            stream$putl(out, f_form(-0.5, 0, 2))
+            stream$putl(out, g_form(100.0, 2, 4))
+
+            fmt: proctype (real, int, int) returns (string)
+                signals (insufficient_field_width, illegal_field_width) := fixed
+            stream$putl(out, fmt(9.99, 1, 1))
+                except when insufficient_field_width: stream$putl(out, "too small") end
+            stream$putl(out, g_form(1.0, 0, 0))
+                except when illegal_field_width: stream$putl(out, "illegal") end
+            return (0)
+        end start_up"#,
+    );
+    assert_eq!(stdout, "1.0e+001\n-.50\n1e+002\ntoo small\nillegal\n");
+    assert_eq!(code, Some(0));
+}

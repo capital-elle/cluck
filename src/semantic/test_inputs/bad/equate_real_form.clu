@@ -1,0 +1,4 @@
+format = proc () returns (string)
+    text = e_form(9.96, 1, 1)
+    return (text)
+end format

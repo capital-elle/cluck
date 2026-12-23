@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/e_form_integer.clu
+---
+src: |
+  format = proc () returns (string)
+      return (e_form(1, 1, 2))
+  end format
+err: |
+  type mismatch: expected Real, got Int at line 2, columns 20-21

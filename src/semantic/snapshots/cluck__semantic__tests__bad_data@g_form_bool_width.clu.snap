@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/g_form_bool_width.clu
+---
+src: |
+  format = proc () returns (string)
+      return (g_form(1.0, 2, true))
+  end format
+err: |
+  type mismatch: expected Int, got Bool at line 2, columns 28-32

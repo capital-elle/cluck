@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/f_form_real_width.clu
+---
+src: |
+  format = proc () returns (string)
+      return (f_form(1.0, 2.0, 1))
+  end format
+err: |
+  type mismatch: expected Int, got Real at line 2, columns 25-28
