@@ -31,6 +31,7 @@ pub enum LinkTarget {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prototype {
+    /// The lookup key from `Callee::key`.
     pub name: String,
     pub target: LinkTarget,
     pub args: Vec<TypeSpec>,
@@ -982,6 +983,7 @@ pub enum Primary {
     Identifier(String),
     /// A variable read that may raise failure("uninitialized variable") (§8.2.1).
     CheckedIdentifier(String),
+    /// A named routine used as a value, identified by its lookup key.
     RoutineRef(String),
     Instance(Arc<Instance>),
     /// A built-in operation used as a routine value (§10.3).

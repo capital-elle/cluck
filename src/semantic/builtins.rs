@@ -11,7 +11,7 @@
 //! ## Symbol names
 //!
 //! Type operations use `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
-//! `array$create`. Top-level procedures use `CLU_RT_<name>` and are registered in `library.rs`.
+//! `array$create`. Runtime procedures use `CLU_RT_<name>` and are registered in `library.rs`.
 //! The uppercase letters guarantee that no CLU proc can define the same symbol,
 //! because the lexer lowercases every identifier. The array and sequence constructors' appends
 //! have no CLU name, and use `CLU_RT_array_constructor_addh` and
@@ -252,7 +252,7 @@
 //! /* Dates are immutable pointers. get_all writes six int slots in day, month, year,
 //!    hour, minute, second order. get_all_with_tz adds a seventh string slot.
 //!    get_all_with_fold also writes an eighth int slot for the occurrence.
-//!    The standalone procedures now and now_utc use the same ABI as date operations.
+//!    The runtime procedures now and now_utc use the same ABI as date operations.
 //!    See runtime/src/date.h for their signatures. */
 //! uint32_t CLU_RT_stream_get_date(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_set_date(clu_slot *out, void *stream, const void *date);

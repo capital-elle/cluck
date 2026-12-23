@@ -54,7 +54,7 @@ res: |-
                                                   ),
                                                   exp: Primary(
                                                       RoutineRef(
-                                                          "runtime.now_utc",
+                                                          "CLU_RT_now_utc",
                                                       ),
                                                   ),
                                               },
@@ -251,7 +251,7 @@ res: |-
       ],
       external_prototypes: [
           Prototype {
-              name: "runtime.now_utc",
+              name: "CLU_RT_now_utc",
               target: Runtime(
                   "CLU_RT_now_utc",
               ),

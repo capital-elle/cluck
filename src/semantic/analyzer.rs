@@ -714,9 +714,9 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn process_iterator(&mut self, it: &ast::Iter) -> Result<Iter, SemanticError> {
-        let Ok(Abstraction::Iter {
+        let Some(Abstraction::Iter {
             yields, signals, ..
-        }) = self.lib.get_iter(&it.name)
+        }) = self.lib.definition(&it.name, LinkTarget::Compiled)
         else {
             return Err(SemanticError::UndefinedSymbol(it.name.clone()));
         };

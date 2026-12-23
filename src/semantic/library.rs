@@ -128,12 +128,15 @@ pub struct Library {
     generators: BTreeMap<String, Vec<Parameter>>,
     pub(super) requirements: BTreeMap<String, Vec<super::requirements::Requirement>>,
     equates: HashMap<String, Binding>,
+    /// Hide shadowable runtime procedures before registering the modules that replace them.
     hidden_runtime: BTreeSet<&'static str>,
 }
 
 #[derive(PartialEq)]
 enum ShadowPolicy {
+    /// Top-level definitions and equate files cannot reuse this name. Module-local equates can.
     Reserved,
+    /// Top-level definitions and equate files may replace this procedure.
     Shadowable,
 }
 
@@ -149,6 +152,7 @@ static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(
     use TypeSpec::{Date, FileName, String};
 
     let mut procs = HashMap::new();
+    // The last three arguments follow a CLU heading (arguments, returns, signals).
     let mut register = |name: &'static str, symbol, policy, args, returns, signals| {
         let abstraction = Abstraction::native(name, args, Outputs::Returns(returns), signals);
         procs.insert(
@@ -294,6 +298,7 @@ impl Library {
         }
     }
 
+    /// Look up a previously selected target, even if a later equate has hidden its name.
     pub(super) fn definition(&self, name: &str, target: LinkTarget) -> Option<&Abstraction> {
         match target {
             LinkTarget::Compiled => self.lib.get(name),
@@ -301,6 +306,7 @@ impl Library {
         }
     }
 
+    /// Choose the definition and link target currently visible under this library name.
     pub(super) fn resolve(&self, name: &str) -> Option<(&Abstraction, LinkTarget)> {
         if let Some(definition) = self.lib.get(name) {
             return Some((definition, LinkTarget::Compiled));

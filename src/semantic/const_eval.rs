@@ -54,10 +54,12 @@ pub enum ConstValue {
     },
 }
 
-/// Resolve the target once so later equate files cannot change a saved procedure value.
+/// A top-level routine or cluster operation resolved for a call or a saved value.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Callee {
+    /// The CLU name of the top-level routine or cluster.
     pub(super) abstraction: String,
+    /// The operation name for a cluster routine.
     pub(super) operation: Option<String>,
     pub(super) target: LinkTarget,
 }
@@ -79,11 +81,12 @@ impl Callee {
         }
     }
 
-    /// A saved clock and a later user definition can coexist. CLU identifiers cannot contain dots.
+    /// The semantic tree and codegen use this key to identify the same routine.
+    /// Runtime symbols contain uppercase letters, while CLU identifiers are lowercase.
     pub(super) fn key(&self) -> String {
         match (&self.operation, self.target) {
             (Some(operation), _) => format!("{}${operation}", self.abstraction),
-            (None, LinkTarget::Runtime(_)) => format!("runtime.{}", self.abstraction),
+            (None, LinkTarget::Runtime(symbol)) => symbol.to_owned(),
             (None, LinkTarget::Compiled) => self.abstraction.clone(),
         }
     }

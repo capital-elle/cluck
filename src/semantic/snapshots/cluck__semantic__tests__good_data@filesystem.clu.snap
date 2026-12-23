@@ -44,7 +44,7 @@ res: |-
                                   exp: Primary(
                                       Invocation {
                                           target: Identifier(
-                                              "runtime.working_dir",
+                                              "CLU_RT_working_dir",
                                           ),
                                           args: [],
                                       },
@@ -53,7 +53,7 @@ res: |-
                           },
                           Invocation {
                               target: Identifier(
-                                  "runtime.rename_file",
+                                  "CLU_RT_rename_file",
                               ),
                               args: [
                                   TypedExpression {
@@ -76,7 +76,7 @@ res: |-
                           },
                           Invocation {
                               target: Identifier(
-                                  "runtime.delete_file",
+                                  "CLU_RT_delete_file",
                               ),
                               args: [
                                   TypedExpression {
@@ -91,7 +91,7 @@ res: |-
                           },
                           Invocation {
                               target: Identifier(
-                                  "runtime.set_working_dir",
+                                  "CLU_RT_set_working_dir",
                               ),
                               args: [
                                   TypedExpression {
@@ -111,7 +111,7 @@ res: |-
                                       exp: Primary(
                                           Invocation {
                                               target: Identifier(
-                                                  "runtime.user_name",
+                                                  "CLU_RT_user_name",
                                               ),
                                               args: [],
                                           },
@@ -126,7 +126,7 @@ res: |-
       ],
       external_prototypes: [
           Prototype {
-              name: "runtime.delete_file",
+              name: "CLU_RT_delete_file",
               target: Runtime(
                   "CLU_RT_delete_file",
               ),
@@ -146,7 +146,7 @@ res: |-
               ],
           },
           Prototype {
-              name: "runtime.rename_file",
+              name: "CLU_RT_rename_file",
               target: Runtime(
                   "CLU_RT_rename_file",
               ),
@@ -167,7 +167,7 @@ res: |-
               ],
           },
           Prototype {
-              name: "runtime.set_working_dir",
+              name: "CLU_RT_set_working_dir",
               target: Runtime(
                   "CLU_RT_set_working_dir",
               ),
@@ -191,7 +191,7 @@ res: |-
               ],
           },
           Prototype {
-              name: "runtime.user_name",
+              name: "CLU_RT_user_name",
               target: Runtime(
                   "CLU_RT_user_name",
               ),
@@ -204,7 +204,7 @@ res: |-
               signals: [],
           },
           Prototype {
-              name: "runtime.working_dir",
+              name: "CLU_RT_working_dir",
               target: Runtime(
                   "CLU_RT_working_dir",
               ),
