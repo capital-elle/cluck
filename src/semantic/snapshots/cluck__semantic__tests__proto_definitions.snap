@@ -70,6 +70,7 @@ res: |-
       external_prototypes: [
           Prototype {
               name: "my_fun",
+              target: Compiled,
               args: [],
               outputs: Returns(
                   [

@@ -7,7 +7,7 @@ use inkwell::values::{FunctionValue, GlobalValue};
 
 use super::error::CodeGenError;
 use super::module::{signature_type, RoutineDef};
-use super::routine_value::{define_record, emit_adapter, entry_type, routine_record};
+use super::routine_value::{emit_adapter, entry_type, shared_record};
 use super::{CodeGenContext, Outputs, Signature};
 use crate::semantic::builtins::{Implementation, OpType, ResolvedOp};
 use crate::semantic::sem_tree::{
@@ -45,35 +45,13 @@ pub(super) fn primitive_record<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<GlobalValue<'ctx>, CodeGenError> {
     let symbol = format!("CLU_v1_builtin_{}${}", op.owner(), op.op().name);
-    if let Some(record) = context.module.get_global(&format!("{symbol}.value")) {
-        return Ok(record);
-    }
-    let name = format!("{symbol}.word");
-    let entry = match op.op().implementation {
+    shared_record(&symbol, context, |name| match op.op().implementation {
         Implementation::Iterator(_) => {
             let function = iterator_function(op, context)?;
-            emit_adapter(&name, function, &iterator_signature(op)?, context)?
+            emit_adapter(name, function, &iterator_signature(op)?, context)
         }
-        _ => emit_procedure_entry(op, &name, &[], context)?,
-    };
-    let record = routine_record(&symbol, context);
-    define_record(record, entry, context);
-    record.set_linkage(Linkage::LinkOnceODR);
-    // Sharing a COMDAT makes the linker drop a duplicate record's entry along with it. Mach-O has
-    // no COMDATs. Its linker merges weak definitions, and leaves the extra entries unused.
-    if !context
-        .module
-        .get_triple()
-        .as_str()
-        .to_string_lossy()
-        .contains("-apple-")
-    {
-        let name = record.get_name().to_string_lossy();
-        let comdat = context.module.get_or_insert_comdat(&name);
-        record.set_comdat(comdat);
-        entry.as_global_value().set_comdat(comdat);
-    }
-    Ok(record)
+        _ => emit_procedure_entry(op, name, &[], context),
+    })
 }
 
 fn emit_procedure_entry<'ctx>(

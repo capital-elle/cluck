@@ -111,6 +111,7 @@ res: |-
       external_prototypes: [
           Prototype {
               name: "counter$double",
+              target: Compiled,
               args: [
                   Int,
               ],

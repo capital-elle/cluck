@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/filesystem_type_operation.clu
+---
+src: |
+  current = proc () returns (string)
+      return (file_name$working_dir())
+  end current
+err: |
+  type File_name has no operation 'working_dir' at line 2, columns 13-36

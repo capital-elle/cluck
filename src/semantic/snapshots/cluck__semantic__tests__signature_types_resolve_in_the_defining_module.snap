@@ -98,6 +98,7 @@ res: |-
       external_prototypes: [
           Prototype {
               name: "same",
+              target: Compiled,
               args: [
                   Array(
                       Int,

@@ -1,0 +1,2 @@
+item = working_dir
+p = proc (x: item) end p

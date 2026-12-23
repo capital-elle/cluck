@@ -55,8 +55,9 @@ symbols are `CLU_RT_*` functions with C linkage, which generated code calls dire
 layout. libcluck builds against the native ABI header in `include/clu/abi.h`, which
 `cluck_internals/native-abi.md` specifies.
 
-A built-in operation implemented in the runtime changes both sides. Change the operation table, the
-runtime function and both sets of tests in the same change.
+Register built-in type operations in the operation table in `src/semantic/builtins.rs` and
+top-level runtime procedures in `RUNTIME_PROCS` in `src/semantic/library.rs`. Keep the compiler
+registration, runtime function and tests for both sides in the same change.
 
 ### Always use the garbage collector
 

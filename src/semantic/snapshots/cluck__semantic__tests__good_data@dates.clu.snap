@@ -53,11 +53,8 @@ res: |-
                                                       },
                                                   ),
                                                   exp: Primary(
-                                                      BuiltinRef(
-                                                          ResolvedOp(
-                                                              now_utc,
-                                                              Date,
-                                                          ),
+                                                      RoutineRef(
+                                                          "CLU_RT_now_utc",
                                                       ),
                                                   ),
                                               },
@@ -252,7 +249,21 @@ res: |-
               },
           ),
       ],
-      external_prototypes: [],
+      external_prototypes: [
+          Prototype {
+              name: "CLU_RT_now_utc",
+              target: Runtime(
+                  "CLU_RT_now_utc",
+              ),
+              args: [],
+              outputs: Returns(
+                  [
+                      Date,
+                  ],
+              ),
+              signals: [],
+          },
+      ],
   }
 lib: |-
   lib: [

@@ -15,13 +15,14 @@ use super::routine::bind_own_vars;
 use super::routine_value::{define_record, emit_adapter, routine_record};
 use super::typespec::LLVMTypes;
 use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, FunctionState, Outputs, Signature};
-use crate::semantic::sem_tree;
+use crate::semantic::sem_tree::{self, LinkTarget};
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
         for proto in &self.external_prototypes {
             declare_function(
                 &proto.name,
+                proto.target,
                 Signature {
                     args: proto.args.clone(),
                     outputs: proto.outputs.clone(),
@@ -171,7 +172,7 @@ fn define_value<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<(), CodeGenError> {
     let symbol = function.get_name().to_string_lossy();
-    let signature = &context.signatures.borrow()[name];
+    let signature = &context.routines.borrow()[name].signature;
     let entry = emit_adapter(&format!("{symbol}.word"), function, signature, context)?;
     define_record(routine_record(&symbol, context), entry, context);
     Ok(())
@@ -365,7 +366,7 @@ fn declare_local<'ctx>(
         );
         context.runtime_function(&format!("CLU_v1_generic_{name}${hash:016x}"), ty)?
     } else {
-        declare_function(name, signature, context)?
+        declare_function(name, LinkTarget::Compiled, signature, context)?
     };
     let names = leading
         .iter()
@@ -396,7 +397,7 @@ pub(super) fn signature_type<'ctx>(
     routine_type(&llvm_args, context)
 }
 
-pub(super) fn routine_symbol(name: &str, signature: &Signature) -> String {
+fn routine_symbol(name: &str, signature: &Signature) -> String {
     match signature.outputs {
         Outputs::Returns(_) => proc_symbol(name),
         Outputs::Yields(_) => iter_symbol(name),
@@ -405,25 +406,42 @@ pub(super) fn routine_symbol(name: &str, signature: &Signature) -> String {
 
 fn declare_function<'ctx>(
     name: &str,
+    target: LinkTarget,
     signature: Signature,
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
-    let symbol = routine_symbol(name, &signature);
-    let fn_type = signature_type(&signature, context);
-    let mut signatures = context.signatures.borrow_mut();
-    match (signatures.get(name), context.module.get_function(&symbol)) {
-        (Some(previous), Some(existing))
-            if previous == &signature && existing.get_type() == fn_type =>
-        {
-            return Ok(existing);
+    let mut routines = context.routines.borrow_mut();
+    if let Some(previous) = routines.get(name) {
+        if previous.signature == signature && previous.target == target {
+            return Ok(previous.function);
         }
-        (None, None) => {}
-        _ => return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned())),
+        return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
     }
-    let function = context
-        .module
-        .add_function(&symbol, fn_type, Some(Linkage::External));
-    signatures.insert(name.to_owned(), signature);
+    let fn_type = signature_type(&signature, context);
+    let function = match target {
+        LinkTarget::Compiled => {
+            let symbol = routine_symbol(name, &signature);
+            if context.module.get_function(&symbol).is_some() {
+                return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
+            }
+            context
+                .module
+                .add_function(&symbol, fn_type, Some(Linkage::External))
+        }
+        LinkTarget::Runtime(symbol) => {
+            let function = context.runtime_function(symbol, fn_type)?;
+            super::builtin::extend_byte_args(function, context);
+            function
+        }
+    };
+    routines.insert(
+        name.to_owned(),
+        super::DeclaredRoutine {
+            signature,
+            target,
+            function,
+        },
+    );
     Ok(function)
 }
 
@@ -433,6 +451,30 @@ mod tests {
     use crate::semantic::sem_tree::{Expression, Primary, Statement, TopLevelItem, TypeSpec};
     use crate::testing::utils::{analyze_str, snapshot_codegen_context};
     use std::sync::Arc;
+
+    #[test]
+    fn runtime_procedure_identity_uses_the_link_target() {
+        use crate::codegen::routine_value::named_record;
+
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "aliases");
+        let signature = Signature {
+            args: vec![],
+            outputs: Outputs::Returns(vec![TypeSpec::Date]),
+            signals: vec![],
+        };
+        let target = LinkTarget::Runtime("CLU_RT_now_utc");
+        declare_function("clock", LinkTarget::Compiled, signature.clone(), &context).unwrap();
+        // Using the local key "proc_clock" would collide with CLU_v1_proc_clock.value.
+        declare_function("proc_clock", target, signature.clone(), &context).unwrap();
+        declare_function("alias", target, signature, &context).unwrap();
+
+        let compiled = named_record("clock", &context).unwrap();
+        let runtime = named_record("proc_clock", &context).unwrap();
+        assert_ne!(compiled, runtime);
+        assert_eq!(runtime, named_record("alias", &context).unwrap());
+        context.module.verify().unwrap();
+    }
 
     #[test]
     fn parameterized_definitions_have_no_ordinary_entry_point() {
@@ -463,6 +505,28 @@ mod tests {
     }
 
     #[test]
+    fn a_captured_clock_and_a_later_local_definition_have_separate_targets() {
+        use crate::semantic::library::Library;
+        use crate::testing::utils::{analyze_with_library, register_equate_file_str};
+
+        let mut library = Library::new();
+        register_equate_file_str(&mut library, "saved = now").unwrap();
+        let module = analyze_with_library(
+            "now = proc () returns (int) return (42) end now
+             both = proc () returns (date, int) return (saved(), now()) end both",
+            "local",
+            &mut library,
+        )
+        .unwrap();
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "local");
+        module.codegen(&context).unwrap();
+        context.module.verify().unwrap();
+        assert!(context.module.get_function("CLU_RT_now").is_some());
+        assert!(context.module.get_function(&proc_symbol("now")).is_some());
+    }
+
+    #[test]
     fn local_iterators_are_declared_before_the_first_body() {
         let (module, _) = analyze_str(
             "first = proc () end first
@@ -490,8 +554,8 @@ mod tests {
             assert_eq!(function.count_basic_blocks(), 0);
         }
         let bag = TypeSpec::Cluster(Arc::new("bag".to_owned().into()));
-        let signatures = context.signatures.borrow();
-        let elements = &signatures["bag$elements"];
+        let routines = context.routines.borrow();
+        let elements = &routines["bag$elements"].signature;
         assert_eq!(elements.args, std::slice::from_ref(&bag));
         assert_eq!(elements.outputs, Outputs::Yields(vec![bag.clone()]));
         assert_eq!(elements.signals[0].types, [TypeSpec::Int, bag]);
@@ -503,6 +567,7 @@ mod tests {
         let context = snapshot_codegen_context(&llvm, "external");
         let mut module = analyze_str("caller = proc () end caller").0.unwrap();
         let prototype = sem_tree::Prototype {
+            target: LinkTarget::Compiled,
             name: "bag$elements".into(),
             args: vec![TypeSpec::Cluster(Arc::new("bag".to_owned().into()))],
             outputs: Outputs::Yields(vec![TypeSpec::Int]),
@@ -512,6 +577,7 @@ mod tests {
             }],
         };
         let mut tick = sem_tree::Prototype {
+            target: LinkTarget::Compiled,
             name: "tick".into(),
             args: vec![],
             outputs: Outputs::Yields(vec![]),

@@ -187,3 +187,47 @@ fn prints_a_table_with_line_numbers() {
     );
     assert_eq!(output.status.code(), Some(3));
 }
+
+#[test]
+fn runtime_procedures_change_directories_move_files_and_handle_errors() {
+    let change = include_str!("../../src/codegen/test_inputs/good/change_directory.clu");
+    let program = r#"
+        start_up = proc () returns (int)
+            here: string := working_dir()
+            if change_directory(".") ~= here then return (1) end
+            if change_directory(".\000x") ~= "bad path" then return (2) end
+            reason: string := change_directory("missing")
+            if reason = "" cor reason = "bad path" cor reason = here then return (3) end
+            if user_name() = "" then return (4) end
+            src: file_name := file_name$parse("old")
+            dest: file_name := file_name$parse("new")
+            set_working_dir(file_name$get_dir(src))
+            rename_file(src, dest)
+            move: proctype (file_name, file_name) signals (not_possible(string)) := rename_file
+            missing_source: bool := false
+            move(src, dest)
+                except when not_possible (why: string): missing_source := why ~= "" end
+            if ~missing_source then return (5) end
+            moved: stream := stream$open(dest, "read")
+            if stream$getl(moved) ~= "contents" then return (6) end
+            stream$close(moved)
+            remove: proctype (file_name) signals (not_possible(string)) := delete_file
+            remove(src)
+            remove(dest)
+            missing_parent: bool := false
+            remove(file_name$parse("missing/file"))
+                except when not_possible (why: string): missing_parent := why ~= "" end
+            if ~missing_parent then return (7) end
+            cd: proctype (string) signals (not_possible(string), bad_format) := set_working_dir
+            missing_dir: bool := false
+            cd("missing")
+                except when not_possible (why: string): missing_dir := why = reason end
+            if ~missing_dir then return (8) end
+            return (0)
+        end start_up
+    "#;
+    let (dir, output) = run_with(&[change, program].concat(), &[("old", "contents")], "");
+    assert_eq!(super::stdout_and_exit_code(output).1, Some(0));
+    assert!(!dir.path().join("old").exists());
+    assert!(!dir.path().join("new").exists());
+}

@@ -1,0 +1,67 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 52
+expression: s
+input_file: src/semantic/test_inputs/good/local_working_dir.clu
+---
+src: |
+  working_dir = "private"
+
+  local_dir = proc () returns (string)
+      return (working_dir)
+  end local_dir
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "local_dir",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      String,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          StringLiteral(
+                                              "private",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "local_dir",
+          Proc {
+              name: "local_dir",
+              args: [],
+              returns: [
+                  String,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "local_dir",
+          "test_module",
+      ),
+  ]

@@ -1,0 +1,102 @@
+---
+source: src/codegen/mod.rs
+assertion_line: 890
+expression: s
+input_file: src/codegen/test_inputs/good/change_directory.clu
+---
+src: |
+  change_directory = proc (dir: string) returns (string)
+      set_working_dir(dir)
+          except
+              when bad_format: return ("bad path")
+              when not_possible (why: string): return (why)
+          end
+      return (working_dir())
+  end change_directory
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 8, [8 x i8] c"bad path" }, align 8
+  @CLU_v1_proc_change_directory.value = constant { ptr, ptr } { ptr @CLU_v1_proc_change_directory.word, ptr null }
+
+  declare i32 @CLU_RT_set_working_dir(ptr, ptr)
+
+  declare i32 @CLU_RT_working_dir(ptr)
+
+  define i32 @CLU_v1_proc_change_directory(ptr %out, ptr %dir) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %dir1 = alloca ptr, align 8
+    store ptr %dir, ptr %dir1, align 8
+    %why = alloca ptr, align 8
+    %dir2 = load ptr, ptr %dir1, align 8
+    %status = call i32 @CLU_RT_set_working_dir(ptr %buffer, ptr %dir2)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.bad_format
+      i32 3, label %call.not_possible
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.bad_format:                                  ; preds = %entry
+    br label %when.bad_format
+
+  call.not_possible:                                ; preds = %entry
+    %signal_value = load ptr, ptr %buffer, align 8
+    store ptr %signal_value, ptr %why, align 8
+    br label %when.not_possible
+
+  call.ok:                                          ; preds = %entry
+    br label %after_except
+
+  when.bad_format:                                  ; preds = %call.bad_format
+    store ptr @str.0, ptr %out, align 8
+    ret i32 0
+
+  when.not_possible:                                ; preds = %call.not_possible
+    %why3 = load ptr, ptr %why, align 8
+    store ptr %why3, ptr %out, align 8
+    ret i32 0
+
+  after_except:                                     ; preds = %call.ok
+    %status4 = call i32 @CLU_RT_working_dir(ptr %buffer)
+    switch i32 %status4, label %call.bad_status6 [
+      i32 0, label %call.ok7
+      i32 1, label %call.failure5
+    ]
+
+  call.failure5:                                    ; preds = %after_except
+    %message8 = load ptr, ptr %buffer, align 8
+    store ptr %message8, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status6:                                 ; preds = %after_except
+    call void @CLU_RT_bad_status(i32 %status4)
+    unreachable
+
+  call.ok7:                                         ; preds = %after_except
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+  }
+
+  declare void @CLU_RT_bad_status(i32)
+
+  define private i32 @CLU_v1_proc_change_directory.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_change_directory(ptr %out, ptr %value)
+    ret i32 %status
+  }

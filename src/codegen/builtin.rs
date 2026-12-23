@@ -111,10 +111,10 @@ pub(super) fn actual_expression_type(
             Expression::Primary(primary) => match primary {
                 Primary::RoutineRef(name) => {
                     return context
-                        .signatures
+                        .routines
                         .borrow()
                         .get(name)
-                        .map(|signature| signature.value_type())
+                        .map(|routine| routine.signature.value_type())
                         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))
                 }
                 Primary::BuiltinRef(op) => return Ok(op.value_type()),
@@ -363,17 +363,25 @@ pub(super) fn runtime_function<'ctx>(
         params.push(word_type.into());
     }
     let function = context.runtime_function(runtime.symbol, routine_type(&params, context))?;
+    extend_byte_args(function, context);
+    Ok(function)
+}
+
+pub(super) fn extend_byte_args<'ctx>(
+    function: FunctionValue<'ctx>,
+    context: &CodeGenContext<'ctx>,
+) {
     // A C caller widens a `uint8_t` argument to 32 bits, and a callee built by clang relies on it,
     // so LLVM must be told to do the same. Parameter 0 is the outcome buffer.
     let zero_extend = context
         .context
         .create_enum_attribute(Attribute::get_named_enum_kind_id("zeroext"), 0);
-    for (index, param) in (1..).zip(&params) {
+    for (index, arg) in (1..).zip(function.get_param_iter().skip(1)) {
+        let param = arg.get_type();
         if param.is_int_type() && param.into_int_type().get_bit_width() < 32 {
             function.add_attribute(AttributeLoc::Param(index), zero_extend);
         }
     }
-    Ok(function)
 }
 
 fn element_type(op: &ResolvedOp) -> Result<&TypeSpec, CodeGenError> {

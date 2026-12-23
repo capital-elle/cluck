@@ -16,6 +16,8 @@ ir: |
 
   @CLU_v1_proc_zone.value = constant { ptr, ptr } { ptr @CLU_v1_proc_zone.word, ptr null }
 
+  declare i32 @CLU_RT_now_utc(ptr)
+
   define i32 @CLU_v1_proc_zone(ptr %out) {
   entry:
     %buffer = alloca [7 x i64], align 8
@@ -83,8 +85,6 @@ ir: |
     store ptr %tz18, ptr %out, align 8
     ret i32 0
   }
-
-  declare i32 @CLU_RT_now_utc(ptr)
 
   declare void @CLU_RT_bad_status(i32)
 

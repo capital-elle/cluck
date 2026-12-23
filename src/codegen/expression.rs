@@ -4,9 +4,8 @@ use super::any::{finish_conversion, unconverted};
 use super::builtin::{codegen_builtin_call, codegen_builtin_chain, decode_word};
 use super::error::CodeGenError;
 use super::instance::builtin_record;
-use super::module::routine_symbol;
 use super::record::codegen_field_constructor;
-use super::routine_value::routine_record;
+use super::routine_value::named_record;
 use super::statement::evaluate;
 use super::{codegen_call, CodeGen, CodeGenContext};
 use crate::parser::ast;
@@ -79,11 +78,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Primary {
                 .as_any_value_enum()),
             sem_tree::Primary::StringLiteral(str) => Ok(codegen_string_literal(&str.0, context)),
             sem_tree::Primary::RoutineRef(name) => {
-                let signatures = context.signatures.borrow();
-                let signature = signatures
-                    .get(name)
-                    .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.clone()))?;
-                let record = routine_record(&routine_symbol(name, signature), context);
+                let record = named_record(name, context)?;
                 Ok(record.as_pointer_value().as_any_value_enum())
             }
             sem_tree::Primary::BuiltinRef(op) => {

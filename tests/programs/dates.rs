@@ -161,6 +161,8 @@ fn signature_constants_see_user_clocks_in_either_file_order() {
             return (42)
         end use
         start_up = proc () returns (int)
+            read_clock: proctype () returns (int) := now
+            if read_clock() ~= 42 cor now() ~= 42 then return (2) end
             return (use(flag[now = tock]$make()))
         end start_up
     "#;
@@ -251,4 +253,25 @@ fn posix_rules_also_reject_skipped_times_and_choose_the_first_repeated_hour() {
         .output()
         .unwrap();
     assert_eq!(stdout_and_exit_code(out).1, Some(0));
+}
+
+#[test]
+fn an_equate_keeps_the_clock_it_captured_before_shadowing() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(dir.join("first.equ"), "saved = now_utc\n").unwrap();
+    fs::write(dir.join("second.equ"), "now_utc = 42\n").unwrap();
+    fs::write(
+        dir.join("main.clu"),
+        r#"start_up = proc () returns (int)
+            if saved().tz ~= "UTC" then return (1) end
+            return (now_utc)
+        end start_up"#,
+    )
+    .unwrap();
+    let files = ["first.equ", "second.equ", "main.clu"];
+    let out = Command::new(common::build_in(dir, &files, &[]))
+        .output()
+        .unwrap();
+    assert_eq!(stdout_and_exit_code(out).1, Some(42));
 }

@@ -10,8 +10,9 @@
 //!
 //! ## Symbol names
 //!
-//! A runtime function is named `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
-//! `array$create`. The uppercase letters guarantee that no CLU proc can define the same symbol,
+//! Type operations use `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
+//! `array$create`. Runtime procedures use `CLU_RT_<name>` and are registered in `library.rs`.
+//! The uppercase letters guarantee that no CLU proc can define the same symbol,
 //! because the lexer lowercases every identifier. The array and sequence constructors' appends
 //! have no CLU name, and use `CLU_RT_array_constructor_addh` and
 //! `CLU_RT_sequence_constructor_addh`.
@@ -242,10 +243,16 @@
 //! uint32_t CLU_RT_file_name_equal(clu_slot *out, const void *a, const void *b);
 //! uint32_t CLU_RT_file_name_copy(clu_slot *out, const void *file);
 //!
+//! uint32_t CLU_RT_working_dir(clu_slot *out);
+//! uint32_t CLU_RT_set_working_dir(clu_slot *out, const void *directory);
+//! uint32_t CLU_RT_delete_file(clu_slot *out, const void *file);
+//! uint32_t CLU_RT_rename_file(clu_slot *out, const void *from, const void *to);
+//! uint32_t CLU_RT_user_name(clu_slot *out);
+//!
 //! /* Dates are immutable pointers. get_all writes six int slots in day, month, year,
 //!    hour, minute, second order. get_all_with_tz adds a seventh string slot.
 //!    get_all_with_fold also writes an eighth int slot for the occurrence.
-//!    The standalone procedures now and now_utc use the same ABI as date operations.
+//!    The runtime procedures now and now_utc use the same ABI as date operations.
 //!    See runtime/src/date.h for their signatures. */
 //! uint32_t CLU_RT_stream_get_date(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_set_date(clu_slot *out, void *stream, const void *date);
@@ -476,9 +483,6 @@ pub struct Operation {
 
 impl fmt::Display for Operation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.owner == BuiltinType::Date && CLOCKS.contains(self) {
-            return f.write_str(self.name);
-        }
         write!(f, "{}${}", self.owner.name(), self.name)
     }
 }
@@ -1607,17 +1611,6 @@ static DATE_OPS: &[Operation] = &[
     date_op("copy", OWNER, OWNER, &[], "CLU_RT_date_copy"),
 ];
 
-// These have a date result but are named directly, never through date$.
-static CLOCKS: &[Operation] = &[
-    date_op("now", &[], OWNER, &[], "CLU_RT_now"),
-    date_op("now_utc", &[], OWNER, &[], "CLU_RT_now_utc"),
-];
-
-pub(super) fn clock(name: &str) -> Option<ResolvedOp> {
-    let op = CLOCKS.iter().find(|op| op.name == name)?;
-    ResolvedOp::new(op, TypeSpec::Date)
-}
-
 const fn file_name_op(
     name: &'static str,
     args: &'static [OpType],
@@ -2246,8 +2239,7 @@ impl ResolvedOp {
     /// values each carries.
     pub fn signals(&self) -> impl Iterator<Item = (&'static str, &'static [TypeSpec])> {
         self.op.signals.iter().map(|&name| {
-            // In Appendix II/III, `not_possible(string)` on stream operations is the only
-            // built-in signal that carries values.
+            // Only `not_possible(string)` carries a value among the built-in signals.
             let types: &'static [TypeSpec] = if name == "not_possible" {
                 &[TypeSpec::String]
             } else {
