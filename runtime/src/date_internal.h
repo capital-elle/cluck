@@ -11,7 +11,7 @@ struct RuntimeDate
     __int128 instant;
     int64_t year;
     int month, day, hour, minute, second, offset;
-    RuntimeString *zone;
+    RuntimeString *zone; // Interned by normalized zone name.
 };
 
 uint32_t local_date(clu_slot *out, std::time_t seconds);

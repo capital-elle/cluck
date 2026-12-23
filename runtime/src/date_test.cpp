@@ -6,6 +6,8 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstdio>
 #include <limits>
 
 namespace
@@ -68,6 +70,49 @@ TEST(DateTest, RepeatedHourAndMissingHour)
     EXPECT_TRUE(normal_bool([&](auto *o) { return CLU_RT_date_same_instant(o, utc, second); }));
     EXPECT_FALSE(normal_bool([&](auto *o) { return CLU_RT_date_le(o, utc, second); }));
     EXPECT_FALSE(normal_bool([&](auto *o) { return CLU_RT_date_ge(o, utc, second); }));
+}
+
+TEST(DateTest, DatesShareNormalizedZoneNames)
+{
+    auto zone_of = [](void *d) {
+        return normal([&](auto *out) { return CLU_RT_date_get_tz(out, d); }).p;
+    };
+    auto *winter = create(1, 1, 2026, 12, "Europe/London");
+    auto *london = zone_of(winter);
+    EXPECT_EQ(gc_kind(london), GcKind::PointerFree);
+    auto *utc = zone_of(normal(CLU_RT_now_utc).p);
+    EXPECT_NE(london, utc);
+
+    auto *summer = create(1, 7, 2026, 12, "Europe/London");
+    EXPECT_EQ(zone_of(summer), london);
+    EXPECT_EQ(zone_of(convert(winter, "Z")), utc);
+    EXPECT_EQ(zone_of(convert(winter, "-00:00")), utc);
+    EXPECT_EQ(zone_of(convert(winter, "+05:45")), zone_of(convert(summer, "+05:45:00")));
+    clu_slot out[7]{};
+    ASSERT_EQ(CLU_RT_date_get_all_with_tz(out, convert(summer, "Europe/London")), CLU_RT_NORMAL);
+    EXPECT_EQ(out[6].p, london);
+    EXPECT_EQ(text_of(london), "Europe/London");
+}
+
+TEST(DateTest, InternedOffsetsSurviveCollisionsAndCollection)
+{
+    // Force collisions without keeping the strings alive on the test's stack.
+    std::array<GC_hidden_pointer, 512> addresses;
+    auto offset_name = [](unsigned minutes) {
+        char label[16];
+        std::snprintf(label, sizeof(label), "+%02u:%02u", minutes / 60, minutes % 60);
+        auto *d = create(1, 1, 2026, 12, label);
+        auto *zone = normal([&](auto *out) { return CLU_RT_date_get_tz(out, d); }).p;
+        EXPECT_EQ(text_of(zone), label);
+        return GC_HIDE_POINTER(zone);
+    };
+    for (unsigned i = 0; i < addresses.size(); ++i) {
+        addresses[i] = offset_name(i + 1);
+    }
+    GC_gcollect();
+    for (unsigned i = 0; i < addresses.size(); ++i) {
+        EXPECT_EQ(offset_name(i + 1), addresses[i]);
+    }
 }
 
 TEST(DateTest, OffsetsAndZoneNames)

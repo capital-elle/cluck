@@ -6,10 +6,12 @@
 #include <gc.h>
 #include <sys/stat.h>
 
+#include <array>
 #include <cerrno>
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <new>
 #include <optional>
@@ -57,6 +59,34 @@ std::string_view text(const void *handle)
 {
     auto *s = static_cast<const cluck::RuntimeString *>(handle);
     return {reinterpret_cast<const char *>(cluck::string_bytes(s)), static_cast<size_t>(s->size)};
+}
+
+cluck::RuntimeString *intern_zone_name(std::string_view label)
+{
+    struct Entry
+    {
+        cluck::RuntimeString *name;
+        Entry *next;
+    };
+    // The collector scans the static buckets and follows the chains to the strings.
+    static std::array<Entry *, 256> buckets{};
+    auto &head = buckets[std::hash<std::string_view>{}(label) % buckets.size()];
+    for (auto *entry = head; entry; entry = entry->next) {
+        if (text(entry->name) == label) {
+            return entry->name;
+        }
+    }
+    auto *name = cluck::new_string(reinterpret_cast<const uint8_t *>(label.data()), label.size());
+    if (!name) {
+        return nullptr;
+    }
+    auto *entry = static_cast<Entry *>(GC_MALLOC(sizeof(Entry)));
+    if (!entry) {
+        return nullptr;
+    }
+    *entry = {name, head};
+    head = entry;
+    return name;
 }
 
 bool fixed_zone(std::string_view name, Zone &zone)
@@ -232,20 +262,19 @@ uint32_t project(clu_slot *out, __int128 instant, const Zone &zone)
             label = "UTC";
         }
     }
-    auto *s = cluck::new_string(reinterpret_cast<const uint8_t *>(label.data()), label.size());
-    auto *d = static_cast<cluck::RuntimeDate *>(GC_MALLOC(sizeof(cluck::RuntimeDate)));
-    if (!s || !d) {
+    auto *zone_name = intern_zone_name(label);
+    if (!zone_name) {
         return cluck::fail_out_of_memory(out);
     }
-    *d = {instant,
-          static_cast<int64_t>(year),
-          cs.month(),
-          cs.day(),
-          cs.hour(),
-          cs.minute(),
-          cs.second(),
-          lookup.offset,
-          s};
+    auto *d = static_cast<cluck::RuntimeDate *>(GC_MALLOC(sizeof(cluck::RuntimeDate)));
+    if (!d) {
+        return cluck::fail_out_of_memory(out);
+    }
+    *d = {instant,     static_cast<int64_t>(year),
+          cs.month(),  cs.day(),
+          cs.hour(),   cs.minute(),
+          cs.second(), lookup.offset,
+          zone_name};
     out[0].p = d;
     return CLU_RT_NORMAL;
 }

@@ -3,7 +3,6 @@
 #include "string_internal.h"
 
 #include <cstdio>
-#include <cstring>
 #include <limits>
 
 namespace
@@ -15,8 +14,7 @@ const cluck::RuntimeDate &date(const void *handle)
 
 bool equal(const cluck::RuntimeDate &a, const cluck::RuntimeDate &b)
 {
-    return a.instant == b.instant && a.offset == b.offset && a.zone->size == b.zone->size &&
-           std::memcmp(cluck::string_bytes(a.zone), cluck::string_bytes(b.zone), a.zone->size) == 0;
+    return a.instant == b.instant && a.offset == b.offset && a.zone == b.zone;
 }
 
 uint32_t format(clu_slot *out, const cluck::RuntimeDate &d, bool calendar, bool clock)
