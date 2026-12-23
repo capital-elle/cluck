@@ -1,0 +1,8 @@
+change_directory = proc (dir: string) returns (string)
+    set_working_dir(dir)
+        except
+            when bad_format: return ("bad path")
+            when not_possible (why: string): return (why)
+        end
+    return (working_dir())
+end change_directory
