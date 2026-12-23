@@ -1,0 +1,5 @@
+working_dir = "private"
+
+local_dir = proc () returns (string)
+    return (working_dir)
+end local_dir

@@ -1,0 +1,157 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 52
+expression: s
+input_file: src/semantic/test_inputs/good/filesystem.clu
+---
+src: |
+  move = proc (src, dest: file_name) returns (string)
+      dir: string := working_dir()
+      rename_file(src, dest)
+      delete_file(src)
+      set_working_dir(dir)
+      return (user_name())
+  end move
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "move",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "src",
+                              "dest",
+                          ],
+                          typ: FileName,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      String,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "dir",
+                              typ: String,
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              working_dir,
+                                              FileName,
+                                          ),
+                                          args: [],
+                                      },
+                                  ),
+                              },
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  rename_file,
+                                  FileName,
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: FileName,
+                                      exp: Primary(
+                                          Identifier(
+                                              "src",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: FileName,
+                                      exp: Primary(
+                                          Identifier(
+                                              "dest",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  delete_file,
+                                  FileName,
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: FileName,
+                                      exp: Primary(
+                                          Identifier(
+                                              "src",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  set_working_dir,
+                                  FileName,
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          Identifier(
+                                              "dir",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  user_name,
+                                                  FileName,
+                                              ),
+                                              args: [],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "move",
+          Proc {
+              name: "move",
+              args: [
+                  FileName,
+                  FileName,
+              ],
+              returns: [
+                  String,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "move",
+          "test_module",
+      ),
+  ]

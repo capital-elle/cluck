@@ -3,10 +3,12 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
+use std::sync::LazyLock;
 
 use crate::parser::ast;
 
 use super::analyzer::{Analyzer, Binding, Outputs, Signature, Signatures};
+use super::builtins::{self, ResolvedOp};
 use super::error::SemanticError;
 use super::sem_tree::{ExceptionSpec, Parameter, TypeSpec};
 
@@ -21,6 +23,7 @@ pub enum Convention {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Abstraction {
+    BuiltinProc(ResolvedOp),
     Proc {
         name: String,
         args: Vec<TypeSpec>,
@@ -101,6 +104,13 @@ pub struct Library {
     shadowed_clocks: BTreeSet<&'static str>,
 }
 
+// Built-ins have no source module and do not close registration of equate files.
+static BUILTIN_PROCS: LazyLock<HashMap<&str, Abstraction>> = LazyLock::new(|| {
+    builtins::procedures()
+        .map(|op| (op.op().name, Abstraction::BuiltinProc(op)))
+        .collect()
+});
+
 fn dependency(e: &SemanticError) -> Option<&str> {
     match e.cause() {
         SemanticError::UndefinedSymbol(name) => Some(name),
@@ -140,7 +150,7 @@ impl Library {
         outputs: Outputs,
         mut signals: Vec<ExceptionSpec>,
     ) -> Result<(), LibraryError> {
-        if self.lib.contains_key(name) || self.equate(name).is_some() {
+        if self.lib.contains_key(name) || self.reserved_or_equated(name) {
             return Err(LibraryError::DuplicateName(name.to_owned()));
         }
         // Declared signals get status numbers in name order (cluck_internals/exceptions.md), so
@@ -180,37 +190,40 @@ impl Library {
 
     fn hide_clocks(&mut self, module: &ast::Module) {
         for item in &module.components {
-            if let Some(clock) = super::builtins::clock(item.node.name()) {
-                self.shadowed_clocks.insert(clock.op().name);
+            if let Some(clock) = builtins::clock(item.node.name()) {
+                self.shadowed_clocks.insert(clock.name);
             }
         }
     }
 
-    pub(super) fn clock(&self, name: &str) -> Option<super::builtins::ResolvedOp> {
-        if self.shadowed_clocks.contains(name) || self.lib.contains_key(name) {
-            return None;
-        }
-        super::builtins::clock(name)
+    fn abstraction(&self, name: &str) -> Option<&Abstraction> {
+        self.lib.get(name).or_else(|| {
+            if self.shadowed_clocks.contains(name) || self.equates.contains_key(name) {
+                return None;
+            }
+            BUILTIN_PROCS.get(name)
+        })
+    }
+
+    fn reserved_or_equated(&self, name: &str) -> bool {
+        self.equate(name).is_some()
+            || (BUILTIN_PROCS.contains_key(name) && builtins::clock(name).is_none())
     }
 
     /// Look up a proc by name.
     pub fn get_proc(&self, name: &str) -> Result<&Abstraction, LibraryError> {
-        match self.lib.get(name) {
-            Some(proc @ Abstraction::Proc { .. }) => Ok(proc),
-            Some(Abstraction::Iter { .. } | Abstraction::Cluster { .. }) => {
-                Err(LibraryError::WrongAbstraction(name.to_owned()))
-            }
+        match self.abstraction(name) {
+            Some(proc @ (Abstraction::Proc { .. } | Abstraction::BuiltinProc(_))) => Ok(proc),
+            Some(_) => Err(LibraryError::WrongAbstraction(name.to_owned())),
             None => Err(LibraryError::NotFound(name.to_owned())),
         }
     }
 
     /// Look up an iterator by name.
     pub fn get_iter(&self, name: &str) -> Result<&Abstraction, LibraryError> {
-        match self.lib.get(name) {
+        match self.abstraction(name) {
             Some(iter @ Abstraction::Iter { .. }) => Ok(iter),
-            Some(Abstraction::Proc { .. } | Abstraction::Cluster { .. }) => {
-                Err(LibraryError::WrongAbstraction(name.to_owned()))
-            }
+            Some(_) => Err(LibraryError::WrongAbstraction(name.to_owned())),
             None => Err(LibraryError::NotFound(name.to_owned())),
         }
     }
@@ -260,7 +273,7 @@ impl Library {
         }
         for equate in equates {
             let name = &equate.node.name;
-            if self.equate(name).is_some() {
+            if self.reserved_or_equated(name) {
                 return Err(LibraryError::Semantic(
                     SemanticError::DuplicateSymbol(name.clone()).at(equate.span),
                 ));
@@ -292,7 +305,8 @@ impl Library {
         let mut names = HashSet::new();
         for cluster in &clusters {
             let name = cluster.name.as_str();
-            if self.lib.contains_key(name) || self.equate(name).is_some() || !names.insert(name) {
+            if self.lib.contains_key(name) || self.reserved_or_equated(name) || !names.insert(name)
+            {
                 return Err(LibraryError::DuplicateName(name.to_owned()));
             }
         }
@@ -429,7 +443,7 @@ impl Library {
                 }
             };
             if (self.lib.contains_key(name) && !declared_here)
-                || self.equate(name).is_some()
+                || self.reserved_or_equated(name)
                 || !names.insert(name.as_str())
             {
                 return Err(LibraryError::DuplicateName(name.clone()));
@@ -760,6 +774,22 @@ mod tests {
             assert_eq!(error.to_string(), expected);
             assert_eq!(library, before, "{src:?}");
         }
+    }
+
+    #[test]
+    fn working_dir_is_already_defined_in_the_library() {
+        let mut lib = Library::new();
+        let module = crate::testing::utils::parse_str(include_str!(
+            "test_inputs/library/duplicate_working_dir.clu"
+        ));
+        assert_eq!(
+            lib.process_module("test", &module),
+            Err(LibraryError::DuplicateName("working_dir".into()))
+        );
+        assert!(matches!(
+            lib.get_proc("working_dir"),
+            Ok(Abstraction::BuiltinProc(_))
+        ));
     }
 
     #[test]

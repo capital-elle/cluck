@@ -1,0 +1,7 @@
+move = proc (src, dest: file_name) returns (string)
+    dir: string := working_dir()
+    rename_file(src, dest)
+    delete_file(src)
+    set_working_dir(dir)
+    return (user_name())
+end move

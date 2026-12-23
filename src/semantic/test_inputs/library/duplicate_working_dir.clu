@@ -1,0 +1,3 @@
+working_dir = proc () returns (string)
+    return (".")
+end working_dir

@@ -1,0 +1,3 @@
+current = proc () returns (string)
+    return (file_name$working_dir())
+end current

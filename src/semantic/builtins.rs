@@ -242,6 +242,12 @@
 //! uint32_t CLU_RT_file_name_equal(clu_slot *out, const void *a, const void *b);
 //! uint32_t CLU_RT_file_name_copy(clu_slot *out, const void *file);
 //!
+//! uint32_t CLU_RT_working_dir(clu_slot *out);
+//! uint32_t CLU_RT_set_working_dir(clu_slot *out, const void *directory);
+//! uint32_t CLU_RT_delete_file(clu_slot *out, const void *file);
+//! uint32_t CLU_RT_rename_file(clu_slot *out, const void *from, const void *to);
+//! uint32_t CLU_RT_user_name(clu_slot *out);
+//!
 //! /* Dates are immutable pointers. get_all writes six int slots in day, month, year,
 //!    hour, minute, second order. get_all_with_tz adds a seventh string slot.
 //!    get_all_with_fold also writes an eighth int slot for the occurrence.
@@ -476,7 +482,7 @@ pub struct Operation {
 
 impl fmt::Display for Operation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.owner == BuiltinType::Date && CLOCKS.contains(self) {
+        if CLOCKS.contains(self) || FILE_PROCS.contains(self) {
             return f.write_str(self.name);
         }
         write!(f, "{}${}", self.owner.name(), self.name)
@@ -1613,9 +1619,44 @@ static CLOCKS: &[Operation] = &[
     date_op("now_utc", &[], OWNER, &[], "CLU_RT_now_utc"),
 ];
 
-pub(super) fn clock(name: &str) -> Option<ResolvedOp> {
-    let op = CLOCKS.iter().find(|op| op.name == name)?;
-    ResolvedOp::new(op, TypeSpec::Date)
+pub(super) fn clock(name: &str) -> Option<&'static Operation> {
+    CLOCKS.iter().find(|op| op.name == name)
+}
+
+// FileName gives these free procedures a primitive, non-constant owner for
+// procedure values and constant evaluation. Only type operations go in table().
+static FILE_PROCS: &[Operation] = &[
+    file_name_op("working_dir", &[], STRING, &[], "CLU_RT_working_dir"),
+    file_name_op(
+        "set_working_dir",
+        STRING,
+        &[],
+        &["bad_format", "not_possible"],
+        "CLU_RT_set_working_dir",
+    ),
+    file_name_op(
+        "delete_file",
+        OWNER,
+        &[],
+        &["not_possible"],
+        "CLU_RT_delete_file",
+    ),
+    file_name_op(
+        "rename_file",
+        OWNERS,
+        &[],
+        &["not_possible"],
+        "CLU_RT_rename_file",
+    ),
+    file_name_op("user_name", &[], STRING, &[], "CLU_RT_user_name"),
+];
+
+pub(super) fn procedures() -> impl Iterator<Item = ResolvedOp> {
+    CLOCKS
+        .iter()
+        .map(|op| (op, TypeSpec::Date))
+        .chain(FILE_PROCS.iter().map(|op| (op, TypeSpec::FileName)))
+        .map(|(op, owner)| ResolvedOp::new(op, owner).expect("valid library procedure"))
 }
 
 const fn file_name_op(
@@ -2246,8 +2287,7 @@ impl ResolvedOp {
     /// values each carries.
     pub fn signals(&self) -> impl Iterator<Item = (&'static str, &'static [TypeSpec])> {
         self.op.signals.iter().map(|&name| {
-            // In Appendix II/III, `not_possible(string)` on stream operations is the only
-            // built-in signal that carries values.
+            // Only `not_possible(string)` carries a value among the built-in signals.
             let types: &'static [TypeSpec] = if name == "not_possible" {
                 &[TypeSpec::String]
             } else {
@@ -2259,6 +2299,8 @@ impl ResolvedOp {
 }
 
 // A routine's identity does not depend on which subtrees its equates share.
+impl Eq for ResolvedOp {}
+
 impl PartialEq for ResolvedOp {
     fn eq(&self, other: &Self) -> bool {
         self.op == other.op && self.selector == other.selector && self.owner == other.owner

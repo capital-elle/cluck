@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/delete_file_string.clu
+---
+src: |
+  remove = proc ()
+      delete_file("note")
+  end remove
+err: |
+  type mismatch: expected File_name, got String at line 2, columns 17-23

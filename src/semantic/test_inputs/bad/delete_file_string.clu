@@ -1,0 +1,3 @@
+remove = proc ()
+    delete_file("note")
+end remove
