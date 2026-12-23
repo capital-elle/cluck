@@ -3,6 +3,11 @@
 This directory holds reference materials for the CLU programming language used
 while developing `cluck`.
 
+## CLU Library
+
+- [Dates and Time Zones](library/dates.md) covers `date`, clocks, file timestamps, and Cluck's
+  extensions, with runnable examples and a comparison with the manual and PCLU.
+
 ## `clu_reference_manual.pdf`
 
 - **Title:** *CLU Reference Manual*

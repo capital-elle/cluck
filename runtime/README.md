@@ -18,12 +18,22 @@ ctest --test-dir runtime/build
 The build reads the ABI header from the compiler's `include/` directory, one level up, so it only
 works inside the cluck repository.
 
-The default static build embeds the Boehm GC object files in `libcluck.a`. Consumers do not need to
-install or link a separate `libgc`. For example, on Linux a C++ consumer can link with:
+The default static build embeds both the Boehm GC and CCTZ object files in `libcluck.a`, so
+consumers do not need to install or link a separate `libgc` or `libcctz`. First-time CMake
+configuration downloads googletest, bdwgc, and CCTZ into the build directory. At run time, named
+time-zone lookups read host IANA tzdata from `TZDIR` when set or `/usr/share/zoneinfo` otherwise.
+
+On Linux, a C++ consumer can link manually with the following command.
 
 ```sh
 c++ main.o runtime/build/libcluck.a -pthread -ldl -o main
 ```
 
+On macOS, the embedded CCTZ library requires CoreFoundation when linking manually.
+
+```sh
+c++ main.o runtime/build/libcluck.a -framework CoreFoundation -o main
+```
+
 Normal platform libraries and the C++ runtime are still required. CMake consumers linking the
-`cluck` target inherit its platform link requirements.
+`cluck` target inherit its platform link requirements, including CoreFoundation on macOS.
