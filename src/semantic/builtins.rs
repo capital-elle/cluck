@@ -37,7 +37,7 @@
 //!
 //! A result or signal value is written at the start of its slot: `int` as an `int64_t`, `real`
 //! a `double`, `bool`, `null` and `char` a `uint8_t`, and `string`, `array[t]`, `sequence[t]`,
-//! `record[...]`, `struct[...]`, `file_name` and `stream` a pointer. A runtime function returns its
+//! `record[...]`, `struct[...]`, `file_name`, `date` and `stream` a pointer. A runtime function returns its
 //! declared signals as statuses starting at 2 in alphabetical order by signal name,
 //! matching compiled CLU. An allocation failure signals `failure("out of memory")`, and an array or
 //! sequence operation that would make `Low`, `High` or `Size` an illegal int signals
@@ -48,7 +48,7 @@
 //!
 //! An argument is passed as the LLVM type of its CLU type: `int` is an `int64_t`, `real` a
 //! `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string`, `array[t]`,
-//! `sequence[t]`, `file_name` and `stream` a pointer. One runtime function serves every instance
+//! `sequence[t]`, `file_name`, `date` and `stream` a pointer. One runtime function serves every instance
 //! of a parameterised type, so an argument of the parameter type `t` is a 64-bit word instead.
 //! Operations that need to know how big `t` is take `elem_size` after their own arguments.
 //! `elem_size` is the number of low-order bytes of the word that hold the value:
@@ -65,6 +65,7 @@
 //! | `sequence[T]`   | 8           | the pointer, as an integer          |
 //! | `record[...]`   | 8           | the pointer, as an integer          |
 //! | `struct[...]`   | 8           | the pointer, as an integer          |
+//! | `date`          | 8           | the pointer, as an integer          |
 //! | `file_name`     | 8           | the pointer, as an integer          |
 //! | `stream`        | 8           | the pointer, as an integer          |
 //! | `any`           | 8           | the box pointer, as an integer      |
@@ -241,6 +242,13 @@
 //! uint32_t CLU_RT_file_name_equal(clu_slot *out, const void *a, const void *b);
 //! uint32_t CLU_RT_file_name_copy(clu_slot *out, const void *file);
 //!
+//! /* Dates are immutable pointers. get_all writes six int slots in day, month, year,
+//!    hour, minute, second order. get_all_with_tz adds a seventh string slot. The
+//!    standalone procedures now and now_utc use the same ABI as date operations.
+//!    See runtime/src/date.h for their signatures. */
+//! uint32_t CLU_RT_stream_get_date(clu_slot *out, void *stream);
+//! uint32_t CLU_RT_stream_set_date(clu_slot *out, void *stream, const void *date);
+//!
 //! /* Streams wrap C stdio files or strings. primary_input, primary_output and error_output each
 //!    give the same stream every time. Operations that signal not_possible do so on a closed
 //!    stream or one opened for the other direction. reset also does on an append-only stream.
@@ -370,6 +378,7 @@ pub enum BuiltinType {
     Struct,
     Procedure,
     Iterator,
+    Date,
     FileName,
     Stream,
 }
@@ -393,6 +402,7 @@ impl BuiltinType {
             TypeSpec::Struct(_) => BuiltinType::Struct,
             TypeSpec::Procedure(_) => BuiltinType::Procedure,
             TypeSpec::Iterator(_) => BuiltinType::Iterator,
+            TypeSpec::Date => BuiltinType::Date,
             TypeSpec::FileName => BuiltinType::FileName,
             TypeSpec::Stream => BuiltinType::Stream,
             TypeSpec::Any | TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => return None,
@@ -415,6 +425,7 @@ impl BuiltinType {
             BuiltinType::Struct => "struct",
             BuiltinType::Procedure => "proctype",
             BuiltinType::Iterator => "itertype",
+            BuiltinType::Date => "date",
             BuiltinType::FileName => "file_name",
             BuiltinType::Stream => "stream",
         }
@@ -430,6 +441,7 @@ pub enum OpType {
     Real,
     Char,
     String,
+    Date,
     FileName,
     /// `array[char]`, whatever type the operation belongs to.
     CharArray,
@@ -463,6 +475,9 @@ pub struct Operation {
 
 impl fmt::Display for Operation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.owner == BuiltinType::Date && CLOCKS.contains(self) {
+            return f.write_str(self.name);
+        }
         write!(f, "{}${}", self.owner.name(), self.name)
     }
 }
@@ -1465,6 +1480,114 @@ const fn identity_ops(owner: BuiltinType) -> [Operation; 3] {
     ]
 }
 
+const fn date_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    runtime_op(BuiltinType::Date, name, args, returns, signals, symbol)
+}
+
+const DATE_FIELDS: &[OpType] = &[OpType::Int; 6];
+const DATE_FIELDS_WITH_TZ: &[OpType] = &[
+    OpType::Int,
+    OpType::Int,
+    OpType::Int,
+    OpType::Int,
+    OpType::Int,
+    OpType::Int,
+    OpType::String,
+];
+
+static DATE_OPS: &[Operation] = &[
+    date_op(
+        "create",
+        DATE_FIELDS,
+        OWNER,
+        &["bad_format"],
+        "CLU_RT_date_create",
+    ),
+    date_op(
+        "create_with_tz",
+        DATE_FIELDS_WITH_TZ,
+        OWNER,
+        &["bad_format", "unknown_tz"],
+        "CLU_RT_date_create_with_tz",
+    ),
+    date_op(
+        "convert_to_tz",
+        &[OpType::Owner, OpType::String],
+        OWNER,
+        &["overflow", "unknown_tz"],
+        "CLU_RT_date_convert_to_tz",
+    ),
+    date_op("to_utc", OWNER, OWNER, &["overflow"], "CLU_RT_date_to_utc"),
+    date_op("get_all", OWNER, DATE_FIELDS, &[], "CLU_RT_date_get_all"),
+    date_op(
+        "get_all_with_tz",
+        OWNER,
+        DATE_FIELDS_WITH_TZ,
+        &[],
+        "CLU_RT_date_get_all_with_tz",
+    ),
+    date_op("get_day", OWNER, INT, &[], "CLU_RT_date_get_day"),
+    date_op("get_month", OWNER, INT, &[], "CLU_RT_date_get_month"),
+    date_op("get_year", OWNER, INT, &[], "CLU_RT_date_get_year"),
+    date_op("get_hour", OWNER, INT, &[], "CLU_RT_date_get_hour"),
+    date_op("get_minute", OWNER, INT, &[], "CLU_RT_date_get_minute"),
+    date_op("get_second", OWNER, INT, &[], "CLU_RT_date_get_second"),
+    date_op(
+        "get_utc_offset",
+        OWNER,
+        INT,
+        &[],
+        "CLU_RT_date_get_utc_offset",
+    ),
+    date_op("get_tz", OWNER, STRING, &[], "CLU_RT_date_get_tz"),
+    date_op("unparse", OWNER, STRING, &[], "CLU_RT_date_unparse"),
+    date_op(
+        "unparse_date",
+        OWNER,
+        STRING,
+        &[],
+        "CLU_RT_date_unparse_date",
+    ),
+    date_op(
+        "unparse_time",
+        OWNER,
+        STRING,
+        &[],
+        "CLU_RT_date_unparse_time",
+    ),
+    date_op("equal", OWNERS, BOOL, &[], "CLU_RT_date_equal"),
+    date_op("similar", OWNERS, BOOL, &[], "CLU_RT_date_equal"),
+    date_op(
+        "same_instant",
+        OWNERS,
+        BOOL,
+        &[],
+        "CLU_RT_date_same_instant",
+    ),
+    date_op("lt", OWNERS, BOOL, &[], "CLU_RT_date_lt"),
+    date_op("le", OWNERS, BOOL, &[], "CLU_RT_date_le"),
+    date_op("gt", OWNERS, BOOL, &[], "CLU_RT_date_gt"),
+    date_op("ge", OWNERS, BOOL, &[], "CLU_RT_date_ge"),
+    date_op("copy", OWNER, OWNER, &[], "CLU_RT_date_copy"),
+];
+
+// These have a date result but are named directly, never through date$.
+static CLOCKS: &[Operation] = &[
+    date_op("now", &[], OWNER, &[], "CLU_RT_now"),
+    date_op("now_utc", &[], OWNER, &[], "CLU_RT_now_utc"),
+];
+
+pub(super) fn clock(name: &str) -> Option<ResolvedOp> {
+    let op = CLOCKS.iter().find(|op| op.name == name)?;
+    ResolvedOp::new(op, TypeSpec::Date)
+}
+
 const fn file_name_op(
     name: &'static str,
     args: &'static [OpType],
@@ -1545,6 +1668,20 @@ const fn stream_op(
 }
 
 static STREAM_OPS: &[Operation] = &[
+    stream_op(
+        "get_date",
+        OWNER,
+        &[OpType::Date],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_get_date",
+    ),
+    stream_op(
+        "set_date",
+        &[OpType::Owner, OpType::Date],
+        &[],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_set_date",
+    ),
     stream_op(
         "open",
         &[OpType::FileName, OpType::String],
@@ -1963,6 +2100,7 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(STRING_OPS)
         .chain(PROCEDURE_OPS)
         .chain(ITERATOR_TYPE_OPS)
+        .chain(DATE_OPS)
         .chain(FILE_NAME_OPS)
         .chain(STREAM_IDENTITY_OPS)
         .chain(STREAM_OPS)
@@ -2165,6 +2303,7 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
         (OpType::Real, _) => Some(TypeSpec::Real),
         (OpType::Char, _) => Some(TypeSpec::Char),
         (OpType::String, _) => Some(TypeSpec::String),
+        (OpType::Date, _) => Some(TypeSpec::Date),
         (OpType::FileName, _) => Some(TypeSpec::FileName),
         (OpType::CharArray, _) => Some(TypeSpec::Array(Arc::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),

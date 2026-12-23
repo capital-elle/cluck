@@ -267,6 +267,7 @@ fn emit_runtime_call<'ctx>(
             | OpType::Real
             | OpType::Char
             | OpType::String
+            | OpType::Date
             | OpType::FileName
             | OpType::CharArray
             | OpType::ElemArray
@@ -324,6 +325,7 @@ fn runtime_function<'ctx>(
                 | OpType::Real
                 | OpType::Char
                 | OpType::String
+                | OpType::Date
                 | OpType::FileName
                 | OpType::CharArray
                 | OpType::ElemArray
@@ -376,6 +378,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
         | TypeSpec::Iterator(_)
+        | TypeSpec::Date
         | TypeSpec::FileName
         | TypeSpec::Stream
         | TypeSpec::Cluster(_) => 8,
@@ -418,6 +421,7 @@ pub(super) fn encode_word<'ctx>(
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
         | TypeSpec::Iterator(_)
+        | TypeSpec::Date
         | TypeSpec::FileName
         | TypeSpec::Stream => context
             .builder
@@ -456,6 +460,7 @@ pub(super) fn decode_word<'ctx>(
         | TypeSpec::Struct(_)
         | TypeSpec::Procedure(_)
         | TypeSpec::Iterator(_)
+        | TypeSpec::Date
         | TypeSpec::FileName
         | TypeSpec::Stream => context
             .builder
@@ -715,6 +720,7 @@ mod tests {
             (TypeSpec::Int, 8),
             (TypeSpec::Real, 8),
             (TypeSpec::String, 8),
+            (TypeSpec::Date, 8),
             (TypeSpec::FileName, 8),
             (array(TypeSpec::Int), 8),
             (TypeSpec::Record(fields()), 8),

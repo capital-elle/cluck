@@ -1,0 +1,3 @@
+start_up = proc ()
+    d, m, y, h, mi, s: int := date$get_all_with_tz(now())
+end start_up

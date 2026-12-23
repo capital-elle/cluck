@@ -1,0 +1,266 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/dates.clu
+---
+src: |
+  stamp = proc (f: stream) returns (date)
+      clock = now_utc
+      t: date := clock()
+      stream$set_date(f, t)
+      d, m, y, h, mi, s: int, tz: string := date$get_all_with_tz(f.date)
+      return (date$create_with_tz(d, m, y, h, mi, s, tz))
+  end stamp
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "stamp",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "f",
+                          ],
+                          typ: Stream,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Date,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "t",
+                              typ: Date,
+                              exp: TypedExpression {
+                                  typ: Date,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Indirect(
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      RoutineType {
+                                                          args: [],
+                                                          results: [
+                                                              Date,
+                                                          ],
+                                                          signals: [],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinRef(
+                                                          ResolvedOp(
+                                                              now_utc,
+                                                              Date,
+                                                          ),
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          args: [],
+                                      },
+                                  ),
+                              },
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  stream$set_date,
+                                  Stream,
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Stream,
+                                      exp: Primary(
+                                          Identifier(
+                                              "f",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Date,
+                                      exp: Primary(
+                                          Identifier(
+                                              "t",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          DeclInit {
+                              vars: [
+                                  (
+                                      "d",
+                                      Int,
+                                  ),
+                                  (
+                                      "m",
+                                      Int,
+                                  ),
+                                  (
+                                      "y",
+                                      Int,
+                                  ),
+                                  (
+                                      "h",
+                                      Int,
+                                  ),
+                                  (
+                                      "mi",
+                                      Int,
+                                  ),
+                                  (
+                                      "s",
+                                      Int,
+                                  ),
+                                  (
+                                      "tz",
+                                      String,
+                                  ),
+                              ],
+                              assign: MultiAssignBuiltinCall {
+                                  names: [
+                                      "d",
+                                      "m",
+                                      "y",
+                                      "h",
+                                      "mi",
+                                      "s",
+                                      "tz",
+                                  ],
+                                  op: ResolvedOp(
+                                      date$get_all_with_tz,
+                                      Date,
+                                  ),
+                                  args: [
+                                      TypedExpression {
+                                          typ: Date,
+                                          exp: Primary(
+                                              BuiltinCall {
+                                                  op: ResolvedOp(
+                                                      stream$get_date,
+                                                      Stream,
+                                                  ),
+                                                  args: [
+                                                      TypedExpression {
+                                                          typ: Stream,
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "f",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Date,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  date$create_with_tz,
+                                                  Date,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "d",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "m",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "y",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "h",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "mi",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "s",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "tz",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "stamp",
+          Proc {
+              name: "stamp",
+              args: [
+                  Stream,
+              ],
+              returns: [
+                  Date,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "stamp",
+          "test_module",
+      ),
+  ]
