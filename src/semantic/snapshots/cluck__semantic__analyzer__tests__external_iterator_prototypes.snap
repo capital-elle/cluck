@@ -5,6 +5,7 @@ expression: analyzer.process_external_prototypes().unwrap()
 [
     Prototype {
         name: "bag$elements",
+        target: Compiled,
         args: [
             Cluster(
                 "bag",
@@ -36,6 +37,7 @@ expression: analyzer.process_external_prototypes().unwrap()
     },
     Prototype {
         name: "pairs",
+        target: Compiled,
         args: [
             Int,
         ],
@@ -62,6 +64,7 @@ expression: analyzer.process_external_prototypes().unwrap()
     },
     Prototype {
         name: "tick",
+        target: Compiled,
         args: [],
         outputs: Yields(
             [],

@@ -182,8 +182,10 @@ fn lookup_function<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<FunctionValue<'ctx>, CodeGenError> {
     context
-        .module
-        .get_function(&proc_symbol(name))
+        .routines
+        .borrow()
+        .get(name)
+        .map(|routine| routine.function)
         .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))
 }
 
@@ -335,13 +337,19 @@ impl FunctionState<'_> {
 }
 
 #[derive(Debug)]
+struct DeclaredRoutine<'ctx> {
+    signature: Signature,
+    target: sem_tree::LinkTarget,
+    function: FunctionValue<'ctx>,
+}
+
+#[derive(Debug)]
 pub struct CodeGenContext<'ctx> {
     pub context: &'ctx Context,
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
     function: RefCell<FunctionState<'ctx>>,
-    /// The caller-visible signature of each declared routine, keyed by CLU name.
-    signatures: RefCell<HashMap<String, Signature>>,
+    routines: RefCell<HashMap<String, DeclaredRoutine<'ctx>>>,
     /// The helper function emitted for each record or struct operation the module uses.
     helpers: RefCell<HashMap<record_ops::HelperKey, (ResolvedOp, FunctionValue<'ctx>)>>,
 
@@ -374,7 +382,7 @@ impl<'ctx> CodeGenContext<'ctx> {
             builder,
             module,
             function: RefCell::new(FunctionState::new(vec![])),
-            signatures: RefCell::new(HashMap::new()),
+            routines: RefCell::new(HashMap::new()),
             helpers: RefCell::new(HashMap::new()),
             ctr: Cell::new(0),
         }
@@ -512,18 +520,18 @@ impl<'ctx> CodeGenContext<'ctx> {
                 })
             }
             sem_tree::IteratorTarget::Routine(name) => self
-                .signatures
+                .routines
                 .borrow()
                 .get(name)
-                .cloned()
+                .map(|routine| routine.signature.clone())
                 .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned())),
             sem_tree::IteratorTarget::Builtin(op) => builtin_value::iterator_signature(op),
         }
     }
 
     fn recorded_signature(&self, name: &str) -> Option<sem_tree::RoutineType> {
-        let signatures = self.signatures.borrow();
-        let signature = signatures.get(name)?;
+        let routines = self.routines.borrow();
+        let signature = &routines.get(name)?.signature;
         matches!(signature.outputs, Outputs::Returns(_)).then(|| signature.routine_type())
     }
 

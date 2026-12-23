@@ -106,6 +106,7 @@ res: |-
       external_prototypes: [
           Prototype {
               name: "accept",
+              target: Compiled,
               args: [
                   Record(
                       {

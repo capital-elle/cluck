@@ -19,9 +19,9 @@ use super::library::{Abstraction, ClusterRoutine, Library};
 use super::requirements::{Requirement, TypeSet};
 use super::sem_tree::{
     Body, Cluster, Decl, ExceptionSpec, Expression, FieldInit, Fields, FormalId, HandlerArgs, Iter,
-    IteratorTarget, Module, OthersHandler, OwnVar, Parameter, Primary, Procedure, Prototype,
-    Routine, RoutineBody, RoutineType, Statement, TagArm, TopLevelItem, TypeSpec, TypedExpression,
-    WhenHandler,
+    IteratorTarget, LinkTarget, Module, OthersHandler, OwnVar, Parameter, Primary, Procedure,
+    Prototype, Routine, RoutineBody, RoutineType, Statement, TagArm, TopLevelItem, TypeSpec,
+    TypedExpression, WhenHandler,
 };
 
 /// A symbol bound in a lexical scope.
@@ -859,6 +859,7 @@ impl<'lib> Analyzer<'lib> {
                             _ => return Err(undefined()),
                         };
                     Prototype {
+                        target: LinkTarget::Compiled,
                         name: name.clone(),
                         args: args.clone(),
                         outputs,
@@ -873,6 +874,7 @@ impl<'lib> Analyzer<'lib> {
                         .ok_or_else(undefined)?;
                     let signature = routine.signature.clone();
                     Prototype {
+                        target: LinkTarget::Compiled,
                         name: format!("{}${operation}", callee.abstraction),
                         args: signature.args,
                         outputs: signature.outputs,

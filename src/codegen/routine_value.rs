@@ -5,6 +5,7 @@
 //! whole program, so comparing two values compares addresses. `entry` takes `inst` and then every
 //! argument as a word, so a caller needs to know only the routine's signature.
 
+use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType, StructType};
 use inkwell::values::{BasicMetadataValueEnum, FunctionValue, GlobalValue, PointerValue};
 use inkwell::AddressSpace;
@@ -13,7 +14,7 @@ use super::builtin::decode_word;
 use super::error::CodeGenError;
 use super::outcome::{routine_type, Callee};
 use super::{CodeGenContext, Outputs, Signature};
-use crate::semantic::sem_tree::TypeSpec;
+use crate::semantic::sem_tree::{LinkTarget, TypeSpec};
 
 fn record_type<'ctx>(context: &CodeGenContext<'ctx>) -> StructType<'ctx> {
     let ptr = context.context.ptr_type(AddressSpace::default());
@@ -56,6 +57,57 @@ pub(super) fn load_callee<'ctx>(
         Callee::Indirect(entry_type, entry.into_pointer_value()),
         inst.into_pointer_value(),
     ))
+}
+
+pub(super) fn named_record<'ctx>(
+    name: &str,
+    context: &CodeGenContext<'ctx>,
+) -> Result<GlobalValue<'ctx>, CodeGenError> {
+    let routines = context.routines.borrow();
+    let routine = routines
+        .get(name)
+        .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?;
+    match routine.target {
+        LinkTarget::Compiled => Ok(routine_record(
+            &routine.function.get_name().to_string_lossy(),
+            context,
+        )),
+        LinkTarget::Runtime(symbol) => {
+            shared_record(&format!("CLU_v1_runtime.{symbol}"), context, |entry| {
+                emit_adapter(entry, routine.function, &routine.signature, context)
+            })
+        }
+    }
+}
+
+/// A routine with no defining object file needs one record shared across all its callers.
+pub(super) fn shared_record<'ctx>(
+    symbol: &str,
+    context: &CodeGenContext<'ctx>,
+    emit: impl FnOnce(&str) -> Result<FunctionValue<'ctx>, CodeGenError>,
+) -> Result<GlobalValue<'ctx>, CodeGenError> {
+    if let Some(record) = context.module.get_global(&format!("{symbol}.value")) {
+        return Ok(record);
+    }
+    let entry = emit(&format!("{symbol}.word"))?;
+    let record = routine_record(symbol, context);
+    define_record(record, entry, context);
+    record.set_linkage(Linkage::LinkOnceODR);
+    // Sharing a COMDAT makes the linker drop a duplicate record's entry along with it. Mach-O has
+    // no COMDATs. Its linker merges weak definitions, and leaves the extra entries unused.
+    if !context
+        .module
+        .get_triple()
+        .as_str()
+        .to_string_lossy()
+        .contains("-apple-")
+    {
+        let name = record.get_name().to_string_lossy();
+        let comdat = context.module.get_or_insert_comdat(&name);
+        record.set_comdat(comdat);
+        entry.as_global_value().set_comdat(comdat);
+    }
+    Ok(record)
 }
 
 /// The record of the routine `symbol`, which another module may define.
