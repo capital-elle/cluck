@@ -31,6 +31,8 @@ foreach(symbol
     CLU_RT_sequence_concat CLU_RT_sequence_subseq CLU_RT_sequence_a2s CLU_RT_sequence_s2a
     CLU_RT_now CLU_RT_now_utc CLU_RT_date_create
     CLU_RT_date_create_with_tz CLU_RT_date_convert_to_tz CLU_RT_date_get_all
+    CLU_RT_date_create_with_fold CLU_RT_date_get_all_with_fold
+    CLU_RT_date_is_ambiguous CLU_RT_date_get_fold CLU_RT_date_earlier CLU_RT_date_later
     CLU_RT_date_get_all_with_tz CLU_RT_date_get_day CLU_RT_date_get_month
     CLU_RT_date_get_year CLU_RT_date_get_hour CLU_RT_date_get_minute
     CLU_RT_date_get_second CLU_RT_date_get_tz CLU_RT_date_get_utc_offset

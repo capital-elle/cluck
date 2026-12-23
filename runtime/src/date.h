@@ -12,9 +12,17 @@ extern "C"
     uint32_t CLU_RT_date_create_with_tz(clu_slot *out, int64_t day, int64_t month, int64_t year,
                                         int64_t hour, int64_t minute, int64_t second,
                                         const void *zone);
+    uint32_t CLU_RT_date_create_with_fold(clu_slot *out, int64_t day, int64_t month, int64_t year,
+                                          int64_t hour, int64_t minute, int64_t second,
+                                          const void *zone, int64_t fold);
     uint32_t CLU_RT_date_convert_to_tz(clu_slot *out, const void *date, const void *zone);
     uint32_t CLU_RT_date_get_all(clu_slot *out, const void *date);
     uint32_t CLU_RT_date_get_all_with_tz(clu_slot *out, const void *date);
+    uint32_t CLU_RT_date_get_all_with_fold(clu_slot *out, const void *date);
+    uint32_t CLU_RT_date_is_ambiguous(clu_slot *out, const void *date);
+    uint32_t CLU_RT_date_get_fold(clu_slot *out, const void *date);
+    uint32_t CLU_RT_date_earlier(clu_slot *out, const void *date);
+    uint32_t CLU_RT_date_later(clu_slot *out, const void *date);
     uint32_t CLU_RT_date_get_day(clu_slot *out, const void *date);
     uint32_t CLU_RT_date_get_month(clu_slot *out, const void *date);
     uint32_t CLU_RT_date_get_year(clu_slot *out, const void *date);

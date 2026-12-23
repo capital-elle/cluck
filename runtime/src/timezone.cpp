@@ -245,11 +245,21 @@ uint32_t project(clu_slot *out, __int128 instant, const Zone &zone)
         }
         rules = cctz::fixed_time_zone(cctz::seconds(local.tm_gmtoff));
     }
-    auto lookup = rules.lookup(cctz::time_point<cctz::seconds>(cctz::seconds(seconds)));
+    const auto point = cctz::time_point<cctz::seconds>(cctz::seconds(seconds));
+    const auto lookup = rules.lookup(point);
     const auto &cs = lookup.cs;
     const auto year = cs.year() + cycles * 400;
     if (year < 1 || year > std::numeric_limits<int64_t>::max()) {
         return invalid_date;
+    }
+    // An anonymous local zone is stored as a fixed offset. Only named zones
+    // retain transition rules when reconstructed from their fields.
+    int other_offset = lookup.offset;
+    if (zone.name.find('/') != std::string::npos) {
+        const auto civil = rules.lookup(cs);
+        if (civil.kind == cctz::time_zone::civil_lookup::REPEATED) {
+            other_offset = rules.lookup(point == civil.pre ? civil.post : civil.pre).offset;
+        }
     }
     std::string_view label = zone.name;
     char offset[16];
@@ -270,20 +280,20 @@ uint32_t project(clu_slot *out, __int128 instant, const Zone &zone)
     if (!d) {
         return cluck::fail_out_of_memory(out);
     }
-    *d = {instant,     static_cast<int64_t>(year),
-          cs.month(),  cs.day(),
-          cs.hour(),   cs.minute(),
-          cs.second(), lookup.offset,
-          zone_name};
+    *d = {instant,      static_cast<int64_t>(year),
+          cs.month(),   cs.day(),
+          cs.hour(),    cs.minute(),
+          cs.second(),  lookup.offset,
+          other_offset, zone_name};
     out[0].p = d;
     return CLU_RT_NORMAL;
 }
 
 uint32_t create(clu_slot *out, int64_t day, int64_t month, int64_t year, int64_t hour,
-                int64_t minute, int64_t second, const void *tz)
+                int64_t minute, int64_t second, const void *tz, int64_t fold)
 {
-    if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 ||
-        minute < 0 || minute > 59 || second < 0 || second > 59) {
+    if (fold < 0 || fold > 1 || year < 1 || month < 1 || month > 12 || day < 1 || day > 31 ||
+        hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
         return invalid_date;
     }
     return guarded(out, [&] {
@@ -302,11 +312,14 @@ uint32_t create(clu_slot *out, int64_t day, int64_t month, int64_t year, int64_t
         }
         const auto lookup = zone.rules.lookup(cs);
         if (lookup.kind == cctz::time_zone::civil_lookup::SKIPPED ||
-            zone.rules.lookup(lookup.pre).cs != cs) {
+            (fold == 1 && lookup.kind != cctz::time_zone::civil_lookup::REPEATED)) {
             return invalid_date;
         }
-        // pre selects the first occurrence when the clocks go back.
-        return project(out, lookup.pre.time_since_epoch().count() + cycles * cycle_seconds, zone);
+        const auto point = fold == 0 ? lookup.pre : lookup.post;
+        if (zone.rules.lookup(point).cs != cs) {
+            return invalid_date;
+        }
+        return project(out, point.time_since_epoch().count() + cycles * cycle_seconds, zone);
     });
 }
 
@@ -359,14 +372,21 @@ extern "C" uint32_t CLU_RT_now_utc(clu_slot *out)
 extern "C" uint32_t CLU_RT_date_create(clu_slot *out, int64_t day, int64_t month, int64_t year,
                                        int64_t hour, int64_t minute, int64_t second)
 {
-    return create(out, day, month, year, hour, minute, second, nullptr);
+    return create(out, day, month, year, hour, minute, second, nullptr, 0);
 }
 
 extern "C" uint32_t CLU_RT_date_create_with_tz(clu_slot *out, int64_t day, int64_t month,
                                                int64_t year, int64_t hour, int64_t minute,
                                                int64_t second, const void *tz)
 {
-    return create(out, day, month, year, hour, minute, second, tz);
+    return create(out, day, month, year, hour, minute, second, tz, 0);
+}
+
+extern "C" uint32_t CLU_RT_date_create_with_fold(clu_slot *out, int64_t day, int64_t month,
+                                                 int64_t year, int64_t hour, int64_t minute,
+                                                 int64_t second, const void *tz, int64_t fold)
+{
+    return create(out, day, month, year, hour, minute, second, tz, fold);
 }
 
 extern "C" uint32_t CLU_RT_date_convert_to_tz(clu_slot *out, const void *date, const void *tz)

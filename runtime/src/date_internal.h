@@ -11,6 +11,7 @@ struct RuntimeDate
     __int128 instant;
     int64_t year;
     int month, day, hour, minute, second, offset;
+    int other_offset;    // Equal to offset unless this wall time occurs twice.
     RuntimeString *zone; // Interned by normalized zone name.
 };
 

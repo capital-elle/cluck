@@ -2,8 +2,11 @@
 #include "date_internal.h"
 #include "string_internal.h"
 
+#include <gc.h>
+
 #include <cstdio>
 #include <limits>
+#include <utility>
 
 namespace
 {
@@ -15,6 +18,29 @@ const cluck::RuntimeDate &date(const void *handle)
 bool equal(const cluck::RuntimeDate &a, const cluck::RuntimeDate &b)
 {
     return a.instant == b.instant && a.offset == b.offset && a.zone == b.zone;
+}
+
+// Of two identical wall times, the smaller offset gives the later instant.
+bool later(const cluck::RuntimeDate &d)
+{
+    return d.offset < d.other_offset;
+}
+
+uint32_t occurrence(clu_slot *out, const void *handle, bool want_later)
+{
+    const auto &d = date(handle);
+    if (d.offset == d.other_offset || later(d) == want_later) {
+        return CLU_RT_date_copy(out, handle);
+    }
+    auto *other = static_cast<cluck::RuntimeDate *>(GC_MALLOC(sizeof(cluck::RuntimeDate)));
+    if (!other) {
+        return cluck::fail_out_of_memory(out);
+    }
+    *other = d;
+    other->instant += static_cast<int64_t>(d.offset) - d.other_offset;
+    std::swap(other->offset, other->other_offset);
+    out[0].p = other;
+    return CLU_RT_NORMAL;
 }
 
 uint32_t format(clu_slot *out, const cluck::RuntimeDate &d, bool calendar, bool clock)
@@ -72,6 +98,36 @@ extern "C" uint32_t CLU_RT_date_get_all_with_tz(clu_slot *out, const void *handl
     CLU_RT_date_get_all(out, handle);
     out[6].p = date(handle).zone;
     return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_date_get_all_with_fold(clu_slot *out, const void *handle)
+{
+    CLU_RT_date_get_all_with_tz(out, handle);
+    out[7].i = later(date(handle));
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_date_is_ambiguous(clu_slot *out, const void *handle)
+{
+    const auto &d = date(handle);
+    out[0].b = d.offset != d.other_offset;
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_date_get_fold(clu_slot *out, const void *handle)
+{
+    out[0].i = later(date(handle));
+    return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_date_earlier(clu_slot *out, const void *handle)
+{
+    return occurrence(out, handle, false);
+}
+
+extern "C" uint32_t CLU_RT_date_later(clu_slot *out, const void *handle)
+{
+    return occurrence(out, handle, true);
 }
 
 extern "C" uint32_t CLU_RT_date_get_day(clu_slot *out, const void *handle)

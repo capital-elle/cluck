@@ -72,6 +72,46 @@ TEST(DateTest, RepeatedHourAndMissingHour)
     EXPECT_FALSE(normal_bool([&](auto *o) { return CLU_RT_date_ge(o, utc, second); }));
 }
 
+TEST(DateTest, FoldSelectsTheOtherInstantWithoutChangingTheWallClock)
+{
+    auto *first = create(5, 4, 2026, 1, "Australia/Lord_Howe");
+    auto *second = normal([&](auto *out) { return CLU_RT_date_later(out, first); }).p;
+    EXPECT_EQ(formatted(first), formatted(second));
+    EXPECT_EQ(formatted(convert(first, "UTC")), "4 April 2026 14:30:00");
+    EXPECT_EQ(formatted(convert(second, "UTC")), "4 April 2026 15:00:00");
+    EXPECT_TRUE(normal_bool([&](auto *out) { return CLU_RT_date_is_ambiguous(out, first); }));
+    EXPECT_TRUE(normal_bool([&](auto *out) { return CLU_RT_date_is_ambiguous(out, second); }));
+    EXPECT_EQ(normal([&](auto *out) { return CLU_RT_date_get_fold(out, first); }).i, 0);
+    EXPECT_EQ(normal([&](auto *out) { return CLU_RT_date_get_fold(out, second); }).i, 1);
+    auto *back = normal([&](auto *out) { return CLU_RT_date_earlier(out, second); }).p;
+    EXPECT_TRUE(normal_bool([&](auto *out) { return CLU_RT_date_equal(out, back, first); }));
+
+    clu_slot fields[8]{};
+    ASSERT_EQ(CLU_RT_date_get_all_with_fold(fields, second), CLU_RT_NORMAL);
+    EXPECT_EQ(text_of(fields[6].p), "Australia/Lord_Howe");
+    EXPECT_EQ(fields[7].i, 1);
+    auto *rebuilt = normal([&](auto *out) {
+                        return CLU_RT_date_create_with_fold(out, fields[0].i, fields[1].i,
+                                                            fields[2].i, fields[3].i, fields[4].i,
+                                                            fields[5].i, fields[6].p, fields[7].i);
+                    }).p;
+    EXPECT_TRUE(normal_bool([&](auto *out) { return CLU_RT_date_equal(out, rebuilt, second); }));
+}
+
+TEST(DateTest, OnlyRepeatedTimesHaveASecondOccurrence)
+{
+    for (auto *zone : {"UTC", "+01:00", "Europe/London"}) {
+        auto *d = create(1, 7, 2026, 12, zone);
+        EXPECT_FALSE(normal_bool([&](auto *out) { return CLU_RT_date_is_ambiguous(out, d); }));
+        EXPECT_EQ(normal([&](auto *out) { return CLU_RT_date_get_fold(out, d); }).i, 0);
+        EXPECT_EQ(normal([&](auto *out) { return CLU_RT_date_earlier(out, d); }).p, d);
+        EXPECT_EQ(normal([&](auto *out) { return CLU_RT_date_later(out, d); }).p, d);
+        clu_slot out[1]{};
+        EXPECT_EQ(CLU_RT_date_create_with_fold(out, 1, 7, 2026, 12, 30, 0, make(zone), 1),
+                  CLU_RT_FIRST_SIGNAL);
+    }
+}
+
 TEST(DateTest, DatesShareNormalizedZoneNames)
 {
     auto zone_of = [](void *d) {
