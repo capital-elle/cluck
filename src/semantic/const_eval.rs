@@ -141,7 +141,7 @@ pub enum EquateValue {
     Constant(ConstValue),
     Type(TypeSpec),
     TypeSet(Arc<TypeSet>),
-    /// A constant left unevaluated while signatures are resolved.
+    /// An equate left unevaluated during registration, possibly an unresolved name.
     Deferred(String),
 }
 
@@ -603,7 +603,14 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 };
             let first_check = self.pending_checks.get_mut().len();
             let value = if defer {
-                EquateValue::Deferred(key(&equate.node.name))
+                let key = key(&equate.node.name);
+                if let Some(target) = self.alias_target(&equate.node.value) {
+                    analyzer
+                        .deferred_names
+                        .borrow_mut()
+                        .insert(key.clone(), target);
+                }
+                EquateValue::Deferred(key)
             } else {
                 self.equate(&equate.node.value)
                     .map_err(|e| e.at(equate.span))?
@@ -614,6 +621,22 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             self.values[i] = Some(value);
         }
         Ok(())
+    }
+
+    fn alias_target(&self, value: &ast::Constant) -> Option<Arc<ast::Spanned<String>>> {
+        let ast::Constant::Name(name) = value else {
+            return None;
+        };
+        let key = match self.local(&name.node) {
+            Some(Some(EquateValue::Deferred(key))) => key,
+            Some(_) => return None,
+            None => match self.analyzer.lookup(&name.node) {
+                Some(Binding::Deferred(key)) => key,
+                Some(_) => return None,
+                None => return Some(Arc::new(name.clone())),
+            },
+        };
+        self.analyzer.deferred_names.borrow().get(key).cloned()
     }
 
     fn local(&self, name: &str) -> Option<&Option<EquateValue>> {
@@ -914,9 +937,12 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         match self.local(name) {
             Some(value) => match value {
                 Some(EquateValue::Type(typ)) => Ok(typ.clone()),
-                Some(
-                    EquateValue::Constant(_) | EquateValue::TypeSet(_) | EquateValue::Deferred(_),
-                ) => Err(SemanticError::NotAType(name.to_owned())),
+                Some(EquateValue::Deferred(key)) => {
+                    Err(self.analyzer.deferred_type_error(name, key))
+                }
+                Some(EquateValue::Constant(_) | EquateValue::TypeSet(_)) => {
+                    Err(SemanticError::NotAType(name.to_owned()))
+                }
                 None => Err(SemanticError::InvalidState),
             },
             None => self.analyzer.named_type(name),

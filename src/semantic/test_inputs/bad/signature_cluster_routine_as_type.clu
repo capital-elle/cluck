@@ -1,0 +1,5 @@
+widget = cluster is make
+    rep = int
+    factory = make
+    make = proc (x: factory) end make
+end widget

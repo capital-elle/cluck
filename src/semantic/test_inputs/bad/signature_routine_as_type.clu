@@ -1,0 +1,4 @@
+items = array[item]
+item = later
+p = proc (x: items) end p
+later = proc () end later
