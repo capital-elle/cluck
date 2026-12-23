@@ -156,7 +156,8 @@ zone string and normalize them before storing them on the resulting `date`.
   long and may contain only ASCII letters, digits, `_`, `+`, `-`, and `/`, with no leading,
   trailing, or doubled slashes and no `right/` or `posix/` prefix. Cluck loads them as regular
   files from `TZDIR` when that environment variable is set and non-empty, or from
-  `/usr/share/zoneinfo` otherwise.
+  `/usr/share/zoneinfo` otherwise. Match the installed spelling exactly, even on case-insensitive
+  filesystems. For example, `"europe/london"` signals `unknown_tz`.
 
 Anything else signals `unknown_tz`. That includes empty strings, abbreviations such as `"BST"` or
 `"EST"`, slashless aliases such as `"EST5EDT"` or `"UTC0"`, filesystem paths such as
@@ -200,13 +201,21 @@ end start_up
 4. When `TZ` is unset, Cluck reads `/etc/localtime`, falling back to `"UTC"` if that file does not
    exist.
 
-When `/etc/localtime` or an absolute `TZ` path resolves through a symlink into `/zoneinfo/` or
-`/zoneinfo.default/`, Cluck records the IANA zone name (such as `"Europe/London"`). When the local
-zone comes from a copied zone file, a slashless alias, or a POSIX rule, Cluck records the
-normalized fixed UTC offset at that instant (such as `"+01:00"`, `"-04:00"`, or `"UTC"`). This
-fallback guarantees that `d.tz` is always valid input to `date$create_with_tz`,
-`date$create_with_fold`, and `date$convert_to_tz`, and never exposes a filesystem path or
-unportable alias.
+For `/etc/localtime` and absolute `TZ` paths, Cluck follows symlinks first. It records the
+name after `/zoneinfo/` or `/zoneinfo.default/` only if that name is a valid installed
+[explicit zone](#explicit-zone-strings). For example, a link through `posix/` that ultimately
+resolves to `/usr/share/zoneinfo/Europe/London` gives `d.tz = "Europe/London"`.
+
+If the resolved name still starts with `posix/` or `right/`, Cluck loads the file directly,
+just as it does for a copied `/etc/localtime`. On success, `d.tz` holds the UTC offset at that
+instant, such as `"+01:00"` or `"UTC"`. Slashless aliases and POSIX rules also use fixed offsets.
+You can pass these labels back to `date$create_with_tz`, `date$create_with_fold`, and
+`date$convert_to_tz`.
+
+Cluck cannot load files containing leap-second records, common under `right/`, even if copied.
+It also rejects `TZ` values that start with `posix/` or `right/`, such as `posix/Europe/London`.
+In either case, `now()` and `date$create` report `failure("cannot resolve time zone")`, and
+`stream$get_date` signals `not_possible`.
 
 ## Daylight Saving Transitions and Folds
 
@@ -316,9 +325,13 @@ This rule has an important consequence for cross-zone comparisons. When `a` and 
 same physical instant in two different zones, all five operators `<`, `<=`, `=`, `>=`, and `>`
 evaluate to `false`, while `~=` and `date$same_instant(a, b)` evaluate to `true`.
 
-Within a single zone (including across a fall-back fold), `<`, `<=`, `=`, `>=`, and `>` form a
-total order. When sorting or comparing dates from mixed zones by instant, convert them to a common
-zone with `date$to_utc` or test `a < b cor date$same_instant(a, b)`.
+Within a single zone, the operators form a total order, including across a fall-back fold.
+To sort dates from different zones by instant, use `a < b` directly. To test whether `a` is
+earlier than or simultaneous with `b`, use `a < b cor date$same_instant(a, b)`.
+
+These comparisons work across the full year range. Converting with `date$to_utc` first can
+signal `overflow` at either end of that range. For example, midnight on 1 January of year 1
+in `"+01:00"` falls an hour before the start of year 1 in UTC.
 
 ```clu
 start_up = proc ()

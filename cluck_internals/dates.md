@@ -47,15 +47,17 @@ lookups, keeping timestamps inside host `time_t` while preserving the full posit
 
 Named zone lookups validate the identifier syntax and check with `stat` that a regular file
 exists under `TZDIR` (when set and non-empty) or `/usr/share/zoneinfo` before calling
-`cctz::load_time_zone`. This filters out arbitrary paths and missing names before they can
-enter CCTZ's process-wide cache.
+`cctz::load_time_zone`. For a name that hasn't been interned yet, `exact_zone_name` also checks
+each component against the directory entries. This preserves installed aliases and rejects
+incorrect capitalization even on case-insensitive filesystems.
 
 Local zone resolution never mutates `TZ`. It parses `TZ` (or `/etc/localtime` when unset), resolves
-symlinks via `realpath` to recover IANA names under `/zoneinfo/` or `/zoneinfo.default/`, and falls
-back to libc (`tzset`, `mktime` probed with both `tm_isdst = 0` and `1`, and `localtime_r`) only
-for POSIX `TZ` rule strings. Copied zone files, slashless aliases, and POSIX rules project to
-normalized fixed-offset labels so `date$get_tz` always returns a valid explicit zone string and
-remains unambiguous.
+symlinks via `realpath`, and tries `named_zone` on the suffix under `/zoneinfo/` or
+`/zoneinfo.default/`. If no name qualifies, including when the suffix starts with `posix/` or
+`right/`, CCTZ tries the absolute path directly. CCTZ rejects files with leap-second records.
+Only POSIX `TZ` rules use libc (`tzset`, `mktime` probed with both `tm_isdst = 0` and `1`, and
+`localtime_r`). Direct file loads, slashless aliases, and POSIX rules all leave `Zone::name`
+empty, so `project` stores a normalized fixed offset.
 
 ## File Timestamps
 
