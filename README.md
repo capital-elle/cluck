@@ -24,7 +24,8 @@ history play around with a lesser known language that still has influence on the
 ## Status
 
 cluck is currently in development, and does not yet implement the full CLU language.
-See [Implementation limits](cluck_internals/implementation-limits.md) for details on constant equates.
+See [Implementation limits](cluck_internals/implementation-limits.md) for details on constant equates
+and [Dates and time zones](clu_docs/library/dates.md) for date and time-zone behavior.
 
 ## Building cluck
 
@@ -32,17 +33,19 @@ This repository holds two pieces, which are built separately:
 
 - `cluck`, the compiler, written in Rust, at the top level.
 - libcluck, the runtime, written in C++20, in `runtime/`. Every compiled CLU program links against
-  it, and it bundles the garbage collector.
+  it, and it bundles the garbage collector and CCTZ time-zone library.
 
-You need:
+You need the following tools and data.
 
 - Rust 1.88 or later.
 - LLVM 22.1. The build finds `llvm-config` on your `PATH`, or under `LLVM_SYS_221_PREFIX` if you set
   it (for example `/usr/lib/llvm-22`).
 - CMake 3.20 or later and a C++20 compiler (gcc or clang).
 - Git, which CMake uses to fetch the garbage collector.
-- Network access the first time you configure the runtime. CMake downloads googletest and the bdwgc
-  garbage collector into the build directory.
+- Network access the first time you configure the runtime. CMake downloads googletest, the bdwgc
+  garbage collector, and CCTZ into the build directory.
+- System IANA tzdata at run time for named time zones (under `/usr/share/zoneinfo` on Linux and
+  macOS, or in the directory named by `TZDIR`).
 
 Build and test the runtime first. CMake builds must use a separate build directory:
 
@@ -103,8 +106,11 @@ Subcommands must precede their options: use `cluck build --emit-assembly x.clu`,
 
 `--runtime-dir` (or a nonempty `CLUCK_RUNTIME_DIR`) selects a directory containing `libcluck.a`.
 Without either setting, `-lcluck` asks the host linker to search its installed library paths. The
-runtime bundles the garbage collector, so no separate collector library is needed. An explicitly
-selected runtime is linked statically; the executable still uses system C/C++ libraries.
+runtime bundles both the garbage collector and CCTZ, so no separate collector or time-zone archive
+is needed. An explicitly selected runtime is linked statically, while the executable still uses
+system C/C++ libraries. On macOS, `cluck link` and `cluck build` pass `-framework CoreFoundation`
+automatically for the embedded CCTZ library. Manual linking against `libcluck.a` on macOS must pass
+`-framework CoreFoundation` as well.
 
 The initial link driver supports native Unix builds. Runtime archives must be built for the same
 platform and a compatible C++ toolchain as the executable.
