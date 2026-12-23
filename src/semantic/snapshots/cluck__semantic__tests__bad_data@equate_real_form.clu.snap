@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_real_form.clu
+---
+src: |
+  format = proc () returns (string)
+      text = e_form(9.96, 1, 1)
+      return (text)
+  end format
+err: |
+  'e_form' cannot be used in a constant expression at line 2, columns 12-30

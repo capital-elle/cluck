@@ -1,0 +1,256 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/real_forms.clu
+---
+src: |
+  format = proc () returns (string, string, string)
+      return (e_form(9.96, 1, 1), f_form(-0.5, 0, 2), g_form(100.0, 2, 4))
+  end format
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "format",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      String,
+                      String,
+                      String,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "CLU_RT_e_form",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Real,
+                                                      exp: Primary(
+                                                          RealLiteral(
+                                                              9.96,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "CLU_RT_f_form",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Real,
+                                                      exp: Primary(
+                                                          BuiltinCall {
+                                                              op: ResolvedOp(
+                                                                  real$minus,
+                                                                  Real,
+                                                              ),
+                                                              args: [
+                                                                  TypedExpression {
+                                                                      typ: Real,
+                                                                      exp: Primary(
+                                                                          RealLiteral(
+                                                                              0.5,
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              0,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              2,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Identifier(
+                                                  "CLU_RT_g_form",
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Real,
+                                                      exp: Primary(
+                                                          RealLiteral(
+                                                              100.0,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              2,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              4,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [
+          Prototype {
+              name: "CLU_RT_e_form",
+              target: Runtime(
+                  "CLU_RT_e_form",
+              ),
+              args: [
+                  Real,
+                  Int,
+                  Int,
+              ],
+              outputs: Returns(
+                  [
+                      String,
+                  ],
+              ),
+              signals: [
+                  ExceptionSpec {
+                      name: "illegal_field_width",
+                      types: [],
+                  },
+              ],
+          },
+          Prototype {
+              name: "CLU_RT_f_form",
+              target: Runtime(
+                  "CLU_RT_f_form",
+              ),
+              args: [
+                  Real,
+                  Int,
+                  Int,
+              ],
+              outputs: Returns(
+                  [
+                      String,
+                  ],
+              ),
+              signals: [
+                  ExceptionSpec {
+                      name: "illegal_field_width",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "insufficient_field_width",
+                      types: [],
+                  },
+              ],
+          },
+          Prototype {
+              name: "CLU_RT_g_form",
+              target: Runtime(
+                  "CLU_RT_g_form",
+              ),
+              args: [
+                  Real,
+                  Int,
+                  Int,
+              ],
+              outputs: Returns(
+                  [
+                      String,
+                  ],
+              ),
+              signals: [
+                  ExceptionSpec {
+                      name: "illegal_field_width",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "insufficient_field_width",
+                      types: [],
+                  },
+              ],
+          },
+      ],
+  }
+lib: |-
+  lib: [
+      (
+          "format",
+          Proc {
+              name: "format",
+              args: [],
+              returns: [
+                  String,
+                  String,
+                  String,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "format",
+          "test_module",
+      ),
+  ]

@@ -1,0 +1,3 @@
+format = proc () returns (string, string, string)
+    return (e_form(9.96, 1, 1), f_form(-0.5, 0, 2), g_form(100.0, 2, 4))
+end format

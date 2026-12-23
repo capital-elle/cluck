@@ -149,7 +149,7 @@ struct RuntimeProcedure {
 // Runtime procedures have no source module and do not close registration of equate files.
 static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(|| {
     use ShadowPolicy::{Reserved, Shadowable};
-    use TypeSpec::{Date, FileName, String};
+    use TypeSpec::{Date, FileName, Int, Real, String};
 
     let mut procs = HashMap::new();
     // The last three arguments follow a CLU heading (arguments, returns, signals).
@@ -224,6 +224,35 @@ static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(
         vec![String],
         vec![],
     );
+
+    let illegal_width = || ExceptionSpec {
+        name: "illegal_field_width".into(),
+        types: vec![],
+    };
+    register(
+        "e_form",
+        "CLU_RT_e_form",
+        Reserved,
+        vec![Real, Int, Int],
+        vec![String],
+        vec![illegal_width()],
+    );
+    for (name, symbol) in [("f_form", "CLU_RT_f_form"), ("g_form", "CLU_RT_g_form")] {
+        register(
+            name,
+            symbol,
+            Reserved,
+            vec![Real, Int, Int],
+            vec![String],
+            vec![
+                illegal_width(),
+                ExceptionSpec {
+                    name: "insufficient_field_width".into(),
+                    types: vec![],
+                },
+            ],
+        );
+    }
     procs
 });
 

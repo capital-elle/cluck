@@ -249,6 +249,10 @@
 //! uint32_t CLU_RT_rename_file(clu_slot *out, const void *from, const void *to);
 //! uint32_t CLU_RT_user_name(clu_slot *out);
 //!
+//! uint32_t CLU_RT_e_form(clu_slot *out, double value, int64_t whole, int64_t fraction);
+//! uint32_t CLU_RT_f_form(clu_slot *out, double value, int64_t whole, int64_t fraction);
+//! uint32_t CLU_RT_g_form(clu_slot *out, double value, int64_t whole, int64_t fraction);
+//!
 //! /* Dates are immutable pointers. get_all writes six int slots in day, month, year,
 //!    hour, minute, second order. get_all_with_tz adds a seventh string slot.
 //!    get_all_with_fold also writes an eighth int slot for the occurrence.

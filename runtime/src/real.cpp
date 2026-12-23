@@ -3,6 +3,7 @@
 
 #include <gc.h>
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -205,6 +206,140 @@ locale_t get_c_locale()
     }
     return c_locale;
 }
+
+enum class Form
+{
+    Exponential,
+    Fixed,
+    General
+};
+
+constexpr uint32_t illegal_field_width = CLU_RT_FIRST_SIGNAL;
+constexpr uint32_t insufficient_field_width = CLU_RT_FIRST_SIGNAL + 1;
+
+// Follow PCLU for exact ties, rounding away from zero. Working on the stored
+// value's exact digits also makes rounding independent of the floating-point mode.
+void round_digits(ExactDecimal &decimal, int64_t keep)
+{
+    if (keep >= static_cast<int64_t>(decimal.count)) {
+        return;
+    }
+    if (keep < 0) {
+        decimal = {};
+        return;
+    }
+    const auto n = static_cast<size_t>(keep);
+    const bool up = decimal.digits[n] >= '5';
+    decimal.count = n;
+    if (up) {
+        while (decimal.count && decimal.digits[decimal.count - 1] == '9') {
+            --decimal.count;
+        }
+        if (decimal.count) {
+            ++decimal.digits[decimal.count - 1];
+        } else {
+            decimal.digits[0] = '1';
+            decimal.count = 1;
+            ++decimal.order;
+        }
+    }
+}
+
+// A very wide integer field can shift even a normal real past three exponent
+// digits. Keep the full exponent in that case so the literal retains its value.
+size_t write_exponent(char *end, int64_t order, int64_t whole)
+{
+    const int64_t point = order + 1;
+    uint64_t magnitude = point < 0 ? static_cast<uint64_t>(whole) + (-point)
+                                   : static_cast<uint64_t>(std::abs(point - whole));
+    char *p = end;
+    do {
+        *--p = static_cast<char>('0' + magnitude % 10);
+        magnitude /= 10;
+    } while (magnitude != 0 || end - p < exp_width);
+    *--p = point < whole ? '-' : '+';
+    *--p = 'e';
+    return static_cast<size_t>(end - p);
+}
+
+uint32_t write_form(clu_slot *out, const ExactDecimal &decimal, bool negative, int64_t whole,
+                    int64_t fraction, bool exponential)
+{
+    char exponent[32];
+    char *end = exponent + sizeof(exponent);
+    const bool zero = decimal.count == 0 || decimal.digits[0] == '0';
+    const size_t suffix = exponential ? write_exponent(end, decimal.order, zero ? 1 : whole) : 0;
+    const bool point = !exponential || fraction != 0;
+    const auto length = static_cast<uint64_t>(whole) + fraction + point;
+    const auto size = length + negative + suffix;
+    if (size > std::numeric_limits<size_t>::max()) {
+        return cluck::fail_out_of_memory(out);
+    }
+    auto *string = cluck::alloc_string(static_cast<size_t>(size));
+    if (string == nullptr) {
+        return cluck::fail_out_of_memory(out);
+    }
+    auto *bytes = cluck::string_bytes(string);
+    if (negative) {
+        *bytes++ = '-';
+    }
+    std::memset(bytes, '0', length);
+    if (point) {
+        bytes[whole] = '.';
+    }
+    if (!zero) {
+        const auto start = exponential ? 0 : whole - (decimal.order + 1);
+        for (size_t i = 0; i < decimal.count; ++i) {
+            const size_t pos = start + i;
+            bytes[pos < static_cast<size_t>(whole) ? pos : pos + 1] = decimal.digits[i];
+        }
+    }
+    std::memcpy(bytes + length, end - suffix, suffix);
+    out[0].p = string;
+    return CLU_RT_NORMAL;
+}
+
+uint32_t format_real(clu_slot *out, Form form, double value, int64_t whole, int64_t fraction)
+{
+    if (whole < 0 || fraction < 0 || (whole == 0 && fraction == 0)) {
+        return illegal_field_width;
+    }
+    if (!std::isfinite(value)) {
+        real_failure("format: no literal for an infinity or NaN");
+    }
+
+    auto decimal = exact_decimal(std::fabs(value));
+    const bool use_fixed = value == 0 || (-1 <= decimal.order && decimal.order < whole);
+    if (form == Form::Fixed || (form == Form::General && use_fixed)) {
+        auto rounded = decimal;
+        const int64_t point = decimal.order + 1;
+        if (fraction < static_cast<int64_t>(decimal.count) - point) {
+            round_digits(rounded, point + fraction);
+        }
+        const bool zero = rounded.count == 0 || value == 0;
+        if (zero || rounded.order < whole) {
+            const int64_t width = whole == 0 ? 0 : std::max<int64_t>(1, rounded.order + 1);
+            return write_form(out, rounded, value < 0, width, fraction, false);
+        }
+        if (form == Form::Fixed) {
+            return insufficient_field_width;
+        }
+    }
+
+    // A carry can push g_form out of fixed notation. Round the original digits only once.
+    if (whole > INT64_MAX - fraction) {
+        return cluck::fail_out_of_memory(out);
+    }
+    if (form == Form::General) {
+        if (whole + fraction < exp_width + 3) {
+            return insufficient_field_width;
+        }
+        fraction = whole + fraction - exp_width - 3;
+        whole = 1;
+    }
+    round_digits(decimal, whole + fraction);
+    return write_form(out, decimal, value < 0, whole, fraction, true);
+}
 } // namespace
 
 extern "C" uint32_t CLU_RT_real_parse(clu_slot *out, const void *handle)
@@ -381,4 +516,19 @@ extern "C" uint32_t CLU_RT_real_mantissa(clu_slot *out, double value)
     }
     out[0].r = std::signbit(value) ? -magnitude : magnitude;
     return CLU_RT_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_e_form(clu_slot *out, double value, int64_t whole, int64_t fraction)
+{
+    return format_real(out, Form::Exponential, value, whole, fraction);
+}
+
+extern "C" uint32_t CLU_RT_f_form(clu_slot *out, double value, int64_t whole, int64_t fraction)
+{
+    return format_real(out, Form::Fixed, value, whole, fraction);
+}
+
+extern "C" uint32_t CLU_RT_g_form(clu_slot *out, double value, int64_t whole, int64_t fraction)
+{
+    return format_real(out, Form::General, value, whole, fraction);
 }

@@ -131,6 +131,9 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_array_fill(out, 1, 4, 0, 8); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_int_unparse(out, 42); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_real_unparse(out, 1.5); });
+    expect_out_of_memory([](clu_slot *out) { return CLU_RT_e_form(out, 1.5, 1, 1); });
+    expect_out_of_memory([](clu_slot *out) { return CLU_RT_f_form(out, 1.5, 1, 1); });
+    expect_out_of_memory([](clu_slot *out) { return CLU_RT_g_form(out, 1.5, 1, 1); });
     const void *literal = make("2.5");
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_real_parse(out, literal); });
     const void *text = make("abc");
