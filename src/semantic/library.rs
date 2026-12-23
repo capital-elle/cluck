@@ -8,9 +8,8 @@ use std::sync::LazyLock;
 use crate::parser::ast;
 
 use super::analyzer::{Analyzer, Binding, Outputs, Signature, Signatures};
-use super::builtins::{self, ResolvedOp};
 use super::error::SemanticError;
-use super::sem_tree::{ExceptionSpec, Parameter, TypeSpec};
+use super::sem_tree::{ExceptionSpec, LinkTarget, Parameter, TypeSpec};
 
 /// The calling convention used by an abstraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,7 +22,6 @@ pub enum Convention {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Abstraction {
-    BuiltinProc(ResolvedOp),
     Proc {
         name: String,
         args: Vec<TypeSpec>,
@@ -45,6 +43,35 @@ pub enum Abstraction {
         name: String,
         routines: BTreeMap<String, ClusterRoutine>,
     },
+}
+
+impl Abstraction {
+    fn native(
+        name: &str,
+        args: Vec<TypeSpec>,
+        outputs: Outputs,
+        mut signals: Vec<ExceptionSpec>,
+    ) -> Self {
+        // Declared signals get status numbers in name order (cluck_internals/exceptions.md), so
+        // the order in the signals clause, which doesn't matter in CLU (§7.14), is dropped here.
+        signals.sort_by(|a, b| a.name.cmp(&b.name));
+        match outputs {
+            Outputs::Returns(returns) => Abstraction::Proc {
+                name: name.to_owned(),
+                args,
+                returns,
+                signals,
+                convention: Convention::Native,
+            },
+            Outputs::Yields(yields) => Abstraction::Iter {
+                name: name.to_owned(),
+                args,
+                yields,
+                signals,
+                convention: Convention::Native,
+            },
+        }
+    }
 }
 
 /// One routine of a cluster. Only the routines the cluster's `is` list names are operations of
@@ -101,14 +128,99 @@ pub struct Library {
     generators: BTreeMap<String, Vec<Parameter>>,
     pub(super) requirements: BTreeMap<String, Vec<super::requirements::Requirement>>,
     equates: HashMap<String, Binding>,
-    shadowed_clocks: BTreeSet<&'static str>,
+    hidden_runtime: BTreeSet<&'static str>,
 }
 
-// Built-ins have no source module and do not close registration of equate files.
-static BUILTIN_PROCS: LazyLock<HashMap<&str, Abstraction>> = LazyLock::new(|| {
-    builtins::procedures()
-        .map(|op| (op.op().name, Abstraction::BuiltinProc(op)))
-        .collect()
+#[derive(PartialEq)]
+enum ShadowPolicy {
+    Reserved,
+    Shadowable,
+}
+
+struct RuntimeProcedure {
+    abstraction: Abstraction,
+    symbol: &'static str,
+    policy: ShadowPolicy,
+}
+
+// Runtime procedures have no source module and do not close registration of equate files.
+static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(|| {
+    use ShadowPolicy::{Reserved, Shadowable};
+    use TypeSpec::{Date, FileName, String};
+
+    let mut procs = HashMap::new();
+    let mut register = |name: &'static str, symbol, policy, args, returns, signals| {
+        let abstraction = Abstraction::native(name, args, Outputs::Returns(returns), signals);
+        procs.insert(
+            name,
+            RuntimeProcedure {
+                abstraction,
+                symbol,
+                policy,
+            },
+        );
+    };
+    let not_possible = || ExceptionSpec {
+        name: "not_possible".into(),
+        types: vec![String],
+    };
+
+    register("now", "CLU_RT_now", Shadowable, vec![], vec![Date], vec![]);
+    register(
+        "now_utc",
+        "CLU_RT_now_utc",
+        Shadowable,
+        vec![],
+        vec![Date],
+        vec![],
+    );
+    register(
+        "working_dir",
+        "CLU_RT_working_dir",
+        Reserved,
+        vec![],
+        vec![String],
+        vec![],
+    );
+    register(
+        "set_working_dir",
+        "CLU_RT_set_working_dir",
+        Reserved,
+        vec![String],
+        vec![],
+        vec![
+            ExceptionSpec {
+                name: "bad_format".into(),
+                types: vec![],
+            },
+            not_possible(),
+        ],
+    );
+    register(
+        "delete_file",
+        "CLU_RT_delete_file",
+        Reserved,
+        vec![FileName],
+        vec![],
+        vec![not_possible()],
+    );
+    register(
+        "rename_file",
+        "CLU_RT_rename_file",
+        Reserved,
+        vec![FileName, FileName],
+        vec![],
+        vec![not_possible()],
+    );
+    register(
+        "user_name",
+        "CLU_RT_user_name",
+        Reserved,
+        vec![],
+        vec![String],
+        vec![],
+    );
+    procs
 });
 
 fn dependency(e: &SemanticError) -> Option<&str> {
@@ -148,30 +260,12 @@ impl Library {
         mod_name: &str,
         args: Vec<TypeSpec>,
         outputs: Outputs,
-        mut signals: Vec<ExceptionSpec>,
+        signals: Vec<ExceptionSpec>,
     ) -> Result<(), LibraryError> {
         if self.lib.contains_key(name) || self.reserved_or_equated(name) {
             return Err(LibraryError::DuplicateName(name.to_owned()));
         }
-        // Declared signals get status numbers in name order (cluck_internals/exceptions.md), so
-        // the order in the signals clause, which doesn't matter in CLU (§7.14), is dropped here.
-        signals.sort_by(|a, b| a.name.cmp(&b.name));
-        let abstraction = match outputs {
-            Outputs::Returns(returns) => Abstraction::Proc {
-                name: name.to_owned(),
-                args,
-                returns,
-                signals,
-                convention: Convention::Native,
-            },
-            Outputs::Yields(yields) => Abstraction::Iter {
-                name: name.to_owned(),
-                args,
-                yields,
-                signals,
-                convention: Convention::Native,
-            },
-        };
+        let abstraction = Abstraction::native(name, args, outputs, signals);
         self.lib.insert(name.to_owned(), abstraction);
         self.definitions
             .insert(name.to_owned(), mod_name.to_owned());
@@ -179,41 +273,57 @@ impl Library {
     }
 
     /// An equate or a signature can name a procedure before its module is
-    /// registered. Hide clocks up front so normal dependency resolution wins.
+    /// registered. Hide shadowed procedures up front so normal dependency resolution wins.
     pub fn for_modules<'a>(modules: impl IntoIterator<Item = &'a ast::Module>) -> Self {
         let mut lib = Self::new();
         for module in modules {
-            lib.hide_clocks(module);
+            lib.hide_shadowed_procedures(module);
         }
         lib
     }
 
-    fn hide_clocks(&mut self, module: &ast::Module) {
+    fn hide_shadowed_procedures(&mut self, module: &ast::Module) {
         for item in &module.components {
-            if let Some(clock) = builtins::clock(item.node.name()) {
-                self.shadowed_clocks.insert(clock.name);
+            if let Some((&name, procedure)) = RUNTIME_PROCS.get_key_value(item.node.name()) {
+                if procedure.policy == ShadowPolicy::Shadowable {
+                    self.hidden_runtime.insert(name);
+                }
             }
         }
     }
 
-    fn abstraction(&self, name: &str) -> Option<&Abstraction> {
-        self.lib.get(name).or_else(|| {
-            if self.shadowed_clocks.contains(name) || self.equates.contains_key(name) {
-                return None;
-            }
-            BUILTIN_PROCS.get(name)
-        })
+    pub(super) fn definition(&self, name: &str, target: LinkTarget) -> Option<&Abstraction> {
+        match target {
+            LinkTarget::Compiled => self.lib.get(name),
+            LinkTarget::Runtime(_) => Some(&RUNTIME_PROCS.get(name)?.abstraction),
+        }
+    }
+
+    pub(super) fn resolve(&self, name: &str) -> Option<(&Abstraction, LinkTarget)> {
+        if let Some(definition) = self.lib.get(name) {
+            return Some((definition, LinkTarget::Compiled));
+        }
+        if self.hidden_runtime.contains(name) || self.equates.contains_key(name) {
+            return None;
+        }
+        let procedure = RUNTIME_PROCS.get(name)?;
+        Some((
+            &procedure.abstraction,
+            LinkTarget::Runtime(procedure.symbol),
+        ))
     }
 
     fn reserved_or_equated(&self, name: &str) -> bool {
         self.equate(name).is_some()
-            || (BUILTIN_PROCS.contains_key(name) && builtins::clock(name).is_none())
+            || RUNTIME_PROCS
+                .get(name)
+                .is_some_and(|p| p.policy == ShadowPolicy::Reserved)
     }
 
     /// Look up a proc by name.
     pub fn get_proc(&self, name: &str) -> Result<&Abstraction, LibraryError> {
-        match self.abstraction(name) {
-            Some(proc @ (Abstraction::Proc { .. } | Abstraction::BuiltinProc(_))) => Ok(proc),
+        match self.resolve(name).map(|(abstraction, _)| abstraction) {
+            Some(proc @ Abstraction::Proc { .. }) => Ok(proc),
             Some(_) => Err(LibraryError::WrongAbstraction(name.to_owned())),
             None => Err(LibraryError::NotFound(name.to_owned())),
         }
@@ -221,7 +331,7 @@ impl Library {
 
     /// Look up an iterator by name.
     pub fn get_iter(&self, name: &str) -> Result<&Abstraction, LibraryError> {
-        match self.abstraction(name) {
+        match self.resolve(name).map(|(abstraction, _)| abstraction) {
             Some(iter @ Abstraction::Iter { .. }) => Ok(iter),
             Some(_) => Err(LibraryError::WrongAbstraction(name.to_owned())),
             None => Err(LibraryError::NotFound(name.to_owned())),
@@ -334,10 +444,10 @@ impl Library {
         mod_name: &str,
         module: &ast::Module,
     ) -> Result<(), LibraryError> {
-        let previous = self.shadowed_clocks.clone();
-        self.hide_clocks(module);
+        let previous = self.hidden_runtime.clone();
+        self.hide_shadowed_procedures(module);
         let result = self.register(mod_name, module, &[(Cow::Borrowed(mod_name), module)]);
-        self.shadowed_clocks = previous;
+        self.hidden_runtime = previous;
         result
     }
 
@@ -787,8 +897,11 @@ mod tests {
             Err(LibraryError::DuplicateName("working_dir".into()))
         );
         assert!(matches!(
-            lib.get_proc("working_dir"),
-            Ok(Abstraction::BuiltinProc(_))
+            lib.resolve("working_dir"),
+            Some((
+                Abstraction::Proc { .. },
+                super::LinkTarget::Runtime("CLU_RT_working_dir")
+            ))
         ));
     }
 

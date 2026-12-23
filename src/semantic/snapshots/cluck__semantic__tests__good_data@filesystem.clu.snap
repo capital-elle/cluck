@@ -42,20 +42,18 @@ res: |-
                               exp: TypedExpression {
                                   typ: String,
                                   exp: Primary(
-                                      BuiltinCall {
-                                          op: ResolvedOp(
-                                              working_dir,
-                                              FileName,
+                                      Invocation {
+                                          target: Identifier(
+                                              "runtime.working_dir",
                                           ),
                                           args: [],
                                       },
                                   ),
                               },
                           },
-                          BuiltinCall {
-                              op: ResolvedOp(
-                                  rename_file,
-                                  FileName,
+                          Invocation {
+                              target: Identifier(
+                                  "runtime.rename_file",
                               ),
                               args: [
                                   TypedExpression {
@@ -76,10 +74,9 @@ res: |-
                                   },
                               ],
                           },
-                          BuiltinCall {
-                              op: ResolvedOp(
-                                  delete_file,
-                                  FileName,
+                          Invocation {
+                              target: Identifier(
+                                  "runtime.delete_file",
                               ),
                               args: [
                                   TypedExpression {
@@ -92,10 +89,9 @@ res: |-
                                   },
                               ],
                           },
-                          BuiltinCall {
-                              op: ResolvedOp(
-                                  set_working_dir,
-                                  FileName,
+                          Invocation {
+                              target: Identifier(
+                                  "runtime.set_working_dir",
                               ),
                               args: [
                                   TypedExpression {
@@ -113,10 +109,9 @@ res: |-
                                   TypedExpression {
                                       typ: String,
                                       exp: Primary(
-                                          BuiltinCall {
-                                              op: ResolvedOp(
-                                                  user_name,
-                                                  FileName,
+                                          Invocation {
+                                              target: Identifier(
+                                                  "runtime.user_name",
                                               ),
                                               args: [],
                                           },
@@ -129,7 +124,99 @@ res: |-
               },
           ),
       ],
-      external_prototypes: [],
+      external_prototypes: [
+          Prototype {
+              name: "runtime.delete_file",
+              target: Runtime(
+                  "CLU_RT_delete_file",
+              ),
+              args: [
+                  FileName,
+              ],
+              outputs: Returns(
+                  [],
+              ),
+              signals: [
+                  ExceptionSpec {
+                      name: "not_possible",
+                      types: [
+                          String,
+                      ],
+                  },
+              ],
+          },
+          Prototype {
+              name: "runtime.rename_file",
+              target: Runtime(
+                  "CLU_RT_rename_file",
+              ),
+              args: [
+                  FileName,
+                  FileName,
+              ],
+              outputs: Returns(
+                  [],
+              ),
+              signals: [
+                  ExceptionSpec {
+                      name: "not_possible",
+                      types: [
+                          String,
+                      ],
+                  },
+              ],
+          },
+          Prototype {
+              name: "runtime.set_working_dir",
+              target: Runtime(
+                  "CLU_RT_set_working_dir",
+              ),
+              args: [
+                  String,
+              ],
+              outputs: Returns(
+                  [],
+              ),
+              signals: [
+                  ExceptionSpec {
+                      name: "bad_format",
+                      types: [],
+                  },
+                  ExceptionSpec {
+                      name: "not_possible",
+                      types: [
+                          String,
+                      ],
+                  },
+              ],
+          },
+          Prototype {
+              name: "runtime.user_name",
+              target: Runtime(
+                  "CLU_RT_user_name",
+              ),
+              args: [],
+              outputs: Returns(
+                  [
+                      String,
+                  ],
+              ),
+              signals: [],
+          },
+          Prototype {
+              name: "runtime.working_dir",
+              target: Runtime(
+                  "CLU_RT_working_dir",
+              ),
+              args: [],
+              outputs: Returns(
+                  [
+                      String,
+                  ],
+              ),
+              signals: [],
+          },
+      ],
   }
 lib: |-
   lib: [

@@ -22,6 +22,10 @@ ir: |
   @str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 8, [8 x i8] c"bad path" }, align 8
   @CLU_v1_proc_change_directory.value = constant { ptr, ptr } { ptr @CLU_v1_proc_change_directory.word, ptr null }
 
+  declare i32 @CLU_RT_set_working_dir(ptr, ptr)
+
+  declare i32 @CLU_RT_working_dir(ptr)
+
   define i32 @CLU_v1_proc_change_directory(ptr %out, ptr %dir) {
   entry:
     %buffer = alloca [1 x i64], align 8
@@ -88,11 +92,7 @@ ir: |
     ret i32 0
   }
 
-  declare i32 @CLU_RT_set_working_dir(ptr, ptr)
-
   declare void @CLU_RT_bad_status(i32)
-
-  declare i32 @CLU_RT_working_dir(ptr)
 
   define private i32 @CLU_v1_proc_change_directory.word(ptr %out, ptr %inst, i64 %word) {
   entry:

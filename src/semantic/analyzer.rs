@@ -11,7 +11,7 @@ use crate::parser::ast;
 
 use super::builtins::{self, ResolvedOp};
 use super::const_eval::Evaluator;
-use super::const_eval::{self, ConstValue, EquateValue, RoutineName};
+use super::const_eval::{self, Callee, ConstValue, EquateValue, RoutineName};
 use super::desugar;
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
@@ -692,9 +692,9 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn process_procedure(&mut self, p: &ast::Procedure) -> Result<Procedure, SemanticError> {
-        let Ok(Abstraction::Proc {
+        let Some(Abstraction::Proc {
             returns, signals, ..
-        }) = self.lib.get_proc(&p.name)
+        }) = self.lib.definition(&p.name, LinkTarget::Compiled)
         else {
             return Err(SemanticError::UndefinedSymbol(p.name.clone()));
         };
@@ -835,32 +835,32 @@ impl<'lib> Analyzer<'lib> {
         let mut protos = vec![];
         for callee in &self.invocations {
             let module = self.lib.get_definition_module(&callee.abstraction);
-            if module == Some(self.module_name.as_str()) {
+            if callee.target == LinkTarget::Compiled && module == Some(self.module_name.as_str()) {
                 continue;
             }
             let undefined = || SemanticError::UndefinedSymbol(callee.abstraction.clone());
             let prototype = match &callee.operation {
                 None => {
                     let name = &callee.abstraction;
-                    let (args, outputs, signals) =
-                        match self.lib.get_proc(name).or_else(|_| self.lib.get_iter(name)) {
-                            Ok(Abstraction::Proc {
-                                args,
-                                returns,
-                                signals,
-                                ..
-                            }) => (args, Outputs::Returns(returns.clone()), signals),
-                            Ok(Abstraction::Iter {
-                                args,
-                                yields,
-                                signals,
-                                ..
-                            }) => (args, Outputs::Yields(yields.clone()), signals),
-                            _ => return Err(undefined()),
-                        };
+                    let definition = self.lib.definition(name, callee.target);
+                    let (args, outputs, signals) = match definition {
+                        Some(Abstraction::Proc {
+                            args,
+                            returns,
+                            signals,
+                            ..
+                        }) => (args, Outputs::Returns(returns.clone()), signals),
+                        Some(Abstraction::Iter {
+                            args,
+                            yields,
+                            signals,
+                            ..
+                        }) => (args, Outputs::Yields(yields.clone()), signals),
+                        _ => return Err(undefined()),
+                    };
                     Prototype {
-                        target: LinkTarget::Compiled,
-                        name: name.clone(),
+                        target: callee.target,
+                        name: callee.key(),
                         args: args.clone(),
                         outputs,
                         signals: signals.clone(),
@@ -875,7 +875,7 @@ impl<'lib> Analyzer<'lib> {
                     let signature = routine.signature.clone();
                     Prototype {
                         target: LinkTarget::Compiled,
-                        name: format!("{}${operation}", callee.abstraction),
+                        name: callee.key(),
                         args: signature.args,
                         outputs: signature.outputs,
                         signals: signature.signals,
@@ -2169,23 +2169,16 @@ impl<'lib> Analyzer<'lib> {
         value.to_expression()
     }
 
-    /// Record the compiled routines a constant names, so that the module declares them.
+    /// Declare every routine referenced by a constant, including nested values.
     fn record_routines(&mut self, value: &ConstValue) {
         let mut work = vec![value];
         while let Some(value) = work.pop() {
             match value {
                 ConstValue::Routine {
-                    routine:
-                        RoutineName::Compiled {
-                            abstraction,
-                            operation,
-                        },
+                    routine: RoutineName::Named(callee),
                     ..
                 } => {
-                    self.invocations.insert(Callee {
-                        abstraction: abstraction.clone(),
-                        operation: operation.clone(),
-                    });
+                    self.invocations.insert(callee.clone());
                 }
                 ConstValue::Routine {
                     routine: RoutineName::Instance(_) | RoutineName::Force(_),
@@ -2329,40 +2322,34 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn unbound_routine(&self, name: &str) -> Result<ConstValue, SemanticError> {
-        let (args, results, signals, convention, kind) =
-            match self.lib.get_proc(name).or_else(|_| self.lib.get_iter(name)) {
-                Ok(Abstraction::BuiltinProc(op)) => {
-                    return Ok(ConstValue::Routine {
-                        typ: op.value_type(),
-                        routine: RoutineName::Builtin(Arc::new(op.clone())),
-                    });
-                }
-                Ok(Abstraction::Proc {
-                    args,
-                    returns,
-                    signals,
-                    convention,
-                    ..
-                }) => (args, returns, signals, convention, CallKind::Procedure),
-                Ok(Abstraction::Iter {
-                    args,
-                    yields,
-                    signals,
-                    convention,
-                    ..
-                }) => (args, yields, signals, convention, CallKind::Iterator),
-                _ => return Err(SemanticError::UndefinedSymbol(name.to_owned())),
-            };
+        let (definition, target) = self
+            .lib
+            .resolve(name)
+            .ok_or_else(|| SemanticError::UndefinedSymbol(name.to_owned()))?;
+        let (args, results, signals, convention, kind) = match definition {
+            Abstraction::Proc {
+                args,
+                returns,
+                signals,
+                convention,
+                ..
+            } => (args, returns, signals, convention, CallKind::Procedure),
+            Abstraction::Iter {
+                args,
+                yields,
+                signals,
+                convention,
+                ..
+            } => (args, yields, signals, convention, CallKind::Iterator),
+            _ => return Err(SemanticError::UndefinedSymbol(name.to_owned())),
+        };
         if *convention != super::library::Convention::Native {
             return Err(SemanticError::Unsupported(
                 "foreign routine as a value".into(),
             ));
         }
-        Ok(compiled_constant(
-            RoutineName::Compiled {
-                abstraction: name.to_owned(),
-                operation: None,
-            },
+        Ok(named_constant(
+            RoutineName::Named(Callee::top_level(name, target)),
             kind,
             args,
             results,
@@ -2738,53 +2725,48 @@ impl<'lib> Analyzer<'lib> {
             }
         }
         self.require_instance(name)?;
-        let (formals, results, signals) =
-            match self.lib.get_proc(name).or_else(|_| self.lib.get_iter(name)) {
-                Ok(Abstraction::BuiltinProc(op)) => {
-                    if kind == CallKind::Iterator {
-                        return Err(SemanticError::NotAnIterator(name.clone()));
-                    }
-                    self.record_external(name)?;
-                    return self.process_builtin_call(op.clone(), args);
+        let (definition, target) = self
+            .lib
+            .resolve(name)
+            .ok_or_else(|| SemanticError::UndefinedSymbol(name.to_owned()))?;
+        let (formals, results, signals) = match definition {
+            Abstraction::Proc {
+                args,
+                returns,
+                signals,
+                ..
+            } => {
+                if kind == CallKind::Iterator {
+                    return Err(SemanticError::NotAnIterator(name.clone()));
                 }
-                Ok(Abstraction::Proc {
-                    args,
-                    returns,
-                    signals,
-                    ..
-                }) => {
-                    if kind == CallKind::Iterator {
-                        return Err(SemanticError::NotAnIterator(name.clone()));
-                    }
-                    (args, returns, signals)
+                (args, returns, signals)
+            }
+            Abstraction::Iter {
+                args,
+                yields,
+                signals,
+                ..
+            } => {
+                if kind == CallKind::Procedure {
+                    return Err(SemanticError::IteratorCall(name.clone()));
                 }
-                Ok(Abstraction::Iter {
-                    args,
-                    yields,
-                    signals,
-                    ..
-                }) => {
-                    if kind == CallKind::Procedure {
-                        return Err(SemanticError::IteratorCall(name.clone()));
-                    }
-                    (args, yields, signals)
-                }
-                _ => return Err(SemanticError::UndefinedSymbol(name.clone())),
-            };
+                (args, yields, signals)
+            }
+            _ => return Err(SemanticError::UndefinedSymbol(name.clone())),
+        };
         if is_external {
             self.record_external(name)?;
         }
         let args = self.process_call_arguments(name, args, formals)?;
-        self.invocations.insert(Callee {
-            abstraction: name.clone(),
-            operation: None,
-        });
+        let callee = Callee::top_level(name, target);
+        let name = callee.key();
+        self.invocations.insert(callee);
         self.raise_failure();
         for signal in signals {
             self.raise(&signal.name, &signal.types);
         }
         Ok(Call::Routine {
-            name: name.clone(),
+            name,
             args,
             results,
         })
@@ -2828,10 +2810,7 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn record_cluster_call(&mut self, cluster: &str, name: &str, routine: &ClusterRoutine) {
-        self.invocations.insert(Callee {
-            abstraction: cluster.to_owned(),
-            operation: Some(name.to_owned()),
-        });
+        self.invocations.insert(Callee::operation(cluster, name));
         self.raise_failure();
         for signal in &routine.signature.signals {
             self.raise(&signal.name, &signal.types);
@@ -3263,15 +3242,6 @@ impl Call<'_> {
     }
 }
 
-/// A routine that a module calls, which may be defined in another module.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Callee {
-    /// The abstraction that defines the routine.
-    abstraction: String,
-    /// The routine's name, when the abstraction is a cluster.
-    operation: Option<String>,
-}
-
 /// What `T$name` names.
 enum TypeOperation<'lib> {
     Builtin(ResolvedOp),
@@ -3638,14 +3608,11 @@ fn unary_expression(
 fn cluster_constant(cluster: &str, name: &str, routine: &ClusterRoutine) -> ConstValue {
     ConstValue::Routine {
         typ: routine.signature.value_type(),
-        routine: RoutineName::Compiled {
-            abstraction: cluster.to_owned(),
-            operation: Some(name.to_owned()),
-        },
+        routine: RoutineName::Named(Callee::operation(cluster, name)),
     }
 }
 
-fn compiled_constant(
+fn named_constant(
     routine: RoutineName,
     kind: CallKind,
     args: &[TypeSpec],
@@ -4040,6 +4007,7 @@ mod tests {
         let mut analyzer = Analyzer::new("test", &lib);
         for (name, operation) in [("tick", None), ("pairs", None), ("bag", Some("elements"))] {
             analyzer.invocations.insert(super::Callee {
+                target: super::LinkTarget::Compiled,
                 abstraction: name.to_owned(),
                 operation: operation.map(str::to_owned),
             });

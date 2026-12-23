@@ -23,7 +23,7 @@ pub struct Module {
 
 /// Both targets use the native CLU calling convention. Only compiled routines
 /// export a procedure value record from their defining module.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LinkTarget {
     Compiled,
     Runtime(&'static str),

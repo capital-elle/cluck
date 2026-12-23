@@ -20,7 +20,9 @@ use super::builtins::{
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
 use super::requirements::{Bindings, Check, TypeSet};
-use super::sem_tree::{Expression, FormalId, Primary, RoutineType, TypeSpec, TypedExpression};
+use super::sem_tree::{
+    Expression, FormalId, LinkTarget, Primary, RoutineType, TypeSpec, TypedExpression,
+};
 
 /// The value of a constant expression.
 #[derive(Debug, Clone, PartialEq)]
@@ -52,14 +54,45 @@ pub enum ConstValue {
     },
 }
 
+/// Resolve the target once so later equate files cannot change a saved procedure value.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Callee {
+    pub(super) abstraction: String,
+    pub(super) operation: Option<String>,
+    pub(super) target: LinkTarget,
+}
+
+impl Callee {
+    pub(super) fn top_level(name: &str, target: LinkTarget) -> Self {
+        Self {
+            abstraction: name.into(),
+            operation: None,
+            target,
+        }
+    }
+
+    pub(super) fn operation(cluster: &str, name: &str) -> Self {
+        Self {
+            abstraction: cluster.into(),
+            operation: Some(name.into()),
+            target: LinkTarget::Compiled,
+        }
+    }
+
+    /// A saved clock and a later user definition can coexist. CLU identifiers cannot contain dots.
+    pub(super) fn key(&self) -> String {
+        match (&self.operation, self.target) {
+            (Some(operation), _) => format!("{}${operation}", self.abstraction),
+            (None, LinkTarget::Runtime(_)) => format!("runtime.{}", self.abstraction),
+            (None, LinkTarget::Compiled) => self.abstraction.clone(),
+        }
+    }
+}
+
 /// The routine named by a constant.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RoutineName {
-    /// A compiled routine, or operation `operation` of cluster `abstraction`.
-    Compiled {
-        abstraction: String,
-        operation: Option<String>,
-    },
+    Named(Callee),
     Instance(Arc<Instance>),
     Required(Arc<FormalId>, usize),
     Builtin(Arc<ResolvedOp>),
@@ -97,14 +130,7 @@ impl ConstValue {
             ConstValue::Any(value) => return value.to_expression().into_any(),
             ConstValue::Parameter(id, _) => Primary::Parameter(id.clone()),
             ConstValue::Routine { routine, .. } => match routine {
-                RoutineName::Compiled {
-                    abstraction,
-                    operation: None,
-                } => Primary::RoutineRef(abstraction.clone()),
-                RoutineName::Compiled {
-                    abstraction,
-                    operation: Some(operation),
-                } => Primary::RoutineRef(format!("{abstraction}${operation}")),
+                RoutineName::Named(callee) => Primary::RoutineRef(callee.key()),
                 RoutineName::Required(_, slot) => Primary::Required(*slot),
                 RoutineName::Instance(i) => Primary::Instance(i.clone()),
                 RoutineName::Builtin(op) => Primary::BuiltinRef(op.as_ref().clone()),
@@ -1326,15 +1352,11 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 "'force[{target}]'"
             ))),
             Outcome::Value(ConstValue::Routine {
-                routine:
-                    RoutineName::Compiled {
-                        abstraction,
-                        operation,
-                    },
+                routine: RoutineName::Named(callee),
                 ..
-            }) => Err(SemanticError::NonConstantEquate(match operation {
-                Some(operation) => format!("'{abstraction}${operation}'"),
-                None => format!("'{abstraction}'"),
+            }) => Err(SemanticError::NonConstantEquate(match callee.operation {
+                Some(operation) => format!("'{}${operation}'", callee.abstraction),
+                None => format!("'{}'", callee.abstraction),
             })),
             Outcome::Checked(TypeSpec::Procedure(signature)) => {
                 self.check_value_call(&signature, args)

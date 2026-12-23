@@ -10,8 +10,9 @@
 //!
 //! ## Symbol names
 //!
-//! A runtime function is named `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
-//! `array$create`. The uppercase letters guarantee that no CLU proc can define the same symbol,
+//! Type operations use `CLU_RT_<type>_<operation>`, such as `CLU_RT_array_create` for
+//! `array$create`. Top-level procedures use `CLU_RT_<name>` and are registered in `library.rs`.
+//! The uppercase letters guarantee that no CLU proc can define the same symbol,
 //! because the lexer lowercases every identifier. The array and sequence constructors' appends
 //! have no CLU name, and use `CLU_RT_array_constructor_addh` and
 //! `CLU_RT_sequence_constructor_addh`.
@@ -482,9 +483,6 @@ pub struct Operation {
 
 impl fmt::Display for Operation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if CLOCKS.contains(self) || FILE_PROCS.contains(self) {
-            return f.write_str(self.name);
-        }
         write!(f, "{}${}", self.owner.name(), self.name)
     }
 }
@@ -1613,52 +1611,6 @@ static DATE_OPS: &[Operation] = &[
     date_op("copy", OWNER, OWNER, &[], "CLU_RT_date_copy"),
 ];
 
-// These have a date result but are named directly, never through date$.
-static CLOCKS: &[Operation] = &[
-    date_op("now", &[], OWNER, &[], "CLU_RT_now"),
-    date_op("now_utc", &[], OWNER, &[], "CLU_RT_now_utc"),
-];
-
-pub(super) fn clock(name: &str) -> Option<&'static Operation> {
-    CLOCKS.iter().find(|op| op.name == name)
-}
-
-// FileName gives these free procedures a primitive, non-constant owner for
-// procedure values and constant evaluation. Only type operations go in table().
-static FILE_PROCS: &[Operation] = &[
-    file_name_op("working_dir", &[], STRING, &[], "CLU_RT_working_dir"),
-    file_name_op(
-        "set_working_dir",
-        STRING,
-        &[],
-        &["bad_format", "not_possible"],
-        "CLU_RT_set_working_dir",
-    ),
-    file_name_op(
-        "delete_file",
-        OWNER,
-        &[],
-        &["not_possible"],
-        "CLU_RT_delete_file",
-    ),
-    file_name_op(
-        "rename_file",
-        OWNERS,
-        &[],
-        &["not_possible"],
-        "CLU_RT_rename_file",
-    ),
-    file_name_op("user_name", &[], STRING, &[], "CLU_RT_user_name"),
-];
-
-pub(super) fn procedures() -> impl Iterator<Item = ResolvedOp> {
-    CLOCKS
-        .iter()
-        .map(|op| (op, TypeSpec::Date))
-        .chain(FILE_PROCS.iter().map(|op| (op, TypeSpec::FileName)))
-        .map(|(op, owner)| ResolvedOp::new(op, owner).expect("valid library procedure"))
-}
-
 const fn file_name_op(
     name: &'static str,
     args: &'static [OpType],
@@ -2299,8 +2251,6 @@ impl ResolvedOp {
 }
 
 // A routine's identity does not depend on which subtrees its equates share.
-impl Eq for ResolvedOp {}
-
 impl PartialEq for ResolvedOp {
     fn eq(&self, other: &Self) -> bool {
         self.op == other.op && self.selector == other.selector && self.owner == other.owner
