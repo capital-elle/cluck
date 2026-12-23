@@ -7,7 +7,7 @@ use inkwell::AddressSpace;
 use super::any::{convert_all, includes};
 use super::builtin_value::iterator_function;
 use super::{
-    codegen_args, iter_symbol, outcome, statement::declare, Assignment, CodeGenContext,
+    codegen_args, lookup_function, outcome, statement::declare, Assignment, CodeGenContext,
     CodeGenError, HandlerBinding, LoopTargets,
 };
 use crate::semantic::analyzer::Outputs;
@@ -54,13 +54,7 @@ pub(super) fn codegen_for<'ctx>(
             let (callee, inst) = super::indirect_target(target, args, context)?;
             (callee, Some(inst))
         }
-        IteratorTarget::Routine(name) => {
-            let function = context
-                .module
-                .get_function(&iter_symbol(name))
-                .ok_or_else(|| CodeGenError::SymbolNotFoundInScope(name.to_owned()))?;
-            (function.into(), None)
-        }
+        IteratorTarget::Routine(name) => (lookup_function(name, context)?.into(), None),
         IteratorTarget::Builtin(op) => (iterator_function(op, context)?.into(), None),
     };
     let arguments = codegen_args(args, inst, context)?;

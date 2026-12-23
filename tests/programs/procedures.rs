@@ -667,7 +667,7 @@ fn recursion_can_change_the_type_and_forward_constant_parameters() {
 }
 
 #[test]
-fn free_library_procedures_keep_their_identity_across_modules() {
+fn runtime_procedures_keep_their_identity_across_modules() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
     fs::write(

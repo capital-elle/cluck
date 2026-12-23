@@ -176,7 +176,7 @@ pub(crate) fn iter_symbol(name: &str) -> String {
     format!("CLU_v1_iter_{name}")
 }
 
-/// Find a CLU procedure that has been declared in the module.
+/// Find the function declared for a procedure or iterator.
 fn lookup_function<'ctx>(
     name: &str,
     context: &CodeGenContext<'ctx>,
@@ -349,6 +349,7 @@ pub struct CodeGenContext<'ctx> {
     pub builder: Builder<'ctx>,
     pub module: Module<'ctx>,
     function: RefCell<FunctionState<'ctx>>,
+    /// Keyed by `Callee::key` for both direct calls and routine values.
     routines: RefCell<HashMap<String, DeclaredRoutine<'ctx>>>,
     /// The helper function emitted for each record or struct operation the module uses.
     helpers: RefCell<HashMap<record_ops::HelperKey, (ResolvedOp, FunctionValue<'ctx>)>>,

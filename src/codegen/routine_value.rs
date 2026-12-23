@@ -73,6 +73,7 @@ pub(super) fn named_record<'ctx>(
             context,
         )),
         LinkTarget::Runtime(symbol) => {
+            // Aliases in different modules must share one address for the same runtime symbol.
             shared_record(&format!("CLU_v1_runtime.{symbol}"), context, |entry| {
                 emit_adapter(entry, routine.function, &routine.signature, context)
             })

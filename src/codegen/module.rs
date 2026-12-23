@@ -465,6 +465,7 @@ mod tests {
         };
         let target = LinkTarget::Runtime("CLU_RT_now_utc");
         declare_function("clock", LinkTarget::Compiled, signature.clone(), &context).unwrap();
+        // Using the local key "proc_clock" would collide with CLU_v1_proc_clock.value.
         declare_function("proc_clock", target, signature.clone(), &context).unwrap();
         declare_function("alias", target, signature, &context).unwrap();
 
