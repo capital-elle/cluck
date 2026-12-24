@@ -18,6 +18,12 @@ struct RuntimeArray
     void *elements;
 };
 
+// High = low + size - 1 must be a legal int, even for an empty array.
+inline bool high_bound_overflows(int64_t low, int64_t size)
+{
+    return size == 0 ? low == INT64_MIN : low > INT64_MAX - (size - 1);
+}
+
 // Element storage for `capacity` elements, from the garbage collector. The
 // caller checks that the byte count can't overflow. Returns nullptr on failure.
 void *new_elements(int64_t elem_size, size_t capacity);

@@ -46,6 +46,12 @@ foreach(symbol
     CLU_RT_file_name_get_other CLU_RT_file_name_make_output CLU_RT_file_name_make_temp
     CLU_RT_file_name_equal CLU_RT_file_name_copy
     CLU_RT_working_dir CLU_RT_set_working_dir CLU_RT_delete_file CLU_RT_rename_file CLU_RT_user_name
+    CLU_RT_istream_open CLU_RT_istream_get_name CLU_RT_istream_empty CLU_RT_istream_reset
+    CLU_RT_null_encode CLU_RT_null_decode CLU_RT_bool_encode CLU_RT_bool_decode
+    CLU_RT_int_encode CLU_RT_int_decode CLU_RT_real_encode CLU_RT_real_decode
+    CLU_RT_char_encode CLU_RT_char_decode CLU_RT_string_encode CLU_RT_string_decode
+    CLU_RT_date_encode CLU_RT_date_decode CLU_RT_file_name_encode CLU_RT_file_name_decode
+    CLU_RT_unsupported_encode CLU_RT_unsupported_decode CLU_RT_image_encode CLU_RT_image_decode
     CLU_RT_stream_open CLU_RT_stream_get_name
     CLU_RT_stream_get_date CLU_RT_stream_set_date
     CLU_RT_stream_primary_input CLU_RT_stream_primary_output CLU_RT_stream_error_output
@@ -78,7 +84,7 @@ endforeach()
 # holds an address, as the definition of force does.
 foreach(symbol
     CLU_RT_type_null CLU_RT_type_bool CLU_RT_type_int CLU_RT_type_real CLU_RT_type_char
-    CLU_RT_type_string CLU_RT_type_file_name CLU_RT_type_date CLU_RT_type_stream CLU_RT_type_any
+    CLU_RT_type_string CLU_RT_type_file_name CLU_RT_type_date CLU_RT_type_stream CLU_RT_type_istream CLU_RT_type_any
     CLU_RT_definition_array CLU_RT_definition_sequence CLU_RT_definition_record
     CLU_RT_definition_struct CLU_RT_definition_oneof CLU_RT_definition_variant
     CLU_RT_definition_proctype CLU_RT_definition_itertype CLU_RT_definition_force)

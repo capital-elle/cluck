@@ -5,6 +5,12 @@
 
 #include <cstdint>
 
+namespace cluck
+{
+const TypeDescriptor &component(const Instance &owner, uint64_t index);
+uint32_t allocate_object(clu_slot *out, const Instance &owner, uint64_t size);
+} // namespace cluck
+
 extern "C"
 {
     // Private compiler/runtime entry points, not for native code.

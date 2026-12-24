@@ -1,12 +1,17 @@
 #include "stream.h"
 #include "date_internal.h"
 #include "file_name.h"
+#include "istream.h"
 #include "stream_internal.h"
 #include "string_internal.h"
 #include "terminal.h"
 
 #include <fcntl.h>
 #include <gc.h>
+#if defined(__linux__)
+#include <stdio_ext.h>
+#endif
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -32,9 +37,10 @@ constexpr uint32_t input_not_possible = CLU_RT_FIRST_SIGNAL + 1;
 constexpr uint32_t negative_field_width = CLU_RT_FIRST_SIGNAL;
 constexpr uint32_t field_not_possible = CLU_RT_FIRST_SIGNAL + 1;
 constexpr uint32_t no_limit = CLU_RT_FIRST_SIGNAL;
+} // namespace
 
 // Signal the exception with `status`, which carries only `message`.
-uint32_t signal_message(clu_slot *out, uint32_t status, const char *message)
+uint32_t cluck::signal_message(clu_slot *out, uint32_t status, const char *message)
 {
     auto *string =
         cluck::new_string(reinterpret_cast<const uint8_t *>(message), std::strlen(message));
@@ -44,6 +50,10 @@ uint32_t signal_message(clu_slot *out, uint32_t status, const char *message)
     out[0].p = string;
     return status;
 }
+
+namespace
+{
+using cluck::signal_message;
 
 // The program is told about the error, so the stream's error flag is cleared: otherwise
 // CLU_RT_finish would report it again after a handler ran.
@@ -333,7 +343,40 @@ RuntimeStream *cluck::new_stream(std::FILE *file, bool readable, bool writable)
     return stream;
 }
 
-extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const void *mode)
+namespace
+{
+constexpr std::string_view image_header = "CLUCKIM\1";
+
+uint32_t prepare_image(clu_slot *out, std::FILE *file, bool writing, bool appending)
+{
+    errno = 0;
+    if (!writing) {
+        char header[image_header.size()];
+        const auto count = std::fread(header, 1, sizeof(header), file);
+        if (std::ferror(file)) {
+            return signal_io_error(out, not_possible, file, errno);
+        }
+        // Only decide whether to initialize a new or interrupted append under the writer lock.
+        if (count != 0 || !appending) {
+            if (std::string_view(header, count) != image_header) {
+                return signal_message(out, not_possible, "wrong file type");
+            }
+            errno = 0;
+            if (appending && fseeko(file, 0, SEEK_END) != 0) {
+                return signal_io_error(out, not_possible, file, errno);
+            }
+            return CLU_NORMAL;
+        }
+    }
+    errno = 0;
+    if (std::fwrite(image_header.data(), 1, image_header.size(), file) != image_header.size() ||
+        std::fflush(file) != 0) {
+        return signal_io_error(out, not_possible, file, errno);
+    }
+    return CLU_NORMAL;
+}
+
+uint32_t open_file(clu_slot *out, const void *name, const void *mode, bool image)
 {
     const auto access = view(mode);
     const bool reading = access == "read";
@@ -358,12 +401,14 @@ extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const vo
     path_string->size = static_cast<int64_t>(requested.size());
 
     int descriptor;
-    if (reading) {
-        descriptor = open(path, O_RDONLY | O_CLOEXEC);
+    if (image && appending) {
+        descriptor = open(path, O_RDWR | O_CREAT | O_APPEND | O_NONBLOCK | O_CLOEXEC, 0666);
+    } else if (reading) {
+        descriptor = open(path, O_RDONLY | O_CLOEXEC | (image ? O_NONBLOCK : 0));
     } else if (appending) {
         descriptor = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0666);
     } else {
-        descriptor = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0666);
+        descriptor = open(path, O_WRONLY | O_CREAT | O_CLOEXEC | (image ? O_NONBLOCK : 0), 0666);
     }
     if (descriptor == -1) {
         if (errno == ENOMEM) {
@@ -379,12 +424,18 @@ extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const vo
         close(descriptor);
         return signal_message(out, not_possible, std::strerror(error));
     }
-    if (S_ISDIR(status.st_mode)) {
+    if (S_ISDIR(status.st_mode) || (image && !S_ISREG(status.st_mode))) {
         close(descriptor);
         return signal_message(out, not_possible, "wrong file type");
     }
     const bool regular = S_ISREG(status.st_mode);
-    std::FILE *file = fdopen(descriptor, reading ? "r" : appending ? "a" : "w");
+    if (image && !reading && flock(descriptor, LOCK_EX | LOCK_NB) != 0) {
+        const int error = errno;
+        close(descriptor);
+        return signal_message(out, not_possible, std::strerror(error));
+    }
+    const char *file_mode = reading ? "r" : writing ? "w" : image ? "r+" : "a";
+    std::FILE *file = fdopen(descriptor, file_mode);
     if (file == nullptr) {
         const int error = errno;
         close(descriptor);
@@ -399,6 +450,13 @@ extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const vo
         return signal_message(out, not_possible, std::strerror(error));
     }
 
+    if (image) {
+        const auto result = prepare_image(out, file, writing, appending);
+        if (result != CLU_NORMAL) {
+            std::fclose(file);
+            return result;
+        }
+    }
     // Appendix III.4 dates a storage file on append even if there is no subsequent write.
     if (appending && regular) {
         const timespec times[2] = {{0, UTIME_OMIT}, {0, UTIME_NOW}};
@@ -418,6 +476,81 @@ extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const vo
     }
     out[0].p = stream;
     return CLU_RT_NORMAL;
+}
+} // namespace
+
+extern "C" uint32_t CLU_RT_stream_open(clu_slot *out, const void *name, const void *mode)
+{
+    return open_file(out, name, mode, false);
+}
+
+extern "C" uint32_t CLU_RT_istream_open(clu_slot *out, const void *name, const void *mode)
+{
+    return open_file(out, name, mode, true);
+}
+
+extern "C" uint32_t CLU_RT_istream_get_name(clu_slot *out, const void *handle)
+{
+    return CLU_RT_file_name_parse(out, static_cast<const RuntimeStream *>(handle)->path);
+}
+
+extern "C" uint32_t CLU_RT_istream_empty(clu_slot *out, void *handle)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    if (!stream->file || !stream->readable) {
+        out->b = 1;
+        return CLU_NORMAL;
+    }
+    errno = 0;
+    int byte = std::fgetc(stream->file);
+    if (byte != EOF) {
+        std::ungetc(byte, stream->file);
+    } else if (std::ferror(stream->file)) {
+        return signal_io_error(out, CLU_FAILURE, stream->file, errno);
+    }
+    out->b = byte == EOF;
+    return CLU_NORMAL;
+}
+
+extern "C" uint32_t CLU_RT_istream_reset(clu_slot *out, void *handle)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    if (!stream->file) {
+        return signal_message(out, not_possible, "stream is closed");
+    }
+    if (stream->writable) {
+        const int flags = fcntl(fileno(stream->file), F_GETFL);
+        if (flags == -1) {
+            return signal_message(out, not_possible, std::strerror(errno));
+        }
+        if ((flags & O_APPEND) != 0) {
+            return signal_message(out, not_possible, "stream only writes at the end");
+        }
+    }
+    if (stream->image_depth) {
+        return signal_message(out, not_possible, "image operation in progress");
+    }
+    // Seeking flushes pending output, which can raise SIGXFSZ after a failed write.
+    if (stream->writable) {
+#if defined(__linux__)
+        __fpurge(stream->file);
+#else
+        if (fpurge(stream->file) != 0) {
+            return signal_io_error(out, not_possible, stream->file, errno);
+        }
+#endif
+        std::clearerr(stream->file);
+    }
+    errno = 0;
+    if (fseeko(stream->file, image_header.size(), SEEK_SET) != 0 ||
+        (stream->writable && ftruncate(fileno(stream->file), image_header.size()) != 0)) {
+        return signal_io_error(out, not_possible, stream->file, errno);
+    }
+    if (stream->flush_error) {
+        stream->flush_error = 0;
+        --cluck::unreported_flush_errors;
+    }
+    return CLU_NORMAL;
 }
 
 namespace

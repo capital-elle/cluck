@@ -38,12 +38,7 @@ void check_elem_size(int64_t elem_size)
     }
 }
 
-// High = low + size - 1 must be a legal int, even for an empty array.
-bool high_bound_overflows(int64_t low, int64_t size)
-{
-    const int64_t max = std::numeric_limits<int64_t>::max();
-    return size == 0 ? low == std::numeric_limits<int64_t>::min() : low > max - (size - 1);
-}
+using cluck::high_bound_overflows;
 
 // The most elements an array can hold: its size must be a legal int, and its
 // storage's byte count must fit in a size_t.
