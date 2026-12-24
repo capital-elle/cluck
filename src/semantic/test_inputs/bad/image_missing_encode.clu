@@ -1,0 +1,9 @@
+item = record[id: int, key: token]
+token = cluster is make
+    rep = int
+    make = proc () returns (cvt) return (1) end make
+end token
+
+save = proc (x: array[item], f: istream)
+    array[item]$encode(x, f)
+end save

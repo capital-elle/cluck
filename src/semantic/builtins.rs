@@ -38,8 +38,8 @@
 //!
 //! A result or signal value is written at the start of its slot: `int` as an `int64_t`, `real`
 //! a `double`, `bool`, `null` and `char` a `uint8_t`, and `string`, `array[t]`, `sequence[t]`,
-//! `record[...]`, `struct[...]`, `file_name`, `date` and `stream` a pointer. A runtime function returns its
-//! declared signals as statuses starting at 2 in alphabetical order by signal name,
+//! `record[...]`, `struct[...]`, `file_name`, `date`, `stream` and `istream` a pointer.
+//! A runtime function returns its declared signals as statuses starting at 2 in name order,
 //! matching compiled CLU. An allocation failure signals `failure("out of memory")`, and an array or
 //! sequence operation that would make `Low`, `High` or `Size` an illegal int signals
 //! `failure("low bound overflow")`, `failure("high bound overflow")` or `failure("size overflow")`,
@@ -49,8 +49,8 @@
 //!
 //! An argument is passed as the LLVM type of its CLU type: `int` is an `int64_t`, `real` a
 //! `double`, `bool` and `null` an `i1`, `char` a `uint8_t`, and `string`, `array[t]`,
-//! `sequence[t]`, `file_name`, `date` and `stream` a pointer. One runtime function serves every instance
-//! of a parameterised type, so an argument of the parameter type `t` is a 64-bit word instead.
+//! `sequence[t]`, `file_name`, `date`, `stream` and `istream` a pointer. One runtime function serves
+//! every instance of a parameterised type, so an argument of type `t` is a 64-bit word instead.
 //! Operations that need to know how big `t` is take `elem_size` after their own arguments.
 //! `elem_size` is the number of low-order bytes of the word that hold the value:
 //!
@@ -68,6 +68,7 @@
 //! | `struct[...]`   | 8           | the pointer, as an integer          |
 //! | `date`          | 8           | the pointer, as an integer          |
 //! | `file_name`     | 8           | the pointer, as an integer          |
+//! | `istream`       | 8           | the pointer, as an integer          |
 //! | `stream`        | 8           | the pointer, as an integer          |
 //! | `any`           | 8           | the box pointer, as an integer      |
 //!
@@ -366,6 +367,11 @@
 //! `CLU_RT_array_fill_copy` and `CLU_RT_sequence_fill_copy` take the element descriptor
 //! in actual 0 and its comparison or copy routine in operation slot 0.
 //!
+//! `CLU_RT_image_encode` and `CLU_RT_image_decode` use the same word entries for all six type
+//! generators. Array and sequence instances supply the element operation in slot 0. Records,
+//! structs, oneofs and variants supply one operation per field or tag in canonical order.
+//! The file format and limits are in `cluck_internals/image-streams.md`.
+//!
 //! ## Operations as routine values
 //!
 //! Each routine value points to a canonical `{entry, inst}` record. The entry takes
@@ -404,6 +410,7 @@ pub enum BuiltinType {
     Date,
     FileName,
     Stream,
+    Istream,
 }
 
 impl BuiltinType {
@@ -428,6 +435,7 @@ impl BuiltinType {
             TypeSpec::Date => BuiltinType::Date,
             TypeSpec::FileName => BuiltinType::FileName,
             TypeSpec::Stream => BuiltinType::Stream,
+            TypeSpec::Istream => BuiltinType::Istream,
             TypeSpec::Any | TypeSpec::Cluster(_) | TypeSpec::Parameter(_) => return None,
         })
     }
@@ -451,6 +459,7 @@ impl BuiltinType {
             BuiltinType::Date => "date",
             BuiltinType::FileName => "file_name",
             BuiltinType::Stream => "stream",
+            BuiltinType::Istream => "istream",
         }
     }
 }
@@ -466,6 +475,7 @@ pub enum OpType {
     String,
     Date,
     FileName,
+    Istream,
     /// `array[char]`, whatever type the operation belongs to.
     CharArray,
     /// `array[t]`, for the element type `t` of a `sequence[t]` operation.
@@ -514,7 +524,7 @@ pub enum Implementation {
     Inline(InlineOp),
     /// Code generation calls a function in libcluck.
     Runtime(RuntimeFn),
-    /// A shared libcluck entry that calls the element type's required operation.
+    /// A shared libcluck entry that calls each component type's required operation.
     Collection {
         symbol: &'static str,
         required: &'static str,
@@ -1706,6 +1716,170 @@ const fn stream_op(
     runtime_op(BuiltinType::Stream, name, args, returns, signals, symbol)
 }
 
+static ISTREAM_IDENTITY_OPS: &[Operation] = &identity_ops(BuiltinType::Istream);
+
+const fn istream_op(
+    name: &'static str,
+    args: &'static [OpType],
+    returns: &'static [OpType],
+    signals: &'static [&'static str],
+    symbol: &'static str,
+) -> Operation {
+    runtime_op(BuiltinType::Istream, name, args, returns, signals, symbol)
+}
+
+static ISTREAM_OPS: &[Operation] = &[
+    istream_op(
+        "open",
+        &[OpType::FileName, OpType::String],
+        OWNER,
+        NOT_POSSIBLE,
+        "CLU_RT_istream_open",
+    ),
+    istream_op(
+        "get_name",
+        OWNER,
+        &[OpType::FileName],
+        &[],
+        "CLU_RT_istream_get_name",
+    ),
+    istream_op(
+        "get_date",
+        OWNER,
+        &[OpType::Date],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_get_date",
+    ),
+    istream_op(
+        "set_date",
+        &[OpType::Owner, OpType::Date],
+        &[],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_set_date",
+    ),
+    istream_op("can_read", OWNER, BOOL, &[], "CLU_RT_stream_can_read"),
+    istream_op("can_write", OWNER, BOOL, &[], "CLU_RT_stream_can_write"),
+    istream_op("is_closed", OWNER, BOOL, &[], "CLU_RT_stream_is_closed"),
+    istream_op("empty", OWNER, BOOL, &[], "CLU_RT_istream_empty"),
+    istream_op("reset", OWNER, &[], NOT_POSSIBLE, "CLU_RT_istream_reset"),
+    istream_op("flush", OWNER, &[], &[], "CLU_RT_stream_flush"),
+    istream_op("close", OWNER, &[], &[], "CLU_RT_stream_close"),
+];
+
+const fn image_pair(
+    owner: BuiltinType,
+    encode: Implementation,
+    decode: Implementation,
+) -> [Operation; 2] {
+    [
+        Operation {
+            owner,
+            name: "encode",
+            args: &[OpType::Owner, OpType::Istream],
+            returns: &[],
+            signals: NOT_POSSIBLE,
+            implementation: encode,
+        },
+        Operation {
+            owner,
+            name: "decode",
+            args: &[OpType::Istream],
+            returns: OWNER,
+            signals: INPUT_SIGNALS,
+            implementation: decode,
+        },
+    ]
+}
+
+const fn image_ops(
+    owner: BuiltinType,
+    encode: &'static str,
+    decode: &'static str,
+) -> [Operation; 2] {
+    image_pair(
+        owner,
+        Implementation::Runtime(RuntimeFn {
+            symbol: encode,
+            elem_size: false,
+        }),
+        Implementation::Runtime(RuntimeFn {
+            symbol: decode,
+            elem_size: false,
+        }),
+    )
+}
+
+const fn unsupported_image(owner: BuiltinType) -> [Operation; 2] {
+    image_ops(
+        owner,
+        "CLU_RT_unsupported_encode",
+        "CLU_RT_unsupported_decode",
+    )
+}
+
+const fn compound_image(owner: BuiltinType) -> [Operation; 2] {
+    image_pair(
+        owner,
+        Implementation::Collection {
+            symbol: "CLU_RT_image_encode",
+            required: "encode",
+        },
+        Implementation::Collection {
+            symbol: "CLU_RT_image_decode",
+            required: "decode",
+        },
+    )
+}
+
+static IMAGE_OPS: &[[Operation; 2]] = &[
+    image_ops(
+        BuiltinType::Null,
+        "CLU_RT_null_encode",
+        "CLU_RT_null_decode",
+    ),
+    image_ops(
+        BuiltinType::Bool,
+        "CLU_RT_bool_encode",
+        "CLU_RT_bool_decode",
+    ),
+    image_ops(
+        BuiltinType::Char,
+        "CLU_RT_char_encode",
+        "CLU_RT_char_decode",
+    ),
+    image_ops(BuiltinType::Int, "CLU_RT_int_encode", "CLU_RT_int_decode"),
+    image_ops(
+        BuiltinType::Real,
+        "CLU_RT_real_encode",
+        "CLU_RT_real_decode",
+    ),
+    image_ops(
+        BuiltinType::String,
+        "CLU_RT_string_encode",
+        "CLU_RT_string_decode",
+    ),
+    image_ops(
+        BuiltinType::FileName,
+        "CLU_RT_file_name_encode",
+        "CLU_RT_file_name_decode",
+    ),
+    image_ops(
+        BuiltinType::Date,
+        "CLU_RT_date_encode",
+        "CLU_RT_date_decode",
+    ),
+    compound_image(BuiltinType::Array),
+    compound_image(BuiltinType::Sequence),
+    compound_image(BuiltinType::Record),
+    compound_image(BuiltinType::Struct),
+    compound_image(BuiltinType::Oneof),
+    compound_image(BuiltinType::Variant),
+    unsupported_image(BuiltinType::Stream),
+    unsupported_image(BuiltinType::Istream),
+    unsupported_image(BuiltinType::Procedure),
+    unsupported_image(BuiltinType::Iterator),
+];
+
 static STREAM_OPS: &[Operation] = &[
     stream_op(
         "get_date",
@@ -2186,6 +2360,9 @@ fn table() -> impl Iterator<Item = &'static Operation> {
         .chain(FILE_NAME_OPS)
         .chain(STREAM_IDENTITY_OPS)
         .chain(STREAM_OPS)
+        .chain(ISTREAM_IDENTITY_OPS)
+        .chain(ISTREAM_OPS)
+        .chain(IMAGE_OPS.iter().flatten())
         .chain(std::iter::once(&SEQUENCE_NEW))
         .chain(SEQUENCE_OPS)
         .chain(RECORD_OPS)
@@ -2386,6 +2563,7 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
         (OpType::String, _) => Some(TypeSpec::String),
         (OpType::Date, _) => Some(TypeSpec::Date),
         (OpType::FileName, _) => Some(TypeSpec::FileName),
+        (OpType::Istream, _) => Some(TypeSpec::Istream),
         (OpType::CharArray, _) => Some(TypeSpec::Array(Arc::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),
         (OpType::Elem, TypeSpec::Array(elem) | TypeSpec::Sequence(elem)) => {
@@ -2453,6 +2631,9 @@ fn satisfies_where_clause(op: &Operation, owner: &TypeSpec, direct: bool) -> boo
         let Some(required) = required_component_op(op) else {
             continue;
         };
+        if direct && matches!(op.implementation, Implementation::Collection { .. }) {
+            return false;
+        }
         if !visited.insert((owner.shared_node(), required)) {
             continue;
         }
@@ -2463,7 +2644,7 @@ fn satisfies_where_clause(op: &Operation, owner: &TypeSpec, direct: bool) -> boo
         };
         match owner {
             TypeSpec::Array(t) | TypeSpec::Sequence(t) => {
-                if direct || enqueue(t.as_ref()).is_none() {
+                if enqueue(t.as_ref()).is_none() {
                     return false;
                 }
             }

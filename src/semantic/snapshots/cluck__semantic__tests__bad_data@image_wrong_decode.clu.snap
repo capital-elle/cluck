@@ -1,0 +1,16 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/image_wrong_decode.clu
+---
+src: |
+  token = cluster is decode
+      rep = int
+      decode = proc (f: istream) returns (cvt) return (1) end decode
+  end token
+
+  read = proc (f: istream) returns (sequence[token])
+      return (sequence[token]$decode(f))
+  end read
+err: |
+  element requires 'token$decode' with type proctype(Istream) returns(token) signals(end_of_file, not_possible(String)), got proctype(Istream) returns(token) at line 7, columns 13-38

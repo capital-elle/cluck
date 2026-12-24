@@ -1,0 +1,3 @@
+save = proc (xs: array[any], f: istream)
+    array[any]$encode(xs, f)
+end save

@@ -5,7 +5,7 @@ use super::builtins::{self, ResolvedOp};
 use super::const_eval::Evaluator;
 use super::error::SemanticError::{self, InvalidActuals};
 use super::instance::{substitute, Actual, Arguments, Instance};
-use super::sem_tree::{FormalId, Parameter, RoutineType, TypeSpec};
+use super::sem_tree::{ExceptionSpec, FormalId, Parameter, RoutineType, TypeSpec};
 use crate::parser::ast;
 use std::sync::Arc;
 
@@ -530,10 +530,29 @@ fn builtin_signature(
 
 fn components(owner: &TypeSpec, name: &str) -> Vec<Need> {
     let need = |t: &TypeSpec, source| {
-        let (args, results) = if name == "copy" {
-            (vec![t.clone()], vec![t.clone()])
-        } else {
-            (vec![t.clone(), t.clone()], vec![TypeSpec::Bool])
+        let not_possible = || ExceptionSpec {
+            name: "not_possible".into(),
+            types: vec![TypeSpec::String],
+        };
+        let (args, results, signals) = match name {
+            "encode" => (
+                vec![t.clone(), TypeSpec::Istream],
+                vec![],
+                vec![not_possible()],
+            ),
+            "decode" => (
+                vec![TypeSpec::Istream],
+                vec![t.clone()],
+                vec![
+                    ExceptionSpec {
+                        name: "end_of_file".into(),
+                        types: vec![],
+                    },
+                    not_possible(),
+                ],
+            ),
+            "copy" => (vec![t.clone()], vec![t.clone()], vec![]),
+            _ => (vec![t.clone(), t.clone()], vec![TypeSpec::Bool], vec![]),
         };
         Need {
             source,
@@ -543,7 +562,7 @@ fn components(owner: &TypeSpec, name: &str) -> Vec<Need> {
             want: TypeSpec::Procedure(Arc::new(RoutineType {
                 args,
                 results,
-                signals: vec![],
+                signals,
             })),
         }
     };

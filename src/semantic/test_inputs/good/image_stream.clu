@@ -1,0 +1,5 @@
+save = proc (name: file_name, value: int)
+    f: istream := istream$open(name, "write")
+    int$encode(value, f)
+    istream$close(f)
+end save

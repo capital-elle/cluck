@@ -398,6 +398,7 @@ impl Library {
         match name {
             "date" => Some(&Binding::Type(TypeSpec::Date)),
             "file_name" => Some(&Binding::Type(TypeSpec::FileName)),
+            "istream" => Some(&Binding::Type(TypeSpec::Istream)),
             "stream" => Some(&Binding::Type(TypeSpec::Stream)),
             _ => None,
         }
