@@ -2,7 +2,7 @@
 
 use super::analyzer::{Analyzer, Binding};
 use super::builtins::{self, ResolvedOp};
-use super::const_eval::Evaluator;
+use super::const_eval::{Callee, Evaluator};
 use super::error::SemanticError::{self, InvalidActuals};
 use super::instance::{substitute, Actual, Arguments, Instance};
 use super::sem_tree::{ExceptionSpec, FormalId, Parameter, RoutineType, TypeSpec};
@@ -370,11 +370,23 @@ impl Analyzer<'_> {
     ) -> Result<ResolvedOp, SemanticError> {
         let mut op = builtin_signature(owner, name, count)?;
         if let Some(required) = builtins::required_component_op(op.op()) {
-            op.operations = Some(Arc::new(
-                self.resolve_operations(components(owner, required))?,
-            ));
+            let operations = self.resolve_operations(components(owner, required))?;
+            self.record_operations(&operations);
+            op.operations = Some(Arc::new(operations));
         }
         Ok(op)
+    }
+
+    /// A routine value refers to every operation its type parameters or components require, even
+    /// if code generation never builds the value.
+    pub(super) fn record_operations(&self, operations: &Operations) {
+        for record in &operations.records {
+            if let Source::Compiled { name, .. } = &record.source {
+                if let Some((cluster, operation)) = name.split_once('$') {
+                    self.record_routine(Callee::operation(cluster, operation));
+                }
+            }
+        }
     }
 
     // Keep the worklist flat. A field list can be shared by many equates,

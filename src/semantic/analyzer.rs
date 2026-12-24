@@ -75,7 +75,9 @@ pub struct Analyzer<'lib> {
     cur_cluster: Option<CurrentCluster>,
     /// Which of the current routine's results and exception values its heading declares `cvt`.
     cur_cvt: CvtResults,
-    invocations: BTreeSet<Callee>,
+    /// Every routine the module names. Folding a constant drops the names in it, so equate
+    /// evaluation records them through a shared borrow of the analyzer.
+    invocations: RefCell<BTreeSet<Callee>>,
     /// How many loops enclose the statement being analyzed; `break` and `continue` need at least
     /// one.
     loop_depth: usize,
@@ -163,7 +165,7 @@ impl<'lib> Analyzer<'lib> {
             assigned: HashSet::new(),
             cur_cluster: None,
             cur_cvt: CvtResults::default(),
-            invocations: BTreeSet::new(),
+            invocations: RefCell::default(),
             loop_depth: 0,
             handler_frames: Vec::new(),
             proc_external_refs: RefCell::new(HashSet::new()),
@@ -618,7 +620,7 @@ impl<'lib> Analyzer<'lib> {
     /// Analyze a parsed module, performing type checking and producing a semantic tree.
     pub fn analyze(&mut self, ast: &ast::Module) -> Result<Module, SemanticError> {
         let module = self.process_module(ast);
-        self.invocations.clear();
+        self.invocations.get_mut().clear();
         // Module equates can record file equates outside any routine.
         self.proc_external_refs.get_mut().clear();
         Ok(desugar::desugar_module(module?))
@@ -840,7 +842,7 @@ impl<'lib> Analyzer<'lib> {
 
     fn process_external_prototypes(&self) -> Result<Vec<Prototype>, SemanticError> {
         let mut protos = vec![];
-        for callee in &self.invocations {
+        for callee in self.invocations.borrow().iter() {
             let module = self.lib.get_definition_module(&callee.abstraction);
             if callee.target == LinkTarget::Compiled && module == Some(self.module_name.as_str()) {
                 continue;
@@ -2185,7 +2187,7 @@ impl<'lib> Analyzer<'lib> {
                     routine: RoutineName::Named(callee),
                     ..
                 } => {
-                    self.invocations.insert(callee.clone());
+                    self.record_routine(callee.clone());
                 }
                 ConstValue::Routine {
                     routine: RoutineName::Instance(_) | RoutineName::Force(_),
@@ -2300,6 +2302,7 @@ impl<'lib> Analyzer<'lib> {
         }
         bindings.extend(self.parameters(&qualified).iter().zip(&actuals));
         let operations = evaluator.check_requirements(&qualified, &bindings, span)?;
+        self.record_operations(&operations);
         let fingerprint = self.fingerprint(&qualified, &bindings, &typ);
         let typ = super::instance::substitute(&typ, &bindings);
         let instance = Instance {
@@ -2325,7 +2328,22 @@ impl<'lib> Analyzer<'lib> {
     /// Top-level routine `name` as a value.
     pub(super) fn routine_constant(&self, name: &str) -> Result<ConstValue, SemanticError> {
         self.require_instance(name)?;
-        self.unbound_routine(name)
+        Ok(self.named_routine(self.unbound_routine(name)?))
+    }
+
+    fn named_routine(&self, value: ConstValue) -> ConstValue {
+        if let ConstValue::Routine {
+            routine: RoutineName::Named(callee),
+            ..
+        } = &value
+        {
+            self.record_routine(callee.clone());
+        }
+        value
+    }
+
+    pub(super) fn record_routine(&self, callee: Callee) {
+        self.invocations.borrow_mut().insert(callee);
     }
 
     fn unbound_routine(&self, name: &str) -> Result<ConstValue, SemanticError> {
@@ -2386,7 +2404,7 @@ impl<'lib> Analyzer<'lib> {
         {
             return self.instantiate(&Evaluator::new(self), Some(c), name, vec![], None);
         }
-        Ok(cluster_constant(cluster, name, routine))
+        Ok(self.named_routine(cluster_constant(cluster, name, routine)))
     }
 
     /// `owner$name` as a value.
@@ -2398,7 +2416,7 @@ impl<'lib> Analyzer<'lib> {
     ) -> Result<ConstValue, SemanticError> {
         if let TypeSpec::Cluster(cluster) = owner {
             let routine = self.cluster_operation(&cluster.name, name, parameters)?;
-            return Ok(cluster_constant(&cluster.name, name, routine));
+            return Ok(self.named_routine(cluster_constant(&cluster.name, name, routine)));
         }
         let op = self.builtin_value(owner, name, parameters.len())?;
         Ok(ConstValue::Routine {
@@ -2767,7 +2785,7 @@ impl<'lib> Analyzer<'lib> {
         let args = self.process_call_arguments(name, args, formals)?;
         let callee = Callee::top_level(name, target);
         let name = callee.key();
-        self.invocations.insert(callee);
+        self.record_routine(callee);
         self.raise_failure();
         for signal in signals {
             self.raise(&signal.name, &signal.types);
@@ -2817,7 +2835,7 @@ impl<'lib> Analyzer<'lib> {
     }
 
     fn record_cluster_call(&mut self, cluster: &str, name: &str, routine: &ClusterRoutine) {
-        self.invocations.insert(Callee::operation(cluster, name));
+        self.record_routine(Callee::operation(cluster, name));
         self.raise_failure();
         for signal in &routine.signature.signals {
             self.raise(&signal.name, &signal.types);
@@ -3901,7 +3919,7 @@ mod tests {
             assert_eq!(analyzer.analyze(failed).unwrap_err(), expected);
             assert!(analyzer.proc_external_refs.borrow().is_empty());
             assert!(analyzer.proc_local_names.is_empty());
-            assert!(analyzer.invocations.is_empty());
+            assert!(analyzer.invocations.borrow().is_empty());
 
             analyzer.analyze(&local_helper).unwrap();
             let analyzed = analyzer.analyze(&calls_helper).unwrap();
@@ -3960,7 +3978,7 @@ mod tests {
             assert!(analyzer.proc_local_names.is_empty());
             assert!(analyzer.proc_external_refs.borrow().is_empty());
             assert!(analyzer.cur_outputs.is_none());
-            assert!(analyzer.invocations.is_empty());
+            assert!(analyzer.invocations.borrow().is_empty());
         }
     }
 
@@ -4034,13 +4052,82 @@ mod tests {
         lib.process_module("external", &externals).unwrap();
         let mut analyzer = Analyzer::new("test", &lib);
         for (name, operation) in [("tick", None), ("pairs", None), ("bag", Some("elements"))] {
-            analyzer.invocations.insert(super::Callee {
+            analyzer.invocations.get_mut().insert(super::Callee {
                 target: super::LinkTarget::Compiled,
                 abstraction: name.to_owned(),
                 operation: operation.map(str::to_owned),
             });
         }
         insta::assert_debug_snapshot!(analyzer.process_external_prototypes().unwrap());
+    }
+
+    #[test]
+    fn folded_equates_keep_their_external_prototypes() {
+        let externals = parse_str(
+            "answer = proc () returns (int) return (1) end answer
+             items = iter () yields (int) yield (1) end items
+             unnamed = proc () end unnamed
+             box = cluster is get, unnamed
+                 rep = int
+                 get = proc () returns (int) return (1) end get
+                 unnamed = proc () end unnamed
+             end box",
+        );
+        let module = parse_str(
+            "alias = box$get
+             same = alias = mine
+             mine = proc () returns (int) return (2) end mine
+             each = iter () yields (int) yield (2) end each
+             start_up = proc ()
+                 skipped = true cor answer = mine
+                 begin equal = items = each end
+             end start_up",
+        );
+        let mut lib = Library::new();
+        lib.process_module("external", &externals).unwrap();
+        lib.process_module("test", &module).unwrap();
+        let analyzed = Analyzer::new("test", &lib).analyze(&module).unwrap();
+        let names: Vec<_> = analyzed
+            .external_prototypes
+            .iter()
+            .map(|prototype| prototype.name.as_str())
+            .collect();
+        assert_eq!(names, ["answer", "box$get", "items"]);
+    }
+
+    #[test]
+    fn only_routine_values_refer_to_required_operations() {
+        let externals = parse_str(
+            "box = cluster is get, copy
+                 rep = int
+                 copy = proc (b: cvt) returns (cvt) return (b) end copy
+                 get = proc () returns (int) return (1) end get
+             end box",
+        );
+        let module = |body| {
+            parse_str(&format!(
+                "holder = cluster [t: type] is call where t has get: proctype () returns (int)
+                     rep = null
+                     call = proc () returns (int) return (t$get()) end call
+                 end holder
+                 mine = proc () returns (int) return (2) end mine
+                 start_up = proc () {body} end start_up"
+            ))
+        };
+        for (body, expected) in [
+            ("h: holder[box]", None),
+            ("same = array[box]$copy = array[box]$copy", Some("box$copy")),
+            ("same = holder[box]$call = mine", Some("box$get")),
+            ("return holder[box]$call()", Some("box$get")),
+        ] {
+            let module = module(body);
+            let mut lib = Library::new();
+            lib.process_module("external", &externals).unwrap();
+            lib.process_module("test", &module).unwrap();
+            let analyzed = Analyzer::new("test", &lib).analyze(&module).unwrap();
+            let names = analyzed.external_prototypes.iter().map(|p| p.name.as_str());
+            assert!(names.eq(expected), "{body}");
+        }
     }
 
     #[test]
