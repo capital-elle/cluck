@@ -51,6 +51,9 @@ foreach(symbol
     CLU_RT_stream_primary_input CLU_RT_stream_primary_output CLU_RT_stream_error_output
     CLU_RT_stream_can_read CLU_RT_stream_can_write CLU_RT_stream_is_closed
     CLU_RT_stream_getc CLU_RT_stream_peekc CLU_RT_stream_empty CLU_RT_stream_getl
+    CLU_RT_stream_getc_image CLU_RT_stream_getbuf CLU_RT_stream_get_prompt CLU_RT_stream_set_prompt
+    CLU_RT_stream_get_input_buffered CLU_RT_stream_set_input_buffered
+    CLU_RT_stream_get_output_buffered CLU_RT_stream_set_output_buffered
     CLU_RT_stream_gets CLU_RT_stream_is_terminal CLU_RT_stream_putc CLU_RT_stream_puts CLU_RT_stream_putl
     CLU_RT_stream_putzero CLU_RT_stream_putleft CLU_RT_stream_putright CLU_RT_stream_putspace
     CLU_RT_stream_get_lineno CLU_RT_stream_set_lineno

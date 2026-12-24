@@ -2,6 +2,7 @@
 #include "outcome.h"
 #include "stream_internal.h"
 #include "string_internal.h"
+#include "terminal.h"
 
 #include <fcntl.h>
 #include <gc.h>
@@ -122,6 +123,10 @@ extern "C" void CLU_RT_init_v1(void)
 // that is reported instead of the program's own status.
 extern "C" int32_t CLU_RT_finish(int32_t status)
 {
+    if (!cluck::restore_terminal()) {
+        std::fputs("cluck: error restoring terminal\n", stderr);
+        status = 1;
+    }
     if (std::fflush(stdout) != 0 || std::ferror(stdout)) {
         std::fputs("cluck: error writing to standard output\n", stderr);
         return 1;
@@ -138,6 +143,7 @@ extern "C" int32_t CLU_RT_finish(int32_t status)
 // written by its size rather than through %s.
 extern "C" int32_t CLU_RT_uncaught_failure(const void *message)
 {
+    cluck::restore_terminal();
     std::fflush(stdout);
     const auto *string = static_cast<const cluck::RuntimeString *>(message);
     static const char prefix[] = "failure: ";
