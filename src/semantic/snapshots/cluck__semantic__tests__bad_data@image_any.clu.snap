@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/image_any.clu
+---
+src: |
+  save = proc (xs: array[any], f: istream)
+      array[any]$encode(xs, f)
+  end save
+err: |
+  element requires 'Any$encode': type Any has no operation 'encode' at line 2, columns 5-10

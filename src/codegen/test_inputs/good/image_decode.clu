@@ -1,0 +1,4 @@
+read_pair = proc (f: istream) returns (record[x: int, y: int])
+    signals (end_of_file, not_possible(string))
+    return (record[x: int, y: int]$decode(f)) resignal end_of_file, not_possible
+end read_pair

@@ -74,7 +74,10 @@ uint64_t selector(const Instance &inst)
     }
     return index;
 }
+} // namespace
 
+namespace cluck
+{
 // Constructed type actuals alternate a field name and its type descriptor.
 const TypeDescriptor &component(const Instance &owner, uint64_t index)
 {
@@ -95,7 +98,7 @@ uint32_t allocate_object(clu_slot *out, const Instance &owner, uint64_t size)
     }
     return allocate_fields(out, static_cast<int64_t>(size), pointer_free);
 }
-} // namespace
+} // namespace cluck
 
 extern "C" uint32_t CLU_RT_fields_compare(clu_slot *out, Instance *inst, uint64_t left,
                                           uint64_t right)

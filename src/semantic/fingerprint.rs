@@ -77,6 +77,7 @@ pub(crate) fn type_key(typ: &TypeSpec, params: &[&Parameter], nodes: &mut Nodes)
         TypeSpec::String => h.byte(5),
         TypeSpec::Null => h.byte(6),
         TypeSpec::Stream => h.byte(7),
+        TypeSpec::Istream => h.byte(20),
         TypeSpec::Any => h.byte(17),
         TypeSpec::Date => h.byte(19),
         TypeSpec::FileName => h.byte(18),

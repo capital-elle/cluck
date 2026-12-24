@@ -300,6 +300,7 @@ pub enum TypeSpec {
     FileName,
     /// The library's text stream type (Appendix III).
     Stream,
+    Istream,
     /// The type a cluster defines, named by the cluster (CLU §13.3). Every cluster type is
     /// distinct, so two cluster types are equal only when they name the same cluster.
     Cluster(Arc<ClusterType>),
@@ -323,6 +324,7 @@ impl PartialEq for TypeSpec {
             TypeSpec::Any => matches!(other, TypeSpec::Any),
             TypeSpec::Date => matches!(other, TypeSpec::Date),
             TypeSpec::FileName => matches!(other, TypeSpec::FileName),
+            TypeSpec::Istream => matches!(other, TypeSpec::Istream),
             TypeSpec::Stream => matches!(other, TypeSpec::Stream),
             TypeSpec::Parameter(a) => matches!(other, TypeSpec::Parameter(b) if a == b),
             TypeSpec::Array(a) => matches!(
@@ -440,6 +442,7 @@ fn types_eq_worklist<'a>(mut worklist: Vec<(&'a TypeSpec, &'a TypeSpec)>) -> boo
             TypeSpec::Any => matches!(rhs, TypeSpec::Any),
             TypeSpec::Date => matches!(rhs, TypeSpec::Date),
             TypeSpec::FileName => matches!(rhs, TypeSpec::FileName),
+            TypeSpec::Istream => matches!(rhs, TypeSpec::Istream),
             TypeSpec::Stream => matches!(rhs, TypeSpec::Stream),
             TypeSpec::Cluster(a) => {
                 let TypeSpec::Cluster(b) = rhs else {
@@ -553,6 +556,7 @@ pub(super) fn fmt_type(
         TypeSpec::Any => f.write_str("Any"),
         TypeSpec::Date => f.write_str("Date"),
         TypeSpec::FileName => f.write_str("File_name"),
+        TypeSpec::Istream => f.write_str("Istream"),
         TypeSpec::Stream => f.write_str("Stream"),
         TypeSpec::Cluster(cluster) => cluster.fmt_with_budget(f, budget),
         TypeSpec::Parameter(id) => f.write_str(&id.name),

@@ -1,6 +1,8 @@
 #ifndef CLUCK_STREAM_INTERNAL_H
 #define CLUCK_STREAM_INTERNAL_H
 
+#include "outcome.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -33,11 +35,16 @@ struct RuntimeStream
     bool output_buffered;
     RuntimeStream *next_terminal_stream;
 
+    unsigned image_depth = 0;
+    size_t image_budget = 0;
+
     bool closed() const
     {
         return file == nullptr && input == nullptr && output == nullptr;
     }
 };
+
+uint32_t signal_message(clu_slot *out, uint32_t status, const char *message);
 
 // How many streams have a flush_error, for CLU_RT_finish.
 extern int unreported_flush_errors;

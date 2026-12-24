@@ -1,0 +1,198 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/image_decode.clu
+---
+src: |
+  read_pair = proc (f: istream) returns (record[x: int, y: int])
+      signals (end_of_file, not_possible(string))
+      return (record[x: int, y: int]$decode(f)) resignal end_of_file, not_possible
+  end read_pair
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  $"CLU_v1_builtin_Int$decode.value" = comdat any
+
+  @"CLU_v1_builtin_Int$decode.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Int$decode.word", ptr null }, comdat
+  @str.0 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"x" }, align 8
+  @CLU_RT_type_int = external global [2 x i8]
+  @str.1 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"y" }, align 8
+  @CLU_RT_definition_record = external global { ptr, i64 }
+  @"CLU_v1_builtin_record$decode.definition" = linkonce_odr constant { ptr, i64 } { ptr @CLU_RT_image_decode, i64 0 }
+  @CLU_v1_proc_read_pair.value = constant { ptr, ptr } { ptr @CLU_v1_proc_read_pair.word, ptr null }
+
+  define i32 @CLU_v1_proc_read_pair(ptr %out, ptr %f) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %f1 = alloca ptr, align 8
+    store ptr %f, ptr %f1, align 8
+    %resignal.0 = alloca ptr, align 8
+    %actuals = alloca [8 x i64], align 8
+    store i64 5, ptr %actuals, align 8
+    %slot = getelementptr inbounds i64, ptr %actuals, i64 1
+    store i64 ptrtoint (ptr @str.0 to i64), ptr %slot, align 8
+    %slot2 = getelementptr inbounds i64, ptr %actuals, i64 2
+    store i64 0, ptr %slot2, align 8
+    %slot3 = getelementptr inbounds i64, ptr %actuals, i64 3
+    store i64 ptrtoint (ptr @CLU_RT_type_int to i64), ptr %slot3, align 8
+    %slot4 = getelementptr inbounds i64, ptr %actuals, i64 4
+    store i64 5, ptr %slot4, align 8
+    %slot5 = getelementptr inbounds i64, ptr %actuals, i64 5
+    store i64 ptrtoint (ptr @str.1 to i64), ptr %slot5, align 8
+    %slot6 = getelementptr inbounds i64, ptr %actuals, i64 6
+    store i64 0, ptr %slot6, align 8
+    %slot7 = getelementptr inbounds i64, ptr %actuals, i64 7
+    store i64 ptrtoint (ptr @CLU_RT_type_int to i64), ptr %slot7, align 8
+    %status = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @CLU_RT_definition_record, ptr null, ptr %actuals, i64 4, ptr null, i64 0)
+    %operations = alloca [2 x ptr], align 8
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %instance = load ptr, ptr %buffer, align 8
+    store ptr @"CLU_v1_builtin_Int$decode.value", ptr %operations, align 8
+    %slot8 = getelementptr inbounds i64, ptr %operations, i64 1
+    store ptr @"CLU_v1_builtin_Int$decode.value", ptr %slot8, align 8
+    %status9 = call i32 @CLU_RT_find_instance(ptr %buffer, ptr @"CLU_v1_builtin_record$decode.definition", ptr %instance, ptr null, i64 0, ptr %operations, i64 2)
+    switch i32 %status9, label %call.bad_status11 [
+      i32 0, label %call.ok12
+      i32 1, label %call.failure10
+    ]
+
+  call.failure10:                                   ; preds = %call.ok
+    %message13 = load ptr, ptr %buffer, align 8
+    store ptr %message13, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status11:                                ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status9)
+    unreachable
+
+  call.ok12:                                        ; preds = %call.ok
+    %instance14 = load ptr, ptr %buffer, align 8
+    %routine = getelementptr inbounds nuw { ptr, ptr, ptr, ptr, ptr, i8, [2 x i8], [2 x ptr] }, ptr %instance14, i32 0, i32 7
+    %entry15 = load ptr, ptr %routine, align 8
+    %inst.address = getelementptr inbounds nuw { ptr, ptr }, ptr %routine, i32 0, i32 1
+    %inst = load ptr, ptr %inst.address, align 8
+    %f16 = load ptr, ptr %f1, align 8
+    %word = ptrtoint ptr %f16 to i64
+    %status17 = call i32 %entry15(ptr %buffer, ptr %inst, i64 %word)
+    switch i32 %status17, label %call.bad_status19 [
+      i32 0, label %call.ok20
+      i32 1, label %call.failure18
+      i32 2, label %call.end_of_file
+      i32 3, label %call.not_possible
+    ]
+
+  call.failure18:                                   ; preds = %call.ok12
+    %message21 = load ptr, ptr %buffer, align 8
+    store ptr %message21, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status19:                                ; preds = %call.ok12
+    call void @CLU_RT_bad_status(i32 %status17)
+    unreachable
+
+  call.end_of_file:                                 ; preds = %call.ok12
+    br label %when.end_of_file
+
+  call.not_possible:                                ; preds = %call.ok12
+    %signal_value = load ptr, ptr %buffer, align 8
+    store ptr %signal_value, ptr %resignal.0, align 8
+    br label %when.not_possible
+
+  call.ok20:                                        ; preds = %call.ok12
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %out, align 8
+    ret i32 0
+
+  when.end_of_file:                                 ; preds = %call.end_of_file
+    ret i32 2
+
+  when.not_possible:                                ; preds = %call.not_possible
+    %resignal.022 = load ptr, ptr %resignal.0, align 8
+    store ptr %resignal.022, ptr %out, align 8
+    ret i32 3
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  define private i32 @"CLU_v1_builtin_Int$decode.word"(ptr %out, ptr %inst, i64 %arg.1) comdat($"CLU_v1_builtin_Int$decode.value") {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %value = inttoptr i64 %arg.1 to ptr
+    %arg.11 = alloca ptr, align 8
+    store ptr %value, ptr %arg.11, align 8
+    %value.1 = alloca ptr, align 8
+    %arg.12 = load ptr, ptr %arg.11, align 8
+    %status = call i32 @CLU_RT_int_decode(ptr %buffer, ptr %arg.12)
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+      i32 2, label %call.end_of_file
+      i32 3, label %call.not_possible
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.end_of_file:                                 ; preds = %entry
+    br label %when.end_of_file
+
+  call.not_possible:                                ; preds = %entry
+    %signal_value = load ptr, ptr %buffer, align 8
+    store ptr %signal_value, ptr %value.1, align 8
+    br label %when.not_possible
+
+  call.ok:                                          ; preds = %entry
+    %result = load i64, ptr %buffer, align 8
+    store i64 %result, ptr %out, align 8
+    ret i32 0
+
+  when.end_of_file:                                 ; preds = %call.end_of_file
+    ret i32 2
+
+  when.not_possible:                                ; preds = %call.not_possible
+    %value.13 = load ptr, ptr %value.1, align 8
+    store ptr %value.13, ptr %out, align 8
+    ret i32 3
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  declare i32 @CLU_RT_int_decode(ptr, ptr)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  declare i32 @CLU_RT_find_instance(ptr, ptr, ptr, ptr, i64, ptr, i64)
+
+  declare i32 @CLU_RT_image_decode(ptr, ptr, i64)
+
+  define private i32 @CLU_v1_proc_read_pair.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_read_pair(ptr %out, ptr %value)
+    ret i32 %status
+  }

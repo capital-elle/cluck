@@ -296,6 +296,7 @@ fn call_runtime<'ctx>(
             | OpType::Char
             | OpType::String
             | OpType::Date
+            | OpType::Istream
             | OpType::FileName
             | OpType::CharArray
             | OpType::ElemArray
@@ -349,6 +350,7 @@ pub(super) fn runtime_function<'ctx>(
                 | OpType::Char
                 | OpType::String
                 | OpType::Date
+                | OpType::Istream
                 | OpType::FileName
                 | OpType::CharArray
                 | OpType::ElemArray
@@ -411,6 +413,7 @@ fn element_size(elem_type: &TypeSpec) -> u64 {
         | TypeSpec::Iterator(_)
         | TypeSpec::Date
         | TypeSpec::FileName
+        | TypeSpec::Istream
         | TypeSpec::Stream
         | TypeSpec::Cluster(_) => 8,
         TypeSpec::Parameter(_) => {
@@ -454,6 +457,7 @@ pub(super) fn encode_word<'ctx>(
         | TypeSpec::Iterator(_)
         | TypeSpec::Date
         | TypeSpec::FileName
+        | TypeSpec::Istream
         | TypeSpec::Stream => context
             .builder
             .build_ptr_to_int(val.into_pointer_value(), word_type, "word")?
@@ -493,6 +497,7 @@ pub(super) fn decode_word<'ctx>(
         | TypeSpec::Iterator(_)
         | TypeSpec::Date
         | TypeSpec::FileName
+        | TypeSpec::Istream
         | TypeSpec::Stream => context
             .builder
             .build_int_to_ptr(word, llvm_type().into_pointer_type(), "value")?

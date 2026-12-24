@@ -1,0 +1,141 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/image_stream.clu
+---
+src: |
+  save = proc (name: file_name, value: int)
+      f: istream := istream$open(name, "write")
+      int$encode(value, f)
+      istream$close(f)
+  end save
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "save",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "name",
+                          ],
+                          typ: FileName,
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "value",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "f",
+                              typ: Istream,
+                              exp: TypedExpression {
+                                  typ: Istream,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              istream$open,
+                                              Istream,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: FileName,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "name",
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "write",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  int$encode,
+                                  Int,
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "value",
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Istream,
+                                      exp: Primary(
+                                          Identifier(
+                                              "f",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                          BuiltinCall {
+                              op: ResolvedOp(
+                                  istream$close,
+                                  Istream,
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Istream,
+                                      exp: Primary(
+                                          Identifier(
+                                              "f",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "save",
+          Proc {
+              name: "save",
+              args: [
+                  FileName,
+                  Int,
+              ],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "save",
+          "test_module",
+      ),
+  ]

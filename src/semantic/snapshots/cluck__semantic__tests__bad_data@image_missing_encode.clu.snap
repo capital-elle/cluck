@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/image_missing_encode.clu
+---
+src: |
+  item = record[id: int, key: token]
+  token = cluster is make
+      rep = int
+      make = proc () returns (cvt) return (1) end make
+  end token
+
+  save = proc (x: array[item], f: istream)
+      array[item]$encode(x, f)
+  end save
+err: |
+  element requires 'Record({id: Int, key: token})$encode': field 'key' requires 'token$encode': type token has no operation 'encode' at line 8, columns 5-10

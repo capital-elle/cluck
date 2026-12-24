@@ -1,0 +1,8 @@
+token = cluster is decode
+    rep = int
+    decode = proc (f: istream) returns (cvt) return (1) end decode
+end token
+
+read = proc (f: istream) returns (sequence[token])
+    return (sequence[token]$decode(f))
+end read
