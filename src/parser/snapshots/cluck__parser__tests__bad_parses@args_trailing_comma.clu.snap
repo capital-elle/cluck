@@ -1,0 +1,9 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/bad_inputs/args_trailing_comma.clu
+---
+src: |
+  p = proc (a: int,) end p
+err: |
+  unexpected token ), expected identifier at line 1, columns 18-19

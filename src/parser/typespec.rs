@@ -1,7 +1,7 @@
 //! Parse CLU type specifications.
 
 use super::{
-    ast::{FieldSpec, TypeSpec},
+    ast::{Decl, FieldSpec, TypeSpec},
     parse_comma_list, unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
 use crate::lex::{token::TokenKind, Token, TokenStream};
@@ -106,10 +106,14 @@ fn parse_field_spec(ts: &mut TokenStream) -> Result<FieldSpec, ParseError> {
     Ok(FieldSpec { names, typ })
 }
 
+/// Parse a single `idn, ... : type_spec` declaration.
+pub(super) fn parse_decl(ts: &mut TokenStream) -> Result<Decl, ParseError> {
+    let (names, typ) = parse_typed_names(ts)?;
+    Ok(Decl { names, typ })
+}
+
 /// Parse `name, ... : type_spec`, shared by declarations and `<field-spec>` entries.
-pub(super) fn parse_typed_names(
-    ts: &mut TokenStream,
-) -> Result<(Vec<String>, TypeSpec), ParseError> {
+fn parse_typed_names(ts: &mut TokenStream) -> Result<(Vec<String>, TypeSpec), ParseError> {
     let names = parse_field_names(ts)?;
     let typ = parse_typespec(ts)?;
     Ok((names, typ))

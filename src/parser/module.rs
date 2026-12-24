@@ -7,8 +7,8 @@ use super::{
     body::{parse_own_vars, parse_routine_body},
     cover,
     equate::parse_module_equate_list,
-    parse_comma_list, parse_parenthesized_list,
-    typespec::{parse_identifier, parse_typespec},
+    parse_comma_list, parse_optional_comma_list, parse_parenthesized_list,
+    typespec::{parse_decl, parse_identifier, parse_typespec},
     unexpected_syntax, ListDelimiter, ParseError, SyntaxExpectation,
 };
 
@@ -247,8 +247,7 @@ fn parse_routine_parts(
 ) -> Result<RoutineParts, ParseError> {
     let parameters = parse_parameters(ts)?;
     ts.expect_next(&Token::LParen)?;
-    let arg_list = parse_arg_list(ts)?;
-    ts.expect_next(&Token::RParen)?;
+    let arg_list = parse_optional_comma_list(ts, ListDelimiter::Paren, parse_decl)?;
 
     let (results, signals) = parse_outputs(ts, results_keyword)?;
     let restrictions = parse_where(ts)?;
@@ -316,46 +315,4 @@ fn parse_exception_spec(ts: &mut TokenStream) -> Result<ast::ExceptionSpec, Pars
         Vec::new()
     };
     Ok(ast::ExceptionSpec { name, types })
-}
-
-/// Parse a procedure's argument list, handling multi-name declarations.
-fn parse_arg_list(ts: &mut TokenStream) -> Result<Vec<ast::Decl>, ParseError> {
-    let mut token = ts.peek().ok_or(ParseError::UnexpectedEOF)?.clone();
-    let mut ids = vec![];
-    let mut decls = vec![];
-    while token != Token::RParen {
-        let name = match ts.advance().unwrap().clone() {
-            Token::Identifier(name) => name,
-            _ => {
-                return Err(ParseError::UnexpectedToken {
-                    got: token,
-                    want: TokenKind::Identifier,
-                })
-            }
-        };
-        ids.push(name);
-        token = ts.advance().ok_or(ParseError::UnexpectedEOF)?.clone();
-        match token {
-            Token::Colon => {
-                let type_spec: ast::TypeSpec = parse_typespec(ts)?;
-                decls.push(ast::Decl {
-                    names: std::mem::take(&mut ids),
-                    typ: type_spec,
-                });
-                ts.eat_if(&Token::Comma);
-            }
-            Token::Comma => {
-                token = ts.peek().ok_or(ParseError::UnexpectedEOF)?.clone();
-                continue;
-            }
-            _ => {
-                return Err(ParseError::UnexpectedSyntax {
-                    got: token,
-                    want: SyntaxExpectation::CommaOrColon,
-                })
-            }
-        }
-        token = ts.peek().ok_or(ParseError::UnexpectedEOF)?.clone();
-    }
-    Ok(decls)
 }
