@@ -23,10 +23,18 @@ extern "C"
     uint32_t CLU_RT_stream_is_closed(clu_slot *out, const void *stream);
     uint32_t CLU_RT_stream_is_terminal(clu_slot *out, const void *stream);
     uint32_t CLU_RT_stream_getc(clu_slot *out, void *stream);
+    uint32_t CLU_RT_stream_getc_image(clu_slot *out, void *stream);
     uint32_t CLU_RT_stream_peekc(clu_slot *out, void *stream);
     uint32_t CLU_RT_stream_empty(clu_slot *out, void *stream);
     uint32_t CLU_RT_stream_getl(clu_slot *out, void *stream);
     uint32_t CLU_RT_stream_gets(clu_slot *out, void *stream, const void *terminators);
+    uint32_t CLU_RT_stream_getbuf(clu_slot *out, void *stream, const void *terminators);
+    uint32_t CLU_RT_stream_get_prompt(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_set_prompt(clu_slot *out, void *stream, const void *prompt);
+    uint32_t CLU_RT_stream_get_input_buffered(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_get_output_buffered(clu_slot *out, const void *stream);
+    uint32_t CLU_RT_stream_set_input_buffered(clu_slot *out, void *stream, bool buffered);
+    uint32_t CLU_RT_stream_set_output_buffered(clu_slot *out, void *stream, bool buffered);
     uint32_t CLU_RT_stream_putc(clu_slot *out, void *stream, uint8_t c);
     uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
     uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);

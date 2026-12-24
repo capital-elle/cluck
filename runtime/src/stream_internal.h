@@ -8,6 +8,8 @@
 namespace cluck
 {
 struct RuntimeString;
+struct Terminal;
+struct TerminalInput;
 
 struct RuntimeStream
 {
@@ -26,6 +28,10 @@ struct RuntimeStream
     int64_t line;
     // The errno of a failed flush that the program hasn't been told about, or 0.
     int flush_error;
+    Terminal *terminal;
+    TerminalInput *terminal_input;
+    bool output_buffered;
+    RuntimeStream *next_terminal_stream;
 
     bool closed() const
     {

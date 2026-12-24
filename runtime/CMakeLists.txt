@@ -106,6 +106,7 @@ add_library(cluck
     src/runtime.cpp
     src/sequence.cpp
     src/stream.cpp
+    src/terminal.cpp
     src/timezone.cpp
     $<TARGET_OBJECTS:gc>
     $<TARGET_OBJECTS:cctz>
@@ -122,12 +123,20 @@ set_target_properties(gc PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 enable_testing()
 include(GoogleTest)
-set(cluck_test_suites any array date file_name filesystem instance int iterator native_abi real record runtime sequence stream string)
+set(cluck_test_suites any array date file_name filesystem instance int iterator native_abi real record runtime sequence stream string terminal)
 foreach(suite IN LISTS cluck_test_suites)
   add_executable(${suite}_tests src/${suite}_test.cpp src/test_runtime.cpp)
   target_include_directories(${suite}_tests PRIVATE $<TARGET_PROPERTY:gc,INTERFACE_INCLUDE_DIRECTORIES>)
   target_link_libraries(${suite}_tests GTest::gtest_main cluck)
-  gtest_discover_tests(${suite}_tests)
+  if(suite STREQUAL "terminal")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT BUILD_SHARED_LIBS)
+      target_compile_definitions(terminal_tests PRIVATE CLUCK_WRAP_TCSETATTR)
+      target_link_options(terminal_tests PRIVATE "LINKER:--wrap=tcsetattr")
+    endif()
+    gtest_discover_tests(terminal_tests PROPERTIES TIMEOUT 10)
+  else()
+    gtest_discover_tests(${suite}_tests)
+  endif()
 endforeach()
 
 # The native ABI tests call the example in cluck_internals/native-abi.md, compiled as C, the way a

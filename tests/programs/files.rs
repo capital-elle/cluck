@@ -231,3 +231,28 @@ fn runtime_procedures_change_directories_move_files_and_handle_errors() {
     assert!(!dir.path().join("old").exists());
     assert!(!dir.path().join("new").exists());
 }
+
+#[test]
+fn terminal_operations_on_pipes_preserve_the_delimiter_and_report_eof() {
+    let read_field = include_str!("../../src/codegen/test_inputs/good/terminal_streams.clu");
+    let program = r#"
+        start_up = proc () returns (int)
+            s: stream := stream$primary_input()
+            out: stream := stream$primary_output()
+            stream$set_input_buffered(s, true)
+                except when not_possible (why: string):
+                    stream$putl(out, why)
+                end
+            while true do
+                stream$putl(out, read_field(s))
+            end except when end_of_file: return (0) end
+        end start_up
+    "#;
+    let (_dir, output) = run_with(&[read_field, program].concat(), &[], "duck;goose;");
+    assert_eq!(
+        text(&output.stdout),
+        "stream is not a terminal input\nduck\ngoose\n"
+    );
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}

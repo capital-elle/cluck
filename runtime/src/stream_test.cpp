@@ -99,6 +99,8 @@ template <typename Check> void each_field_operation(void *stream, int64_t width,
 template <typename Check> void each_input_operation(void *stream, Check check)
 {
     check([=](clu_slot *out) { return CLU_RT_stream_getc(out, stream); });
+    check([=](clu_slot *out) { return CLU_RT_stream_getc_image(out, stream); });
+    check([=](clu_slot *out) { return CLU_RT_stream_getbuf(out, stream, make("x")); });
     check([=](clu_slot *out) { return CLU_RT_stream_peekc(out, stream); });
     check([=](clu_slot *out) { return CLU_RT_stream_getl(out, stream); });
     check([=](clu_slot *out) { return CLU_RT_stream_gets(out, stream, make("x")); });
@@ -787,14 +789,14 @@ TEST_F(StreamFileTest, OpenSaysWhyItIsNotPossible)
     }
 }
 
-TEST_F(StreamFileTest, OnlyStreamsOpenedByNameHaveOne)
+TEST_F(StreamFileTest, NamedFilesKeepTheirNameAndAnonymousFilesHaveNone)
 {
     write("file", "x");
     void *in = opened(at("file"), "read");
     EXPECT_EQ(name_of(in), at("file"));
     run(CLU_RT_stream_close, in);
-    void *primary = cluck::test::stream_primary_output();
-    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_get_name(out, primary); }),
+    TempStream file;
+    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_get_name(out, file.stream()); }),
               "stream has no file name");
 }
 
