@@ -37,9 +37,9 @@ Portable CLU (PCLU) stores six integers. Its `now` and `stream$get_date` use `lo
 discard the offset and daylight saving flag. Cluck keeps that local default and records the
 zone and offset so it can distinguish two instants that read the same on a clock.
 
-Cluck implements the date operations in III.9. The binary-stream operations in III.6
-(`date$encode`, `date$decode`, `istream$get_date`, and `istream$set_date`) are still unavailable
-because Cluck does not yet implement `istream`.
+Cluck implements the date operations in III.9. The [image stream operations](../../cluck_internals/image-streams.md)
+in III.6 preserve the local fields, zone and fold through `date$encode` and `date$decode`.
+`istream$get_date` and `istream$set_date` use the same file times as text streams.
 
 | Area | 1979 Manual | PCLU | Cluck |
 | --- | --- | --- | --- |
