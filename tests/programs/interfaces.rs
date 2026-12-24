@@ -347,3 +347,126 @@ fn build_enforces_visibility_for_parameterized_cluster_routines() {
         rejected(output, symbol);
     }
 }
+
+#[test]
+fn link_checks_references_that_constant_folding_removes() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    let spec = "
+        answer = proc () returns (int) end answer
+        items = iter () yields (int) end items
+        box = cluster is get, unused
+            rep = int
+            get = proc () returns (int) end get
+            unused = proc () returns (real) end unused
+        end box
+        missing = proc () end missing";
+    let implementation = "
+        answer = proc () returns (int) return (42) end answer
+        items = iter () yields (int) yield (42) end items
+        box = cluster is get, unused
+            rep = int
+            get = proc () returns (int) return (42) end get
+            unused = proc () returns (string) return (\"\") end unused
+        end box";
+    fs::write(dir.join("lib.spc"), spec).unwrap();
+    fs::write(dir.join("current.clu"), implementation).unwrap();
+    fs::write(
+        dir.join("stale.clu"),
+        "
+        answer = proc () returns (bool) return (true) end answer
+        items = iter () yields (bool) yield (true) end items
+        box = cluster is get
+            rep = int
+            get = proc () returns (bool) return (true) end get
+        end box",
+    )
+    .unwrap();
+    compile(dir, &["current.clu"]);
+    compile(dir, &["stale.clu"]);
+
+    let locals = "
+        other = proc () returns (int) return (1) end other
+        more = iter () yields (int) yield (1) end more
+        call = proc [t: type] () returns (int) where t has get: proctype () returns (int)
+            return (t$get())
+        end call";
+    for (equates, body, symbol) in [
+        ("", "if answer = other then return (1) end", "proc_answer"),
+        ("", "if items = more then return (1) end", "iter_items"),
+        ("", "if box$get = other then return (1) end", "proc_box$get"),
+        (
+            "",
+            "same = answer = other if same then return (1) end",
+            "proc_answer",
+        ),
+        (
+            "",
+            "same = items = more if same then return (1) end",
+            "iter_items",
+        ),
+        (
+            "alias = box$get same = alias = other",
+            "if same then return (1) end",
+            "proc_box$get",
+        ),
+        (
+            "routine = proctype () returns (int)
+             count = sequence[routine]$size(sequence[routine]$[answer, other])",
+            "if count ~= 2 then return (1) end",
+            "proc_answer",
+        ),
+        (
+            "skip = true cor answer = other",
+            "if ~skip then return (1) end",
+            "proc_answer",
+        ),
+        ("", "return (42) return (answer())", "proc_answer"),
+        ("", "return (42) return (call[box]())", "proc_box$get"),
+    ] {
+        let caller = format!(
+            "{equates} {locals}
+             start_up = proc () returns (int) {body} return (42) end start_up"
+        );
+        fs::write(dir.join("main.clu"), caller).unwrap();
+        compile(dir, &["main.clu", "lib.spc"]);
+        let build = |library: &str| {
+            common::try_build_in(
+                dir,
+                &["main.clu", "lib.spc"],
+                &["--library".as_ref(), library.as_ref()],
+            )
+        };
+        let symbol = format!("CLU_v1_{symbol}$");
+        rejected(link(dir, &["main.clu.o", "stale.clu.o"]), &symbol);
+        rejected(build("stale.clu.o").0, &symbol);
+        #[cfg(target_os = "linux")]
+        rejected(
+            link(
+                dir,
+                &[
+                    "main.clu.o",
+                    "stale.clu.o",
+                    "--driver-arg=-Wl,--gc-sections",
+                ],
+            ),
+            &symbol,
+        );
+
+        // The specification's stale `box$unused` and unimplemented `missing` are never named.
+        let linked = link(dir, &["main.clu.o", "current.clu.o"]);
+        let (built, exe) = build("current.clu.o");
+        for (output, exe) in [(linked, dir.join("a.out")), (built, exe)] {
+            assert!(
+                output.status.success(),
+                "{body}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert_eq!(
+                stdout_and_exit_code(Command::new(exe).output().unwrap()).1,
+                Some(42),
+                "{body}"
+            );
+        }
+    }
+}

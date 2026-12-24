@@ -238,6 +238,8 @@ fn external_multi_result_procs_take_an_outcome_buffer() {
 
     @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word", ptr null }
     @CLU_v1_def_start_up = constant i8 0
+    @CLU_v1_references = internal constant [1 x ptr] [ptr @"CLU_v1_proc_pair$9ba4290c2329232a"]
+    @llvm.used = appending global [1 x ptr] [ptr @CLU_v1_references], section "llvm.metadata"
 
     declare i32 @"CLU_v1_proc_pair$9ba4290c2329232a"(ptr)
 

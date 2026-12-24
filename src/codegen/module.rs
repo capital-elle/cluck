@@ -42,6 +42,7 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
                 return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
             }
         }
+        check_reference_globals(context, &self.external_prototypes)?;
         for proto in &self.external_prototypes {
             declare_function(
                 &proto.name,
@@ -87,8 +88,85 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
             marker.set_initializer(&byte.const_zero());
             last = Ok(value);
         }
+        retain_external_references(context, &self.external_prototypes);
         last
     }
+}
+
+const TABLE: &str = "CLU_v1_references";
+const USED: &str = "llvm.used";
+
+fn check_reference_globals(
+    context: &CodeGenContext<'_>,
+    prototypes: &[sem_tree::Prototype],
+) -> Result<(), CodeGenError> {
+    let routines = context.routines.borrow();
+    if !prototypes.iter().any(|p| {
+        p.target == LinkTarget::Compiled
+            && routines
+                .get(&p.name)
+                .is_none_or(|r| r.function.count_basic_blocks() == 0)
+    }) {
+        return Ok(());
+    }
+    let ptr = context.context.ptr_type(AddressSpace::default());
+    let used = context.module.get_global(USED);
+    if let Some(used) = used {
+        let previous = context
+            .module
+            .get_global(TABLE)
+            .ok_or_else(|| CodeGenError::SymbolAlreadyDefined(USED.into()))?;
+        let pointer = previous.as_pointer_value();
+        if pointer.get_type() != ptr
+            || used.get_initializer() != Some(ptr.const_array(&[pointer]).into())
+        {
+            return Err(CodeGenError::SymbolAlreadyDefined(USED.into()));
+        }
+    } else if context.module.get_global(TABLE).is_some() {
+        return Err(CodeGenError::SymbolAlreadyDefined(TABLE.into()));
+    }
+    Ok(())
+}
+
+/// A folded comparison or unreachable call can leave no instructions referring to a routine.
+/// Keep its relocation even when the linker discards unused sections.
+fn retain_external_references<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    prototypes: &[sem_tree::Prototype],
+) {
+    let routines = context.routines.borrow();
+    let mut references: Vec<_> = prototypes
+        .iter()
+        .filter(|p| p.target == LinkTarget::Compiled)
+        .map(|p| routines[&p.name].function)
+        .filter(|f| f.count_basic_blocks() == 0)
+        .map(|f| f.as_global_value().as_pointer_value())
+        .collect();
+    if references.is_empty() {
+        return;
+    }
+
+    // A reused context chains the tables through a single llvm.used entry. Keep existing
+    // globals alive because callers can hold their LLVM handles across codegen calls.
+    let ptr = context.context.ptr_type(AddressSpace::default());
+    let used = context.module.get_global(USED);
+    if let Some(previous) = context.module.get_global(TABLE) {
+        previous.set_name("CLU_v1_previous_references");
+        references.push(previous.as_pointer_value());
+    }
+    let values = ptr.const_array(&references);
+    let table = context.module.add_global(values.get_type(), None, TABLE);
+    table.set_initializer(&values);
+    table.set_constant(true);
+    table.set_linkage(Linkage::Internal);
+    let entry = ptr.const_array(&[table.as_pointer_value()]);
+    let used = used.unwrap_or_else(|| {
+        let global = context.module.add_global(entry.get_type(), None, USED);
+        global.set_linkage(Linkage::Appending);
+        global.set_section(Some("llvm.metadata"));
+        global
+    });
+    used.set_initializer(&entry);
 }
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Cluster {
@@ -752,6 +830,80 @@ mod tests {
         let definition = context.module.get_global(&symbol).unwrap();
         assert_eq!(entry.get_linkage(), Linkage::Internal);
         assert_eq!(definition.get_linkage(), Linkage::Internal);
+    }
+
+    #[test]
+    fn conflicting_reference_globals_leave_the_context_unchanged() {
+        let llvm = inkwell::context::Context::create();
+        let mut module = analyze_str("first = proc () end first").0.unwrap();
+        module.external_prototypes.push(sem_tree::Prototype {
+            target: LinkTarget::Compiled,
+            name: "answer".into(),
+            args: vec![],
+            outputs: Outputs::Returns(vec![]),
+            signals: vec![],
+        });
+        for name in ["llvm.used", "CLU_v1_references"] {
+            let context = snapshot_codegen_context(&llvm, "conflict");
+            let foreign = context.module.add_global(llvm.i8_type(), None, name);
+            let before = context.get_ir();
+            assert_eq!(
+                module.codegen(&context).unwrap_err(),
+                CodeGenError::SymbolAlreadyDefined(name.into())
+            );
+            assert_eq!(context.get_ir(), before);
+            assert!(context.routines.borrow().is_empty());
+            foreign.set_name("foreign");
+            module.codegen(&context).unwrap();
+            context.module.verify().unwrap();
+        }
+    }
+
+    #[test]
+    fn reused_context_keeps_both_modules_external_references() {
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "reused");
+        let emit = |name: &str, external: &str| {
+            let mut module = analyze_str(&format!("{name} = proc () end {name}"))
+                .0
+                .unwrap();
+            module.external_prototypes.push(sem_tree::Prototype {
+                target: LinkTarget::Compiled,
+                name: external.into(),
+                args: vec![],
+                outputs: Outputs::Returns(vec![]),
+                signals: vec![],
+            });
+            module.codegen(&context).unwrap();
+            context.module.verify().unwrap();
+        };
+        emit("first", "answer");
+        let first = context.module.get_global("CLU_v1_references").unwrap();
+        let used = context.module.get_global("llvm.used").unwrap();
+        emit("second", "other");
+        let second = context.module.get_global("CLU_v1_references").unwrap();
+        let ptr = llvm.ptr_type(AddressSpace::default());
+        let routine = |name: &str| {
+            context.routines.borrow()[name]
+                .function
+                .as_global_value()
+                .as_pointer_value()
+        };
+        assert_eq!(
+            used.get_initializer(),
+            Some(ptr.const_array(&[second.as_pointer_value()]).into())
+        );
+        assert_eq!(
+            second.get_initializer(),
+            Some(
+                ptr.const_array(&[routine("other"), first.as_pointer_value()])
+                    .into()
+            )
+        );
+        assert_eq!(
+            first.get_initializer(),
+            Some(ptr.const_array(&[routine("answer")]).into())
+        );
     }
 
     #[test]

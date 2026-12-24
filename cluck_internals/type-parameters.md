@@ -448,6 +448,13 @@ no arguments. The routine value record adds `.value` to the same symbol, includi
 generic routine needs it as a required operation. A stale caller then names a symbol the
 implementation does not define, and the link fails (§4). Native `CLU_RT_*` names stay unchanged.
 
+Constant folding or unreachable code can remove a routine's name from the generated instructions,
+as in `same = answer = other`. Semantic analysis records every non-generic compiled CLU routine
+the source names, including non-generic operations required by generic and built-in routines.
+Each object lists the external ones in an internal constant table, `CLU_v1_references`, which
+`llvm.used` protects from section garbage collection. Each entry costs one pointer and adds no
+instructions. Parameterized routines themselves and unused specifications add no entries.
+
 Each generic routine symbol starts with the internal ABI version and ends with a fingerprint
 of the public interface. For example, `CLU_v1_generic_max$63a8014ceef3eec6` names the shared
 procedure for `max[int]` and `max[real]`. The caller supplies the actual parameters at run time.
