@@ -1,0 +1,3 @@
+configure = proc (s: stream)
+    stream$set_input_buffered(s, 1)
+end configure

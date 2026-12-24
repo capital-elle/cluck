@@ -1,0 +1,10 @@
+read_text = proc (input, output: stream) returns (string) signals (end_of_file, not_possible(string))
+    begin
+        stream$set_prompt(input, "text> ")
+        old: string := stream$get_prompt(input)
+        buffered: bool := stream$get_input_buffered(input)
+        stream$set_input_buffered(input, buffered)
+        stream$set_output_buffered(output, ~stream$get_output_buffered(output))
+        return (stream$getbuf(input, ";"))
+    end resignal end_of_file, not_possible
+end read_text

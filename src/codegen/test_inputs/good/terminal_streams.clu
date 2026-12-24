@@ -1,0 +1,8 @@
+read_field = proc (s: stream) returns (string) signals (end_of_file, not_possible(string))
+    begin
+        stream$set_prompt(s, "field> ")
+        field: string := stream$getbuf(s, ";")
+        stream$getc_image(s)
+        return (field)
+    end resignal end_of_file, not_possible
+end read_field

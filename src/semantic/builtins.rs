@@ -270,12 +270,15 @@
 //!    collects bytes in a private buffer. get_contents returns a copy of those bytes and signals
 //!    not_possible for any other stream. reset rewinds string input and clears string output.
 //!
-//!    getc_image and putc_image use getc and putc, because POSIX text files have no record
-//!    structure. getl removes the newline that ends the line, and gets leaves the terminator.
-//!    empty is true when no characters remain.
+//!    getl consumes the newline. gets and getbuf leave the terminator. On a buffered terminal,
+//!    getbuf reads new input as one editable unit. getc_image drains pending input before a
+//!    direct, unechoed terminal read. putc_image uses putc because POSIX files have no records.
+//!    Terminal input flushes output on the same device. An unfinished line replaces the prompt.
+//!    Other streams have no prompt, report false for both buffering modes and signal
+//!    not_possible on an attempt to change them. empty is true when no characters remain.
 //!
 //!    putzero, putleft, putright and putspace signal negative_field_width before looking at the
-//!    stream. get_lineno counts the newlines read since the stream was opened or reset, and
+//!    stream. get_lineno counts newlines since open or reset, except in direct image reads.
 //!    set_lineno is ignored because neither POSIX files nor strings store line numbers.
 //!    get_line_length and get_page_length give a terminal's width and height, and signal no_limit
 //!    for other streams.
@@ -295,10 +298,18 @@
 //! uint32_t CLU_RT_stream_is_closed(clu_slot *out, const void *stream);
 //! uint32_t CLU_RT_stream_is_terminal(clu_slot *out, const void *stream);
 //! uint32_t CLU_RT_stream_getc(clu_slot *out, void *stream);
+//! uint32_t CLU_RT_stream_getc_image(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_peekc(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_empty(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_getl(clu_slot *out, void *stream);
 //! uint32_t CLU_RT_stream_gets(clu_slot *out, void *stream, const void *terminators);
+//! uint32_t CLU_RT_stream_getbuf(clu_slot *out, void *stream, const void *terminators);
+//! uint32_t CLU_RT_stream_get_prompt(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_set_prompt(clu_slot *out, void *stream, const void *prompt);
+//! uint32_t CLU_RT_stream_get_input_buffered(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_get_output_buffered(clu_slot *out, const void *stream);
+//! uint32_t CLU_RT_stream_set_input_buffered(clu_slot *out, void *stream, bool buffered);
+//! uint32_t CLU_RT_stream_set_output_buffered(clu_slot *out, void *stream, bool buffered);
 //! uint32_t CLU_RT_stream_putc(clu_slot *out, void *stream, uint8_t c);
 //! uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
 //! uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
@@ -1679,6 +1690,7 @@ static FILE_NAME_OPS: &[Operation] = &[
 const NOT_POSSIBLE: &[&str] = &["not_possible"];
 const INPUT_SIGNALS: &[&str] = &["end_of_file", "not_possible"];
 const FIELD_SIGNALS: &[&str] = &["negative_field_width", "not_possible"];
+const STREAM_AND_BOOL: &[OpType] = &[OpType::Owner, OpType::Bool];
 const STREAM_AND_CHAR: &[OpType] = &[OpType::Owner, OpType::Char];
 const STREAM_AND_STRING: &[OpType] = &[OpType::Owner, OpType::String];
 const STREAM_AND_INT: &[OpType] = &[OpType::Owner, OpType::Int];
@@ -1775,7 +1787,7 @@ static STREAM_OPS: &[Operation] = &[
         OWNER,
         CHAR,
         INPUT_SIGNALS,
-        "CLU_RT_stream_getc",
+        "CLU_RT_stream_getc_image",
     ),
     stream_op("peekc", OWNER, CHAR, INPUT_SIGNALS, "CLU_RT_stream_peekc"),
     stream_op("empty", OWNER, BOOL, NOT_POSSIBLE, "CLU_RT_stream_empty"),
@@ -1786,6 +1798,49 @@ static STREAM_OPS: &[Operation] = &[
         STRING,
         INPUT_SIGNALS,
         "CLU_RT_stream_gets",
+    ),
+    stream_op(
+        "getbuf",
+        STREAM_AND_STRING,
+        STRING,
+        INPUT_SIGNALS,
+        "CLU_RT_stream_getbuf",
+    ),
+    stream_op("get_prompt", OWNER, STRING, &[], "CLU_RT_stream_get_prompt"),
+    stream_op(
+        "set_prompt",
+        STREAM_AND_STRING,
+        &[],
+        &[],
+        "CLU_RT_stream_set_prompt",
+    ),
+    stream_op(
+        "get_input_buffered",
+        OWNER,
+        BOOL,
+        &[],
+        "CLU_RT_stream_get_input_buffered",
+    ),
+    stream_op(
+        "set_input_buffered",
+        STREAM_AND_BOOL,
+        &[],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_set_input_buffered",
+    ),
+    stream_op(
+        "get_output_buffered",
+        OWNER,
+        BOOL,
+        &[],
+        "CLU_RT_stream_get_output_buffered",
+    ),
+    stream_op(
+        "set_output_buffered",
+        STREAM_AND_BOOL,
+        &[],
+        NOT_POSSIBLE,
+        "CLU_RT_stream_set_output_buffered",
     ),
     stream_op(
         "putc",

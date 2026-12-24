@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/stream_buffering_given_an_int.clu
+---
+src: |
+  configure = proc (s: stream)
+      stream$set_input_buffered(s, 1)
+  end configure
+err: |
+  type mismatch: expected Bool, got Int at line 2, columns 34-35

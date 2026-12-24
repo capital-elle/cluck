@@ -1,0 +1,135 @@
+---
+source: src/codegen/mod.rs
+expression: s
+input_file: src/codegen/test_inputs/good/terminal_streams.clu
+---
+src: |
+  read_field = proc (s: stream) returns (string) signals (end_of_file, not_possible(string))
+      begin
+          stream$set_prompt(s, "field> ")
+          field: string := stream$getbuf(s, ";")
+          stream$getc_image(s)
+          return (field)
+      end resignal end_of_file, not_possible
+  end read_field
+ir: |
+  ; ModuleID = 'clu_module'
+  source_filename = "clu_module"
+  target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+  target triple = "x86_64-unknown-linux-gnu"
+
+  @str.0 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"field> " }, align 8
+  @str.1 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c";" }, align 8
+  @CLU_v1_proc_read_field.value = constant { ptr, ptr } { ptr @CLU_v1_proc_read_field.word, ptr null }
+
+  define i32 @CLU_v1_proc_read_field(ptr %out, ptr %s) {
+  entry:
+    %buffer = alloca [1 x i64], align 8
+    %s1 = alloca ptr, align 8
+    store ptr %s, ptr %s1, align 8
+    %resignal.0 = alloca ptr, align 8
+    %s2 = load ptr, ptr %s1, align 8
+    %status = call i32 @CLU_RT_stream_set_prompt(ptr %buffer, ptr %s2, ptr @str.0)
+    %field = alloca ptr, align 8
+    switch i32 %status, label %call.bad_status [
+      i32 0, label %call.ok
+      i32 1, label %call.failure
+    ]
+
+  call.failure:                                     ; preds = %entry
+    %message = load ptr, ptr %buffer, align 8
+    store ptr %message, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status:                                  ; preds = %entry
+    call void @CLU_RT_bad_status(i32 %status)
+    unreachable
+
+  call.ok:                                          ; preds = %entry
+    %s3 = load ptr, ptr %s1, align 8
+    %status4 = call i32 @CLU_RT_stream_getbuf(ptr %buffer, ptr %s3, ptr @str.1)
+    switch i32 %status4, label %call.bad_status6 [
+      i32 0, label %call.ok7
+      i32 1, label %call.failure5
+      i32 2, label %call.end_of_file
+      i32 3, label %call.not_possible
+    ]
+
+  call.failure5:                                    ; preds = %call.ok
+    %message8 = load ptr, ptr %buffer, align 8
+    store ptr %message8, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status6:                                 ; preds = %call.ok
+    call void @CLU_RT_bad_status(i32 %status4)
+    unreachable
+
+  call.end_of_file:                                 ; preds = %call.ok
+    br label %when.end_of_file
+
+  call.not_possible:                                ; preds = %call.ok
+    %signal_value = load ptr, ptr %buffer, align 8
+    store ptr %signal_value, ptr %resignal.0, align 8
+    br label %when.not_possible
+
+  call.ok7:                                         ; preds = %call.ok
+    %result = load ptr, ptr %buffer, align 8
+    store ptr %result, ptr %field, align 8
+    %s9 = load ptr, ptr %s1, align 8
+    %status10 = call i32 @CLU_RT_stream_getc_image(ptr %buffer, ptr %s9)
+    switch i32 %status10, label %call.bad_status12 [
+      i32 0, label %call.ok15
+      i32 1, label %call.failure11
+      i32 2, label %call.end_of_file13
+      i32 3, label %call.not_possible14
+    ]
+
+  call.failure11:                                   ; preds = %call.ok7
+    %message17 = load ptr, ptr %buffer, align 8
+    store ptr %message17, ptr %out, align 8
+    ret i32 1
+
+  call.bad_status12:                                ; preds = %call.ok7
+    call void @CLU_RT_bad_status(i32 %status10)
+    unreachable
+
+  call.end_of_file13:                               ; preds = %call.ok7
+    br label %when.end_of_file
+
+  call.not_possible14:                              ; preds = %call.ok7
+    %signal_value16 = load ptr, ptr %buffer, align 8
+    store ptr %signal_value16, ptr %resignal.0, align 8
+    br label %when.not_possible
+
+  call.ok15:                                        ; preds = %call.ok7
+    %result18 = load i8, ptr %buffer, align 1
+    %field19 = load ptr, ptr %field, align 8
+    store ptr %field19, ptr %out, align 8
+    ret i32 0
+
+  when.end_of_file:                                 ; preds = %call.end_of_file13, %call.end_of_file
+    ret i32 2
+
+  when.not_possible:                                ; preds = %call.not_possible14, %call.not_possible
+    %resignal.020 = load ptr, ptr %resignal.0, align 8
+    store ptr %resignal.020, ptr %out, align 8
+    ret i32 3
+
+  after_except:                                     ; No predecessors!
+    unreachable
+  }
+
+  declare i32 @CLU_RT_stream_set_prompt(ptr, ptr, ptr)
+
+  declare void @CLU_RT_bad_status(i32)
+
+  declare i32 @CLU_RT_stream_getbuf(ptr, ptr, ptr)
+
+  declare i32 @CLU_RT_stream_getc_image(ptr, ptr)
+
+  define private i32 @CLU_v1_proc_read_field.word(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %value = inttoptr i64 %word to ptr
+    %status = call i32 @CLU_v1_proc_read_field(ptr %out, ptr %value)
+    ret i32 %status
+  }
