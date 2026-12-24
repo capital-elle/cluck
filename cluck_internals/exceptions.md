@@ -508,17 +508,19 @@ caller loads them.
 A header in libcluck defines constants for the status numbers. `CLU_RT_NORMAL` is 0,
 `CLU_RT_FAILURE` is 1, and each operation defines constants for its own signals, such as
 `CLU_RT_INT_PARSE_BAD_FORMAT` (2) and `CLU_RT_INT_PARSE_OVERFLOW` (3). The compiler derives the same
-numbers by sorting signals by name. Type operations declare their signals in
-`src/semantic/builtins.rs` and runtime procedures in `src/semantic/library.rs`. For example,
+numbers by sorting signals by name. Type operations declare their signals in the family tables
+under `src/semantic/builtins/` and runtime procedures in `src/semantic/library.rs`. For example,
 `set_working_dir` returns 2 for `bad_format` and 3 for `not_possible(string)`. In the latter case,
 the caller reads the message from slot 0.
 
-The `signals` list in `builtins.rs` follows the manual's order, which isn't always alphabetical:
-`int$div` lists `zero_divide` before `overflow`. Appendix II says the order in which an operation
-lists its signals is the order in which it checks the conditions. When more than one condition
-holds, the first listed wins, whatever the status numbers say. For example,
-`string$substr("abc", 0, -1)` signals `bounds`, not `negative_size`. That's why `builtins.rs` keeps
-the manual's order and sorts only to number the statuses.
+Each operation's `signals` list follows the manual's order. For example, `int$div` lists
+`zero_divide` before `overflow`. Appendix II says an operation checks the conditions in the
+order listed. If several hold, the first one wins regardless of its status number.
+`string$substr("abc", 0, -1)` signals `bounds` because it checks the index before the size.
+
+`ResolvedOp::routine_type` in `src/semantic/builtins.rs` sorts signals by name for routine
+signatures. For direct calls, `call_runtime` in `src/codegen/builtin.rs` sorts them the same
+way when generating the status switch. Both leave the operation table in its original order.
 
 Every libcluck function behind a CLU operation uses this convention, even one that only signals
 `failure`. Out of memory is a `failure`, so almost every function can signal.

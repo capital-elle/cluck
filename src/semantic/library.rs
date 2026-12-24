@@ -169,15 +169,9 @@ static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(
         types: vec![String],
     };
 
-    register("now", "CLU_RT_now", Shadowable, vec![], vec![Date], vec![]);
-    register(
-        "now_utc",
-        "CLU_RT_now_utc",
-        Shadowable,
-        vec![],
-        vec![Date],
-        vec![],
-    );
+    for &(name, symbol) in super::builtins::CLOCKS {
+        register(name, symbol, Shadowable, vec![], vec![Date], vec![]);
+    }
     register(
         "working_dir",
         "CLU_RT_working_dir",
