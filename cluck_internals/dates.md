@@ -71,12 +71,13 @@ support files owned by another user.
 
 ## Compiler Wiring
 
-`src/semantic/library.rs` registers `now` and `now_utc` as runtime procedures. A top-level
-definition or an equate file can shadow either name. `Library::for_modules` scans all modules
-before resolving equates and signatures, so source file order does not affect the choice.
+`src/semantic/builtins/dates.rs` lists the operations of `date` and the runtime symbols for
+`now` and `now_utc`. `src/semantic/library.rs` registers both clocks as runtime procedures.
+A top-level definition or an equate file can shadow either name. `Library::for_modules` scans
+all modules before resolving equates and signatures, so source file order does not affect the choice.
 
-`src/semantic/builtins.rs` registers the operations of `date`, `stream$get_date` and
-`stream$set_date`. The C-linkage entry points are declared in `runtime/src/date.h` and
-`runtime/src/stream.h`. Component-selection shorthand such as
-`d.day`, `d.tz`, `d.utc_offset`, `d.fold`, and `f.date` resolves automatically through `get_<name>`
-and `set_<name>` in `src/semantic/analyzer.rs`.
+`src/semantic/builtins/streams.rs` lists `get_date` and `set_date` for both `stream` and
+`istream`. Its `IMAGE_OPS` table also supplies `date$encode` and `date$decode`. The C-linkage
+entry points are declared in `runtime/src/date.h`, `runtime/src/stream.h` and `runtime/src/istream.h`.
+Component-selection shorthand such as `d.day`, `d.tz`, `d.utc_offset`, `d.fold`, and `f.date`
+resolves automatically through `get_<name>` and `set_<name>` in `src/semantic/analyzer.rs`.

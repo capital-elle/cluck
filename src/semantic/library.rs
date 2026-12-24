@@ -169,15 +169,9 @@ static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(
         types: vec![String],
     };
 
-    register("now", "CLU_RT_now", Shadowable, vec![], vec![Date], vec![]);
-    register(
-        "now_utc",
-        "CLU_RT_now_utc",
-        Shadowable,
-        vec![],
-        vec![Date],
-        vec![],
-    );
+    for &(name, symbol) in super::builtins::CLOCKS {
+        register(name, symbol, Shadowable, vec![], vec![Date], vec![]);
+    }
     register(
         "working_dir",
         "CLU_RT_working_dir",
@@ -212,7 +206,7 @@ static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(
         "rename_file",
         "CLU_RT_rename_file",
         Reserved,
-        vec![FileName, FileName],
+        vec![FileName, FileName], // source, destination
         vec![],
         vec![not_possible()],
     );
@@ -233,7 +227,7 @@ static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(
         "e_form",
         "CLU_RT_e_form",
         Reserved,
-        vec![Real, Int, Int],
+        vec![Real, Int, Int], // value, whole digits, fractional digits
         vec![String],
         vec![illegal_width()],
     );
@@ -242,7 +236,7 @@ static RUNTIME_PROCS: LazyLock<HashMap<&str, RuntimeProcedure>> = LazyLock::new(
             name,
             symbol,
             Reserved,
-            vec![Real, Int, Int],
+            vec![Real, Int, Int], // value, whole digits, fractional digits
             vec![String],
             vec![
                 illegal_width(),
