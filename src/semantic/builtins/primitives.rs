@@ -30,11 +30,23 @@ pub(super) static INT_OPS: &[Operation] = &[
     int_op("sub", INTS, INT, &["overflow"], IntOp::Sub),
     int_op("mul", INTS, INT, &["overflow"], IntOp::Mul),
     int_op("minus", INT, INT, &["overflow"], IntOp::Minus),
-    int_op("div", INTS, INT, &["zero_divide", "overflow"], IntOp::Div),
-    int_op("mod", INTS, INT, &["zero_divide", "overflow"], IntOp::Mod),
+    int_op(
+        "div",
+        INTS, // dividend, divisor
+        INT,
+        &["zero_divide", "overflow"],
+        IntOp::Div,
+    ),
+    int_op(
+        "mod",
+        INTS, // dividend, divisor
+        INT,
+        &["zero_divide", "overflow"],
+        IntOp::Mod,
+    ),
     int_op(
         "power",
-        INTS,
+        INTS, // base, exponent
         INT,
         &["negative_exponent", "overflow"],
         IntOp::Power,
@@ -77,14 +89,14 @@ pub(super) static REAL_OPS: &[Operation] = &[
     real_op("minus", REAL, REAL, &[], RealOp::Minus),
     real_op(
         "div",
-        REALS,
+        REALS, // dividend, divisor
         REAL,
         &["zero_divide", "overflow", "underflow"],
         RealOp::Div,
     ),
     real_op(
         "power",
-        REALS,
+        REALS, // base, exponent
         REAL,
         &["zero_divide", "complex_result", "overflow", "underflow"],
         RealOp::Power,

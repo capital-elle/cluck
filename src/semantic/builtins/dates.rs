@@ -12,26 +12,34 @@ const fn date_op(
     runtime_op(BuiltinType::Date, name, args, returns, signals, symbol)
 }
 
-const DATE_FIELDS: &[OpType] = &[OpType::Int; 6];
+const DATE_FIELDS: &[OpType] = &[
+    OpType::Int, // day
+    OpType::Int, // month
+    OpType::Int, // year
+    OpType::Int, // hour
+    OpType::Int, // minute
+    OpType::Int, // second
+];
+
 const DATE_FIELDS_WITH_TZ: &[OpType] = &[
-    OpType::Int,
-    OpType::Int,
-    OpType::Int,
-    OpType::Int,
-    OpType::Int,
-    OpType::Int,
-    OpType::String,
+    OpType::Int,    // day
+    OpType::Int,    // month
+    OpType::Int,    // year
+    OpType::Int,    // hour
+    OpType::Int,    // minute
+    OpType::Int,    // second
+    OpType::String, // time zone
 ];
 
 const DATE_FIELDS_WITH_FOLD: &[OpType] = &[
-    OpType::Int,
-    OpType::Int,
-    OpType::Int,
-    OpType::Int,
-    OpType::Int,
-    OpType::Int,
-    OpType::String,
-    OpType::Int,
+    OpType::Int,    // day
+    OpType::Int,    // month
+    OpType::Int,    // year
+    OpType::Int,    // hour
+    OpType::Int,    // minute
+    OpType::Int,    // second
+    OpType::String, // time zone
+    OpType::Int,    // fold
 ];
 
 pub(super) static DATE_OPS: &[Operation] = &[
@@ -58,7 +66,7 @@ pub(super) static DATE_OPS: &[Operation] = &[
     ),
     date_op(
         "convert_to_tz",
-        &[OpType::Owner, OpType::String],
+        &[OpType::Owner, OpType::String], // date, target time zone
         OWNER,
         &["overflow", "unknown_tz"],
         "CLU_RT_date_convert_to_tz",
@@ -92,7 +100,7 @@ pub(super) static DATE_OPS: &[Operation] = &[
     date_op(
         "get_utc_offset",
         OWNER,
-        INT,
+        INT, // seconds east of UTC
         &[],
         "CLU_RT_date_get_utc_offset",
     ),

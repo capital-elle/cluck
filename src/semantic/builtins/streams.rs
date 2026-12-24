@@ -6,11 +6,15 @@ use super::{
 const NOT_POSSIBLE: &[&str] = &["not_possible"];
 const INPUT_SIGNALS: &[&str] = &["end_of_file", "not_possible"];
 const FIELD_SIGNALS: &[&str] = &["negative_field_width", "not_possible"];
-const STREAM_AND_BOOL: &[OpType] = &[OpType::Owner, OpType::Bool];
-const STREAM_AND_CHAR: &[OpType] = &[OpType::Owner, OpType::Char];
+const STREAM_AND_BOOL: &[OpType] = &[OpType::Owner, OpType::Bool]; // stream, buffered
+const STREAM_AND_CHAR: &[OpType] = &[OpType::Owner, OpType::Char]; // stream, character
 const STREAM_AND_STRING: &[OpType] = &[OpType::Owner, OpType::String];
 const STREAM_AND_INT: &[OpType] = &[OpType::Owner, OpType::Int];
-const STREAM_STRING_AND_INT: &[OpType] = &[OpType::Owner, OpType::String, OpType::Int];
+const STREAM_STRING_AND_INT: &[OpType] = &[
+    OpType::Owner,  // stream
+    OpType::String, // text
+    OpType::Int,    // field width
+];
 
 pub(super) static STREAM_IDENTITY_OPS: &[Operation] = &identity_ops(BuiltinType::Stream);
 
@@ -34,14 +38,14 @@ pub(super) static STREAM_OPS: &[Operation] = &[
     ),
     stream_op(
         "set_date",
-        &[OpType::Owner, OpType::Date],
+        &[OpType::Owner, OpType::Date], // stream, modification date
         &[],
         NOT_POSSIBLE,
         "CLU_RT_stream_set_date",
     ),
     stream_op(
         "open",
-        &[OpType::FileName, OpType::String],
+        &[OpType::FileName, OpType::String], // file name, mode
         OWNER,
         NOT_POSSIBLE,
         "CLU_RT_stream_open",
@@ -55,7 +59,7 @@ pub(super) static STREAM_OPS: &[Operation] = &[
     ),
     stream_op(
         "create_input",
-        STRING,
+        STRING, // initial contents
         OWNER,
         &[],
         "CLU_RT_stream_create_input",
@@ -112,22 +116,22 @@ pub(super) static STREAM_OPS: &[Operation] = &[
     stream_op("getl", OWNER, STRING, INPUT_SIGNALS, "CLU_RT_stream_getl"),
     stream_op(
         "gets",
-        STREAM_AND_STRING,
-        STRING,
+        STREAM_AND_STRING, // stream, terminators
+        STRING,            // text
         INPUT_SIGNALS,
         "CLU_RT_stream_gets",
     ),
     stream_op(
         "getbuf",
-        STREAM_AND_STRING,
-        STRING,
+        STREAM_AND_STRING, // stream, terminators
+        STRING,            // text
         INPUT_SIGNALS,
         "CLU_RT_stream_getbuf",
     ),
     stream_op("get_prompt", OWNER, STRING, &[], "CLU_RT_stream_get_prompt"),
     stream_op(
         "set_prompt",
-        STREAM_AND_STRING,
+        STREAM_AND_STRING, // stream, prompt
         &[],
         &[],
         "CLU_RT_stream_set_prompt",
@@ -176,14 +180,14 @@ pub(super) static STREAM_OPS: &[Operation] = &[
     ),
     stream_op(
         "puts",
-        STREAM_AND_STRING,
+        STREAM_AND_STRING, // stream, text
         &[],
         NOT_POSSIBLE,
         "CLU_RT_stream_puts",
     ),
     stream_op(
         "putl",
-        STREAM_AND_STRING,
+        STREAM_AND_STRING, // stream, text
         &[],
         NOT_POSSIBLE,
         "CLU_RT_stream_putl",
@@ -211,7 +215,7 @@ pub(super) static STREAM_OPS: &[Operation] = &[
     ),
     stream_op(
         "putspace",
-        STREAM_AND_INT,
+        STREAM_AND_INT, // stream, width
         &[],
         FIELD_SIGNALS,
         "CLU_RT_stream_putspace",
@@ -219,13 +223,13 @@ pub(super) static STREAM_OPS: &[Operation] = &[
     stream_op(
         "get_lineno",
         OWNER,
-        INT,
+        INT, // line number
         INPUT_SIGNALS,
         "CLU_RT_stream_get_lineno",
     ),
     stream_op(
         "set_lineno",
-        STREAM_AND_INT,
+        STREAM_AND_INT, // stream, line number
         &[],
         NOT_POSSIBLE,
         "CLU_RT_stream_set_lineno",
@@ -264,7 +268,7 @@ const fn istream_op(
 pub(super) static ISTREAM_OPS: &[Operation] = &[
     istream_op(
         "open",
-        &[OpType::FileName, OpType::String],
+        &[OpType::FileName, OpType::String], // file name, mode
         OWNER,
         NOT_POSSIBLE,
         "CLU_RT_istream_open",
@@ -285,7 +289,7 @@ pub(super) static ISTREAM_OPS: &[Operation] = &[
     ),
     istream_op(
         "set_date",
-        &[OpType::Owner, OpType::Date],
+        &[OpType::Owner, OpType::Date], // stream, modification date
         &[],
         NOT_POSSIBLE,
         "CLU_RT_stream_set_date",
@@ -308,7 +312,7 @@ const fn image_pair(
         Operation {
             owner,
             name: "encode",
-            args: &[OpType::Owner, OpType::Istream],
+            args: &[OpType::Owner, OpType::Istream], // value, image stream
             returns: &[],
             signals: NOT_POSSIBLE,
             implementation: encode,

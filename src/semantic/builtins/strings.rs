@@ -17,16 +17,22 @@ pub(super) static STRING_OPS: &[Operation] = &[
     string_op("empty", STRING, BOOL, &[], "CLU_RT_string_empty"),
     string_op(
         "fetch",
-        &[OpType::String, OpType::Int],
+        &[OpType::String, OpType::Int], // string, index
         CHAR,
         BOUNDS,
         "CLU_RT_string_fetch",
     ),
-    string_op("indexs", STRINGS, INT, &[], "CLU_RT_string_indexs"),
+    string_op(
+        "indexs",
+        STRINGS, // pattern, string
+        INT,     // first matching index, or 0
+        &[],
+        "CLU_RT_string_indexs",
+    ),
     string_op(
         "indexc",
-        &[OpType::Char, OpType::String],
-        INT,
+        &[OpType::Char, OpType::String], // character, string
+        INT,                             // first matching index, or 0
         &[],
         "CLU_RT_string_indexc",
     ),
@@ -49,14 +55,14 @@ pub(super) static STRING_OPS: &[Operation] = &[
     ),
     string_op(
         "rest",
-        &[OpType::String, OpType::Int],
+        &[OpType::String, OpType::Int], // string, start index
         STRING,
         BOUNDS,
         "CLU_RT_string_rest",
     ),
     string_op(
         "substr",
-        &[OpType::String, OpType::Int, OpType::Int],
+        &[OpType::String, OpType::Int, OpType::Int], // string, start index, count
         STRING,
         &["bounds", "negative_size"],
         "CLU_RT_string_substr",

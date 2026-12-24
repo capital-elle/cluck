@@ -3,7 +3,12 @@ use super::{
     ELEM, INT, INTS, OWNER, OWNERS,
 };
 
-pub static ARRAY_CREATE: Operation = array_op("create", INT, &[], "CLU_RT_array_create");
+pub static ARRAY_CREATE: Operation = array_op(
+    "create",
+    INT, // low bound
+    &[],
+    "CLU_RT_array_create",
+);
 
 const fn array_op(
     name: &'static str,
@@ -26,17 +31,22 @@ const fn array_op(
 
 pub(super) static ARRAY_CREATION_OPS: &[Operation] = &[
     array_op("new", &[], &[], "CLU_RT_array_new"),
-    array_op("predict", INTS, &[], "CLU_RT_array_predict"),
+    array_op(
+        "predict",
+        INTS, // low bound, predicted growth (negative for addl)
+        &[],
+        "CLU_RT_array_predict",
+    ),
     array_op(
         "fill",
-        &[OpType::Int, OpType::Int, OpType::Elem],
+        &[OpType::Int, OpType::Int, OpType::Elem], // low bound, size, element
         &["negative_size"],
         "CLU_RT_array_fill",
     ),
     Operation {
         owner: BuiltinType::Array,
         name: "fill_copy",
-        args: &[OpType::Int, OpType::Int, OpType::Elem],
+        args: &[OpType::Int, OpType::Int, OpType::Elem], // low bound, size, element
         returns: OWNER,
         signals: &["negative_size"],
         implementation: Implementation::Collection {
@@ -133,7 +143,7 @@ pub(super) static ARRAY_ACCESS_OPS: &[Operation] = &[
     runtime_op(
         BuiltinType::Array,
         "fetch",
-        &[OpType::Owner, OpType::Int],
+        &[OpType::Owner, OpType::Int], // array, index
         ELEM,
         BOUNDS,
         "CLU_RT_array_fetch",
@@ -141,7 +151,7 @@ pub(super) static ARRAY_ACCESS_OPS: &[Operation] = &[
     runtime_op(
         BuiltinType::Array,
         "store",
-        &[OpType::Owner, OpType::Int, OpType::Elem],
+        &[OpType::Owner, OpType::Int, OpType::Elem], // array, index, element
         &[],
         BOUNDS,
         "CLU_RT_array_store",
@@ -200,7 +210,7 @@ pub(super) static ARRAY_RESIZE_OPS: &[Operation] = &[
     runtime_op(
         BuiltinType::Array,
         "set_low",
-        &[OpType::Owner, OpType::Int],
+        &[OpType::Owner, OpType::Int], // array, new low bound
         &[],
         &[],
         "CLU_RT_array_set_low",
@@ -208,7 +218,7 @@ pub(super) static ARRAY_RESIZE_OPS: &[Operation] = &[
     runtime_op(
         BuiltinType::Array,
         "trim",
-        &[OpType::Owner, OpType::Int, OpType::Int],
+        &[OpType::Owner, OpType::Int, OpType::Int], // array, new low bound, maximum size
         &[],
         &["bounds", "negative_size"],
         "CLU_RT_array_trim",
@@ -269,7 +279,7 @@ pub(super) static SEQUENCE_OPS: &[Operation] = &[
     Operation {
         owner: BuiltinType::Sequence,
         name: "fill_copy",
-        args: &[OpType::Int, OpType::Elem],
+        args: &[OpType::Int, OpType::Elem], // size, element
         returns: OWNER,
         signals: &["negative_size"],
         implementation: Implementation::Collection {
@@ -279,7 +289,7 @@ pub(super) static SEQUENCE_OPS: &[Operation] = &[
     },
     sized_sequence_op(
         "fill",
-        &[OpType::Int, OpType::Elem],
+        &[OpType::Int, OpType::Elem], // size, element
         &["negative_size"],
         "CLU_RT_sequence_fill",
     ),
@@ -288,7 +298,7 @@ pub(super) static SEQUENCE_OPS: &[Operation] = &[
     sequence_op("empty", OWNER, BOOL, &[], "CLU_RT_sequence_empty"),
     sequence_op(
         "fetch",
-        &[OpType::Owner, OpType::Int],
+        &[OpType::Owner, OpType::Int], // sequence, index
         ELEM,
         BOUNDS,
         "CLU_RT_sequence_fetch",
@@ -297,7 +307,7 @@ pub(super) static SEQUENCE_OPS: &[Operation] = &[
     sequence_op("top", OWNER, ELEM, BOUNDS, "CLU_RT_sequence_top"),
     sequence_op(
         "replace",
-        &[OpType::Owner, OpType::Int, OpType::Elem],
+        &[OpType::Owner, OpType::Int, OpType::Elem], // sequence, index, element
         OWNER,
         BOUNDS,
         "CLU_RT_sequence_replace",
@@ -309,7 +319,7 @@ pub(super) static SEQUENCE_OPS: &[Operation] = &[
     sequence_op("concat", OWNERS, OWNER, &[], "CLU_RT_sequence_concat"),
     sequence_op(
         "subseq",
-        &[OpType::Owner, OpType::Int, OpType::Int],
+        &[OpType::Owner, OpType::Int, OpType::Int], // sequence, start index, count
         OWNER,
         &["bounds", "negative_size"],
         "CLU_RT_sequence_subseq",

@@ -13,14 +13,19 @@ const fn file_name_op(
 pub(super) static FILE_NAME_OPS: &[Operation] = &[
     file_name_op(
         "create",
-        &[OpType::String; 4],
+        &[
+            OpType::String, // directory
+            OpType::String, // name
+            OpType::String, // suffix
+            OpType::String, // other
+        ],
         OWNER,
         &["bad_format"],
         "CLU_RT_file_name_create",
     ),
     file_name_op(
         "parse",
-        STRING,
+        STRING, // path
         OWNER,
         &["bad_format"],
         "CLU_RT_file_name_parse",
@@ -44,14 +49,18 @@ pub(super) static FILE_NAME_OPS: &[Operation] = &[
     ),
     file_name_op(
         "make_output",
-        &[OpType::Owner, OpType::String],
+        &[OpType::Owner, OpType::String], // input file name, new suffix
         OWNER,
         &["bad_format"],
         "CLU_RT_file_name_make_output",
     ),
     file_name_op(
         "make_temp",
-        &[OpType::String; 3],
+        &[
+            OpType::String, // directory
+            OpType::String, // program name
+            OpType::String, // file identifier
+        ],
         OWNER,
         &["bad_format"],
         "CLU_RT_file_name_make_temp",

@@ -167,14 +167,14 @@ pub(super) static UNION_OPS: &[Operation] = &[
     union_op(
         BuiltinType::Variant,
         "v_gets_v",
-        OWNERS,
+        OWNERS, // target, source
         &[],
         UnionOp::Assign,
     ),
     union_op(
         BuiltinType::Variant,
         "v_gets_o",
-        &[OpType::Owner, OpType::OwnerOneof],
+        &[OpType::Owner, OpType::OwnerOneof], // target, source
         &[],
         UnionOp::Assign,
     ),

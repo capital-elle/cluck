@@ -24,11 +24,21 @@ const fn iterator(
 }
 
 pub(super) static ITERATORS: &[Operation] = &[
-    iterator(BuiltinType::Int, "from_to", INTS, INT, "CLU_RT_int_from_to"),
+    iterator(
+        BuiltinType::Int,
+        "from_to",
+        INTS, // first, last
+        INT,
+        "CLU_RT_int_from_to",
+    ),
     iterator(
         BuiltinType::Int,
         "from_to_by",
-        &[OpType::Int; 3],
+        &[
+            OpType::Int, // first
+            OpType::Int, // last
+            OpType::Int, // step
+        ],
         INT,
         "CLU_RT_int_from_to_by",
     ),
