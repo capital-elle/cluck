@@ -17,9 +17,10 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.1 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
-  @CLU_v1_proc_first.value = constant { ptr, ptr } { ptr @CLU_v1_proc_first.word, ptr null }
+  @"CLU_v1_proc_first$b067722c39fa49e7.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_first$b067722c39fa49e7.word", ptr null }
+  @CLU_v1_def_first = constant i8 0
 
-  define i32 @CLU_v1_proc_first(ptr %out, ptr %a) {
+  define i32 @"CLU_v1_proc_first$b067722c39fa49e7"(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -37,7 +38,7 @@ ir: |
     %env.slot5 = getelementptr inbounds ptr, ptr %for.env, i64 3
     store ptr %text, ptr %env.slot5, align 8
     store i32 0, ptr %for.stop, align 4
-    %status = call i32 @CLU_RT_array_elements(ptr %buffer, ptr @CLU_v1_proc_first.for.0, ptr %for.env, ptr %a2)
+    %status = call i32 @CLU_RT_array_elements(ptr %buffer, ptr @"CLU_v1_proc_first$b067722c39fa49e7.for.0", ptr %for.env, ptr %a2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -72,7 +73,7 @@ ir: |
 
   declare i32 @CLU_RT_array_elements(ptr, ptr, ptr, ptr)
 
-  define private i32 @CLU_v1_proc_first.for.0(ptr %env, ptr %values) {
+  define private i32 @"CLU_v1_proc_first$b067722c39fa49e7.for.0"(ptr %env, ptr %values) {
   entry:
     %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
     %stop = load ptr, ptr %env.slot, align 8
@@ -101,9 +102,9 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_first.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_first$b067722c39fa49e7.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_first(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_first$b067722c39fa49e7"(ptr %out, ptr %value)
     ret i32 %status
   }

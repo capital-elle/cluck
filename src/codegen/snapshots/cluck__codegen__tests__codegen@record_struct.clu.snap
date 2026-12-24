@@ -32,19 +32,22 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_swap_point.value = constant { ptr, ptr } { ptr @CLU_v1_proc_swap_point.word, ptr null }
+  @"CLU_v1_proc_swap_point$cf84dfad61011f44.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_swap_point$cf84dfad61011f44.word", ptr null }
+  @CLU_v1_def_swap_point = constant i8 0
   @CLU_own_pair_up.saved_point = internal global ptr null
   @CLU_own_pair_up.saved_point.assigned = internal global i1 false
   @CLU_own_pair_up.saved_info = internal global ptr null
   @CLU_own_pair_up.saved_info.assigned = internal global i1 false
   @CLU_own_init_pair_up = internal global i1 false
   @str.0 = private unnamed_addr constant { i64, [22 x i8] } { i64 22, [22 x i8] c"uninitialized variable" }, align 8
-  @CLU_v1_proc_pair_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_pair_up.word, ptr null }
+  @"CLU_v1_proc_pair_up$eb9dae239d7ebb55.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_pair_up$eb9dae239d7ebb55.word", ptr null }
+  @CLU_v1_def_pair_up = constant i8 0
   @str.1 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
   @str.2 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
-  @CLU_v1_proc_point_arrays.value = constant { ptr, ptr } { ptr @CLU_v1_proc_point_arrays.word, ptr null }
+  @"CLU_v1_proc_point_arrays$e3c9503190623d18.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_point_arrays$e3c9503190623d18.word", ptr null }
+  @CLU_v1_def_point_arrays = constant i8 0
 
-  define i32 @CLU_v1_proc_swap_point(ptr %out, ptr %p) {
+  define i32 @"CLU_v1_proc_swap_point$cf84dfad61011f44"(ptr %out, ptr %p) {
   entry:
     %p1 = alloca ptr, align 8
     store ptr %p, ptr %p1, align 8
@@ -56,7 +59,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_pair_up(ptr %out, ptr %p, ptr %s) {
+  define i32 @"CLU_v1_proc_pair_up$eb9dae239d7ebb55"(ptr %out, ptr %p, ptr %s) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %p1 = alloca ptr, align 8
@@ -75,7 +78,7 @@ ir: |
 
   own.done:                                         ; preds = %entry, %own.init
     %p4 = load ptr, ptr %p1, align 8
-    %status = call i32 @CLU_v1_proc_swap_point(ptr %buffer, ptr %p4)
+    %status = call i32 @"CLU_v1_proc_swap_point$cf84dfad61011f44"(ptr %buffer, ptr %p4)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -110,7 +113,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_point_arrays(ptr %out, ptr %p) {
+  define i32 @"CLU_v1_proc_point_arrays$e3c9503190623d18"(ptr %out, ptr %p) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %p1 = alloca ptr, align 8
@@ -231,20 +234,20 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_swap_point.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_swap_point$cf84dfad61011f44.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_swap_point(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_swap_point$cf84dfad61011f44"(ptr %out, ptr %value)
     ret i32 %status
   }
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_pair_up.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_pair_up$eb9dae239d7ebb55.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = inttoptr i64 %word to ptr
     %value2 = inttoptr i64 %word1 to ptr
-    %status = call i32 @CLU_v1_proc_pair_up(ptr %out, ptr %value, ptr %value2)
+    %status = call i32 @"CLU_v1_proc_pair_up$eb9dae239d7ebb55"(ptr %out, ptr %value, ptr %value2)
     ret i32 %status
   }
 
@@ -256,9 +259,9 @@ ir: |
 
   declare i32 @CLU_RT_array_fetch(ptr, ptr, i64)
 
-  define private i32 @CLU_v1_proc_point_arrays.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_point_arrays$e3c9503190623d18.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_point_arrays(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_point_arrays$e3c9503190623d18"(ptr %out, ptr %value)
     ret i32 %status
   }

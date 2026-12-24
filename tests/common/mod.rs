@@ -8,7 +8,7 @@ use std::process::{Command, Output};
 
 /// The directory holding the real libcluck.a, which end-to-end tests link against:
 /// `CLUCK_RUNTIME_DIR`, or the in-tree `runtime/build` when that is unset or empty.
-fn runtime_dir() -> PathBuf {
+pub fn runtime_dir() -> PathBuf {
     let dir = std::env::var_os("CLUCK_RUNTIME_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)

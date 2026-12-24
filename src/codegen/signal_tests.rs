@@ -17,7 +17,7 @@ const UNWRITTEN: u64 = 0xdead_beef_dead_beef;
 
 /// Extract a single LLVM function's `define` block from printed module IR.
 fn function_ir<'a>(ir: &'a str, symbol: &str) -> &'a str {
-    let header = format!("define i32 @{symbol}(");
+    let header = format!("define i32 @\"{symbol}$");
     let start = ir
         .find(&header)
         .unwrap_or_else(|| panic!("missing definition for {symbol} in:\n{ir}"));

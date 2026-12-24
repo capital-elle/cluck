@@ -125,17 +125,18 @@ fn start_up_returning_int_emits_verified_i32_main() {
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+    @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word", ptr null }
+    @CLU_v1_def_start_up = constant i8 0
 
-    define i32 @CLU_v1_proc_start_up(ptr %out) {
+    define i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out) {
     entry:
       store i64 42, ptr %out, align 8
       ret i32 0
     }
 
-    define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+    define private i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word"(ptr %out, ptr %inst) {
     entry:
-      %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+      %status = call i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out)
       ret i32 %status
     }
 
@@ -151,7 +152,7 @@ fn start_up_returning_int_emits_verified_i32_main() {
     entry:
       %out = alloca [1 x i64], align 8
       call void @CLU_RT_init_v1()
-      %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+      %status = call i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out)
       switch i32 %status, label %bad_status [
         i32 0, label %normal
         i32 1, label %failure

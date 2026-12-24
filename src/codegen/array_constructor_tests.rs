@@ -127,9 +127,10 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
     target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
     target triple = "x86_64-unknown-linux-gnu"
 
-    @CLU_v1_proc_build.value = constant { ptr, ptr } { ptr @CLU_v1_proc_build.word, ptr null }
+    @"CLU_v1_proc_build$9b4cdc7b75c1d04b.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_build$9b4cdc7b75c1d04b.word", ptr null }
+    @CLU_v1_def_build = constant i8 0
 
-    define i32 @CLU_v1_proc_build(ptr %out) {
+    define i32 @"CLU_v1_proc_build$9b4cdc7b75c1d04b"(ptr %out) {
     entry:
       %buffer = alloca [1 x i64], align 8
       %status = call i32 @CLU_RT_array_create(ptr %buffer, i64 5, i64 8)
@@ -193,9 +194,9 @@ fn ir_declares_the_runtime_functions_and_chains_the_calls() {
 
     declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 
-    define private i32 @CLU_v1_proc_build.word(ptr %out, ptr %inst) {
+    define private i32 @"CLU_v1_proc_build$9b4cdc7b75c1d04b.word"(ptr %out, ptr %inst) {
     entry:
-      %status = call i32 @CLU_v1_proc_build(ptr %out)
+      %status = call i32 @"CLU_v1_proc_build$9b4cdc7b75c1d04b"(ptr %out)
       ret i32 %status
     }
     "###);
@@ -623,9 +624,9 @@ fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
                    return (CLU_RT_array_constructor_addh(array[int]$[1], 2))
                end build";
     let ir = compile(src, snapshot_codegen_context(&llvm_ctx, "clu_module")).get_ir();
-    assert!(ir.contains(
-        "define i32 @CLU_v1_proc_clu_rt_array_constructor_addh(ptr %out, ptr %a, i64 %word)"
-    ));
+    assert!(ir.lines().any(|line| line
+        .starts_with("define i32 @\"CLU_v1_proc_clu_rt_array_constructor_addh$")
+        && line.ends_with("(ptr %out, ptr %a, i64 %word) {")));
     assert!(ir.contains("declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)"));
 
     // Only the constructor's element reaches the runtime. The explicit call runs the CLU proc.

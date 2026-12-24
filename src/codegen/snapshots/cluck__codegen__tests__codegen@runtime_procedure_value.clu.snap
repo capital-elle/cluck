@@ -1,6 +1,5 @@
 ---
 source: src/codegen/mod.rs
-assertion_line: 898
 expression: s
 input_file: src/codegen/test_inputs/good/runtime_procedure_value.clu
 ---
@@ -17,11 +16,12 @@ ir: |
   $CLU_v1_runtime.CLU_RT_now_utc.value = comdat any
 
   @CLU_v1_runtime.CLU_RT_now_utc.value = linkonce_odr constant { ptr, ptr } { ptr @CLU_v1_runtime.CLU_RT_now_utc.word, ptr null }, comdat
-  @CLU_v1_proc_clock.value = constant { ptr, ptr } { ptr @CLU_v1_proc_clock.word, ptr null }
+  @"CLU_v1_proc_clock$2cfe6e842fbbdefc.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_clock$2cfe6e842fbbdefc.word", ptr null }
+  @CLU_v1_def_clock = constant i8 0
 
   declare i32 @CLU_RT_now_utc(ptr)
 
-  define i32 @CLU_v1_proc_clock(ptr %out) {
+  define i32 @"CLU_v1_proc_clock$2cfe6e842fbbdefc"(ptr %out) {
   entry:
     store ptr @CLU_v1_runtime.CLU_RT_now_utc.value, ptr %out, align 8
     ret i32 0
@@ -33,8 +33,8 @@ ir: |
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_clock.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_clock$2cfe6e842fbbdefc.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_clock(ptr %out)
+    %status = call i32 @"CLU_v1_proc_clock$2cfe6e842fbbdefc"(ptr %out)
     ret i32 %status
   }

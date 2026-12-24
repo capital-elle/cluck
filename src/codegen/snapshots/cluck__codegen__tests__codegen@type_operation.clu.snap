@@ -21,12 +21,14 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_size_of.value = constant { ptr, ptr } { ptr @CLU_v1_proc_size_of.word, ptr null }
+  @"CLU_v1_proc_size_of$31aff6fd01799a79.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_size_of$31aff6fd01799a79.word", ptr null }
+  @CLU_v1_def_size_of = constant i8 0
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+  @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word", ptr null }
+  @CLU_v1_def_start_up = constant i8 0
 
-  define i32 @CLU_v1_proc_size_of(ptr %out, ptr %a) {
+  define i32 @"CLU_v1_proc_size_of$31aff6fd01799a79"(ptr %out, ptr %a) {
   entry:
     %a1 = alloca ptr, align 8
     store ptr %a, ptr %a1, align 8
@@ -34,7 +36,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_start_up(ptr %out) {
+  define i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a = alloca ptr, align 8
@@ -102,7 +104,7 @@ ir: |
 
   call.ok10:                                        ; preds = %call.ok4
     %result12 = load ptr, ptr %buffer, align 8
-    %status13 = call i32 @CLU_v1_proc_size_of(ptr %buffer, ptr %result12)
+    %status13 = call i32 @"CLU_v1_proc_size_of$31aff6fd01799a79"(ptr %buffer, ptr %result12)
     switch i32 %status13, label %call.bad_status15 [
       i32 0, label %call.ok16
       i32 1, label %call.failure14
@@ -164,7 +166,7 @@ ir: |
 
   call.ok28:                                        ; preds = %add.overflow.ok
     %result30 = load ptr, ptr %buffer, align 8
-    %status31 = call i32 @CLU_v1_proc_size_of(ptr %buffer, ptr %result30)
+    %status31 = call i32 @"CLU_v1_proc_size_of$31aff6fd01799a79"(ptr %buffer, ptr %result30)
     switch i32 %status31, label %call.bad_status33 [
       i32 0, label %call.ok34
       i32 1, label %call.failure32
@@ -185,10 +187,10 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_size_of.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_size_of$31aff6fd01799a79.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_size_of(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_size_of$31aff6fd01799a79"(ptr %out, ptr %value)
     ret i32 %status
   }
 
@@ -202,9 +204,9 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    %status = call i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out)
     ret i32 %status
   }
 

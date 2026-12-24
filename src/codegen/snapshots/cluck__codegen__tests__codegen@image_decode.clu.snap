@@ -22,9 +22,10 @@ ir: |
   @str.1 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"y" }, align 8
   @CLU_RT_definition_record = external global { ptr, i64 }
   @"CLU_v1_builtin_record$decode.definition" = linkonce_odr constant { ptr, i64 } { ptr @CLU_RT_image_decode, i64 0 }
-  @CLU_v1_proc_read_pair.value = constant { ptr, ptr } { ptr @CLU_v1_proc_read_pair.word, ptr null }
+  @"CLU_v1_proc_read_pair$2e52e654ad741e2f.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_read_pair$2e52e654ad741e2f.word", ptr null }
+  @CLU_v1_def_read_pair = constant i8 0
 
-  define i32 @CLU_v1_proc_read_pair(ptr %out, ptr %f) {
+  define i32 @"CLU_v1_proc_read_pair$2e52e654ad741e2f"(ptr %out, ptr %f) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %f1 = alloca ptr, align 8
@@ -190,9 +191,9 @@ ir: |
 
   declare i32 @CLU_RT_image_decode(ptr, ptr, i64)
 
-  define private i32 @CLU_v1_proc_read_pair.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_read_pair$2e52e654ad741e2f.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_read_pair(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_read_pair$2e52e654ad741e2f"(ptr %out, ptr %value)
     ret i32 %status
   }

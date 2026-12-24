@@ -14,11 +14,12 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_zone.value = constant { ptr, ptr } { ptr @CLU_v1_proc_zone.word, ptr null }
+  @"CLU_v1_proc_zone$e2ba04abf79c5829.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_zone$e2ba04abf79c5829.word", ptr null }
+  @CLU_v1_def_zone = constant i8 0
 
   declare i32 @CLU_RT_now_utc(ptr)
 
-  define i32 @CLU_v1_proc_zone(ptr %out) {
+  define i32 @"CLU_v1_proc_zone$e2ba04abf79c5829"(ptr %out) {
   entry:
     %buffer = alloca [7 x i64], align 8
     %d = alloca i64, align 8
@@ -90,8 +91,8 @@ ir: |
 
   declare i32 @CLU_RT_date_get_all_with_tz(ptr, ptr)
 
-  define private i32 @CLU_v1_proc_zone.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_zone$e2ba04abf79c5829.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_zone(ptr %out)
+    %status = call i32 @"CLU_v1_proc_zone$e2ba04abf79c5829"(ptr %out)
     ret i32 %status
   }

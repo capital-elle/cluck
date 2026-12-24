@@ -236,6 +236,18 @@ extern "C" fn jit_bad_status(status: u32) -> ! {
 
 /// Start a JIT for a module, with libcluck's call-site hooks mapped to stand-ins.
 pub fn jit_engine<'ctx>(module: &Module<'ctx>) -> ExecutionEngine<'ctx> {
+    // Single-module JIT tests look up entries by name without reconstructing their CLU types.
+    for function in module.get_functions() {
+        let name = function.get_name().to_string_lossy().into_owned();
+        if !name.starts_with("CLU_v1_proc_") && !name.starts_with("CLU_v1_iter_") {
+            continue;
+        }
+        if let Some((base, hash)) = name.rsplit_once('$') {
+            if hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+                function.as_global_value().set_name(base);
+            }
+        }
+    }
     let engine = module
         .create_jit_execution_engine(OptimizationLevel::None)
         .expect("JIT should start");

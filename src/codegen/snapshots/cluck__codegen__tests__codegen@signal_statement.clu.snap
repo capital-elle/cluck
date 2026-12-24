@@ -23,13 +23,15 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"two" }, align 8
-  @CLU_v1_proc_signaller.value = constant { ptr, ptr } { ptr @CLU_v1_proc_signaller.word, ptr null }
+  @"CLU_v1_proc_signaller$dcfcf942cd25576d.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_signaller$dcfcf942cd25576d.word", ptr null }
+  @CLU_v1_def_signaller = constant i8 0
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: negative" }, align 8
   @str.3 = private unnamed_addr constant { i64, [25 x i8] } { i64 25, [25 x i8] c"unhandled exception: pair" }, align 8
   @str.4 = private unnamed_addr constant { i64, [25 x i8] } { i64 25, [25 x i8] c"unhandled exception: zero" }, align 8
-  @CLU_v1_proc_classify.value = constant { ptr, ptr } { ptr @CLU_v1_proc_classify.word, ptr null }
+  @"CLU_v1_proc_classify$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_classify$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_classify = constant i8 0
 
-  define i32 @CLU_v1_proc_signaller(ptr %out, i64 %i) {
+  define i32 @"CLU_v1_proc_signaller$dcfcf942cd25576d"(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -92,13 +94,13 @@ ir: |
     br label %ifcont8
   }
 
-  define i32 @CLU_v1_proc_classify(ptr %out, i64 %i) {
+  define i32 @"CLU_v1_proc_classify$f78a5310f64adecf"(ptr %out, i64 %i) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
     %i2 = load i64, ptr %i1, align 8
-    %status = call i32 @CLU_v1_proc_signaller(ptr %buffer, i64 %i2)
+    %status = call i32 @"CLU_v1_proc_signaller$dcfcf942cd25576d"(ptr %buffer, i64 %i2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -137,17 +139,17 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_signaller.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_signaller$dcfcf942cd25576d.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_signaller(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_signaller$dcfcf942cd25576d"(ptr %out, i64 %word)
     ret i32 %status
   }
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_classify.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_classify$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_classify(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_classify$f78a5310f64adecf"(ptr %out, i64 %word)
     ret i32 %status
   }
 

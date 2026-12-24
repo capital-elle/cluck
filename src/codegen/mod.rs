@@ -160,7 +160,7 @@ fn indirect_target<'ctx>(
     routine_value::load_callee(pointer, &value.typ, context)
 }
 
-/// The symbol of a CLU procedure. The lexer lowercases every identifier, so the uppercase prefix
+/// The symbol prefix of a CLU procedure. The lexer lowercases every identifier, so the uppercase prefix
 /// keeps a proc such as `pow` from replacing the C library function of that name.
 ///
 /// The symbols of compiled routines, built-in operation values and libcluck's `CLU_RT_init_v1`
@@ -170,7 +170,7 @@ pub(crate) fn proc_symbol(name: &str) -> String {
     format!("CLU_v1_proc_{name}")
 }
 
-/// The symbol of a compiled CLU iterator. Its prefix differs from a procedure's, so a caller that
+/// The symbol prefix of a compiled CLU iterator. Its prefix differs from a procedure's, so a caller that
 /// mistakes one for the other fails to link instead of calling a function of the wrong type.
 pub(crate) fn iter_symbol(name: &str) -> String {
     format!("CLU_v1_iter_{name}")

@@ -27,12 +27,16 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 27, [27 x i8] c"unhandled exception: bounds" }, align 8
   @str.1 = private unnamed_addr constant { i64, [34 x i8] } { i64 34, [34 x i8] c"unhandled exception: negative_size" }, align 8
-  @CLU_v1_proc_grow.value = constant { ptr, ptr } { ptr @CLU_v1_proc_grow.word, ptr null }
-  @CLU_v1_proc_singles.value = constant { ptr, ptr } { ptr @CLU_v1_proc_singles.word, ptr null }
-  @CLU_v1_proc_is_empty.value = constant { ptr, ptr } { ptr @CLU_v1_proc_is_empty.word, ptr null }
-  @CLU_v1_proc_round_trip.value = constant { ptr, ptr } { ptr @CLU_v1_proc_round_trip.word, ptr null }
+  @"CLU_v1_proc_grow$ae20e8ca25b2ca54.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_grow$ae20e8ca25b2ca54.word", ptr null }
+  @CLU_v1_def_grow = constant i8 0
+  @"CLU_v1_proc_singles$adf3e9c45c3a512b.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_singles$adf3e9c45c3a512b.word", ptr null }
+  @CLU_v1_def_singles = constant i8 0
+  @"CLU_v1_proc_is_empty$bb997bf5cd3000ab.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_is_empty$bb997bf5cd3000ab.word", ptr null }
+  @CLU_v1_def_is_empty = constant i8 0
+  @"CLU_v1_proc_round_trip$f05581e1679e5b33.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_round_trip$f05581e1679e5b33.word", ptr null }
+  @CLU_v1_def_round_trip = constant i8 0
 
-  define i32 @CLU_v1_proc_grow(ptr %out, ptr %s) {
+  define i32 @"CLU_v1_proc_grow$ae20e8ca25b2ca54"(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -122,7 +126,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_singles(ptr %out) {
+  define i32 @"CLU_v1_proc_singles$adf3e9c45c3a512b"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_sequence_e2s(ptr %buffer, i64 7, i64 8)
@@ -146,7 +150,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_is_empty(ptr %out, ptr %s) {
+  define i32 @"CLU_v1_proc_is_empty$bb997bf5cd3000ab"(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -175,7 +179,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_round_trip(ptr %out, ptr %a) {
+  define i32 @"CLU_v1_proc_round_trip$f05581e1679e5b33"(ptr %out, ptr %a) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %a1 = alloca ptr, align 8
@@ -229,27 +233,27 @@ ir: |
 
   declare i32 @CLU_RT_sequence_concat(ptr, ptr, ptr)
 
-  define private i32 @CLU_v1_proc_grow.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_grow$ae20e8ca25b2ca54.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_grow(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_grow$ae20e8ca25b2ca54"(ptr %out, ptr %value)
     ret i32 %status
   }
 
   declare i32 @CLU_RT_sequence_e2s(ptr, i64, i64)
 
-  define private i32 @CLU_v1_proc_singles.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_singles$adf3e9c45c3a512b.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_singles(ptr %out)
+    %status = call i32 @"CLU_v1_proc_singles$adf3e9c45c3a512b"(ptr %out)
     ret i32 %status
   }
 
   declare i32 @CLU_RT_sequence_empty(ptr, ptr)
 
-  define private i32 @CLU_v1_proc_is_empty.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_is_empty$bb997bf5cd3000ab.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_is_empty(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_is_empty$bb997bf5cd3000ab"(ptr %out, ptr %value)
     ret i32 %status
   }
 
@@ -257,9 +261,9 @@ ir: |
 
   declare i32 @CLU_RT_sequence_s2a(ptr, ptr)
 
-  define private i32 @CLU_v1_proc_round_trip.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_round_trip$f05581e1679e5b33.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_round_trip(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_round_trip$f05581e1679e5b33"(ptr %out, ptr %value)
     ret i32 %status
   }

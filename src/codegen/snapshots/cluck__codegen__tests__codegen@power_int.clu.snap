@@ -44,29 +44,35 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_raise.value = constant { ptr, ptr } { ptr @CLU_v1_proc_raise.word, ptr null }
+  @"CLU_v1_proc_raise$5e4a748e86d8f970.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_raise$5e4a748e86d8f970.word", ptr null }
+  @CLU_v1_def_raise = constant i8 0
   @str.2 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_cube.value = constant { ptr, ptr } { ptr @CLU_v1_proc_cube.word, ptr null }
+  @"CLU_v1_proc_cube$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_cube$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_cube = constant i8 0
   @str.4 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.5 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.6 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.7 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_tower.value = constant { ptr, ptr } { ptr @CLU_v1_proc_tower.word, ptr null }
+  @"CLU_v1_proc_tower$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_tower$e90f8a0845e1bbf4.word", ptr null }
+  @CLU_v1_def_tower = constant i8 0
   @str.8 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.9 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.10 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.11 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.12 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_nested_exponent.value = constant { ptr, ptr } { ptr @CLU_v1_proc_nested_exponent.word, ptr null }
+  @"CLU_v1_proc_nested_exponent$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_nested_exponent$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_nested_exponent = constant i8 0
   @str.13 = private unnamed_addr constant { i64, [38 x i8] } { i64 38, [38 x i8] c"unhandled exception: negative_exponent" }, align 8
   @str.14 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.15 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.16 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_sum_of_squares.value = constant { ptr, ptr } { ptr @CLU_v1_proc_sum_of_squares.word, ptr null }
-  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+  @"CLU_v1_proc_sum_of_squares$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_sum_of_squares$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_sum_of_squares = constant i8 0
+  @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word", ptr null }
+  @CLU_v1_def_start_up = constant i8 0
 
-  define i32 @CLU_v1_proc_raise(ptr %out, i64 %base, i64 %exponent) {
+  define i32 @"CLU_v1_proc_raise$5e4a748e86d8f970"(ptr %out, i64 %base, i64 %exponent) {
   entry:
     %base1 = alloca i64, align 8
     store i64 %base, ptr %base1, align 8
@@ -120,7 +126,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i32 @CLU_v1_proc_cube(ptr %out, i64 %x) {
+  define i32 @"CLU_v1_proc_cube$f78a5310f64adecf"(ptr %out, i64 %x) {
   entry:
     %x1 = alloca i64, align 8
     store i64 %x, ptr %x1, align 8
@@ -170,7 +176,7 @@ ir: |
     br label %pow.loop
   }
 
-  define i32 @CLU_v1_proc_tower(ptr %out) {
+  define i32 @"CLU_v1_proc_tower$e90f8a0845e1bbf4"(ptr %out) {
   entry:
     br i1 false, label %pow.negative_exponent, label %pow.negative_exponent.ok
 
@@ -259,7 +265,7 @@ ir: |
     br label %pow.loop3
   }
 
-  define i32 @CLU_v1_proc_nested_exponent(ptr %out, i64 %n) {
+  define i32 @"CLU_v1_proc_nested_exponent$f78a5310f64adecf"(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -361,7 +367,7 @@ ir: |
     br label %pow.loop5
   }
 
-  define i32 @CLU_v1_proc_sum_of_squares(ptr %out, i64 %n) {
+  define i32 @"CLU_v1_proc_sum_of_squares$f78a5310f64adecf"(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -453,10 +459,10 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_start_up(ptr %out) {
+  define i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
-    %status = call i32 @CLU_v1_proc_tower(ptr %buffer)
+    %status = call i32 @"CLU_v1_proc_tower$e90f8a0845e1bbf4"(ptr %buffer)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -480,44 +486,44 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_raise.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_raise$5e4a748e86d8f970.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_raise(ptr %out, i64 %word, i64 %word1)
+    %status = call i32 @"CLU_v1_proc_raise$5e4a748e86d8f970"(ptr %out, i64 %word, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_cube.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_cube$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_cube(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_cube$f78a5310f64adecf"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_tower.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_tower$e90f8a0845e1bbf4.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_tower(ptr %out)
+    %status = call i32 @"CLU_v1_proc_tower$e90f8a0845e1bbf4"(ptr %out)
     ret i32 %status
   }
 
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_nested_exponent.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_nested_exponent$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_nested_exponent(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_nested_exponent$f78a5310f64adecf"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_sum_of_squares.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_sum_of_squares$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_sum_of_squares(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_sum_of_squares$f78a5310f64adecf"(ptr %out, i64 %word)
     ret i32 %status
   }
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    %status = call i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out)
     ret i32 %status
   }
 

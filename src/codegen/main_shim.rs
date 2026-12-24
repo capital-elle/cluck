@@ -1,7 +1,7 @@
 //! The platform `main` function, which runs a program's `start_up` procedure.
 
 use super::error::CodeGenError;
-use super::{outcome, proc_symbol, CodeGenContext};
+use super::{outcome, CodeGenContext};
 use crate::semantic::sem_tree;
 
 impl CodeGenContext<'_> {
@@ -26,8 +26,11 @@ impl CodeGenContext<'_> {
         // Check the signature that start_up was emitted with before main sizes its buffer.
         let not_found = || CodeGenError::SymbolNotFoundInScope(start_up.name.clone());
         let start_up_function = self
-            .module
-            .get_function(&proc_symbol(&start_up.name))
+            .routines
+            .borrow()
+            .get(&start_up.name)
+            .filter(|routine| routine.target == sem_tree::LinkTarget::Compiled)
+            .map(|routine| routine.function)
             .ok_or_else(not_found)?;
         let signature = self
             .recorded_signature(&start_up.name)

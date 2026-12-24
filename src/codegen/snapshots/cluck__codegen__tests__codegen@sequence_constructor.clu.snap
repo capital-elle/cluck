@@ -25,12 +25,16 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_build.value = constant { ptr, ptr } { ptr @CLU_v1_proc_build.word, ptr null }
-  @CLU_v1_proc_letters.value = constant { ptr, ptr } { ptr @CLU_v1_proc_letters.word, ptr null }
-  @CLU_v1_proc_empty.value = constant { ptr, ptr } { ptr @CLU_v1_proc_empty.word, ptr null }
-  @CLU_v1_proc_nested.value = constant { ptr, ptr } { ptr @CLU_v1_proc_nested.word, ptr null }
+  @"CLU_v1_proc_build$adf3e9c45c3a512b.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_build$adf3e9c45c3a512b.word", ptr null }
+  @CLU_v1_def_build = constant i8 0
+  @"CLU_v1_proc_letters$6fb1347f88c70883.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_letters$6fb1347f88c70883.word", ptr null }
+  @CLU_v1_def_letters = constant i8 0
+  @"CLU_v1_proc_empty$a695824c8e74e4c9.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_empty$a695824c8e74e4c9.word", ptr null }
+  @CLU_v1_def_empty = constant i8 0
+  @"CLU_v1_proc_nested$1608a39db093d5fe.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_nested$1608a39db093d5fe.word", ptr null }
+  @CLU_v1_def_nested = constant i8 0
 
-  define i32 @CLU_v1_proc_build(ptr %out) {
+  define i32 @"CLU_v1_proc_build$adf3e9c45c3a512b"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_sequence_new(ptr %buffer, i64 8)
@@ -88,7 +92,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_letters(ptr %out) {
+  define i32 @"CLU_v1_proc_letters$6fb1347f88c70883"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_sequence_new(ptr %buffer, i64 1)
@@ -146,7 +150,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_empty(ptr %out) {
+  define i32 @"CLU_v1_proc_empty$a695824c8e74e4c9"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_sequence_new(ptr %buffer, i64 8)
@@ -170,7 +174,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_nested(ptr %out) {
+  define i32 @"CLU_v1_proc_nested$1608a39db093d5fe"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %status = call i32 @CLU_RT_sequence_new(ptr %buffer, i64 8)
@@ -190,7 +194,7 @@ ir: |
 
   call.ok:                                          ; preds = %entry
     %result = load ptr, ptr %buffer, align 8
-    %status1 = call i32 @CLU_v1_proc_build(ptr %buffer)
+    %status1 = call i32 @"CLU_v1_proc_build$adf3e9c45c3a512b"(ptr %buffer)
     switch i32 %status1, label %call.bad_status3 [
       i32 0, label %call.ok4
       i32 1, label %call.failure2
@@ -270,26 +274,26 @@ ir: |
 
   declare i32 @CLU_RT_sequence_constructor_addh(ptr, ptr, i64)
 
-  define private i32 @CLU_v1_proc_build.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_build$adf3e9c45c3a512b.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_build(ptr %out)
+    %status = call i32 @"CLU_v1_proc_build$adf3e9c45c3a512b"(ptr %out)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_letters.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_letters$6fb1347f88c70883.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_letters(ptr %out)
+    %status = call i32 @"CLU_v1_proc_letters$6fb1347f88c70883"(ptr %out)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_empty.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_empty$a695824c8e74e4c9.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_empty(ptr %out)
+    %status = call i32 @"CLU_v1_proc_empty$a695824c8e74e4c9"(ptr %out)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_nested.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_nested$1608a39db093d5fe.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_nested(ptr %out)
+    %status = call i32 @"CLU_v1_proc_nested$1608a39db093d5fe"(ptr %out)
     ret i32 %status
   }

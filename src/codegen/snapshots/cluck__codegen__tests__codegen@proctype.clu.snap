@@ -21,11 +21,14 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_apply.value = constant { ptr, ptr } { ptr @CLU_v1_proc_apply.word, ptr null }
-  @CLU_v1_proc_identity.value = constant { ptr, ptr } { ptr @CLU_v1_proc_identity.word, ptr null }
-  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
+  @"CLU_v1_proc_apply$beea94e92484653e.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_apply$beea94e92484653e.word", ptr null }
+  @CLU_v1_def_apply = constant i8 0
+  @"CLU_v1_proc_identity$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_identity$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_identity = constant i8 0
+  @"CLU_v1_proc_run$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_run$e90f8a0845e1bbf4.word", ptr null }
+  @CLU_v1_def_run = constant i8 0
 
-  define i32 @CLU_v1_proc_apply(ptr %out, ptr %f, i64 %i) {
+  define i32 @"CLU_v1_proc_apply$beea94e92484653e"(ptr %out, ptr %f, i64 %i) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %f1 = alloca ptr, align 8
@@ -58,7 +61,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_identity(ptr %out, i64 %i) {
+  define i32 @"CLU_v1_proc_identity$f78a5310f64adecf"(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -67,10 +70,10 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_run(ptr %out) {
+  define i32 @"CLU_v1_proc_run$e90f8a0845e1bbf4"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
-    %status = call i32 @CLU_v1_proc_apply(ptr %buffer, ptr @CLU_v1_proc_identity.value, i64 42)
+    %status = call i32 @"CLU_v1_proc_apply$beea94e92484653e"(ptr %buffer, ptr @"CLU_v1_proc_identity$f78a5310f64adecf.value", i64 42)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -93,21 +96,21 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_apply.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_apply$beea94e92484653e.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_apply(ptr %out, ptr %value, i64 %word1)
+    %status = call i32 @"CLU_v1_proc_apply$beea94e92484653e"(ptr %out, ptr %value, i64 %word1)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_identity.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_identity$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_identity(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_identity$f78a5310f64adecf"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_run$e90f8a0845e1bbf4.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_run(ptr %out)
+    %status = call i32 @"CLU_v1_proc_run$e90f8a0845e1bbf4"(ptr %out)
     ret i32 %status
   }

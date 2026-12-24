@@ -49,14 +49,17 @@ ir: |
   target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
   target triple = "x86_64-unknown-linux-gnu"
 
-  @CLU_v1_proc_use.value = constant { ptr, ptr } { ptr @CLU_v1_proc_use.word, ptr null }
-  @CLU_v1_proc_describe.value = constant { ptr, ptr } { ptr @CLU_v1_proc_describe.word, ptr null }
+  @"CLU_v1_proc_use$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_use$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_use = constant i8 0
+  @"CLU_v1_proc_describe$b77bef00c3e0c1db.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_describe$b77bef00c3e0c1db.word", ptr null }
+  @CLU_v1_def_describe = constant i8 0
   @str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 3, [3 x i8] c"two" }, align 8
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+  @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word", ptr null }
+  @CLU_v1_def_start_up = constant i8 0
 
-  define i32 @CLU_v1_proc_use(ptr %out, i64 %n) {
+  define i32 @"CLU_v1_proc_use$f78a5310f64adecf"(ptr %out, i64 %n) {
   entry:
     %n1 = alloca i64, align 8
     store i64 %n, ptr %n1, align 8
@@ -65,7 +68,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_describe(ptr %out, ptr %s) {
+  define i32 @"CLU_v1_proc_describe$b77bef00c3e0c1db"(ptr %out, ptr %s) {
   entry:
     %s1 = alloca ptr, align 8
     store ptr %s, ptr %s1, align 8
@@ -74,7 +77,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_start_up(ptr %out) {
+  define i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %i = alloca i64, align 8
@@ -88,7 +91,7 @@ ir: |
     br i1 %ifcond, label %then, label %else
 
   then:                                             ; preds = %entry
-    %status = call i32 @CLU_v1_proc_use(ptr %buffer, i64 10)
+    %status = call i32 @"CLU_v1_proc_use$f78a5310f64adecf"(ptr %buffer, i64 10)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -118,7 +121,7 @@ ir: |
     br label %ifcont
 
   then5:                                            ; preds = %else
-    %status8 = call i32 @CLU_v1_proc_describe(ptr %buffer, ptr @str.0)
+    %status8 = call i32 @"CLU_v1_proc_describe$b77bef00c3e0c1db"(ptr %buffer, ptr @str.0)
     switch i32 %status8, label %call.bad_status10 [
       i32 0, label %call.ok11
       i32 1, label %call.failure9
@@ -246,7 +249,7 @@ ir: |
   call.ok43:                                        ; preds = %call.ok37
     %result45 = load ptr, ptr %buffer, align 8
     store ptr %result45, ptr %a, align 8
-    %status46 = call i32 @CLU_v1_proc_use(ptr %buffer, i64 2)
+    %status46 = call i32 @"CLU_v1_proc_use$f78a5310f64adecf"(ptr %buffer, i64 2)
     switch i32 %status46, label %call.bad_status48 [
       i32 0, label %call.ok49
       i32 1, label %call.failure47
@@ -269,16 +272,16 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_use.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_use$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_use(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_use$f78a5310f64adecf"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_describe.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_describe$b77bef00c3e0c1db.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_describe(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_describe$b77bef00c3e0c1db"(ptr %out, ptr %value)
     ret i32 %status
   }
 
@@ -291,9 +294,9 @@ ir: |
 
   declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)
 
-  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    %status = call i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out)
     ret i32 %status
   }
 

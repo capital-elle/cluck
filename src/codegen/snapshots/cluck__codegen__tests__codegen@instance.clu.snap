@@ -24,7 +24,9 @@ ir: |
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.3 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @"CLU_v1_generic_next$374d2d3278655ffe.definition" = constant { ptr, i64 } { ptr @"CLU_v1_generic_next$374d2d3278655ffe", i64 16 }
-  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
+  @CLU_v1_def_next = constant i8 0
+  @"CLU_v1_proc_run$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_run$e90f8a0845e1bbf4.word", ptr null }
+  @CLU_v1_def_run = constant i8 0
 
   define i32 @"CLU_v1_generic_next$374d2d3278655ffe"(ptr %out, ptr %inst) {
   entry:
@@ -108,7 +110,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_run(ptr %out) {
+  define i32 @"CLU_v1_proc_run$e90f8a0845e1bbf4"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %actuals = alloca [2 x i64], align 8
@@ -169,9 +171,9 @@ ir: |
 
   declare i32 @CLU_RT_find_instance(ptr, ptr, ptr, ptr, i64, ptr, i64)
 
-  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_run$e90f8a0845e1bbf4.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_run(ptr %out)
+    %status = call i32 @"CLU_v1_proc_run$e90f8a0845e1bbf4"(ptr %out)
     ret i32 %status
   }
 
