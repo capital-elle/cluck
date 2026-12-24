@@ -286,7 +286,10 @@ fn builtin<'c>(
     }
     use crate::semantic::builtins::Implementation;
     let missing = match op.op().implementation {
-        Implementation::Collection { .. } => slots.len() != 1,
+        Implementation::Collection { .. } => {
+            let count = op.owner().fields().map_or(1, |f| f.as_slice().len());
+            slots.len() != count
+        }
         Implementation::Helper(helper) if helper.component_op().is_some() => op
             .owner()
             .fields()

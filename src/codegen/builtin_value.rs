@@ -199,6 +199,11 @@ pub(super) fn shared_entry<'c>(
         Implementation::Iterator(_) => {
             return emit_adapter(name, iterator_function(op, c)?, &iterator_signature(op)?, c)
         }
+        Implementation::Runtime(_)
+            if matches!(op.owner(), TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) =>
+        {
+            return emit_procedure_entry(op, name, &[], c)
+        }
         Implementation::Runtime(_) => {
             let id = Arc::new(FormalId {
                 owner: name.into(),

@@ -256,3 +256,179 @@ fn terminal_operations_on_pipes_preserve_the_delimiter_and_report_eof() {
     assert_eq!(text(&output.stderr), "");
     assert_eq!(output.status.code(), Some(0));
 }
+
+#[test]
+fn image_streams_round_trip_nested_values_and_preserve_the_file_date() {
+    let read_pair = include_str!("../../src/codegen/test_inputs/good/image_decode.clu");
+    let program = r#"
+        start_up = proc () returns (int)
+            pair = record[y, x: int]
+            choice = oneof[empty: null, point: pair]
+            cell = variant[flag: bool, item: choice]
+            parcel = struct[values: array[cell], label: string, flags: sequence[bool]]
+            p: pair := pair${x: 24, y: 12}
+            v: cell := cell$make_item(choice$make_point(p))
+            a: array[cell] := array[cell]$[-2: v, v, cell$make_flag(true)]
+            box: parcel := parcel${label: "fondue", flags: sequence[bool]$[true, false], values: a}
+            path: file_name := file_name$parse("party.img")
+            f: istream := istream$open(path, "write")
+            if istream$can_read(f) cor ~istream$can_write(f) then return (1) end
+            if istream$copy(f) ~= f cor ~istream$similar(f, f) then return (2) end
+            pair$encode(p, f)
+            parcel$encode(box, f)
+            istream$flush(f)
+            stamp: date := date$create_with_tz(24, 12, 2026, 18, 0, 0, "UTC")
+            f.date := stamp
+            istream$close(f)
+            if ~istream$is_closed(f) cor f.name ~= path then return (3) end
+            f := istream$open(path, "read")
+            if ~date$same_instant(f.date, stamp) cor istream$empty(f) then return (4) end
+            q: pair := read_pair(f)
+            if q.x ~= 24 cor q.y ~= 12 then return (5) end
+            b: parcel := parcel$decode(f)
+            if b.label ~= "fondue" cor b.flags ~= box.flags then return (6) end
+            if array[cell]$low(b.values) ~= -2 cor ~cell$value_flag(b.values[0]) then return (7) end
+            first: pair := choice$value_point(cell$value_item(b.values[-2]))
+            second: pair := choice$value_point(cell$value_item(b.values[-1]))
+            first.x := 0
+            if second.x ~= 24 cor first.y ~= 12 then return (8) end
+            if ~istream$empty(f) then return (9) end
+            read_pair(f) except when end_of_file: istream$close(f) return (0) end
+            return (10)
+        end start_up
+    "#;
+    let (dir, output) = run_with(&[read_pair, program].concat(), &[], "");
+    assert_eq!(super::stdout_and_exit_code(output).1, Some(0));
+    let bytes = fs::read(dir.path().join("party.img")).unwrap();
+    assert_eq!(&bytes[..8], b"CLUCKIM\x01");
+    assert_eq!(&bytes[8..17], b"\x0b\x02\0\0\0\0\0\0\0");
+    assert_eq!(&bytes[17..27], b"\xff\x03\x18\0\0\0\0\0\0\0");
+}
+
+#[test]
+fn image_callbacks_use_cluster_operations_and_propagate_signals() {
+    let program = r#"
+        token = cluster is make, encode, decode, get
+            rep = int
+            make = proc (x: int) returns (cvt) return (x) end make
+            get = proc (x: cvt) returns (int) return (x) end get
+            encode = proc (x: cvt, f: istream) signals (not_possible(string))
+                if x < 0 then signal not_possible("negative token") end
+                int$encode(x + 1, f) resignal not_possible
+            end encode
+            decode = proc (f: istream) returns (cvt) signals (end_of_file, not_possible(string))
+                x: int := int$decode(f) resignal end_of_file, not_possible
+                return (x - 1)
+            end decode
+        end token
+
+        save = proc [t: type] (xs: array[t], f: istream) signals (not_possible(string))
+            where t has encode: proctype (t, istream) signals (not_possible(string))
+            array[t]$encode(xs, f) resignal not_possible
+        end save
+
+        start_up = proc () returns (int)
+            path: file_name := file_name$parse("tokens.img")
+            f: istream := istream$open(path, "write")
+            save[token](array[token]$[token$make(-1)], f)
+                except when not_possible (why: string):
+                    if why ~= "negative token" then return (1) end
+                    istream$reset(f)
+                end
+            save[token](array[token]$[token$make(41)], f)
+            istream$close(f)
+            f := istream$open(path, "read")
+            load: proctype (istream) returns (array[token]) signals (end_of_file, not_possible(string))
+                := array[token]$decode
+            if token$get(load(f)[1]) ~= 41 then return (2) end
+            istream$reset(f)
+            if array[int]$decode(f)[1] ~= 42 then return (3) end
+            istream$close(f)
+            return (0)
+        end start_up
+    "#;
+    let (_, output) = run_with(program, &[], "");
+    assert_eq!(super::stdout_and_exit_code(output).1, Some(0));
+}
+
+#[test]
+fn image_operations_refuse_process_local_values_without_consuming_bytes() {
+    let program = r#"
+        start_up = proc () returns (int)
+            action = proctype ()
+            source = itertype () yields (int)
+            path: file_name := file_name$parse("opaque.img")
+            f: istream := istream$open(path, "write")
+            count: int := 0
+            stream$encode(stream$primary_output(), f)
+                except when not_possible (*): count := count + 1 end
+            istream$encode(f, f) except when not_possible (*): count := count + 1 end
+            int$encode(24, f)
+            istream$close(f)
+            f := istream$open(path, "read")
+            read: proctype (istream) returns (action) signals (end_of_file, not_possible(string))
+                := action$decode
+            read(f) except when not_possible (*): count := count + 1 end
+            source$decode(f) except when not_possible (*): count := count + 1 end
+            if count ~= 4 cor int$decode(f) ~= 24 then return (1) end
+            istream$close(f)
+            return (0)
+        end start_up
+    "#;
+    let (_, output) = run_with(program, &[], "");
+    assert_eq!(super::stdout_and_exit_code(output).1, Some(0));
+}
+
+#[test]
+fn image_recursion_is_bounded_and_zero_byte_elements_still_have_boundaries() {
+    let program = r#"
+        node = cluster is cycle, chain, encode, decode
+            rep = array[node]
+            chain = proc (depth: int) returns (node)
+                n: node := up(rep$new())
+                for i: int in int$from_to(2, depth) do
+                    n := up(rep$[n])
+                end
+                return (n)
+            end chain
+            cycle = proc () returns (cvt)
+                a: rep := rep$new()
+                rep$addh(a, up(a))
+                return (a)
+            end cycle
+            encode = proc (n: cvt, f: istream) signals (not_possible(string))
+                rep$encode(n, f) resignal not_possible
+            end encode
+            decode = proc (f: istream) returns (cvt) signals (end_of_file, not_possible(string))
+                return (rep$decode(f)) resignal end_of_file, not_possible
+            end decode
+        end node
+
+        unit = cluster is make, encode, decode
+            rep = null
+            make = proc () returns (cvt) return (nil) end make
+            encode = proc (u: cvt, f: istream) signals (not_possible(string)) end encode
+            decode = proc (f: istream) returns (cvt) signals (end_of_file, not_possible(string))
+                return (nil)
+            end decode
+        end unit
+
+        start_up = proc () returns (int)
+            path: file_name := file_name$parse("units.img")
+            f: istream := istream$open(path, "write")
+            node$encode(node$cycle(), f)
+                except when not_possible (*): istream$reset(f) end
+            node$encode(node$chain(1024), f)
+            array[unit]$encode(array[unit]$[unit$make(), unit$make()], f)
+            istream$close(f)
+            f := istream$open(path, "read")
+            node$decode(f)
+            a: array[unit] := array[unit]$decode(f)
+            if ~istream$empty(f) then return (1) end
+            istream$close(f)
+            return (array[unit]$size(a))
+        end start_up
+    "#;
+    let (_, output) = run_with(program, &[], "");
+    assert_eq!(super::stdout_and_exit_code(output).1, Some(2));
+}
