@@ -13,6 +13,7 @@ mod exceptions;
 mod failures;
 mod file_names;
 mod files;
+mod interfaces;
 mod iterators;
 mod operations;
 mod output;

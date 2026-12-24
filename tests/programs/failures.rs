@@ -187,7 +187,7 @@ fn a_status_the_callee_cannot_return_aborts() {
     fs::write(
         dir.join("liar.c"),
         "#include <stdint.h>\n\
-         uint32_t CLU_v1_proc_liar(uint64_t *out) { out[0] = 5; return 7; }\n",
+         uint32_t CLU_v1_proc_liar$e90f8a0845e1bbf4(uint64_t *out) { out[0] = 5; return 7; }\n",
     )
     .unwrap();
     let compiled = Command::new("cc")

@@ -55,6 +55,14 @@ res: |-
           Cluster(
               Cluster {
                   name: "point",
+                  operations: {
+                      "point$create",
+                      "point$get_x",
+                      "point$origin_or",
+                      "point$require_origin",
+                      "point$same_x",
+                      "point$shift",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

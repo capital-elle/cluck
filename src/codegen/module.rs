@@ -1,8 +1,10 @@
 //! Code generation for a CLU module: its procedures, iterators and clusters.
 
+use std::collections::HashSet;
+
 use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType};
-use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue};
+use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue, GlobalValue};
 use inkwell::AddressSpace;
 
 use super::builtin::decode_word;
@@ -17,8 +19,30 @@ use super::typespec::LLVMTypes;
 use super::{iter_symbol, proc_symbol, CodeGen, CodeGenContext, FunctionState, Outputs, Signature};
 use crate::semantic::sem_tree::{self, LinkTarget};
 
+fn top_level_name(item: &sem_tree::TopLevelItem) -> &str {
+    match item {
+        sem_tree::TopLevelItem::Procedure(p) => &p.name,
+        sem_tree::TopLevelItem::Iterator(i) => &i.name,
+        sem_tree::TopLevelItem::Cluster(c) => &c.name,
+    }
+}
+
+fn def_marker_symbol(name: &str) -> String {
+    format!("CLU_v1_def_{name}")
+}
+
 impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
     fn codegen(&self, context: &CodeGenContext<'ctx>) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+        // A duplicate must leave a reused context free of the rejected module's declarations.
+        let mut seen = HashSet::new();
+        for component in &self.components {
+            let name = top_level_name(component);
+            let symbol = def_marker_symbol(name);
+            if !seen.insert(name) || context.module.get_global(&symbol).is_some() {
+                return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
+            }
+        }
+        check_reference_globals(context, &self.external_prototypes)?;
         for proto in &self.external_prototypes {
             declare_function(
                 &proto.name,
@@ -51,14 +75,98 @@ impl<'ctx> CodeGen<'ctx> for sem_tree::Module {
         }
         let mut last = Err(CodeGenError::Unimplemented);
         for c in &self.components {
-            last = Ok(match c {
+            let value = match c {
                 sem_tree::TopLevelItem::Procedure(p) => p.codegen(context)?,
                 sem_tree::TopLevelItem::Iterator(i) => i.codegen(context)?,
                 sem_tree::TopLevelItem::Cluster(c) => c.codegen(context)?,
-            });
+            };
+            // Different fingerprints must not let two implementations of one abstraction link.
+            let symbol = def_marker_symbol(top_level_name(c));
+            let byte = context.context.i8_type();
+            let marker = context.module.add_global(byte, None, &symbol);
+            marker.set_constant(true);
+            marker.set_initializer(&byte.const_zero());
+            last = Ok(value);
         }
+        retain_external_references(context, &self.external_prototypes);
         last
     }
+}
+
+const TABLE: &str = "CLU_v1_references";
+const USED: &str = "llvm.used";
+
+fn check_reference_globals(
+    context: &CodeGenContext<'_>,
+    prototypes: &[sem_tree::Prototype],
+) -> Result<(), CodeGenError> {
+    let routines = context.routines.borrow();
+    if !prototypes.iter().any(|p| {
+        p.target == LinkTarget::Compiled
+            && routines
+                .get(&p.name)
+                .is_none_or(|r| r.function.count_basic_blocks() == 0)
+    }) {
+        return Ok(());
+    }
+    let ptr = context.context.ptr_type(AddressSpace::default());
+    let used = context.module.get_global(USED);
+    if let Some(used) = used {
+        let previous = context
+            .module
+            .get_global(TABLE)
+            .ok_or_else(|| CodeGenError::SymbolAlreadyDefined(USED.into()))?;
+        let pointer = previous.as_pointer_value();
+        if pointer.get_type() != ptr
+            || used.get_initializer() != Some(ptr.const_array(&[pointer]).into())
+        {
+            return Err(CodeGenError::SymbolAlreadyDefined(USED.into()));
+        }
+    } else if context.module.get_global(TABLE).is_some() {
+        return Err(CodeGenError::SymbolAlreadyDefined(TABLE.into()));
+    }
+    Ok(())
+}
+
+/// A folded comparison or unreachable call can leave no instructions referring to a routine.
+/// Keep its relocation even when the linker discards unused sections.
+fn retain_external_references<'ctx>(
+    context: &CodeGenContext<'ctx>,
+    prototypes: &[sem_tree::Prototype],
+) {
+    let routines = context.routines.borrow();
+    let mut references: Vec<_> = prototypes
+        .iter()
+        .filter(|p| p.target == LinkTarget::Compiled)
+        .map(|p| routines[&p.name].function)
+        .filter(|f| f.count_basic_blocks() == 0)
+        .map(|f| f.as_global_value().as_pointer_value())
+        .collect();
+    if references.is_empty() {
+        return;
+    }
+
+    // A reused context chains the tables through a single llvm.used entry. Keep existing
+    // globals alive because callers can hold their LLVM handles across codegen calls.
+    let ptr = context.context.ptr_type(AddressSpace::default());
+    let used = context.module.get_global(USED);
+    if let Some(previous) = context.module.get_global(TABLE) {
+        previous.set_name("CLU_v1_previous_references");
+        references.push(previous.as_pointer_value());
+    }
+    let values = ptr.const_array(&references);
+    let table = context.module.add_global(values.get_type(), None, TABLE);
+    table.set_initializer(&values);
+    table.set_constant(true);
+    table.set_linkage(Linkage::Internal);
+    let entry = ptr.const_array(&[table.as_pointer_value()]);
+    let used = used.unwrap_or_else(|| {
+        let global = context.module.add_global(entry.get_type(), None, USED);
+        global.set_linkage(Linkage::Appending);
+        global.set_section(Some("llvm.metadata"));
+        global
+    });
+    used.set_initializer(&entry);
 }
 
 impl<'ctx> CodeGen<'ctx> for sem_tree::Cluster {
@@ -124,13 +232,7 @@ impl sem_tree::Procedure {
             signals: &self.signals,
             body: &self.body,
         };
-        let value = routine.codegen(fn_val, cluster, context)?;
-        if self.parameters.is_empty() {
-            define_value(&self.name, fn_val, context)?;
-        } else {
-            super::instance::define_routine(fn_val, &self.body.own_vars, context);
-        }
-        Ok(value)
+        emit_routine(fn_val, &routine, cluster, context)
     }
 }
 
@@ -154,28 +256,42 @@ impl sem_tree::Iter {
             signals: &self.signals,
             body: &self.body,
         };
-        let value = routine.codegen(fn_val, cluster, context)?;
-        if self.parameters.is_empty() {
-            define_value(&self.name, fn_val, context)?;
-        } else {
-            super::instance::define_routine(fn_val, &self.body.own_vars, context);
-        }
-        Ok(value)
+        emit_routine(fn_val, &routine, cluster, context)
     }
 }
 
+fn emit_routine<'ctx>(
+    fn_val: FunctionValue<'ctx>,
+    routine: &RoutineDef<'_>,
+    cluster: Option<&sem_tree::Cluster>,
+    context: &CodeGenContext<'ctx>,
+) -> Result<AnyValueEnum<'ctx>, CodeGenError> {
+    let value = routine.codegen(fn_val, cluster, context)?;
+    let descriptor = if routine.parameters.is_empty() {
+        define_value(routine.name, fn_val, context)?
+    } else {
+        super::instance::define_routine(fn_val, &routine.body.own_vars, context)
+    };
+    if cluster.is_some_and(|c| !c.operations.contains(routine.name)) {
+        fn_val.set_linkage(Linkage::Internal);
+        descriptor.set_linkage(Linkage::Internal);
+    }
+    Ok(value)
+}
+
 /// Define the record and entry that let `function`, the routine `name`, be used as a value. Any
-/// module may do so, so the module that defines the routine always emits them.
+/// module may use an exported routine, so its defining module always emits both.
 fn define_value<'ctx>(
     name: &str,
     function: FunctionValue<'ctx>,
     context: &CodeGenContext<'ctx>,
-) -> Result<(), CodeGenError> {
+) -> Result<GlobalValue<'ctx>, CodeGenError> {
     let symbol = function.get_name().to_string_lossy();
     let signature = &context.routines.borrow()[name].signature;
     let entry = emit_adapter(&format!("{symbol}.word"), function, signature, context)?;
-    define_record(routine_record(&symbol, context), entry, context);
-    Ok(())
+    let record = routine_record(&symbol, context);
+    define_record(record, entry, context);
+    Ok(record)
 }
 
 /// The parts of a procedure or iterator that emitting its body reads.
@@ -397,11 +513,13 @@ pub(super) fn signature_type<'ctx>(
     routine_type(&llvm_args, context)
 }
 
-fn routine_symbol(name: &str, signature: &Signature) -> String {
-    match signature.outputs {
-        Outputs::Returns(_) => proc_symbol(name),
-        Outputs::Yields(_) => iter_symbol(name),
-    }
+pub(super) fn routine_symbol(name: &str, iterator: bool, fingerprint: u64) -> String {
+    let base = if iterator {
+        iter_symbol(name)
+    } else {
+        proc_symbol(name)
+    };
+    format!("{base}${fingerprint:016x}")
 }
 
 fn declare_function<'ctx>(
@@ -420,7 +538,10 @@ fn declare_function<'ctx>(
     let fn_type = signature_type(&signature, context);
     let function = match target {
         LinkTarget::Compiled => {
-            let symbol = routine_symbol(name, &signature);
+            let hash =
+                crate::semantic::fingerprint::routine(name, &[], &signature.value_type(), &[]);
+            let symbol =
+                routine_symbol(name, matches!(signature.outputs, Outputs::Yields(_)), hash);
             if context.module.get_function(&symbol).is_some() {
                 return Err(CodeGenError::SymbolAlreadyDefined(name.to_owned()));
             }
@@ -465,7 +586,6 @@ mod tests {
         };
         let target = LinkTarget::Runtime("CLU_RT_now_utc");
         declare_function("clock", LinkTarget::Compiled, signature.clone(), &context).unwrap();
-        // Using the local key "proc_clock" would collide with CLU_v1_proc_clock.value.
         declare_function("proc_clock", target, signature.clone(), &context).unwrap();
         declare_function("alias", target, signature, &context).unwrap();
 
@@ -495,8 +615,11 @@ mod tests {
             let module = module.unwrap();
             module.codegen(&context).unwrap();
             context.module.verify().unwrap();
-            assert!(context.module.get_function(&proc_symbol(name)).is_none());
-            assert!(context.module.get_function(&iter_symbol(name)).is_none());
+            assert!(!context.routines.borrow().contains_key(name));
+            assert!(context.module.get_functions().all(|f| {
+                let symbol = f.get_name().to_string_lossy();
+                !symbol.starts_with(&proc_symbol(name)) && !symbol.starts_with(&iter_symbol(name))
+            }));
             assert!(context.module.get_functions().any(|f| f
                 .get_name()
                 .to_bytes()
@@ -523,7 +646,11 @@ mod tests {
         module.codegen(&context).unwrap();
         context.module.verify().unwrap();
         assert!(context.module.get_function("CLU_RT_now").is_some());
-        assert!(context.module.get_function(&proc_symbol("now")).is_some());
+        assert!(context.routines.borrow()["now"]
+            .function
+            .get_name()
+            .to_bytes()
+            .starts_with(b"CLU_v1_proc_now$"));
     }
 
     #[test]
@@ -550,7 +677,7 @@ mod tests {
             CodeGenError::SymbolAlreadyDefined("first".into())
         );
         for name in ["tick", "bag$elements"] {
-            let function = context.module.get_function(&iter_symbol(name)).unwrap();
+            let function = context.routines.borrow()[name].function;
             assert_eq!(function.count_basic_blocks(), 0);
         }
         let bag = TypeSpec::Cluster(Arc::new("bag".to_owned().into()));
@@ -585,29 +712,23 @@ mod tests {
         };
         module.external_prototypes = vec![prototype.clone(), tick.clone()];
         module.codegen(&context).unwrap();
-        let function = context
-            .module
-            .get_function(&iter_symbol("bag$elements"))
-            .unwrap();
+        module.components.clear();
+        let function = context.routines.borrow()["bag$elements"].function;
         assert_eq!(
             function.get_type().print_to_string().to_string(),
             "i32 (ptr, ptr, ptr, i64)"
         );
-        assert_eq!(
-            context
-                .module
-                .get_function(&iter_symbol("tick"))
-                .unwrap()
-                .count_params(),
-            3
-        );
+        assert_eq!(context.routines.borrow()["tick"].function.count_params(), 3);
         tick.outputs = Outputs::Returns(vec![]);
         module.external_prototypes = vec![tick];
         assert_eq!(
             module.codegen(&context).unwrap_err(),
             CodeGenError::SymbolAlreadyDefined("tick".into())
         );
-        assert!(context.module.get_function(&proc_symbol("tick")).is_none());
+        assert!(context
+            .module
+            .get_functions()
+            .all(|f| !f.get_name().to_bytes().starts_with(b"CLU_v1_proc_tick$")));
 
         let mut wrong_yield = prototype.clone();
         wrong_yield.outputs = Outputs::Yields(vec![TypeSpec::String]);
@@ -677,9 +798,169 @@ mod tests {
 
         let good = module.components[1].procedures().next().unwrap();
         good.codegen(&context).unwrap();
-        let function = context.module.get_function(&proc_symbol("good")).unwrap();
+        let function = context.routines.borrow()["good"].function;
         assert!(function.count_basic_blocks() > 0);
         assert!(function.verify(true));
         assert_eq!(context.get_symbol("existing"), Some(existing));
+    }
+
+    #[test]
+    fn private_generic_operations_keep_their_entry_and_definition_local() {
+        let (module, _) = analyze_str(
+            "box = cluster [t: type] is get
+                 rep = t
+                 get = proc (b: cvt) returns (t) return (unwrap(b)) end get
+                 unwrap = proc (x: t) returns (t) return (x) end unwrap
+             end box",
+        );
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "visibility");
+        module.unwrap().codegen(&context).unwrap();
+        context.module.verify().unwrap();
+        let entry = context
+            .module
+            .get_functions()
+            .find(|f| {
+                f.get_name()
+                    .to_bytes()
+                    .starts_with(b"CLU_v1_generic_box$unwrap$")
+            })
+            .unwrap();
+        let symbol = format!("{}.definition", entry.get_name().to_string_lossy());
+        let definition = context.module.get_global(&symbol).unwrap();
+        assert_eq!(entry.get_linkage(), Linkage::Internal);
+        assert_eq!(definition.get_linkage(), Linkage::Internal);
+    }
+
+    #[test]
+    fn conflicting_reference_globals_leave_the_context_unchanged() {
+        let llvm = inkwell::context::Context::create();
+        let mut module = analyze_str("first = proc () end first").0.unwrap();
+        module.external_prototypes.push(sem_tree::Prototype {
+            target: LinkTarget::Compiled,
+            name: "answer".into(),
+            args: vec![],
+            outputs: Outputs::Returns(vec![]),
+            signals: vec![],
+        });
+        for name in ["llvm.used", "CLU_v1_references"] {
+            let context = snapshot_codegen_context(&llvm, "conflict");
+            let foreign = context.module.add_global(llvm.i8_type(), None, name);
+            let before = context.get_ir();
+            assert_eq!(
+                module.codegen(&context).unwrap_err(),
+                CodeGenError::SymbolAlreadyDefined(name.into())
+            );
+            assert_eq!(context.get_ir(), before);
+            assert!(context.routines.borrow().is_empty());
+            foreign.set_name("foreign");
+            module.codegen(&context).unwrap();
+            context.module.verify().unwrap();
+        }
+    }
+
+    #[test]
+    fn reused_context_keeps_both_modules_external_references() {
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "reused");
+        let emit = |name: &str, external: &str| {
+            let mut module = analyze_str(&format!("{name} = proc () end {name}"))
+                .0
+                .unwrap();
+            module.external_prototypes.push(sem_tree::Prototype {
+                target: LinkTarget::Compiled,
+                name: external.into(),
+                args: vec![],
+                outputs: Outputs::Returns(vec![]),
+                signals: vec![],
+            });
+            module.codegen(&context).unwrap();
+            context.module.verify().unwrap();
+        };
+        emit("first", "answer");
+        let first = context.module.get_global("CLU_v1_references").unwrap();
+        let used = context.module.get_global("llvm.used").unwrap();
+        emit("second", "other");
+        let second = context.module.get_global("CLU_v1_references").unwrap();
+        let ptr = llvm.ptr_type(AddressSpace::default());
+        let routine = |name: &str| {
+            context.routines.borrow()[name]
+                .function
+                .as_global_value()
+                .as_pointer_value()
+        };
+        assert_eq!(
+            used.get_initializer(),
+            Some(ptr.const_array(&[second.as_pointer_value()]).into())
+        );
+        assert_eq!(
+            second.get_initializer(),
+            Some(
+                ptr.const_array(&[routine("other"), first.as_pointer_value()])
+                    .into()
+            )
+        );
+        assert_eq!(
+            first.get_initializer(),
+            Some(ptr.const_array(&[routine("answer")]).into())
+        );
+    }
+
+    #[test]
+    fn duplicate_top_level_names_leave_a_reused_context_unchanged() {
+        use crate::semantic::library::Library;
+        use crate::testing::utils::analyze_with_library;
+
+        let llvm = inkwell::context::Context::create();
+        let context = snapshot_codegen_context(&llvm, "reused");
+        let mut lib = Library::new();
+        let initial = analyze_with_library(
+            "box = cluster is make
+                 rep = int
+                 make = proc (n: int) returns (cvt) return (n) end make
+             end box",
+            "initial.clu",
+            &mut lib,
+        )
+        .unwrap();
+        initial.codegen(&context).unwrap();
+        let before = context.get_ir();
+
+        let mut conflicting = analyze_str(
+            "first = proc () end first
+             box = cluster is size
+                 rep = string
+                 size = proc (b: cvt) returns (int) return (string$size(b)) end size
+             end box",
+        )
+        .0
+        .unwrap();
+        conflicting.external_prototypes.push(sem_tree::Prototype {
+            target: LinkTarget::Compiled,
+            name: "helper".into(),
+            args: vec![],
+            outputs: Outputs::Returns(vec![TypeSpec::Bool]),
+            signals: vec![],
+        });
+        let mut duplicate = conflicting.clone();
+        duplicate.components[1] = duplicate.components[0].clone();
+        for (module, name) in [(conflicting, "box"), (duplicate, "first")] {
+            assert_eq!(
+                module.codegen(&context).unwrap_err(),
+                CodeGenError::SymbolAlreadyDefined(name.into())
+            );
+            assert_eq!(context.get_ir(), before);
+            assert_eq!(context.routines.borrow().len(), 1);
+        }
+
+        let subsequent = analyze_with_library(
+            "helper = proc () returns (int) return (5) end helper
+             first = proc () returns (box) return (box$make(helper())) end first",
+            "subsequent.clu",
+            &mut lib,
+        )
+        .unwrap();
+        subsequent.codegen(&context).unwrap();
+        context.module.verify().unwrap();
     }
 }

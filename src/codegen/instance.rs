@@ -40,9 +40,13 @@ pub(super) fn define_cluster<'c>(
     Ok(())
 }
 
-pub(super) fn define_routine<'c>(entry: FunctionValue<'c>, own: &[OwnVar], c: &CodeGenContext<'c>) {
+pub(super) fn define_routine<'c>(
+    entry: FunctionValue<'c>,
+    own: &[OwnVar],
+    c: &CodeGenContext<'c>,
+) -> GlobalValue<'c> {
     let symbol = format!("{}.definition", entry.get_name().to_string_lossy());
-    define(&symbol, Some(entry), own, c);
+    define(&symbol, Some(entry), own, c)
 }
 
 fn define<'c>(
@@ -50,7 +54,7 @@ fn define<'c>(
     entry: Option<FunctionValue<'c>>,
     own: &[OwnVar],
     c: &CodeGenContext<'c>,
-) {
+) -> GlobalValue<'c> {
     let ptr = c.context.ptr_type(AddressSpace::default());
     let entry = entry.map_or(ptr.const_null(), |f| f.as_global_value().as_pointer_value());
     // Each variable gets a word and a separate assignment bit in the next word.
@@ -65,6 +69,7 @@ fn define<'c>(
     let global = definition(symbol, c);
     global.set_constant(true);
     global.set_initializer(&value);
+    global
 }
 
 fn layout<'c>(c: &CodeGenContext<'c>) -> StructType<'c> {
@@ -241,12 +246,12 @@ fn operations<'c>(
         let slots: Vec<_> = record.slots.iter().map(|&j| values[j].unwrap()).collect();
         values[i] = Some(match &record.source {
             Source::Forward(slot) => required(*slot, c)?,
-            Source::Compiled { name, iterator } => {
-                let symbol = if *iterator {
-                    super::iter_symbol(name)
-                } else {
-                    super::proc_symbol(name)
-                };
+            Source::Compiled {
+                name,
+                iterator,
+                fingerprint,
+            } => {
+                let symbol = super::module::routine_symbol(name, *iterator, *fingerprint);
                 super::routine_value::routine_record(&symbol, c).as_pointer_value()
             }
             Source::Generic(instance) => generic(instance, &slots, descriptors, c)?,
@@ -305,8 +310,7 @@ fn builtin<'c>(
     let symbol = format!("CLU_v1_builtin_{}.definition", op.op());
     if c.module.get_global(&symbol).is_none() {
         let entry = super::builtin_value::shared_entry(op, &format!("{}.word", symbol), c)?;
-        define(&symbol, Some(entry), &[], c);
-        definition(&symbol, c).set_linkage(Linkage::LinkOnceODR);
+        define(&symbol, Some(entry), &[], c).set_linkage(Linkage::LinkOnceODR);
     }
     let args = match op.owner() {
         TypeSpec::Array(t) | TypeSpec::Sequence(t) => vec![Actual::Type(t.as_ref().clone())],

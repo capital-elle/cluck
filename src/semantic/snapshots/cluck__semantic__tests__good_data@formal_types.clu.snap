@@ -117,6 +117,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "box",
+                  operations: {
+                      "box$elements",
+                  },
                   own_vars: [],
                   routines: [
                       Iterator(

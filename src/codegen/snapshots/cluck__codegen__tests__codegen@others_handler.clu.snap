@@ -41,16 +41,19 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"hi" }, align 8
   @str.1 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"boom" }, align 8
-  @CLU_v1_proc_callee.value = constant { ptr, ptr } { ptr @CLU_v1_proc_callee.word, ptr null }
+  @"CLU_v1_proc_callee$20bff1836f268616.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_callee$20bff1836f268616.word", ptr null }
+  @CLU_v1_def_callee = constant i8 0
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_handle_star.value = constant { ptr, ptr } { ptr @CLU_v1_proc_handle_star.word, ptr null }
+  @"CLU_v1_proc_handle_star$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_handle_star$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_handle_star = constant i8 0
   @str.3 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"ok" }, align 8
   @str.4 = private unnamed_addr constant { i64, [5 x i8] } { i64 5, [5 x i8] c"empty" }, align 8
   @str.5 = private unnamed_addr constant { i64, [4 x i8] } { i64 4, [4 x i8] c"pair" }, align 8
   @str.6 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"failure" }, align 8
-  @CLU_v1_proc_handle_others.value = constant { ptr, ptr } { ptr @CLU_v1_proc_handle_others.word, ptr null }
+  @"CLU_v1_proc_handle_others$1c98bed569816c61.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_handle_others$1c98bed569816c61.word", ptr null }
+  @CLU_v1_def_handle_others = constant i8 0
 
-  define i32 @CLU_v1_proc_callee(ptr %out, i64 %mode) {
+  define i32 @"CLU_v1_proc_callee$20bff1836f268616"(ptr %out, i64 %mode) {
   entry:
     %mode1 = alloca i64, align 8
     store i64 %mode, ptr %mode1, align 8
@@ -99,14 +102,14 @@ ir: |
     br label %ifcont8
   }
 
-  define i32 @CLU_v1_proc_handle_star(ptr %out, i64 %mode) {
+  define i32 @"CLU_v1_proc_handle_star$f78a5310f64adecf"(ptr %out, i64 %mode) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %mode1 = alloca i64, align 8
     store i64 %mode, ptr %mode1, align 8
     %n = alloca i64, align 8
     %mode2 = load i64, ptr %mode1, align 8
-    %status = call i32 @CLU_v1_proc_callee(ptr %buffer, i64 %mode2)
+    %status = call i32 @"CLU_v1_proc_callee$20bff1836f268616"(ptr %buffer, i64 %mode2)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -154,7 +157,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_handle_others(ptr %out, i64 %mode) {
+  define i32 @"CLU_v1_proc_handle_others$1c98bed569816c61"(ptr %out, i64 %mode) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %mode1 = alloca i64, align 8
@@ -164,7 +167,7 @@ ir: |
     %s = alloca ptr, align 8
     %dummy = alloca i64, align 8
     %mode3 = load i64, ptr %mode1, align 8
-    %status = call i32 @CLU_v1_proc_callee(ptr %buffer, i64 %mode3)
+    %status = call i32 @"CLU_v1_proc_callee$20bff1836f268616"(ptr %buffer, i64 %mode3)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -204,9 +207,9 @@ ir: |
     ret i32 0
   }
 
-  define private i32 @CLU_v1_proc_callee.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_callee$20bff1836f268616.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_callee(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_callee$20bff1836f268616"(ptr %out, i64 %word)
     ret i32 %status
   }
 
@@ -215,15 +218,15 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_handle_star.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_handle_star$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_handle_star(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_handle_star$f78a5310f64adecf"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_handle_others.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_handle_others$1c98bed569816c61.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_handle_others(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_handle_others$1c98bed569816c61"(ptr %out, i64 %word)
     ret i32 %status
   }
 

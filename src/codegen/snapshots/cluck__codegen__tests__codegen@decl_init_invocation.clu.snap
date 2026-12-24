@@ -27,12 +27,14 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_lookup.value = constant { ptr, ptr } { ptr @CLU_v1_proc_lookup.word, ptr null }
+  @"CLU_v1_proc_lookup$a4f370d669490502.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_lookup$a4f370d669490502.word", ptr null }
+  @CLU_v1_def_lookup = constant i8 0
   @str.1 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.2 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
-  @CLU_v1_proc_start_up.value = constant { ptr, ptr } { ptr @CLU_v1_proc_start_up.word, ptr null }
+  @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word", ptr null }
+  @CLU_v1_def_start_up = constant i8 0
 
-  define i32 @CLU_v1_proc_lookup(ptr %out, i64 %k) {
+  define i32 @"CLU_v1_proc_lookup$a4f370d669490502"(ptr %out, i64 %k) {
   entry:
     %k1 = alloca i64, align 8
     store i64 %k, ptr %k1, align 8
@@ -56,7 +58,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_start_up(ptr %out) {
+  define i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out) {
   entry:
     %buffer = alloca [2 x i64], align 8
     %total = alloca i64, align 8
@@ -75,7 +77,7 @@ ir: |
 
   whilebody:                                        ; preds = %whilecond
     %i3 = load i64, ptr %i, align 8
-    %status = call i32 @CLU_v1_proc_lookup(ptr %buffer, i64 %i3)
+    %status = call i32 @"CLU_v1_proc_lookup$a4f370d669490502"(ptr %buffer, i64 %i3)
     switch i32 %status, label %call.bad_status [
       i32 0, label %call.ok
       i32 1, label %call.failure
@@ -144,9 +146,9 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_lookup.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_lookup$a4f370d669490502.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_lookup(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_lookup$a4f370d669490502"(ptr %out, i64 %word)
     ret i32 %status
   }
 
@@ -155,9 +157,9 @@ ir: |
   ; Function Attrs: nocallback nocreateundeforpoison nofree nosync nounwind speculatable willreturn memory(none)
   declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #0
 
-  define private i32 @CLU_v1_proc_start_up.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_start_up(ptr %out)
+    %status = call i32 @"CLU_v1_proc_start_up$e90f8a0845e1bbf4"(ptr %out)
     ret i32 %status
   }
 

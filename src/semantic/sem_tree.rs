@@ -1,7 +1,7 @@
 //! The semantic tree mirrors the parser AST while adding information needed for code generation.
 //! That information cannot be computed during parsing because it requires a full-tree view.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -91,6 +91,7 @@ impl TopLevelItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cluster {
     pub name: String,
+    pub operations: BTreeSet<String>,
     /// Shared by every routine of the cluster, and initialized on the first call of any of them,
     /// before that routine's own variables (CLU §13.5).
     pub own_vars: Vec<OwnVar>,

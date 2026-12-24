@@ -22,6 +22,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "bag",
+                  operations: {
+                      "bag$make",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(
@@ -155,6 +158,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "item",
+                  operations: {
+                      "item$to_bag",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(
@@ -256,6 +262,7 @@ res: |-
                                                                                           source: Compiled {
                                                                                               name: "item$to_bag",
                                                                                               iterator: false,
+                                                                                              fingerprint: 4928763136615795201,
                                                                                           },
                                                                                           slots: [],
                                                                                       },

@@ -58,21 +58,32 @@ ir: |
   target triple = "x86_64-unknown-linux-gnu"
 
   @str.0 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
-  @CLU_v1_proc_char_i2c.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_i2c.word, ptr null }
-  @CLU_v1_proc_char_c2i.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_c2i.word, ptr null }
-  @CLU_v1_proc_char_copy.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_copy.word, ptr null }
-  @CLU_v1_proc_char_lt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_lt.word, ptr null }
-  @CLU_v1_proc_char_le.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_le.word, ptr null }
-  @CLU_v1_proc_char_ge.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_ge.word, ptr null }
-  @CLU_v1_proc_char_gt.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_gt.word, ptr null }
-  @CLU_v1_proc_char_equal.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_equal.word, ptr null }
-  @CLU_v1_proc_char_similar.value = constant { ptr, ptr } { ptr @CLU_v1_proc_char_similar.word, ptr null }
+  @"CLU_v1_proc_char_i2c$4e6e264d5bc6d593.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_i2c$4e6e264d5bc6d593.word", ptr null }
+  @CLU_v1_def_char_i2c = constant i8 0
+  @"CLU_v1_proc_char_c2i$4448060f55467ce6.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_c2i$4448060f55467ce6.word", ptr null }
+  @CLU_v1_def_char_c2i = constant i8 0
+  @"CLU_v1_proc_char_copy$452a8c759cb67d25.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_copy$452a8c759cb67d25.word", ptr null }
+  @CLU_v1_def_char_copy = constant i8 0
+  @"CLU_v1_proc_char_lt$fd75017b76a60fa4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_lt$fd75017b76a60fa4.word", ptr null }
+  @CLU_v1_def_char_lt = constant i8 0
+  @"CLU_v1_proc_char_le$fd75017b76a60fa4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_le$fd75017b76a60fa4.word", ptr null }
+  @CLU_v1_def_char_le = constant i8 0
+  @"CLU_v1_proc_char_ge$fd75017b76a60fa4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_ge$fd75017b76a60fa4.word", ptr null }
+  @CLU_v1_def_char_ge = constant i8 0
+  @"CLU_v1_proc_char_gt$fd75017b76a60fa4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_gt$fd75017b76a60fa4.word", ptr null }
+  @CLU_v1_def_char_gt = constant i8 0
+  @"CLU_v1_proc_char_equal$fd75017b76a60fa4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_equal$fd75017b76a60fa4.word", ptr null }
+  @CLU_v1_def_char_equal = constant i8 0
+  @"CLU_v1_proc_char_similar$fd75017b76a60fa4.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_char_similar$fd75017b76a60fa4.word", ptr null }
+  @CLU_v1_def_char_similar = constant i8 0
   @str.1 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
-  @CLU_v1_proc_i2c_discarded.value = constant { ptr, ptr } { ptr @CLU_v1_proc_i2c_discarded.word, ptr null }
+  @"CLU_v1_proc_i2c_discarded$f78a5310f64adecf.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_i2c_discarded$f78a5310f64adecf.word", ptr null }
+  @CLU_v1_def_i2c_discarded = constant i8 0
   @str.2 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: illegal_char" }, align 8
-  @CLU_v1_proc_safe_roundtrip.value = constant { ptr, ptr } { ptr @CLU_v1_proc_safe_roundtrip.word, ptr null }
+  @"CLU_v1_proc_safe_roundtrip$3660f078d49e6645.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_safe_roundtrip$3660f078d49e6645.word", ptr null }
+  @CLU_v1_def_safe_roundtrip = constant i8 0
 
-  define i32 @CLU_v1_proc_char_i2c(ptr %out, i64 %i) {
+  define i32 @"CLU_v1_proc_char_i2c$4e6e264d5bc6d593"(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -90,7 +101,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_char_c2i(ptr %out, i8 %c) {
+  define i32 @"CLU_v1_proc_char_c2i$4448060f55467ce6"(ptr %out, i8 %c) {
   entry:
     %c1 = alloca i8, align 1
     store i8 %c, ptr %c1, align 1
@@ -100,7 +111,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_char_copy(ptr %out, i8 %c) {
+  define i32 @"CLU_v1_proc_char_copy$452a8c759cb67d25"(ptr %out, i8 %c) {
   entry:
     %c1 = alloca i8, align 1
     store i8 %c, ptr %c1, align 1
@@ -109,7 +120,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_char_lt(ptr %out, i8 %a, i8 %b) {
+  define i32 @"CLU_v1_proc_char_lt$fd75017b76a60fa4"(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -123,7 +134,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_char_le(ptr %out, i8 %a, i8 %b) {
+  define i32 @"CLU_v1_proc_char_le$fd75017b76a60fa4"(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -137,7 +148,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_char_ge(ptr %out, i8 %a, i8 %b) {
+  define i32 @"CLU_v1_proc_char_ge$fd75017b76a60fa4"(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -151,7 +162,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_char_gt(ptr %out, i8 %a, i8 %b) {
+  define i32 @"CLU_v1_proc_char_gt$fd75017b76a60fa4"(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -165,7 +176,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_char_equal(ptr %out, i8 %a, i8 %b) {
+  define i32 @"CLU_v1_proc_char_equal$fd75017b76a60fa4"(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -179,7 +190,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_char_similar(ptr %out, i8 %a, i8 %b) {
+  define i32 @"CLU_v1_proc_char_similar$fd75017b76a60fa4"(ptr %out, i8 %a, i8 %b) {
   entry:
     %a1 = alloca i8, align 1
     store i8 %a, ptr %a1, align 1
@@ -193,7 +204,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_i2c_discarded(ptr %out, i64 %i) {
+  define i32 @"CLU_v1_proc_i2c_discarded$f78a5310f64adecf"(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -211,7 +222,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_safe_roundtrip(ptr %out, i64 %i) {
+  define i32 @"CLU_v1_proc_safe_roundtrip$3660f078d49e6645"(ptr %out, i64 %i) {
   entry:
     %i1 = alloca i64, align 8
     store i64 %i, ptr %i1, align 8
@@ -257,82 +268,82 @@ ir: |
     br label %merge6
   }
 
-  define private i32 @CLU_v1_proc_char_i2c.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_char_i2c$4e6e264d5bc6d593.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_char_i2c(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_char_i2c$4e6e264d5bc6d593"(ptr %out, i64 %word)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_char_c2i.word(ptr %out, ptr %inst, i64 %word) {
-  entry:
-    %value = trunc i64 %word to i8
-    %status = call i32 @CLU_v1_proc_char_c2i(ptr %out, i8 %value)
-    ret i32 %status
-  }
-
-  define private i32 @CLU_v1_proc_char_copy.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_char_c2i$4448060f55467ce6.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = trunc i64 %word to i8
-    %status = call i32 @CLU_v1_proc_char_copy(ptr %out, i8 %value)
+    %status = call i32 @"CLU_v1_proc_char_c2i$4448060f55467ce6"(ptr %out, i8 %value)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_char_lt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_char_copy$452a8c759cb67d25.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = trunc i64 %word to i8
-    %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_char_lt(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @"CLU_v1_proc_char_copy$452a8c759cb67d25"(ptr %out, i8 %value)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_char_le.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_char_lt$fd75017b76a60fa4.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_char_le(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @"CLU_v1_proc_char_lt$fd75017b76a60fa4"(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_char_ge.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_char_le$fd75017b76a60fa4.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_char_ge(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @"CLU_v1_proc_char_le$fd75017b76a60fa4"(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_char_gt.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_char_ge$fd75017b76a60fa4.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_char_gt(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @"CLU_v1_proc_char_ge$fd75017b76a60fa4"(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_char_equal.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_char_gt$fd75017b76a60fa4.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_char_equal(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @"CLU_v1_proc_char_gt$fd75017b76a60fa4"(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_char_similar.word(ptr %out, ptr %inst, i64 %word, i64 %word1) {
+  define private i32 @"CLU_v1_proc_char_equal$fd75017b76a60fa4.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
     %value = trunc i64 %word to i8
     %value2 = trunc i64 %word1 to i8
-    %status = call i32 @CLU_v1_proc_char_similar(ptr %out, i8 %value, i8 %value2)
+    %status = call i32 @"CLU_v1_proc_char_equal$fd75017b76a60fa4"(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_i2c_discarded.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_char_similar$fd75017b76a60fa4.word"(ptr %out, ptr %inst, i64 %word, i64 %word1) {
   entry:
-    %status = call i32 @CLU_v1_proc_i2c_discarded(ptr %out, i64 %word)
+    %value = trunc i64 %word to i8
+    %value2 = trunc i64 %word1 to i8
+    %status = call i32 @"CLU_v1_proc_char_similar$fd75017b76a60fa4"(ptr %out, i8 %value, i8 %value2)
     ret i32 %status
   }
 
-  define private i32 @CLU_v1_proc_safe_roundtrip.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_i2c_discarded$f78a5310f64adecf.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @CLU_v1_proc_safe_roundtrip(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_i2c_discarded$f78a5310f64adecf"(ptr %out, i64 %word)
+    ret i32 %status
+  }
+
+  define private i32 @"CLU_v1_proc_safe_roundtrip$3660f078d49e6645.word"(ptr %out, ptr %inst, i64 %word) {
+  entry:
+    %status = call i32 @"CLU_v1_proc_safe_roundtrip$3660f078d49e6645"(ptr %out, i64 %word)
     ret i32 %status
   }

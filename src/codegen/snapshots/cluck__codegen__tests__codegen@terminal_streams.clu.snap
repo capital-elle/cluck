@@ -20,9 +20,10 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [7 x i8] } { i64 7, [7 x i8] c"field> " }, align 8
   @str.1 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c";" }, align 8
-  @CLU_v1_proc_read_field.value = constant { ptr, ptr } { ptr @CLU_v1_proc_read_field.word, ptr null }
+  @"CLU_v1_proc_read_field$583ad7d2c5cb5a81.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_read_field$583ad7d2c5cb5a81.word", ptr null }
+  @CLU_v1_def_read_field = constant i8 0
 
-  define i32 @CLU_v1_proc_read_field(ptr %out, ptr %s) {
+  define i32 @"CLU_v1_proc_read_field$583ad7d2c5cb5a81"(ptr %out, ptr %s) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %s1 = alloca ptr, align 8
@@ -127,9 +128,9 @@ ir: |
 
   declare i32 @CLU_RT_stream_getc_image(ptr, ptr)
 
-  define private i32 @CLU_v1_proc_read_field.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_read_field$583ad7d2c5cb5a81.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_read_field(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_read_field$583ad7d2c5cb5a81"(ptr %out, ptr %value)
     ret i32 %status
   }

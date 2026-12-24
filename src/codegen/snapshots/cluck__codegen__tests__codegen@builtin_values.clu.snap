@@ -31,7 +31,8 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @str.1 = private unnamed_addr constant { i64, [32 x i8] } { i64 32, [32 x i8] c"unhandled exception: zero_divide" }, align 8
-  @CLU_v1_proc_apply.value = constant { ptr, ptr } { ptr @CLU_v1_proc_apply.word, ptr null }
+  @"CLU_v1_proc_apply$1f98c46d6ffa6532.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_apply$1f98c46d6ffa6532.word", ptr null }
+  @CLU_v1_def_apply = constant i8 0
   @"CLU_v1_builtin_Stream$puts.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Stream$puts.word", ptr null }, comdat
   @str.2 = private unnamed_addr constant { i64, [1 x i8] } { i64 1, [1 x i8] c"x" }, align 8
   @str.3 = private unnamed_addr constant { i64, [33 x i8] } { i64 33, [33 x i8] c"unhandled exception: not_possible" }, align 8
@@ -48,9 +49,10 @@ ir: |
   @"CLU_v1_builtin_proctype$equal.definition" = linkonce_odr constant { ptr, i64 } { ptr @"CLU_v1_builtin_proctype$equal.definition.word", i64 0 }
   @"CLU_v1_builtin_Int$div.value" = linkonce_odr constant { ptr, ptr } { ptr @"CLU_v1_builtin_Int$div.word", ptr null }, comdat
   @str.8 = private unnamed_addr constant { i64, [0 x i8] } zeroinitializer, align 8
-  @CLU_v1_proc_run.value = constant { ptr, ptr } { ptr @CLU_v1_proc_run.word, ptr null }
+  @"CLU_v1_proc_run$9d69beebb9a4e697.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_run$9d69beebb9a4e697.word", ptr null }
+  @CLU_v1_def_run = constant i8 0
 
-  define i32 @CLU_v1_proc_apply(ptr %out, ptr %f, i64 %x, i64 %y) {
+  define i32 @"CLU_v1_proc_apply$1f98c46d6ffa6532"(ptr %out, ptr %f, i64 %x, i64 %y) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %f1 = alloca ptr, align 8
@@ -96,7 +98,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_run(ptr %out, ptr %out1) {
+  define i32 @"CLU_v1_proc_run$9d69beebb9a4e697"(ptr %out, ptr %out1) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %out2 = alloca ptr, align 8
@@ -294,7 +296,7 @@ ir: |
 
   call.ok66:                                        ; preds = %call.ok59
     %result68 = load i64, ptr %buffer, align 8
-    %status69 = call i32 @CLU_v1_proc_apply(ptr %buffer, ptr @"CLU_v1_builtin_Int$div.value", i64 %result68, i64 1)
+    %status69 = call i32 @"CLU_v1_proc_apply$1f98c46d6ffa6532"(ptr %buffer, ptr @"CLU_v1_builtin_Int$div.value", i64 %result68, i64 1)
     switch i32 %status69, label %call.bad_status71 [
       i32 0, label %call.ok72
       i32 1, label %call.failure70
@@ -329,10 +331,10 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @CLU_v1_proc_apply.word(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
+  define private i32 @"CLU_v1_proc_apply$1f98c46d6ffa6532.word"(ptr %out, ptr %inst, i64 %word, i64 %word1, i64 %word2) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_apply(ptr %out, ptr %value, i64 %word1, i64 %word2)
+    %status = call i32 @"CLU_v1_proc_apply$1f98c46d6ffa6532"(ptr %out, ptr %value, i64 %word1, i64 %word2)
     ret i32 %status
   }
 
@@ -449,9 +451,9 @@ ir: |
 
   declare i32 @CLU_RT_record_constructor_new(ptr, i64, i1 zeroext)
 
-  define private i32 @CLU_v1_proc_run.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_run$9d69beebb9a4e697.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_run(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_run$9d69beebb9a4e697"(ptr %out, ptr %value)
     ret i32 %status
   }

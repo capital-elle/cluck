@@ -95,10 +95,11 @@ preserving the order of each exception's payload. Check this information when re
 For example, two iterators with the same arguments that yield an `int` and a `string` respectively
 have identical LLVM function types, but their body functions would read the same slot differently.
 
-Ordinary entries use `CLU_v1_iter_` and `CLU_v1_proc_`. Generic entries use the
-[fingerprinted symbols](type-parameters.md#symbols-interning-and-own-storage). The iterator call
-passes `%body` and `%env` before any instance or source arguments to `call_routine`, which
-supplies `%out` and dispatches the status. Only its normal return reaches the stop-code switch.
+Ordinary entries use `CLU_v1_iter_` and `CLU_v1_proc_` and generic entries use `CLU_v1_generic_`.
+Both include a [fingerprint of the public interface](type-parameters.md#symbols-interning-and-own-storage).
+The iterator call passes `%body` and `%env` before any instance or source arguments to
+`call_routine`, which supplies `%out` and dispatches the status. Only its normal return reaches
+the stop-code switch.
 
 ### The body function
 

@@ -25,6 +25,10 @@ res: |-
           Cluster(
               Cluster {
                   name: "box",
+                  operations: {
+                      "box$same",
+                      "box$smaller",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

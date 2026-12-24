@@ -27,6 +27,10 @@ res: |-
           Cluster(
               Cluster {
                   name: "cell",
+                  operations: {
+                      "cell$get",
+                      "cell$make",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

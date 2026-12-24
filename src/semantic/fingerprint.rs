@@ -1,4 +1,4 @@
-//! Link compatibility for generic definitions. Only parameter positions and
+//! Link compatibility for compiled routines. Only parameter positions and
 //! public types count, so a specification can rename all its formals.
 
 use super::instance::{Actual, Node};

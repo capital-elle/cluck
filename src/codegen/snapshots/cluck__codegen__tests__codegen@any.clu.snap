@@ -34,17 +34,21 @@ ir: |
 
   @str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 29, [29 x i8] c"unhandled exception: overflow" }, align 8
   @CLU_RT_type_int = external global [2 x i8]
-  @"CLU_v1_proc_holder$make.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_holder$make.word", ptr null }
+  @"CLU_v1_proc_holder$make$741adbc3aba49726.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_holder$make$741adbc3aba49726.word", ptr null }
+  @CLU_v1_def_holder = constant i8 0
   @"CLU_v1_generic_box_it$e08697562a3925e0.definition" = constant { ptr, i64 } { ptr @"CLU_v1_generic_box_it$e08697562a3925e0", i64 0 }
+  @CLU_v1_def_box_it = constant i8 0
   @CLU_RT_type_char = external global [2 x i8]
   @CLU_RT_definition_force = external global { ptr, i64 }
   @str.1 = private unnamed_addr constant { i64, [31 x i8] } { i64 31, [31 x i8] c"unhandled exception: wrong_type" }, align 8
-  @CLU_v1_proc_get.value = constant { ptr, ptr } { ptr @CLU_v1_proc_get.word, ptr null }
+  @"CLU_v1_proc_get$7e0e3333f7beb35b.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_get$7e0e3333f7beb35b.word", ptr null }
+  @CLU_v1_def_get = constant i8 0
   @CLU_RT_type_null = external global [2 x i8]
   @str.2 = private unnamed_addr constant { i64, [2 x i8] } { i64 2, [2 x i8] c"ab" }, align 8
-  @CLU_v1_proc_last.value = constant { ptr, ptr } { ptr @CLU_v1_proc_last.word, ptr null }
+  @"CLU_v1_proc_last$14e1110c9c2a61b9.value" = constant { ptr, ptr } { ptr @"CLU_v1_proc_last$14e1110c9c2a61b9.word", ptr null }
+  @CLU_v1_def_last = constant i8 0
 
-  define i32 @"CLU_v1_proc_holder$make"(ptr %out, i64 %n) {
+  define i32 @"CLU_v1_proc_holder$make$741adbc3aba49726"(ptr %out, i64 %n) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %n1 = alloca i64, align 8
@@ -117,7 +121,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_get(ptr %out, ptr %x) {
+  define i32 @"CLU_v1_proc_get$7e0e3333f7beb35b"(ptr %out, ptr %x) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %x1 = alloca ptr, align 8
@@ -224,7 +228,7 @@ ir: |
     ret i32 0
   }
 
-  define i32 @CLU_v1_proc_last(ptr %out) {
+  define i32 @"CLU_v1_proc_last$14e1110c9c2a61b9"(ptr %out) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %x = alloca ptr, align 8
@@ -255,7 +259,7 @@ ir: |
     %env.slot2 = getelementptr inbounds ptr, ptr %for.env, i64 2
     store ptr %x, ptr %env.slot2, align 8
     store i32 0, ptr %for.stop, align 4
-    %status3 = call i32 @CLU_RT_string_chars(ptr %buffer, ptr @CLU_v1_proc_last.for.3, ptr %for.env, ptr @str.2)
+    %status3 = call i32 @CLU_RT_string_chars(ptr %buffer, ptr @"CLU_v1_proc_last$14e1110c9c2a61b9.for.3", ptr %for.env, ptr @str.2)
     switch i32 %status3, label %call.bad_status5 [
       i32 0, label %call.ok6
       i32 1, label %call.failure4
@@ -296,9 +300,9 @@ ir: |
 
   declare void @CLU_RT_bad_status(i32)
 
-  define private i32 @"CLU_v1_proc_holder$make.word"(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_holder$make$741adbc3aba49726.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
-    %status = call i32 @"CLU_v1_proc_holder$make"(ptr %out, i64 %word)
+    %status = call i32 @"CLU_v1_proc_holder$make$741adbc3aba49726"(ptr %out, i64 %word)
     ret i32 %status
   }
 
@@ -306,16 +310,16 @@ ir: |
 
   declare i32 @CLU_RT_find_instance(ptr, ptr, ptr, ptr, i64, ptr, i64)
 
-  define private i32 @CLU_v1_proc_get.word(ptr %out, ptr %inst, i64 %word) {
+  define private i32 @"CLU_v1_proc_get$7e0e3333f7beb35b.word"(ptr %out, ptr %inst, i64 %word) {
   entry:
     %value = inttoptr i64 %word to ptr
-    %status = call i32 @CLU_v1_proc_get(ptr %out, ptr %value)
+    %status = call i32 @"CLU_v1_proc_get$7e0e3333f7beb35b"(ptr %out, ptr %value)
     ret i32 %status
   }
 
   declare i32 @CLU_RT_string_chars(ptr, ptr, ptr, ptr)
 
-  define private i32 @CLU_v1_proc_last.for.3(ptr %env, ptr %values) {
+  define private i32 @"CLU_v1_proc_last$14e1110c9c2a61b9.for.3"(ptr %env, ptr %values) {
   entry:
     %buffer = alloca [1 x i64], align 8
     %env.slot = getelementptr inbounds ptr, ptr %env, i64 0
@@ -357,9 +361,9 @@ ir: |
     ret i32 1
   }
 
-  define private i32 @CLU_v1_proc_last.word(ptr %out, ptr %inst) {
+  define private i32 @"CLU_v1_proc_last$14e1110c9c2a61b9.word"(ptr %out, ptr %inst) {
   entry:
-    %status = call i32 @CLU_v1_proc_last(ptr %out)
+    %status = call i32 @"CLU_v1_proc_last$14e1110c9c2a61b9"(ptr %out)
     ret i32 %status
   }
 
