@@ -1,0 +1,1 @@
+p = proc (a, b: int, flag: bool) end p

@@ -9,7 +9,7 @@ use super::{
     cover,
     expression::{parse_expression, try_parse_primary},
     parse_comma_list, parse_parenthesized_list,
-    typespec::{parse_identifier, parse_typed_names, parse_typespec},
+    typespec::{parse_decl, parse_identifier, parse_typespec},
     ListDelimiter, ParseError, SyntaxExpectation,
 };
 
@@ -592,12 +592,6 @@ fn parse_decl_list_init(
             .at(rhs_span))
         }
     }
-}
-
-/// Parse a single `idn, ... : type_spec` declaration.
-fn parse_decl(ts: &mut TokenStream) -> Result<ast::Decl, ParseError> {
-    let (names, typ) = parse_typed_names(ts)?;
-    Ok(ast::Decl { names, typ })
 }
 
 #[cfg(test)]

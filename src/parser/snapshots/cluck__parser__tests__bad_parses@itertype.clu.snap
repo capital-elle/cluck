@@ -6,4 +6,4 @@ input_file: src/parser/test_inputs/bad_inputs/itertype.clu
 src: |
   bad = proc (it: itertype () returns (int)) end bad
 err: |
-  unexpected token returns, expected identifier
+  unexpected token returns, expected comma or right paren at line 1, columns 29-36

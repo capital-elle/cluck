@@ -1,0 +1,1 @@
+p = proc (a: int,) end p

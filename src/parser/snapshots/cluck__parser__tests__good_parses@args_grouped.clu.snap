@@ -1,0 +1,42 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/args_grouped.clu
+---
+src: |
+  p = proc (a, b: int, flag: bool) end p
+res: |-
+  Module {
+      equates: [],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "p",
+                  parameters: [],
+                  restrictions: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "a",
+                              "b",
+                          ],
+                          typ: Int,
+                      },
+                      Decl {
+                          names: [
+                              "flag",
+                          ],
+                          typ: Bool,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+  }
