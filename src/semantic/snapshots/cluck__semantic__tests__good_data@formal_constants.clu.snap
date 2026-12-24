@@ -87,6 +87,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "range",
+                  operations: {
+                      "range$bounds",
+                  },
                   own_vars: [],
                   routines: [
                       Iterator(

@@ -16,6 +16,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "a",
+                  operations: {
+                      "a$g",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

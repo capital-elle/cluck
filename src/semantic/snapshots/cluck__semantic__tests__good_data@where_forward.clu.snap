@@ -371,6 +371,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "flag",
+                  operations: {
+                      "flag$test",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

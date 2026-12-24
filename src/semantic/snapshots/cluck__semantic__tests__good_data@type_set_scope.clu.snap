@@ -18,6 +18,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "box",
+                  operations: {
+                      "box$convert",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

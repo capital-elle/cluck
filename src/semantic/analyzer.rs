@@ -773,6 +773,11 @@ impl<'lib> Analyzer<'lib> {
         })?;
         Ok(Cluster {
             name: cluster.name.clone(),
+            operations: cluster
+                .operations
+                .iter()
+                .map(|op| format!("{}${}", cluster.name, op.node))
+                .collect(),
             own_vars,
             routines,
         })

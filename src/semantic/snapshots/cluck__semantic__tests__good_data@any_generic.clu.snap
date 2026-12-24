@@ -91,6 +91,11 @@ res: |-
           Cluster(
               Cluster {
                   name: "holder",
+                  operations: {
+                      "holder$add",
+                      "holder$get",
+                      "holder$make",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

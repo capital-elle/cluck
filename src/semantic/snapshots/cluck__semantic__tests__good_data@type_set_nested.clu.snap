@@ -22,6 +22,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "bag",
+                  operations: {
+                      "bag$make",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

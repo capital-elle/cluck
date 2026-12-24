@@ -467,9 +467,11 @@ impl Analyzer<'_> {
                     .collect();
                 let typ = op.signature.value_type();
                 if bindings.is_empty() {
+                    // Generic requirements can reference this record without a routine prototype.
                     let iterator = matches!(typ, TypeSpec::Iterator(_));
                     return Ok((
                         Source::Compiled {
+                            fingerprint: super::fingerprint::routine(&qualified, &[], &typ, &[]),
                             name: qualified,
                             iterator,
                         },
@@ -602,7 +604,11 @@ pub struct Record {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Source {
     Forward(usize),
-    Compiled { name: String, iterator: bool },
+    Compiled {
+        name: String,
+        iterator: bool,
+        fingerprint: u64,
+    },
     Generic(Instance),
     Builtin(ResolvedOp),
 }

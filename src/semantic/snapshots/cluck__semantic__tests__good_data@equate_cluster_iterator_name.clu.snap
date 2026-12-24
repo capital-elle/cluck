@@ -20,6 +20,9 @@ res: |-
           Cluster(
               Cluster {
                   name: "bag",
+                  operations: {
+                      "bag$items",
+                  },
                   own_vars: [],
                   routines: [
                       Iterator(

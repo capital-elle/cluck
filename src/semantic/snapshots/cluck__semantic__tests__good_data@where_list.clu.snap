@@ -25,6 +25,11 @@ res: |-
           Cluster(
               Cluster {
                   name: "list",
+                  operations: {
+                      "list$cons",
+                      "list$empty",
+                      "list$similar",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

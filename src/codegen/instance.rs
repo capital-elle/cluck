@@ -241,7 +241,7 @@ fn operations<'c>(
         let slots: Vec<_> = record.slots.iter().map(|&j| values[j].unwrap()).collect();
         values[i] = Some(match &record.source {
             Source::Forward(slot) => required(*slot, c)?,
-            Source::Compiled { name, iterator } => {
+            Source::Compiled { name, iterator, .. } => {
                 let symbol = if *iterator {
                     super::iter_symbol(name)
                 } else {

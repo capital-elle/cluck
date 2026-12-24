@@ -79,6 +79,16 @@ res: |-
           Cluster(
               Cluster {
                   name: "complex",
+                  operations: {
+                      "complex$add",
+                      "complex$create",
+                      "complex$equal",
+                      "complex$fetch",
+                      "complex$get_re",
+                      "complex$minus",
+                      "complex$set_re",
+                      "complex$store",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(
@@ -1267,6 +1277,11 @@ res: |-
           Cluster(
               Cluster {
                   name: "trit",
+                  operations: {
+                      "trit$create",
+                      "trit$equal",
+                      "trit$not",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(

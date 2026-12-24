@@ -33,6 +33,10 @@ res: |-
           Cluster(
               Cluster {
                   name: "tally",
+                  operations: {
+                      "tally$bump",
+                      "tally$total",
+                  },
                   own_vars: [
                       OwnVar {
                           vars: [

@@ -29,6 +29,10 @@ res: |-
           Cluster(
               Cluster {
                   name: "counter",
+                  operations: {
+                      "counter$bump",
+                      "counter$make",
+                  },
                   own_vars: [],
                   routines: [
                       Procedure(
