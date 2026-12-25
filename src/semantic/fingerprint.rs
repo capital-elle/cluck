@@ -3,7 +3,7 @@
 
 use super::instance::{Actual, Node};
 use super::requirements::Requirement;
-use super::sem_tree::{FormalId, Parameter, TypeSpec};
+use super::sem_tree::{Fields, FormalId, Parameter, RoutineType, TypeSpec};
 use std::collections::HashMap;
 
 pub(crate) fn routine(
@@ -77,49 +77,37 @@ pub(crate) fn type_key(typ: &TypeSpec, params: &[&Parameter], nodes: &mut Nodes)
         TypeSpec::String => h.byte(5),
         TypeSpec::Null => h.byte(6),
         TypeSpec::Stream => h.byte(7),
-        TypeSpec::Istream => h.byte(20),
-        TypeSpec::Any => h.byte(17),
-        TypeSpec::Date => h.byte(19),
-        TypeSpec::FileName => h.byte(18),
-        TypeSpec::Array(t) | TypeSpec::Sequence(t) => {
-            h.byte(if matches!(typ, TypeSpec::Array(_)) {
-                8
-            } else {
-                9
-            });
+        TypeSpec::Array(t) => {
+            h.byte(8);
             h.number(child(t));
         }
-        TypeSpec::Record(f) | TypeSpec::Struct(f) | TypeSpec::Oneof(f) | TypeSpec::Variant(f) => {
-            h.byte(match typ {
-                TypeSpec::Record(_) => 10,
-                TypeSpec::Struct(_) => 11,
-                TypeSpec::Oneof(_) => 12,
-                _ => 13,
-            });
-            for field in f.iter() {
-                h.bytes(field.name.as_bytes());
-                h.number(child(&field.typ));
-            }
+        TypeSpec::Sequence(t) => {
+            h.byte(9);
+            h.number(child(t));
         }
-        TypeSpec::Procedure(r) | TypeSpec::Iterator(r) => {
-            h.byte(if matches!(typ, TypeSpec::Procedure(_)) {
-                14
-            } else {
-                15
-            });
-            for types in [&r.args, &r.results] {
-                h.number(types.len() as u64);
-                for t in types {
-                    h.number(child(t))
-                }
-            }
-            for signal in &r.signals {
-                h.bytes(signal.name.as_bytes());
-                h.number(signal.types.len() as u64);
-                for t in &signal.types {
-                    h.number(child(t))
-                }
-            }
+        TypeSpec::Record(f) => {
+            h.byte(10);
+            h.fields(f, &mut child);
+        }
+        TypeSpec::Struct(f) => {
+            h.byte(11);
+            h.fields(f, &mut child);
+        }
+        TypeSpec::Oneof(f) => {
+            h.byte(12);
+            h.fields(f, &mut child);
+        }
+        TypeSpec::Variant(f) => {
+            h.byte(13);
+            h.fields(f, &mut child);
+        }
+        TypeSpec::Procedure(r) => {
+            h.byte(14);
+            h.routine_type(r, &mut child);
+        }
+        TypeSpec::Iterator(r) => {
+            h.byte(15);
+            h.routine_type(r, &mut child);
         }
         TypeSpec::Cluster(c) => {
             h.byte(16);
@@ -128,6 +116,10 @@ pub(crate) fn type_key(typ: &TypeSpec, params: &[&Parameter], nodes: &mut Nodes)
                 h.actual(arg, params, nodes);
             }
         }
+        TypeSpec::Any => h.byte(17),
+        TypeSpec::FileName => h.byte(18),
+        TypeSpec::Date => h.byte(19),
+        TypeSpec::Istream => h.byte(20),
     }
     if let Some(key) = key {
         nodes.insert(key, h.0);
@@ -149,6 +141,29 @@ pub(super) fn actual_key(arg: &Actual, params: &[&Parameter]) -> u64 {
 }
 
 impl Fingerprint {
+    fn fields(&mut self, fields: &Fields, child: &mut impl FnMut(&TypeSpec) -> u64) {
+        for field in fields.iter() {
+            self.bytes(field.name.as_bytes());
+            self.number(child(&field.typ));
+        }
+    }
+
+    fn routine_type(&mut self, r: &RoutineType, child: &mut impl FnMut(&TypeSpec) -> u64) {
+        self.types(&r.args, child);
+        self.types(&r.results, child);
+        for signal in &r.signals {
+            self.bytes(signal.name.as_bytes());
+            self.types(&signal.types, child);
+        }
+    }
+
+    fn types(&mut self, types: &[TypeSpec], child: &mut impl FnMut(&TypeSpec) -> u64) {
+        self.number(types.len() as u64);
+        for t in types {
+            self.number(child(t))
+        }
+    }
+
     fn actual(&mut self, arg: &Actual, params: &[&Parameter], nodes: &mut Nodes) {
         match arg {
             Actual::Type(t) => {
