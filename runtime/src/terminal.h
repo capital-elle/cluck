@@ -25,6 +25,7 @@ struct Terminal
     size_t last;
     KeyMode pending_mode;
     KeyMode queued_mode;
+    bool possible_image_prefix;
 };
 
 struct TerminalInput

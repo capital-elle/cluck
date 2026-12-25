@@ -27,6 +27,12 @@ using cluck::TerminalInput;
 RuntimeStream *terminals = nullptr;
 // Bound the text retained for redisplay even if output never ends a line.
 constexpr size_t redisplay_limit = 4096;
+#ifdef __APPLE__
+constexpr bool reprocesses_input = true;
+#else
+constexpr bool reprocesses_input = false;
+#endif
+
 volatile sig_atomic_t changed_fd = -1;
 volatile sig_atomic_t reading = 0;
 termios original{};
@@ -251,6 +257,17 @@ bool read_queued(int fd, TerminalInput *input, bool direct, const std::string_vi
 // a paste as a completed line. Keep those bytes separate from the edited CLU input.
 constexpr size_t pending_capacity = 4096;
 
+unsigned char translate_newline(unsigned char byte)
+{
+    if (byte == '\r' && (original.c_iflag & ICRNL)) {
+        return '\n';
+    }
+    if (byte == '\n' && (original.c_iflag & INLCR)) {
+        return '\r';
+    }
+    return byte;
+}
+
 KeyMode key_mode(const termios &mode, bool image)
 {
     if (image) {
@@ -266,6 +283,7 @@ struct Keys
     bool image;
     bool editing;
     int prefix = 0;
+    bool translate_newlines = false;
 
     bool begin()
     {
@@ -277,7 +295,17 @@ struct Keys
         } else {
             mode.c_lflag &= ~ICANON;
             if (editing) {
-                mode.c_lflag &= ~(ECHO | ECHONL | IEXTEN);
+                mode.c_lflag &= ~IEXTEN;
+            }
+            const bool replay = reprocesses_input && (original.c_lflag & ICANON);
+            if (editing || (replay && display_fd(terminal) >= 0)) {
+                mode.c_lflag &= ~(ECHO | ECHONL);
+            }
+            // Defer conflicting mappings to the bytes we actually read. XNU
+            // handles the unread tail on replay, and IGNCR still drops incoming CRs.
+            if (replay && (mode.c_iflag & INLCR) && (mode.c_iflag & (ICRNL | IGNCR))) {
+                mode.c_iflag &= ~(ICRNL | INLCR);
+                translate_newlines = true;
             }
         }
         mode.c_cc[VMIN] = 1;
@@ -317,6 +345,10 @@ struct Keys
                 prefix -= count;
             }
         } else {
+            if (translate_newlines) {
+                auto *bytes = terminal->pending;
+                std::transform(bytes, bytes + count, bytes, translate_newline);
+            }
             terminal->pending_mode = key_mode(active, image);
         }
         terminal->queued_mode = KeyMode::none;
@@ -333,23 +365,20 @@ struct Keys
                 }
             }
             *byte = terminal->pending[terminal->first++];
-            if (image || terminal->pending_mode != KeyMode::raw) {
+            // XNU skips ISTRIP during replay. Only high-bit bytes still need
+            // translation in an otherwise processed batch.
+            const bool unstripped = reprocesses_input && (original.c_iflag & ISTRIP) &&
+                                    (*byte & 0x80);
+            if (image || (terminal->pending_mode != KeyMode::raw && !unstripped)) {
                 return 1;
             }
-            // Only the image read requested raw input. Translate its tail on consumption.
             if (original.c_iflag & ISTRIP) {
                 *byte &= 0x7f;
             }
-            if (*byte == '\r') {
-                if (original.c_iflag & IGNCR) {
-                    continue;
-                }
-                if (original.c_iflag & ICRNL) {
-                    *byte = '\n';
-                }
-            } else if (*byte == '\n' && (original.c_iflag & INLCR)) {
-                *byte = '\r';
+            if (*byte == '\r' && (original.c_iflag & IGNCR)) {
+                continue;
             }
+            *byte = translate_newline(*byte);
             return 1;
         }
     }
@@ -469,12 +498,14 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
     const bool redisplay = screen >= 0 && !prompt.empty() && (original.c_lflag & ECHO);
     const bool pending =
         terminal->first != terminal->last || terminal->queued_mode != KeyMode::none;
-    const bool editing = !direct && (unit || redisplay || !canonical || pending || resuming);
+    const bool editing = !direct && (unit || redisplay || !canonical || pending || resuming ||
+                                     terminal->possible_image_prefix);
     bool complete = false;
     if (canonical && !pending && (direct || editing) &&
         !read_queued(fd, input, direct, unit, complete)) {
         return false;
     }
+    terminal->possible_image_prefix = false;
     Keys keys{terminal, fd, image, editing};
     if (!complete && !pending && (direct || editing) && !keys.begin()) {
         return false;
@@ -616,12 +647,22 @@ bool cluck::restore_terminal(Terminal *terminal, bool image)
             result = tcsetattr(changed_fd, TCSANOW, &original);
         } while (result != 0 && errno == EINTR);
         const int error = errno;
-        // Linux exposes any unread noncanonical tail as one record on restoration.
-        // Keep its mode even when another batch is still waiting in user space.
+        // FIONREAD triggers XNU's PENDIN processing under the restored settings.
+        // Linux instead exposes the unprocessed tail as one canonical record.
         if (result == 0 && terminal && (original.c_lflag & ICANON)) {
             int queued = 0;
-            if (ioctl(changed_fd, FIONREAD, &queued) == 0 && queued > 0) {
-                terminal->queued_mode = key_mode(active, image);
+            if (ioctl(changed_fd, FIONREAD, &queued) == 0) {
+                if (!reprocesses_input && queued > 0) {
+                    terminal->queued_mode = key_mode(active, image);
+                } else if (reprocesses_input && image && (original.c_iflag & ISTRIP)) {
+                    if (queued > 0) {
+                        terminal->queued_mode = key_mode(original, false);
+                    } else {
+                        // A high-bit CR can hide a partial line. Check for it on
+                        // refill, but let newly completed canonical records win.
+                        terminal->possible_image_prefix = true;
+                    }
+                }
             }
         }
         restore_handlers();

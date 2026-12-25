@@ -5,6 +5,9 @@
 
 #include <gtest/gtest.h>
 
+#ifdef __APPLE__
+#include <dlfcn.h>
+#endif
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/wait.h>
@@ -14,13 +17,20 @@
 #include <csignal>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 
 using cluck::test::make;
 using cluck::test::text_of;
 
 namespace
 {
+#ifdef CLUCK_WRAP_TCSETATTR
+int paste_master = -1;
+std::string_view paste;
+#endif
+
 class TerminalTest : public testing::Test
 {
   protected:
@@ -51,6 +61,9 @@ class TerminalTest : public testing::Test
 
     void TearDown() override
     {
+#ifdef CLUCK_WRAP_TCSETATTR
+        paste_master = -1;
+#endif
         clu_slot out{};
         if (input) {
             EXPECT_EQ(CLU_RT_stream_close(&out, input), 0u);
@@ -224,38 +237,232 @@ TEST_F(TerminalTest, PastedLinesKeepTheirEditingKeysAndEofAcrossModeChanges)
 
 #ifdef CLUCK_WRAP_TCSETATTR
 // Deliver a second batch after the last read, immediately before restoring canonical mode.
-int paste_master = -1;
+#ifdef __APPLE__
+const auto real_tcsetattr =
+    reinterpret_cast<decltype(&tcsetattr)>(dlsym(RTLD_NEXT, "tcsetattr"));
+extern "C" int tcsetattr(int fd, int action, const termios *mode)
+{
+    if (!real_tcsetattr) {
+        std::abort();
+    }
+#else
 extern "C" int __real_tcsetattr(int, int, const termios *);
 extern "C" int __wrap_tcsetattr(int fd, int action, const termios *mode)
 {
+    const auto real_tcsetattr = __real_tcsetattr;
+#endif
     if (paste_master != -1 && (mode->c_lflag & ICANON)) {
-        EXPECT_EQ(write(paste_master, "tx\177wo\n", 6), 6);
+        EXPECT_EQ(write(paste_master, paste.data(), paste.size()),
+                  static_cast<ssize_t>(paste.size()));
         paste_master = -1;
         pollfd ready{fd, POLLIN, 0};
         EXPECT_EQ(poll(&ready, 1, 1000), 1);
     }
-    return __real_tcsetattr(fd, action, mode);
+    return real_tcsetattr(fd, action, mode);
 }
 
 TEST_F(TerminalTest, KeysArrivingDuringRestorationFollowPendingKeysAndStillEdit)
 {
+    initial.c_lflag |= ECHO | ECHOE;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_prompt(&out, input, make("?")), 0u);
+    for (bool erase : {false, true}) {
+        std::jthread user([&] {
+            expect_output("?");
+            send(erase ? "one\nmid\n" : "one\n");
+        });
+        paste = erase ? "tx\177wo\n" : "two\n";
+        paste_master = master;
+        ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+        EXPECT_EQ(text_of(out.p), "one");
+        user.join();
+        expect_restored();
+        if (erase) {
+            ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+            EXPECT_EQ(text_of(out.p), "mid");
+        }
+        ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+        EXPECT_EQ(text_of(out.p), "two");
+#ifdef __APPLE__
+        expect_output(erase ? "one\r\ntx\b \bwo\r\n?mid\r\n?" : "one\r\ntwo\r\n?");
+#else
+        expect_output(erase ? "one\r\n?mid\r\n?tx\r\n?two\r\n" : "one\r\n?two\r\n");
+#endif
+        expect_quiet();
+        expect_restored();
+    }
+}
+
+TEST_F(TerminalTest, EditingRestorationTranslatesCarriageReturnsOnce)
+{
     initial.c_lflag |= ECHO;
+    initial.c_iflag |= ICRNL | INLCR;
+    initial.c_iflag &= ~IGNCR;
     ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
     clu_slot out{};
     ASSERT_EQ(CLU_RT_stream_set_prompt(&out, input, make("?")), 0u);
     std::jthread user([&] {
         expect_output("?");
-        send("one\nmid\n");
+        send("one\r");
     });
+    paste = "two\r";
     paste_master = master;
     ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
     EXPECT_EQ(text_of(out.p), "one");
-    expect_restored();
-    ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
-    EXPECT_EQ(text_of(out.p), "mid");
+    user.join();
+    const int saved = fcntl(slave, F_GETFL);
+    ASSERT_NE(saved, -1);
+    ASSERT_EQ(fcntl(slave, F_SETFL, saved | O_NONBLOCK), 0);
     ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
     EXPECT_EQ(text_of(out.p), "two");
+#ifdef __APPLE__
+    expect_output("one\r\ntwo\r\n?");
+#else
+    expect_output("one\r\n?two\r\n");
+#endif
+    expect_quiet();
     expect_restored();
+}
+
+TEST_F(TerminalTest, UnbufferedRestorationEchoesAndTranslatesOnce)
+{
+    initial.c_lflag |= ECHO;
+    initial.c_iflag |= ICRNL | INLCR;
+    initial.c_iflag &= ~IGNCR;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+    std::jthread user([&] {
+        expect_output("!");
+        send("x");
+    });
+    paste = "y\r";
+    paste_master = master;
+    for (char expected : {'x', 'y', '\n'}) {
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, expected);
+    }
+    user.join();
+    expect_output("xy\r\n");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, StripPreservesCanonicalQuotingAndEof)
+{
+    initial.c_iflag |= ISTRIP;
+    initial.c_lflag |= IEXTEN;
+    initial.c_cc[VLNEXT] = 22;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+    std::jthread user([&] {
+        expect_output("!");
+        send("x");
+    });
+    ASSERT_EQ(CLU_RT_stream_getc_image(&out, input), 0u);
+    EXPECT_EQ(out.b, 'x');
+    user.join();
+    const int flags = fcntl(slave, F_GETFL);
+    ASSERT_NE(flags, -1);
+    ASSERT_EQ(fcntl(slave, F_SETFL, flags | O_NONBLOCK), 0);
+    send("ab\026\177c\nab\004");
+    pollfd ready{slave, POLLIN, 0};
+    ASSERT_EQ(poll(&ready, 1, 1000), 1);
+    ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+    EXPECT_EQ(text_of(out.p), "ab\177c");
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'a');
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'b');
+    expect_restored();
+}
+
+TEST_F(TerminalTest, ImageRestorationStripsBeforeEditingAndNewlineTranslation)
+{
+    initial.c_iflag |= ICRNL | ISTRIP;
+    initial.c_iflag &= ~(IGNCR | INLCR);
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    for (auto [tail, expected] : {std::pair{"ab\377\r", "a"}, std::pair{"ab\215", "ab"},
+                                  std::pair{"ab\204", "ab"}}) {
+        ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+        std::jthread user([&] {
+            expect_output("!");
+            send("\370");
+        });
+        paste = tail;
+        paste_master = master;
+        ASSERT_EQ(CLU_RT_stream_getc_image(&out, input), 0u);
+        EXPECT_EQ(out.b, 0xf8);
+        user.join();
+        const int saved = fcntl(slave, F_GETFL);
+        ASSERT_NE(saved, -1);
+        ASSERT_EQ(fcntl(slave, F_SETFL, saved | O_NONBLOCK), 0);
+        ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+        EXPECT_EQ(text_of(out.p), expected);
+        ASSERT_EQ(fcntl(slave, F_SETFL, saved), 0);
+        expect_quiet();
+        expect_restored();
+    }
+}
+
+TEST_F(TerminalTest, ImageRestorationEchoesAndTranslatesTypeaheadOnce)
+{
+    initial.c_lflag |= ECHO | ECHOCTL;
+    clu_slot out{};
+#ifdef __APPLE__
+    constexpr auto eof_echo = "a^M^D\b\b";
+    // XNU echoes the original high byte before libcluck can apply ISTRIP.
+    constexpr auto strip_echo = "\341\r\n";
+#else
+    constexpr auto eof_echo = "a^M";
+    constexpr auto strip_echo = "a\r\n";
+#endif
+    struct Case {
+        tcflag_t flags;
+        bool line;
+    };
+    for (auto [flags, line] : {Case{ICRNL, false}, Case{ICRNL, true},
+                               Case{ICRNL | INLCR, false}, Case{ICRNL | INLCR, true},
+                               Case{ICRNL | ISTRIP, true}, Case{INLCR | IGNCR, false}}) {
+        SCOPED_TRACE(testing::Message() << "flags=" << flags << " line=" << line);
+        const bool eof = flags & IGNCR;
+        const bool strip = flags & ISTRIP;
+        initial.c_iflag &= ~(ICRNL | INLCR | IGNCR | ISTRIP);
+        initial.c_iflag |= flags;
+        ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+        ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, line), 0u);
+        ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+        std::jthread user([&] {
+            expect_output("!");
+            send(strip ? "\370" : "x");
+        });
+        paste = eof ? "a\n\004" : strip ? "\341\r" : "a\r";
+        paste_master = master;
+        ASSERT_EQ(CLU_RT_stream_getc_image(&out, input), 0u);
+        EXPECT_EQ(out.b, strip ? 0xf8 : 'x');
+        user.join();
+        expect_restored();
+        const int saved = fcntl(slave, F_GETFL);
+        ASSERT_NE(saved, -1);
+        ASSERT_EQ(fcntl(slave, F_SETFL, saved | O_NONBLOCK), 0);
+        if (line) {
+            ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+            EXPECT_EQ(text_of(out.p), "a");
+        } else {
+            ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+            EXPECT_EQ(out.b, 'a');
+            ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+            EXPECT_EQ(out.b, eof ? '\r' : '\n');
+        }
+        ASSERT_EQ(fcntl(slave, F_SETFL, saved), 0);
+        expect_output(eof ? eof_echo : strip ? strip_echo : "a\r\n");
+        expect_quiet();
+        expect_restored();
+    }
 }
 #endif
 
