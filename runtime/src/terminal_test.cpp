@@ -91,6 +91,10 @@ class TerminalTest : public testing::Test
     {
         termios after{};
         ASSERT_EQ(tcgetattr(slave, &after), 0);
+#ifdef PENDIN
+        // XNU sets this state bit when TCSANOW restores canonical mode.
+        after.c_lflag &= ~PENDIN;
+#endif
         EXPECT_EQ(after.c_lflag, initial.c_lflag);
         EXPECT_EQ(after.c_iflag, initial.c_iflag);
         EXPECT_EQ(after.c_oflag, initial.c_oflag);
