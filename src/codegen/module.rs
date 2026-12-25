@@ -2,9 +2,10 @@
 
 use std::collections::HashSet;
 
+use inkwell::llvm_sys::core::LLVMSetSection;
 use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType};
-use inkwell::values::{AnyValue, AnyValueEnum, FunctionValue, GlobalValue};
+use inkwell::values::{AnyValue, AnyValueEnum, AsValueRef, FunctionValue, GlobalValue};
 use inkwell::AddressSpace;
 
 use super::builtin::decode_word;
@@ -163,7 +164,10 @@ fn retain_external_references<'ctx>(
     let used = used.unwrap_or_else(|| {
         let global = context.module.add_global(entry.get_type(), None, USED);
         global.set_linkage(Linkage::Appending);
-        global.set_section(Some("llvm.metadata"));
+        // On a macOS host, inkwell's set_section rewrites this to ",llvm.metadata" whatever the
+        // target, and LLVM won't link appending globals whose sections differ.
+        // SAFETY: the global is live and the section name is a static C string.
+        unsafe { LLVMSetSection(global.as_value_ref(), c"llvm.metadata".as_ptr()) };
         global
     });
     used.set_initializer(&entry);
