@@ -5,13 +5,6 @@ edition = "2021"
 # MSRV: bounded by inkwell 0.10, which uses let chains.
 rust-version = "1.88"
 
-[lints.rust]
-# Homebrew's LLVM re-exported libunwind under an install name that didn't match its
-# on-disk path, so the macOS (Xcode 15+) linker printed a benign note on every link.
-# This was seen with llvm@17 and hasn't been re-checked since the move to LLVM 22.1.
-# Drop this allow if the note no longer appears on macOS.
-linker_messages = "allow"
-
 [dependencies]
 clap = { version = "4.6", features = ["derive"] }
 inkwell = { version = "0.10.0", features = ["llvm22-1-prefer-dynamic"] }
