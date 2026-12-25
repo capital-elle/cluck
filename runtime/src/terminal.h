@@ -11,7 +11,7 @@ namespace cluck
 struct RuntimeString;
 struct RuntimeStream;
 
-enum class KeyMode { none, raw, echoed, silent };
+enum class KeyMode { none, raw, echoed, newline_echoed, silent };
 
 struct Terminal
 {

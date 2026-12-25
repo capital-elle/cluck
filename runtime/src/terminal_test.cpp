@@ -29,6 +29,8 @@ namespace
 #ifdef CLUCK_WRAP_TCSETATTR
 int paste_master = -1;
 std::string_view paste;
+enum class PasteAt { restore, entry, mute, after_mute, before_mapping, live, final_restore, stop };
+PasteAt paste_at = PasteAt::restore;
 #endif
 
 class TerminalTest : public testing::Test
@@ -63,6 +65,7 @@ class TerminalTest : public testing::Test
     {
 #ifdef CLUCK_WRAP_TCSETATTR
         paste_master = -1;
+        paste_at = PasteAt::restore;
 #endif
         clu_slot out{};
         if (input) {
@@ -236,7 +239,7 @@ TEST_F(TerminalTest, PastedLinesKeepTheirEditingKeysAndEofAcrossModeChanges)
 }
 
 #ifdef CLUCK_WRAP_TCSETATTR
-// Deliver a second batch after the last read, immediately before restoring canonical mode.
+// Inject keystrokes on a specific side of a terminal mode change.
 #ifdef __APPLE__
 const auto real_tcsetattr =
     reinterpret_cast<decltype(&tcsetattr)>(dlsym(RTLD_NEXT, "tcsetattr"));
@@ -251,15 +254,583 @@ extern "C" int __wrap_tcsetattr(int fd, int action, const termios *mode)
 {
     const auto real_tcsetattr = __real_tcsetattr;
 #endif
-    if (paste_master != -1 && (mode->c_lflag & ICANON)) {
+    const bool canonical = mode->c_lflag & ICANON;
+#ifdef __APPLE__
+    if (paste_at == PasteAt::stop && !canonical && !(mode->c_lflag & ECHO)) {
+        const int peer = std::exchange(paste_master, -1);
+        paste_at = PasteAt::restore;
+        const int result = real_tcsetattr(fd, action, mode);
+        raise(SIGTSTP);
+        if (write(peer, "k", 1) != 1) {
+            _exit(2);
+        }
+        return result;
+    }
+#endif
+    const bool live = paste_at == PasteAt::live && !(mode->c_iflag & (ICRNL | INLCR));
+    const bool muted = paste_at == PasteAt::after_mute && !(mode->c_lflag & ECHO);
+    const bool mapping = paste_at == PasteAt::before_mapping && !(mode->c_iflag & (ICRNL | INLCR));
+    const bool entering = (paste_at == PasteAt::entry || live || muted) && !canonical;
+    const bool muting = paste_at == PasteAt::mute && !(mode->c_lflag & ECHO);
+    const bool final_restore = paste_at == PasteAt::final_restore;
+    const bool restoring = canonical && (paste_at == PasteAt::restore ||
+                                         (final_restore && (mode->c_lflag & ECHO)));
+    const int result = entering ? real_tcsetattr(fd, action, mode) : 0;
+    if (paste_master != -1 && (entering || muting || mapping || restoring)) {
+        paste_at = PasteAt::restore;
         EXPECT_EQ(write(paste_master, paste.data(), paste.size()),
                   static_cast<ssize_t>(paste.size()));
         paste_master = -1;
-        pollfd ready{fd, POLLIN, 0};
-        EXPECT_EQ(poll(&ready, 1, 1000), 1);
+        if (!final_restore) {
+            pollfd ready{fd, POLLIN, 0};
+            EXPECT_EQ(poll(&ready, 1, 1000), 1);
+        }
     }
-    return real_tcsetattr(fd, action, mode);
+    return entering ? result : real_tcsetattr(fd, action, mode);
 }
+
+#ifdef __APPLE__
+TEST_F(TerminalTest, UnbufferedNewlineEchoLeavesOtherKeysSilent)
+{
+    initial.c_lflag |= ECHONL;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+    std::jthread user([&] {
+        expect_output("!");
+        send("x\n");
+    });
+    for (char expected : {'x', '\n'}) {
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, expected);
+    }
+    user.join();
+    expect_output("\r\n");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, UnbufferedReadDoesNotRepeatReplayedNewlineEcho)
+{
+    initial.c_lflag |= ECHONL;
+    initial.c_iflag |= ISTRIP;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+    std::jthread user([&] {
+        expect_output("!");
+        send("x");
+    });
+    paste = "a\n";
+    paste_master = master;
+    ASSERT_EQ(CLU_RT_stream_getc_image(&out, input), 0u);
+    user.join();
+    expect_output("\r\n");
+    for (char expected : {'a', '\n'}) {
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, expected);
+    }
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, LiveCanonicalQuotingAfterEmptyImageRead)
+{
+    initial.c_iflag |= ISTRIP;
+    initial.c_lflag |= IEXTEN;
+    initial.c_cc[VLNEXT] = 22;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+    std::jthread user([&] {
+        expect_output("!");
+        send("x");
+        expect_output("?");
+        send("ab\026\177c\n");
+    });
+    ASSERT_EQ(CLU_RT_stream_getc_image(&out, input), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '?'), 0u);
+    ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+    EXPECT_EQ(text_of(out.p), "ab\177c");
+    expect_restored();
+}
+
+TEST_F(TerminalTest, EditingEchoesTypeaheadOnceWhenMutingTheTerminal)
+{
+    initial.c_lflag |= ECHO;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_prompt(&out, input, make("?")), 0u);
+    send("a");
+    expect_output("a");
+    paste = "b\n";
+    paste_master = master;
+    paste_at = PasteAt::mute;
+    ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+    EXPECT_EQ(text_of(out.p), "ab");
+    expect_output("b\r\n?");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadEchoesKeysOnEitherSideOfPrefixSampleOnce)
+{
+    initial.c_lflag |= ECHO;
+    initial.c_iflag &= ~(ICRNL | INLCR | IGNCR);
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    for (auto when : {PasteAt::entry, PasteAt::mute}) {
+        send("a");
+        expect_output("a");
+        paste = "b";
+        paste_master = master;
+        paste_at = when;
+        for (char expected : {'a', 'b'}) {
+            ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+            EXPECT_EQ(out.b, expected);
+        }
+        expect_output("b");
+        expect_quiet();
+        expect_restored();
+    }
+}
+
+TEST_F(TerminalTest, ReturnDuringDirectReadRestorationCompletesTheLine)
+{
+    initial.c_lflag |= ECHO;
+    initial.c_iflag |= ICRNL;
+    initial.c_iflag &= ~(INLCR | IGNCR);
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    send("x");
+    expect_output("x");
+    paste = "\r";
+    paste_master = master;
+    paste_at = PasteAt::final_restore;
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'x');
+    ASSERT_EQ(paste_master, -1);
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, true), 0u);
+    const int flags = fcntl(slave, F_GETFL);
+    ASSERT_NE(flags, -1);
+    ASSERT_EQ(fcntl(slave, F_SETFL, flags | O_NONBLOCK), 0);
+    ASSERT_EQ(CLU_RT_stream_getl(&out, input), 0u);
+    EXPECT_EQ(text_of(out.p), "");
+    expect_output("\r\n");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadEchoesEntirePasteBeforeNewInput)
+{
+    initial.c_lflag |= ECHO;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+    std::jthread user([&] {
+        expect_output("!");
+        send("ab");
+    });
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'a');
+    user.join();
+    expect_output("ab");
+    send("c");
+    expect_output("c");
+    for (char expected : {'b', 'c'}) {
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, expected);
+    }
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectRestoreIgnoresFreshCarriageReturn)
+{
+    initial.c_lflag |= ECHO | ECHOCTL;
+    initial.c_iflag |= INLCR | IGNCR;
+    initial.c_iflag &= ~ICRNL;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    send("x");
+    expect_output("x");
+    paste = "\ra\004";
+    paste_master = master;
+    paste_at = PasteAt::final_restore;
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'x');
+    ASSERT_EQ(paste_master, -1);
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'a');
+    expect_output("a^D\b\b");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadEchoesTranslatedNewlineWithoutDisplay)
+{
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_close(&out, output), 0u);
+    output = nullptr;
+    ASSERT_EQ(CLU_RT_stream_close(&out, input), 0u);
+    input = nullptr;
+    slave = open(ptsname(master), O_RDONLY | O_NOCTTY);
+    ASSERT_NE(slave, -1);
+    input = cluck::new_stream(fdopen(slave, "r"), true, false);
+    initial.c_lflag |= ECHONL;
+    initial.c_iflag |= ICRNL | INLCR;
+    initial.c_iflag &= ~IGNCR;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    paste = "\r";
+    paste_master = master;
+    paste_at = PasteAt::entry;
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, '\n');
+    expect_output("\r\n");
+    expect_quiet();
+
+    send("x");
+    paste = "y\r";
+    paste_master = master;
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'x');
+    ASSERT_EQ(paste_master, -1);
+    const int flags = fcntl(slave, F_GETFL);
+    ASSERT_NE(flags, -1);
+    ASSERT_EQ(fcntl(slave, F_SETFL, flags | O_NONBLOCK), 0);
+    for (char expected : {'y', '\n'}) {
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, expected);
+    }
+    expect_output("\r\n");
+    expect_quiet();
+
+    initial.c_lflag |= ECHO;
+    initial.c_iflag &= ~INLCR;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    send("x");
+    expect_output("x");
+    paste = "ab\r";
+    paste_master = master;
+    for (char expected : {'x', 'a', 'b', '\n'}) {
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, expected);
+    }
+    expect_output("ab\r\n");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, EmptyDirectReadPreservesInputArrivingDuringRestore)
+{
+    const int flags = fcntl(slave, F_GETFL);
+    ASSERT_NE(flags, -1);
+    ASSERT_EQ(fcntl(slave, F_SETFL, flags | O_NONBLOCK), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    for (bool echo : {true, false}) {
+        if (echo) {
+            initial.c_lflag |= ECHO;
+        } else {
+            initial.c_lflag &= ~ECHO;
+            initial.c_iflag |= ICRNL | INLCR;
+            initial.c_iflag &= ~IGNCR;
+        }
+        ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+        paste = echo ? "x" : "\r";
+        paste_master = master;
+        paste_at = PasteAt::restore;
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 3u);
+        ASSERT_EQ(paste_master, -1);
+        expect_restored();
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, echo ? 'x' : '\n');
+        if (echo) {
+            expect_output("x");
+        }
+        expect_quiet();
+        expect_restored();
+    }
+}
+
+TEST_F(TerminalTest, EmptyDirectReadReturnsKeyCollectedBeforeMute)
+{
+    initial.c_lflag |= ECHO;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    const int flags = fcntl(slave, F_GETFL);
+    ASSERT_NE(flags, -1);
+    ASSERT_EQ(fcntl(slave, F_SETFL, flags | O_NONBLOCK), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    paste = "a";
+    paste_master = master;
+    paste_at = PasteAt::mute;
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'a');
+    expect_output("a");
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 3u);
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadKeepsQuotedReturnAndMapsFollowingInput)
+{
+    initial.c_lflag |= IEXTEN;
+    initial.c_cc[VLNEXT] = 22;
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    for (auto flags : {ICRNL, IGNCR}) {
+        initial.c_iflag &= ~(ICRNL | IGNCR);
+        initial.c_iflag |= INLCR | flags;
+        ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+        ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+        std::jthread user([&] {
+            expect_output("!");
+            send("\026\r\rx");
+        });
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        ASSERT_EQ(out.b, '\r');
+        user.join();
+        if (flags == ICRNL) {
+            ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+            EXPECT_EQ(out.b, '\n');
+        }
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, 'x');
+        expect_restored();
+    }
+}
+
+TEST_F(TerminalTest, DirectReadKeepsReturnTypedWhileStopped)
+{
+    initial.c_iflag |= ICRNL | INLCR;
+    initial.c_iflag &= ~IGNCR;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    ASSERT_EQ(CLU_RT_stream_putc(&out, output, '!'), 0u);
+    const pid_t child = fork();
+    ASSERT_GE(child, 0);
+    if (child == 0) {
+        alarm(4);
+        if (setpgid(0, 0) != 0) {
+            _exit(3);
+        }
+        signal(SIGTSTP, SIG_DFL);
+        _exit(CLU_RT_stream_getc(&out, input) == 0 ? out.b : 1);
+    }
+    expect_output("!");
+    ASSERT_EQ(kill(child, SIGTSTP), 0);
+    int status = 0;
+    ASSERT_EQ(waitpid(child, &status, WUNTRACED), child);
+    ASSERT_TRUE(WIFSTOPPED(status));
+    expect_restored();
+    send("\r");
+    ASSERT_EQ(kill(child, SIGCONT), 0);
+    ASSERT_EQ(waitpid(child, &status, 0), child);
+    ASSERT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(WEXITSTATUS(status), '\n');
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadPreservesLiteralNextForTheFollowingKey)
+{
+    initial.c_lflag |= ECHO | IEXTEN;
+    initial.c_cc[VLNEXT] = 22;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    send("a\026");
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'a');
+    send("\177\n");
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 127);
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadKeepsStoppedOutputPaused)
+{
+    initial.c_lflag |= ECHO;
+    initial.c_iflag |= IXON | IXANY;
+    initial.c_cc[VSTOP] = 19;
+    initial.c_cc[VSTART] = 17;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    send("a");
+    expect_output("a");
+    send("\023");
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'a');
+    ASSERT_EQ(write(slave, "Q", 1), 1);
+    expect_quiet();
+    send("\021");
+    expect_output("Q");
+    expect_restored();
+}
+
+TEST_F(TerminalTest, ResumeDuringDirectHandoffKeepsEchoMuted)
+{
+    initial.c_lflag |= ECHO;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    send("x");
+    expect_output("x");
+    const pid_t child = fork();
+    ASSERT_GE(child, 0);
+    if (child == 0) {
+        alarm(4);
+        if (setpgid(0, 0) != 0) {
+            _exit(3);
+        }
+        signal(SIGTSTP, SIG_DFL);
+        paste_at = PasteAt::stop;
+        paste_master = master;
+        if (CLU_RT_stream_getc(&out, input) != 0 || out.b != 'x') {
+            _exit(1);
+        }
+        _exit(CLU_RT_stream_getc(&out, input) == 0 && out.b == 'k' ? 0 : 1);
+    }
+    int status = 0;
+    ASSERT_EQ(waitpid(child, &status, WUNTRACED), child);
+    ASSERT_TRUE(WIFSTOPPED(status));
+    EXPECT_EQ(WSTOPSIG(status), SIGTSTP);
+    expect_restored();
+    ASSERT_EQ(kill(child, SIGCONT), 0);
+    ASSERT_EQ(waitpid(child, &status, 0), child);
+    ASSERT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(WEXITSTATUS(status), 0);
+    expect_output("k");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, GetbufEchoesInputAtNoncanonicalEntry)
+{
+    initial.c_lflag |= ECHO;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    paste = "ab;";
+    paste_master = master;
+    paste_at = PasteAt::entry;
+    ASSERT_EQ(CLU_RT_stream_getbuf(&out, input, make(";")), 0u);
+    EXPECT_EQ(text_of(out.p), "ab");
+    expect_output("ab;");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadPreservesParityMarkedPrefixAcrossHandoff)
+{
+    initial.c_lflag |= ECHO;
+    initial.c_iflag |= PARMRK;
+    initial.c_iflag &= ~(ISTRIP | IGNPAR | IGNBRK);
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    const int flags = fcntl(slave, F_GETFL);
+    ASSERT_NE(flags, -1);
+    ASSERT_EQ(fcntl(slave, F_SETFL, flags | O_NONBLOCK), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    send("\377x");
+    for (unsigned char expected : std::string_view("\377\377x")) {
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, expected);
+    }
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadDoesNotReapplyInheritedPendingReplay)
+{
+    initial.c_lflag |= ECHO;
+    termios raw = initial;
+    raw.c_lflag &= ~(ICANON | ECHO);
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &raw), 0);
+    send("q");
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, 'q');
+    send("z");
+    expect_output("qz");
+    expect_quiet();
+    expect_restored();
+}
+
+TEST_F(TerminalTest, DirectReadKeepsEchoAndMappingAcrossHandoff)
+{
+    initial.c_lflag |= ECHO;
+    initial.c_iflag |= ICRNL | INLCR;
+    initial.c_iflag &= ~IGNCR;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    for (auto when : {PasteAt::after_mute, PasteAt::before_mapping}) {
+        const bool muted = when == PasteAt::after_mute;
+        send("x");
+        expect_output("x");
+        paste = muted ? "a" : "\r";
+        paste_master = master;
+        paste_at = when;
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        ASSERT_EQ(out.b, 'x');
+        ASSERT_EQ(paste_master, -1);
+        ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+        EXPECT_EQ(out.b, muted ? 'a' : '\n');
+        expect_output(muted ? "a" : "\r\n");
+        expect_quiet();
+        expect_restored();
+    }
+}
+
+TEST_F(TerminalTest, DirectHandoffPreservesTranslatedReturnAndIgnoresRawReturn)
+{
+    initial.c_iflag |= INLCR | IGNCR;
+    initial.c_iflag &= ~ICRNL;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    const int flags = fcntl(slave, F_GETFL);
+    ASSERT_NE(flags, -1);
+    ASSERT_EQ(fcntl(slave, F_SETFL, flags | O_NONBLOCK), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    for (auto when : {PasteAt::before_mapping, PasteAt::live}) {
+        send("x");
+        paste_master = master;
+        paste_at = when;
+        paste = "\r\nz";
+        for (char expected : {'x', '\r', 'z'}) {
+            ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+            EXPECT_EQ(out.b, expected);
+        }
+        expect_quiet();
+        expect_restored();
+    }
+}
+
+TEST_F(TerminalTest, TranslateKeysArrivingImmediatelyAfterSwitch)
+{
+    initial.c_iflag |= ICRNL | INLCR;
+    initial.c_iflag &= ~IGNCR;
+    ASSERT_EQ(tcsetattr(slave, TCSANOW, &initial), 0);
+    clu_slot out{};
+    ASSERT_EQ(CLU_RT_stream_set_input_buffered(&out, input, false), 0u);
+    paste = "\r";
+    paste_master = master;
+    paste_at = PasteAt::entry;
+    ASSERT_EQ(CLU_RT_stream_getc(&out, input), 0u);
+    EXPECT_EQ(out.b, '\n');
+    expect_restored();
+}
+#endif
 
 TEST_F(TerminalTest, KeysArrivingDuringRestorationFollowPendingKeysAndStillEdit)
 {

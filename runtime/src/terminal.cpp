@@ -1,4 +1,7 @@
 #include "terminal.h"
+#ifdef __APPLE__
+#include "terminal_darwin.h"
+#endif
 #include "stream_internal.h"
 #include "string_internal.h"
 
@@ -12,6 +15,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <climits>
 #include <csignal>
 #include <cstdint>
 #include <cstring>
@@ -273,7 +277,44 @@ KeyMode key_mode(const termios &mode, bool image)
     if (image) {
         return KeyMode::raw;
     }
-    return mode.c_lflag & ECHO ? KeyMode::echoed : KeyMode::silent;
+    if (mode.c_lflag & ECHO) {
+        return KeyMode::echoed;
+    }
+    return reprocesses_input && (mode.c_lflag & ECHONL) ? KeyMode::newline_echoed
+                                                        : KeyMode::silent;
+}
+
+bool echo_direct(const Terminal *terminal, int fd, std::string_view text)
+{
+    const auto write_echo = [text](int screen) {
+        if (original.c_lflag & ECHO) {
+            return echo_input(screen, text);
+        }
+        for (char byte : text) {
+            if (byte == '\n' && !display(screen, "\n")) {
+                return false;
+            }
+        }
+        return true;
+    };
+    const int screen = display_fd(terminal);
+    if (screen >= 0 || !reprocesses_input || !(original.c_lflag & ICANON)) {
+        return write_echo(screen);
+    }
+
+    // Redirected output can leave only a read-only tty. This temporary
+    // descriptor is for echo alone, never prompts or redisplay.
+    char path[PATH_MAX];
+    if (ttyname_r(fd, path, sizeof(path)) == 0) {
+        const int echo = open(path, O_WRONLY | O_NOCTTY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+        if (echo >= 0) {
+            if (terminal_device(echo) == terminal->device) {
+                write_echo(echo);
+            }
+            close(echo);
+        }
+    }
+    return true;
 }
 
 struct Keys
@@ -283,7 +324,29 @@ struct Keys
     bool image;
     bool editing;
     int prefix = 0;
-    bool translate_newlines = false;
+#ifdef __APPLE__
+    cluck::darwin::KeyReader reader{};
+
+    bool save_prefix()
+    {
+        while (prefix > 0) {
+            const size_t room = pending_capacity - terminal->last;
+            if (!room) {
+                errno = EOVERFLOW;
+                return false;
+            }
+            const auto count = read_input(fd, terminal->pending + terminal->last,
+                                          std::min<size_t>(room, prefix));
+            if (count <= 0) {
+                return false;
+            }
+            terminal->last += count;
+            terminal->pending_mode = key_mode(original, false);
+            prefix -= count;
+        }
+        return true;
+    }
+#endif
 
     bool begin()
     {
@@ -295,17 +358,12 @@ struct Keys
         } else {
             mode.c_lflag &= ~ICANON;
             if (editing) {
-                mode.c_lflag &= ~IEXTEN;
-            }
-            const bool replay = reprocesses_input && (original.c_lflag & ICANON);
-            if (editing || (replay && display_fd(terminal) >= 0)) {
-                mode.c_lflag &= ~(ECHO | ECHONL);
-            }
-            // Defer conflicting mappings to the bytes we actually read. XNU
-            // handles the unread tail on replay, and IGNCR still drops incoming CRs.
-            if (replay && (mode.c_iflag & INLCR) && (mode.c_iflag & (ICRNL | IGNCR))) {
-                mode.c_iflag &= ~(ICRNL | INLCR);
-                translate_newlines = true;
+                mode.c_lflag &= ~(ECHO | ECHONL | IEXTEN);
+#ifdef __APPLE__
+                if (original.c_lflag & ICANON) {
+                    mode.c_lflag |= original.c_lflag & (ECHO | ECHONL);
+                }
+#endif
             }
         }
         mode.c_cc[VMIN] = 1;
@@ -313,11 +371,16 @@ struct Keys
         if (!change_mode(fd, mode)) {
             return false;
         }
-        // An incomplete canonical line only becomes visible after the mode switch.
-        // Sample it before flushing the prompt so new keystrokes get their own echo.
         if ((original.c_lflag & ICANON) && ioctl(fd, FIONREAD, &prefix) != 0) {
             prefix = 0;
         }
+#ifdef __APPLE__
+        if (!image && editing && (original.c_lflag & ICANON) && reader.needs_handoff(original)) {
+            // Replaying a PARMRK prefix expands literal 0xff bytes again.
+            terminal->first = terminal->last = 0;
+            return save_prefix() && reader.handoff(fd, active, prefix) && save_prefix();
+        }
+#endif
         return true;
     }
 
@@ -329,9 +392,39 @@ struct Keys
         if (!queued && changed_fd == -1 && !begin()) {
             return -1;
         }
+#ifdef __APPLE__
+        if (terminal->first < terminal->last) {
+            return terminal->last - terminal->first;
+        }
+#endif
         const size_t limit = prefix > 0 ? std::min<size_t>(prefix, pending_capacity)
                                         : pending_capacity;
+#ifdef __APPLE__
+        const ssize_t count =
+            reader.read_batch(read_input, fd, terminal->pending, limit, prefix, original);
+        // Only XNU knows which keys were quoted or typed while stopped. Keep
+        // its echo and mappings through the read, then protect the unread tail
+        // from replay even when a nonblocking read found no input.
+        const int error = errno;
+        if (!queued && !image && !editing && (original.c_lflag & ICANON) &&
+            (count > 0 || (count < 0 && (error == EAGAIN || error == EWOULDBLOCK))) &&
+            reader.needs_handoff(original)) {
+            terminal->first = 0;
+            terminal->last = count > 0 ? count : 0;
+            terminal->pending_mode = key_mode(original, false);
+            if (ioctl(fd, FIONREAD, &prefix) != 0 || !save_prefix() ||
+                !reader.handoff(fd, active, prefix) || !save_prefix()) {
+                return -1;
+            }
+            if (terminal->last) {
+                return terminal->last;
+            }
+            errno = error;
+            return -1;
+        }
+#else
         const ssize_t count = read_input(fd, terminal->pending, limit);
+#endif
         if (count < 0) {
             return count;
         }
@@ -345,11 +438,13 @@ struct Keys
                 prefix -= count;
             }
         } else {
-            if (translate_newlines) {
+            terminal->pending_mode = key_mode(active, image);
+#ifdef __APPLE__
+            if (reader.translate_newlines) {
                 auto *bytes = terminal->pending;
                 std::transform(bytes, bytes + count, bytes, translate_newline);
             }
-            terminal->pending_mode = key_mode(active, image);
+#endif
         }
         terminal->queued_mode = KeyMode::none;
         return count;
@@ -485,6 +580,16 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
     if (!reserve(input, 4096) || tcgetattr(fd, &original) != 0) {
         return false;
     }
+#ifdef __APPLE__
+    // PENDIN is a request to replay the current queue, not a persistent setting.
+    if (original.c_lflag & PENDIN) {
+        int queued;
+        if (ioctl(fd, FIONREAD, &queued) != 0) {
+            return false;
+        }
+        original.c_lflag &= ~PENDIN;
+    }
+#endif
     std::string_view prompt;
     if (terminal->length) {
         prompt = {terminal->unfinished, terminal->length};
@@ -498,17 +603,26 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
     const bool redisplay = screen >= 0 && !prompt.empty() && (original.c_lflag & ECHO);
     const bool pending =
         terminal->first != terminal->last || terminal->queued_mode != KeyMode::none;
-    const bool editing = !direct && (unit || redisplay || !canonical || pending || resuming ||
-                                     terminal->possible_image_prefix);
+    bool editing = !direct && (unit || redisplay || !canonical || pending || resuming);
+    const bool probe = !direct && !editing && canonical && terminal->possible_image_prefix;
     bool complete = false;
-    if (canonical && !pending && (direct || editing) &&
+    if (canonical && !pending && (direct || editing || probe) &&
         !read_queued(fd, input, direct, unit, complete)) {
         return false;
     }
     terminal->possible_image_prefix = false;
-    Keys keys{terminal, fd, image, editing};
-    if (!complete && !pending && (direct || editing) && !keys.begin()) {
-        return false;
+    Keys keys{terminal, fd, image, editing || probe};
+    if (!complete && !pending && (direct || editing || probe)) {
+        if (!keys.begin()) {
+            return false;
+        }
+        if (probe) {
+            // With no hidden image bytes, leave quoting and editing to the tty.
+            editing = keys.prefix > 0 || terminal->first < terminal->last;
+            if (!editing && !cluck::restore_terminal()) {
+                return false;
+            }
+        }
     }
     if (!flush_terminal(terminal)) {
         return false;
@@ -537,8 +651,12 @@ bool refill(RuntimeStream *stream, bool image, const std::string_view *unit)
                                 input->bytes[0] == original.c_cc[VEOF]);
     input->end = input->eof ? 0 : count;
     if (!image && direct && input->end) {
-        if ((original.c_lflag & ECHO) && terminal->pending_mode != KeyMode::echoed &&
-            !echo_input(display_fd(terminal), {reinterpret_cast<char *>(input->bytes), 1})) {
+        const bool newline_echo = reprocesses_input && (original.c_lflag & ICANON) &&
+                                  (original.c_lflag & ECHONL) && input->bytes[0] == '\n' &&
+                                  terminal->pending_mode != KeyMode::newline_echoed;
+        if (((original.c_lflag & ECHO) || newline_echo) &&
+            terminal->pending_mode != KeyMode::echoed &&
+            !echo_direct(terminal, fd, {reinterpret_cast<const char *>(input->bytes), 1})) {
             return false;
         }
         if (input->bytes[0] == '\n') {
