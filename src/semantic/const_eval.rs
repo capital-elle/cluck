@@ -2126,7 +2126,7 @@ fn apply_char(op: CharOp, args: &[ConstValue]) -> Result<ConstValue, SemanticErr
 
 /// Apply an operation that libcluck implements, computing what the runtime function would.
 fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
-    use ConstValue::{Bool, Char, Int, Real, String};
+    use ConstValue::{Bool, Char, Int, Real, Sequence, String};
     match (op.op().owner, op.op().name, values) {
         (BuiltinType::String, "size", [String(s)]) => byte_count(s.0.len()).map(Int),
         (BuiltinType::String, "empty", [String(s)]) => Ok(Bool(s.0.is_empty())),
@@ -2159,6 +2159,21 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
                 .map(CluString::from)
                 .map(String)
         }
+        (BuiltinType::String, "s2sc", [String(s)]) => {
+            if s.0.len() > MAX_CONSTANT_EXPANSION_SIZE {
+                return Err(expansion_too_large());
+            }
+            let chars = s.0.iter().map(|&byte| Char(CluChar(byte))).collect();
+            new_sequence(&TypeSpec::Char, chars)
+        }
+        (BuiltinType::String, "sc2s", [Sequence { elems, .. }]) => elems
+            .iter()
+            .map(|elem| match elem {
+                Char(c) => Ok(c.0),
+                _ => Err(SemanticError::InvalidState),
+            })
+            .collect::<Result<Vec<u8>, _>>()
+            .map(|bytes| String(CluString::from(bytes))),
         (BuiltinType::Int, "parse", [String(s)]) => int_parse(&s.0).map(Int),
         (BuiltinType::Int, "unparse", [Int(i)]) => {
             Ok(String(CluString::from(i.to_string().into_bytes())))

@@ -384,6 +384,26 @@ fn sequence_equates_are_folded_at_compile_time() {
 }
 
 #[test]
+fn string_and_sequence_conversions_are_folded_as_the_runtime_does() {
+    let (stdout, code) = build_and_run(
+        "start_up = proc () returns (int)
+             source = \"a\\000\\377z\"
+             letters = string$s2sc(source)
+             text = string$sc2s(letters)
+             given: string := source
+             from_run_time: sequence[char] := string$s2sc(given)
+             out: stream := stream$primary_output()
+             if letters = from_run_time cand text = string$sc2s(from_run_time) then
+                 stream$putl(out, \"same\")
+             end
+             return (char$c2i(letters[3]) - string$size(text))
+         end start_up\n",
+    );
+    assert_eq!(stdout, "same\n");
+    assert_eq!(code, Some(251));
+}
+
+#[test]
 fn equated_oneofs_keep_their_tags_and_nested_payloads() {
     let (stdout, code) = build_and_run(
         r#"choice = oneof[text: string, empty: null, data: record[x: int]]

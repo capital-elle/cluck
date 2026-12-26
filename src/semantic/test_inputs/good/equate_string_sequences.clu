@@ -1,0 +1,12 @@
+% string$s2sc and string$sc2s fold in equates, keeping every byte.
+split = string$s2sc
+
+start_up = proc() returns (string)
+    letters = split("a\000\377")
+    none = string$s2sc("")
+    text = string$sc2s(sequence[char]$addh(letters, 'z'))
+    blank = string$sc2s(none)
+    s: sequence[char] := letters
+    e: sequence[char] := none
+    return (text || blank)
+end start_up
