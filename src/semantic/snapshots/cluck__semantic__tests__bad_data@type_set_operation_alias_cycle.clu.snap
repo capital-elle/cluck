@@ -10,4 +10,4 @@ src: |
       m = t$f[1]}
   p = proc () end p
 err: |
-  equate 'n' depends on itself at line 1, columns 20-21
+  equate 'm' depends on itself at line 4, columns 9-15

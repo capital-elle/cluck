@@ -1,4 +1,20 @@
 need = proc [t: type] (x: t) where t has lt: proctype (t, t) returns (bool) end need
+both = proc [a, b: type] () where a has lt: proctype (a, a) returns (bool),
+                                  b has copy: proctype (b) returns (b) end both
+bag = cluster [t: type] is srt, apply
+    rep = int
+    srt = proc () where t has lt: proctype (t, t) returns (bool) end srt
+    apply = proc [a: type] () where a has lt: proctype (a, a) returns (bool) end apply
+end bag
 p = proc [u: type] (x: u)
     where u in {s | s has lt: proctype (s, s) returns (bool); f = need[s]}
 end p
+ordered = {s | s has lt: proctype (s, s) returns (bool)
+    inner = {v | v has copy: proctype (v) returns (v)
+        k = (both[s, v])}
+    other = {v | v has copy: proctype (v) returns (v)
+        k = bag[v]$apply[s]}
+    g = need[a]
+    a = s
+    h = bag[s]$srt}
+q = proc [u: type] () where u in ordered end q

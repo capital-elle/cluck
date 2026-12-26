@@ -10,4 +10,4 @@ src: |
       at = array[u]}
   p = proc () end p
 err: |
-  equate 'n' depends on itself at line 1, columns 23-24
+  equate 'c' depends on itself at line 3, columns 9-16

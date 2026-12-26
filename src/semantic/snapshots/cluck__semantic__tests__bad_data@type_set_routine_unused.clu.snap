@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_routine_unused.clu
+---
+src: |
+  need = proc [t: type] (x: t) where t has lt: proctype (t, t) returns (bool) end need
+  ops = {s | s has eq: proctype (s, s) returns (bool)
+      f = need[s]}
+  p = proc () end p
+err: |
+  'need' requires 's$lt': type s has no operation 'lt' at line 3, columns 14-15
