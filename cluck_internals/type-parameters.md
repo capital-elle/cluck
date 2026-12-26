@@ -91,6 +91,15 @@ parameter. Section 8.1 treats type sets separately, so cluck gives the binder a 
 even if its spelling matches an outer name. Reject duplicate local definitions and use of a
 type set as a value or type.
 
+Check every routine that a type set's equates select at the definition, even if nothing uses the
+set. The binder has only its own set's `has` operations, and the same holds for the binder of an
+enclosing set. This covers `s$lt`, a built-in like `array[s]$copy` that needs `s$copy`, a generic
+routine like `need[s]` and a cluster operation like `bag[s]$srt`. A `where` clause that uses the set
+cannot supply a missing operation. Check a cluster type that mentions the binder, such as `bag[s]`
+in `pack: proctype (s) returns (bag[s])`, where `u in ...` expands the set, with the whole `where`
+clause in scope. Thus `u in {s | s has pack: ...}, u has lt: ...` is legal even if `bag` requires
+`lt` and the set omits it.
+
 Use one operation resolver for `has`, expanded `in` restrictions, built-in requirements and
 sugared calls such as `x[i]`. For a formal, look only in its declared requirements. For a
 cluster, select an exported operation, supply its actuals, check its own restrictions and
