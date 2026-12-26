@@ -801,7 +801,9 @@ mod tests {
 
         assert_eq!(
             library.process_module("module", &module),
-            Err(LibraryError::DuplicateName("duplicate".to_owned()))
+            Err(LibraryError::Semantic(SemanticError::DuplicateSymbol(
+                "duplicate".to_owned()
+            )))
         );
         assert_eq!(library, before);
         assert_eq!(

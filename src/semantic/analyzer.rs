@@ -627,8 +627,8 @@ impl<'lib> Analyzer<'lib> {
         Ok(desugar::desugar_module(module?))
     }
 
-    /// Note a module's clusters, and check in source order that no equate shares its name with
-    /// another equate or a definition, reporting the second of the two.
+    /// Note a module's clusters, and check in source order that no two equates or definitions
+    /// share a name, reporting the second of the two.
     fn process_module_scope(&mut self, ast: &ast::Module) -> Result<(), SemanticError> {
         self.module_clusters = ast
             .components
@@ -651,8 +651,7 @@ impl<'lib> Analyzer<'lib> {
                 }
             }
             let name = item.node.name();
-            definitions.insert(name);
-            if equates.contains(name) {
+            if !definitions.insert(name) || equates.contains(name) {
                 return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(item.span));
             }
         }
