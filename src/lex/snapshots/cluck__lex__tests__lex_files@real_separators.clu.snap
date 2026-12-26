@@ -8,6 +8,11 @@ src: |
   1.0 then
   1e3% comment
   end
+  cand .5
+  1.0 .5
+  x% comment
+  .5
+  p.x
 tokens: |-
   [
       RealLiteral(
@@ -29,4 +34,27 @@ tokens: |-
           1000.0,
       ),
       End,
+      Cand,
+      RealLiteral(
+          0.5,
+      ),
+      RealLiteral(
+          1.0,
+      ),
+      RealLiteral(
+          0.5,
+      ),
+      Identifier(
+          "x",
+      ),
+      RealLiteral(
+          0.5,
+      ),
+      Identifier(
+          "p",
+      ),
+      Dot,
+      Identifier(
+          "x",
+      ),
   ]

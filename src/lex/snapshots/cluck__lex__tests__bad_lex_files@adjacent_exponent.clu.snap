@@ -1,0 +1,8 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/adjacent_exponent.clu
+---
+src: |
+  1e+3.5
+err: 'Located { error: MissingSeparatorBeforeReal, span: SourceSpan { start: SourcePosition { line: 1, column: 5, offset: 4 }, end: SourcePosition { line: 1, column: 6, offset: 5 } } }'

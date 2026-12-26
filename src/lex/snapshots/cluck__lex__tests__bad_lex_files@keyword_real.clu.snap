@@ -1,0 +1,10 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/keyword_real.clu
+---
+src: |
+  p = proc()
+      if true cand.5 = .5 then return end
+  end p
+err: 'Located { error: MissingSeparatorBeforeReal, span: SourceSpan { start: SourcePosition { line: 2, column: 17, offset: 27 }, end: SourcePosition { line: 2, column: 18, offset: 28 } } }'

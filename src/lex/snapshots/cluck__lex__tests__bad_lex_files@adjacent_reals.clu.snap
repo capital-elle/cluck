@@ -1,0 +1,8 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/adjacent_reals.clu
+---
+src: |
+  1.0.5
+err: 'Located { error: MissingSeparatorBeforeReal, span: SourceSpan { start: SourcePosition { line: 1, column: 4, offset: 3 }, end: SourcePosition { line: 1, column: 5, offset: 4 } } }'
