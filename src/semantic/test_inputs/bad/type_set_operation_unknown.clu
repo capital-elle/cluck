@@ -1,0 +1,4 @@
+p = proc [u: type] ()
+    where u has g: proctype (),
+          u in {u | u has f: proctype (); alias = u$g}
+end p

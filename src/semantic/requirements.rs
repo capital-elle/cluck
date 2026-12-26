@@ -46,6 +46,22 @@ fn add_requirement(
     Ok(())
 }
 
+/// Find the operation `id$name[actuals]` among `requirements`, with its slot.
+pub(super) fn find_requirement<'r>(
+    requirements: impl Iterator<Item = &'r Requirement>,
+    id: &FormalId,
+    name: &str,
+    actuals: &[Actual],
+) -> Result<(usize, &'r Requirement), SemanticError> {
+    requirements
+        .enumerate()
+        .find(|(_, r)| *r.formal == *id && r.name == name && r.actuals == actuals)
+        .ok_or_else(|| SemanticError::UnknownOperation {
+            typ: id.name.clone(),
+            name: format!("{name}{}", Arguments(actuals)),
+        })
+}
+
 pub(super) type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -309,13 +325,7 @@ impl Analyzer<'_> {
         name: &str,
         actuals: &[Actual],
     ) -> Result<(usize, &Requirement), SemanticError> {
-        self.requirements(&self.signature_scope)
-            .enumerate()
-            .find(|(_, r)| *r.formal == *id && r.name == name && r.actuals == actuals)
-            .ok_or_else(|| SemanticError::UnknownOperation {
-                typ: id.name.clone(),
-                name: format!("{name}{}", Arguments(actuals)),
-            })
+        find_requirement(self.requirements(&self.signature_scope), id, name, actuals)
     }
 
     pub(super) fn check_requirements(

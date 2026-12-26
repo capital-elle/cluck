@@ -1,0 +1,5 @@
+ops = {u | u has f[n]: proctype (u)
+    t = u
+    n = m
+    m = t$f[1]}
+p = proc () end p

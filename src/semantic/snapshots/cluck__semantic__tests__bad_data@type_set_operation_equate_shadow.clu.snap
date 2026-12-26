@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_operation_equate_shadow.clu
+---
+src: |
+  ops = {u | u has f[inner]: proctype (u)
+      inner = {v | v has g: proctype (v)
+          u = int
+          a = u$add}}
+  p = proc () end p
+err: |
+  a type set cannot be used as an argument at line 1, columns 20-25

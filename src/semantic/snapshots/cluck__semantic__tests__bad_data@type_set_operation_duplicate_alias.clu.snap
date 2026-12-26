@@ -1,0 +1,15 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_operation_duplicate_alias.clu
+---
+src: |
+  ops = {u | u has f[n]: proctype (u)
+      n = inner
+      inner = {v | v has g: proctype (v)
+          t = u
+          t = int
+          a = t$add}}
+  p = proc () end p
+err: |
+  duplicate symbol 't' at line 5, columns 9-16

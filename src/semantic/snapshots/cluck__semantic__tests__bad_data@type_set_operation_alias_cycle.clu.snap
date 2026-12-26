@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_operation_alias_cycle.clu
+---
+src: |
+  ops = {u | u has f[n]: proctype (u)
+      t = u
+      n = m
+      m = t$f[1]}
+  p = proc () end p
+err: |
+  equate 'n' depends on itself at line 1, columns 20-21
