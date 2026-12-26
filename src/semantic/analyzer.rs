@@ -640,11 +640,7 @@ impl<'lib> Analyzer<'lib> {
         let mut equates = HashMap::new();
         for group in &ast.equates {
             for equate in &group.equates {
-                let name = &equate.node.name;
-                if Library::builtin_type(name).is_some() {
-                    return Err(SemanticError::DuplicateSymbol(name.clone()).at(equate.span));
-                }
-                equates.insert(name.as_str(), (group.before, equate.span));
+                equates.insert(equate.node.name.as_str(), (group.before, equate.span));
             }
         }
         for (index, item) in ast.components.iter().enumerate() {

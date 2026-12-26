@@ -1,0 +1,9 @@
+stamp = proc () returns (date)
+    return (date$create(5, 1, 1978, 1, 2, 3))
+end stamp
+
+date = int
+
+later = proc (d: date) returns (date)
+    return (d + 1)
+end later

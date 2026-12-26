@@ -386,8 +386,8 @@ impl Library {
         self.definitions.get(abs_name).map(String::as_str)
     }
 
-    /// Cluck reserves built-in library types at module scope. CLU §13 otherwise permits
-    /// purely local definitions, including module equates that hide file equates.
+    /// Top-level definitions and equate files can't reuse these names. CLU §13 permits purely
+    /// local definitions, so module equates and routine-local names can.
     pub(super) fn builtin_type(name: &str) -> Option<&'static Binding> {
         match name {
             "date" => Some(&Binding::Type(TypeSpec::Date)),
