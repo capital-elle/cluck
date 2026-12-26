@@ -1,0 +1,4 @@
+ops = {u | u has copy: proctype (u) returns (u)
+    inner = {v | v has equal: proctype (v, v) returns (bool)
+        both = record[x: u, y: v]$copy}}
+p = proc () end p

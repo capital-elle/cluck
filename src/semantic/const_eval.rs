@@ -269,8 +269,9 @@ fn operations_key(binder: &str) -> String {
     format!("{binder}$")
 }
 
-/// The operations keys of the equates that alias a name with one, such as `a` in `a = s`, so
-/// that `a$f` also selects an operation of the binder.
+/// The operations keys of the equates whose value mentions a name with one, such as `a` in
+/// `a = s` or `at` in `at = array[s]`, so that `a$f` and `at$copy` also select or require an
+/// operation of the binder.
 fn aliases(
     binder: Option<&str>,
     equates: &[ast::SpannedEquate],
@@ -284,42 +285,34 @@ fn aliases(
         .collect();
     // A duplicate name, or one that repeats the binder, aliases nothing, so that evaluating the
     // group reports the duplicate.
-    let targets: HashMap<&str, &str> = equates
+    let local: HashMap<&str, usize> = equates
         .iter()
-        .filter(|equate| !duplicates.contains(equate.node.name.as_str()))
-        .filter_map(|equate| match &equate.node.value {
-            ast::Constant::Name(name) => Some((equate.node.name.as_str(), name.node.as_str())),
-            ast::Constant::Type(ast::TypeSpec::Named(name)) => {
-                Some((equate.node.name.as_str(), name.as_str()))
-            }
-            _ => None,
-        })
+        .enumerate()
+        .filter(|(_, equate)| !duplicates.contains(equate.node.name.as_str()))
+        .map(|(i, equate)| (equate.node.name.as_str(), i))
         .collect();
-    let mut resolved: HashMap<&str, Option<usize>> = HashMap::new();
-    for &start in targets.keys() {
-        let mut path = vec![];
-        let mut on_path = HashSet::new();
-        let mut name = start;
-        let node = loop {
-            if let Some(&node) = resolved.get(name) {
-                break node;
+    let mut node = vec![None; equates.len()];
+    let mut users = vec![vec![]; equates.len()];
+    for &i in local.values() {
+        let mut direct = None;
+        constant_names(&equates[i].node.value, &mut |name| match local.get(name) {
+            Some(&j) => users[j].push(i),
+            None => direct = direct.or_else(|| index(&operations_key(name))),
+        });
+        node[i] = direct;
+    }
+    let mut work: Vec<_> = (0..equates.len()).filter(|&i| node[i].is_some()).collect();
+    while let Some(j) = work.pop() {
+        for &i in &users[j] {
+            if node[i].is_none() {
+                node[i] = node[j];
+                work.push(i);
             }
-            if !on_path.insert(name) {
-                break None;
-            }
-            path.push(name);
-            match targets.get(name) {
-                Some(&target) => name = target,
-                None => break index(&operations_key(name)),
-            }
-        };
-        for name in path {
-            resolved.insert(name, node);
         }
     }
-    resolved
+    local
         .into_iter()
-        .filter_map(|(name, node)| Some((operations_key(name), node?)))
+        .filter_map(|(name, i)| Some((operations_key(name), node[i]?)))
         .collect()
 }
 
@@ -502,11 +495,13 @@ fn collect_references(
                     ast::Primary::TypeOperation {
                         typ, parameters, ..
                     } => {
-                        if let ast::TypeSpec::Named(name) = typ {
+                        // A built-in operation can require an operation of a component, as
+                        // array[u]$copy requires u$copy, so any binder in the type counts.
+                        type_names(typ, &mut |name| {
                             if let Some(i) = index(&operations_key(name)) {
                                 found.push((i, exp.span));
                             }
-                        }
+                        });
                         collect_type_references(typ, exp.span, index, found);
                         for arg in parameters {
                             collect_constant(&arg.node, arg.span, index, found);
@@ -533,6 +528,68 @@ fn collect_references(
                 work.push(left);
             }
         }
+    }
+}
+
+/// Call `f` with each name in a type, including the names in a cluster instance's arguments,
+/// without looking inside expressions.
+fn type_names(typ: &ast::TypeSpec, f: &mut dyn FnMut(&str)) {
+    match typ {
+        ast::TypeSpec::Named(name) => f(name),
+        ast::TypeSpec::Instance(name, args) => {
+            f(name);
+            for arg in args {
+                constant_names(&arg.node, f);
+            }
+        }
+        ast::TypeSpec::Array(inner) | ast::TypeSpec::Sequence(inner) => type_names(inner, f),
+        ast::TypeSpec::Iterator(iter) => {
+            for typ in iter
+                .args
+                .iter()
+                .chain(&iter.yields)
+                .chain(iter.signals.iter().flat_map(|s| &s.types))
+            {
+                type_names(typ, f);
+            }
+        }
+        ast::TypeSpec::Procedure(proc) => {
+            for typ in proc
+                .args
+                .iter()
+                .chain(&proc.returns)
+                .chain(proc.signals.iter().flat_map(|s| &s.types))
+            {
+                type_names(typ, f);
+            }
+        }
+        ast::TypeSpec::Oneof(fields)
+        | ast::TypeSpec::Variant(fields)
+        | ast::TypeSpec::Record(fields)
+        | ast::TypeSpec::Struct(fields) => {
+            for field in fields {
+                type_names(&field.typ, f);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The names in a constant that can denote a type, as `type_names` finds them. A cluster
+/// instance such as `box[u]` is parsed as a bracketed expression.
+fn constant_names(value: &ast::Constant, f: &mut dyn FnMut(&str)) {
+    match value {
+        ast::Constant::Name(name) => f(&name.node),
+        ast::Constant::Type(typ) => type_names(typ, f),
+        ast::Constant::Bracketed(exp) => {
+            if let ast::Expression::Primary(ast::Primary::Instance(name, args)) = &exp.node {
+                f(name);
+                for arg in args {
+                    constant_names(&arg.node, f);
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1055,19 +1112,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
     ) -> Result<ConstValue, SemanticError> {
         if let TypeSpec::Parameter(id) = owner {
             let args = self.operation_arguments(params)?;
-            let set = std::iter::successors(Some(self), |scope| scope.parent)
-                .find(|scope| scope.binder == Some(id));
-            let (slot, op) = match set {
-                // While the set's declarations are being resolved, an operation they select is
-                // not yet declared, as in a where clause.
-                Some(set) => super::requirements::find_requirement(
-                    set.requirements.iter().flatten(),
-                    id,
-                    name,
-                    &args,
-                )?,
-                None => self.analyzer.required_operation(id, name, &args)?,
-            };
+            let (slot, op) = self.required_operation(id, name, &args)?;
             return Ok(ConstValue::Routine {
                 typ: op.typ.clone(),
                 routine: RoutineName::Required(id.clone(), slot),
@@ -1086,7 +1131,30 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 );
             }
         }
-        self.analyzer.operation_constant(owner, name, params)
+        self.analyzer.operation_constant(self, owner, name, params)
+    }
+
+    /// Find `id$name[actuals]` among the operations declared by the type set that binds `id`,
+    /// or else in the enclosing routine's where clause.
+    pub(super) fn required_operation(
+        &self,
+        id: &FormalId,
+        name: &str,
+        actuals: &[Actual],
+    ) -> Result<(usize, &Requirement), SemanticError> {
+        let set = std::iter::successors(Some(self), |scope| scope.parent)
+            .find(|scope| scope.binder.is_some_and(|binder| **binder == *id));
+        match set {
+            // While the set's declarations are being resolved, an operation they select is not
+            // yet declared, as in a where clause.
+            Some(set) => super::requirements::find_requirement(
+                set.requirements.iter().flatten(),
+                id,
+                name,
+                actuals,
+            ),
+            None => self.analyzer.required_operation(id, name, actuals),
+        }
     }
 
     /// The rep a type in the group sees: the group's own, in a cluster's group, or else the
@@ -2821,6 +2889,28 @@ mod tests {
             let err = module.expect_err(&format!("expected {bad_literal} to underflow"));
             assert_eq!(err.to_string(), "real literal underflows");
         }
+    }
+
+    #[test]
+    fn collect_references_visits_nested_type_arguments_once() {
+        let mut expr = Spanned::new(Expression::Primary(Primary::Identifier("x".into())), None);
+        for _ in 0..10 {
+            let typ = TypeSpec::Instance(
+                "box".into(),
+                vec![Spanned::new(Constant::Expression(expr), None)],
+            );
+            expr = Spanned::new(
+                Expression::Primary(Primary::TypeOperation {
+                    typ,
+                    name: "g".into(),
+                    parameters: vec![],
+                }),
+                None,
+            );
+        }
+        let mut found = vec![];
+        collect_references(&expr, &|name| (name == "x").then_some(0), &mut found);
+        assert_eq!(found, vec![(0, None)]);
     }
 
     #[test]

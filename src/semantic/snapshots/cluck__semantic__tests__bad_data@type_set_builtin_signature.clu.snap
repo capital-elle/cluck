@@ -1,0 +1,11 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_builtin_signature.clu
+---
+src: |
+  ops = {u | u has copy: proctype (u) returns (bool)
+      ac = array[u]$copy}
+  p = proc () end p
+err: |
+  element requires 'u$copy' with type proctype(u) returns(u), got proctype(u) returns(Bool) at line 2, columns 10-23

@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_builtin_missing.clu
+---
+src: |
+  ops = {u | u has equal: proctype (u, u) returns (bool)
+      ac = array[u]$copy}
+  p = proc [t: type] ()
+      where t has copy: proctype (t) returns (t), t in ops
+  end p
+err: |
+  element requires 'u$copy': type u has no operation 'copy' at line 2, columns 10-23

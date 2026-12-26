@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_builtin_inner.clu
+---
+src: |
+  ops = {u | u has copy: proctype (u) returns (u)
+      inner = {v | v has equal: proctype (v, v) returns (bool)
+          both = record[x: u, y: v]$copy}}
+  p = proc () end p
+err: |
+  field 'y' requires 'v$copy': type v has no operation 'copy' at line 3, columns 16-39
