@@ -156,7 +156,7 @@ fn results_items_and_fields_convert_to_the_types_of_their_variables() {
                  for y in int$from_to(n, n) do end
              end
              stream$putl(out, string$append(int$unparse(force[int](y)), force[char](x)))
-             % A grouped value is evaluated once for each field (§10.6.3).
+             % A grouped value is evaluated once for each field (sec. 10.6.3).
              p: pair := pair${b, a: counter$next()}
              p.a := p.b * 10 + force[int](p.a)
              stream$putl(out, int$unparse(force[int](p.a)))

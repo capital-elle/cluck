@@ -20,6 +20,7 @@ pub enum LexicalError {
         span: SourceSpan,
     },
     InvalidIdentifier(String),
+    InvalidCommentCharacter,
     #[default]
     InvalidToken,
 }
@@ -32,6 +33,12 @@ impl fmt::Display for LexicalError {
                 write!(
                     f,
                     "invalid identifier '{s}' (identifiers cannot start with a digit)"
+                )
+            }
+            LexicalError::InvalidCommentCharacter => {
+                write!(
+                    f,
+                    "comments may contain only printing ASCII characters and horizontal tabs"
                 )
             }
             LexicalError::InvalidToken => write!(f, "invalid token"),
@@ -195,6 +202,20 @@ mod tests {
             lex_src_or_die("Total TOTAL total"),
             vec![Token::Identifier("total".to_owned()); 3]
         );
+    }
+
+    #[test]
+    fn invalid_comment_consumes_the_line_but_highlights_only_the_first_error() {
+        let src = "x % a\rhidden\x7f\r\ny";
+        let mut tokens = lex_src(src);
+        assert_eq!(tokens.next(), Some(Ok(Token::Identifier("x".into()))));
+        assert_eq!(
+            tokens.next(),
+            Some(Err(
+                LexicalError::InvalidCommentCharacter.at(SourceSpan::from_byte_range(src, 5..6))
+            ))
+        );
+        assert_eq!(tokens.next(), Some(Ok(Token::Identifier("y".into()))));
     }
 
     #[test]

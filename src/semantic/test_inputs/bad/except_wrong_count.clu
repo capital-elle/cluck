@@ -1,4 +1,4 @@
-% Manual §12.2: int$div signals zero_divide with no values.
+% Manual sec. 12.2: int$div signals zero_divide with no values.
 p = proc (y: int)
     x: int := 3 / y
         except when zero_divide (z: int): return end

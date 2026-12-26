@@ -6,7 +6,7 @@ input_file: src/semantic/test_inputs/equate_files/bad/local_after_external_use.c
 equ: |
   max_size = 100
 src: |
-  % CLU §8.1: a name used as an external reference may not be used for any other purpose.
+  % CLU sec. 8.1: a name used as an external reference may not be used for any other purpose.
   start_up = proc() returns (int)
       n: int := max_size
       begin

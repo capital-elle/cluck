@@ -8,7 +8,7 @@ equ: |
   flag = true
 src: |
   % A module equate and a local variable may reuse file equate names, as a module may reuse the
-  % name of an external procedure (CLU §8.1), so long as no routine also uses the file equate.
+  % name of an external procedure (CLU sec. 8.1), so long as no routine also uses the file equate.
   max_size = 5
 
   start_up = proc() returns (int)

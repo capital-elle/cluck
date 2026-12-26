@@ -1,7 +1,7 @@
 //! Define CLU tokens, token categories, operator precedence, and source lexing.
 
 use super::literal::{CluChar, CluReal, CluString};
-use super::LexicalError;
+use super::{LexicalError, SourceSpan};
 use logos::Logos;
 
 use std::fmt;
@@ -684,15 +684,24 @@ pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     all_tokens.into_iter().map(|t| t.unwrap()).collect()
 }
 
-fn skip_comment(lex: &mut logos::Lexer<Token>) -> logos::Skip {
+fn skip_comment(lex: &mut logos::Lexer<Token>) -> Result<logos::Skip, LexicalError> {
     // Only LF and CRLF end a comment. A bare CR must not expose commented-out code.
+    let body_start = lex.span().end;
     let rest = lex.remainder();
     let body = match rest.split_once('\n') {
         Some((line, _)) => line.strip_suffix('\r').unwrap_or(line),
         None => rest,
     };
     lex.bump(body.len());
-    logos::Skip
+    if let Some((offset, ch)) = body
+        .char_indices()
+        .find(|(_, ch)| !matches!(ch, ' '..='~' | '\t'))
+    {
+        let start = body_start + offset;
+        let span = SourceSpan::from_byte_range(lex.source(), start..start + ch.len_utf8());
+        return Err(LexicalError::InvalidCommentCharacter.at(span));
+    }
+    Ok(logos::Skip)
 }
 
 /// Parse a real literal while preserving whether its significand had any nonzero digit.

@@ -1,0 +1,8 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/comment_non_ascii.clu
+---
+src: |
+  % café
+err: 'Located { error: InvalidCommentCharacter, span: SourceSpan { start: SourcePosition { line: 1, column: 6, offset: 5 }, end: SourcePosition { line: 1, column: 7, offset: 7 } } }'

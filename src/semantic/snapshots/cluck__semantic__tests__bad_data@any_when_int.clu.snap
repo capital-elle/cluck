@@ -4,7 +4,7 @@ expression: s
 input_file: src/semantic/test_inputs/bad/any_when_int.clu
 ---
 src: |
-  % A handler's types must equal the exception's (CLU §12.2), so any doesn't accept an int.
+  % A handler's types must equal the exception's (CLU sec. 12.2), so any doesn't accept an int.
   fail = proc () signals (bad(int))
       signal bad(1)
   end fail
