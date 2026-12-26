@@ -370,7 +370,9 @@ fn dependency_order(
     let mut visits = vec![Visit::Unvisited; references.len()];
     let mut order = Vec::with_capacity(references.len());
     let mut stack: Vec<(usize, usize)> = vec![];
-    for root in 0..references.len() {
+    // A nested set checks its routines as it is evaluated, and they can require the binder's
+    // operations. Visiting the declarations first resolves them before any set they don't name.
+    for root in (equates.len()..references.len()).chain(0..equates.len()) {
         if visits[root] != Visit::Unvisited {
             continue;
         }
@@ -737,6 +739,8 @@ pub(super) struct Evaluator<'a, 'lib> {
     requirements: Option<Vec<Requirement>>,
     // A use of the set may supply more requirements for the binder in bag[s].
     pending_checks: RefCell<Vec<ast::Spanned<Check>>>,
+    /// Requirements of routines such as need[s], checked once the set's declarations resolve.
+    routine_checks: RefCell<Vec<ast::Spanned<Check>>>,
     index: HashMap<&'a str, usize>,
     /// The values of the group's equates evaluated so far.
     values: Vec<Option<EquateValue>>,
@@ -791,6 +795,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             binder: None,
             requirements: None,
             pending_checks: RefCell::default(),
+            routine_checks: RefCell::default(),
             index: HashMap::new(),
             values: vec![],
         }
@@ -866,6 +871,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                     ast::Constant::Expression(_) => true,
                 };
             let first_check = self.pending_checks.get_mut().len();
+            let first_routine_check = self.routine_checks.get_mut().len();
             let value = if defer {
                 let key = key(&equate.node.name);
                 if let Some(target) = self.alias_target(&equate.node.value) {
@@ -879,7 +885,9 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 self.equate(&equate.node.value)
                     .map_err(|e| e.at(equate.span))?
             };
-            for check in &mut self.pending_checks.get_mut()[first_check..] {
+            let checks = &mut self.pending_checks.get_mut()[first_check..];
+            let routine_checks = &mut self.routine_checks.get_mut()[first_routine_check..];
+            for check in checks.iter_mut().chain(routine_checks) {
                 check.span = check.span.or(equate.span);
             }
             self.values[i] = Some(value);
@@ -952,6 +960,14 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         local.cluster = self.cluster;
         local.binder = Some(&id);
         local.evaluate_set_group(&set.equates, &set.declarations, interface)?;
+        for check in local.routine_checks.take() {
+            let bindings = check.node.bindings();
+            let operations = self
+                .analyzer
+                .check_requirements(Some(&local), &check.node.name, &bindings)
+                .map_err(|e| e.at(check.span))?;
+            self.analyzer.record_operations(&operations);
+        }
         Ok(Arc::new(TypeSet {
             binder: super::sem_tree::Parameter::Type(id.clone()),
             requirements: local.requirements.ok_or(SemanticError::InvalidState)?,
@@ -1016,32 +1032,49 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             .iter()
             .zip(&cluster.actuals)
             .collect();
-        self.check_requirements(name, &bindings, span)
-            .map_err(|e| e.at(span))?;
+        match self.binder_scope(&bindings) {
+            Some(scope) => scope
+                .pending_checks
+                .borrow_mut()
+                .push(ast::Spanned::new(Check::new(name, &bindings), span)),
+            None => {
+                self.analyzer
+                    .check_requirements(None, name, &bindings)
+                    .map_err(|e| e.at(span))?;
+            }
+        }
         Ok(TypeSpec::Cluster(cluster))
     }
 
+    /// Check the requirements of routine `name` instantiated with `bindings`. If they mention a
+    /// type set's binder, the set checks them against its own declarations once they resolve.
     pub(super) fn check_requirements(
         &self,
         name: &str,
         bindings: Bindings<'_>,
         span: Option<SourceSpan>,
     ) -> Result<super::requirements::Operations, SemanticError> {
-        for scope in std::iter::successors(Some(self), |scope| scope.parent) {
-            if let Some(id) = scope.binder {
-                if bindings
+        match self.binder_scope(bindings) {
+            Some(scope) => {
+                scope
+                    .routine_checks
+                    .borrow_mut()
+                    .push(ast::Spanned::new(Check::new(name, bindings), span));
+                Ok(Default::default())
+            }
+            None => self.analyzer.check_requirements(None, name, bindings),
+        }
+    }
+
+    /// The innermost type set whose binder `bindings` mention.
+    fn binder_scope(&self, bindings: Bindings<'_>) -> Option<&Self> {
+        std::iter::successors(Some(self), |scope| scope.parent).find(|scope| {
+            scope.binder.is_some_and(|id| {
+                bindings
                     .iter()
                     .any(|(_, a)| a.as_type().is_some_and(|t| t.mentions(id)))
-                {
-                    scope
-                        .pending_checks
-                        .borrow_mut()
-                        .push(ast::Spanned::new(Check::new(name, bindings), span));
-                    return Ok(Default::default());
-                }
-            }
-        }
-        self.analyzer.check_requirements(name, bindings)
+            })
+        })
     }
 
     fn actuals(&self, name: &str, args: &[Argument]) -> Result<Vec<Actual>, SemanticError> {

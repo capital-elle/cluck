@@ -66,7 +66,7 @@ pub(super) type Bindings<'a> = &'a [(&'a Parameter, &'a Actual)];
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Check {
-    name: String,
+    pub(super) name: String,
     bindings: Vec<(Parameter, Actual)>,
 }
 
@@ -79,6 +79,10 @@ impl Check {
                 .map(|&(p, a)| (p.clone(), a.clone()))
                 .collect(),
         }
+    }
+
+    pub(super) fn bindings(&self) -> Vec<(&Parameter, &Actual)> {
+        self.bindings.iter().map(|(p, a)| (p, a)).collect()
     }
 }
 
@@ -144,7 +148,7 @@ impl Analyzer<'_> {
                     }
                 }
                 let bindings: Vec<_> = args.iter().map(|(p, a)| (p, a)).collect();
-                self.check_requirements(&check.node.name, &bindings)
+                self.check_requirements(None, &check.node.name, &bindings)
                     .map_err(|e| e.at(use_span))?;
             }
             for req in &set.requirements {
@@ -328,15 +332,18 @@ impl Analyzer<'_> {
         find_requirement(self.requirements(&self.signature_scope), id, name, actuals)
     }
 
+    /// Resolve what routine `name` requires of `bindings`. With an `evaluator`, a type set's
+    /// binder has the operations its set declares.
     pub(super) fn check_requirements(
         &self,
+        evaluator: Option<&Evaluator>,
         name: &str,
         bindings: Bindings<'_>,
     ) -> Result<Operations, SemanticError> {
         if self.defers_constants() {
             return Ok(Operations::default());
         }
-        self.resolve_operations(None, self.needs(name, bindings)?)
+        self.resolve_operations(evaluator, self.needs(name, bindings)?)
     }
 
     fn needs(&self, name: &str, bindings: Bindings<'_>) -> Result<Vec<Need>, SemanticError> {

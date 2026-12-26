@@ -14,4 +14,4 @@ src: |
           f = bag[s]$srt}
   end p
 err: |
-  'bag$srt' requires 'u$lt': type u has no operation 'lt' at line 8, columns 9-23
+  'bag$srt' requires 's$lt': type s has no operation 'lt' at line 8, columns 9-23
