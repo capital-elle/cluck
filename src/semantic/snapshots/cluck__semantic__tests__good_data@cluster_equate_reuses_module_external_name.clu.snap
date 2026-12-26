@@ -1,0 +1,183 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/cluster_equate_reuses_module_external_name.clu
+---
+src: |
+  % As in pclu, the module equates' use of `other` ends with their group, so a later cluster may
+  % bind the name locally.
+  shown = other
+
+  other = cluster is make
+      rep = int
+      make = proc () returns (cvt)
+          return (0)
+      end make
+  end other
+
+  bag = cluster is create
+      rep = int
+      other = 3
+      create = proc () returns (cvt)
+          return (other)
+      end create
+  end bag
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "other",
+                  operations: {
+                      "other$make",
+                  },
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "other$make",
+                              parameters: [],
+                              arg_list: [],
+                              returns: [
+                                  Cluster(
+                                      "other",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "other",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  0,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "bag",
+                  operations: {
+                      "bag$create",
+                  },
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "bag$create",
+                              parameters: [],
+                              arg_list: [],
+                              returns: [
+                                  Cluster(
+                                      "bag",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "bag",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  3,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "bag",
+          Cluster {
+              name: "bag",
+              routines: {
+                  "create": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "bag",
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "other",
+          Cluster {
+              name: "other",
+              routines: {
+                  "make": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "other",
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "bag",
+          "test_module",
+      ),
+      (
+          "other",
+          "test_module",
+      ),
+  ]

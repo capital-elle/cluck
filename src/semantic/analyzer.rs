@@ -662,20 +662,29 @@ impl<'lib> Analyzer<'lib> {
     /// Bind the equates that come just before definition `index`. Module equates stay in effect
     /// to the end of the file, so the definitions after them can use them too.
     ///
-    /// As in pclu, a later group may bind a name that an earlier group used externally. Each
-    /// equate is resolved where it appears, so the earlier one keeps its external meaning.
+    /// As in pclu, a group's external names are forgotten when the group ends, so a later group
+    /// or routine may bind a name that an earlier group used externally. Each equate is resolved
+    /// where it appears, so the earlier one keeps its external meaning.
     fn bind_module_equates(
         &mut self,
         ast: &ast::Module,
         index: usize,
     ) -> Result<(), SemanticError> {
-        for group in ast.equates.iter().filter(|g| g.before == index) {
-            // Module equates live outside any routine, so they don't populate `proc_local_names`.
-            for (name, value) in const_eval::evaluate_equates(self, &group.equates)? {
-                self.bind_equate(name, value);
-            }
-        }
-        Ok(())
+        let outer_external_refs = std::mem::take(self.proc_external_refs.get_mut());
+        let result = ast
+            .equates
+            .iter()
+            .filter(|g| g.before == index)
+            .try_for_each(|group| {
+                // Module equates live outside any routine, so they don't populate
+                // `proc_local_names`.
+                for (name, value) in const_eval::evaluate_equates(self, &group.equates)? {
+                    self.bind_equate(name, value);
+                }
+                Ok(())
+            });
+        *self.proc_external_refs.get_mut() = outer_external_refs;
+        result
     }
 
     /// Process a module's components, collecting prototypes for external routines.
@@ -963,10 +972,8 @@ impl<'lib> Analyzer<'lib> {
         &mut self,
         analyze: impl FnOnce(&mut Self) -> Result<T, SemanticError>,
     ) -> Result<T, SemanticError> {
-        // The module's equates belong to the procedure's module (CLU §12), so their external
-        // references start the procedure's.
         let outer_scope = std::mem::take(&mut self.signature_scope);
-        let outer_external_refs = self.proc_external_refs.borrow().clone();
+        let outer_external_refs = std::mem::take(self.proc_external_refs.get_mut());
         let outer_local_names = std::mem::take(&mut self.proc_local_names);
         let result = analyze(self);
         let result = result.and_then(|value| self.check_external_refs().map(|()| value));

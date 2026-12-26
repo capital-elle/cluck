@@ -1,5 +1,5 @@
-% The module's equates belong to every module in the file, so a name they use externally can't be
-% a cluster's equate (CLU 8.1).
+% As in pclu, the module equates' use of `other` ends with their group, so a later cluster may
+% bind the name locally.
 shown = other
 
 other = cluster is make
