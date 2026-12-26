@@ -627,7 +627,8 @@ impl<'lib> Analyzer<'lib> {
         Ok(desugar::desugar_module(module?))
     }
 
-    /// Note a module's clusters, and check that no procedure or cluster has the name of an equate.
+    /// Note a module's clusters, and check in source order that no equate shares its name with
+    /// another equate or a definition, reporting the second of the two.
     fn process_module_scope(&mut self, ast: &ast::Module) -> Result<(), SemanticError> {
         self.module_clusters = ast
             .components
@@ -637,21 +638,22 @@ impl<'lib> Analyzer<'lib> {
                 ast::TopLevelItem::Procedure(_) | ast::TopLevelItem::Iterator(_) => None,
             })
             .collect();
-        let mut equates = HashMap::new();
-        for group in &ast.equates {
-            for equate in &group.equates {
-                equates.insert(equate.node.name.as_str(), (group.before, equate.span));
-            }
-        }
+        let mut equates = HashSet::new();
+        let mut definitions = HashSet::new();
+        let mut groups = ast.equates.iter().peekable();
         for (index, item) in ast.components.iter().enumerate() {
+            while let Some(group) = groups.next_if(|g| g.before == index) {
+                for equate in &group.equates {
+                    let name = equate.node.name.as_str();
+                    if definitions.contains(name) || !equates.insert(name) {
+                        return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(equate.span));
+                    }
+                }
+            }
             let name = item.node.name();
-            if let Some(&(before, equate_span)) = equates.get(name) {
-                let second = if before > index {
-                    equate_span
-                } else {
-                    item.span
-                };
-                return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(second));
+            definitions.insert(name);
+            if equates.contains(name) {
+                return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(item.span));
             }
         }
         Ok(())

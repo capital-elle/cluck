@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_named_like_definition_twice.clu
+---
+src: |
+  x = 1
+  x = proc () end x
+  x = 2
+  last = proc () end last
+err: |
+  duplicate symbol 'x' at line 2, columns 1-2
