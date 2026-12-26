@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_struct_missing_field.clu
+---
+src: |
+  point = struct[x, y: int]
+  origin = point${x: 0}
+
+  start_up = proc()
+  end start_up
+err: |
+  missing field 'y' for type Struct({x: Int, y: Int}) at line 2, columns 10-22

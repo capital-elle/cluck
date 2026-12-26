@@ -1,6 +1,6 @@
 ---
 source: src/semantic/mod.rs
-assertion_line: 64
+assertion_line: 67
 expression: s
 input_file: src/semantic/test_inputs/bad/equate_sequence_too_large.clu
 ---
@@ -9,4 +9,4 @@ src: |
       q = sequence[int]$fill(65537, 0)
   end start_up
 err: |
-  constant evaluation failed: expansion exceeds 65536 sequence elements and oneof constructors combined at line 2, columns 9-37
+  constant evaluation failed: expansion exceeds 65536 sequence elements, struct fields and oneof constructors combined at line 2, columns 9-37

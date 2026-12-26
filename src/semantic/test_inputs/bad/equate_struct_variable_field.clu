@@ -1,0 +1,3 @@
+start_up = proc(n: int)
+    p = struct[x: int]${x: n}
+end start_up

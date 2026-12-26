@@ -1,0 +1,5 @@
+point = struct[x: int]
+origin = point${x: 0, z: 1}
+
+start_up = proc()
+end start_up

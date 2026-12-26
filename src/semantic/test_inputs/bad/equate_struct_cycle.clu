@@ -1,0 +1,5 @@
+node = struct[next: any]
+loop = node${next: loop}
+
+start_up = proc()
+end start_up

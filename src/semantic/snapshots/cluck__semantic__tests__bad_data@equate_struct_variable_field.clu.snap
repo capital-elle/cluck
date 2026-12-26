@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_struct_variable_field.clu
+---
+src: |
+  start_up = proc(n: int)
+      p = struct[x: int]${x: n}
+  end start_up
+err: |
+  'n' cannot be used in a constant expression at line 2, columns 28-29

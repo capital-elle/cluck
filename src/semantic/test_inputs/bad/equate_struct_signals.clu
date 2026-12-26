@@ -1,0 +1,5 @@
+point = struct[x, y: int]
+broken = point${x: 1, y: 1 / 0}
+
+start_up = proc()
+end start_up

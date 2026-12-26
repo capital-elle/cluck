@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_struct_signals.clu
+---
+src: |
+  point = struct[x, y: int]
+  broken = point${x: 1, y: 1 / 0}
+
+  start_up = proc()
+  end start_up
+err: |
+  constant evaluation failed: int$div signals zero_divide at line 2, columns 26-31

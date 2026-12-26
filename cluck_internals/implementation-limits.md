@@ -4,7 +4,7 @@ These limits are specific to cluck. The CLU language definition does not prescri
 
 ## Constant values in equates
 
-Cluck evaluates equates at compile time. Each time a procedure uses a constant sequence or
+Cluck evaluates equates at compile time. Each time a procedure uses a constant sequence, struct, or
 `oneof`, the compiler generates code to rebuild the value. A short expression such as
 `sequence[int]$fill(1000000, 0)` could therefore generate a million calls at each use.
 
@@ -13,8 +13,8 @@ intermediate results.
 
 | Limit | Maximum | How to count |
 | --- | ---: | --- |
-| Expansion size | 65,536 | Add one for each sequence element and each `oneof` constructor, including nested values. Count repeated values each time they appear. |
-| Nesting depth | 64 | Follow the deepest path through the value, counting each sequence and each `oneof` along the way. |
+| Expansion size | 65,536 | Add one for each sequence element, each struct field, and each `oneof` constructor, including nested values. Count repeated values each time they appear. |
+| Nesting depth | 64 | Follow the deepest path through the value, counting each sequence, struct, and `oneof` along the way. |
 
 Only the active tag of a `oneof` contributes to these counts. An empty sequence counts as
 one level of nesting and contributes zero elements. Giving part of a value its own name
@@ -28,6 +28,7 @@ element and round down.
 | Element | Cost per element | Maximum sequence length |
 | --- | ---: | ---: |
 | Integer | 1 | 65,536 |
+| Struct with one integer field | 2 | 32,768 |
 | `oneof` containing an integer | 2 | 32,768 |
 | `oneof` containing another `oneof` containing an integer | 3 | 21,845 |
 
