@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_struct_s2r.clu
+---
+src: |
+  point = struct[x: int]
+  mutable = point$s2r(point${x: 0})
+
+  start_up = proc()
+  end start_up
+err: |
+  'struct$s2r' cannot be used in a constant expression at line 2, columns 11-34

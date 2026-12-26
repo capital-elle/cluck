@@ -14,8 +14,8 @@ use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
 use super::builtins::{
-    self, BoolOp, BuiltinType, CharOp, HelperOp, Implementation, InlineOp, IntOp, NullOp, RealOp,
-    ResolvedOp, UnionOp,
+    self, BoolOp, BuiltinType, CharOp, ComponentOp, HelperOp, Implementation, InlineOp, IntOp,
+    NullOp, RealOp, ResolvedOp, UnionOp,
 };
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
@@ -1909,10 +1909,31 @@ fn apply_oneof(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, Sem
     }
 }
 
-fn apply_struct(op: &ResolvedOp, _values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
-    Err(SemanticError::Unsupported(format!(
-        "constant evaluation of '{op}'"
-    )))
+fn apply_struct(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ComponentOp::Get;
+    use ConstValue::{Bool, Struct};
+    use Implementation::{Helper, Inline};
+
+    match (op.op().implementation, op.selector(), values) {
+        (Inline(InlineOp::Component(Get)), Some(index), [Struct { fields, .. }]) => fields
+            .get(index)
+            .cloned()
+            .ok_or(SemanticError::InvalidState),
+        (Helper(HelperOp::Replace), Some(index), [Struct { typ, fields }, value]) => {
+            let mut replaced = fields.to_vec();
+            *replaced.get_mut(index).ok_or(SemanticError::InvalidState)? = value.clone();
+            check_expansion(Struct {
+                typ: typ.clone(),
+                fields: replaced.into(),
+            })
+        }
+        // As for oneofs, equal and similar agree for constant components that support both.
+        (Helper(HelperOp::Compare(_)), None, [a, b]) => Ok(Bool(a == b)),
+        (Helper(HelperOp::Copy), None, [value]) => Ok(value.clone()),
+        _ => Err(SemanticError::Unsupported(format!(
+            "constant evaluation of '{op}'"
+        ))),
+    }
 }
 
 fn apply_null(op: NullOp, args: &[ConstValue]) -> Result<ConstValue, SemanticError> {
