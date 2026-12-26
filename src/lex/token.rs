@@ -462,8 +462,11 @@ pub enum Token {
     Cor,
 
     // Identifiers
-    /// This only exists so that we can fail tokenization on identifiers that start with a number.
-    #[regex(r#"\d+[a-zA-Z_]\w*"#, |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_string())))]
+    // Leave e/E followed by a digit to the real literal rule, even in 1e3foo.
+    #[regex(
+        r"\d+(?:[a-df-zA-DF-Z_]\w*|[eE](?:[\w&&[^0-9]]\w*)?)",
+        |lex| Err(LexicalError::InvalidIdentifier(lex.slice().to_owned()))
+    )]
     BadIdentifier(String),
 
     #[regex(r"[a-zA-Z_][a-zA-Z0-9_]*", |lex| lex.slice().to_string().to_ascii_lowercase())]
@@ -472,13 +475,9 @@ pub enum Token {
     // Numbers
     #[regex(r"\d+", |lex| lex.slice().parse::<i64>().map_err(|_| LexicalError::InvalidToken))]
     IntegerLiteral(i64),
-    // `priority` breaks the tie with `BadIdentifier` for inputs like "123e5": both patterns
-    // match the same span, but a digit sequence followed by a valid exponent is a real
-    // literal, not a malformed identifier.
     #[regex(
         r"[0-9]+\.[0-9]*(?:[eE][-+]?[0-9]+)?|\.[0-9]+(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+",
-        extract_real,
-        priority = 5
+        extract_real
     )]
     RealLiteral(CluReal),
 
@@ -706,6 +705,14 @@ fn skip_comment(lex: &mut logos::Lexer<Token>) -> Result<logos::Skip, LexicalErr
 
 /// Parse a real literal while preserving whether its significand had any nonzero digit.
 fn extract_real(lex: &mut logos::Lexer<Token>) -> Result<CluReal, LexicalError> {
+    if matches!(
+        lex.remainder().as_bytes().first(),
+        Some(b'a'..=b'z' | b'A'..=b'Z' | b'_')
+    ) {
+        let start = lex.span().end;
+        let span = SourceSpan::from_byte_range(lex.source(), start..start + 1);
+        return Err(LexicalError::MissingRealSeparator.at(span));
+    }
     let slice = lex.slice();
     let value = slice
         .parse::<f64>()

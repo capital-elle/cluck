@@ -1,0 +1,8 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/real_leading_dot.clu
+---
+src: |
+  .3end
+err: 'Located { error: MissingRealSeparator, span: SourceSpan { start: SourcePosition { line: 1, column: 3, offset: 2 }, end: SourcePosition { line: 1, column: 4, offset: 3 } } }'

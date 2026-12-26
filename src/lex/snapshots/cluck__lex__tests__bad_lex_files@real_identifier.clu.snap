@@ -1,0 +1,8 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/bad/real_identifier.clu
+---
+src: |
+  x := 1.e+3Total
+err: 'Located { error: MissingRealSeparator, span: SourceSpan { start: SourcePosition { line: 1, column: 11, offset: 10 }, end: SourcePosition { line: 1, column: 12, offset: 11 } } }'
