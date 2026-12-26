@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/required_alias_call.clu
+---
+src: |
+  p = proc [t: type] () where t has f: proctype () returns (int)
+      alias = t$f
+      x = alias()
+  end p
+err: |
+  parameter 't' cannot be an operand in a constant expression at line 3, columns 9-16

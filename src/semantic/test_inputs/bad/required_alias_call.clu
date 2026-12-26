@@ -1,0 +1,4 @@
+p = proc [t: type] () where t has f: proctype () returns (int)
+    alias = t$f
+    x = alias()
+end p

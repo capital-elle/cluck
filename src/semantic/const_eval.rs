@@ -1589,7 +1589,8 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
     }
 
     /// A call through an equate that names a built-in operation is that operation's call, as if
-    /// it were written `T$op(...)`. Calling any other name never gives a constant.
+    /// it were written `T$op(...)`, and one that names a required operation reports the parameter
+    /// as `t$op(...)` does. Calling any other name never gives a constant.
     fn equate_call(
         &self,
         name: &str,
@@ -1622,6 +1623,10 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 routine: RoutineName::Builtin(op),
                 ..
             }) => op.as_ref().clone(),
+            Some(ConstValue::Routine {
+                routine: RoutineName::Required(id, _),
+                ..
+            }) => return Err(SemanticError::ParameterOperand(id.name.clone())),
             _ => return Err(SemanticError::NonConstantEquate(format!("'{name}'"))),
         };
         self.evaluate_builtin_call(op, None, args, mode)

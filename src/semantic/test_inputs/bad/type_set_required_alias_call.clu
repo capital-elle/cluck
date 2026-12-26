@@ -1,0 +1,4 @@
+ops = {u | u has f: proctype () returns (int)
+    alias = u$f
+    x = alias()}
+p = proc [t: type] () where t in ops end p
