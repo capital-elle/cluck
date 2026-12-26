@@ -21,27 +21,32 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "shape",
-              value: Type(
-                  Oneof(
-                      [
-                          FieldSpec {
-                              names: [
-                                  "circle",
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "shape",
+                      value: Type(
+                          Oneof(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "circle",
+                                      ],
+                                      typ: Real,
+                                  },
+                                  FieldSpec {
+                                      names: [
+                                          "square",
+                                          "rect",
+                                      ],
+                                      typ: Null,
+                                  },
                               ],
-                              typ: Real,
-                          },
-                          FieldSpec {
-                              names: [
-                                  "square",
-                                  "rect",
-                              ],
-                              typ: Null,
-                          },
-                      ],
-                  ),
-              ),
+                          ),
+                      ),
+                  },
+              ],
           },
       ],
       components: [

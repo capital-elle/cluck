@@ -15,23 +15,28 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "get_count",
-              value: Expression(
-                  Primary(
-                      Force(
-                          Int,
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "get_count",
+                      value: Expression(
+                          Primary(
+                              Force(
+                                  Int,
+                              ),
+                          ),
                       ),
-                  ),
-              ),
-          },
-          Equate {
-              name: "bag",
-              value: Type(
-                  Array(
-                      Any,
-                  ),
-              ),
+                  },
+                  Equate {
+                      name: "bag",
+                      value: Type(
+                          Array(
+                              Any,
+                          ),
+                      ),
+                  },
+              ],
           },
       ],
       components: [

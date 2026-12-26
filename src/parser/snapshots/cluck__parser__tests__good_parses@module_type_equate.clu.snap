@@ -9,11 +9,16 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "t",
-              value: Type(
-                  Int,
-              ),
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "t",
+                      value: Type(
+                          Int,
+                      ),
+                  },
+              ],
           },
       ],
       components: [

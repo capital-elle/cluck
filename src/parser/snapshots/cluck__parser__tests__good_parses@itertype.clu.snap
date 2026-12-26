@@ -9,34 +9,39 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "items",
-              value: Type(
-                  Iterator(
-                      IteratorType {
-                          args: [
-                              Int,
-                              Bool,
-                          ],
-                          yields: [
-                              Int,
-                              String,
-                          ],
-                          signals: [
-                              ExceptionSpec {
-                                  name: "bad",
-                                  types: [
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "items",
+                      value: Type(
+                          Iterator(
+                              IteratorType {
+                                  args: [
                                       Int,
+                                      Bool,
+                                  ],
+                                  yields: [
+                                      Int,
+                                      String,
+                                  ],
+                                  signals: [
+                                      ExceptionSpec {
+                                          name: "bad",
+                                          types: [
+                                              Int,
+                                          ],
+                                      },
+                                      ExceptionSpec {
+                                          name: "empty",
+                                          types: [],
+                                      },
                                   ],
                               },
-                              ExceptionSpec {
-                                  name: "empty",
-                                  types: [],
-                              },
-                          ],
-                      },
-                  ),
-              ),
+                          ),
+                      ),
+                  },
+              ],
           },
       ],
       components: [

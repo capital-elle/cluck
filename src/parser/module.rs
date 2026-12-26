@@ -16,13 +16,20 @@ use super::{
 /// It takes in a token stream and returns either the AST entry for the module that is
 /// being compiled or a parser error that blocks the compiler from continuing.
 pub fn parse_module(ts: &mut TokenStream) -> Result<Module, ParseError> {
-    let equates = parse_module_equate_list(ts)?;
-    if !equates.is_empty() && ts.is_empty() {
-        return Err(ParseError::UnexpectedEOF.at(ts.current_span()));
-    }
-
+    let mut equates = vec![];
     let mut components = vec![];
     while !ts.is_empty() {
+        let group = parse_module_equate_list(ts)?;
+        if !group.is_empty() {
+            if ts.is_empty() {
+                return Err(ParseError::UnexpectedEOF.at(ts.current_span()));
+            }
+            equates.push(ast::EquateGroup {
+                before: components.len(),
+                equates: group,
+            });
+        }
+
         let component_span = ts.current_span();
         ts.check_token_types(&[TokenKind::Identifier, TokenKind::Equals])?;
         let module_name = parse_identifier(ts)?;

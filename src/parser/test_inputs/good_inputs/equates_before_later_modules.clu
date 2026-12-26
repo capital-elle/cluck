@@ -1,0 +1,23 @@
+limit = 10
+
+first = proc () returns (int)
+    return (limit)
+end first
+
+ai = array[int]
+step = limit + 1
+
+count = iter (n: int) yields (int)
+    for i: int in int$from_to(1, n) do
+        yield (i * step)
+    end
+end count
+
+cell = record[value: ai]
+
+holder = cluster is create
+    rep = cell
+    create = proc () returns (cvt)
+        return (rep${value: ai$[step]})
+    end create
+end holder

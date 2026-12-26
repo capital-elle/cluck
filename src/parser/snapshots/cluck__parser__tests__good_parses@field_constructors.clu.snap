@@ -18,44 +18,49 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "point",
-              value: Type(
-                  Record(
-                      [
-                          FieldSpec {
-                              names: [
-                                  "x",
-                                  "y",
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "point",
+                      value: Type(
+                          Record(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "x",
+                                          "y",
+                                      ],
+                                      typ: Int,
+                                  },
                               ],
-                              typ: Int,
-                          },
-                      ],
-                  ),
-              ),
-          },
-          Equate {
-              name: "box",
-              value: Type(
-                  Struct(
-                      [
-                          FieldSpec {
-                              names: [
-                                  "origin",
+                          ),
+                      ),
+                  },
+                  Equate {
+                      name: "box",
+                      value: Type(
+                          Struct(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "origin",
+                                      ],
+                                      typ: Named(
+                                          "point",
+                                      ),
+                                  },
+                                  FieldSpec {
+                                      names: [
+                                          "label",
+                                      ],
+                                      typ: String,
+                                  },
                               ],
-                              typ: Named(
-                                  "point",
-                              ),
-                          },
-                          FieldSpec {
-                              names: [
-                                  "label",
-                              ],
-                              typ: String,
-                          },
-                      ],
-                  ),
-              ),
+                          ),
+                      ),
+                  },
+              ],
           },
       ],
       components: [

@@ -19,42 +19,47 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "point",
-              value: Type(
-                  Record(
-                      [
-                          FieldSpec {
-                              names: [
-                                  "x",
-                                  "y",
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "point",
+                      value: Type(
+                          Record(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "x",
+                                          "y",
+                                      ],
+                                      typ: Int,
+                                  },
                               ],
-                              typ: Int,
-                          },
-                      ],
-                  ),
-              ),
-          },
-          Equate {
-              name: "person",
-              value: Type(
-                  Struct(
-                      [
-                          FieldSpec {
-                              names: [
-                                  "name",
+                          ),
+                      ),
+                  },
+                  Equate {
+                      name: "person",
+                      value: Type(
+                          Struct(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "name",
+                                      ],
+                                      typ: String,
+                                  },
+                                  FieldSpec {
+                                      names: [
+                                          "age",
+                                      ],
+                                      typ: Int,
+                                  },
                               ],
-                              typ: String,
-                          },
-                          FieldSpec {
-                              names: [
-                                  "age",
-                              ],
-                              typ: Int,
-                          },
-                      ],
-                  ),
-              ),
+                          ),
+                      ),
+                  },
+              ],
           },
       ],
       components: [

@@ -637,14 +637,24 @@ impl<'lib> Analyzer<'lib> {
                 ast::TopLevelItem::Procedure(_) | ast::TopLevelItem::Iterator(_) => None,
             })
             .collect();
-        for equate in &ast.equates {
+        let equates = match ast.equates.as_slice() {
+            [] => &[][..],
+            [group] if group.before == 0 => &group.equates,
+            [.., group] => {
+                return Err(SemanticError::Unsupported(
+                    "equates before a later definition".to_owned(),
+                )
+                .at(group.equates[0].span));
+            }
+        };
+        for equate in equates {
             let name = &equate.node.name;
             if Library::builtin_type(name).is_some() {
                 return Err(SemanticError::DuplicateSymbol(name.clone()).at(equate.span));
             }
         }
         // Module equates live outside any routine, so they don't populate `proc_local_names`.
-        for (name, value) in const_eval::evaluate_equates(self, &ast.equates)? {
+        for (name, value) in const_eval::evaluate_equates(self, equates)? {
             self.bind_equate(name, value);
         }
         for item in &ast.components {

@@ -10,41 +10,46 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "factory",
-              value: Type(
-                  Procedure(
-                      ProcedureType {
-                          args: [],
-                          returns: [
-                              Procedure(
-                                  ProcedureType {
-                                      args: [
-                                          Int,
-                                          Bool,
-                                      ],
-                                      returns: [
-                                          Int,
-                                      ],
-                                      signals: [
-                                          ExceptionSpec {
-                                              name: "bad",
-                                              types: [
-                                                  String,
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "factory",
+                      value: Type(
+                          Procedure(
+                              ProcedureType {
+                                  args: [],
+                                  returns: [
+                                      Procedure(
+                                          ProcedureType {
+                                              args: [
+                                                  Int,
+                                                  Bool,
+                                              ],
+                                              returns: [
+                                                  Int,
+                                              ],
+                                              signals: [
+                                                  ExceptionSpec {
+                                                      name: "bad",
+                                                      types: [
+                                                          String,
+                                                      ],
+                                                  },
+                                                  ExceptionSpec {
+                                                      name: "empty",
+                                                      types: [],
+                                                  },
                                               ],
                                           },
-                                          ExceptionSpec {
-                                              name: "empty",
-                                              types: [],
-                                          },
-                                      ],
-                                  },
-                              ),
-                          ],
-                          signals: [],
-                      },
-                  ),
-              ),
+                                      ),
+                                  ],
+                                  signals: [],
+                              },
+                          ),
+                      ),
+                  },
+              ],
           },
       ],
       components: [
