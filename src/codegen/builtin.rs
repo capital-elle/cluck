@@ -299,6 +299,7 @@ fn call_runtime<'ctx>(
             | OpType::Istream
             | OpType::FileName
             | OpType::CharArray
+            | OpType::CharSequence
             | OpType::ElemArray
             | OpType::Owner
             | OpType::OwnerOneof
@@ -353,6 +354,7 @@ pub(super) fn runtime_function<'ctx>(
                 | OpType::Istream
                 | OpType::FileName
                 | OpType::CharArray
+                | OpType::CharSequence
                 | OpType::ElemArray
                 | OpType::Owner
                 | OpType::OwnerOneof

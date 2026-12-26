@@ -238,6 +238,16 @@ inline void *string_ac2s(const void *array)
     return normal([&](clu_slot *out) { return CLU_RT_string_ac2s(out, array); }).p;
 }
 
+inline void *string_s2sc(const void *string)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_s2sc(out, string); }).p;
+}
+
+inline void *string_sc2s(const void *sequence)
+{
+    return normal([&](clu_slot *out) { return CLU_RT_string_sc2s(out, sequence); }).p;
+}
+
 inline void *stream_primary_output()
 {
     return normal([&](clu_slot *out) { return CLU_RT_stream_primary_output(out); }).p;

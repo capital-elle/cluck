@@ -1,0 +1,318 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/string_sequence_conversions.clu
+---
+src: |
+  % string$s2sc and string$sc2s as direct calls, equated names and procedure values.
+  split = string$s2sc
+
+  apply = proc(join: proctype(sequence[char]) returns(string), letters: sequence[char]) returns(string)
+      return (join(letters))
+  end apply
+
+  start_up = proc()
+      letters: sequence[char] := string$s2sc("abc")
+      text: string := string$sc2s(letters)
+      text := apply(string$sc2s, split(text))
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "apply",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "join",
+                          ],
+                          typ: Procedure(
+                              RoutineType {
+                                  args: [
+                                      Sequence(
+                                          Char,
+                                      ),
+                                  ],
+                                  results: [
+                                      String,
+                                  ],
+                                  signals: [],
+                              },
+                          ),
+                          abstract_typ: None,
+                      },
+                      Decl {
+                          names: [
+                              "letters",
+                          ],
+                          typ: Sequence(
+                              Char,
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      String,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: String,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Sequence(
+                                                                      Char,
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  String,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "join",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Sequence(
+                                                          Char,
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "letters",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "letters",
+                              typ: Sequence(
+                                  Char,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Char,
+                                  ),
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$s2sc,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: String,
+                                                  exp: Primary(
+                                                      StringLiteral(
+                                                          "abc",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "text",
+                              typ: String,
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              string$sc2s,
+                                              String,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Char,
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "letters",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          Assign {
+                              name: "text",
+                              exp: TypedExpression {
+                                  typ: String,
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Identifier(
+                                              "apply",
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      RoutineType {
+                                                          args: [
+                                                              Sequence(
+                                                                  Char,
+                                                              ),
+                                                          ],
+                                                          results: [
+                                                              String,
+                                                          ],
+                                                          signals: [],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinRef(
+                                                          ResolvedOp(
+                                                              string$sc2s,
+                                                              String,
+                                                          ),
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Sequence(
+                                                      Char,
+                                                  ),
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Indirect(
+                                                              TypedExpression {
+                                                                  typ: Procedure(
+                                                                      RoutineType {
+                                                                          args: [
+                                                                              String,
+                                                                          ],
+                                                                          results: [
+                                                                              Sequence(
+                                                                                  Char,
+                                                                              ),
+                                                                          ],
+                                                                          signals: [],
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      BuiltinRef(
+                                                                          ResolvedOp(
+                                                                              string$s2sc,
+                                                                              String,
+                                                                          ),
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: String,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "text",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "apply",
+          Proc {
+              name: "apply",
+              args: [
+                  Procedure(
+                      RoutineType {
+                          args: [
+                              Sequence(
+                                  Char,
+                              ),
+                          ],
+                          results: [
+                              String,
+                          ],
+                          signals: [],
+                      },
+                  ),
+                  Sequence(
+                      Char,
+                  ),
+              ],
+              returns: [
+                  String,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "apply",
+          "test_module",
+      ),
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

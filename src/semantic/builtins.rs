@@ -196,6 +196,10 @@
 //! uint32_t CLU_RT_string_s2ac(clu_slot *out, const void *string);
 //! uint32_t CLU_RT_string_ac2s(clu_slot *out, const void *array);
 //!
+//! /* string$s2sc gives a new sequence[char]; string$sc2s takes one. */
+//! uint32_t CLU_RT_string_s2sc(clu_slot *out, const void *string);
+//! uint32_t CLU_RT_string_sc2s(clu_slot *out, const void *sequence);
+//!
 //! /* String operations, which count bytes. string$fetch gives the byte at a
 //!    1-based index. string$indexc and string$indexs give the least 1-based index at which c or
 //!    pattern occurs in string, or 0, and an empty pattern is at index 1. string$lt, le, ge and
@@ -495,6 +499,8 @@ pub enum OpType {
     Istream,
     /// `array[char]`, whatever type the operation belongs to.
     CharArray,
+    /// `sequence[char]`, whatever type the operation belongs to.
+    CharSequence,
     /// `array[t]`, for the element type `t` of a `sequence[t]` operation.
     ElemArray,
     /// The type the operation belongs to, such as `array[t]` for `array$create`.
@@ -970,6 +976,7 @@ fn substitute(typ: OpType, owner: &TypeSpec, component: Option<&TypeSpec>) -> Op
         (OpType::FileName, _) => Some(TypeSpec::FileName),
         (OpType::Istream, _) => Some(TypeSpec::Istream),
         (OpType::CharArray, _) => Some(TypeSpec::Array(Arc::new(TypeSpec::Char))),
+        (OpType::CharSequence, _) => Some(TypeSpec::Sequence(Arc::new(TypeSpec::Char))),
         (OpType::Owner, _) => Some(owner.clone()),
         (OpType::Elem, TypeSpec::Array(elem) | TypeSpec::Sequence(elem)) => {
             Some(elem.as_ref().clone())

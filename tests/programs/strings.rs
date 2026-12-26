@@ -96,3 +96,38 @@ fn string_construction_builds_new_strings() {
     );
     assert_eq!(code, Some(0));
 }
+
+#[test]
+fn strings_convert_to_character_sequences_and_back() {
+    let (stdout, code) = build_and_run(
+        "split = string$s2sc
+
+         join_with = proc(join: proctype(sequence[char]) returns(string), s: sequence[char]) returns(string)
+             return (join(s))
+         end join_with
+
+         start_up = proc() returns (int)
+             out: stream := stream$primary_output()
+             letters: sequence[char] := string$s2sc(\"abc\")
+             stream$putl(out, string$sc2s(sequence[char]$addh(letters, 'd')))
+             stream$putl(out, join_with(string$sc2s, split(\"xyz\") || letters))
+
+             every_byte: string := \"\"
+             code: int := 0
+             while code < 256 do
+                 every_byte := string$append(every_byte, char$i2c(code))
+                 code := code + 1
+             end
+             bytes: sequence[char] := string$s2sc(every_byte)
+             if string$sc2s(bytes) = every_byte cand char$c2i(bytes[256]) = 255 then
+                 stream$putl(out, \"same bytes\")
+             end
+             if sequence[char]$empty(string$s2sc(\"\")) cand string$sc2s(sequence[char]$new()) = \"\" then
+                 stream$putl(out, \"empty\")
+             end
+             return (sequence[char]$size(letters))
+         end start_up\n",
+    );
+    assert_eq!(stdout, "abcd\nxyzabc\nsame bytes\nempty\n");
+    assert_eq!(code, Some(3));
+}
