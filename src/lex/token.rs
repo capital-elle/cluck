@@ -252,14 +252,14 @@ impl Precedence {
 }
 
 #[derive(Logos, Clone, Debug, PartialEq)]
-#[logos(skip r"[ \t\n\f]+", error = LexicalError)]
+#[logos(skip r"[ \t\n\x0B\f\r]+", error = LexicalError)]
 /// A single token within a CLU program. The keywords are defined by the CLU specification
 /// other punctuation, literals, and identifiers are defined there as well.  CLU is not
 /// case-sensitive, so the regexes for the keywords specify their case insensitivity and the
 /// identifiers are transformed into lower case.
 pub enum Token {
     // Comments
-    #[regex(r"%[^\n]*", logos::skip, allow_greedy = true)]
+    #[token("%", skip_comment)]
     Comment,
 
     // Keywords
@@ -682,6 +682,17 @@ pub fn lex_src(src: &str) -> logos::Lexer<'_, Token> {
 pub fn lex_src_or_die(src: &str) -> Vec<Token> {
     let all_tokens: Vec<_> = lex_src(src).collect();
     all_tokens.into_iter().map(|t| t.unwrap()).collect()
+}
+
+fn skip_comment(lex: &mut logos::Lexer<Token>) -> logos::Skip {
+    // Only LF and CRLF end a comment. A bare CR must not expose commented-out code.
+    let rest = lex.remainder();
+    let body = match rest.split_once('\n') {
+        Some((line, _)) => line.strip_suffix('\r').unwrap_or(line),
+        None => rest,
+    };
+    lex.bump(body.len());
+    logos::Skip
 }
 
 /// Parse a real literal while preserving whether its significand had any nonzero digit.

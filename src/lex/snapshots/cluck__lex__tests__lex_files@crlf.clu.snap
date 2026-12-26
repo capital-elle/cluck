@@ -1,0 +1,29 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/crlf.clu
+---
+src: "start_up = proc()\r\n  x: int := 1 % a comment\r\nend start_up\r\n"
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Identifier(
+          "x",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          1,
+      ),
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

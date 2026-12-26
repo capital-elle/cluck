@@ -1,0 +1,29 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/blank_separators.clu
+---
+src: "start_up = proc()\n  x:\vint := 1\nend\rstart_up\n"
+tokens: |-
+  [
+      Identifier(
+          "start_up",
+      ),
+      Equals,
+      Proc,
+      LParen,
+      RParen,
+      Identifier(
+          "x",
+      ),
+      Colon,
+      Int,
+      Assign,
+      IntegerLiteral(
+          1,
+      ),
+      End,
+      Identifier(
+          "start_up",
+      ),
+  ]

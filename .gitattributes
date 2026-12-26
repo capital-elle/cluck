@@ -1,0 +1,2 @@
+src/lex/test_inputs/good/crlf.clu -text whitespace=cr-at-eol
+src/lex/test_inputs/good/blank_separators.clu -text
