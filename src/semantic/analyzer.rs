@@ -3708,23 +3708,14 @@ pub(super) fn check_argument_count(
     Ok(())
 }
 
-/// A real literal must be zero or a normalized, finite value (Appendix II, section 4).
-///
-/// The lexer records whether the significand had any nonzero digit before rounding to `f64`, so a
-/// literal such as `1e-400` that rounds all the way to `0.0` still reports underflow while actual
-/// zero literals such as `0.0e-400` succeed. A literal whose exact value is just outside the range
-/// but rounds to `Real_Max` or `Real_Min` is accepted.
+/// Appendix II §4 applies the range limits to the exact literal, before rounding.
 pub(super) fn check_real_literal(r: CluReal) -> Result<f64, SemanticError> {
-    if r.value.is_nan() {
-        return Err(SemanticError::InvalidState);
+    match r {
+        CluReal::Overflow => Err(SemanticError::RealLiteralOverflow),
+        CluReal::Underflow => Err(SemanticError::RealLiteralUnderflow),
+        CluReal::Value(value) if value == 0.0 || value.is_normal() => Ok(value),
+        CluReal::Value(_) => Err(SemanticError::InvalidState),
     }
-    if r.value.is_infinite() {
-        return Err(SemanticError::RealLiteralOverflow);
-    }
-    if r.value.is_subnormal() || (r.nonzero_significand && r.value == 0.0) {
-        return Err(SemanticError::RealLiteralUnderflow);
-    }
-    Ok(r.value)
 }
 
 /// The canonical field indices that each group of a record or struct constructor names, after

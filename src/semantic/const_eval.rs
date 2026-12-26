@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::decimal::{split_sign, CluReal};
 use crate::lex::{CluChar, CluString, SourceSpan};
 use crate::parser::ast;
 
@@ -2353,119 +2354,15 @@ fn standard_form(r: f64) -> Result<(f64, i64), SemanticError> {
     Ok((mantissa.copysign(r), exponent))
 }
 
-/// The exact value of a positive decimal number. Fields are compared in order, so for two
-/// nonzero numbers the one with the higher order is larger, and digits break a tie.
-#[derive(PartialEq, PartialOrd)]
-struct Decimal {
-    /// The power of ten of the first digit: the exponent in standard form.
-    order: i64,
-    /// The significant digits, with no leading or trailing zeros. Empty for zero.
-    digits: Vec<u8>,
-}
-
-impl Decimal {
-    fn of_real(r: f64) -> Result<Decimal, SemanticError> {
-        let exact = format!("{:.1100e}", r.abs());
-        let (mantissa, exponent) = exact.split_once('e').ok_or(SemanticError::InvalidState)?;
-        let mut digits: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).collect();
-        while digits.last() == Some(&b'0') {
-            digits.pop();
-        }
-        let order = exponent.parse().map_err(|_| SemanticError::InvalidState)?;
-        Ok(Decimal { order, digits })
-    }
-
-    /// The exact value of an unsigned real or integer literal, or `None` if `bytes` isn't one.
-    fn of_literal(bytes: &[u8]) -> Option<Decimal> {
-        let (mantissa, exponent) = match bytes.iter().position(|&b| b == b'e' || b == b'E') {
-            Some(mark) => (&bytes[..mark], Some(&bytes[mark + 1..])),
-            None => (bytes, None),
-        };
-        let (whole, fraction) = match mantissa.iter().position(|&b| b == b'.') {
-            Some(period) => (&mantissa[..period], &mantissa[period + 1..]),
-            None => (mantissa, &[][..]),
-        };
-        let all_digits = |part: &[u8]| part.iter().all(u8::is_ascii_digit);
-        if whole.len() + fraction.len() == 0 || !all_digits(whole) || !all_digits(fraction) {
-            return None;
-        }
-        let exponent = match exponent {
-            Some(exponent) => literal_exponent(exponent)?,
-            None => 0,
-        };
-        let leading_zeros = whole
-            .iter()
-            .chain(fraction)
-            .take_while(|&&b| b == b'0')
-            .count();
-        let mut digits: Vec<u8> = whole
-            .iter()
-            .chain(fraction)
-            .skip(leading_zeros)
-            .copied()
-            .collect();
-        while digits.last() == Some(&b'0') {
-            digits.pop();
-        }
-        // The string's length bounds the first digit's place, so only the exponent can saturate.
-        let place = whole.len() as i64 - 1 - leading_zeros as i64;
-        let order = if digits.is_empty() {
-            0
-        } else {
-            place.saturating_add(exponent)
-        };
-        Some(Decimal { order, digits })
-    }
-
-    /// Round a nonzero decimal to the nearest real. Rust's parser saturates the exponent of a
-    /// literal with a very long mantissa, so the digits are read back at their own order.
-    fn to_real(&self) -> Result<f64, SemanticError> {
-        let (first, rest) = self
-            .digits
-            .split_first()
-            .ok_or(SemanticError::InvalidState)?;
-        let rest = std::str::from_utf8(rest).map_err(|_| SemanticError::InvalidState)?;
-        format!("{}.{rest}e{}", char::from(*first), self.order)
-            .parse()
-            .map_err(|_| SemanticError::InvalidState)
-    }
-}
-
-/// A literal's exponent, saturated far beyond the range of reals, or `None` if it isn't one.
-fn literal_exponent(bytes: &[u8]) -> Option<i64> {
-    let (negative, digits) = split_sign(bytes);
-    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
-        return None;
-    }
-    let magnitude = digits.iter().fold(0i64, |magnitude, &digit| {
-        magnitude
-            .saturating_mul(10)
-            .saturating_add(i64::from(digit - b'0'))
-    });
-    Some(if negative { -magnitude } else { magnitude })
-}
-
-fn split_sign(bytes: &[u8]) -> (bool, &[u8]) {
-    match bytes {
-        [b'-', rest @ ..] => (true, rest),
-        [b'+', rest @ ..] => (false, rest),
-        _ => (false, bytes),
-    }
-}
-
 /// `real$parse`, as libcluck implements it: both signals are decided by the literal's exact
 /// value, so a literal just outside the range that would round onto an edge still signals.
 fn real_parse(bytes: &[u8]) -> Result<f64, SemanticError> {
     let (negative, unsigned) = split_sign(bytes);
-    let exact = Decimal::of_literal(unsigned).ok_or_else(|| signal("real$parse", "bad_format"))?;
-    let magnitude = if exact.digits.is_empty() {
-        0.0
-    } else if exact > Decimal::of_real(f64::MAX)? {
-        return Err(signal("real$parse", "overflow"));
-    } else if exact < Decimal::of_real(f64::MIN_POSITIVE)? {
-        return Err(signal("real$parse", "underflow"));
-    } else {
-        exact.to_real()?
+    let magnitude = match CluReal::parse_unsigned(unsigned) {
+        Some(CluReal::Value(value)) => value,
+        Some(CluReal::Overflow) => return Err(signal("real$parse", "overflow")),
+        Some(CluReal::Underflow) => return Err(signal("real$parse", "underflow")),
+        None => return Err(signal("real$parse", "bad_format")),
     };
     Ok(if negative { -magnitude } else { magnitude })
 }

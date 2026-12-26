@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_real_literal_above_max.clu
+---
+src: |
+  start_up = proc()
+      too_big = 1.7976931348623158e308
+      r: real := too_big
+  end start_up
+err: |
+  real literal overflows at line 2, columns 15-37

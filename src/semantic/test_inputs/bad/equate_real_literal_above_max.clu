@@ -1,0 +1,4 @@
+start_up = proc()
+    too_big = 1.7976931348623158e308
+    r: real := too_big
+end start_up

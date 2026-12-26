@@ -1,0 +1,23 @@
+---
+source: src/lex/mod.rs
+expression: s
+input_file: src/lex/test_inputs/good/real_literal_range.clu
+---
+src: |
+  1.7976931348623157e308 1.7976931348623158e308
+  2.2250738585072014e-308 2.2250738585072013e-308
+tokens: |-
+  [
+      RealLiteral(
+          1.7976931348623157e308,
+      ),
+      RealLiteral(
+          Overflow,
+      ),
+      RealLiteral(
+          2.2250738585072014e-308,
+      ),
+      RealLiteral(
+          Underflow,
+      ),
+  ]

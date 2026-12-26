@@ -73,7 +73,7 @@ impl LexicalError {
 mod tests {
     use crate::assert_pretty_snapshot;
     use crate::lex::token::{lex_src, lex_src_or_die, Token};
-    use crate::lex::{CluChar, CluString, LexicalError, SourceSpan};
+    use crate::lex::{CluChar, CluReal, CluString, LexicalError, SourceSpan};
     use crate::testing::utils::for_each_fixture;
 
     use serde::Serialize;
@@ -102,6 +102,23 @@ mod tests {
                 error: Box::new(LexicalError::InvalidToken),
                 span: original_span,
             }
+        );
+    }
+
+    #[test]
+    fn real_literal_range_includes_both_exact_endpoints() {
+        // The maximum is an integer and the minimum is 2^-1022.
+        let max = format!("{:.0}.", f64::MAX);
+        let min = format!("{:.1022}", f64::MIN_POSITIVE);
+        let below_min = &min[..min.len() - 1];
+        assert_eq!(
+            lex_src_or_die(&format!("{max}0 {max}1 {min} {below_min}")),
+            [
+                Token::RealLiteral(CluReal::Value(f64::MAX)),
+                Token::RealLiteral(CluReal::Overflow),
+                Token::RealLiteral(CluReal::Value(f64::MIN_POSITIVE)),
+                Token::RealLiteral(CluReal::Underflow),
+            ]
         );
     }
 

@@ -8,24 +8,24 @@
 use std::fmt;
 use std::sync::Arc;
 
-/// The value of a real literal, along with whether its significand had any nonzero digit before
-/// rounding to `f64` (so a literal such as `1e-400` that rounds all the way to `0.0` stays
-/// distinct from an actual zero literal).
-#[derive(Clone, Copy, PartialEq)]
-pub struct CluReal {
-    pub value: f64,
-    pub nonzero_significand: bool,
-}
+pub use crate::decimal::CluReal;
 
 impl fmt::Display for CluReal {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}", self.value)
+        match self {
+            Self::Value(value) => fmt::Display::fmt(value, f),
+            Self::Overflow | Self::Underflow => f.write_str("out-of-range real literal"),
+        }
     }
 }
 
 impl fmt::Debug for CluReal {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt::Debug::fmt(&self.value, f)
+        match self {
+            Self::Value(value) => fmt::Debug::fmt(value, f),
+            Self::Overflow => f.write_str("Overflow"),
+            Self::Underflow => f.write_str("Underflow"),
+        }
     }
 }
 
