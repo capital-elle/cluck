@@ -11,10 +11,10 @@ Cluck evaluates equates at compile time. Each time a procedure uses a constant s
 Cluck checks two limits on each value it builds during constant evaluation, including
 intermediate results.
 
-| Limit | Maximum | How to count |
-| --- | ---: | --- |
-| Expansion size | 65,536 | Add one for each sequence element, each struct field, and each `oneof` constructor, including nested values. Count repeated values each time they appear. |
-| Nesting depth | 64 | Follow the deepest path through the value, counting each sequence, struct, and `oneof` along the way. |
+| Limit          | Maximum | How to count                                                                                                                                              |
+| -------------- | ------: | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Expansion size |  65,536 | Add one for each sequence element, each struct field, and each `oneof` constructor, including nested values. Count repeated values each time they appear. |
+| Nesting depth  |      64 | Follow the deepest path through the value, counting each sequence, struct, and `oneof` along the way.                                                     |
 
 Only the active tag of a `oneof` contributes to these counts. An empty sequence counts as
 one level of nesting and contributes zero elements. Giving part of a value its own name
@@ -25,12 +25,12 @@ doesn't reset either count.
 For a sequence filled with copies of the same value, divide 65,536 by the cost of one
 element and round down.
 
-| Element | Cost per element | Maximum sequence length |
-| --- | ---: | ---: |
-| Integer | 1 | 65,536 |
-| Struct with one integer field | 2 | 32,768 |
-| `oneof` containing an integer | 2 | 32,768 |
-| `oneof` containing another `oneof` containing an integer | 3 | 21,845 |
+| Element                                                  | Cost per element | Maximum sequence length |
+| -------------------------------------------------------- | ---------------: | ----------------------: |
+| Integer                                                  |                1 |                  65,536 |
+| Struct with one integer field                            |                2 |                  32,768 |
+| `oneof` containing an integer                            |                2 |                  32,768 |
+| `oneof` containing another `oneof` containing an integer |                3 |                  21,845 |
 
 For example, this equate exceeds the expansion limit. Each of the 32,769 elements adds
 one sequence element and one constructor, for a total of 65,538.
