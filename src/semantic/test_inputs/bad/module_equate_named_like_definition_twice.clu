@@ -1,0 +1,4 @@
+x = 1
+x = proc () end x
+x = 2
+last = proc () end last

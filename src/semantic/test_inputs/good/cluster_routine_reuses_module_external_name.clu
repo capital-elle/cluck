@@ -1,4 +1,5 @@
-% The equate refers to the cluster helper, so no routine of worker can also be named helper (CLU 8.1).
+% As in pclu, the equate's use of the cluster helper ends with its group, so worker may name a
+% routine helper.
 alias = helper
 
 helper = cluster is go

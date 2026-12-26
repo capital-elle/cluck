@@ -1,0 +1,177 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/equate_files/good/module_equate_group_rebinds_external_name.clu
+---
+equ: |
+  limit = 10
+src: |
+  twice = limit * 2
+  first = proc () returns (int) return (twice) end first
+
+  limit = 3
+  second = proc () returns (int) return (limit) end second
+  third = proc () returns (int) return (twice + limit) end third
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "first",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              20,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "second",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              3,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "third",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$add,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              20,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              3,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+  lib: [
+      (
+          "first",
+          Proc {
+              name: "first",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "second",
+          Proc {
+              name: "second",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "third",
+          Proc {
+              name: "third",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "first",
+          "test_module",
+      ),
+      (
+          "second",
+          "test_module",
+      ),
+      (
+          "third",
+          "test_module",
+      ),
+  ]

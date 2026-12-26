@@ -21,106 +21,111 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "ai",
-              value: Type(
-                  Array(
-                      Int,
-                  ),
-              ),
-          },
-          Equate {
-              name: "aai",
-              value: Type(
-                  Array(
-                      Named(
-                          "ai",
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "ai",
+                      value: Type(
+                          Array(
+                              Int,
+                          ),
                       ),
-                  ),
-              ),
-          },
-          Equate {
-              name: "nums",
-              value: Name(
-                  "ai",
-              ),
-          },
-          Equate {
-              name: "paren",
-              value: Expression(
-                  Primary(
-                      Identifier(
-                          "ai",
-                      ),
-                  ),
-              ),
-          },
-          Equate {
-              name: "first",
-              value: Expression(
-                  Primary(
-                      Invocation {
-                          target: TypeOperation {
-                              typ: Named(
+                  },
+                  Equate {
+                      name: "aai",
+                      value: Type(
+                          Array(
+                              Named(
                                   "ai",
                               ),
-                              name: "create",
-                              parameters: [],
-                          },
-                          args: [
-                              Primary(
-                                  IntLiteral(
-                                      1,
-                                  ),
+                          ),
+                      ),
+                  },
+                  Equate {
+                      name: "nums",
+                      value: Name(
+                          "ai",
+                      ),
+                  },
+                  Equate {
+                      name: "paren",
+                      value: Expression(
+                          Primary(
+                              Identifier(
+                                  "ai",
                               ),
-                          ],
-                      },
-                  ),
-              ),
-          },
-          Equate {
-              name: "empty",
-              value: Expression(
-                  Primary(
-                      Invocation {
-                          target: TypeOperation {
-                              typ: Array(
-                                  Int,
-                              ),
-                              name: "create",
-                              parameters: [],
-                          },
-                          args: [
-                              Primary(
-                                  IntLiteral(
-                                      1,
-                                  ),
-                              ),
-                          ],
-                      },
-                  ),
-              ),
-          },
-          Equate {
-              name: "limit",
-              value: Expression(
-                  Primary(
-                      Invocation {
-                          target: TypeOperation {
-                              typ: Int,
-                              name: "parse",
-                              parameters: [],
-                          },
-                          args: [
-                              Primary(
-                                  StringLiteral(
-                                      "3",
-                                  ),
-                              ),
-                          ],
-                      },
-                  ),
-              ),
+                          ),
+                      ),
+                  },
+                  Equate {
+                      name: "first",
+                      value: Expression(
+                          Primary(
+                              Invocation {
+                                  target: TypeOperation {
+                                      typ: Named(
+                                          "ai",
+                                      ),
+                                      name: "create",
+                                      parameters: [],
+                                  },
+                                  args: [
+                                      Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  ],
+                              },
+                          ),
+                      ),
+                  },
+                  Equate {
+                      name: "empty",
+                      value: Expression(
+                          Primary(
+                              Invocation {
+                                  target: TypeOperation {
+                                      typ: Array(
+                                          Int,
+                                      ),
+                                      name: "create",
+                                      parameters: [],
+                                  },
+                                  args: [
+                                      Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  ],
+                              },
+                          ),
+                      ),
+                  },
+                  Equate {
+                      name: "limit",
+                      value: Expression(
+                          Primary(
+                              Invocation {
+                                  target: TypeOperation {
+                                      typ: Int,
+                                      name: "parse",
+                                      parameters: [],
+                                  },
+                                  args: [
+                                      Primary(
+                                          StringLiteral(
+                                              "3",
+                                          ),
+                                      ),
+                                  ],
+                              },
+                          ),
+                      ),
+                  },
+              ],
           },
       ],
       components: [

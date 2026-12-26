@@ -1,0 +1,96 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/module_equate_rebinds_library_type_used_earlier.clu
+---
+src: |
+  port = stream
+  first = proc (p: port) end first
+
+  stream = int
+  second = proc (s: stream) end second
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "first",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "p",
+                          ],
+                          typ: Stream,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "second",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "s",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "first",
+          Proc {
+              name: "first",
+              args: [
+                  Stream,
+              ],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "second",
+          Proc {
+              name: "second",
+              args: [
+                  Int,
+              ],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "first",
+          "test_module",
+      ),
+      (
+          "second",
+          "test_module",
+      ),
+  ]

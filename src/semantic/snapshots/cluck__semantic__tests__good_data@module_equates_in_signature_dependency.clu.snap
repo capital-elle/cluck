@@ -1,0 +1,372 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/module_equates_in_signature_dependency.clu
+---
+src: |
+  index_type = int
+
+  read = proc (x: flag[same])
+      same = cell[int]$get[1] = cell[int]$get[1]
+  end read
+
+  flag = cluster [on: bool] is value
+      rep = bool
+      value = proc () returns (bool) return (on) end value
+  end flag
+
+  position = index_type
+
+  cell = cluster [t: type] is get
+      rep = t
+      get = proc [n: position] (x: cvt) returns (t) return (x) end get
+  end cell
+
+  t = 1
+
+  last = proc () returns (int) return (t) end last
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "read",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Cluster(
+                              flag(
+                                  [
+                                      Bool(
+                                          true,
+                                      ),
+                                  ],
+                              ),
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "flag",
+                  operations: {
+                      "flag$value",
+                  },
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "flag$value",
+                              parameters: [
+                                  Constant(
+                                      FormalId {
+                                          owner: "flag",
+                                          name: "on",
+                                      },
+                                      Bool,
+                                  ),
+                              ],
+                              arg_list: [],
+                              returns: [
+                                  Bool,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "flag",
+                                                              name: "on",
+                                                          },
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "cell",
+                  operations: {
+                      "cell$get",
+                  },
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "cell$get",
+                              parameters: [
+                                  Type(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "t",
+                                      },
+                                  ),
+                                  Constant(
+                                      FormalId {
+                                          owner: "cell$get",
+                                          name: "n",
+                                      },
+                                      Int,
+                                  ),
+                              ],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "cell",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              cell(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "cell",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Parameter(
+                                                      FormalId {
+                                                          owner: "cell",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "last",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "cell",
+          Cluster {
+              name: "cell",
+              routines: {
+                  "get": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  cell(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "cell",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Parameter(
+                                      FormalId {
+                                          owner: "cell",
+                                          name: "t",
+                                      },
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "flag",
+          Cluster {
+              name: "flag",
+              routines: {
+                  "value": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [
+                                  Bool,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "last",
+          Proc {
+              name: "last",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "read",
+          Proc {
+              name: "read",
+              args: [
+                  Cluster(
+                      flag(
+                          [
+                              Bool(
+                                  true,
+                              ),
+                          ],
+                      ),
+                  ),
+              ],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "cell",
+          "test_module",
+      ),
+      (
+          "flag",
+          "test_module",
+      ),
+      (
+          "last",
+          "test_module",
+      ),
+      (
+          "read",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "cell": [
+          Type(
+              FormalId {
+                  owner: "cell",
+                  name: "t",
+              },
+          ),
+      ],
+      "cell$get": [
+          Constant(
+              FormalId {
+                  owner: "cell$get",
+                  name: "n",
+              },
+              Int,
+          ),
+      ],
+      "flag": [
+          Constant(
+              FormalId {
+                  owner: "flag",
+                  name: "on",
+              },
+              Bool,
+          ),
+      ],
+  }

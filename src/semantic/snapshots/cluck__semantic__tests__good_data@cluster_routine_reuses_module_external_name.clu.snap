@@ -1,0 +1,149 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/cluster_routine_reuses_module_external_name.clu
+---
+src: |
+  % As in pclu, the equate's use of the cluster helper ends with its group, so worker may name a
+  % routine helper.
+  alias = helper
+
+  helper = cluster is go
+      rep = int
+      go = proc ()
+      end go
+  end helper
+
+  worker = cluster is run
+      rep = int
+      run = proc ()
+      end run
+      helper = proc ()
+      end helper
+  end worker
+res: |-
+  Module {
+      components: [
+          Cluster(
+              Cluster {
+                  name: "helper",
+                  operations: {
+                      "helper$go",
+                  },
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "helper$go",
+                              parameters: [],
+                              arg_list: [],
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "worker",
+                  operations: {
+                      "worker$run",
+                  },
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "worker$run",
+                              parameters: [],
+                              arg_list: [],
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "worker$helper",
+                              parameters: [],
+                              arg_list: [],
+                              returns: [],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "helper",
+          Cluster {
+              name: "helper",
+              routines: {
+                  "go": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "worker",
+          Cluster {
+              name: "worker",
+              routines: {
+                  "helper": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [],
+                          ),
+                          signals: [],
+                      },
+                      exported: false,
+                  },
+                  "run": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "helper",
+          "test_module",
+      ),
+      (
+          "worker",
+          "test_module",
+      ),
+  ]

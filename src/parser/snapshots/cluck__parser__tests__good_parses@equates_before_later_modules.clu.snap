@@ -1,0 +1,275 @@
+---
+source: src/parser/mod.rs
+expression: s
+input_file: src/parser/test_inputs/good_inputs/equates_before_later_modules.clu
+---
+src: |
+  limit = 10
+
+  first = proc () returns (int)
+      return (limit)
+  end first
+
+  ai = array[int]
+  step = limit + 1
+
+  count = iter (n: int) yields (int)
+      for i: int in int$from_to(1, n) do
+          yield (i * step)
+      end
+  end count
+
+  cell = record[value: ai]
+
+  holder = cluster is create
+      rep = cell
+      create = proc () returns (cvt)
+          return (rep${value: ai$[step]})
+      end create
+  end holder
+res: |-
+  Module {
+      equates: [
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "limit",
+                      value: Expression(
+                          Primary(
+                              IntLiteral(
+                                  10,
+                              ),
+                          ),
+                      ),
+                  },
+              ],
+          },
+          EquateGroup {
+              before: 1,
+              equates: [
+                  Equate {
+                      name: "ai",
+                      value: Type(
+                          Array(
+                              Int,
+                          ),
+                      ),
+                  },
+                  Equate {
+                      name: "step",
+                      value: Expression(
+                          BinaryExp {
+                              op: Add,
+                              left: Primary(
+                                  Identifier(
+                                      "limit",
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          },
+                      ),
+                  },
+              ],
+          },
+          EquateGroup {
+              before: 2,
+              equates: [
+                  Equate {
+                      name: "cell",
+                      value: Type(
+                          Record(
+                              [
+                                  FieldSpec {
+                                      names: [
+                                          "value",
+                                      ],
+                                      typ: Named(
+                                          "ai",
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ),
+                  },
+              ],
+          },
+      ],
+      components: [
+          Procedure(
+              Procedure {
+                  name: "first",
+                  parameters: [],
+                  restrictions: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  Primary(
+                                      Identifier(
+                                          "limit",
+                                      ),
+                                  ),
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Iterator(
+              Iter {
+                  name: "count",
+                  parameters: [],
+                  restrictions: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "n",
+                          ],
+                          typ: Int,
+                      },
+                  ],
+                  yields: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      equates: [],
+                      own_vars: [],
+                      statements: [
+                          For {
+                              bindings: Declarations(
+                                  [
+                                      Decl {
+                                          names: [
+                                              "i",
+                                          ],
+                                          typ: Int,
+                                      },
+                                  ],
+                              ),
+                              call: Invocation {
+                                  target: TypeOperation {
+                                      typ: Int,
+                                      name: "from_to",
+                                      parameters: [],
+                                  },
+                                  args: [
+                                      Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                      Primary(
+                                          Identifier(
+                                              "n",
+                                          ),
+                                      ),
+                                  ],
+                              },
+                              body: Body {
+                                  equates: [],
+                                  statements: [
+                                      Yield(
+                                          [
+                                              BinaryExp {
+                                                  op: Mul,
+                                                  left: Primary(
+                                                      Identifier(
+                                                          "i",
+                                                      ),
+                                                  ),
+                                                  right: Primary(
+                                                      Identifier(
+                                                          "step",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "holder",
+                  parameters: [],
+                  restrictions: [],
+                  operations: [
+                      "create",
+                  ],
+                  equates: [],
+                  rep: Named(
+                      "cell",
+                  ),
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "create",
+                              parameters: [],
+                              restrictions: [],
+                              arg_list: [],
+                              returns: [
+                                  Cvt,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  equates: [],
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              Primary(
+                                                  FieldConstructor {
+                                                      typ: Rep,
+                                                      fields: [
+                                                          FieldInit {
+                                                              names: [
+                                                                  "value",
+                                                              ],
+                                                              value: Primary(
+                                                                  ArrayConstructor {
+                                                                      typ: Named(
+                                                                          "ai",
+                                                                      ),
+                                                                      low_bound: None,
+                                                                      vals: [
+                                                                          Primary(
+                                                                              Identifier(
+                                                                                  "step",
+                                                                              ),
+                                                                          ),
+                                                                      ],
+                                                                  },
+                                                              ),
+                                                          },
+                                                      ],
+                                                  },
+                                              ),
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+  }

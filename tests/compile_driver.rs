@@ -332,6 +332,48 @@ fn a_signature_constant_can_name_an_operation_from_a_later_file() {
 }
 
 #[test]
+fn spec_equates_apply_to_the_definitions_after_them() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::write(
+        dir.join("caller.clu"),
+        "run = proc (c: counter) returns (int)
+            for s: string in words() do end
+            return (counter$get(c) + first())
+        end run",
+    )
+    .unwrap();
+    let spec = |first_returns: &str, later: &str| {
+        let source = format!(
+            "first = proc () returns ({first_returns}) end first
+            word = string
+            words = iter () yields (word) end words
+            count = int
+            {later}
+            counter = cluster is get
+                rep = count
+                get = proc (c: cvt) returns (count) end get
+            end counter"
+        );
+        fs::write(dir.join("types.spc"), source).unwrap();
+        compile(dir, true, &["--semantic", "caller.clu", "types.spc"])
+    };
+
+    let accepted = spec("int", "");
+    assert!(
+        accepted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&accepted.stderr)
+    );
+    let early_use = spec("word", "");
+    assert!(!early_use.status.success());
+    assert!(String::from_utf8_lossy(&early_use.stderr).contains("undefined symbol 'word'"));
+    let broken_constant = spec("int", "broken = 1 / 0");
+    assert!(!broken_constant.status.success());
+    assert!(String::from_utf8_lossy(&broken_constant.stderr).contains("zero_divide"));
+}
+
+#[test]
 fn where_checks_use_the_spec_even_when_it_follows_the_caller() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();

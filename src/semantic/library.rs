@@ -386,8 +386,8 @@ impl Library {
         self.definitions.get(abs_name).map(String::as_str)
     }
 
-    /// Cluck reserves built-in library types at module scope. CLU §13 otherwise permits
-    /// purely local definitions, including module equates that hide file equates.
+    /// Top-level definitions and equate files can't reuse these names. CLU §13 permits purely
+    /// local definitions, so module equates and routine-local names can.
     pub(super) fn builtin_type(name: &str) -> Option<&'static Binding> {
         match name {
             "date" => Some(&Binding::Type(TypeSpec::Date)),
@@ -517,11 +517,12 @@ impl Library {
             let Some(name) = dependency(&error) else {
                 return Err(LibraryError::Semantic(error));
             };
-            let Some((source, ast, item)) = sources.iter().find_map(|(source, ast)| {
+            let Some((source, ast, index, item)) = sources.iter().find_map(|(source, ast)| {
                 ast.components
                     .iter()
-                    .find(|item| item.node.name() == name)
-                    .map(|item| (source, ast, item))
+                    .enumerate()
+                    .find(|(_, item)| item.node.name() == name)
+                    .map(|(index, item)| (source, ast, index, item))
             }) else {
                 return Err(LibraryError::Semantic(error));
             };
@@ -547,7 +548,15 @@ impl Library {
                 key,
                 source,
                 ast::Module {
-                    equates: ast.equates.clone(),
+                    equates: ast
+                        .equates
+                        .iter()
+                        .filter(|group| group.before <= index)
+                        .map(|group| ast::EquateGroup {
+                            before: 0,
+                            equates: group.equates.clone(),
+                        })
+                        .collect(),
                     components: vec![item.clone()],
                 },
             ));
@@ -792,7 +801,9 @@ mod tests {
 
         assert_eq!(
             library.process_module("module", &module),
-            Err(LibraryError::DuplicateName("duplicate".to_owned()))
+            Err(LibraryError::Semantic(SemanticError::DuplicateSymbol(
+                "duplicate".to_owned()
+            )))
         );
         assert_eq!(library, before);
         assert_eq!(

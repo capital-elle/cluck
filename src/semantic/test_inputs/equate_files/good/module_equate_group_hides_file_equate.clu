@@ -1,0 +1,4 @@
+first = proc () returns (int) return (limit) end first
+
+limit = 3
+second = proc () returns (int) return (limit) end second

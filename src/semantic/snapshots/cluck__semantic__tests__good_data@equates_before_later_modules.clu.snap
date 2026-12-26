@@ -1,0 +1,896 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equates_before_later_modules.clu
+---
+src: |
+  limit = 10
+
+  first = proc () returns (int)
+      step: int := 1
+      return (limit + step)
+  end first
+
+  num = int
+  step = limit + 1
+
+  count = iter (n: num) yields (num)
+      for i: num in num$from_to(1, n) do
+          yield (i * step)
+      end
+  end count
+
+  wrapper = cluster [t: type] is wrap, unwrap
+          where t has value: proctype (t) returns (num)
+      rep = t
+      wrap = proc (x: t) returns (cvt)
+          return (x)
+      end wrap
+      unwrap = proc (w: cvt) returns (num)
+          return (t$value(w))
+      end unwrap
+  end wrapper
+
+  use = proc (w: wrapper[counter]) returns (num)
+      return (wrapper[counter]$unwrap(w))
+  end use
+
+  total = int
+  start = step - 9
+
+  counter = cluster is create, value
+      rep = total
+      create = proc () returns (cvt)
+          return (start)
+      end create
+      value = proc (c: cvt) returns (total)
+          return (c)
+      end value
+  end counter
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "first",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "step",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      IntLiteral(
+                                          1,
+                                      ),
+                                  ),
+                              },
+                          },
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$add,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              10,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "step",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Iterator(
+              Iter {
+                  name: "count",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "n",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  yields: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          For {
+                              declares: true,
+                              vars: [
+                                  (
+                                      "i",
+                                      Int,
+                                  ),
+                              ],
+                              iterator: Builtin(
+                                  ResolvedOp(
+                                      int$from_to,
+                                      Int,
+                                  ),
+                              ),
+                              args: [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          IntLiteral(
+                                              1,
+                                          ),
+                                      ),
+                                  },
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Identifier(
+                                              "n",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              body: Body {
+                                  statements: [
+                                      Yield(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              int$mul,
+                                                              Int,
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "i",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                              TypedExpression {
+                                                                  typ: Int,
+                                                                  exp: Primary(
+                                                                      IntLiteral(
+                                                                          11,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "wrapper",
+                  operations: {
+                      "wrapper$unwrap",
+                      "wrapper$wrap",
+                  },
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "wrapper$wrap",
+                              parameters: Parameters {
+                                  formals: [
+                                      Type(
+                                          FormalId {
+                                              owner: "wrapper",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  required: [
+                                      Requirement {
+                                          formal: FormalId {
+                                              owner: "wrapper",
+                                              name: "t",
+                                          },
+                                          name: "value",
+                                          actuals: [],
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "wrapper",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ],
+                                                  results: [
+                                                      Int,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              },
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "x",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "wrapper",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: None,
+                                  },
+                              ],
+                              returns: [
+                                  Cluster(
+                                      wrapper(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "wrapper",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      wrapper(
+                                                          [
+                                                              Type(
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "wrapper",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ),
+                                                          ],
+                                                      ),
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Parameter(
+                                                              FormalId {
+                                                                  owner: "wrapper",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                          exp: Primary(
+                                                              Identifier(
+                                                                  "x",
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "wrapper$unwrap",
+                              parameters: Parameters {
+                                  formals: [
+                                      Type(
+                                          FormalId {
+                                              owner: "wrapper",
+                                              name: "t",
+                                          },
+                                      ),
+                                  ],
+                                  required: [
+                                      Requirement {
+                                          formal: FormalId {
+                                              owner: "wrapper",
+                                              name: "t",
+                                          },
+                                          name: "value",
+                                          actuals: [],
+                                          typ: Procedure(
+                                              RoutineType {
+                                                  args: [
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "wrapper",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ],
+                                                  results: [
+                                                      Int,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
+                                      },
+                                  ],
+                              },
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "w",
+                                      ],
+                                      typ: Parameter(
+                                          FormalId {
+                                              owner: "wrapper",
+                                              name: "t",
+                                          },
+                                      ),
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              wrapper(
+                                                  [
+                                                      Type(
+                                                          Parameter(
+                                                              FormalId {
+                                                                  owner: "wrapper",
+                                                                  name: "t",
+                                                              },
+                                                          ),
+                                                      ),
+                                                  ],
+                                              ),
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Invocation {
+                                                          target: Indirect(
+                                                              TypedExpression {
+                                                                  typ: Procedure(
+                                                                      RoutineType {
+                                                                          args: [
+                                                                              Parameter(
+                                                                                  FormalId {
+                                                                                      owner: "wrapper",
+                                                                                      name: "t",
+                                                                                  },
+                                                                              ),
+                                                                          ],
+                                                                          results: [
+                                                                              Int,
+                                                                          ],
+                                                                          signals: [],
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Required(
+                                                                          0,
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Parameter(
+                                                                      FormalId {
+                                                                          owner: "wrapper",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      Identifier(
+                                                                          "w",
+                                                                      ),
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "use",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "w",
+                          ],
+                          typ: Cluster(
+                              wrapper(
+                                  [
+                                      Type(
+                                          Cluster(
+                                              "counter",
+                                          ),
+                                      ),
+                                  ],
+                              ),
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          Invocation {
+                                              target: Indirect(
+                                                  TypedExpression {
+                                                      typ: Procedure(
+                                                          RoutineType {
+                                                              args: [
+                                                                  Cluster(
+                                                                      wrapper(
+                                                                          [
+                                                                              Type(
+                                                                                  Cluster(
+                                                                                      "counter",
+                                                                                  ),
+                                                                              ),
+                                                                          ],
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                              results: [
+                                                                  Int,
+                                                              ],
+                                                              signals: [],
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          Instance(
+                                                              Instance {
+                                                                  fingerprint: 7882187913322750996,
+                                                                  name: "wrapper$unwrap",
+                                                                  enclosing: Some(
+                                                                      wrapper(
+                                                                          [
+                                                                              Type(
+                                                                                  Cluster(
+                                                                                      "counter",
+                                                                                  ),
+                                                                              ),
+                                                                          ],
+                                                                      ),
+                                                                  ),
+                                                                  actuals: [],
+                                                                  operations: Operations {
+                                                                      slots: [
+                                                                          0,
+                                                                      ],
+                                                                      records: [
+                                                                          Record {
+                                                                              source: Compiled {
+                                                                                  name: "counter$value",
+                                                                                  iterator: false,
+                                                                                  fingerprint: 5552500812703368875,
+                                                                              },
+                                                                              slots: [],
+                                                                          },
+                                                                      ],
+                                                                  },
+                                                              },
+                                                          ),
+                                                      ),
+                                                  },
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Cluster(
+                                                          wrapper(
+                                                              [
+                                                                  Type(
+                                                                      Cluster(
+                                                                          "counter",
+                                                                      ),
+                                                                  ),
+                                                              ],
+                                                          ),
+                                                      ),
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "w",
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Cluster(
+              Cluster {
+                  name: "counter",
+                  operations: {
+                      "counter$create",
+                      "counter$value",
+                  },
+                  own_vars: [],
+                  routines: [
+                      Procedure(
+                          Procedure {
+                              name: "counter$create",
+                              parameters: [],
+                              arg_list: [],
+                              returns: [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Cluster(
+                                                      "counter",
+                                                  ),
+                                                  exp: Up(
+                                                      TypedExpression {
+                                                          typ: Int,
+                                                          exp: Primary(
+                                                              IntLiteral(
+                                                                  2,
+                                                              ),
+                                                          ),
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                      Procedure(
+                          Procedure {
+                              name: "counter$value",
+                              parameters: [],
+                              arg_list: [
+                                  Decl {
+                                      names: [
+                                          "c",
+                                      ],
+                                      typ: Int,
+                                      abstract_typ: Some(
+                                          Cluster(
+                                              "counter",
+                                          ),
+                                      ),
+                                  },
+                              ],
+                              returns: [
+                                  Int,
+                              ],
+                              signals: [],
+                              body: RoutineBody {
+                                  own_vars: [],
+                                  statements: [
+                                      Return(
+                                          [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "c",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      ),
+                                  ],
+                              },
+                          },
+                      ),
+                  ],
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "count",
+          Iter {
+              name: "count",
+              args: [
+                  Int,
+              ],
+              yields: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "counter",
+          Cluster {
+              name: "counter",
+              routines: {
+                  "create": ClusterRoutine {
+                      signature: Signature {
+                          args: [],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "value": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  "counter",
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+      (
+          "first",
+          Proc {
+              name: "first",
+              args: [],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "use",
+          Proc {
+              name: "use",
+              args: [
+                  Cluster(
+                      wrapper(
+                          [
+                              Type(
+                                  Cluster(
+                                      "counter",
+                                  ),
+                              ),
+                          ],
+                      ),
+                  ),
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "wrapper",
+          Cluster {
+              name: "wrapper",
+              routines: {
+                  "unwrap": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Cluster(
+                                  wrapper(
+                                      [
+                                          Type(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "wrapper",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                  ),
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Int,
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+                  "wrap": ClusterRoutine {
+                      signature: Signature {
+                          args: [
+                              Parameter(
+                                  FormalId {
+                                      owner: "wrapper",
+                                      name: "t",
+                                  },
+                              ),
+                          ],
+                          outputs: Returns(
+                              [
+                                  Cluster(
+                                      wrapper(
+                                          [
+                                              Type(
+                                                  Parameter(
+                                                      FormalId {
+                                                          owner: "wrapper",
+                                                          name: "t",
+                                                      },
+                                                  ),
+                                              ),
+                                          ],
+                                      ),
+                                  ),
+                              ],
+                          ),
+                          signals: [],
+                      },
+                      exported: true,
+                  },
+              },
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "count",
+          "test_module",
+      ),
+      (
+          "counter",
+          "test_module",
+      ),
+      (
+          "first",
+          "test_module",
+      ),
+      (
+          "use",
+          "test_module",
+      ),
+      (
+          "wrapper",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "wrapper": [
+          Type(
+              FormalId {
+                  owner: "wrapper",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "wrapper": [
+          Requirement {
+              formal: FormalId {
+                  owner: "wrapper",
+                  name: "t",
+              },
+              name: "value",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "wrapper",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Int,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

@@ -19,51 +19,56 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "max_size",
-              value: Expression(
-                  BinaryExp {
-                      op: Add,
-                      left: Primary(
-                          Identifier(
-                              "base",
-                          ),
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "max_size",
+                      value: Expression(
+                          BinaryExp {
+                              op: Add,
+                              left: Primary(
+                                  Identifier(
+                                      "base",
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      1,
+                                  ),
+                              ),
+                          },
                       ),
-                      right: Primary(
-                          IntLiteral(
-                              1,
+                  },
+                  Equate {
+                      name: "base",
+                      value: Expression(
+                          Primary(
+                              IntLiteral(
+                                  99,
+                              ),
                           ),
                       ),
                   },
-              ),
-          },
-          Equate {
-              name: "base",
-              value: Expression(
-                  Primary(
-                      IntLiteral(
-                          99,
-                      ),
-                  ),
-              ),
-          },
-          Equate {
-              name: "at_limit",
-              value: Expression(
-                  BinaryExp {
-                      op: Equals,
-                      left: Primary(
-                          Identifier(
-                              "max_size",
-                          ),
-                      ),
-                      right: Primary(
-                          IntLiteral(
-                              100,
-                          ),
+                  Equate {
+                      name: "at_limit",
+                      value: Expression(
+                          BinaryExp {
+                              op: Equals,
+                              left: Primary(
+                                  Identifier(
+                                      "max_size",
+                                  ),
+                              ),
+                              right: Primary(
+                                  IntLiteral(
+                                      100,
+                                  ),
+                              ),
+                          },
                       ),
                   },
-              ),
+              ],
           },
       ],
       components: [

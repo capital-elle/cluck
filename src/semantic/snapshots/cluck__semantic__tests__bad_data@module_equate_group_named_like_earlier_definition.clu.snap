@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_group_named_like_earlier_definition.clu
+---
+src: |
+  first = proc () end first
+
+  first = 3
+  second = proc () end second
+err: |
+  duplicate symbol 'first' at line 3, columns 1-10

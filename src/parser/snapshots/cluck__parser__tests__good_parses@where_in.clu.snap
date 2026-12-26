@@ -13,53 +13,58 @@ src: |
 res: |-
   Module {
       equates: [
-          Equate {
-              name: "ordered",
-              value: TypeSet(
-                  TypeSet {
-                      binder: "s",
-                      declarations: [
-                          OperationDecl {
-                              operations: [
-                                  OperationName {
-                                      name: "lt",
-                                      arguments: [],
-                                  },
-                                  OperationName {
-                                      name: "gt",
-                                      arguments: [],
+          EquateGroup {
+              before: 0,
+              equates: [
+                  Equate {
+                      name: "ordered",
+                      value: TypeSet(
+                          TypeSet {
+                              binder: "s",
+                              declarations: [
+                                  OperationDecl {
+                                      operations: [
+                                          OperationName {
+                                              name: "lt",
+                                              arguments: [],
+                                          },
+                                          OperationName {
+                                              name: "gt",
+                                              arguments: [],
+                                          },
+                                      ],
+                                      typ: Named(
+                                          "compare",
+                                      ),
                                   },
                               ],
-                              typ: Named(
-                                  "compare",
-                              ),
+                              equates: [
+                                  Equate {
+                                      name: "compare",
+                                      value: Type(
+                                          Procedure(
+                                              ProcedureType {
+                                                  args: [
+                                                      Named(
+                                                          "s",
+                                                      ),
+                                                      Named(
+                                                          "s",
+                                                      ),
+                                                  ],
+                                                  returns: [
+                                                      Bool,
+                                                  ],
+                                                  signals: [],
+                                              },
+                                          ),
+                                      ),
+                                  },
+                              ],
                           },
-                      ],
-                      equates: [
-                          Equate {
-                              name: "compare",
-                              value: Type(
-                                  Procedure(
-                                      ProcedureType {
-                                          args: [
-                                              Named(
-                                                  "s",
-                                              ),
-                                              Named(
-                                                  "s",
-                                              ),
-                                          ],
-                                          returns: [
-                                              Bool,
-                                          ],
-                                          signals: [],
-                                      },
-                                  ),
-                              ),
-                          },
-                      ],
+                      ),
                   },
-              ),
+              ],
           },
       ],
       components: [

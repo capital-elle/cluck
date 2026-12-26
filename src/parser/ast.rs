@@ -43,8 +43,17 @@ pub type SpannedTopLevelItem = Spanned<TopLevelItem>;
 /// definitions that can be found in a CLU program, along with equates.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Module {
-    pub equates: Vec<SpannedEquate>,
+    /// The equate groups of the file, in source order.
+    pub equates: Vec<EquateGroup>,
     pub components: Vec<SpannedTopLevelItem>,
+}
+
+/// The equates before one of a file's definitions (CLU §13).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EquateGroup {
+    /// The index in `Module::components` of the definition that follows the group.
+    pub before: usize,
+    pub equates: Vec<SpannedEquate>,
 }
 
 /// A top-level item is a definition that can be found at the top level of a CLU program.

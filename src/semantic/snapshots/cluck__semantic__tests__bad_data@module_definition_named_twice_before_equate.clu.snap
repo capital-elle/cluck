@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_definition_named_twice_before_equate.clu
+---
+src: |
+  x = proc () end x
+  x = proc () end x
+  x = 1
+  last = proc () end last
+err: |
+  duplicate symbol 'x' at line 2, columns 1-2

@@ -2624,7 +2624,7 @@ mod tests {
         );
         let lib = Library::new();
         let analyzer = Analyzer::new("test", &lib);
-        let values = evaluate_equates(&analyzer, &module.equates).unwrap();
+        let values = evaluate_equates(&analyzer, &module.equates[0].equates).unwrap();
         let elems: Vec<_> = values
             .iter()
             .map(|(_, value)| match value {

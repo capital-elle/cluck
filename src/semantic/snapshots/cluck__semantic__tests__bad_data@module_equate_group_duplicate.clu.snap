@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_group_duplicate.clu
+---
+src: |
+  limit = 10
+  first = proc () end first
+
+  limit = 20
+  second = proc () end second
+err: |
+  duplicate symbol 'limit' at line 4, columns 1-11

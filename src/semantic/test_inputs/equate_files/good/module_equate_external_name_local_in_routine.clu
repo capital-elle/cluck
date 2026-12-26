@@ -1,4 +1,4 @@
-% The module equates belong to the procedure's module, so its use of `limit` counts too.
+% As in pclu, the module equates' use of `limit` ends with their group.
 doubled = limit * 2
 
 start_up = proc() returns (int)

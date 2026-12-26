@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_type_equate_used_before_its_group.clu
+---
+src: |
+  first = proc (x: count) end first
+
+  count = int
+
+  second = proc (x: count) end second
+err: |
+  undefined symbol 'count' at line 1, columns 1-6

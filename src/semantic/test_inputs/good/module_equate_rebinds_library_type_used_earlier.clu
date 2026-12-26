@@ -1,0 +1,5 @@
+port = stream
+first = proc (p: port) end first
+
+stream = int
+second = proc (s: stream) end second
