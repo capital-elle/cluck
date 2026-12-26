@@ -144,6 +144,37 @@ fn module_equates_are_shared_by_routines_in_the_same_file() {
 }
 
 #[test]
+fn module_equates_apply_from_where_they_appear_to_the_end_of_the_file() {
+    let (stdout, code) = build_and_run(
+        "base = 40
+
+         early = proc () returns (int)
+             step: int := 1
+             return (base + step)
+         end early
+
+         step = base + 2
+         word = string
+
+         labels = iter () yields (word)
+             yield (\"a\")
+             yield (\"b\")
+         end labels
+
+         start_up = proc () returns (int)
+             out: stream := stream$primary_output()
+             for w: word in labels() do
+                 stream$puts(out, w)
+             end
+             stream$putl(out, int$unparse(early()))
+             return (step)
+         end start_up\n",
+    );
+    assert_eq!(stdout, "ab41\n");
+    assert_eq!(code, Some(42));
+}
+
+#[test]
 fn module_equates_with_the_same_name_are_private_to_each_file() {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
