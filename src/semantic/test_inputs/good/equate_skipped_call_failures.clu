@@ -1,0 +1,16 @@
+predicate = proctype (bool) returns (bool)
+counter = proctype (int) returns (int)
+holder = struct[f: predicate, g: counter, x: int]
+big_holder = struct[f: predicate, xs: sequence[int]]
+o = oneof[f: proctype (int, int) returns (bool), big: sequence[int]]
+divide = true cor holder${f: bool$not, g: next, x: 1 / 0}.f(false)
+limit = true cor big_holder${f: bool$not, xs: sequence[int]$fill(65535, 0)}.f(false)
+selection = true cor o$value_f(o$make_big(sequence[int]$fill(65537, 0)))(1, 2)
+
+run = proc () returns (bool)
+    return (divide cand limit cand selection)
+end run
+
+next = proc (n: int) returns (int)
+    return (n + 1)
+end next

@@ -1,0 +1,7 @@
+predicate = proctype (bool) returns (bool)
+holder = struct[f: predicate, x: int]
+bad = true cor holder${f: custom, x: 1 / 0}.f(false)
+
+custom = proc (b: bool) returns (bool)
+    return (b)
+end custom
