@@ -1,4 +1,4 @@
-% Type equates (CLU §8.3.1) at module, routine and block level. `list` and `aai` refer forward
+% Type equates (CLU sec. 8.3.1) at module, routine and block level. `list` and `aai` refer forward
 % to `ai`, and `three` reaches int$parse through the type equate `number`, which comes after it.
 % `echo`'s heading names `item`, which its own body equates.
 list = ai

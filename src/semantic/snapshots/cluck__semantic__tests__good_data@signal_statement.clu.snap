@@ -4,7 +4,7 @@ expression: s
 input_file: src/semantic/test_inputs/good/signal_statement.clu
 ---
 src: |
-  % The manual's signaller (§12.1), plus an exception with values of two types.
+  % The manual's signaller (sec. 12.1), plus an exception with values of two types.
   signaller = proc (i: int) returns (int) signals (zero, negative(int), pair(bool, string))
       if i < 0 then signal negative(-i)
       elseif i > 0 then return (i)

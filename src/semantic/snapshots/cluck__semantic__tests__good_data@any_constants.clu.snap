@@ -4,7 +4,7 @@ expression: s
 input_file: src/semantic/test_inputs/good/any_constants.clu
 ---
 src: |
-  % Sequence and oneof types are constant types, whatever their components (CLU §8.3.2).
+  % Sequence and oneof types are constant types, whatever their components (CLU sec. 8.3.2).
   mixed = sequence[any]$[1, "two", force[int]]
   first = mixed[1]
   longer = sequence[any]$addh(mixed, first)

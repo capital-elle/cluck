@@ -4,7 +4,7 @@ expression: s
 input_file: src/semantic/test_inputs/good/any_conversions.clu
 ---
 src: |
-  % Every position whose type must include a value's type converts the value to any (CLU §9.1).
+  % Every position whose type must include a value's type converts the value to any (CLU sec. 9.1).
   r = record[a, b: any, n: int]
 
   take = proc (x: any, n: int) returns (any) signals (bad(any))

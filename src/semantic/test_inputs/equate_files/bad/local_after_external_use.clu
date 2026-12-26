@@ -1,4 +1,4 @@
-% CLU §8.1: a name used as an external reference may not be used for any other purpose.
+% CLU sec. 8.1: a name used as an external reference may not be used for any other purpose.
 start_up = proc() returns (int)
     n: int := max_size
     begin
