@@ -705,15 +705,28 @@ fn skip_comment(lex: &mut logos::Lexer<Token>) -> Result<logos::Skip, LexicalErr
 
 /// Parse a real literal while preserving whether its significand had any nonzero digit.
 fn extract_real(lex: &mut logos::Lexer<Token>) -> Result<CluReal, LexicalError> {
+    let slice = lex.slice();
+    let start = lex.span().start;
+    if slice.starts_with('.')
+        && matches!(
+            lex.source().as_bytes()[..start].last(),
+            Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_')
+        )
+    {
+        let span = SourceSpan::from_byte_range(lex.source(), start..start + 1);
+        return Err(LexicalError::MissingSeparatorBeforeReal.at(span));
+    }
+
+    // In 1..5 the first dot belongs to the real 1., so check from this side.
     if matches!(
-        lex.remainder().as_bytes().first(),
-        Some(b'a'..=b'z' | b'A'..=b'Z' | b'_')
-    ) {
+        lex.remainder().as_bytes(),
+        [b'a'..=b'z' | b'A'..=b'Z' | b'_', ..]
+    ) || (slice.ends_with('.') && matches!(lex.remainder().as_bytes(), [b'.', b'0'..=b'9', ..]))
+    {
         let start = lex.span().end;
         let span = SourceSpan::from_byte_range(lex.source(), start..start + 1);
         return Err(LexicalError::MissingRealSeparator.at(span));
     }
-    let slice = lex.slice();
     let value = slice
         .parse::<f64>()
         .map_err(|_| LexicalError::InvalidToken)?;

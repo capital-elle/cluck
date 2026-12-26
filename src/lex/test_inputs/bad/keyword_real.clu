@@ -1,0 +1,3 @@
+p = proc()
+    if true cand.5 = .5 then return end
+end p

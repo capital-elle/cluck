@@ -21,6 +21,7 @@ pub enum LexicalError {
     },
     InvalidIdentifier(String),
     MissingRealSeparator,
+    MissingSeparatorBeforeReal,
     InvalidCommentCharacter,
     #[default]
     InvalidToken,
@@ -38,6 +39,9 @@ impl fmt::Display for LexicalError {
             }
             LexicalError::MissingRealSeparator => {
                 write!(f, "missing separator after real literal")
+            }
+            LexicalError::MissingSeparatorBeforeReal => {
+                write!(f, "missing separator before real literal")
             }
             LexicalError::InvalidCommentCharacter => {
                 write!(

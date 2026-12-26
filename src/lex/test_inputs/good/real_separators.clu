@@ -2,3 +2,8 @@
 1.0 then
 1e3% comment
 end
+cand .5
+1.0 .5
+x% comment
+.5
+p.x
