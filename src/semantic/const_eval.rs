@@ -744,6 +744,10 @@ pub(super) struct Evaluator<'a, 'lib> {
     index: HashMap<&'a str, usize>,
     /// The values of the group's equates evaluated so far.
     values: Vec<Option<EquateValue>>,
+    /// Each actual evaluated so far, by the address of its syntax. A skipped call's target is
+    /// visited more than once, and each visit would otherwise repeat the visits to any skipped
+    /// calls in its actuals, doubling the work at every level of nesting.
+    actuals: RefCell<HashMap<*const ast::Constant, Actual>>,
 }
 
 type Argument = ast::Spanned<ast::Constant>;
@@ -798,6 +802,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             routine_checks: RefCell::default(),
             index: HashMap::new(),
             values: vec![],
+            actuals: RefCell::default(),
         }
     }
 
@@ -1095,6 +1100,19 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
     }
 
     fn actual(
+        &self,
+        arg: &ast::Constant,
+        param: Option<&super::sem_tree::Parameter>,
+    ) -> Result<Actual, SemanticError> {
+        if let Some(actual) = self.actuals.borrow().get(&std::ptr::from_ref(arg)) {
+            return Ok(actual.clone());
+        }
+        let actual = self.evaluate_actual(arg, param)?;
+        self.actuals.borrow_mut().insert(arg, actual.clone());
+        Ok(actual)
+    }
+
+    fn evaluate_actual(
         &self,
         arg: &ast::Constant,
         param: Option<&super::sem_tree::Parameter>,
@@ -3038,6 +3056,26 @@ mod tests {
                 analyze(body).unwrap_err().to_string(),
                 "constant evaluation failed: constant nesting exceeds 64 levels of sequence, struct and oneof values"
             );
+        }
+    }
+
+    #[test]
+    fn nested_skipped_calls_evaluate_each_actual_once() {
+        // Each repeated visit to a target would at least double the work per level, so at this
+        // depth a regression never finishes.
+        const DEPTH: usize = 24;
+        // A signal can stop the first visit to the target before or after it reaches `g`.
+        for (before, after) in [("", ", x: 1"), ("", ", x: 1 / 0"), ("x: 1 / 0, ", "")] {
+            let nested = (0..DEPTH).fold("true".to_owned(), |inner, _| {
+                format!("true cor h${{{before}f: bool$not, g: gen[{inner}]{after}}}.f(false)")
+            });
+            let (module, _) = analyze_str(&format!(
+                "h = struct[f: proctype (bool) returns (bool), g: proctype (int) returns (int), \
+                 x: int]\n\
+                 ok = {nested}\n\
+                 gen = proc [b: bool] (i: int) returns (int)\nreturn (i)\nend gen"
+            ));
+            module.unwrap();
         }
     }
 
