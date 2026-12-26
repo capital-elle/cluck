@@ -1,0 +1,5 @@
+ops = {u | u has f[inner]: proctype (u)
+    inner = {v | v has g: proctype (v)
+        u = int
+        a = u$add}}
+p = proc () end p

@@ -1,0 +1,28 @@
+ops = {u | u has f: proctype (elem) returns (u),
+                 g[n]: proctype (u),
+                 each: itertype () yields (elem)
+    alias = u$f
+    walk = u$each
+    second = u$g[n]
+    elem = array[u]
+    n = 2}
+p = proc [t: type] (x: array[t]) where t in ops
+    y: t := t$f(x)
+end p
+q = proc [u: type] ()
+    where u has h: proctype (),
+          u in {u | u has f: proctype (u)
+              alias = u$f
+              inner = {v | v has g: proctype (v)
+                  outer = u$f
+                  mine = v$g}
+              same = {u | u has g: proctype (u)
+                  mine = u$g}}
+end q
+aliased = {u | u has f: proctype (u)
+    selected = later$f
+    inner = {v | v has g: proctype (v)
+        outer = b$f
+        b = later}
+    later = u}
+r = proc [u: type] () where u in aliased end r

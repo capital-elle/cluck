@@ -1,0 +1,132 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/type_set_operation_value.clu
+---
+src: |
+  ordered = {s | s has lt: proctype (s, s) returns (bool)
+      less = s$lt}
+  p = proc [t: type] () where t in ordered end p
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "p",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                              name: "lt",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "t",
+                                              },
+                                          ),
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [
+                                          Bool,
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "p",
+          Proc {
+              name: "p",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "p",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "p": [
+          Type(
+              FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "p": [
+          Requirement {
+              formal: FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+              name: "lt",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [
+                          Bool,
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

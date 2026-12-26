@@ -1,0 +1,4 @@
+ops = {u | u has f: proctype (u)
+    inner = {u | u has g: proctype (u)
+        outer = u$f}}
+p = proc () end p

@@ -1,0 +1,568 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/type_set_operation.clu
+---
+src: |
+  ops = {u | u has f: proctype (elem) returns (u),
+                   g[n]: proctype (u),
+                   each: itertype () yields (elem)
+      alias = u$f
+      walk = u$each
+      second = u$g[n]
+      elem = array[u]
+      n = 2}
+  p = proc [t: type] (x: array[t]) where t in ops
+      y: t := t$f(x)
+  end p
+  q = proc [u: type] ()
+      where u has h: proctype (),
+            u in {u | u has f: proctype (u)
+                alias = u$f
+                inner = {v | v has g: proctype (v)
+                    outer = u$f
+                    mine = v$g}
+                same = {u | u has g: proctype (u)
+                    mine = u$g}}
+  end q
+  aliased = {u | u has f: proctype (u)
+      selected = later$f
+      inner = {v | v has g: proctype (v)
+          outer = b$f
+          b = later}
+      later = u}
+  r = proc [u: type] () where u in aliased end r
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "p",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                              name: "each",
+                              actuals: [],
+                              typ: Iterator(
+                                  RoutineType {
+                                      args: [],
+                                      results: [
+                                          Array(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "p",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                              name: "f",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Array(
+                                              Parameter(
+                                                  FormalId {
+                                                      owner: "p",
+                                                      name: "t",
+                                                  },
+                                              ),
+                                          ),
+                                      ],
+                                      results: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                              name: "g",
+                              actuals: [
+                                  Int(
+                                      2,
+                                  ),
+                              ],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "p",
+                                                  name: "t",
+                                              },
+                                          ),
+                                      ],
+                                      results: [],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "x",
+                          ],
+                          typ: Array(
+                              Parameter(
+                                  FormalId {
+                                      owner: "p",
+                                      name: "t",
+                                  },
+                              ),
+                          ),
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "y",
+                              typ: Parameter(
+                                  FormalId {
+                                      owner: "p",
+                                      name: "t",
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Parameter(
+                                      FormalId {
+                                          owner: "p",
+                                          name: "t",
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      Invocation {
+                                          target: Indirect(
+                                              TypedExpression {
+                                                  typ: Procedure(
+                                                      RoutineType {
+                                                          args: [
+                                                              Array(
+                                                                  Parameter(
+                                                                      FormalId {
+                                                                          owner: "p",
+                                                                          name: "t",
+                                                                      },
+                                                                  ),
+                                                              ),
+                                                          ],
+                                                          results: [
+                                                              Parameter(
+                                                                  FormalId {
+                                                                      owner: "p",
+                                                                      name: "t",
+                                                                  },
+                                                              ),
+                                                          ],
+                                                          signals: [],
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      Required(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Array(
+                                                      Parameter(
+                                                          FormalId {
+                                                              owner: "p",
+                                                              name: "t",
+                                                          },
+                                                      ),
+                                                  ),
+                                                  exp: Primary(
+                                                      Identifier(
+                                                          "x",
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "q",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "q",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "q",
+                                  name: "u",
+                              },
+                              name: "f",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "q",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "q",
+                                  name: "u",
+                              },
+                              name: "h",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [],
+                                      results: [],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "r",
+                  parameters: Parameters {
+                      formals: [
+                          Type(
+                              FormalId {
+                                  owner: "r",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      required: [
+                          Requirement {
+                              formal: FormalId {
+                                  owner: "r",
+                                  name: "u",
+                              },
+                              name: "f",
+                              actuals: [],
+                              typ: Procedure(
+                                  RoutineType {
+                                      args: [
+                                          Parameter(
+                                              FormalId {
+                                                  owner: "r",
+                                                  name: "u",
+                                              },
+                                          ),
+                                      ],
+                                      results: [],
+                                      signals: [],
+                                  },
+                              ),
+                          },
+                      ],
+                  },
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "p",
+          Proc {
+              name: "p",
+              args: [
+                  Array(
+                      Parameter(
+                          FormalId {
+                              owner: "p",
+                              name: "t",
+                          },
+                      ),
+                  ),
+              ],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "q",
+          Proc {
+              name: "q",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "r",
+          Proc {
+              name: "r",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "p",
+          "test_module",
+      ),
+      (
+          "q",
+          "test_module",
+      ),
+      (
+          "r",
+          "test_module",
+      ),
+  ]
+   parameters: {
+      "p": [
+          Type(
+              FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+          ),
+      ],
+      "q": [
+          Type(
+              FormalId {
+                  owner: "q",
+                  name: "u",
+              },
+          ),
+      ],
+      "r": [
+          Type(
+              FormalId {
+                  owner: "r",
+                  name: "u",
+              },
+          ),
+      ],
+  }
+   requirements: {
+      "p": [
+          Requirement {
+              formal: FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+              name: "each",
+              actuals: [],
+              typ: Iterator(
+                  RoutineType {
+                      args: [],
+                      results: [
+                          Array(
+                              Parameter(
+                                  FormalId {
+                                      owner: "p",
+                                      name: "t",
+                                  },
+                              ),
+                          ),
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+          Requirement {
+              formal: FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+              name: "f",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Array(
+                              Parameter(
+                                  FormalId {
+                                      owner: "p",
+                                      name: "t",
+                                  },
+                              ),
+                          ),
+                      ],
+                      results: [
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      signals: [],
+                  },
+              ),
+          },
+          Requirement {
+              formal: FormalId {
+                  owner: "p",
+                  name: "t",
+              },
+              name: "g",
+              actuals: [
+                  Int(
+                      2,
+                  ),
+              ],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "p",
+                                  name: "t",
+                              },
+                          ),
+                      ],
+                      results: [],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+      "q": [
+          Requirement {
+              formal: FormalId {
+                  owner: "q",
+                  name: "u",
+              },
+              name: "f",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "q",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      results: [],
+                      signals: [],
+                  },
+              ),
+          },
+          Requirement {
+              formal: FormalId {
+                  owner: "q",
+                  name: "u",
+              },
+              name: "h",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [],
+                      results: [],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+      "r": [
+          Requirement {
+              formal: FormalId {
+                  owner: "r",
+                  name: "u",
+              },
+              name: "f",
+              actuals: [],
+              typ: Procedure(
+                  RoutineType {
+                      args: [
+                          Parameter(
+                              FormalId {
+                                  owner: "r",
+                                  name: "u",
+                              },
+                          ),
+                      ],
+                      results: [],
+                      signals: [],
+                  },
+              ),
+          },
+      ],
+  }

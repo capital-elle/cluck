@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_operation_unknown.clu
+---
+src: |
+  p = proc [u: type] ()
+      where u has g: proctype (),
+            u in {u | u has f: proctype (); alias = u$g}
+  end p
+err: |
+  type u has no operation 'g' at line 3, columns 51-54

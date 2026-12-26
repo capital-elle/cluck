@@ -1,0 +1,12 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_operation_arguments.clu
+---
+src: |
+  ops = {u | u has f[n]: proctype (u)
+      n = 1
+      alias = u$f[2]}
+  p = proc () end p
+err: |
+  type u has no operation 'f[2]' at line 3, columns 13-19

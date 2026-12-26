@@ -6,7 +6,7 @@
 //! compile-time error here.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::lex::{CluChar, CluString, SourceSpan};
@@ -19,7 +19,7 @@ use super::builtins::{
 };
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
-use super::requirements::{Bindings, Check, TypeSet};
+use super::requirements::{Bindings, Check, Requirement, TypeSet};
 use super::sem_tree::{
     Expression, FormalId, LinkTarget, Primary, RoutineType, TypeSpec, TypedExpression,
 };
@@ -260,14 +260,83 @@ enum Visit {
     Visited,
 }
 
+/// Finds the node that a name in an equate group refers to, if any.
+type Names<'n> = dyn Fn(&str) -> Option<usize> + 'n;
+
+/// The key under which a type set's group indexes selections of the binder's operations, such
+/// as `s$f`. No equate can have this name, since `$` cannot appear in an identifier.
+fn operations_key(binder: &str) -> String {
+    format!("{binder}$")
+}
+
+/// The operations keys of the equates that alias a name with one, such as `a` in `a = s`, so
+/// that `a$f` also selects an operation of the binder.
+fn aliases(
+    binder: Option<&str>,
+    equates: &[ast::SpannedEquate],
+    index: &Names<'_>,
+) -> HashMap<String, usize> {
+    let mut seen: HashSet<_> = binder.into_iter().collect();
+    let duplicates: HashSet<_> = equates
+        .iter()
+        .map(|equate| equate.node.name.as_str())
+        .filter(|name| !seen.insert(*name))
+        .collect();
+    // A duplicate name, or one that repeats the binder, aliases nothing, so that evaluating the
+    // group reports the duplicate.
+    let targets: HashMap<&str, &str> = equates
+        .iter()
+        .filter(|equate| !duplicates.contains(equate.node.name.as_str()))
+        .filter_map(|equate| match &equate.node.value {
+            ast::Constant::Name(name) => Some((equate.node.name.as_str(), name.node.as_str())),
+            ast::Constant::Type(ast::TypeSpec::Named(name)) => {
+                Some((equate.node.name.as_str(), name.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    let mut resolved: HashMap<&str, Option<usize>> = HashMap::new();
+    for &start in targets.keys() {
+        let mut path = vec![];
+        let mut on_path = HashSet::new();
+        let mut name = start;
+        let node = loop {
+            if let Some(&node) = resolved.get(name) {
+                break node;
+            }
+            if !on_path.insert(name) {
+                break None;
+            }
+            path.push(name);
+            match targets.get(name) {
+                Some(&target) => name = target,
+                None => break index(&operations_key(name)),
+            }
+        };
+        for name in path {
+            resolved.insert(name, node);
+        }
+    }
+    resolved
+        .into_iter()
+        .filter_map(|(name, node)| Some((operations_key(name), node?)))
+        .collect()
+}
+
 /// Order the equates so that each comes after every equate in the group that it refers to,
-/// reporting the first reference that closes a cycle.
+/// reporting the first reference that closes a cycle. Also returns which equates are needed,
+/// given the ones `is_needed` names.
+///
+/// A type set's `declarations` are one more node, `equates.len()`, which the binder's
+/// operations keys map to. Selecting one of the binder's operations depends on every equate
+/// that the declarations refer to.
 fn dependency_order(
     equates: &[ast::SpannedEquate],
-    index: &HashMap<&str, usize>,
+    declarations: Option<&[ast::OperationDecl]>,
+    index: &Names<'_>,
     is_needed: impl Fn(&str) -> bool,
 ) -> Result<(Vec<usize>, Vec<bool>), SemanticError> {
-    let references: Vec<_> = equates
+    let mut references: Vec<_> = equates
         .iter()
         .map(|equate| {
             let mut found = vec![];
@@ -275,10 +344,21 @@ fn dependency_order(
             found
         })
         .collect();
-    let mut visits = vec![Visit::Unvisited; equates.len()];
-    let mut order = Vec::with_capacity(equates.len());
+    if let Some(declarations) = declarations {
+        let mut found = vec![];
+        collect_declarations(declarations, None, index, &mut found);
+        // Selecting an operation in a declaration finds it undeclared, as in a where clause.
+        found.retain(|&(target, _)| target != equates.len());
+        references.push(found);
+    }
+    let name = |node: usize, target: usize| {
+        let cycle = if target < equates.len() { target } else { node };
+        equates[cycle].node.name.clone()
+    };
+    let mut visits = vec![Visit::Unvisited; references.len()];
+    let mut order = Vec::with_capacity(references.len());
     let mut stack: Vec<(usize, usize)> = vec![];
-    for root in 0..equates.len() {
+    for root in 0..references.len() {
         if visits[root] != Visit::Unvisited {
             continue;
         }
@@ -295,9 +375,7 @@ fn dependency_order(
             *next += 1;
             match visits[target] {
                 Visit::Visiting => {
-                    return Err(
-                        SemanticError::CyclicEquate(equates[target].node.name.clone()).at(span),
-                    )
+                    return Err(SemanticError::CyclicEquate(name(node, target)).at(span))
                 }
                 Visit::Unvisited => {
                     visits[target] = Visit::Visiting;
@@ -308,6 +386,7 @@ fn dependency_order(
         }
     }
     let mut needed: Vec<_> = equates.iter().map(|e| is_needed(&e.node.name)).collect();
+    needed.resize(references.len(), false);
     for &i in order.iter().rev() {
         if needed[i] {
             for &(j, _) in &references[i] {
@@ -318,39 +397,57 @@ fn dependency_order(
     Ok((order, needed))
 }
 
+fn collect_declarations(
+    declarations: &[ast::OperationDecl],
+    span: Option<SourceSpan>,
+    index: &Names<'_>,
+    found: &mut Vec<(usize, Option<SourceSpan>)>,
+) {
+    for decl in declarations {
+        let span = span.or_else(|| decl.operations.first().and_then(|op| op.name.span));
+        collect_type_references(&decl.typ, span, index, found);
+        for op in &decl.operations {
+            for arg in &op.arguments {
+                collect_constant(&arg.node, arg.span, index, found);
+            }
+        }
+    }
+}
+
 fn collect_constant(
     value: &ast::Constant,
     span: Option<SourceSpan>,
-    index: &HashMap<&str, usize>,
+    index: &Names<'_>,
     found: &mut Vec<(usize, Option<SourceSpan>)>,
 ) {
     match value {
         ast::Constant::TypeSet(set) => {
             // Only free names create dependencies on the enclosing group.
-            let mut refs = vec![];
-            for decl in &set.declarations {
-                collect_type_references(&decl.typ, span, index, &mut refs);
-                for op in &decl.operations {
-                    for arg in &op.arguments {
-                        collect_constant(&arg.node, arg.span, index, &mut refs);
-                    }
-                }
-            }
-            for eq in &set.equates {
-                collect_constant(&eq.node.value, eq.span, index, &mut refs);
-            }
-            let hidden = std::iter::once(&set.binder.node)
+            let local: HashSet<_> = std::iter::once(&set.binder.node)
                 .chain(set.equates.iter().map(|eq| &eq.node.name))
-                .filter_map(|name| index.get(name.as_str()))
-                .collect::<std::collections::HashSet<_>>();
-            found.extend(refs.into_iter().filter(|(i, _)| !hidden.contains(i)));
+                .map(String::as_str)
+                .collect();
+            let outer = |name: &str| {
+                let shadowed = local.contains(name.strip_suffix('$').unwrap_or(name));
+                if shadowed {
+                    None
+                } else {
+                    index(name)
+                }
+            };
+            let aliases = aliases(Some(&set.binder.node), &set.equates, &outer);
+            let inner = |name: &str| aliases.get(name).copied().or_else(|| outer(name));
+            collect_declarations(&set.declarations, span, &inner, found);
+            for eq in &set.equates {
+                collect_constant(&eq.node.value, eq.span, &inner, found);
+            }
         }
         ast::Constant::Type(t) => collect_type_references(t, span, index, found),
         ast::Constant::Expression(e) | ast::Constant::Bracketed(e) => {
             collect_references(e, index, found)
         }
         ast::Constant::Name(n) => {
-            if let Some(&i) = index.get(n.node.as_str()) {
+            if let Some(i) = index(&n.node) {
                 found.push((i, n.span));
             }
         }
@@ -364,7 +461,7 @@ fn collect_constant(
 /// since evaluation rejects them without looking up any equate.
 fn collect_references(
     exp: &ast::SpannedExpression,
-    index: &HashMap<&str, usize>,
+    index: &Names<'_>,
     found: &mut Vec<(usize, Option<SourceSpan>)>,
 ) {
     let mut work = vec![exp];
@@ -390,12 +487,12 @@ fn collect_references(
                 }
                 match primary {
                     ast::Primary::Identifier(name) => {
-                        if let Some(&i) = index.get(name.as_str()) {
+                        if let Some(i) = index(name) {
                             found.push((i, exp.span));
                         }
                     }
                     ast::Primary::Instance(name, args) => {
-                        if let Some(&i) = index.get(name.as_str()) {
+                        if let Some(i) = index(name) {
                             found.push((i, exp.span));
                         }
                         for arg in args {
@@ -405,6 +502,11 @@ fn collect_references(
                     ast::Primary::TypeOperation {
                         typ, parameters, ..
                     } => {
+                        if let ast::TypeSpec::Named(name) = typ {
+                            if let Some(i) = index(&operations_key(name)) {
+                                found.push((i, exp.span));
+                            }
+                        }
                         collect_type_references(typ, exp.span, index, found);
                         for arg in parameters {
                             collect_constant(&arg.node, arg.span, index, found);
@@ -439,7 +541,7 @@ fn collect_references(
 fn collect_type_references(
     typ: &ast::TypeSpec,
     span: Option<SourceSpan>,
-    index: &HashMap<&str, usize>,
+    index: &Names<'_>,
     found: &mut Vec<(usize, Option<SourceSpan>)>,
 ) {
     match typ {
@@ -449,7 +551,7 @@ fn collect_type_references(
                     collect_constant(&arg.node, arg.span, index, found);
                 }
             }
-            if let Some(&i) = index.get(name.as_str()) {
+            if let Some(i) = index(name) {
                 found.push((i, span));
             }
         }
@@ -485,7 +587,7 @@ fn collect_type_references(
             }
         }
         ast::TypeSpec::Rep => {
-            if let Some(&i) = index.get(REP) {
+            if let Some(i) = index(REP) {
                 found.push((i, span));
             }
         }
@@ -544,6 +646,8 @@ pub(super) struct Evaluator<'a, 'lib> {
     cluster: Option<&'a str>,
     parent: Option<&'a Evaluator<'a, 'lib>>,
     binder: Option<&'a Arc<FormalId>>,
+    /// The operations declared for the binder, once resolved.
+    requirements: Option<Vec<Requirement>>,
     // A use of the set may supply more requirements for the binder in bag[s].
     pending_checks: RefCell<Vec<ast::Spanned<Check>>>,
     index: HashMap<&'a str, usize>,
@@ -580,6 +684,7 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             cluster: analyzer.cur_cluster_name(),
             parent: None,
             binder: None,
+            requirements: None,
             pending_checks: RefCell::default(),
             index: HashMap::new(),
             values: vec![],
@@ -587,6 +692,17 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
     }
 
     fn evaluate_group(&mut self, equates: &'a [ast::SpannedEquate]) -> Result<(), SemanticError> {
+        self.evaluate_set_group(equates, &[], None)
+    }
+
+    /// Evaluate a group whose binder, if any, declares `declarations`. They are resolved in
+    /// dependency order, before any equate that selects one of the binder's operations.
+    fn evaluate_set_group(
+        &mut self,
+        equates: &'a [ast::SpannedEquate],
+        declarations: &[ast::OperationDecl],
+        interface: Option<&str>,
+    ) -> Result<(), SemanticError> {
         let analyzer = self.analyzer;
         for (i, equate) in equates.iter().enumerate() {
             let name = equate.node.name.as_str();
@@ -603,7 +719,18 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             .binder
             .map_or(&analyzer.signature_scope, |id| &id.owner);
         let key = |name: &str| format!("{scope}.{name}");
-        let (order, needed) = dependency_order(equates, &self.index, |name| {
+        let operations = self.binder.map(|id| operations_key(&id.name));
+        let own = |name: &str| {
+            let binder = operations.as_deref() == Some(name);
+            self.index
+                .get(name)
+                .copied()
+                .or(binder.then_some(equates.len()))
+        };
+        let aliases = aliases(self.binder.map(|id| id.name.as_str()), equates, &own);
+        let names = |name: &str| aliases.get(name).copied().or_else(|| own(name));
+        let declarations = self.binder.map(|_| declarations);
+        let (order, needed) = dependency_order(equates, declarations, &names, |name| {
             analyzer.needed_constants.contains(&key(name))
         })?;
         self.values = vec![None; equates.len()];
@@ -613,7 +740,10 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 .push(Some(EquateValue::Type(TypeSpec::Parameter(id.clone()))));
         }
         for i in order {
-            let equate = &equates[i];
+            let Some(equate) = equates.get(i) else {
+                self.resolve_declarations(declarations.unwrap_or_default(), interface)?;
+                continue;
+            };
             let defer = analyzer.defers_constants()
                 && !needed[i]
                 && match &equate.node.value {
@@ -649,6 +779,21 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             }
             self.values[i] = Some(value);
         }
+        Ok(())
+    }
+
+    fn resolve_declarations(
+        &mut self,
+        declarations: &[ast::OperationDecl],
+        interface: Option<&str>,
+    ) -> Result<(), SemanticError> {
+        let Some(id) = self.binder else {
+            return Err(SemanticError::InvalidState);
+        };
+        let mut result = vec![];
+        self.analyzer
+            .resolve_declarations(self, interface, id, declarations, &[], &mut result)?;
+        self.requirements = Some(result);
         Ok(())
     }
 
@@ -701,19 +846,10 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         local.parent = Some(self);
         local.cluster = self.cluster;
         local.binder = Some(&id);
-        local.evaluate_group(&set.equates)?;
-        let mut result = vec![];
-        self.analyzer.resolve_declarations(
-            &local,
-            interface,
-            &id,
-            &set.declarations,
-            &[],
-            &mut result,
-        )?;
+        local.evaluate_set_group(&set.equates, &set.declarations, interface)?;
         Ok(Arc::new(TypeSet {
             binder: super::sem_tree::Parameter::Type(id.clone()),
-            requirements: result,
+            requirements: local.requirements.ok_or(SemanticError::InvalidState)?,
             checks: local.pending_checks.into_inner(),
         }))
     }
@@ -918,16 +1054,20 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         params: &[Argument],
     ) -> Result<ConstValue, SemanticError> {
         if let TypeSpec::Parameter(id) = owner {
-            if std::iter::successors(Some(self), |scope| scope.parent)
-                .any(|scope| scope.binder == Some(id))
-            {
-                return Err(SemanticError::Unsupported(format!(
-                    "selecting '{}${name}' inside its own type set",
-                    id.name
-                )));
-            }
             let args = self.operation_arguments(params)?;
-            let (slot, op) = self.analyzer.required_operation(id, name, &args)?;
+            let set = std::iter::successors(Some(self), |scope| scope.parent)
+                .find(|scope| scope.binder == Some(id));
+            let (slot, op) = match set {
+                // While the set's declarations are being resolved, an operation they select is
+                // not yet declared, as in a where clause.
+                Some(set) => super::requirements::find_requirement(
+                    set.requirements.iter().flatten(),
+                    id,
+                    name,
+                    &args,
+                )?,
+                None => self.analyzer.required_operation(id, name, &args)?,
+            };
             return Ok(ConstValue::Routine {
                 typ: op.typ.clone(),
                 routine: RoutineName::Required(id.clone(), slot),
@@ -2720,7 +2860,7 @@ mod tests {
 
         let index = HashMap::from([("a", 0), ("b", 1)]);
         let mut found = vec![];
-        collect_references(&expr, &index, &mut found);
+        collect_references(&expr, &|name| index.get(name).copied(), &mut found);
         assert_eq!(found, vec![(0, None), (1, None)]);
 
         // Unwind the synthetic deep tree iteratively so dropping it doesn't overflow the stack.

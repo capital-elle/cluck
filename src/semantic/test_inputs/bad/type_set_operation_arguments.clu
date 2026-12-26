@@ -1,0 +1,4 @@
+ops = {u | u has f[n]: proctype (u)
+    n = 1
+    alias = u$f[2]}
+p = proc () end p

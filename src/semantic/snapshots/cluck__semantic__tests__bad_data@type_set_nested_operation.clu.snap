@@ -8,4 +8,4 @@ src: |
       inner = {v | v has g[s$f]: proctype (v)}}
   p = proc () end p
 err: |
-  unsupported: selecting 's$f' inside its own type set at line 2, columns 26-29
+  invalid parameter type proctype(s), expected type, int, real, bool, char, string or null at line 2, columns 26-29

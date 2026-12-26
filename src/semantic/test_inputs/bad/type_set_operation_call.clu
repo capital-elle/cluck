@@ -1,0 +1,3 @@
+ops = {u | u has f: proctype () returns (int)
+    x = u$f()}
+p = proc () end p

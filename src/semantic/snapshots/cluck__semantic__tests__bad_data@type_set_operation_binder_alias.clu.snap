@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_operation_binder_alias.clu
+---
+src: |
+  ops = {u | u has f[inner]: proctype (u)
+      inner = {v | v has g: proctype (v)
+          v = u
+          a = v$g}}
+  p = proc () end p
+err: |
+  duplicate symbol 'v' at line 3, columns 9-14
