@@ -703,7 +703,7 @@ fn skip_comment(lex: &mut logos::Lexer<Token>) -> Result<logos::Skip, LexicalErr
     Ok(logos::Skip)
 }
 
-/// Parse a real literal while preserving whether its significand had any nonzero digit.
+/// Keep range errors on the token for semantic analysis.
 fn extract_real(lex: &mut logos::Lexer<Token>) -> Result<CluReal, LexicalError> {
     let slice = lex.slice();
     let start = lex.span().start;
@@ -727,15 +727,7 @@ fn extract_real(lex: &mut logos::Lexer<Token>) -> Result<CluReal, LexicalError> 
         let span = SourceSpan::from_byte_range(lex.source(), start..start + 1);
         return Err(LexicalError::MissingRealSeparator.at(span));
     }
-    let value = slice
-        .parse::<f64>()
-        .map_err(|_| LexicalError::InvalidToken)?;
-    let significand = slice.split(['e', 'E']).next().unwrap_or("");
-    let nonzero_significand = significand.bytes().any(|b| matches!(b, b'1'..=b'9'));
-    Ok(CluReal {
-        value,
-        nonzero_significand,
-    })
+    CluReal::parse_unsigned(slice.as_bytes()).ok_or(LexicalError::InvalidToken)
 }
 
 /// Extract a character literal from the lexer, handling escape sequences.
