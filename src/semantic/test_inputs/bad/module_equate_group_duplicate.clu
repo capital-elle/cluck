@@ -1,0 +1,5 @@
+limit = 10
+first = proc () end first
+
+limit = 20
+second = proc () end second

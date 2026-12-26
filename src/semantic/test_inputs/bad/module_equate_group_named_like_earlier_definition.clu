@@ -1,0 +1,4 @@
+first = proc () end first
+
+first = 3
+second = proc () end second

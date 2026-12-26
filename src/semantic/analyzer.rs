@@ -445,7 +445,8 @@ impl<'lib> Analyzer<'lib> {
     fn signatures(&mut self, ast: &ast::Module) -> Result<Signatures, SemanticError> {
         self.process_module_scope(ast)?;
         let mut signatures = Signatures::default();
-        for item in &ast.components {
+        for (index, item) in ast.components.iter().enumerate() {
+            self.bind_module_equates(ast, index)?;
             match &item.node {
                 ast::TopLevelItem::Procedure(procedure) => {
                     self.resolve_signature(procedure.into(), &mut signatures)
@@ -626,8 +627,7 @@ impl<'lib> Analyzer<'lib> {
         Ok(desugar::desugar_module(module?))
     }
 
-    /// Bind a module's equates, note its clusters, and check that no procedure or cluster has the
-    /// name of an equate.
+    /// Note a module's clusters, and check that no procedure or cluster has the name of an equate.
     fn process_module_scope(&mut self, ast: &ast::Module) -> Result<(), SemanticError> {
         self.module_clusters = ast
             .components
@@ -637,34 +637,44 @@ impl<'lib> Analyzer<'lib> {
                 ast::TopLevelItem::Procedure(_) | ast::TopLevelItem::Iterator(_) => None,
             })
             .collect();
-        let equates = match ast.equates.as_slice() {
-            [] => &[][..],
-            [group] if group.before == 0 => &group.equates,
-            [.., group] => {
-                return Err(SemanticError::Unsupported(
-                    "equates before a later definition".to_owned(),
-                )
-                .at(group.equates[0].span));
-            }
-        };
-        for equate in equates {
-            let name = &equate.node.name;
-            if Library::builtin_type(name).is_some() {
-                return Err(SemanticError::DuplicateSymbol(name.clone()).at(equate.span));
+        let mut equates = HashMap::new();
+        for group in &ast.equates {
+            for equate in &group.equates {
+                let name = &equate.node.name;
+                if Library::builtin_type(name).is_some() {
+                    return Err(SemanticError::DuplicateSymbol(name.clone()).at(equate.span));
+                }
+                equates.insert(name.as_str(), (group.before, equate.span));
             }
         }
-        // Module equates live outside any routine, so they don't populate `proc_local_names`.
-        for (name, value) in const_eval::evaluate_equates(self, equates)? {
-            self.bind_equate(name, value);
+        for (index, item) in ast.components.iter().enumerate() {
+            let name = item.node.name();
+            if let Some(&(before, equate_span)) = equates.get(name) {
+                let second = if before > index {
+                    equate_span
+                } else {
+                    item.span
+                };
+                return Err(SemanticError::DuplicateSymbol(name.to_owned()).at(second));
+            }
         }
-        for item in &ast.components {
-            let name = match &item.node {
-                ast::TopLevelItem::Procedure(p) => &p.name,
-                ast::TopLevelItem::Iterator(it) => &it.name,
-                ast::TopLevelItem::Cluster(c) => &c.name,
-            };
-            if self.cur_scope().contains_key(name) {
-                return Err(SemanticError::DuplicateSymbol(name.clone()).at(item.span));
+        Ok(())
+    }
+
+    /// Bind the equates that come just before definition `index`. Module equates stay in effect
+    /// to the end of the file, so the definitions after them can use them too.
+    ///
+    /// As in pclu, a later group may bind a name that an earlier group used externally. Each
+    /// equate is resolved where it appears, so the earlier one keeps its external meaning.
+    fn bind_module_equates(
+        &mut self,
+        ast: &ast::Module,
+        index: usize,
+    ) -> Result<(), SemanticError> {
+        for group in ast.equates.iter().filter(|g| g.before == index) {
+            // Module equates live outside any routine, so they don't populate `proc_local_names`.
+            for (name, value) in const_eval::evaluate_equates(self, &group.equates)? {
+                self.bind_equate(name, value);
             }
         }
         Ok(())
@@ -675,7 +685,8 @@ impl<'lib> Analyzer<'lib> {
         self.with_scope(|analyzer| {
             analyzer.process_module_scope(ast)?;
             let mut tli_list = vec![];
-            for item in &ast.components {
+            for (index, item) in ast.components.iter().enumerate() {
+                analyzer.bind_module_equates(ast, index)?;
                 match &item.node {
                     ast::TopLevelItem::Procedure(p) => {
                         let procedure = analyzer

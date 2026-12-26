@@ -1,0 +1,17 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/module_equate_used_before_its_group.clu
+---
+src: |
+  first = proc () returns (int)
+      return (limit)
+  end first
+
+  limit = 10
+
+  second = proc () returns (int)
+      return (limit)
+  end second
+err: |
+  undefined symbol 'limit' at line 2, columns 13-18

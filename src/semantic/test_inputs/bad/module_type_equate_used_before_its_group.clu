@@ -1,0 +1,5 @@
+first = proc (x: count) end first
+
+count = int
+
+second = proc (x: count) end second

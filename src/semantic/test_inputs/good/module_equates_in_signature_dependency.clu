@@ -1,0 +1,21 @@
+index_type = int
+
+read = proc (x: flag[same])
+    same = cell[int]$get[1] = cell[int]$get[1]
+end read
+
+flag = cluster [on: bool] is value
+    rep = bool
+    value = proc () returns (bool) return (on) end value
+end flag
+
+position = index_type
+
+cell = cluster [t: type] is get
+    rep = t
+    get = proc [n: position] (x: cvt) returns (t) return (x) end get
+end cell
+
+t = 1
+
+last = proc () returns (int) return (t) end last

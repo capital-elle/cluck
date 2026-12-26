@@ -1,0 +1,6 @@
+twice = limit * 2
+first = proc () returns (int) return (twice) end first
+
+limit = 3
+second = proc () returns (int) return (limit) end second
+third = proc () returns (int) return (twice + limit) end third

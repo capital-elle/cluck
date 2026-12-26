@@ -1,0 +1,43 @@
+limit = 10
+
+first = proc () returns (int)
+    step: int := 1
+    return (limit + step)
+end first
+
+num = int
+step = limit + 1
+
+count = iter (n: num) yields (num)
+    for i: num in num$from_to(1, n) do
+        yield (i * step)
+    end
+end count
+
+wrapper = cluster [t: type] is wrap, unwrap
+        where t has value: proctype (t) returns (num)
+    rep = t
+    wrap = proc (x: t) returns (cvt)
+        return (x)
+    end wrap
+    unwrap = proc (w: cvt) returns (num)
+        return (t$value(w))
+    end unwrap
+end wrapper
+
+use = proc (w: wrapper[counter]) returns (num)
+    return (wrapper[counter]$unwrap(w))
+end use
+
+total = int
+start = step - 9
+
+counter = cluster is create, value
+    rep = total
+    create = proc () returns (cvt)
+        return (start)
+    end create
+    value = proc (c: cvt) returns (total)
+        return (c)
+    end value
+end counter

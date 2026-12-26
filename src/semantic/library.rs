@@ -517,11 +517,12 @@ impl Library {
             let Some(name) = dependency(&error) else {
                 return Err(LibraryError::Semantic(error));
             };
-            let Some((source, ast, item)) = sources.iter().find_map(|(source, ast)| {
+            let Some((source, ast, index, item)) = sources.iter().find_map(|(source, ast)| {
                 ast.components
                     .iter()
-                    .find(|item| item.node.name() == name)
-                    .map(|item| (source, ast, item))
+                    .enumerate()
+                    .find(|(_, item)| item.node.name() == name)
+                    .map(|(index, item)| (source, ast, index, item))
             }) else {
                 return Err(LibraryError::Semantic(error));
             };
@@ -547,7 +548,15 @@ impl Library {
                 key,
                 source,
                 ast::Module {
-                    equates: ast.equates.clone(),
+                    equates: ast
+                        .equates
+                        .iter()
+                        .filter(|group| group.before <= index)
+                        .map(|group| ast::EquateGroup {
+                            before: 0,
+                            equates: group.equates.clone(),
+                        })
+                        .collect(),
                     components: vec![item.clone()],
                 },
             ));
