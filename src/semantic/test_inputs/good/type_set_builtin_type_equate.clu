@@ -1,0 +1,19 @@
+box = cluster [t: type] is copy
+    rep = t
+    copy = proc (x: cvt) returns (cvt) where t has copy: proctype (t) returns (t)
+        return (t$copy(x))
+    end copy
+end box
+ops = {u | u has copy: proctype (u) returns (u),
+                 equal: proctype (u, u) returns (bool)
+    ac = at$copy
+    at = array[u]
+    pe = pt$equal
+    pt = sequence[a]
+    a = u
+    boxed = array[b]$copy
+    b = box[u]
+    inner = {v | v has equal: proctype (v, v) returns (bool)
+        outer = rt$copy
+        rt = record[x: at]}}
+p = proc [t: type] () where t in ops end p

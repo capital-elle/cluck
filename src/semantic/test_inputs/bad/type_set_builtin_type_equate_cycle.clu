@@ -1,0 +1,5 @@
+ops = {u | u has copy[n]: proctype (u) returns (u)
+    n = c
+    c = at$copy
+    at = array[u]}
+p = proc () end p

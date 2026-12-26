@@ -1,0 +1,13 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/bad/type_set_builtin_type_equate_cycle.clu
+---
+src: |
+  ops = {u | u has copy[n]: proctype (u) returns (u)
+      n = c
+      c = at$copy
+      at = array[u]}
+  p = proc () end p
+err: |
+  equate 'n' depends on itself at line 1, columns 23-24

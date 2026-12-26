@@ -269,8 +269,9 @@ fn operations_key(binder: &str) -> String {
     format!("{binder}$")
 }
 
-/// The operations keys of the equates that alias a name with one, such as `a` in `a = s`, so
-/// that `a$f` also selects an operation of the binder.
+/// The operations keys of the equates whose value mentions a name with one, such as `a` in
+/// `a = s` or `at` in `at = array[s]`, so that `a$f` and `at$copy` also select or require an
+/// operation of the binder.
 fn aliases(
     binder: Option<&str>,
     equates: &[ast::SpannedEquate],
@@ -284,42 +285,34 @@ fn aliases(
         .collect();
     // A duplicate name, or one that repeats the binder, aliases nothing, so that evaluating the
     // group reports the duplicate.
-    let targets: HashMap<&str, &str> = equates
+    let local: HashMap<&str, usize> = equates
         .iter()
-        .filter(|equate| !duplicates.contains(equate.node.name.as_str()))
-        .filter_map(|equate| match &equate.node.value {
-            ast::Constant::Name(name) => Some((equate.node.name.as_str(), name.node.as_str())),
-            ast::Constant::Type(ast::TypeSpec::Named(name)) => {
-                Some((equate.node.name.as_str(), name.as_str()))
-            }
-            _ => None,
-        })
+        .enumerate()
+        .filter(|(_, equate)| !duplicates.contains(equate.node.name.as_str()))
+        .map(|(i, equate)| (equate.node.name.as_str(), i))
         .collect();
-    let mut resolved: HashMap<&str, Option<usize>> = HashMap::new();
-    for &start in targets.keys() {
-        let mut path = vec![];
-        let mut on_path = HashSet::new();
-        let mut name = start;
-        let node = loop {
-            if let Some(&node) = resolved.get(name) {
-                break node;
+    let mut node = vec![None; equates.len()];
+    let mut users = vec![vec![]; equates.len()];
+    for &i in local.values() {
+        let mut direct = None;
+        constant_names(&equates[i].node.value, &mut |name| match local.get(name) {
+            Some(&j) => users[j].push(i),
+            None => direct = direct.or_else(|| index(&operations_key(name))),
+        });
+        node[i] = direct;
+    }
+    let mut work: Vec<_> = (0..equates.len()).filter(|&i| node[i].is_some()).collect();
+    while let Some(j) = work.pop() {
+        for &i in &users[j] {
+            if node[i].is_none() {
+                node[i] = node[j];
+                work.push(i);
             }
-            if !on_path.insert(name) {
-                break None;
-            }
-            path.push(name);
-            match targets.get(name) {
-                Some(&target) => name = target,
-                None => break index(&operations_key(name)),
-            }
-        };
-        for name in path {
-            resolved.insert(name, node);
         }
     }
-    resolved
+    local
         .into_iter()
-        .filter_map(|(name, node)| Some((operations_key(name), node?)))
+        .filter_map(|(name, i)| Some((operations_key(name), node[i]?)))
         .collect()
 }
 
