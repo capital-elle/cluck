@@ -1,0 +1,180 @@
+---
+source: src/semantic/mod.rs
+expression: s
+input_file: src/semantic/test_inputs/good/equate_skipped_call_failures.clu
+---
+src: |
+  predicate = proctype (bool) returns (bool)
+  counter = proctype (int) returns (int)
+  holder = struct[f: predicate, g: counter, x: int]
+  big_holder = struct[f: predicate, xs: sequence[int]]
+  o = oneof[f: proctype (int, int) returns (bool), big: sequence[int]]
+  divide = true cor holder${f: bool$not, g: next, x: 1 / 0}.f(false)
+  limit = true cor big_holder${f: bool$not, xs: sequence[int]$fill(65535, 0)}.f(false)
+  selection = true cor o$value_f(o$make_big(sequence[int]$fill(65537, 0)))(1, 2)
+
+  run = proc () returns (bool)
+      return (divide cand limit cand selection)
+  end run
+
+  next = proc (n: int) returns (int)
+      return (n + 1)
+  end next
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "run",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [
+                      Bool,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Bool,
+                                      exp: BinaryExp {
+                                          op: Cand,
+                                          left: TypedExpression {
+                                              typ: Bool,
+                                              exp: BinaryExp {
+                                                  op: Cand,
+                                                  left: TypedExpression {
+                                                      typ: Bool,
+                                                      exp: Primary(
+                                                          BoolLiteral(
+                                                              true,
+                                                          ),
+                                                      ),
+                                                  },
+                                                  right: TypedExpression {
+                                                      typ: Bool,
+                                                      exp: Primary(
+                                                          BoolLiteral(
+                                                              true,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          },
+                                          right: TypedExpression {
+                                              typ: Bool,
+                                              exp: Primary(
+                                                  BoolLiteral(
+                                                      true,
+                                                  ),
+                                              ),
+                                          },
+                                      },
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+          Procedure(
+              Procedure {
+                  name: "next",
+                  parameters: [],
+                  arg_list: [
+                      Decl {
+                          names: [
+                              "n",
+                          ],
+                          typ: Int,
+                          abstract_typ: None,
+                      },
+                  ],
+                  returns: [
+                      Int,
+                  ],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          Return(
+                              [
+                                  TypedExpression {
+                                      typ: Int,
+                                      exp: Primary(
+                                          BuiltinCall {
+                                              op: ResolvedOp(
+                                                  int$add,
+                                                  Int,
+                                              ),
+                                              args: [
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          Identifier(
+                                                              "n",
+                                                          ),
+                                                      ),
+                                                  },
+                                                  TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              ],
+                                          },
+                                      ),
+                                  },
+                              ],
+                          ),
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "next",
+          Proc {
+              name: "next",
+              args: [
+                  Int,
+              ],
+              returns: [
+                  Int,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+      (
+          "run",
+          Proc {
+              name: "run",
+              args: [],
+              returns: [
+                  Bool,
+              ],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "next",
+          "test_module",
+      ),
+      (
+          "run",
+          "test_module",
+      ),
+  ]

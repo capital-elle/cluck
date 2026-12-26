@@ -1,0 +1,7 @@
+predicate = proctype (bool) returns (bool)
+ops = sequence[predicate]$[bool$not]
+bad = true cor sequence[predicate]$fetch(ops || sequence[predicate]$[custom], 1 / 0)(false)
+
+custom = proc (b: bool) returns (bool)
+    return (b)
+end custom

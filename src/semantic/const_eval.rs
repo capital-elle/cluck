@@ -692,6 +692,12 @@ enum Mode {
     Check,
 }
 
+/// A piece of an indirect call target, as `Evaluator::check_candidates` walks it.
+enum TargetPart<'a> {
+    Expression(&'a ast::Expression),
+    Primary(&'a ast::Primary),
+}
+
 /// What evaluating an expression gives: its value, or only its type in check mode.
 #[derive(Clone)]
 enum Outcome {
@@ -737,6 +743,24 @@ pub(super) struct Evaluator<'a, 'lib> {
 }
 
 type Argument = ast::Spanned<ast::Constant>;
+
+/// The built-in operation a routine names. No other routine is constant to call (§8.3.2).
+fn called_builtin(routine: &RoutineName) -> Result<&Arc<ResolvedOp>, SemanticError> {
+    match routine {
+        RoutineName::Builtin(op) => Ok(op),
+        RoutineName::Required(id, _) => Err(SemanticError::ParameterOperand(id.name.clone())),
+        RoutineName::Instance(i) => Err(SemanticError::NonConstantEquate(i.name.clone())),
+        RoutineName::Force(target) => Err(SemanticError::NonConstantEquate(format!(
+            "'force[{target}]'"
+        ))),
+        RoutineName::Named(callee) => {
+            Err(SemanticError::NonConstantEquate(match &callee.operation {
+                Some(operation) => format!("'{}${operation}'", callee.abstraction),
+                None => format!("'{}'", callee.abstraction),
+            }))
+        }
+    }
+}
 
 fn argument_span(args: &[Argument]) -> Option<SourceSpan> {
     args.iter()
@@ -1382,17 +1406,108 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
         target: &ast::Primary,
         outcome: Outcome,
     ) -> Result<Outcome, SemanticError> {
-        if !matches!(outcome, Outcome::Checked(TypeSpec::Procedure(_))) {
+        let Outcome::Checked(typ @ TypeSpec::Procedure(_)) = &outcome else {
             return Ok(outcome);
-        }
+        };
         // Only the selected routine matters, even if its sequence also holds other routines.
-        // If the lookup would signal (e.g. bounds), check the skipped call by signature.
         match self.primary(target, Mode::ResolveTarget) {
-            Err(error) if matches!(error.cause(), SemanticError::ConstantEvaluation(_)) => {
+            Err(error)
+                if matches!(
+                    error.cause(),
+                    SemanticError::ConstantEvaluation(_) | SemanticError::ConstantLimit(_)
+                ) =>
+            {
+                // A signal or limit anywhere in the target hides which routine it selects, so
+                // every routine it could select must be constant to call.
+                self.check_candidates(&TargetPart::Primary(target), typ, &mut HashMap::new())?;
                 Ok(outcome)
             }
             result => result,
         }
+    }
+
+    /// Check that each routine of type `typ` that `part` names, or refers to through a constant,
+    /// is constant to call. Built-in operations never create routines, so these are all it could
+    /// select. `||` is the only operator that gives a routine, so other operators are skipped,
+    /// as are constant `any` values, which give one only through `force`. Other positions are
+    /// followed even if their type couldn't hold one, which errs toward rejecting.
+    ///
+    /// `scanned` holds each shared sequence or struct already scanned, so a large constant named
+    /// many times is scanned once. It keeps them alive, so a freed address can't be reused by a
+    /// value that was never scanned.
+    fn check_candidates(
+        &self,
+        part: &TargetPart,
+        typ: &TypeSpec,
+        scanned: &mut HashMap<*const ConstValue, Arc<[ConstValue]>>,
+    ) -> Result<(), SemanticError> {
+        let mut check = |part: TargetPart| self.check_candidates(&part, typ, scanned);
+        let mut primary = match part {
+            TargetPart::Expression(ast::Expression::Primary(primary)) => primary,
+            TargetPart::Expression(ast::Expression::BinaryExp {
+                op: ast::BinaryOp::Concat,
+                left,
+                right,
+            }) => {
+                check(TargetPart::Expression(&left.node))?;
+                return check(TargetPart::Expression(&right.node));
+            }
+            TargetPart::Expression(_) => return Ok(()),
+            TargetPart::Primary(primary) => primary,
+        };
+        // Peeled in a loop, like `primary`, so a long chain of selections can't overflow the stack.
+        while let ast::Primary::Index { target, .. } | ast::Primary::FieldSelection { target, .. } =
+            primary
+        {
+            primary = target;
+        }
+        let value = match primary {
+            // The first pass checked every routine a nested call could call.
+            ast::Primary::Invocation { args, .. } => {
+                return args
+                    .iter()
+                    .try_for_each(|arg| check(TargetPart::Expression(&arg.node)));
+            }
+            ast::Primary::ArrayConstructor { vals, .. } => {
+                return vals
+                    .iter()
+                    .try_for_each(|val| check(TargetPart::Expression(&val.node)))
+            }
+            ast::Primary::FieldConstructor { fields, .. } => {
+                return fields
+                    .iter()
+                    .try_for_each(|field| check(TargetPart::Expression(&field.value.node)))
+            }
+            ast::Primary::Instance(name, args) => {
+                if self.local(name).is_some() || self.analyzer.is_value(name) {
+                    self.identifier(name)?
+                } else {
+                    self.routine(name, args)?
+                }
+            }
+            _ => match self.primary_root(primary, Mode::Check)? {
+                Outcome::Value(value) => value,
+                Outcome::Checked(_) => return Ok(()),
+            },
+        };
+        let mut pending = vec![&value];
+        while let Some(value) = pending.pop() {
+            match value {
+                ConstValue::Routine {
+                    typ: found,
+                    routine,
+                } if found == typ => check_constant_signature(called_builtin(routine)?)?,
+                ConstValue::Sequence { elems: values, .. }
+                | ConstValue::Struct { fields: values, .. } => {
+                    if scanned.insert(values.as_ptr(), values.clone()).is_none() {
+                        pending.extend(values.iter());
+                    }
+                }
+                ConstValue::Oneof { payload, .. } => pending.push(payload),
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     fn primary_root(&self, primary: &ast::Primary, mode: Mode) -> Result<Outcome, SemanticError> {
@@ -1645,31 +1760,10 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 typ: typ @ TypeSpec::Iterator(_),
                 ..
             }) => Err(SemanticError::NotProcedureType(typ.to_string())),
-            Outcome::Value(ConstValue::Routine {
-                routine: RoutineName::Builtin(op),
-                ..
-            }) => self.evaluate_builtin_call(op.as_ref().clone(), None, args, mode),
-            Outcome::Value(ConstValue::Routine {
-                routine: RoutineName::Required(id, _),
-                ..
-            }) => Err(SemanticError::ParameterOperand(id.name.clone())),
-            Outcome::Value(ConstValue::Routine {
-                routine: RoutineName::Instance(i),
-                ..
-            }) => Err(SemanticError::NonConstantEquate(i.name.clone())),
-            Outcome::Value(ConstValue::Routine {
-                routine: RoutineName::Force(target),
-                ..
-            }) => Err(SemanticError::NonConstantEquate(format!(
-                "'force[{target}]'"
-            ))),
-            Outcome::Value(ConstValue::Routine {
-                routine: RoutineName::Named(callee),
-                ..
-            }) => Err(SemanticError::NonConstantEquate(match callee.operation {
-                Some(operation) => format!("'{}${operation}'", callee.abstraction),
-                None => format!("'{}'", callee.abstraction),
-            })),
+            Outcome::Value(ConstValue::Routine { routine, .. }) => {
+                let op = called_builtin(&routine)?;
+                self.evaluate_builtin_call(op.as_ref().clone(), None, args, mode)
+            }
             Outcome::Checked(TypeSpec::Procedure(signature)) => {
                 self.check_value_call(&signature, args)
             }
@@ -2850,7 +2944,7 @@ mod tests {
         ];
         let too_large = [
             "sequence[int]$fill(65537, 0)",
-            "true cor sequence[proctype (bool) returns (bool)]$fill(65537, bool$not)[1](true)",
+            "false cor sequence[proctype (bool) returns (bool)]$fill(65537, bool$not)[1](true)",
             "oneof[s: sequence[int]]$make_s(sequence[int]$fill(65536, 0))",
             "sequence[oneof[n: int]]$fill(32769, oneof[n: int]$make_n(0))",
             "sequence[oneof[v: oneof[n: int]]]$fill(32768, \

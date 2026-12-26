@@ -1,0 +1,11 @@
+points = sequence[point]
+same = proctype (points, points) returns (bool)
+holder = struct[f: same, x: int]
+bad = true cor holder${f: points$equal, x: 1 / 0}.f(points$new(), points$new())
+
+point = cluster is equal
+    rep = int
+    equal = proc (a, b: cvt) returns (bool)
+        return (a = b)
+    end equal
+end point
