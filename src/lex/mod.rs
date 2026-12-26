@@ -20,6 +20,7 @@ pub enum LexicalError {
         span: SourceSpan,
     },
     InvalidIdentifier(String),
+    MissingRealSeparator,
     InvalidCommentCharacter,
     #[default]
     InvalidToken,
@@ -34,6 +35,9 @@ impl fmt::Display for LexicalError {
                     f,
                     "invalid identifier '{s}' (identifiers cannot start with a digit)"
                 )
+            }
+            LexicalError::MissingRealSeparator => {
+                write!(f, "missing separator after real literal")
             }
             LexicalError::InvalidCommentCharacter => {
                 write!(
@@ -202,6 +206,20 @@ mod tests {
             lex_src_or_die("Total TOTAL total"),
             vec![Token::Identifier("total".to_owned()); 3]
         );
+    }
+
+    #[test]
+    fn missing_separator_leaves_the_word_for_the_next_token() {
+        for (src, word) in [
+            ("1E3foo", Token::Identifier("foo".into())),
+            ("1.0then", Token::Then),
+        ] {
+            let mut tokens = lex_src(src).spanned();
+            let error =
+                LexicalError::MissingRealSeparator.at(SourceSpan::from_byte_range(src, 3..4));
+            assert_eq!(tokens.next(), Some((Err(error), 0..3)));
+            assert_eq!(tokens.next(), Some((Ok(word), 3..src.len())));
+        }
     }
 
     #[test]
