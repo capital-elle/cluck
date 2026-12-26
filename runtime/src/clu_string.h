@@ -26,5 +26,7 @@ extern "C"
     uint32_t CLU_RT_string_substr(clu_slot *out, const void *string, int64_t index, int64_t count);
     uint32_t CLU_RT_string_s2ac(clu_slot *out, const void *string);
     uint32_t CLU_RT_string_ac2s(clu_slot *out, const void *array);
+    uint32_t CLU_RT_string_s2sc(clu_slot *out, const void *string);
+    uint32_t CLU_RT_string_sc2s(clu_slot *out, const void *sequence);
 }
 #endif

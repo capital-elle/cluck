@@ -302,3 +302,14 @@ extern "C" uint32_t CLU_RT_string_ac2s(clu_slot *out, const void *handle)
     out[0].p = string;
     return CLU_RT_NORMAL;
 }
+
+// A sequence has an array's layout, with a low bound of 1, which is what s2ac makes.
+extern "C" uint32_t CLU_RT_string_s2sc(clu_slot *out, const void *string)
+{
+    return CLU_RT_string_s2ac(out, string);
+}
+
+extern "C" uint32_t CLU_RT_string_sc2s(clu_slot *out, const void *sequence)
+{
+    return CLU_RT_string_ac2s(out, sequence);
+}

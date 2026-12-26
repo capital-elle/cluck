@@ -160,6 +160,8 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_s2ac(out, text); });
     void *chars = cluck::test::string_s2ac(text);
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_ac2s(out, chars); });
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_s2sc(out, text); });
+    expect_out_of_memory([=](clu_slot *out) { return CLU_RT_string_sc2s(out, chars); });
     expect_out_of_memory([](clu_slot *out) { return CLU_RT_stream_primary_output(out); });
     expect_out_of_memory([=](clu_slot *out) { return CLU_RT_stream_create_input(out, text); });
     expect_out_of_memory(CLU_RT_stream_create_output);

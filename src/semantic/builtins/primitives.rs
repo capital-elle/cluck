@@ -258,4 +258,20 @@ pub(super) static CONVERSION_OPS: &[Operation] = &[
         &[],
         "CLU_RT_string_ac2s",
     ),
+    runtime_op(
+        BuiltinType::String,
+        "s2sc",
+        &[OpType::String],
+        &[OpType::CharSequence],
+        &[],
+        "CLU_RT_string_s2sc",
+    ),
+    runtime_op(
+        BuiltinType::String,
+        "sc2s",
+        &[OpType::CharSequence],
+        &[OpType::String],
+        &[],
+        "CLU_RT_string_sc2s",
+    ),
 ];

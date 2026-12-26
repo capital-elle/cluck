@@ -1,0 +1,12 @@
+% string$s2sc and string$sc2s as direct calls, equated names and procedure values.
+split = string$s2sc
+
+apply = proc(join: proctype(sequence[char]) returns(string), letters: sequence[char]) returns(string)
+    return (join(letters))
+end apply
+
+start_up = proc()
+    letters: sequence[char] := string$s2sc("abc")
+    text: string := string$sc2s(letters)
+    text := apply(string$sc2s, split(text))
+end start_up

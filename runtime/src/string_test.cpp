@@ -247,6 +247,22 @@ TEST(StringRuntimeTest, StringsDoNotShareStorageWithArrays)
     EXPECT_EQ(text_of(copy), "zbc");
 }
 
+TEST(StringRuntimeTest, S2scAndSc2sAreInverses)
+{
+    std::string text;
+    for (int byte = 0; byte < 256; ++byte) {
+        text.push_back(static_cast<char>(byte));
+    }
+    for (const auto &expected : {text, std::string()}) {
+        const auto *sequence =
+            static_cast<cluck::RuntimeArray *>(cluck::test::string_s2sc(make(expected)));
+        EXPECT_EQ(sequence->low, 1);
+        EXPECT_EQ(sequence->elem_size, 1);
+        EXPECT_EQ(sequence->size, static_cast<int64_t>(expected.size()));
+        EXPECT_EQ(text_of(cluck::test::string_sc2s(sequence)), expected);
+    }
+}
+
 TEST(StringRuntimeTest, StringsComeFromTheCollector)
 {
     using cluck::test::gc_kind;
