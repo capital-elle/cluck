@@ -1,0 +1,513 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 52
+expression: s
+input_file: src/semantic/test_inputs/good/equate_struct.clu
+---
+src: |
+  point = struct[x, y: int]
+  origin = point${x, y: 0}
+  place = struct[name: string, at: point, tags: sequence[string], extra: any]
+  home = place${at: corner, name: "home", tags: sequence[string]$["a", "b"], extra: 3}
+  corner = point${y: 2, x: 1}
+  shape = oneof[dot: point, none: null]
+
+  start_up = proc()
+      dots = sequence[shape]$[shape$make_dot(origin), shape$make_none(nil)]
+      p: point := origin
+      h: place := home
+      s: sequence[shape] := dots
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "p",
+                              typ: Struct(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Struct(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      FieldConstructor {
+                                          typ: Struct(
+                                              {
+                                                  x: Int,
+                                                  y: Int,
+                                              },
+                                          ),
+                                          fields: [
+                                              FieldInit {
+                                                  indices: [
+                                                      0,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              0,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                              FieldInit {
+                                                  indices: [
+                                                      1,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              0,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "h",
+                              typ: Struct(
+                                  {
+                                      at: Struct(
+                                          {
+                                              x: Int,
+                                              y: Int,
+                                          },
+                                      ),
+                                      extra: Any,
+                                      name: String,
+                                      tags: Sequence(
+                                          String,
+                                      ),
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Struct(
+                                      {
+                                          at: Struct(
+                                              {
+                                                  x: Int,
+                                                  y: Int,
+                                              },
+                                          ),
+                                          extra: Any,
+                                          name: String,
+                                          tags: Sequence(
+                                              String,
+                                          ),
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      FieldConstructor {
+                                          typ: Struct(
+                                              {
+                                                  at: Struct(
+                                                      {
+                                                          x: Int,
+                                                          y: Int,
+                                                      },
+                                                  ),
+                                                  extra: Any,
+                                                  name: String,
+                                                  tags: Sequence(
+                                                      String,
+                                                  ),
+                                              },
+                                          ),
+                                          fields: [
+                                              FieldInit {
+                                                  indices: [
+                                                      0,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Struct(
+                                                          {
+                                                              x: Int,
+                                                              y: Int,
+                                                          },
+                                                      ),
+                                                      exp: Primary(
+                                                          FieldConstructor {
+                                                              typ: Struct(
+                                                                  {
+                                                                      x: Int,
+                                                                      y: Int,
+                                                                  },
+                                                              ),
+                                                              fields: [
+                                                                  FieldInit {
+                                                                      indices: [
+                                                                          0,
+                                                                      ],
+                                                                      value: TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              IntLiteral(
+                                                                                  1,
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  },
+                                                                  FieldInit {
+                                                                      indices: [
+                                                                          1,
+                                                                      ],
+                                                                      value: TypedExpression {
+                                                                          typ: Int,
+                                                                          exp: Primary(
+                                                                              IntLiteral(
+                                                                                  2,
+                                                                              ),
+                                                                          ),
+                                                                      },
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              },
+                                              FieldInit {
+                                                  indices: [
+                                                      1,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Any,
+                                                      exp: ToAny(
+                                                          TypedExpression {
+                                                              typ: Int,
+                                                              exp: Primary(
+                                                                  IntLiteral(
+                                                                      3,
+                                                                  ),
+                                                              ),
+                                                          },
+                                                      ),
+                                                  },
+                                              },
+                                              FieldInit {
+                                                  indices: [
+                                                      2,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: String,
+                                                      exp: Primary(
+                                                          StringLiteral(
+                                                              "home",
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                              FieldInit {
+                                                  indices: [
+                                                      3,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Sequence(
+                                                          String,
+                                                      ),
+                                                      exp: Primary(
+                                                          ChainedCall {
+                                                              op: ResolvedOp(
+                                                                  sequence$constructor_addh,
+                                                                  Sequence(
+                                                                      String,
+                                                                  ),
+                                                              ),
+                                                              first: TypedExpression {
+                                                                  typ: Sequence(
+                                                                      String,
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      BuiltinCall {
+                                                                          op: ResolvedOp(
+                                                                              sequence$new,
+                                                                              Sequence(
+                                                                                  String,
+                                                                              ),
+                                                                          ),
+                                                                          args: [],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                              rest: [
+                                                                  TypedExpression {
+                                                                      typ: String,
+                                                                      exp: Primary(
+                                                                          StringLiteral(
+                                                                              "a",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                                  TypedExpression {
+                                                                      typ: String,
+                                                                      exp: Primary(
+                                                                          StringLiteral(
+                                                                              "b",
+                                                                          ),
+                                                                      ),
+                                                                  },
+                                                              ],
+                                                          },
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "s",
+                              typ: Sequence(
+                                  Oneof(
+                                      {
+                                          dot: Struct(
+                                              {
+                                                  x: Int,
+                                                  y: Int,
+                                              },
+                                          ),
+                                          none: Null,
+                                      },
+                                  ),
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Oneof(
+                                          {
+                                              dot: Struct(
+                                                  {
+                                                      x: Int,
+                                                      y: Int,
+                                                  },
+                                              ),
+                                              none: Null,
+                                          },
+                                      ),
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              sequence$constructor_addh,
+                                              Sequence(
+                                                  Oneof(
+                                                      {
+                                                          dot: Struct(
+                                                              {
+                                                                  x: Int,
+                                                                  y: Int,
+                                                              },
+                                                          ),
+                                                          none: Null,
+                                                      },
+                                                  ),
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Sequence(
+                                                  Oneof(
+                                                      {
+                                                          dot: Struct(
+                                                              {
+                                                                  x: Int,
+                                                                  y: Int,
+                                                              },
+                                                          ),
+                                                          none: Null,
+                                                      },
+                                                  ),
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          sequence$new,
+                                                          Sequence(
+                                                              Oneof(
+                                                                  {
+                                                                      dot: Struct(
+                                                                          {
+                                                                              x: Int,
+                                                                              y: Int,
+                                                                          },
+                                                                      ),
+                                                                      none: Null,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Oneof(
+                                                      {
+                                                          dot: Struct(
+                                                              {
+                                                                  x: Int,
+                                                                  y: Int,
+                                                              },
+                                                          ),
+                                                          none: Null,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              oneof$make_dot,
+                                                              Oneof(
+                                                                  {
+                                                                      dot: Struct(
+                                                                          {
+                                                                              x: Int,
+                                                                              y: Int,
+                                                                          },
+                                                                      ),
+                                                                      none: Null,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Struct(
+                                                                      {
+                                                                          x: Int,
+                                                                          y: Int,
+                                                                      },
+                                                                  ),
+                                                                  exp: Primary(
+                                                                      FieldConstructor {
+                                                                          typ: Struct(
+                                                                              {
+                                                                                  x: Int,
+                                                                                  y: Int,
+                                                                              },
+                                                                          ),
+                                                                          fields: [
+                                                                              FieldInit {
+                                                                                  indices: [
+                                                                                      0,
+                                                                                  ],
+                                                                                  value: TypedExpression {
+                                                                                      typ: Int,
+                                                                                      exp: Primary(
+                                                                                          IntLiteral(
+                                                                                              0,
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              },
+                                                                              FieldInit {
+                                                                                  indices: [
+                                                                                      1,
+                                                                                  ],
+                                                                                  value: TypedExpression {
+                                                                                      typ: Int,
+                                                                                      exp: Primary(
+                                                                                          IntLiteral(
+                                                                                              0,
+                                                                                          ),
+                                                                                      ),
+                                                                                  },
+                                                                              },
+                                                                          ],
+                                                                      },
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Oneof(
+                                                      {
+                                                          dot: Struct(
+                                                              {
+                                                                  x: Int,
+                                                                  y: Int,
+                                                              },
+                                                          ),
+                                                          none: Null,
+                                                      },
+                                                  ),
+                                                  exp: Primary(
+                                                      BuiltinCall {
+                                                          op: ResolvedOp(
+                                                              oneof$make_none,
+                                                              Oneof(
+                                                                  {
+                                                                      dot: Struct(
+                                                                          {
+                                                                              x: Int,
+                                                                              y: Int,
+                                                                          },
+                                                                      ),
+                                                                      none: Null,
+                                                                  },
+                                                              ),
+                                                          ),
+                                                          args: [
+                                                              TypedExpression {
+                                                                  typ: Null,
+                                                                  exp: Primary(
+                                                                      Nil,
+                                                                  ),
+                                                              },
+                                                          ],
+                                                      },
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

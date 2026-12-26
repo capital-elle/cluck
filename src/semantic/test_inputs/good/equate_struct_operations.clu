@@ -1,0 +1,18 @@
+point = struct[x, y: int]
+origin = point${x, y: 0}
+east = point$replace_x(origin, 1)
+north = origin.y + 1
+deep = struct[at: point]${at: east}.at.x
+same = point$equal(east, point${y: 0, x: 1})
+differ = east ~= origin
+alike = point$similar(origin, point$copy(origin))
+getx = point$get_x
+movey = point$replace_y
+moved = movey(east, getx(east) + 5)
+skipped = true cor point${x: 1 / 0, y: 0}.x = 0
+
+start_up = proc()
+    flags: sequence[bool] := sequence[bool]$[same, differ, alike, skipped]
+    n: int := north + deep
+    m: point := moved
+end start_up

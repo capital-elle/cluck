@@ -1,0 +1,6 @@
+cell = record[x: int]
+holder = struct[c: cell]
+h = holder${c: cell${x: 1}}
+
+start_up = proc()
+end start_up

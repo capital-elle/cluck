@@ -1,0 +1,223 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 52
+expression: s
+input_file: src/semantic/test_inputs/good/equate_struct_operations.clu
+---
+src: |
+  point = struct[x, y: int]
+  origin = point${x, y: 0}
+  east = point$replace_x(origin, 1)
+  north = origin.y + 1
+  deep = struct[at: point]${at: east}.at.x
+  same = point$equal(east, point${y: 0, x: 1})
+  differ = east ~= origin
+  alike = point$similar(origin, point$copy(origin))
+  getx = point$get_x
+  movey = point$replace_y
+  moved = movey(east, getx(east) + 5)
+  skipped = true cor point${x: 1 / 0, y: 0}.x = 0
+
+  start_up = proc()
+      flags: sequence[bool] := sequence[bool]$[same, differ, alike, skipped]
+      n: int := north + deep
+      m: point := moved
+  end start_up
+res: |-
+  Module {
+      components: [
+          Procedure(
+              Procedure {
+                  name: "start_up",
+                  parameters: [],
+                  arg_list: [],
+                  returns: [],
+                  signals: [],
+                  body: RoutineBody {
+                      own_vars: [],
+                      statements: [
+                          InitializeVariable {
+                              name: "flags",
+                              typ: Sequence(
+                                  Bool,
+                              ),
+                              exp: TypedExpression {
+                                  typ: Sequence(
+                                      Bool,
+                                  ),
+                                  exp: Primary(
+                                      ChainedCall {
+                                          op: ResolvedOp(
+                                              sequence$constructor_addh,
+                                              Sequence(
+                                                  Bool,
+                                              ),
+                                          ),
+                                          first: TypedExpression {
+                                              typ: Sequence(
+                                                  Bool,
+                                              ),
+                                              exp: Primary(
+                                                  BuiltinCall {
+                                                      op: ResolvedOp(
+                                                          sequence$new,
+                                                          Sequence(
+                                                              Bool,
+                                                          ),
+                                                      ),
+                                                      args: [],
+                                                  },
+                                              ),
+                                          },
+                                          rest: [
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Bool,
+                                                  exp: Primary(
+                                                      BoolLiteral(
+                                                          true,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "n",
+                              typ: Int,
+                              exp: TypedExpression {
+                                  typ: Int,
+                                  exp: Primary(
+                                      BuiltinCall {
+                                          op: ResolvedOp(
+                                              int$add,
+                                              Int,
+                                          ),
+                                          args: [
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                              TypedExpression {
+                                                  typ: Int,
+                                                  exp: Primary(
+                                                      IntLiteral(
+                                                          1,
+                                                      ),
+                                                  ),
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                          InitializeVariable {
+                              name: "m",
+                              typ: Struct(
+                                  {
+                                      x: Int,
+                                      y: Int,
+                                  },
+                              ),
+                              exp: TypedExpression {
+                                  typ: Struct(
+                                      {
+                                          x: Int,
+                                          y: Int,
+                                      },
+                                  ),
+                                  exp: Primary(
+                                      FieldConstructor {
+                                          typ: Struct(
+                                              {
+                                                  x: Int,
+                                                  y: Int,
+                                              },
+                                          ),
+                                          fields: [
+                                              FieldInit {
+                                                  indices: [
+                                                      0,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              1,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                              FieldInit {
+                                                  indices: [
+                                                      1,
+                                                  ],
+                                                  value: TypedExpression {
+                                                      typ: Int,
+                                                      exp: Primary(
+                                                          IntLiteral(
+                                                              6,
+                                                          ),
+                                                      ),
+                                                  },
+                                              },
+                                          ],
+                                      },
+                                  ),
+                              },
+                          },
+                      ],
+                  },
+              },
+          ),
+      ],
+      external_prototypes: [],
+  }
+lib: |-
+  lib: [
+      (
+          "start_up",
+          Proc {
+              name: "start_up",
+              args: [],
+              returns: [],
+              signals: [],
+              convention: Native,
+          },
+      ),
+  ]
+   definitions: [
+      (
+          "start_up",
+          "test_module",
+      ),
+  ]

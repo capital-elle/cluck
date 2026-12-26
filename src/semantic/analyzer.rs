@@ -2142,7 +2142,10 @@ impl<'lib> Analyzer<'lib> {
                 Some(Binding::Constant { value, .. }) => {
                     let allocates = matches!(
                         value,
-                        ConstValue::Sequence { .. } | ConstValue::Oneof { .. } | ConstValue::Any(_)
+                        ConstValue::Sequence { .. }
+                            | ConstValue::Oneof { .. }
+                            | ConstValue::Struct { .. }
+                            | ConstValue::Any(_)
                     );
                     let value = value.clone();
                     let expr = value.to_expression();
@@ -2224,6 +2227,7 @@ impl<'lib> Analyzer<'lib> {
                 } if op.owner().shared_node().is_some() => self.raise_failure(),
                 ConstValue::Sequence { elems, .. } => work.extend(elems.iter()),
                 ConstValue::Oneof { payload, .. } => work.push(payload),
+                ConstValue::Struct { fields, .. } => work.extend(fields.iter()),
                 ConstValue::Any(value) => work.push(value),
                 _ => {}
             }
@@ -2582,44 +2586,7 @@ impl<'lib> Analyzer<'lib> {
         fields: &[ast::FieldInit],
     ) -> Result<TypedExpression, SemanticError> {
         let resolved = self.process_typespec(typ)?;
-        let spec_fields = match &resolved {
-            TypeSpec::Record(fields) | TypeSpec::Struct(fields) => fields,
-            _ => {
-                return Err(SemanticError::TypeMismatch(
-                    resolved.to_string(),
-                    "record or struct".to_string(),
-                ));
-            }
-        };
-        let field_count = spec_fields.as_slice().len();
-        let mut seen = vec![false; field_count];
-        let mut group_indices = Vec::with_capacity(fields.len());
-        for group in fields {
-            if group.names.is_empty() {
-                return Err(SemanticError::InvalidState);
-            }
-            let mut indices = Vec::with_capacity(group.names.len());
-            for name in &group.names {
-                let Some(index) = spec_fields.position(name) else {
-                    return Err(SemanticError::UnknownField {
-                        typ: resolved.to_string(),
-                        name: name.clone(),
-                    });
-                };
-                if seen[index] {
-                    return Err(SemanticError::DuplicateField(name.clone()));
-                }
-                seen[index] = true;
-                indices.push(index);
-            }
-            group_indices.push(indices);
-        }
-        if let Some((index, _)) = seen.iter().enumerate().find(|(_, &present)| !present) {
-            return Err(SemanticError::MissingField {
-                typ: resolved.to_string(),
-                name: spec_fields.as_slice()[index].name.clone(),
-            });
-        }
+        let (spec_fields, group_indices) = field_groups(&resolved, fields)?;
         let mut resolved_fields = Vec::with_capacity(fields.len());
         for (group, indices) in fields.iter().zip(group_indices) {
             let value = self.process_expression(&group.value)?;
@@ -3758,6 +3725,52 @@ pub(super) fn check_real_literal(r: CluReal) -> Result<f64, SemanticError> {
         return Err(SemanticError::RealLiteralUnderflow);
     }
     Ok(r.value)
+}
+
+/// The canonical field indices that each group of a record or struct constructor names, after
+/// checking that the type is a record or struct and that every field is named exactly once.
+pub(super) fn field_groups<'t>(
+    typ: &'t TypeSpec,
+    groups: &[ast::FieldInit],
+) -> Result<(&'t Fields, Vec<Vec<usize>>), SemanticError> {
+    let spec_fields = match typ {
+        TypeSpec::Record(fields) | TypeSpec::Struct(fields) => fields,
+        _ => {
+            return Err(SemanticError::TypeMismatch(
+                typ.to_string(),
+                "record or struct".to_string(),
+            ));
+        }
+    };
+    let mut seen = vec![false; spec_fields.as_slice().len()];
+    let mut group_indices = Vec::with_capacity(groups.len());
+    for group in groups {
+        if group.names.is_empty() {
+            return Err(SemanticError::InvalidState);
+        }
+        let mut indices = Vec::with_capacity(group.names.len());
+        for name in &group.names {
+            let Some(index) = spec_fields.position(name) else {
+                return Err(SemanticError::UnknownField {
+                    typ: typ.to_string(),
+                    name: name.clone(),
+                });
+            };
+            if seen[index] {
+                return Err(SemanticError::DuplicateField(name.clone()));
+            }
+            seen[index] = true;
+            indices.push(index);
+        }
+        group_indices.push(indices);
+    }
+    if let Some((index, _)) = seen.iter().enumerate().find(|(_, &present)| !present) {
+        return Err(SemanticError::MissingField {
+            typ: typ.to_string(),
+            name: spec_fields.as_slice()[index].name.clone(),
+        });
+    }
+    Ok((spec_fields, group_indices))
 }
 
 pub(super) fn check_expression_type(got: &TypeSpec, want: &TypeSpec) -> Result<(), SemanticError> {

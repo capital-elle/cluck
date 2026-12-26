@@ -1,5 +1,6 @@
 ---
 source: src/semantic/mod.rs
+assertion_line: 67
 expression: s
 input_file: src/semantic/test_inputs/bad/field_constructor_in_equate.clu
 ---
@@ -10,4 +11,4 @@ src: |
   start_up = proc()
   end start_up
 err: |
-  record or struct constructor cannot be used in a constant expression at line 2, columns 10-28
+  record constructor cannot be used in a constant expression at line 2, columns 10-28

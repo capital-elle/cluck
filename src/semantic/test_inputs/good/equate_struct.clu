@@ -1,0 +1,13 @@
+point = struct[x, y: int]
+origin = point${x, y: 0}
+place = struct[name: string, at: point, tags: sequence[string], extra: any]
+home = place${at: corner, name: "home", tags: sequence[string]$["a", "b"], extra: 3}
+corner = point${y: 2, x: 1}
+shape = oneof[dot: point, none: null]
+
+start_up = proc()
+    dots = sequence[shape]$[shape$make_dot(origin), shape$make_none(nil)]
+    p: point := origin
+    h: place := home
+    s: sequence[shape] := dots
+end start_up

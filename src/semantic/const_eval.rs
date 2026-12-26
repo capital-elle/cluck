@@ -14,14 +14,14 @@ use crate::parser::ast;
 
 use super::analyzer::{self, Analyzer, Binding};
 use super::builtins::{
-    self, BoolOp, BuiltinType, CharOp, HelperOp, Implementation, InlineOp, IntOp, NullOp, RealOp,
-    ResolvedOp, UnionOp,
+    self, BoolOp, BuiltinType, CharOp, ComponentOp, HelperOp, Implementation, InlineOp, IntOp,
+    NullOp, RealOp, ResolvedOp, UnionOp,
 };
 use super::error::SemanticError;
 use super::instance::{Actual, ClusterType, Instance};
 use super::requirements::{Bindings, Check, Requirement, TypeSet};
 use super::sem_tree::{
-    Expression, FormalId, LinkTarget, Primary, RoutineType, TypeSpec, TypedExpression,
+    Expression, FieldInit, FormalId, LinkTarget, Primary, RoutineType, TypeSpec, TypedExpression,
 };
 
 /// The value of a constant expression.
@@ -43,6 +43,11 @@ pub enum ConstValue {
     Oneof {
         constructor: Arc<ResolvedOp>,
         payload: Arc<ConstValue>,
+    },
+    /// Components are in the canonical field order of `typ`, a struct type.
+    Struct {
+        typ: TypeSpec,
+        fields: Arc<[ConstValue]>,
     },
     /// A value of another type assigned to an `any` (§9.1), such as an element of
     /// `sequence[any]$[3]`.
@@ -113,7 +118,9 @@ impl ConstValue {
 
     pub fn typ(&self) -> TypeSpec {
         match self {
-            ConstValue::Parameter(_, typ) | ConstValue::Routine { typ, .. } => typ.clone(),
+            ConstValue::Parameter(_, typ)
+            | ConstValue::Routine { typ, .. }
+            | ConstValue::Struct { typ, .. } => typ.clone(),
             ConstValue::Oneof { constructor, .. } => constructor.owner().clone(),
             ConstValue::Any(_) => TypeSpec::Any,
             ConstValue::Null => TypeSpec::Null,
@@ -156,6 +163,17 @@ impl ConstValue {
                 elem_type: elem_type.clone(),
                 vals: elems.iter().map(ConstValue::to_expression).collect(),
             },
+            ConstValue::Struct { typ, fields } => Primary::FieldConstructor {
+                typ: typ.clone(),
+                fields: fields
+                    .iter()
+                    .enumerate()
+                    .map(|(index, value)| FieldInit {
+                        indices: vec![index],
+                        value: value.to_expression(),
+                    })
+                    .collect(),
+            },
         };
         TypedExpression {
             typ: self.typ(),
@@ -187,6 +205,7 @@ pub fn is_constant_type(typ: &TypeSpec) -> bool {
             | TypeSpec::Any
             | TypeSpec::Sequence(_)
             | TypeSpec::Oneof(_)
+            | TypeSpec::Struct(_)
             | TypeSpec::Procedure(_)
             | TypeSpec::Iterator(_)
     )
@@ -450,8 +469,8 @@ fn collect_constant(
 /// Collect the references to equates of the group, in source order. This includes skipped
 /// `cand` and `cor` operands, the target and index of an element selection, the target of a
 /// component selection, the type of a `T$op`, the target and arguments of an invocation, and the
-/// type, low bound and elements of an array or sequence constructor. Record constructors are left out,
-/// since evaluation rejects them without looking up any equate.
+/// type, low bound and elements of an array or sequence constructor, and the type and field
+/// values of a record or struct constructor.
 fn collect_references(
     exp: &ast::SpannedExpression,
     index: &Names<'_>,
@@ -515,6 +534,10 @@ fn collect_references(
                         collect_type_references(typ, exp.span, index, found);
                         work.extend(vals.iter().rev());
                         work.extend(low_bound.as_deref());
+                    }
+                    ast::Primary::FieldConstructor { typ, fields } => {
+                        collect_type_references(typ, exp.span, index, found);
+                        work.extend(fields.iter().rev().map(|field| &field.value));
                     }
                     ast::Primary::Force(typ) => {
                         collect_type_references(typ, exp.span, index, found)
@@ -670,6 +693,7 @@ enum Mode {
 }
 
 /// What evaluating an expression gives: its value, or only its type in check mode.
+#[derive(Clone)]
 enum Outcome {
     Value(ConstValue),
     Checked(TypeSpec),
@@ -1417,10 +1441,8 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
                 low_bound,
                 vals,
             } => return self.sequence_constructor(typ, low_bound.as_deref(), vals, mode),
-            ast::Primary::FieldConstructor { .. } => {
-                return Err(SemanticError::NonConstantEquate(
-                    "record or struct constructor".to_owned(),
-                ))
+            ast::Primary::FieldConstructor { typ, fields } => {
+                return self.field_constructor(typ, fields, mode)
             }
             ast::Primary::TypeOperation {
                 typ,
@@ -1485,6 +1507,54 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             Mode::Check => Ok(Outcome::Checked(TypeSpec::Sequence(elem_type))),
             Mode::Evaluate | Mode::ResolveTarget => {
                 new_sequence(&elem_type, elems).map(Outcome::Value)
+            }
+        }
+    }
+
+    /// A struct constructor is a constant when its components are (CLU §8.3.2, §10.6.4); a
+    /// record constructor never is, since records are mutable. §10.6.4 evaluates a grouped
+    /// expression once per name, but a constant expression has no side effects, so evaluating it
+    /// once per group and sharing the value gives the same struct.
+    fn field_constructor(
+        &self,
+        typ: &ast::TypeSpec,
+        groups: &[ast::FieldInit],
+        mode: Mode,
+    ) -> Result<Outcome, SemanticError> {
+        let typ = self.typespec(typ)?;
+        if let TypeSpec::Record(_) = typ {
+            return Err(SemanticError::NonConstantEquate(
+                "record constructor".to_owned(),
+            ));
+        }
+        let (spec_fields, group_indices) = analyzer::field_groups(&typ, groups)?;
+        let mut fields = vec![None; spec_fields.as_slice().len()];
+        let mut total = 0;
+        for (group, indices) in groups.iter().zip(group_indices) {
+            let outcome = self.expression(&group.value, mode)?;
+            for index in indices {
+                let field = outcome
+                    .clone()
+                    .include(&spec_fields.as_slice()[index].typ)
+                    .map_err(|error| error.at(group.value.span))?;
+                if let Outcome::Value(value) = field {
+                    // Checked per field, so repeating a large equate can't pile up copies first.
+                    total += expansion_size(&value, 1)? + 1;
+                    if total > MAX_CONSTANT_EXPANSION_SIZE {
+                        return Err(expansion_too_large());
+                    }
+                    fields[index] = Some(value);
+                }
+            }
+        }
+        match mode {
+            Mode::Check => Ok(Outcome::Checked(typ)),
+            Mode::Evaluate | Mode::ResolveTarget => {
+                let fields = fields
+                    .into_iter()
+                    .collect::<Option<Arc<[ConstValue]>>>()
+                    .ok_or(SemanticError::InvalidState)?;
+                check_expansion(ConstValue::Struct { typ, fields }).map(Outcome::Value)
             }
         }
     }
@@ -1779,6 +1849,11 @@ fn apply_builtin(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
         {
             apply_oneof(op, values)
         }
+        Implementation::Inline(InlineOp::Component(_)) | Implementation::Helper(_)
+            if matches!(op.owner(), TypeSpec::Struct(_)) =>
+        {
+            apply_struct(op, values)
+        }
         // A routine constant names one routine, so identity is equality.
         Implementation::Inline(InlineOp::Identity)
             if matches!(op.owner(), TypeSpec::Procedure(_) | TypeSpec::Iterator(_)) =>
@@ -1831,6 +1906,33 @@ fn apply_oneof(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, Sem
         (Helper(HelperOp::Compare(_)), [a, b]) => Ok(Bool(a == b)),
         (Helper(HelperOp::Copy), [value]) => Ok(value.clone()),
         _ => Err(SemanticError::InvalidState),
+    }
+}
+
+fn apply_struct(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, SemanticError> {
+    use ComponentOp::Get;
+    use ConstValue::{Bool, Struct};
+    use Implementation::{Helper, Inline};
+
+    match (op.op().implementation, op.selector(), values) {
+        (Inline(InlineOp::Component(Get)), Some(index), [Struct { fields, .. }]) => fields
+            .get(index)
+            .cloned()
+            .ok_or(SemanticError::InvalidState),
+        (Helper(HelperOp::Replace), Some(index), [Struct { typ, fields }, value]) => {
+            let mut replaced = fields.to_vec();
+            *replaced.get_mut(index).ok_or(SemanticError::InvalidState)? = value.clone();
+            check_expansion(Struct {
+                typ: typ.clone(),
+                fields: replaced.into(),
+            })
+        }
+        // As for oneofs, equal and similar agree for constant components that support both.
+        (Helper(HelperOp::Compare(_)), None, [a, b]) => Ok(Bool(a == b)),
+        (Helper(HelperOp::Copy), None, [value]) => Ok(value.clone()),
+        _ => Err(SemanticError::Unsupported(format!(
+            "constant evaluation of '{op}'"
+        ))),
     }
 }
 
@@ -1928,7 +2030,8 @@ fn apply_runtime(op: &ResolvedOp, values: &[ConstValue]) -> Result<ConstValue, S
     }
 }
 
-/// Each use rebuilds the constant with one call per sequence element and oneof constructor.
+/// Each use rebuilds the constant with one call per sequence element and oneof constructor, and
+/// one store per struct field.
 const MAX_CONSTANT_EXPANSION_SIZE: usize = 65_536;
 /// Bound recursion when evaluating and lowering values built across multiple equates.
 const MAX_CONSTANT_NESTING: usize = 64;
@@ -2032,16 +2135,18 @@ fn check_expansion(value: ConstValue) -> Result<ConstValue, SemanticError> {
 }
 
 fn expansion_size(value: &ConstValue, depth: usize) -> Result<usize, SemanticError> {
-    // A oneof expands to one constructor call, a sequence to one addh call per element.
+    // A oneof expands to one constructor call, a sequence to one addh call per element and a
+    // struct to one store per field.
     let children = match value {
         ConstValue::Oneof { payload, .. } => std::slice::from_ref(payload.as_ref()),
         ConstValue::Sequence { elems, .. } => elems.as_ref(),
+        ConstValue::Struct { fields, .. } => fields.as_ref(),
         ConstValue::Any(value) => return expansion_size(value, depth),
         _ => return Ok(0),
     };
     if depth == MAX_CONSTANT_NESTING {
         return Err(SemanticError::ConstantLimit(format!(
-            "constant nesting exceeds {MAX_CONSTANT_NESTING} levels of sequence and oneof values"
+            "constant nesting exceeds {MAX_CONSTANT_NESTING} levels of sequence, struct and oneof values"
         )));
     }
     let mut size = 0;
@@ -2056,7 +2161,7 @@ fn expansion_size(value: &ConstValue, depth: usize) -> Result<usize, SemanticErr
 
 fn expansion_too_large() -> SemanticError {
     SemanticError::ConstantLimit(format!(
-        "expansion exceeds {MAX_CONSTANT_EXPANSION_SIZE} sequence elements and oneof constructors combined"
+        "expansion exceeds {MAX_CONSTANT_EXPANSION_SIZE} sequence elements, struct fields and oneof constructors combined"
     ))
 }
 
@@ -2730,12 +2835,13 @@ mod tests {
     }
 
     #[test]
-    fn constant_expansion_counts_sequence_elements_and_oneof_constructors() {
+    fn constant_expansion_counts_sequence_elements_struct_fields_and_oneof_constructors() {
         let fits = [
             "sequence[int]$fill(65536, 0)",
             "oneof[s: sequence[int]]$make_s(sequence[int]$fill(65535, 0))",
             "sequence[oneof[n: int]]$fill(32768, oneof[n: int]$make_n(0))",
             "sequence[sequence[int]]$fill(255, sequence[int]$fill(256, 0))",
+            "struct[a, b: sequence[int]]${a, b: sequence[int]$fill(32767, 0)}",
         ];
         let too_large = [
             "sequence[int]$fill(65537, 0)",
@@ -2749,6 +2855,7 @@ mod tests {
             "sequence[int]$addh(sequence[int]$fill(65536, 0), 1)",
             "sequence[int]$fill(65536, 0) || sequence[int]$e2s(1)",
             "sequence[sequence[int]]$[sequence[int]$fill(65536, 0), sequence[int]$new()]",
+            "struct[a, b: sequence[int]]${a, b: sequence[int]$fill(32768, 0)}",
         ];
         let analyze = |expression: &str| {
             analyze_str(&format!(
@@ -2763,14 +2870,14 @@ mod tests {
             let error = analyze(expression).expect_err(expression);
             assert_eq!(
                 error.to_string(),
-                "constant evaluation failed: expansion exceeds 65536 sequence elements and oneof constructors combined",
+                "constant evaluation failed: expansion exceeds 65536 sequence elements, struct fields and oneof constructors combined",
                 "{expression}"
             );
         }
     }
 
     #[test]
-    fn constant_nesting_counts_sequences_and_oneofs_across_equates() {
+    fn constant_nesting_counts_sequences_structs_and_oneofs_across_equates() {
         let mut src = String::from("start_up = proc()\nt1 = sequence[int]\nv1 = t1$new()\n");
         for i in 2..=64 {
             let prev = i - 1;
@@ -2790,13 +2897,14 @@ mod tests {
         for body in [
             "x = oneof[n: t64]$make_n(v64)",
             "x = sequence[t64]$[v64]",
+            "x = struct[n: t64]${n: v64}",
             "x = sequence[t64]$fill(1, v64)",
             "x = sequence[t64]$e2s(v64)",
             "x = sequence[t64]$addh(sequence[t64]$new(), v64)",
         ] {
             assert_eq!(
                 analyze(body).unwrap_err().to_string(),
-                "constant evaluation failed: constant nesting exceeds 64 levels of sequence and oneof values"
+                "constant evaluation failed: constant nesting exceeds 64 levels of sequence, struct and oneof values"
             );
         }
     }

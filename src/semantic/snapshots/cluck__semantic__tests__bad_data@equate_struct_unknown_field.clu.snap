@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_struct_unknown_field.clu
+---
+src: |
+  point = struct[x: int]
+  origin = point${x: 0, z: 1}
+
+  start_up = proc()
+  end start_up
+err: |
+  type Struct({x: Int}) has no field 'z' at line 2, columns 10-28

@@ -1,0 +1,5 @@
+point = struct[x: int]
+mutable = point$s2r(point${x: 0})
+
+start_up = proc()
+end start_up

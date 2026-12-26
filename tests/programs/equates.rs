@@ -408,6 +408,33 @@ fn equated_oneofs_keep_their_tags_and_nested_payloads() {
 }
 
 #[test]
+fn struct_equates_are_folded_at_compile_time() {
+    let (stdout, code) = build_and_run(
+        r#"point = struct[x, y: int]
+           place = struct[name: string, at: point, tags: sequence[string]]
+           origin = point${x, y: 0}
+           east = point$replace_x(origin, 1)
+           home = place${name: "home", at: east, tags: sequence[string]$["a", "b"]}
+           moved = place$replace_at(home, point$replace_y(home.at, 7))
+
+           make = proc(x, y: int) returns (point)
+               return (point${x: x, y: y})
+           end make
+
+           start_up = proc() returns (int)
+               out: stream := stream$primary_output()
+               stream$putl(out, int$unparse(east.x))
+               stream$putl(out, moved.name || int$unparse(moved.at.x) || int$unparse(moved.at.y))
+               stream$putl(out, moved.tags[2])
+               if east ~= make(1, 0) cor home.at = moved.at then return (1) end
+               return (0)
+           end start_up"#,
+    );
+    assert_eq!(stdout, "1\nhome17\nb\n");
+    assert_eq!(code, Some(0));
+}
+
+#[test]
 fn equated_routines_behave_like_their_names() {
     let (stdout, code) = build_and_run(
         r#"pt = proctype (int) returns (int)

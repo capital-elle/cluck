@@ -1,0 +1,14 @@
+---
+source: src/semantic/mod.rs
+assertion_line: 67
+expression: s
+input_file: src/semantic/test_inputs/bad/equate_struct_wrong_field_type.clu
+---
+src: |
+  pair = struct[name: string, size: int]
+  item = pair${name, size: "box"}
+
+  start_up = proc()
+  end start_up
+err: |
+  type mismatch: expected Int, got String at line 2, columns 26-31
