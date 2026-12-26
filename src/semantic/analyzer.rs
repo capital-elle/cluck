@@ -2435,6 +2435,7 @@ impl<'lib> Analyzer<'lib> {
     /// `owner$name` as a value.
     pub(super) fn operation_constant(
         &self,
+        evaluator: &Evaluator,
         owner: &TypeSpec,
         name: &str,
         parameters: &[ast::Spanned<ast::Constant>],
@@ -2443,7 +2444,7 @@ impl<'lib> Analyzer<'lib> {
             let routine = self.cluster_operation(&cluster.name, name, parameters)?;
             return Ok(self.named_routine(cluster_constant(&cluster.name, name, routine)));
         }
-        let op = self.builtin_value(owner, name, parameters.len())?;
+        let op = self.builtin_value(evaluator, owner, name, parameters.len())?;
         Ok(ConstValue::Routine {
             typ: op.value_type(),
             routine: RoutineName::Builtin(Arc::new(op)),

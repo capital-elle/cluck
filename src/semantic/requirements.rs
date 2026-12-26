@@ -336,7 +336,7 @@ impl Analyzer<'_> {
         if self.defers_constants() {
             return Ok(Operations::default());
         }
-        self.resolve_operations(self.needs(name, bindings)?)
+        self.resolve_operations(None, self.needs(name, bindings)?)
     }
 
     fn needs(&self, name: &str, bindings: Bindings<'_>) -> Result<Vec<Need>, SemanticError> {
@@ -374,13 +374,15 @@ impl Analyzer<'_> {
 
     pub(super) fn builtin_value(
         &self,
+        evaluator: &Evaluator,
         owner: &TypeSpec,
         name: &str,
         count: usize,
     ) -> Result<ResolvedOp, SemanticError> {
         let mut op = builtin_signature(owner, name, count)?;
         if let Some(required) = builtins::required_component_op(op.op()) {
-            let operations = self.resolve_operations(components(owner, required))?;
+            let operations =
+                self.resolve_operations(Some(evaluator), components(owner, required))?;
             self.record_operations(&operations);
             op.operations = Some(Arc::new(operations));
         }
@@ -401,7 +403,11 @@ impl Analyzer<'_> {
 
     // Keep the worklist flat. A field list can be shared by many equates,
     // and a long chain of operation requirements must not grow the Rust stack.
-    fn resolve_operations(&self, needs: Vec<Need>) -> Result<Operations, SemanticError> {
+    fn resolve_operations(
+        &self,
+        evaluator: Option<&Evaluator>,
+        needs: Vec<Need>,
+    ) -> Result<Operations, SemanticError> {
         let mut result = Operations::default();
         let mut pending = vec![(None::<usize>, String::new(), needs)];
         let mut seen = vec![];
@@ -422,7 +428,7 @@ impl Analyzer<'_> {
                     i
                 } else {
                     let (source, got, children) = self
-                        .resolve_operation(&need)
+                        .resolve_operation(evaluator, &need)
                         .map_err(|e| InvalidActuals(format!("{label}: {e}")))?;
                     let index = result.records.len();
                     result.records.push(Record {
@@ -455,6 +461,7 @@ impl Analyzer<'_> {
 
     fn resolve_operation(
         &self,
+        evaluator: Option<&Evaluator>,
         need: &Need,
     ) -> Result<(Source, TypeSpec, Vec<Need>), SemanticError> {
         let Need {
@@ -465,7 +472,10 @@ impl Analyzer<'_> {
         } = need;
         match owner {
             TypeSpec::Parameter(id) => {
-                let (slot, r) = self.required_operation(id, name, actuals)?;
+                let (slot, r) = match evaluator {
+                    Some(evaluator) => evaluator.required_operation(id, name, actuals)?,
+                    None => self.required_operation(id, name, actuals)?,
+                };
                 Ok((Source::Forward(slot), r.typ.clone(), vec![]))
             }
             TypeSpec::Cluster(c) => {

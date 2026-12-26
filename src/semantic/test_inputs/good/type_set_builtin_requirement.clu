@@ -1,0 +1,12 @@
+ops = {u | u has copy: proctype (u) returns (u),
+                 equal, similar: proctype (u, u) returns (bool)
+    ac = array[u]$copy
+    se = sequence[u]$equal
+    rc = record[x: u]$copy
+    st = struct[x: u]$equal
+    os = oneof[a: u]$similar
+    aliased = array[a]$copy
+    a = u
+    inner = {v | v has copy: proctype (v) returns (v)
+        both = record[x: u, y: v]$copy}}
+p = proc [t: type] () where t in ops end p

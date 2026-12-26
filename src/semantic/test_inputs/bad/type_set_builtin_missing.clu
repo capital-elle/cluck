@@ -1,0 +1,5 @@
+ops = {u | u has equal: proctype (u, u) returns (bool)
+    ac = array[u]$copy}
+p = proc [t: type] ()
+    where t has copy: proctype (t) returns (t), t in ops
+end p

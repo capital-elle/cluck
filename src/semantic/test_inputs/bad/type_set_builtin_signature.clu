@@ -1,0 +1,3 @@
+ops = {u | u has copy: proctype (u) returns (bool)
+    ac = array[u]$copy}
+p = proc () end p
