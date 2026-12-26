@@ -1,0 +1,6 @@
+point = struct[x, y: int]
+origin = point${x, y: 0}
+east = point$replace_x(origin, 1)
+start_up = proc() returns (int)
+    return (east.x)
+end start_up
