@@ -198,6 +198,18 @@ mod tests {
     }
 
     #[test]
+    fn error_after_crlf_comment_has_the_original_byte_range() {
+        let src = "\r\n% note\r\n  4foo\r\n";
+        let (result, range) = lex_src(src).spanned().next().unwrap();
+        assert_eq!(result, Err(LexicalError::InvalidIdentifier("4foo".into())));
+        assert_eq!(range, 12..16);
+        assert_eq!(
+            SourceSpan::from_byte_range(src, range).to_string(),
+            "line 3, columns 3-7"
+        );
+    }
+
+    #[test]
     fn test_lex_files() {
         for_each_fixture(file!(), "test_inputs/good", |path| {
             let src_txt = std::fs::read_to_string(path).unwrap();
