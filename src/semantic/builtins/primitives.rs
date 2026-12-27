@@ -82,6 +82,8 @@ const REAL: &[OpType] = &[OpType::Real];
 const REALS: &[OpType] = &[OpType::Real, OpType::Real];
 const RANGE: &[&str] = &["overflow", "underflow"];
 
+// There is no `mod`. Section 7.4 mentions `mod (//)` for reals, but Appendix II.4 and PCLU don't
+// define it, so nothing says how it would treat signs or rounding.
 pub(super) static REAL_OPS: &[Operation] = &[
     real_op("add", REALS, REAL, RANGE, RealOp::Add),
     real_op("sub", REALS, REAL, RANGE, RealOp::Sub),
