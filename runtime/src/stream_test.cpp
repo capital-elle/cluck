@@ -819,6 +819,19 @@ TEST_F(StreamFileTest, EachModeOpensTheFileItsOwnWay)
     run(CLU_RT_stream_close, in);
 }
 
+TEST_F(StreamFileTest, AppendStreamsShareAFileWithoutSplittingLines)
+{
+    const auto path = at("log");
+    void *first = opened(path, "append");
+    void *second = opened(path, "append");
+    cluck::test::stream_puts(first, make("one "));
+    cluck::test::stream_putl(second, make("two"));
+    cluck::test::stream_putl(first, make("line"));
+    EXPECT_EQ(contents(path), "two\none line\n");
+    run(CLU_RT_stream_close, first);
+    run(CLU_RT_stream_close, second);
+}
+
 TEST_F(StreamFileTest, OpenSaysWhyItIsNotPossible)
 {
     for (const char *mode : {"", "Read", "r", "writes"}) {
@@ -963,5 +976,14 @@ TEST(StreamRuntimeTest, CloseFailsWhenBufferedOutputIsLost)
         EXPECT_EQ(cluck::unreported_flush_errors, 0);
         EXPECT_TRUE(ask(CLU_RT_stream_is_closed, stream));
     }
+}
+
+TEST_F(StreamFileTest, AppendReportsAFailedWriteAtTheNewline)
+{
+    void *stream = opened("/dev/full", "append");
+    void *line = make("lost");
+    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_putl(out, stream, line); }),
+              "No space left on device");
+    run(CLU_RT_stream_close, stream);
 }
 #endif
