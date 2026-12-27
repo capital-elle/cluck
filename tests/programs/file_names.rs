@@ -1,20 +1,35 @@
-use super::build_and_run;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::process::Command;
+
+use super::{build_and_run, common, stdout_and_exit_code};
 
 #[test]
-fn output_preserves_the_version_and_resignals_ambiguous_names() {
+fn output_preserves_the_version_falls_back_and_resignals_ambiguous_names() {
     let object_path = include_str!("../../src/codegen/test_inputs/good/file_name.clu");
     let program = r#"
         start_up = proc () returns (int)
             out: stream := stream$primary_output()
             stream$putl(out, object_path("src//pond.clu.3"))
+            stream$putl(out, object_path("not-a-directory/in.txt"))
+            stream$putl(out, object_path("missing/in.txt"))
             stream$putl(out, object_path("duck."))
                 except when bad_format: stream$putl(out, "ambiguous") end
             return (0)
         end start_up
     "#;
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    fs::create_dir(dir.join("src")).unwrap();
+    let blocker = dir.join("not-a-directory");
+    fs::write(&blocker, "data").unwrap();
+    fs::set_permissions(&blocker, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(dir.join("main.clu"), [object_path, program].concat()).unwrap();
+    let executable = common::build_in(dir, &["main.clu"], &[]);
+    let output = Command::new(executable).current_dir(dir).output().unwrap();
     assert_eq!(
-        build_and_run(&[object_path, program].concat()),
-        ("src/pond.o.3\nambiguous\n".to_owned(), Some(0))
+        stdout_and_exit_code(output),
+        ("src/pond.o.3\nin.o\nin.o\nambiguous\n".to_owned(), Some(0))
     );
 }
 

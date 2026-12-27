@@ -147,6 +147,12 @@ TEST(OutOfMemoryDeathTest, EveryAllocatingOperationSignalsFailure)
     expect_out_of_memory([=](clu_slot *out) {
         return CLU_RT_file_name_make_output(out, file.p, text);
     });
+    const auto with_dir = cluck::test::normal([=](clu_slot *out) {
+        return CLU_RT_file_name_parse(out, make("dir/abc"));
+    });
+    expect_out_of_memory([=](clu_slot *out) {
+        return CLU_RT_file_name_make_output(out, with_dir.p, text);
+    });
     expect_out_of_memory([=](clu_slot *out) {
         return CLU_RT_file_name_make_temp(out, text, text, text);
     });
