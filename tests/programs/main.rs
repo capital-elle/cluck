@@ -5,6 +5,7 @@ mod common;
 
 mod any;
 mod arrays;
+mod classic;
 mod clusters;
 mod dates;
 mod equates;

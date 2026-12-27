@@ -1,0 +1,342 @@
+start_up = proc ()
+    ac = array[char]
+    sc = sequence[char]
+    rec = record[y: int, x: char]
+    st = struct[y: int, x: char]
+    choice = oneof[y: int, x: char]
+    var = variant[y: int, x: char]
+    action = proctype (int) returns (bool) signals (bad(string))
+    source = itertype (int) yields (char) signals (done)
+
+    % II.1 null
+    null_equal: proctype (null, null) returns (bool) := null$equal
+    null_similar: proctype (null, null) returns (bool) := null$similar
+    null_copy: proctype (null) returns (null) := null$copy
+    null_encode: proctype (null, istream) signals (not_possible(string)) := null$encode
+    null_decode: proctype (istream) returns (null) signals (end_of_file, not_possible(string)) := null$decode
+
+    % II.2 bool
+    bool_equal: proctype (bool, bool) returns (bool) := bool$equal
+    bool_similar: proctype (bool, bool) returns (bool) := bool$similar
+    bool_copy: proctype (bool) returns (bool) := bool$copy
+    bool_encode: proctype (bool, istream) signals (not_possible(string)) := bool$encode
+    bool_decode: proctype (istream) returns (bool) signals (end_of_file, not_possible(string)) := bool$decode
+    bool_and: proctype (bool, bool) returns (bool) := bool$and
+    bool_or: proctype (bool, bool) returns (bool) := bool$or
+    bool_not: proctype (bool) returns (bool) := bool$not
+
+    % II.3 int
+    int_equal: proctype (int, int) returns (bool) := int$equal
+    int_similar: proctype (int, int) returns (bool) := int$similar
+    int_copy: proctype (int) returns (int) := int$copy
+    int_encode: proctype (int, istream) signals (not_possible(string)) := int$encode
+    int_decode: proctype (istream) returns (int) signals (end_of_file, not_possible(string)) := int$decode
+    int_lt: proctype (int, int) returns (bool) := int$lt
+    int_le: proctype (int, int) returns (bool) := int$le
+    int_ge: proctype (int, int) returns (bool) := int$ge
+    int_gt: proctype (int, int) returns (bool) := int$gt
+    int_add: proctype (int, int) returns (int) signals (overflow) := int$add
+    int_sub: proctype (int, int) returns (int) signals (overflow) := int$sub
+    int_mul: proctype (int, int) returns (int) signals (overflow) := int$mul
+    int_minus: proctype (int) returns (int) signals (overflow) := int$minus
+    int_div: proctype (int, int) returns (int) signals (overflow, zero_divide) := int$div
+    int_mod: proctype (int, int) returns (int) signals (zero_divide, overflow) := int$mod
+    int_power: proctype (int, int) returns (int) signals (negative_exponent, overflow) := int$power
+    int_from_to_by: itertype (int, int, int) yields (int) := int$from_to_by
+    int_from_to: itertype (int, int) yields (int) := int$from_to
+    int_parse: proctype (string) returns (int) signals (bad_format, overflow) := int$parse
+    int_unparse: proctype (int) returns (string) := int$unparse
+
+    % II.4 real
+    real_equal: proctype (real, real) returns (bool) := real$equal
+    real_similar: proctype (real, real) returns (bool) := real$similar
+    real_copy: proctype (real) returns (real) := real$copy
+    real_encode: proctype (real, istream) signals (not_possible(string)) := real$encode
+    real_decode: proctype (istream) returns (real) signals (end_of_file, not_possible(string)) := real$decode
+    real_lt: proctype (real, real) returns (bool) := real$lt
+    real_le: proctype (real, real) returns (bool) := real$le
+    real_ge: proctype (real, real) returns (bool) := real$ge
+    real_gt: proctype (real, real) returns (bool) := real$gt
+    real_unparse: proctype (real) returns (string) := real$unparse
+    real_add: proctype (real, real) returns (real) signals (overflow, underflow) := real$add
+    real_sub: proctype (real, real) returns (real) signals (overflow, underflow) := real$sub
+    real_mul: proctype (real, real) returns (real) signals (overflow, underflow) := real$mul
+    real_minus: proctype (real) returns (real) := real$minus
+    real_div: proctype (real, real) returns (real) signals (zero_divide, overflow, underflow) := real$div
+    real_power: proctype (real, real) returns (real) signals (zero_divide, complex_result, overflow, underflow) := real$power
+    real_i2r: proctype (int) returns (real) signals (overflow) := real$i2r
+    real_r2i: proctype (real) returns (int) signals (overflow) := real$r2i
+    real_trunc: proctype (real) returns (int) signals (overflow) := real$trunc
+    real_exponent: proctype (real) returns (int) signals (undefined) := real$exponent
+    real_mantissa: proctype (real) returns (real) := real$mantissa
+    real_parse: proctype (string) returns (real) signals (bad_format, overflow, underflow) := real$parse
+
+    % II.5 char
+    char_equal: proctype (char, char) returns (bool) := char$equal
+    char_similar: proctype (char, char) returns (bool) := char$similar
+    char_copy: proctype (char) returns (char) := char$copy
+    char_encode: proctype (char, istream) signals (not_possible(string)) := char$encode
+    char_decode: proctype (istream) returns (char) signals (end_of_file, not_possible(string)) := char$decode
+    char_lt: proctype (char, char) returns (bool) := char$lt
+    char_le: proctype (char, char) returns (bool) := char$le
+    char_ge: proctype (char, char) returns (bool) := char$ge
+    char_gt: proctype (char, char) returns (bool) := char$gt
+    char_i2c: proctype (int) returns (char) signals (illegal_char) := char$i2c
+    char_c2i: proctype (char) returns (int) := char$c2i
+
+    % II.6 string
+    string_equal: proctype (string, string) returns (bool) := string$equal
+    string_similar: proctype (string, string) returns (bool) := string$similar
+    string_copy: proctype (string) returns (string) := string$copy
+    string_encode: proctype (string, istream) signals (not_possible(string)) := string$encode
+    string_decode: proctype (istream) returns (string) signals (end_of_file, not_possible(string)) := string$decode
+    string_lt: proctype (string, string) returns (bool) := string$lt
+    string_le: proctype (string, string) returns (bool) := string$le
+    string_ge: proctype (string, string) returns (bool) := string$ge
+    string_gt: proctype (string, string) returns (bool) := string$gt
+    string_size: proctype (string) returns (int) := string$size
+    string_empty: proctype (string) returns (bool) := string$empty
+    string_fetch: proctype (string, int) returns (char) signals (bounds) := string$fetch
+    string_indexc: proctype (char, string) returns (int) := string$indexc
+    string_indexs: proctype (string, string) returns (int) := string$indexs
+    string_c2s: proctype (char) returns (string) := string$c2s
+    string_concat: proctype (string, string) returns (string) := string$concat
+    string_append: proctype (string, char) returns (string) := string$append
+    string_rest: proctype (string, int) returns (string) signals (bounds) := string$rest
+    string_substr: proctype (string, int, int) returns (string) signals (bounds, negative_size) := string$substr
+    string_s2ac: proctype (string) returns (ac) := string$s2ac
+    string_s2sc: proctype (string) returns (sc) := string$s2sc
+    string_ac2s: proctype (ac) returns (string) := string$ac2s
+    string_sc2s: proctype (sc) returns (string) := string$sc2s
+    string_chars: itertype (string) yields (char) := string$chars
+
+    % II.7 ac
+    array_equal: proctype (ac, ac) returns (bool) := ac$equal
+    array_similar: proctype (ac, ac) returns (bool) := ac$similar
+    array_copy: proctype (ac) returns (ac) := ac$copy
+    array_encode: proctype (ac, istream) signals (not_possible(string)) := ac$encode
+    array_decode: proctype (istream) returns (ac) signals (end_of_file, not_possible(string)) := ac$decode
+    array_size: proctype (ac) returns (int) := ac$size
+    array_empty: proctype (ac) returns (bool) := ac$empty
+    array_fetch: proctype (ac, int) returns (char) signals (bounds) := ac$fetch
+    array_create: proctype (int) returns (ac) := ac$create
+    array_new: proctype () returns (ac) := ac$new
+    array_predict: proctype (int, int) returns (ac) := ac$predict
+    array_low: proctype (ac) returns (int) := ac$low
+    array_high: proctype (ac) returns (int) := ac$high
+    array_set_low: proctype (ac, int) := ac$set_low
+    array_trim: proctype (ac, int, int) signals (bounds, negative_size) := ac$trim
+    array_fill: proctype (int, int, char) returns (ac) signals (negative_size) := ac$fill
+    array_fill_copy: proctype (int, int, char) returns (ac) signals (negative_size) := ac$fill_copy
+    array_bottom: proctype (ac) returns (char) signals (bounds) := ac$bottom
+    array_top: proctype (ac) returns (char) signals (bounds) := ac$top
+    array_store: proctype (ac, int, char) signals (bounds) := ac$store
+    array_addh: proctype (ac, char) := ac$addh
+    array_addl: proctype (ac, char) := ac$addl
+    array_remh: proctype (ac) returns (char) signals (bounds) := ac$remh
+    array_reml: proctype (ac) returns (char) signals (bounds) := ac$reml
+    array_elements: itertype (ac) yields (char) := ac$elements
+    array_indexes: itertype (ac) yields (int) := ac$indexes
+    array_similar1: proctype (ac, ac) returns (bool) := ac$similar1
+    array_copy1: proctype (ac) returns (ac) := ac$copy1
+
+    % II.8 sc
+    sequence_equal: proctype (sc, sc) returns (bool) := sc$equal
+    sequence_similar: proctype (sc, sc) returns (bool) := sc$similar
+    sequence_copy: proctype (sc) returns (sc) := sc$copy
+    sequence_encode: proctype (sc, istream) signals (not_possible(string)) := sc$encode
+    sequence_decode: proctype (istream) returns (sc) signals (end_of_file, not_possible(string)) := sc$decode
+    sequence_size: proctype (sc) returns (int) := sc$size
+    sequence_empty: proctype (sc) returns (bool) := sc$empty
+    sequence_fetch: proctype (sc, int) returns (char) signals (bounds) := sc$fetch
+    sequence_concat: proctype (sc, sc) returns (sc) := sc$concat
+    sequence_new: proctype () returns (sc) := sc$new
+    sequence_bottom: proctype (sc) returns (char) signals (bounds) := sc$bottom
+    sequence_top: proctype (sc) returns (char) signals (bounds) := sc$top
+    sequence_elements: itertype (sc) yields (char) := sc$elements
+    sequence_indexes: itertype (sc) yields (int) := sc$indexes
+    sequence_subseq: proctype (sc, int, int) returns (sc) signals (bounds, negative_size) := sc$subseq
+    sequence_fill: proctype (int, char) returns (sc) signals (negative_size) := sc$fill
+    sequence_fill_copy: proctype (int, char) returns (sc) signals (negative_size) := sc$fill_copy
+    sequence_replace: proctype (sc, int, char) returns (sc) signals (bounds) := sc$replace
+    sequence_addh: proctype (sc, char) returns (sc) := sc$addh
+    sequence_addl: proctype (sc, char) returns (sc) := sc$addl
+    sequence_remh: proctype (sc) returns (sc) signals (bounds) := sc$remh
+    sequence_reml: proctype (sc) returns (sc) signals (bounds) := sc$reml
+    sequence_e2s: proctype (char) returns (sc) := sc$e2s
+    sequence_a2s: proctype (ac) returns (sc) := sc$a2s
+    sequence_s2a: proctype (sc) returns (ac) := sc$s2a
+
+    % II.9 rec
+    record_equal: proctype (rec, rec) returns (bool) := rec$equal
+    record_similar: proctype (rec, rec) returns (bool) := rec$similar
+    record_copy: proctype (rec) returns (rec) := rec$copy
+    record_encode: proctype (rec, istream) signals (not_possible(string)) := rec$encode
+    record_decode: proctype (istream) returns (rec) signals (end_of_file, not_possible(string)) := rec$decode
+    record_similar1: proctype (rec, rec) returns (bool) := rec$similar1
+    record_copy1: proctype (rec) returns (rec) := rec$copy1
+    record_get_x: proctype (rec) returns (char) := rec$get_x
+    record_set_x: proctype (rec, char) := rec$set_x
+
+    % II.10 st
+    struct_equal: proctype (st, st) returns (bool) := st$equal
+    struct_similar: proctype (st, st) returns (bool) := st$similar
+    struct_copy: proctype (st) returns (st) := st$copy
+    struct_encode: proctype (st, istream) signals (not_possible(string)) := st$encode
+    struct_decode: proctype (istream) returns (st) signals (end_of_file, not_possible(string)) := st$decode
+    struct_get_x: proctype (st) returns (char) := st$get_x
+    struct_replace_x: proctype (st, char) returns (st) := st$replace_x
+    struct_s2r: proctype (st) returns (rec) := st$s2r
+    struct_r2s: proctype (rec) returns (st) := st$r2s
+
+    % II.11 choice
+    oneof_equal: proctype (choice, choice) returns (bool) := choice$equal
+    oneof_similar: proctype (choice, choice) returns (bool) := choice$similar
+    oneof_copy: proctype (choice) returns (choice) := choice$copy
+    oneof_encode: proctype (choice, istream) signals (not_possible(string)) := choice$encode
+    oneof_decode: proctype (istream) returns (choice) signals (end_of_file, not_possible(string)) := choice$decode
+    oneof_make_x: proctype (char) returns (choice) := choice$make_x
+    oneof_is_x: proctype (choice) returns (bool) := choice$is_x
+    oneof_value_x: proctype (choice) returns (char) signals (wrong_tag) := choice$value_x
+    oneof_o2v: proctype (choice) returns (var) := choice$o2v
+    oneof_v2o: proctype (var) returns (choice) := choice$v2o
+
+    % II.12 var
+    variant_equal: proctype (var, var) returns (bool) := var$equal
+    variant_similar: proctype (var, var) returns (bool) := var$similar
+    variant_copy: proctype (var) returns (var) := var$copy
+    variant_encode: proctype (var, istream) signals (not_possible(string)) := var$encode
+    variant_decode: proctype (istream) returns (var) signals (end_of_file, not_possible(string)) := var$decode
+    variant_similar1: proctype (var, var) returns (bool) := var$similar1
+    variant_copy1: proctype (var) returns (var) := var$copy1
+    variant_make_x: proctype (char) returns (var) := var$make_x
+    variant_is_x: proctype (var) returns (bool) := var$is_x
+    variant_value_x: proctype (var) returns (char) signals (wrong_tag) := var$value_x
+    variant_change_x: proctype (var, char) := var$change_x
+
+    % II.13 procedure
+    proctype_equal: proctype (action, action) returns (bool) := action$equal
+    proctype_similar: proctype (action, action) returns (bool) := action$similar
+    proctype_copy: proctype (action) returns (action) := action$copy
+    proctype_encode: proctype (action, istream) signals (not_possible(string)) := action$encode
+    proctype_decode: proctype (istream) returns (action) signals (end_of_file, not_possible(string)) := action$decode
+
+    % II.13 iterator
+    itertype_equal: proctype (source, source) returns (bool) := source$equal
+    itertype_similar: proctype (source, source) returns (bool) := source$similar
+    itertype_copy: proctype (source) returns (source) := source$copy
+    itertype_encode: proctype (source, istream) signals (not_possible(string)) := source$encode
+    itertype_decode: proctype (istream) returns (source) signals (end_of_file, not_possible(string)) := source$decode
+
+    % III.2 file_name
+    file_name_equal: proctype (file_name, file_name) returns (bool) := file_name$equal
+    file_name_similar: proctype (file_name, file_name) returns (bool) := file_name$similar
+    file_name_copy: proctype (file_name) returns (file_name) := file_name$copy
+    file_name_encode: proctype (file_name, istream) signals (not_possible(string)) := file_name$encode
+    file_name_decode: proctype (istream) returns (file_name) signals (end_of_file, not_possible(string)) := file_name$decode
+    file_name_unparse: proctype (file_name) returns (string) := file_name$unparse
+    file_name_create: proctype (string, string, string, string) returns (file_name) signals (bad_format) := file_name$create
+    file_name_get_dir: proctype (file_name) returns (string) := file_name$get_dir
+    file_name_get_name: proctype (file_name) returns (string) := file_name$get_name
+    file_name_get_suffix: proctype (file_name) returns (string) := file_name$get_suffix
+    file_name_get_other: proctype (file_name) returns (string) := file_name$get_other
+    file_name_parse: proctype (string) returns (file_name) signals (bad_format) := file_name$parse
+    file_name_make_output: proctype (file_name, string) returns (file_name) signals (bad_format) := file_name$make_output
+    file_name_make_temp: proctype (string, string, string) returns (file_name) signals (bad_format) := file_name$make_temp
+
+    % III.4, III.5, III.7 stream
+    stream_equal: proctype (stream, stream) returns (bool) := stream$equal
+    stream_similar: proctype (stream, stream) returns (bool) := stream$similar
+    stream_copy: proctype (stream) returns (stream) := stream$copy
+    stream_open: proctype (file_name, string) returns (stream) signals (not_possible(string)) := stream$open
+    stream_primary_input: proctype () returns (stream) := stream$primary_input
+    stream_primary_output: proctype () returns (stream) := stream$primary_output
+    stream_error_output: proctype () returns (stream) := stream$error_output
+    stream_can_read: proctype (stream) returns (bool) := stream$can_read
+    stream_can_write: proctype (stream) returns (bool) := stream$can_write
+    stream_is_closed: proctype (stream) returns (bool) := stream$is_closed
+    stream_is_terminal: proctype (stream) returns (bool) := stream$is_terminal
+    stream_get_input_buffered: proctype (stream) returns (bool) := stream$get_input_buffered
+    stream_get_output_buffered: proctype (stream) returns (bool) := stream$get_output_buffered
+    stream_getc: proctype (stream) returns (char) signals (end_of_file, not_possible(string)) := stream$getc
+    stream_peekc: proctype (stream) returns (char) signals (end_of_file, not_possible(string)) := stream$peekc
+    stream_getc_image: proctype (stream) returns (char) signals (end_of_file, not_possible(string)) := stream$getc_image
+    stream_empty: proctype (stream) returns (bool) signals (not_possible(string)) := stream$empty
+    stream_putc: proctype (stream, char) signals (not_possible(string)) := stream$putc
+    stream_putc_image: proctype (stream, char) signals (not_possible(string)) := stream$putc_image
+    stream_get_lineno: proctype (stream) returns (int) signals (end_of_file, not_possible(string)) := stream$get_lineno
+    stream_set_lineno: proctype (stream, int) signals (not_possible(string)) := stream$set_lineno
+    stream_reset: proctype (stream) signals (not_possible(string)) := stream$reset
+    stream_flush: proctype (stream) := stream$flush
+    stream_close: proctype (stream) := stream$close
+    stream_get_line_length: proctype (stream) returns (int) signals (no_limit) := stream$get_line_length
+    stream_get_page_length: proctype (stream) returns (int) signals (no_limit) := stream$get_page_length
+    stream_get_date: proctype (stream) returns (date) signals (not_possible(string)) := stream$get_date
+    stream_set_date: proctype (stream, date) signals (not_possible(string)) := stream$set_date
+    stream_get_name: proctype (stream) returns (file_name) signals (not_possible(string)) := stream$get_name
+    stream_getl: proctype (stream) returns (string) signals (end_of_file, not_possible(string)) := stream$getl
+    stream_putl: proctype (stream, string) signals (not_possible(string)) := stream$putl
+    stream_puts: proctype (stream, string) signals (not_possible(string)) := stream$puts
+    stream_gets: proctype (stream, string) returns (string) signals (end_of_file, not_possible(string)) := stream$gets
+    stream_getbuf: proctype (stream, string) returns (string) signals (end_of_file, not_possible(string)) := stream$getbuf
+    stream_putzero: proctype (stream, string, int) signals (negative_field_width, not_possible(string)) := stream$putzero
+    stream_putleft: proctype (stream, string, int) signals (negative_field_width, not_possible(string)) := stream$putleft
+    stream_putright: proctype (stream, string, int) signals (negative_field_width, not_possible(string)) := stream$putright
+    stream_putspace: proctype (stream, int) signals (negative_field_width, not_possible(string)) := stream$putspace
+    stream_create_input: proctype (string) returns (stream) := stream$create_input
+    stream_create_output: proctype () returns (stream) := stream$create_output
+    stream_get_contents: proctype (stream) returns (string) signals (not_possible(string)) := stream$get_contents
+    stream_get_prompt: proctype (stream) returns (string) := stream$get_prompt
+    stream_set_prompt: proctype (stream, string) := stream$set_prompt
+    stream_set_input_buffered: proctype (stream, bool) signals (not_possible(string)) := stream$set_input_buffered
+    stream_set_output_buffered: proctype (stream, bool) signals (not_possible(string)) := stream$set_output_buffered
+
+    % III.6 istream
+    istream_equal: proctype (istream, istream) returns (bool) := istream$equal
+    istream_similar: proctype (istream, istream) returns (bool) := istream$similar
+    istream_copy: proctype (istream) returns (istream) := istream$copy
+    istream_open: proctype (file_name, string) returns (istream) signals (not_possible(string)) := istream$open
+    istream_can_read: proctype (istream) returns (bool) := istream$can_read
+    istream_can_write: proctype (istream) returns (bool) := istream$can_write
+    istream_is_closed: proctype (istream) returns (bool) := istream$is_closed
+    istream_empty: proctype (istream) returns (bool) := istream$empty
+    istream_reset: proctype (istream) signals (not_possible(string)) := istream$reset
+    istream_flush: proctype (istream) := istream$flush
+    istream_close: proctype (istream) := istream$close
+    istream_get_date: proctype (istream) returns (date) signals (not_possible(string)) := istream$get_date
+    istream_set_date: proctype (istream, date) signals (not_possible(string)) := istream$set_date
+    istream_get_name: proctype (istream) returns (file_name) := istream$get_name
+
+    % III.8 Library procedures
+    library_working_dir: proctype () returns (string) := working_dir
+    library_user_name: proctype () returns (string) := user_name
+    library_set_working_dir: proctype (string) signals (bad_format, not_possible(string)) := set_working_dir
+    library_delete_file: proctype (file_name) signals (not_possible(string)) := delete_file
+    library_rename_file: proctype (file_name, file_name) signals (not_possible(string)) := rename_file
+    library_now: proctype () returns (date) := now
+    library_e_form: proctype (real, int, int) returns (string) signals (illegal_field_width) := e_form
+    library_f_form: proctype (real, int, int) returns (string) signals (illegal_field_width, insufficient_field_width) := f_form
+    library_g_form: proctype (real, int, int) returns (string) signals (illegal_field_width, insufficient_field_width) := g_form
+
+    % III.9 date
+    date_equal: proctype (date, date) returns (bool) := date$equal
+    date_similar: proctype (date, date) returns (bool) := date$similar
+    date_copy: proctype (date) returns (date) := date$copy
+    date_encode: proctype (date, istream) signals (not_possible(string)) := date$encode
+    date_decode: proctype (istream) returns (date) signals (end_of_file, not_possible(string)) := date$decode
+    date_lt: proctype (date, date) returns (bool) := date$lt
+    date_le: proctype (date, date) returns (bool) := date$le
+    date_ge: proctype (date, date) returns (bool) := date$ge
+    date_gt: proctype (date, date) returns (bool) := date$gt
+    date_unparse: proctype (date) returns (string) := date$unparse
+    date_create: proctype (int, int, int, int, int, int) returns (date) signals (bad_format) := date$create
+    date_get_all: proctype (date) returns (int, int, int, int, int, int) := date$get_all
+    date_get_day: proctype (date) returns (int) := date$get_day
+    date_get_month: proctype (date) returns (int) := date$get_month
+    date_get_year: proctype (date) returns (int) := date$get_year
+    date_get_hour: proctype (date) returns (int) := date$get_hour
+    date_get_minute: proctype (date) returns (int) := date$get_minute
+    date_get_second: proctype (date) returns (int) := date$get_second
+    date_unparse_date: proctype (date) returns (string) := date$unparse_date
+    date_unparse_time: proctype (date) returns (string) := date$unparse_time
+end start_up
