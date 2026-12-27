@@ -238,7 +238,9 @@ uint8_t *extend_output(RuntimeStream *stream, uint64_t count)
 
 bool write_file(RuntimeStream *stream, std::string_view text, bool image = false)
 {
+    // Before 2.42, glibc's fwrite returns the full count even if flushing a line failed.
     return text.empty() || (std::fwrite(text.data(), 1, text.size(), stream->file) == text.size() &&
+                            !std::ferror(stream->file) &&
                             (!stream->terminal || cluck::terminal_output(stream, text, image)));
 }
 
@@ -509,6 +511,11 @@ uint32_t open_file(clu_slot *out, const void *name, const void *mode, bool image
             std::fclose(file);
             return result;
         }
+    }
+    // Write at each newline so that streams appending to the same file don't split short lines.
+    if (appending && !image && std::setvbuf(file, nullptr, _IOLBF, 0) != 0) {
+        std::fclose(file);
+        return cluck::fail_out_of_memory(out);
     }
     // Appendix III.4 dates a storage file on append even if there is no subsequent write.
     if (appending && regular) {
