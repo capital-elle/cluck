@@ -33,7 +33,7 @@ unsafe extern "C" fn mock_create(out: *mut usize, low: i64, _elem_size: i64) -> 
         stamps.push(low);
         stamps.len()
     });
-    out.write(handle);
+    unsafe { out.write(handle) };
     0
 }
 

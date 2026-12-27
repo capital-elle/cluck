@@ -41,7 +41,7 @@ unsafe extern "C" fn mock_create(out: *mut usize, low: i64, elem_size: i64) -> u
             .filter(|call| matches!(call, Create { .. }))
             .count()
     });
-    out.write(handle);
+    unsafe { out.write(handle) };
     0
 }
 
@@ -52,7 +52,7 @@ unsafe extern "C" fn mock_create(out: *mut usize, low: i64, elem_size: i64) -> u
 /// `out` must point to an outcome buffer, as it does when compiled code calls this.
 unsafe extern "C" fn mock_addh(out: *mut usize, array: usize, element: u64) -> u32 {
     CALLS.with_borrow_mut(|calls| calls.push(Addh { array, element }));
-    out.write(array);
+    unsafe { out.write(array) };
     0
 }
 
@@ -624,9 +624,10 @@ fn clu_proc_spelled_like_a_runtime_symbol_is_a_different_function() {
                    return (CLU_RT_array_constructor_addh(array[int]$[1], 2))
                end build";
     let ir = compile(src, snapshot_codegen_context(&llvm_ctx, "clu_module")).get_ir();
-    assert!(ir.lines().any(|line| line
-        .starts_with("define i32 @\"CLU_v1_proc_clu_rt_array_constructor_addh$")
-        && line.ends_with("(ptr %out, ptr %a, i64 %word) {")));
+    assert!(ir.lines().any(|line| {
+        line.starts_with("define i32 @\"CLU_v1_proc_clu_rt_array_constructor_addh$")
+            && line.ends_with("(ptr %out, ptr %a, i64 %word) {")
+    }));
     assert!(ir.contains("declare i32 @CLU_RT_array_constructor_addh(ptr, ptr, i64)"));
 
     // Only the constructor's element reaches the runtime. The explicit call runs the CLU proc.
@@ -666,7 +667,7 @@ static OUT_OF_ROOM: Message = Message {
 ///
 /// `out` must point to an outcome buffer, as it does when compiled code calls this.
 unsafe extern "C" fn failing_create(out: *mut usize, _low: i64, _elem_size: i64) -> u32 {
-    out.write(&OUT_OF_ROOM as *const Message as usize);
+    unsafe { out.write(&OUT_OF_ROOM as *const Message as usize) };
     1
 }
 

@@ -223,8 +223,9 @@ pub fn snapshot_codegen_context<'ctx>(
 /// running.
 pub unsafe fn string_bytes<'a>(address: u64) -> &'a [u8] {
     let header = address as usize as *const i64;
-    let size = usize::try_from(header.read()).expect("string size should not be negative");
-    std::slice::from_raw_parts(header.add(1).cast::<u8>(), size)
+    let size =
+        usize::try_from(unsafe { header.read() }).expect("string size should not be negative");
+    unsafe { std::slice::from_raw_parts(header.add(1).cast::<u8>(), size) }
 }
 
 /// Stands in for libcluck's `CLU_RT_bad_status` in a JIT. No compiled routine should ever return
@@ -303,10 +304,12 @@ pub fn returned_by(call: impl FnOnce(*mut u64) -> u32) -> u64 {
 ///
 /// The procedure must take no arguments and have at most `TEST_SLOTS` results.
 pub unsafe fn proc0<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> u64 + use<'a> {
-    let function = engine
-        .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&proc_symbol(name))
-        .expect("the procedure should be defined");
-    move || returned_by(|out| function.call(out))
+    let function = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&proc_symbol(name))
+            .expect("the procedure should be defined")
+    };
+    move || returned_by(|out| unsafe { function.call(out) })
 }
 
 /// Like `proc0`, for a procedure with one argument.
@@ -319,10 +322,12 @@ pub unsafe fn proc1<'a, A: Copy + 'a>(
     engine: &'a ExecutionEngine,
     name: &str,
 ) -> impl Fn(A) -> u64 + use<'a, A> {
-    let function = engine
-        .get_function::<unsafe extern "C" fn(*mut u64, A) -> u32>(&proc_symbol(name))
-        .expect("the procedure should be defined");
-    move |a| returned_by(|out| function.call(out, a))
+    let function = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn(*mut u64, A) -> u32>(&proc_symbol(name))
+            .expect("the procedure should be defined")
+    };
+    move |a| returned_by(|out| unsafe { function.call(out, a) })
 }
 
 /// Like `proc1`, returning the status and all outcome slots instead of asserting normal return.
@@ -335,10 +340,12 @@ pub unsafe fn proc1_outcome<'a, A: Copy + 'a>(
     engine: &'a ExecutionEngine,
     name: &str,
 ) -> impl Fn(A) -> (u32, [u64; TEST_SLOTS]) + use<'a, A> {
-    let function = engine
-        .get_function::<unsafe extern "C" fn(*mut u64, A) -> u32>(&proc_symbol(name))
-        .expect("the procedure should be defined");
-    move |a| call_with_slots(|out| function.call(out, a))
+    let function = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn(*mut u64, A) -> u32>(&proc_symbol(name))
+            .expect("the procedure should be defined")
+    };
+    move |a| call_with_slots(|out| unsafe { function.call(out, a) })
 }
 
 /// Like `proc0`, for a procedure with two arguments.
@@ -351,10 +358,12 @@ pub unsafe fn proc2<'a, A: Copy + 'a, B: Copy + 'a>(
     engine: &'a ExecutionEngine,
     name: &str,
 ) -> impl Fn(A, B) -> u64 + use<'a, A, B> {
-    let function = engine
-        .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
-        .expect("the procedure should be defined");
-    move |a, b| returned_by(|out| function.call(out, a, b))
+    let function = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
+            .expect("the procedure should be defined")
+    };
+    move |a, b| returned_by(|out| unsafe { function.call(out, a, b) })
 }
 
 /// Like `proc2`, returning the status and all outcome slots instead of asserting normal return.
@@ -367,8 +376,10 @@ pub unsafe fn proc2_outcome<'a, A: Copy + 'a, B: Copy + 'a>(
     engine: &'a ExecutionEngine,
     name: &str,
 ) -> impl Fn(A, B) -> (u32, [u64; TEST_SLOTS]) + use<'a, A, B> {
-    let function = engine
-        .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
-        .expect("the procedure should be defined");
-    move |a, b| call_with_slots(|out| function.call(out, a, b))
+    let function = unsafe {
+        engine
+            .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
+            .expect("the procedure should be defined")
+    };
+    move |a, b| call_with_slots(|out| unsafe { function.call(out, a, b) })
 }
