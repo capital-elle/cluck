@@ -7,7 +7,7 @@ use std::process::Command;
 
 #[derive(Args, Debug)]
 pub struct LinkOptions {
-    /// Directory containing libcluck.a (or set CLUCK_RUNTIME_DIR); otherwise search installed libraries.
+    /// Directory containing libcluck.a (or set CLUCK_RUNTIME_DIR); otherwise check ../lib or system paths.
     #[arg(long)]
     pub runtime_dir: Option<PathBuf>,
     /// Host C++ compiler driver used for linking.
@@ -73,16 +73,25 @@ impl LinkOptions {
     }
 
     /// Resolve the runtime directory from `--runtime-dir`, then `CLUCK_RUNTIME_DIR`,
-    /// ignoring empty values so they never silently mean the current directory.
+    /// ignoring empty values so they never silently mean the current directory,
+    /// then `../lib` relative to the executable if it contains `libcluck.a`.
     fn runtime_dir(&self) -> Option<PathBuf> {
+        self.runtime_dir_with_env(
+            std::env::var_os("CLUCK_RUNTIME_DIR"),
+            std::env::current_exe().ok().as_deref(),
+        )
+    }
+
+    fn runtime_dir_with_env(
+        &self,
+        env_dir: Option<OsString>,
+        exe: Option<&Path>,
+    ) -> Option<PathBuf> {
         self.runtime_dir
             .clone()
             .filter(|path| !path.as_os_str().is_empty())
-            .or_else(|| {
-                std::env::var_os("CLUCK_RUNTIME_DIR")
-                    .filter(|value| !value.is_empty())
-                    .map(PathBuf::from)
-            })
+            .or_else(|| env_dir.filter(|value| !value.is_empty()).map(PathBuf::from))
+            .or_else(|| exe.and_then(bundled_runtime_dir))
     }
 
     pub fn link(&self, objects: &[PathBuf]) -> Result<(), String> {
@@ -116,4 +125,75 @@ pub fn same_file(left: &Path, right: &Path) -> bool {
         })
     }
     left == right || matches!((resolved(left), resolved(right)), (Some(a), Some(b)) if a == b)
+}
+
+/// Look for `../lib/libcluck.a` next to the executable so unpacked release
+/// archives and prefix installs work without `--runtime-dir`.
+fn bundled_runtime_dir(exe: &Path) -> Option<PathBuf> {
+    let dir = exe.parent()?.parent()?.join("lib");
+    dir.join("libcluck.a").is_file().then_some(dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn options(runtime_dir: Option<PathBuf>) -> LinkOptions {
+        LinkOptions {
+            runtime_dir,
+            driver: "c++".into(),
+            driver_arg: vec![],
+            libraries: vec![],
+            output: PathBuf::from("a.out"),
+            verbose: false,
+        }
+    }
+
+    #[test]
+    fn bundled_runtime_is_found_relative_to_executable() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("bin/cluck");
+        let lib = dir.path().join("lib");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::create_dir_all(&lib).unwrap();
+        fs::write(&exe, "").unwrap();
+        assert_eq!(bundled_runtime_dir(&exe), None);
+
+        fs::write(lib.join("libcluck.a"), "").unwrap();
+        assert_eq!(bundled_runtime_dir(&exe), Some(lib.clone()));
+
+        assert_eq!(
+            options(None).runtime_dir_with_env(None, Some(&exe)),
+            Some(lib.clone())
+        );
+        assert_eq!(
+            options(None).runtime_dir_with_env(Some(OsString::new()), Some(&exe)),
+            Some(lib)
+        );
+    }
+
+    #[test]
+    fn explicit_runtime_overrides_bundled_runtime() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("bin/cluck");
+        let lib = dir.path().join("lib");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::create_dir_all(&lib).unwrap();
+        fs::write(&exe, "").unwrap();
+        fs::write(lib.join("libcluck.a"), "").unwrap();
+
+        let from_env = PathBuf::from("/from/env");
+        assert_eq!(
+            options(None).runtime_dir_with_env(Some(from_env.clone().into_os_string()), Some(&exe)),
+            Some(from_env.clone())
+        );
+
+        let from_flag = PathBuf::from("/from/flag");
+        assert_eq!(
+            options(Some(from_flag.clone()))
+                .runtime_dir_with_env(Some(from_env.into_os_string()), Some(&exe)),
+            Some(from_flag)
+        );
+    }
 }
