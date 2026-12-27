@@ -460,9 +460,10 @@ would kill. Returning from `main` exits the process the same way.
   `stream$close` signals `failure` when output was lost, and `stream$flush` leaves its error for
   `stream$close` or `CLU_RT_finish`.
 - `CLU_RT_init_v1()` ignores `SIGPIPE`, so writing to a pipe nobody reads becomes an error instead
-  of killing the program. If the write itself hits the pipe because the stream is unbuffered or its
-  buffer fills, the operation signals `not_possible("Broken pipe")`. A short write to a buffered
-  stream can return normally. The error then appears when the output is flushed, and
+  of killing the program. If the write reaches the pipe, the operation signals
+  `not_possible("Broken pipe")`. This happens when the stream is unbuffered, its buffer fills, or
+  a newline flushes a line-buffered stream. A write that stays in the buffer can return normally.
+  The error then appears when the output is flushed, and
   `stream$flush`, `stream$close`, and `CLU_RT_finish` handle it as described above.
 - `CLU_RT_init_v1()` also fills any missing descriptor 0, 1, or 2 with `/dev/null`, and closing a
   standard stream does the same for its descriptor, so a file opened later can't become a standard
