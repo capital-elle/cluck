@@ -60,7 +60,8 @@ Releases page.
 To verify downloaded files:
 
 ```sh
-sha256sum -c SHA256SUMS   # or: shasum -a 256 -c SHA256SUMS (macOS)
+sha256sum -c --ignore-missing SHA256SUMS          # Linux
+shasum -a 256 -c --ignore-missing SHA256SUMS      # macOS
 gh attestation verify <file> --owner capital-elle
 ```
 
