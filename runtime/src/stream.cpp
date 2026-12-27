@@ -737,11 +737,7 @@ extern "C" uint32_t CLU_RT_stream_getc(clu_slot *out, void *handle)
 
 extern "C" uint32_t CLU_RT_stream_getc_image(clu_slot *out, void *handle)
 {
-    auto *stream = static_cast<RuntimeStream *>(handle);
-    if (!stream->terminal_input || stream->terminal_input->next < stream->terminal_input->end) {
-        return CLU_RT_stream_getc(out, handle);
-    }
-    return read_character(out, stream, true);
+    return read_character(out, static_cast<RuntimeStream *>(handle), true);
 }
 
 extern "C" uint32_t CLU_RT_stream_peekc(clu_slot *out, void *handle)

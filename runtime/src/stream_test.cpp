@@ -55,6 +55,12 @@ char getc(void *stream)
         normal([&](clu_slot *out) { return CLU_RT_stream_getc(out, stream); }).b);
 }
 
+char getc_image(void *stream)
+{
+    return static_cast<char>(
+        normal([&](clu_slot *out) { return CLU_RT_stream_getc_image(out, stream); }).b);
+}
+
 char peekc(void *stream)
 {
     return static_cast<char>(
@@ -502,6 +508,29 @@ TEST(StreamRuntimeTest, LineNumbersCountTheNewlinesRead)
     run(CLU_RT_stream_reset, in);
     EXPECT_EQ(line_number(in), 1);
     run(CLU_RT_stream_close, in);
+}
+
+TEST(StreamRuntimeTest, ImageReadsDoNotCountNewlines)
+{
+    // The string stream supplies the final newline.
+    for (void *in : {input_of("a\nb\nc\n"), string_input("a\nb\nc")}) {
+        EXPECT_EQ(getc_image(in), 'a');
+        EXPECT_EQ(peekc(in), '\n');
+        EXPECT_EQ(getc_image(in), '\n');
+        EXPECT_EQ(line_number(in), 1);
+        EXPECT_EQ(getl(in), "b");
+        EXPECT_EQ(line_number(in), 2);
+        EXPECT_EQ(getc_image(in), 'c');
+        EXPECT_EQ(getc_image(in), '\n');
+        EXPECT_EQ(line_number(in), 2);
+        expect_end_of_file(in);
+        run(CLU_RT_stream_reset, in);
+        EXPECT_EQ(line_number(in), 1);
+        EXPECT_EQ(getc(in), 'a');
+        EXPECT_EQ(getc(in), '\n');
+        EXPECT_EQ(line_number(in), 2);
+        run(CLU_RT_stream_close, in);
+    }
 }
 
 TEST(StreamRuntimeTest, FlushMakesOutputVisible)

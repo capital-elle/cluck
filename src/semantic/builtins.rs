@@ -283,7 +283,7 @@
 //!    not_possible on an attempt to change them. empty is true when no characters remain.
 //!
 //!    putzero, putleft, putright and putspace signal negative_field_width before looking at the
-//!    stream. get_lineno counts newlines since open or reset, except in direct image reads.
+//!    stream. get_lineno counts newlines since open or reset, except those getc_image reads.
 //!    set_lineno is ignored because neither POSIX files nor strings store line numbers.
 //!    get_line_length and get_page_length give a terminal's width and height, and signal no_limit
 //!    for other streams.
