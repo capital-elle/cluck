@@ -1798,7 +1798,7 @@ impl<'lib> Analyzer<'lib> {
             resolved.push(resolved_arm);
         }
         self.assigned.clone_from(&before);
-        let uncovered = tags.iter().zip(&covered).find(|(_, &covered)| !covered);
+        let uncovered = tags.iter().zip(&covered).find(|&(_, &covered)| !covered);
         let others = match (others, uncovered) {
             (Some(others), Some(_)) => Some(
                 self.process_body(&others.node)
@@ -3755,7 +3755,7 @@ pub(super) fn field_groups<'t>(
         }
         group_indices.push(indices);
     }
-    if let Some((index, _)) = seen.iter().enumerate().find(|(_, &present)| !present) {
+    if let Some((index, _)) = seen.iter().enumerate().find(|&(_, &present)| !present) {
         return Err(SemanticError::MissingField {
             typ: typ.to_string(),
             name: spec_fields.as_slice()[index].name.clone(),

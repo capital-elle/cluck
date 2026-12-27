@@ -302,7 +302,7 @@ pub fn returned_by(call: impl FnOnce(*mut u64) -> u32) -> u64 {
 /// # Safety
 ///
 /// The procedure must take no arguments and have at most `TEST_SLOTS` results.
-pub unsafe fn proc0<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> u64 + 'a {
+pub unsafe fn proc0<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> u64 + use<'a> {
     let function = engine
         .get_function::<unsafe extern "C" fn(*mut u64) -> u32>(&proc_symbol(name))
         .expect("the procedure should be defined");
@@ -318,7 +318,7 @@ pub unsafe fn proc0<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() ->
 pub unsafe fn proc1<'a, A: Copy + 'a>(
     engine: &'a ExecutionEngine,
     name: &str,
-) -> impl Fn(A) -> u64 + 'a {
+) -> impl Fn(A) -> u64 + use<'a, A> {
     let function = engine
         .get_function::<unsafe extern "C" fn(*mut u64, A) -> u32>(&proc_symbol(name))
         .expect("the procedure should be defined");
@@ -334,7 +334,7 @@ pub unsafe fn proc1<'a, A: Copy + 'a>(
 pub unsafe fn proc1_outcome<'a, A: Copy + 'a>(
     engine: &'a ExecutionEngine,
     name: &str,
-) -> impl Fn(A) -> (u32, [u64; TEST_SLOTS]) + 'a {
+) -> impl Fn(A) -> (u32, [u64; TEST_SLOTS]) + use<'a, A> {
     let function = engine
         .get_function::<unsafe extern "C" fn(*mut u64, A) -> u32>(&proc_symbol(name))
         .expect("the procedure should be defined");
@@ -350,7 +350,7 @@ pub unsafe fn proc1_outcome<'a, A: Copy + 'a>(
 pub unsafe fn proc2<'a, A: Copy + 'a, B: Copy + 'a>(
     engine: &'a ExecutionEngine,
     name: &str,
-) -> impl Fn(A, B) -> u64 + 'a {
+) -> impl Fn(A, B) -> u64 + use<'a, A, B> {
     let function = engine
         .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
         .expect("the procedure should be defined");
@@ -366,7 +366,7 @@ pub unsafe fn proc2<'a, A: Copy + 'a, B: Copy + 'a>(
 pub unsafe fn proc2_outcome<'a, A: Copy + 'a, B: Copy + 'a>(
     engine: &'a ExecutionEngine,
     name: &str,
-) -> impl Fn(A, B) -> (u32, [u64; TEST_SLOTS]) + 'a {
+) -> impl Fn(A, B) -> (u32, [u64; TEST_SLOTS]) + use<'a, A, B> {
     let function = engine
         .get_function::<unsafe extern "C" fn(*mut u64, A, B) -> u32>(&proc_symbol(name))
         .expect("the procedure should be defined");

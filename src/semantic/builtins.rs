@@ -886,7 +886,7 @@ impl ResolvedOp {
 
     /// The exceptions this operation declares (not including `failure`), with the types of the
     /// values each carries.
-    pub fn signals(&self) -> impl Iterator<Item = (&'static str, &'static [TypeSpec])> {
+    pub fn signals(&self) -> impl Iterator<Item = (&'static str, &'static [TypeSpec])> + use<> {
         self.op.signals.iter().map(|&name| {
             // Only `not_possible(string)` carries a value among the built-in signals.
             let types: &'static [TypeSpec] = if name == "not_possible" {

@@ -46,25 +46,28 @@ fn slot_bool(word: u64) -> bool {
     }
 }
 
-fn nullary_bool<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> bool + 'a {
+fn nullary_bool<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn() -> bool + use<'a> {
     // SAFETY: the fixture's nullary procs return a CLU bool (1 byte at slot 0).
     let function = unsafe { proc0(engine, name) };
     move || slot_bool(function())
 }
 
-fn unary_bool<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(bool) -> bool + 'a {
+fn unary_bool<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(bool) -> bool + use<'a> {
     // SAFETY: the fixture's unary bool procs take and return one CLU bool.
     let function = unsafe { proc1::<bool>(engine, name) };
     move |a| slot_bool(function(a))
 }
 
-fn binary_bool<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(bool, bool) -> bool + 'a {
+fn binary_bool<'a>(
+    engine: &'a ExecutionEngine,
+    name: &str,
+) -> impl Fn(bool, bool) -> bool + use<'a> {
     // SAFETY: the fixture's binary bool procs take two CLU bools and return one.
     let function = unsafe { proc2::<bool, bool>(engine, name) };
     move |a, b| slot_bool(function(a, b))
 }
 
-fn char_cmp<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(u8, u8) -> bool + 'a {
+fn char_cmp<'a>(engine: &'a ExecutionEngine, name: &str) -> impl Fn(u8, u8) -> bool + use<'a> {
     // SAFETY: the fixture's char comparison procs take two CLU chars (u8) and return a CLU bool.
     let function = unsafe { proc2::<u8, u8>(engine, name) };
     move |a, b| slot_bool(function(a, b))

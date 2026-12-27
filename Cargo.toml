@@ -1,7 +1,7 @@
 [package]
 name = "cluck"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 # MSRV: bounded by inkwell 0.10, which uses let chains.
 rust-version = "1.88"
 

@@ -315,7 +315,7 @@ impl Analyzer<'_> {
     }
 
     // The cluster's slots are a stable prefix, including in its own initializers.
-    pub(super) fn requirements(&self, name: &str) -> impl Iterator<Item = &Requirement> {
+    pub(super) fn requirements(&self, name: &str) -> impl Iterator<Item = &Requirement> + use<'_> {
         name.split_once('$')
             .and_then(|(c, _)| self.lib.requirements.get(c))
             .into_iter()
