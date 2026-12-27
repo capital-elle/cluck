@@ -79,8 +79,7 @@ fn run(src: &str, limit: usize) -> u64 {
     let int = context.module.get_global("CLU_RT_type_int").unwrap();
     engine.add_global_mapping(&int.as_pointer_value(), INT.as_ptr() as usize);
     // SAFETY: every test's `run` takes no arguments and returns one int.
-    let result = unsafe { proc0(&engine, "run")() };
-    result
+    unsafe { proc0(&engine, "run")() }
 }
 
 #[test]
