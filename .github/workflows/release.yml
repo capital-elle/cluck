@@ -105,9 +105,81 @@ jobs:
         path: dist/*
         if-no-files-found: error
 
+  build-macos:
+    name: macos (arm64)
+    runs-on: macos-26
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Verify tag matches Cargo.toml version
+      if: github.ref_type == 'tag'
+      env:
+        TAG_NAME: ${{ github.ref_name }}
+      run: |
+        version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)
+        expected="v${version}"
+        if [[ "${TAG_NAME}" != "${expected}" ]]; then
+          echo "error: tag '${TAG_NAME}' does not match Cargo.toml version '${expected}'" >&2
+          exit 1
+        fi
+    - name: Install LLVM 22
+      run: |
+        brew install llvm@22
+        llvm_prefix=$(brew --prefix llvm@22)
+        echo "LLVM_SYS_221_PREFIX=$llvm_prefix" >> "$GITHUB_ENV"
+    - name: llvm-config
+      run: '"$LLVM_SYS_221_PREFIX/bin/llvm-config" --version --bindir --libdir'
+    - name: Build and test libcluck
+      env:
+        CC: clang
+        CXX: clang++
+      run: |
+        cmake -S runtime -B runtime/build \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+          -DCLUCK_WERROR=ON
+        cmake --build runtime/build -j
+        ctest --test-dir runtime/build --output-on-failure
+    - name: Build and test cluck
+      env:
+        CLUCK_RUNTIME_DIR: ${{ github.workspace }}/runtime/build
+      run: |
+        cargo build --release --locked
+        cargo test --locked
+    - name: Package tarball
+      run: bash scripts/package-macos.sh dist
+    - name: Smoke-test unpacked tarball
+      run: |
+        expected_version="cluck $(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        tar -xzf dist/cluck-*-aarch64-apple-darwin.tar.gz -C "$tmp"
+        cluck_bin=$(find "$tmp" -maxdepth 3 -path '*/bin/cluck' -type f)
+        mkdir -p "$tmp/bin"
+        ln -s "$cluck_bin" "$tmp/bin/cluck"
+        cat > "$tmp/hello.clu" <<'CLU'
+        start_up = proc ()
+            stream$putl(stream$primary_output(), "hello from cluck")
+        end start_up
+        CLU
+        (
+          cd "$tmp"
+          unset CLUCK_RUNTIME_DIR
+          test "$("$tmp/bin/cluck" --version)" = "${expected_version}"
+          "$tmp/bin/cluck" build hello.clu -o hello
+          output=$(./hello)
+          test "$output" = "hello from cluck"
+        )
+    - name: Upload package
+      uses: actions/upload-artifact@v7
+      with:
+        name: cluck-macos-arm64
+        path: dist/*
+        if-no-files-found: error
+
   release:
     name: draft GitHub release
-    needs: [build]
+    needs: [build, build-macos]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     permissions:
@@ -116,15 +188,31 @@ jobs:
       id-token: write
 
     steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Download packages
       uses: actions/download-artifact@v8
       with:
         path: dist
         merge-multiple: true
+    - name: Generate Homebrew formula
+      env:
+        GH_REPO: ${{ github.repository }}
+        TAG_NAME: ${{ github.ref_name }}
+      run: |
+        version="${TAG_NAME#v}"
+        macos_tarball="dist/cluck-${version}-aarch64-apple-darwin.tar.gz"
+        arm64_sha256=$(sha256sum "${macos_tarball}" | awk '{print $1}')
+        bash scripts/generate-homebrew-formula.sh \
+          --version "${version}" \
+          --repo "${GH_REPO}" \
+          --arm64-sha256 "${arm64_sha256}" \
+          --out dist/cluck.rb
     - name: Generate checksums
       run: |
         cd dist
-        sha256sum cluck-*.tar.gz cluck_*.deb > SHA256SUMS
+        sha256sum cluck-*.tar.gz cluck_*.deb cluck.rb > SHA256SUMS
         cat SHA256SUMS
     - name: Attest build provenance
       uses: actions/attest@v4
@@ -140,14 +228,16 @@ jobs:
         trap 'rm -f "$notes"' EXIT
         owner="${GH_REPO%%/*}"
         template=$(cat <<'EOF'
-        Linux release packages for `@TAG_NAME@` (built on Ubuntu 26.04).
+        Release packages for `@TAG_NAME@` (Linux built on Ubuntu 26.04; macOS built on macOS 26 for Apple Silicon, targeting macOS 15+).
 
         ### Packages
         - **Debian/Ubuntu (`.deb`)**: `amd64` and `arm64`. Install with `sudo apt install ./cluck_<version>_<arch>.deb`.
-        - **Tarball (`.tar.gz`)**: `x86_64` and `aarch64`. Bundles `bin/cluck`, `lib/libcluck.a`, and `include/clu/abi.h`. Requires `libllvm22` and a host C++ compiler (`g++` or `clang++`).
+        - **Linux tarball (`.tar.gz`)**: `x86_64` and `aarch64`. Bundles `bin/cluck`, `lib/libcluck.a`, and `include/clu/abi.h`. Requires `libllvm22` and a host C++ compiler (`g++` or `clang++`).
+        - **macOS tarball (`.tar.gz`)**: `aarch64-apple-darwin` (Apple Silicon, macOS 15+). Bundles `bin/cluck`, `lib/libcluck.a`, and `include/clu/abi.h`. Requires Homebrew `llvm@22` and Xcode Command Line Tools (`c++`). The binary is ad-hoc signed.
+        - **Homebrew formula (`cluck.rb`)**: Generated for the macOS Apple Silicon release tarball and attached below. Publish this release first (draft assets return 404), then copy `cluck.rb` to `Formula/cluck.rb` in `capital-elle/homebrew-cluck`.
 
         ### Verification
-        - Checksums: `sha256sum -c SHA256SUMS`
+        - Checksums: `sha256sum -c --ignore-missing SHA256SUMS` (or `shasum -a 256 -c --ignore-missing SHA256SUMS` on macOS)
         - Provenance: `gh attestation verify <file> --owner @OWNER@`
         EOF
         )

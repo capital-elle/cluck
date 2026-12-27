@@ -29,24 +29,40 @@ and [Dates and time zones](clu_docs/library/dates.md) for date and time-zone beh
 
 ## Installing from a release
 
-Prebuilt Linux packages (`amd64`/`x86_64` and `arm64`/`aarch64`, built on Ubuntu 26.04) are
-published on the GitHub Releases page.
+Prebuilt Linux packages (`amd64`/`x86_64` and `arm64`/`aarch64`, built on Ubuntu 26.04) and macOS
+Apple Silicon archives (`aarch64-apple-darwin`, targeting macOS 15+) are published on the GitHub
+Releases page.
 
 - **Debian/Ubuntu (`.deb`)**: Install with `sudo apt install ./cluck_<version>_<arch>.deb`. The
   package declares its dependencies on `libllvm22`, system runtime libraries, and a C++ compiler
   (`g++` or `clang`) for linking.
-- **Tarball (`.tar.gz`)**: Unpack the archive and run `bin/cluck` (or add `bin/` to your `PATH`).
-  The archive bundles `lib/libcluck.a` and `include/clu/abi.h`; you still need:
+- **Linux tarball (`.tar.gz`)**: Unpack the archive and run `bin/cluck` (or add `bin/` to your
+  `PATH`). The archive bundles `lib/libcluck.a` and `include/clu/abi.h`; you still need:
   - `libllvm22` (LLVM 22.1 shared library) and Ubuntu 26.04-compatible system libraries (`libc6`,
     `libgcc-s1`).
   - A host C++ compiler (`g++` or `clang++`) for `cluck build` and `cluck link`.
   - System IANA tzdata at run time for named time zones (under `/usr/share/zoneinfo`, or in the
     directory named by `TZDIR`).
+- **macOS (Apple Silicon, Homebrew)**: Each release attaches a `cluck.rb` Homebrew formula that
+  installs `cluck-<version>-aarch64-apple-darwin.tar.gz` and declares its dependency on `llvm@22`
+  (Homebrew only publishes `llvm@22` bottles for Apple Silicon macOS 15+). Starting with the first
+  published release, after `cluck.rb` is copied to `Formula/cluck.rb` in
+  [`capital-elle/homebrew-cluck`](https://github.com/capital-elle/homebrew-cluck), install with:
+
+  ```sh
+  brew install capital-elle/cluck/cluck
+  ```
+
+  Or unpack the macOS tarball directly after installing `llvm@22` (`brew install llvm@22`) and
+  Xcode Command Line Tools (`xcode-select --install`). The macOS binary is ad-hoc signed, not
+  notarized; if downloaded in a browser, verify the checksum below and then clear the quarantine
+  attribute (`xattr -d com.apple.quarantine bin/cluck`) before running it.
 
 To verify downloaded files:
 
 ```sh
-sha256sum -c SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS          # Linux
+shasum -a 256 -c --ignore-missing SHA256SUMS      # macOS
 gh attestation verify <file> --owner capital-elle
 ```
 
