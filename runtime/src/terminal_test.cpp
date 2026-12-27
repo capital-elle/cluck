@@ -7,6 +7,7 @@
 
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
@@ -101,7 +102,172 @@ class TerminalTest : public testing::Test
         EXPECT_EQ(after.c_cc[VMIN], initial.c_cc[VMIN]);
         EXPECT_EQ(after.c_cc[VTIME], initial.c_cc[VTIME]);
     }
+
+    // Primary streams are cached for the lifetime of the process.
+    void with_primaries(int in, int out, auto check, auto interact)
+    {
+        const pid_t child = fork();
+        ASSERT_GE(child, 0);
+        if (child == 0) {
+            alarm(4);
+            if (dup2(in, STDIN_FILENO) < 0 || dup2(out, STDOUT_FILENO) < 0) {
+                _exit(1);
+            }
+            check();
+            _exit(HasFailure() ? 1 : 0);
+        }
+        interact();
+        int status = 0;
+        ASSERT_EQ(waitpid(child, &status, 0), child);
+        ASSERT_TRUE(WIFEXITED(status));
+        EXPECT_EQ(WEXITSTATUS(status), 0);
+    }
 };
+
+TEST_F(TerminalTest, PrimaryTerminalFlushesThePromptBeforeReadingOnTheSameStream)
+{
+    const auto converse = [&](bool output_first) {
+        clu_slot in{}, out{}, result{};
+        if (output_first) {
+            ASSERT_EQ(CLU_RT_stream_primary_output(&out), 0u);
+        }
+        ASSERT_EQ(CLU_RT_stream_primary_input(&in), 0u);
+        ASSERT_EQ(CLU_RT_stream_primary_output(&out), 0u);
+        ASSERT_EQ(in.p, out.p);
+        for (auto query : {CLU_RT_stream_can_read, CLU_RT_stream_can_write,
+                           CLU_RT_stream_get_input_buffered, CLU_RT_stream_get_output_buffered}) {
+            ASSERT_EQ(query(&result, in.p), 0u);
+            EXPECT_TRUE(result.b);
+        }
+        ASSERT_EQ(CLU_RT_stream_puts(&result, in.p, make("reply? ")), 0u);
+        expect_quiet();
+        std::jthread user([&] {
+            expect_output("reply? ");
+            send("y");
+        });
+        ASSERT_EQ(CLU_RT_stream_getc_image(&result, in.p), 0u);
+        EXPECT_EQ(result.b, 'y');
+        ASSERT_EQ(CLU_RT_stream_close(&result, out.p), 0u);
+        EXPECT_FALSE(isatty(STDIN_FILENO));
+        EXPECT_FALSE(isatty(STDOUT_FILENO));
+        ASSERT_EQ(CLU_RT_stream_is_closed(&result, in.p), 0u);
+        EXPECT_TRUE(result.b);
+    };
+    with_primaries(slave, slave, [&] { converse(false); }, [] {});
+    expect_restored();
+
+    const int reader = open(ptsname(master), O_RDONLY | O_NOCTTY);
+    const int writer = open(ptsname(master), O_WRONLY | O_NOCTTY);
+    ASSERT_NE(reader, -1);
+    ASSERT_NE(writer, -1);
+    with_primaries(reader, writer, [&] { converse(true); }, [] {});
+    expect_restored();
+    close(reader);
+    close(writer);
+}
+
+TEST_F(TerminalTest, ControllingTerminalAndItsSlaveShareThePrimaryStream)
+{
+    const auto check = [&] {
+        ASSERT_NE(setsid(), -1);
+        ASSERT_EQ(ioctl(slave, TIOCSCTTY, 0), 0);
+        const int tty = open("/dev/tty", O_WRONLY);
+        ASSERT_NE(tty, -1);
+        ASSERT_EQ(dup2(tty, STDOUT_FILENO), STDOUT_FILENO);
+        close(tty);
+        clu_slot in{}, out{}, result{};
+        ASSERT_EQ(CLU_RT_stream_primary_input(&in), 0u);
+        ASSERT_EQ(CLU_RT_stream_primary_output(&out), 0u);
+        ASSERT_EQ(in.p, out.p);
+        // The fixture opened output before this child acquired its controlling terminal.
+        ASSERT_EQ(CLU_RT_stream_puts(&result, output, make("reply? ")), 0u);
+        ASSERT_EQ(CLU_RT_stream_getc_image(&result, in.p), 0u);
+        EXPECT_EQ(result.b, 'y');
+        ASSERT_EQ(CLU_RT_stream_putl(&result, in.p, make("ready")), 0u);
+    };
+    with_primaries(slave, slave, check, [&] {
+        expect_output("reply? ");
+        send("y");
+        expect_output("ready\r\n");
+    });
+}
+
+#ifdef __linux__
+TEST_F(TerminalTest, DetachedReaderFlushesInheritedTerminalOutput)
+{
+    const auto launch = [&] {
+        ASSERT_NE(setsid(), -1);
+        ASSERT_EQ(ioctl(slave, TIOCSCTTY, 0), 0);
+        const int tty = open("/dev/tty", O_WRONLY);
+        ASSERT_NE(tty, -1);
+        const auto converse = [] {
+            ASSERT_NE(setsid(), -1);
+            clu_slot in{}, out{}, result{};
+            ASSERT_EQ(CLU_RT_stream_primary_input(&in), 0u);
+            ASSERT_EQ(CLU_RT_stream_primary_output(&out), 0u);
+            ASSERT_EQ(CLU_RT_stream_puts(&result, out.p, make("reply? ")), 0u);
+            ASSERT_EQ(CLU_RT_stream_getc_image(&result, in.p), 0u);
+            EXPECT_EQ(result.b, 'y');
+        };
+        with_primaries(slave, tty, converse, [] {});
+        close(tty);
+    };
+    with_primaries(slave, slave, launch, [&] {
+        expect_output("reply? ");
+        send("y");
+    });
+}
+#endif
+
+TEST_F(TerminalTest, RedirectedOrRestrictedPrimariesStaySeparate)
+{
+    const auto separate = [](bool readable, bool writable) {
+        clu_slot in{}, out{}, result{};
+        ASSERT_EQ(CLU_RT_stream_primary_output(&out), 0u);
+        ASSERT_EQ(CLU_RT_stream_primary_input(&in), 0u);
+        ASSERT_NE(in.p, out.p);
+        EXPECT_EQ(static_cast<cluck::RuntimeStream *>(in.p)->file, stdin);
+        EXPECT_EQ(static_cast<cluck::RuntimeStream *>(out.p)->file, stdout);
+        ASSERT_EQ(CLU_RT_stream_putc(&result, in.p, 'x'), 2u);
+        EXPECT_EQ(text_of(result.p), "stream is not open for writing");
+        ASSERT_EQ(CLU_RT_stream_getc(&result, out.p), 3u);
+        EXPECT_EQ(text_of(result.p), "stream is not open for reading");
+        ASSERT_EQ(CLU_RT_stream_can_write(&result, in.p), 0u);
+        EXPECT_FALSE(result.b);
+        ASSERT_EQ(CLU_RT_stream_can_read(&result, out.p), 0u);
+        EXPECT_FALSE(result.b);
+        ASSERT_EQ(CLU_RT_stream_can_read(&result, in.p), 0u);
+        EXPECT_EQ(result.b, readable);
+        ASSERT_EQ(CLU_RT_stream_can_write(&result, out.p), 0u);
+        EXPECT_EQ(result.b, writable);
+    };
+    with_primaries(slave, master, [&] { separate(true, true); }, [] {});
+
+    const int peer = posix_openpt(O_RDWR | O_NOCTTY);
+    ASSERT_NE(peer, -1);
+    ASSERT_EQ(grantpt(peer), 0);
+    ASSERT_EQ(unlockpt(peer), 0);
+    const int other = open(ptsname(peer), O_RDWR | O_NOCTTY);
+    ASSERT_NE(other, -1);
+    with_primaries(slave, other, [&] { separate(true, true); }, [] {});
+    close(other);
+    close(peer);
+
+    const int redirected = open("/dev/null", O_RDWR);
+    ASSERT_NE(redirected, -1);
+    with_primaries(slave, redirected, [&] { separate(true, true); }, [] {});
+    with_primaries(redirected, slave, [&] { separate(true, true); }, [] {});
+    close(redirected);
+
+    const int reader = open(ptsname(master), O_RDONLY | O_NOCTTY);
+    const int writer = open(ptsname(master), O_WRONLY | O_NOCTTY);
+    ASSERT_NE(reader, -1);
+    ASSERT_NE(writer, -1);
+    with_primaries(reader, reader, [&] { separate(true, false); }, [] {});
+    with_primaries(writer, writer, [&] { separate(false, true); }, [] {});
+    close(reader);
+    close(writer);
+}
 
 TEST_F(TerminalTest, PromptsOnlyOnRefillAndFlushesAnUnfinishedLineInstead)
 {
