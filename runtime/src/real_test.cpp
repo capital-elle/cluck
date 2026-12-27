@@ -84,9 +84,12 @@ TEST(RealRuntimeTest, UnparseUsesStandardFormOutsideMaxWidth)
 {
     EXPECT_EQ(unparse(0.05), "5.e-002");
     EXPECT_EQ(unparse(-0.0125), "-1.25e-002");
-    EXPECT_EQ(unparse(0x1p63), "9.223372036854776e018");
-    EXPECT_EQ(unparse(1e20), "1.e020");
-    EXPECT_EQ(unparse(std::numeric_limits<double>::max()), "1.7976931348623157e308");
+    EXPECT_EQ(unparse(0x1p63), "9.223372036854776e+018");
+    EXPECT_EQ(unparse(-(0x1p63 + 2048.0)), "-9.223372036854778e+018");
+    EXPECT_EQ(unparse(1e20), "1.e+020");
+    EXPECT_EQ(unparse(-1e20), "-1.e+020");
+    EXPECT_EQ(unparse(std::numeric_limits<double>::max()), "1.7976931348623157e+308");
+    EXPECT_EQ(unparse(-std::numeric_limits<double>::max()), "-1.7976931348623157e+308");
     EXPECT_EQ(unparse(std::numeric_limits<double>::min()), "2.2250738585072014e-308");
 }
 

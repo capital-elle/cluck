@@ -285,7 +285,7 @@ res: |-
                                                   typ: String,
                                                   exp: Primary(
                                                       StringLiteral(
-                                                          "9.223372036854776e018",
+                                                          "9.223372036854776e+018",
                                                       ),
                                                   ),
                                               },
@@ -301,7 +301,7 @@ res: |-
                                                   typ: String,
                                                   exp: Primary(
                                                       StringLiteral(
-                                                          "1.7976931348623157e308",
+                                                          "1.7976931348623157e+308",
                                                       ),
                                                   ),
                                               },

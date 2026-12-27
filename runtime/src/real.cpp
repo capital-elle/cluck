@@ -403,7 +403,7 @@ extern "C" uint32_t CLU_RT_real_unparse(clu_slot *out, double value)
     if (!std::isfinite(value)) {
         real_failure("unparse: no literal for an infinity or NaN");
     }
-    // The longest literal is a sign, 17 digits, a period, "e-" and 3 exponent digits.
+    // The longest literal is a sign, 17 digits, a period, "e+" or "e-" and 3 exponent digits.
     char literal[32];
     size_t length = 0;
     // CLU's reals have one zero, so IEEE negative zero is written as "0.".
@@ -459,9 +459,7 @@ extern "C" uint32_t CLU_RT_real_unparse(clu_slot *out, double value)
         literal[length++] = '.';
         put_digits(1, digit_count);
         literal[length++] = 'e';
-        if (exponent < 0) {
-            literal[length++] = '-';
-        }
+        literal[length++] = exponent < 0 ? '-' : '+';
         int place = 1;
         for (int i = 1; i < exp_width; ++i) {
             place *= 10;

@@ -342,8 +342,8 @@ fn equates_parse_and_unparse_reals_as_the_runtime_does() {
     // Each equate is printed above the runtime's result for the same input.
     assert_eq!(
         stdout,
-        "7.25e-003\n7.25e-003\n1.7976931348623157e308\n1.7976931348623157e308\n-.5\n-.5\n\
-         9.223372036854776e018\n9.223372036854776e018\n1.e-002\n1.e-002\n\
+        "7.25e-003\n7.25e-003\n1.7976931348623157e+308\n1.7976931348623157e+308\n-.5\n-.5\n\
+         9.223372036854776e+018\n9.223372036854776e+018\n1.e-002\n1.e-002\n\
          1000000000000000.2\n1000000000000000.2\n"
     );
     assert_eq!(code, Some(0));
