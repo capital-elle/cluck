@@ -396,7 +396,7 @@ TEST_F(TerminalTest, RedisplayUsesTheUnfinishedLineAndImageConsumesTheBufferedNe
     ASSERT_EQ(CLU_RT_stream_getc_image(&out, input), 0u);
     EXPECT_EQ(out.b, '\n');
     ASSERT_EQ(CLU_RT_stream_get_lineno(&out, input), 0u);
-    EXPECT_EQ(out.i, 2);
+    EXPECT_EQ(out.i, 1);
     expect_restored();
 }
 

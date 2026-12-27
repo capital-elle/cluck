@@ -189,6 +189,29 @@ fn prints_a_table_with_line_numbers() {
 }
 
 #[test]
+fn newlines_inside_escape_sequences_do_not_count_as_lines() {
+    let program = r#"
+        start_up = proc () returns (int)
+            name: file_name := file_name$parse("escapes")
+            out: stream := stream$open(name, "write")
+            stream$putc_image(out, '\033')
+            stream$putc_image(out, '\n')
+            stream$putl(out, "duck")
+            stream$close(out)
+            input: stream := stream$open(name, "read")
+            if stream$getc_image(input) ~= '\033' then return (10) end
+            if stream$getc_image(input) ~= '\n' then return (11) end
+            if stream$get_lineno(input) ~= 1 then return (12) end
+            if stream$getl(input) ~= "duck" then return (13) end
+            return (stream$get_lineno(input))
+        end start_up
+    "#;
+    let (_dir, output) = run_with(program, &[], "");
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
 fn runtime_procedures_change_directories_move_files_and_handle_errors() {
     let change = include_str!("../../src/codegen/test_inputs/good/change_directory.clu");
     let program = r#"
