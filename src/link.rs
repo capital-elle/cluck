@@ -60,7 +60,8 @@ impl LinkOptions {
         command.args(["-framework", "CoreFoundation"]);
         #[cfg(target_os = "linux")]
         command.arg("-ldl");
-        // Real `**` and `//` can lower to `pow` and `fmod`, which C drivers don't link implicitly.
+        // Real operations can lower to libm calls such as `pow`, `fma` and `trunc`, which C drivers
+        // don't link implicitly.
         // macOS and Haiku have no separate libm, and Haiku's linker rejects `-lm`.
         #[cfg(all(unix, not(any(target_os = "macos", target_os = "haiku"))))]
         command.arg("-lm");

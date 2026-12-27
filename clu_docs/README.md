@@ -8,6 +8,29 @@ while developing `cluck`.
 - [Dates and Time Zones](library/dates.md) covers `date`, clocks, file timestamps, and Cluck's
   extensions, with runnable examples and a comparison with the manual and PCLU.
 
+## Where the manual disagrees with itself
+
+### Remainder on reals
+
+Section 7.4 on page 24 of the *CLU Reference Manual* lists `mod (//)` among the operations of
+`real`. Section 10.7 on pages 49 and 50 says `x // y` is shorthand for `T$mod(x, y)`, where `T` is
+the type of the first operand. Appendix II.4 on pages 102 to 104 defines each `real` operation and
+has no `mod`.
+
+Cluck follows Appendix II.4, as PCLU does. Both `//` on reals and `real$mod` are compile-time
+errors. The manual gives no signature or signals for `real$mod` and no rule for signs or rounding.
+For example, `-7.0 // 3.0` would be `2.0` under the rule for `int$mod`, but `-1.0` under C's `fmod`.
+The `//` operator on integers is unaffected and calls `int$mod`, which Appendix II.3 defines.
+
+```clu
+start_up = proc()
+    i: int := 7 // 2          % int$mod(7, 2), which is 1
+    r: real := 7.0 // 2.0     % rejected: real has no mod operation
+end start_up
+```
+
+Cluck rejects the second statement with `type Real has no operation 'mod'`.
+
 ## `clu_reference_manual.pdf`
 
 - **Title:** *CLU Reference Manual*
