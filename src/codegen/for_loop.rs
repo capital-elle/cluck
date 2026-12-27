@@ -239,10 +239,10 @@ fn destination_block<'ctx>(
     context: &CodeGenContext<'ctx>,
 ) -> Result<BasicBlock<'ctx>, CodeGenError> {
     let parent = context.current_function()?;
-    if let Destination::Handler(block) = target {
-        if block.get_parent() == Some(parent) {
-            return Ok(block);
-        }
+    if let Destination::Handler(block) = target
+        && block.get_parent() == Some(parent)
+    {
+        return Ok(block);
     }
     let saved = context.current_block()?;
     let int = context.context.i32_type();

@@ -57,17 +57,17 @@ fn codegen_call<'ctx>(
 ) -> Result<Vec<BasicValueEnum<'ctx>>, CodeGenError> {
     let signature = context.proc_signature(target)?;
     let results = signature.results;
-    if let Some(expected) = expected_results {
-        if results.len() != expected {
-            let label = match target {
-                sem_tree::Primary::Identifier(name) => name,
-                _ => "procedure value",
-            };
-            return Err(CodeGenError::BuildFailed(format!(
-                "{label} returns {} results, expected {expected}",
-                results.len()
-            )));
-        }
+    if let Some(expected) = expected_results
+        && results.len() != expected
+    {
+        let label = match target {
+            sem_tree::Primary::Identifier(name) => name,
+            _ => "procedure value",
+        };
+        return Err(CodeGenError::BuildFailed(format!(
+            "{label} returns {} results, expected {expected}",
+            results.len()
+        )));
     }
     let (func, inst) = match target {
         sem_tree::Primary::Identifier(name) => (lookup_function(name, context)?.into(), None),

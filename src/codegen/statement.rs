@@ -457,12 +457,12 @@ fn move_block_to_end<'ctx>(
     function: FunctionValue<'ctx>,
     block: BasicBlock<'ctx>,
 ) -> Result<(), CodeGenError> {
-    if let Some(last_bb) = function.get_last_basic_block() {
-        if last_bb != block {
-            block.move_after(last_bb).map_err(|()| {
-                CodeGenError::BuildFailed("failed to reorder basic block".to_owned())
-            })?;
-        }
+    if let Some(last_bb) = function.get_last_basic_block()
+        && last_bb != block
+    {
+        block
+            .move_after(last_bb)
+            .map_err(|()| CodeGenError::BuildFailed("failed to reorder basic block".to_owned()))?;
     }
     Ok(())
 }

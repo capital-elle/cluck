@@ -431,12 +431,11 @@ impl<'lib> Analyzer<'lib> {
             analyzer.needed_constants = needed;
             let result = analyzer.signatures(ast);
             needed = analyzer.needed_constants;
-            if let Err(e) = &result {
-                if let SemanticError::SignatureConstant(name) = e.cause() {
-                    if needed.insert(name.clone()) {
-                        continue;
-                    }
-                }
+            if let Err(e) = &result
+                && let SemanticError::SignatureConstant(name) = e.cause()
+                && needed.insert(name.clone())
+            {
+                continue;
             }
             return result;
         }
@@ -2729,17 +2728,15 @@ impl<'lib> Analyzer<'lib> {
             });
         }
         let is_external = binding.is_none();
-        if !is_external {
-            if let Some(cluster) = &self.cur_cluster {
-                let cluster = cluster.name.clone();
-                let lib = self.lib;
-                if let Some(routine) = lib.cluster(&cluster).and_then(|r| r.get(name)) {
-                    if self.lib.parameters(&cluster).is_some() {
-                        let target = self.process_primary_root(target)?;
-                        return self.indirect_call(target, args, Some(name), kind);
-                    }
-                    return self.process_cluster_call(&cluster, name, routine, kind, args);
+        if !is_external && let Some(cluster) = &self.cur_cluster {
+            let cluster = cluster.name.clone();
+            let lib = self.lib;
+            if let Some(routine) = lib.cluster(&cluster).and_then(|r| r.get(name)) {
+                if self.lib.parameters(&cluster).is_some() {
+                    let target = self.process_primary_root(target)?;
+                    return self.indirect_call(target, args, Some(name), kind);
                 }
+                return self.process_cluster_call(&cluster, name, routine, kind, args);
             }
         }
         self.require_instance(name)?;

@@ -781,10 +781,10 @@ pub(super) fn index_expression<'a>(
     name: &str,
     args: &'a [Argument],
 ) -> Result<std::borrow::Cow<'a, ast::SpannedExpression>, SemanticError> {
-    if let [arg] = args {
-        if let Some(index) = arg.node.index() {
-            return Ok(index);
-        }
+    if let [arg] = args
+        && let Some(index) = arg.node.index()
+    {
+        return Ok(index);
     }
     Err(SemanticError::InvalidActuals(format!(
         "'{name}' requires a single index expression"
@@ -986,10 +986,11 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             ast::Constant::TypeSet(set) => self.type_set(set, None).map(EquateValue::TypeSet),
             ast::Constant::Type(typ) => self.typespec(typ).map(EquateValue::Type),
             ast::Constant::Bracketed(exp) => {
-                if let ast::Expression::Primary(ast::Primary::Instance(name, args)) = &exp.node {
-                    if self.local(name).is_none() && self.analyzer.is_cluster(name) {
-                        return self.cluster_type(name, args).map(EquateValue::Type);
-                    }
+                if let ast::Expression::Primary(ast::Primary::Instance(name, args)) = &exp.node
+                    && self.local(name).is_none()
+                    && self.analyzer.is_cluster(name)
+                {
+                    return self.cluster_type(name, args).map(EquateValue::Type);
                 }
                 self.evaluate(exp).map(EquateValue::Constant)
             }
@@ -1297,13 +1298,11 @@ impl<'a, 'lib> Evaluator<'a, 'lib> {
             | ast::Primary::TypeOperation { .. }
             | ast::Primary::Force(_)),
         ) = &exp.node
-        {
-            if let Outcome::Value(v) = self
+            && let Outcome::Value(v) = self
                 .primary(primary, Mode::Evaluate)
                 .map_err(|e| e.at(exp.span))?
-            {
-                return Ok(v);
-            }
+        {
+            return Ok(v);
         }
         match self.expression(exp, Mode::Evaluate)? {
             Outcome::Value(value) => Ok(value),

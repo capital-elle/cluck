@@ -274,12 +274,12 @@ fn emit_compare<'ctx>(
     return_helper_value(bool_type.const_int(1, false).into(), result_type, context)?;
 
     // Keep the short-circuit false block at the end of the function after any component calls.
-    if let Some(last_bb) = function.get_last_basic_block() {
-        if last_bb != false_block {
-            false_block.move_after(last_bb).map_err(|()| {
-                CodeGenError::BuildFailed("failed to reorder false block".to_owned())
-            })?;
-        }
+    if let Some(last_bb) = function.get_last_basic_block()
+        && last_bb != false_block
+    {
+        false_block
+            .move_after(last_bb)
+            .map_err(|()| CodeGenError::BuildFailed("failed to reorder false block".to_owned()))?;
     }
     context.builder.position_at_end(false_block);
     return_helper_value(bool_type.const_zero().into(), result_type, context)

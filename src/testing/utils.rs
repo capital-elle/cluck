@@ -243,10 +243,11 @@ pub fn jit_engine<'ctx>(module: &Module<'ctx>) -> ExecutionEngine<'ctx> {
         if !name.starts_with("CLU_v1_proc_") && !name.starts_with("CLU_v1_iter_") {
             continue;
         }
-        if let Some((base, hash)) = name.rsplit_once('$') {
-            if hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-                function.as_global_value().set_name(base);
-            }
+        if let Some((base, hash)) = name.rsplit_once('$')
+            && hash.len() == 16
+            && hash.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            function.as_global_value().set_name(base);
         }
     }
     let engine = module

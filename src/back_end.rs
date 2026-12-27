@@ -63,10 +63,10 @@ fn emit_main_shim_if_startup(
     context: &CodeGenContext<'_>,
 ) -> Result<(), CodeGenError> {
     for item in &module.components {
-        if let semantic::sem_tree::TopLevelItem::Procedure(proc) = item {
-            if proc.name == "start_up" {
-                return context.emit_main_shim(proc);
-            }
+        if let semantic::sem_tree::TopLevelItem::Procedure(proc) = item
+            && proc.name == "start_up"
+        {
+            return context.emit_main_shim(proc);
         }
     }
     Ok(())

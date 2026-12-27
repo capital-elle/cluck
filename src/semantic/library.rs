@@ -313,10 +313,10 @@ impl Library {
 
     fn hide_shadowed_procedures(&mut self, module: &ast::Module) {
         for item in &module.components {
-            if let Some((&name, procedure)) = RUNTIME_PROCS.get_key_value(item.node.name()) {
-                if procedure.policy == ShadowPolicy::Shadowable {
-                    self.hidden_runtime.insert(name);
-                }
+            if let Some((&name, procedure)) = RUNTIME_PROCS.get_key_value(item.node.name())
+                && procedure.policy == ShadowPolicy::Shadowable
+            {
+                self.hidden_runtime.insert(name);
             }
         }
     }

@@ -280,17 +280,16 @@ impl BufferSizer<'_, '_> {
                     .unwrap_or(0);
                 self.call(op.returns().len().max(max_signal_values))?;
             }
-            if let [first, rest @ ..] = args {
-                if let Expression::Primary(Primary::BuiltinCall {
+            if let [first, rest @ ..] = args
+                && let Expression::Primary(Primary::BuiltinCall {
                     op: inner_op,
                     args: inner_args,
                 }) = &first.exp
-                {
-                    rest_stack.push(rest);
-                    op = inner_op;
-                    args = inner_args;
-                    continue;
-                }
+            {
+                rest_stack.push(rest);
+                op = inner_op;
+                args = inner_args;
+                continue;
             }
             self.expressions(args)?;
             break;

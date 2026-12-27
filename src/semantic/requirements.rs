@@ -400,10 +400,10 @@ impl Analyzer<'_> {
     /// if code generation never builds the value.
     pub(super) fn record_operations(&self, operations: &Operations) {
         for record in &operations.records {
-            if let Source::Compiled { name, .. } = &record.source {
-                if let Some((cluster, operation)) = name.split_once('$') {
-                    self.record_routine(Callee::operation(cluster, operation));
-                }
+            if let Source::Compiled { name, .. } = &record.source
+                && let Some((cluster, operation)) = name.split_once('$')
+            {
+                self.record_routine(Callee::operation(cluster, operation));
             }
         }
     }
