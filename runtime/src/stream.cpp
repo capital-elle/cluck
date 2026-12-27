@@ -499,6 +499,11 @@ uint32_t open_file(clu_slot *out, const void *name, const void *mode, bool image
         }
         return signal_message(out, not_possible, std::strerror(error));
     }
+    // As in PCLU, make completed lines visible to readers before the writer closes the file.
+    if (!image && !reading && std::setvbuf(file, nullptr, _IOLBF, 0) != 0) {
+        std::fclose(file);
+        return cluck::fail_out_of_memory(out);
+    }
     if (writing && regular && ftruncate(descriptor, 0) != 0) {
         const int error = errno;
         std::fclose(file);
@@ -511,11 +516,6 @@ uint32_t open_file(clu_slot *out, const void *name, const void *mode, bool image
             std::fclose(file);
             return result;
         }
-    }
-    // Write at each newline so that streams appending to the same file don't split short lines.
-    if (appending && !image && std::setvbuf(file, nullptr, _IOLBF, 0) != 0) {
-        std::fclose(file);
-        return cluck::fail_out_of_memory(out);
     }
     // Appendix III.4 dates a storage file on append even if there is no subsequent write.
     if (appending && regular) {

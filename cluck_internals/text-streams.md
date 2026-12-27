@@ -4,10 +4,13 @@
 guarantee exclusive access to storage files if possible, while Appendix III.3 disclaims guarantees
 about what happens to a file after a stream is opened.
 
+`stream$open` uses line buffering for both `"write"` and `"append"`. At each newline, a new reader
+can see the completed line even while the writer is still open. A partial line can stay in the
+buffer until a newline, flush, close, or a full buffer. Standard streams keep their own buffering.
+
 Cluck text streams take no lock in any mode. Several streams or programs may append to one file.
-`"append"` mode opens the file with `O_APPEND` and uses line buffering: each completed line is
-written when its newline is output, so short lines from programs sharing a log stay whole. A partial
-line waits for a newline, flush, close, or a full buffer.
+In `"append"` mode, `O_APPEND` and line buffering help keep short lines from different writers
+together.
 
 Cluck does not use `flock` on text streams:
 
@@ -26,5 +29,3 @@ modes to protect header initialization and binary values from interleaving.
   ext4 and tmpfs systems tested, so this takes a line, or a single multi-line `stream$puts`, of
   about that size.
 - A `"write"` stream open at the same time can truncate or overwrite appended data, as in C stdio.
-- `"write"` text streams remain fully buffered: `stream$putl` output is not visible to a stream
-  opened for reading until flush, close, or a full buffer.

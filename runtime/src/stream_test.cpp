@@ -819,6 +819,18 @@ TEST_F(StreamFileTest, EachModeOpensTheFileItsOwnWay)
     run(CLU_RT_stream_close, in);
 }
 
+TEST_F(StreamFileTest, WriteStreamMakesCompleteLinesVisibleBeforeClose)
+{
+    const auto path = at("log");
+    void *out = opened(path, "write");
+    cluck::test::stream_putl(out, make("hello"));
+    EXPECT_EQ(contents(path), "hello\n");
+    cluck::test::stream_puts(out, make("second\npartial"));
+    EXPECT_EQ(contents(path), "hello\nsecond\n");
+    run(CLU_RT_stream_close, out);
+    EXPECT_EQ(contents(path), "hello\nsecond\npartial");
+}
+
 TEST_F(StreamFileTest, AppendStreamsShareAFileWithoutSplittingLines)
 {
     const auto path = at("log");
@@ -978,12 +990,15 @@ TEST(StreamRuntimeTest, CloseFailsWhenBufferedOutputIsLost)
     }
 }
 
-TEST_F(StreamFileTest, AppendReportsAFailedWriteAtTheNewline)
+TEST_F(StreamFileTest, TextOutputReportsAFailedWriteAtTheNewline)
 {
-    void *stream = opened("/dev/full", "append");
-    void *line = make("lost");
-    EXPECT_EQ(signalled(2, [&](clu_slot *out) { return CLU_RT_stream_putl(out, stream, line); }),
-              "No space left on device");
-    run(CLU_RT_stream_close, stream);
+    for (const char *mode : {"write", "append"}) {
+        SCOPED_TRACE(mode);
+        void *stream = opened("/dev/full", mode);
+        void *line = make("lost");
+        EXPECT_EQ(signalled(2, [&](auto *out) { return CLU_RT_stream_putl(out, stream, line); }),
+                  "No space left on device");
+        run(CLU_RT_stream_close, stream);
+    }
 }
 #endif
