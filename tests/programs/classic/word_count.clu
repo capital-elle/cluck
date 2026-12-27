@@ -1,0 +1,40 @@
+lines = iter (input: stream) yields (string)
+    while ~stream$empty(input) do
+        yield (stream$getl(input))
+    end
+end lines
+
+count = proc (input: stream) returns (int)
+    total: int := 0
+    for line: string in lines(input) do
+        in_word: bool := false
+        for c: char in string$chars(line) do
+            if c = '#' then break end
+            if c = '!' then exit done(total) end
+            if c = ' ' cor c = '\t' then
+                in_word := false
+            elseif ~in_word then
+                total := total + 1
+                in_word := true
+            end
+        end
+    end except when done (n: int): return (n) end
+    return (total)
+end count
+
+report = proc (name: string)
+    input: stream := stream$open(file_name$parse(name), "read")
+        except when not_possible (*):
+            stream$putl(stream$error_output(), "cannot open " || name)
+            return
+        end
+    out: stream := stream$primary_output()
+    stream$putl(out, int$unparse(count(input)))
+    if ~stream$empty(input) then stream$putl(out, stream$getl(input)) end
+    stream$close(input)
+end report
+
+start_up = proc ()
+    report("missing.txt")
+    report("words.txt")
+end start_up

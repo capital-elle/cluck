@@ -1,5 +1,5 @@
 use super::files::run_with;
-use crate::{build_and_run, common};
+use crate::{build_and_run, common, stdout_and_exit_code};
 use std::fs;
 
 #[test]
@@ -75,4 +75,60 @@ fn formatter_wraps_and_recovers_from_bad_commands() {
 fn substitution_uses_the_longest_match_without_rescanning_output() {
     let result = build_and_run(include_str!("substitution.clu"));
     assert_eq!(result, ("Xb!ab\n".into(), Some(0)));
+}
+
+#[test]
+fn separate_compilation_checks_signal_payloads_in_callback_types() {
+    use super::interfaces::{compile, link, rejected};
+
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    let spec = "visit = proc (f: proctype () signals (found(int))) end visit";
+    fs::write(dir.join("visit.spc"), spec).unwrap();
+    fs::write(
+        dir.join("caller.clu"),
+        "pick = proc () signals (found(int)) signal found(7) end pick
+         start_up = proc () visit(pick) end start_up",
+    )
+    .unwrap();
+    compile(dir, &["caller.clu", "visit.spc"]);
+
+    let implementation = r#"
+        visit = proc (f: proctype () signals (found(int)))
+            f() except when found (n: int):
+                stream$putl(stream$primary_output(), int$unparse(n))
+            end
+        end visit"#;
+    fs::write(dir.join("visit.clu"), implementation).unwrap();
+    compile(dir, &["visit.clu"]);
+    let objects = ["caller.clu.o", "visit.clu.o"];
+    let linked = link(dir, &objects);
+    assert!(linked.status.success(), "{linked:?}");
+    let output = std::process::Command::new(dir.join("a.out"))
+        .output()
+        .unwrap();
+    assert_eq!(stdout_and_exit_code(output), ("7\n".into(), Some(0)));
+
+    fs::write(
+        dir.join("visit.clu"),
+        "visit = proc (f: proctype () signals (found(bool))) end visit",
+    )
+    .unwrap();
+    compile(dir, &["visit.clu"]);
+    rejected(link(dir, &objects), "CLU_v1_proc_visit");
+}
+
+#[test]
+fn skipped_operands_guard_indirect_calls_at_compile_time_and_runtime() {
+    let result = build_and_run(include_str!("short_circuit.clu"));
+    assert_eq!(result, ("called\nyes\n".into(), Some(0)));
+}
+
+#[test]
+fn nested_iterator_exits_leave_the_file_at_the_next_line() {
+    let input = "one  two # ignored\n\nthree\tfour! ignored\nnext line\n";
+    let (_dir, output) = run_with(include_str!("word_count.clu"), &[("words.txt", input)], "");
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(output.stdout, b"4\nnext line\n");
+    assert_eq!(output.stderr, b"cannot open missing.txt\n");
 }
