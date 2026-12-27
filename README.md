@@ -45,9 +45,9 @@ Releases page.
     directory named by `TZDIR`).
 - **macOS (Apple Silicon, Homebrew)**: Each release attaches a `cluck.rb` Homebrew formula that
   installs `cluck-<version>-aarch64-apple-darwin.tar.gz` and declares its dependency on `llvm@22`
-  (Homebrew only publishes `llvm@22` bottles for Apple Silicon macOS 15+). You can install from a
-  tap containing `Formula/cluck.rb` (for example, after copying `cluck.rb` into a
-  `homebrew-cluck` repository):
+  (Homebrew only publishes `llvm@22` bottles for Apple Silicon macOS 15+). Starting with the first
+  published release, after `cluck.rb` is copied to `Formula/cluck.rb` in
+  [`capital-elle/homebrew-cluck`](https://github.com/capital-elle/homebrew-cluck), install with:
 
   ```sh
   brew install capital-elle/cluck/cluck
@@ -55,7 +55,8 @@ Releases page.
 
   Or unpack the macOS tarball directly after installing `llvm@22` (`brew install llvm@22`) and
   Xcode Command Line Tools (`xcode-select --install`). The macOS binary is ad-hoc signed, not
-  notarized; if downloaded in a browser, clear the quarantine attribute before running it.
+  notarized; if downloaded in a browser, verify the checksum below and then clear the quarantine
+  attribute (`xattr -d com.apple.quarantine bin/cluck`) before running it.
 
 To verify downloaded files:
 
