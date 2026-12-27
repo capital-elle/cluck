@@ -1,0 +1,20 @@
+test = proctype (int, int) returns (bool)
+ops = sequence[test]$[int$lt]
+skip = false cand ops[1 / 0](1, 2)
+take = true cor ops[1](1 / 0, 2)
+
+probe = proc (x: int) returns (bool)
+    stream$putl(stream$primary_output(), "called")
+    return (x = 7)
+end probe
+
+start_up = proc ()
+    checks = sequence[proctype (int) returns (bool)]
+    predicates: checks := checks$[probe]
+    if skip cand predicates[2](0) then return end
+    if take cor predicates[2](0) then
+        if take cand predicates[1](7) then
+            stream$putl(stream$primary_output(), "yes")
+        end
+    end
+end start_up

@@ -4,7 +4,7 @@ use std::process::{Command, Output};
 
 use super::{common, stdout_and_exit_code};
 
-fn compile(dir: &Path, files: &[&str]) {
+pub(super) fn compile(dir: &Path, files: &[&str]) {
     let output = Command::new(env!("CARGO_BIN_EXE_cluck"))
         .current_dir(dir)
         .arg("compile")
@@ -18,7 +18,7 @@ fn compile(dir: &Path, files: &[&str]) {
     );
 }
 
-fn link(dir: &Path, objects: &[&str]) -> Output {
+pub(super) fn link(dir: &Path, objects: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cluck"))
         .current_dir(dir)
         .arg("link")
@@ -39,7 +39,7 @@ fn build(dir: &Path, spec: &str, caller: &str) -> (Output, PathBuf) {
     )
 }
 
-fn rejected(output: Output, symbol: &str) {
+pub(super) fn rejected(output: Output, symbol: &str) {
     let error = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "unexpectedly linked {symbol}");
     assert!(error.contains(symbol), "{error}");

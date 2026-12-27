@@ -7,7 +7,11 @@ use std::process::{Command, Output, Stdio};
 use super::common;
 
 /// Build `src` and run it in a directory holding `files`, with `input` on standard input.
-fn run_with(src: &str, files: &[(&str, &str)], input: &str) -> (tempfile::TempDir, Output) {
+pub(super) fn run_with(
+    src: &str,
+    files: &[(&str, &str)],
+    input: &str,
+) -> (tempfile::TempDir, Output) {
     let directory = tempfile::tempdir().unwrap();
     let dir = directory.path();
     fs::write(dir.join("main.clu"), src).unwrap();
@@ -383,9 +387,13 @@ fn image_operations_refuse_process_local_values_without_consuming_bytes() {
             path: file_name := file_name$parse("opaque.img")
             f: istream := istream$open(path, "write")
             count: int := 0
-            stream$encode(stream$primary_output(), f)
+            write_text: proctype (stream, istream) signals (not_possible(string))
+                := stream$encode
+            write_image: proctype (istream, istream) signals (not_possible(string))
+                := istream$encode
+            write_text(stream$primary_output(), f)
                 except when not_possible (*): count := count + 1 end
-            istream$encode(f, f) except when not_possible (*): count := count + 1 end
+            write_image(f, f) except when not_possible (*): count := count + 1 end
             int$encode(24, f)
             istream$close(f)
             f := istream$open(path, "read")
@@ -393,7 +401,13 @@ fn image_operations_refuse_process_local_values_without_consuming_bytes() {
                 := action$decode
             read(f) except when not_possible (*): count := count + 1 end
             source$decode(f) except when not_possible (*): count := count + 1 end
-            if count ~= 4 cor int$decode(f) ~= 24 then return (1) end
+            read_text: proctype (istream) returns (stream) signals (end_of_file, not_possible(string))
+                := stream$decode
+            read_image: proctype (istream) returns (istream) signals (end_of_file, not_possible(string))
+                := istream$decode
+            read_text(f) except when not_possible (*): count := count + 1 end
+            read_image(f) except when not_possible (*): count := count + 1 end
+            if count ~= 6 cor int$decode(f) ~= 24 then return (1) end
             istream$close(f)
             return (0)
         end start_up

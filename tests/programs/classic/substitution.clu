@@ -1,0 +1,27 @@
+rule = struct[pattern, replacement: string]
+rules = sequence[rule]
+
+replace = proc (text: string, table: rules) returns (string)
+    out: string := ""
+    while text ~= "" do
+        length: int := 0
+        next: string := ""
+        for r: rule in rules$elements(table) do
+            n: int := string$size(r.pattern)
+            if n > length cand string$substr(text, 1, n) = r.pattern then
+                length, next := n, r.replacement
+            end
+        end
+        if length = 0 then length, next := 1, string$c2s(text[1]) end
+        out := out || next
+        text := string$rest(text, length + 1)
+    end
+    return (out)
+end replace
+
+start_up = proc ()
+    table: rules := rules$[rule${pattern: "a", replacement: "b"},
+                          rule${pattern: "b", replacement: "a"},
+                          rule${pattern: "ab", replacement: "X"}]
+    stream$putl(stream$primary_output(), replace("aba!ba", table))
+end start_up

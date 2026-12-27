@@ -1,0 +1,44 @@
+queue = cluster [t: type] is create, insert, remove
+    order = proctype (t, t) returns (bool)
+    items = array[t]
+    rep = struct[data: items, better: order]
+
+    create = proc (better: order) returns (cvt)
+        return (rep${data: items$new(), better: better})
+    end create
+
+    insert = proc (q: cvt, x: t)
+        items$addh(q.data, x)
+        i: int := items$high(q.data)
+        while i > items$low(q.data) cand q.better(x, q.data[i - 1]) do
+            q.data[i] := q.data[i - 1]
+            i := i - 1
+        end
+        q.data[i] := x
+    end insert
+
+    remove = proc (q: cvt) returns (t) signals (empty)
+        return (items$reml(q.data))
+            except when bounds: signal empty end
+    end remove
+end queue
+
+drain = proc (better: proctype (int, int) returns (bool))
+    pq = queue[int]
+    q: pq := pq$create(better)
+    for n: int in sequence[int]$elements(sequence[int]$[2, 4, 1, 2]) do
+        pq$insert(q, n)
+    end
+    pq$insert(q, pq$remove(q))
+    out: stream := stream$primary_output()
+    while true do
+        n: int := pq$remove(q)
+            except when empty: stream$putl(out, "empty") return end
+        stream$puts(out, int$unparse(n) || " ")
+    end
+end drain
+
+start_up = proc ()
+    drain(int$lt)
+    drain(int$gt)
+end start_up
