@@ -592,8 +592,12 @@ void cluck::set_terminal_prompt(Terminal *terminal, const RuntimeString *prompt)
     }
 }
 
-bool cluck::terminal_output(RuntimeStream *stream, std::string_view text)
+bool cluck::terminal_output(RuntimeStream *stream, std::string_view text, bool image)
 {
+    // Image bytes are data, not text: they neither join nor end the line kept for redisplay.
+    if (image) {
+        return stream->output_buffered || std::fflush(stream->file) == 0;
+    }
     auto *terminal = stream->terminal;
     const auto newline = text.rfind('\n');
     if (newline != std::string_view::npos) {

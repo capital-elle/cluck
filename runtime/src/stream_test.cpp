@@ -372,6 +372,25 @@ TEST(StreamRuntimeTest, StandardStreamsHaveTheirOwnDirections)
               "stream is not open for writing");
 }
 
+TEST(StreamRuntimeTest, ImageWritesKeepEveryByteInOrder)
+{
+    const std::string bytes("a\n\0\r\xff", 5);
+    TempStream file;
+    void *string = normal(CLU_RT_stream_create_output).p;
+    for (void *out : {file.stream(), string}) {
+        for (char c : bytes) {
+            normal([&](clu_slot *slot) { return CLU_RT_stream_putc_image(slot, out, c); });
+        }
+        normal([&](clu_slot *slot) { return CLU_RT_stream_puts(slot, out, make("b")); });
+    }
+    EXPECT_EQ(file.contents(), bytes + "b");
+    EXPECT_EQ(text_of(contents(string)), bytes + "b");
+    run(CLU_RT_stream_close, string);
+    EXPECT_EQ(
+        signalled(2, [&](clu_slot *out) { return CLU_RT_stream_putc_image(out, string, 'x'); }),
+        "stream is closed");
+}
+
 TEST(StreamRuntimeTest, PeekcAndEmptyLeaveTheCharacterForGetc)
 {
     void *in = input_of("a\xff");

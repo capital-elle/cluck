@@ -36,6 +36,7 @@ extern "C"
     uint32_t CLU_RT_stream_set_input_buffered(clu_slot *out, void *stream, bool buffered);
     uint32_t CLU_RT_stream_set_output_buffered(clu_slot *out, void *stream, bool buffered);
     uint32_t CLU_RT_stream_putc(clu_slot *out, void *stream, uint8_t c);
+    uint32_t CLU_RT_stream_putc_image(clu_slot *out, void *stream, uint8_t c);
     uint32_t CLU_RT_stream_puts(clu_slot *out, void *stream, const void *string);
     uint32_t CLU_RT_stream_putl(clu_slot *out, void *stream, const void *string);
     uint32_t CLU_RT_stream_putzero(clu_slot *out, void *stream, const void *string, int64_t width);

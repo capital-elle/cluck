@@ -233,10 +233,31 @@ uint8_t *extend_output(RuntimeStream *stream, uint64_t count)
     return start;
 }
 
-bool write_file(RuntimeStream *stream, std::string_view text)
+bool write_file(RuntimeStream *stream, std::string_view text, bool image = false)
 {
     return text.empty() || (std::fwrite(text.data(), 1, text.size(), stream->file) == text.size() &&
-                            (!stream->terminal || cluck::terminal_output(stream, text)));
+                            (!stream->terminal || cluck::terminal_output(stream, text, image)));
+}
+
+uint32_t write_character(clu_slot *out, void *handle, uint8_t c, bool image)
+{
+    auto *stream = static_cast<RuntimeStream *>(handle);
+    if (const char *refusal = write_refusal(stream)) {
+        return signal_message(out, not_possible, refusal);
+    }
+    if (stream->output != nullptr) {
+        auto *dest = extend_output(stream, 1);
+        if (dest == nullptr) {
+            return cluck::fail_out_of_memory(out);
+        }
+        *dest = c;
+        return CLU_RT_NORMAL;
+    }
+    errno = 0;
+    if (!write_file(stream, {reinterpret_cast<const char *>(&c), 1}, image)) {
+        return signal_io_error(out, not_possible, stream->file, errno);
+    }
+    return CLU_RT_NORMAL;
 }
 
 // Write `text`, with enough copies of `pad` after its first `split` characters to fill `width`.
@@ -835,23 +856,12 @@ extern "C" uint32_t CLU_RT_stream_set_output_buffered(clu_slot *out, void *handl
 
 extern "C" uint32_t CLU_RT_stream_putc(clu_slot *out, void *handle, uint8_t c)
 {
-    auto *stream = static_cast<RuntimeStream *>(handle);
-    if (const char *refusal = write_refusal(stream)) {
-        return signal_message(out, not_possible, refusal);
-    }
-    if (stream->output != nullptr) {
-        auto *dest = extend_output(stream, 1);
-        if (dest == nullptr) {
-            return cluck::fail_out_of_memory(out);
-        }
-        *dest = c;
-        return CLU_RT_NORMAL;
-    }
-    errno = 0;
-    if (!write_file(stream, {reinterpret_cast<const char *>(&c), 1})) {
-        return signal_io_error(out, not_possible, stream->file, errno);
-    }
-    return CLU_RT_NORMAL;
+    return write_character(out, handle, c, false);
+}
+
+extern "C" uint32_t CLU_RT_stream_putc_image(clu_slot *out, void *handle, uint8_t c)
+{
+    return write_character(out, handle, c, true);
 }
 
 extern "C" uint32_t CLU_RT_stream_puts(clu_slot *out, void *handle, const void *string)
