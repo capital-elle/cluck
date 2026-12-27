@@ -127,13 +127,18 @@ pub fn same_file(left: &Path, right: &Path) -> bool {
     left == right || matches!((resolved(left), resolved(right)), (Some(a), Some(b)) if a == b)
 }
 
-/// Look for `../lib/libcluck.a` next to the executable (following symlinks,
-/// such as Homebrew's `bin/cluck` link into the Cellar) so unpacked release
-/// archives and prefix installs work without `--runtime-dir`.
+/// Look for `../lib/libcluck.a` next to the executable (checking the resolved
+/// symlink target first for Homebrew Cellar installs, then the original path)
+/// so unpacked release archives and prefix installs work without `--runtime-dir`.
 fn bundled_runtime_dir(exe: &Path) -> Option<PathBuf> {
-    let resolved = exe.canonicalize().ok()?;
-    let dir = resolved.parent()?.parent()?.join("lib");
-    dir.join("libcluck.a").is_file().then_some(dir)
+    let lib_dir = |path: &Path| {
+        let dir = path.parent()?.parent()?.join("lib");
+        dir.join("libcluck.a").is_file().then_some(dir)
+    };
+    exe.canonicalize()
+        .ok()
+        .and_then(|resolved| lib_dir(&resolved))
+        .or_else(|| lib_dir(exe))
 }
 
 #[cfg(test)]
@@ -196,6 +201,38 @@ mod tests {
 
         let expected = cellar_lib.canonicalize().unwrap();
         assert_eq!(bundled_runtime_dir(&link), Some(expected));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bundled_runtime_falls_back_to_original_prefix_when_target_has_no_runtime() {
+        let dir = tempfile::tempdir().unwrap();
+        let target_bin = dir.path().join("elsewhere/bin");
+        let prefix_bin = dir.path().join("prefix/bin");
+        let prefix_lib = dir.path().join("prefix/lib");
+        fs::create_dir_all(&target_bin).unwrap();
+        fs::create_dir_all(&prefix_bin).unwrap();
+        fs::create_dir_all(&prefix_lib).unwrap();
+
+        let real_exe = target_bin.join("cluck");
+        fs::write(&real_exe, "").unwrap();
+        fs::write(prefix_lib.join("libcluck.a"), "").unwrap();
+
+        let link = prefix_bin.join("cluck");
+        std::os::unix::fs::symlink(&real_exe, &link).unwrap();
+
+        assert_eq!(bundled_runtime_dir(&link), Some(prefix_lib));
+    }
+
+    #[test]
+    fn bundled_runtime_falls_back_when_executable_cannot_be_canonicalized() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = dir.path().join("lib");
+        fs::create_dir_all(&lib).unwrap();
+        fs::write(lib.join("libcluck.a"), "").unwrap();
+
+        let deleted_exe = dir.path().join("bin/cluck (deleted)");
+        assert_eq!(bundled_runtime_dir(&deleted_exe), Some(lib));
     }
 
     #[test]
